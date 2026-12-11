@@ -1,0 +1,96 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASTRION | AI Innovation</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #080d19;
+  color: #f4f7ff;
+}
+header {
+  padding: 24px 8%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #26334b;
+}
+.logo { font-size: 25px; font-weight: bold; letter-spacing: 4px; }
+.logo span { color: #54c8ff; }
+nav a { color: #aebbd0; margin-left: 20px; text-decoration: none; }
+.hero {
+  min-height: 75vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 50px 20px;
+}
+.tag { color: #54c8ff; letter-spacing: 3px; font-size: 12px; }
+h1 { font-size: clamp(42px, 8vw, 76px); margin: 25px 0; }
+h1 span { color: #54c8ff; }
+.hero p { color: #aebbd0; max-width: 620px; line-height: 1.8; }
+button {
+  margin-top: 25px;
+  padding: 15px 30px;
+  border: 0;
+  border-radius: 6px;
+  background: #54c8ff;
+  color: #07111f;
+  font-weight: bold;
+  cursor: pointer;
+}
+section { padding: 65px 8%; text-align: center; }
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(200px,1fr));
+  gap: 20px;
+}
+.feature {
+  background: #111c30;
+  border: 1px solid #26334b;
+  border-radius: 12px;
+  padding: 28px;
+}
+.feature h3 { color: #54c8ff; }
+footer { padding: 30px; text-align: center; color: #8291aa; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">ASTRION<span>.</span></div>
+  <nav><a href="#mission">Mission</a><a href="#research">Research</a></nav>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="tag">ENGINEERING THE FUTURE</div>
+    <h1>Beyond the limits.<br><span>Beyond imagination.</span></h1>
+    <p>ASTRION is an emerging AI technology initiative focused on intelligent systems, autonomous agents and the future of artificial intelligence.</p>
+    <button onclick="document.getElementById('mission').scrollIntoView({behavior:'smooth'})">Discover ASTRION</button>
+  </div>
+
+  <section id="mission">
+    <h2>Our Mission</h2>
+    <p>Build intelligent technologies that contribute to the future of artificial intelligence.</p>
+  </section>
+
+  <section id="research">
+    <h2>Research & Innovation</h2>
+    <div class="features">
+      <div class="feature"><h3>Artificial Intelligence</h3><p>Exploring intelligent technologies.</p></div>
+      <div class="feature"><h3>Autonomous Agents</h3><p>Developing coordinated AI systems.</p></div>
+      <div class="feature"><h3>Machine Learning</h3><p>Building foundations for intelligent learning.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>© 2026 ASTRION. Building the future responsibly.</footer>
+</body>
+</html>
