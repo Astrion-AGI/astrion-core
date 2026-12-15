@@ -31,6 +31,8 @@ ASTRION is an early-stage project. We do not claim frontier-model capability, AG
 
 ## Start here
 - [Human Impact Charter](impact/HUMAN_IMPACT_CHARTER.md)
+- [Execution Roadmap](impact/EXECUTION_ROADMAP.md)
 - [Agent Team Charter](agents/TEAM_CHARTER.md)
 - [MVP Specification](product/MVP_SPEC.md)
 - [Market Validation Plan](product/VALIDATION_PLAN.md)
+- [Interactive Prototype](prototype/index.html)
