@@ -13,7 +13,8 @@
     "acceptance_criteria",
     "risk_level",
     "approval_required",
-    "status"
+    "status",
+    "requested_actions"
   ],
   "properties": {
     "task_id": {
@@ -148,6 +149,14 @@
     "notes": {
       "type": "string",
       "maxLength": 4000
+    },
+    "requested_actions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   },
   "allOf": [
