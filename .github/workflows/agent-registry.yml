@@ -9,6 +9,7 @@ on:
     branches:
       - main
       - "strategy/**"
+      - "engineering/**"
     paths:
       - "agents/**"
       - ".github/workflows/agent-registry.yml"
@@ -27,3 +28,5 @@ jobs:
         run: node agents/validate-registry.mjs
       - name: Run registry regression tests
         run: node --test agents/validate-registry.test.mjs
+      - name: Run supervised agent core tests
+        run: node --test agents/agent-core.test.mjs
