@@ -19,23 +19,30 @@ The first version is a prototype. Customer demand, pricing, and the best initial
 - Human oversight for strategic, financial, legal, customer-facing, and production decisions.
 - Evidence-first research; clear separation of facts, hypotheses, and decisions.
 - Privacy, safety, accessibility, and affordability built into product requirements.
+- Measurable quality criteria for agent work and supervised customer pilots.
 
 ## Repository map
-- `agents/` — agent team charter and operating principles
-- `product/` — product specifications and market validation
+- `agents/` — agent team charter, operating principles, and quality scorecard
+- `product/` — product specifications, market validation, pilot measurement, and tests
 - `impact/` — human-impact mission, governance, and research directions
 - `prototype/` — early interactive product demo
+- `.github/workflows/` — automated quality checks
+
+## Quality automation
+The quote-calculator test suite runs automatically on pushes to `main` and pull requests targeting `main`. A passing workflow validates only the deterministic quote arithmetic tests; it does not certify the whole product or its security.
 
 ## Important status note
-ASTRION is an early-stage project. We do not claim frontier-model capability, AGI, proven customer traction, or demonstrated humanitarian impact. These are ambitions to pursue through evidence, execution, and accountability.
+ASTRION is an early-stage project. We do not claim frontier-model capability, AGI, proven customer traction, or demonstrated humanitarian impact. These are ambitions to pursue through evidence, execution, and accountability. Agent role definitions currently describe a coordinated human-led workflow, not independently deployed autonomous agents.
 
 ## Start here
 - [Human Impact Charter](impact/HUMAN_IMPACT_CHARTER.md)
 - [Execution Roadmap](impact/EXECUTION_ROADMAP.md)
 - [Agent Team Charter](agents/TEAM_CHARTER.md)
+- [Agent Quality Scorecard](agents/QUALITY_SCORECARD.md)
 - [MVP Specification](product/MVP_SPEC.md)
 - [Market Validation Plan](product/VALIDATION_PLAN.md)
 - [Customer Discovery Interview Kit](product/INTERVIEW_KIT.md)
+- [Supervised Pilot Scorecard](product/PILOT_SCORECARD.md)
 - [Secure Backend Architecture](product/BACKEND_ARCHITECTURE.md)
 - [Prototype QA Checklist](product/PROTOTYPE_QA.md)
 - [Quote Calculator Tests](product/quote-calculator.test.mjs)
