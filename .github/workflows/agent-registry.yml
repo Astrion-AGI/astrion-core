@@ -1,0 +1,32 @@
+name: Agent Registry Validation
+
+on:
+  pull_request:
+    paths:
+      - "agents/**"
+      - ".github/workflows/agent-registry.yml"
+  push:
+    branches:
+      - main
+      - "strategy/**"
+      - "engineering/**"
+    paths:
+      - "agents/**"
+      - ".github/workflows/agent-registry.yml"
+
+jobs:
+  validate-agent-registry:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate role registry
+        run: node agents/validate-registry.mjs
+      - name: Run registry regression tests
+        run: node --test agents/validate-registry.test.mjs
+      - name: Run supervised agent core tests
+        run: node --test agents/agent-core.test.mjs
