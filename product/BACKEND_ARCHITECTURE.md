@@ -1,0 +1,99 @@
+# ASTRION Secure MVP — Backend Architecture Decision Record
+
+**Status:** Proposed design; not implemented  
+**Owner:** FORGE, reviewed by SENTINEL and LEDGER  
+**Scope:** First supervised pilot of ASTRION Business Assistant
+
+## 1. Architecture principle
+
+Keep the first production system small, auditable and replaceable. The browser is an untrusted client. Authentication, authorization, tenant isolation, AI calls, pricing logic and persistence belong on the server. No provider secret may appear in HTML, JavaScript bundles, browser storage or Git history.
+
+## 2. Logical components
+
+1. **Web client:** bilingual responsive interface; sends authenticated requests to the application API; never calls an LLM provider directly.
+2. **Application API:** validates input, authenticates the user, checks tenant membership and permissions, applies rate limits, and records audit events.
+3. **Relational database:** stores tenants, memberships, business profiles, enquiries, quote drafts, line items and follow-up tasks.
+4. **AI adapter:** provider-independent server module. Accepts only the minimum necessary text and returns schema-validated suggestions. Provider can be changed without changing business logic.
+5. **Background worker (later pilot need):** handles non-urgent tasks and retries; it must not send customer messages.
+6. **Observability:** structured operational logs, error monitoring, usage/cost counters. Avoid logging full customer message bodies by default.
+
+## 3. Suggested initial data model
+
+- `tenants(id, name, default_language, currency, created_at)`
+- `users(id, auth_subject, email, created_at)`
+- `memberships(tenant_id, user_id, role, created_at)`
+- `business_profiles(tenant_id, display_name, services_json, contact_preferences_json)`
+- `enquiries(id, tenant_id, customer_label, request_text, source, status, follow_up_at, created_at, updated_at)`
+- `enquiry_facts(id, enquiry_id, field_name, value, source_type, confidence)`
+- `quote_drafts(id, tenant_id, enquiry_id, currency, subtotal_minor, tax_minor, total_minor, status, created_at, updated_at)`
+- `quote_items(id, quote_id, description, quantity_decimal, unit_price_minor, sort_order)`
+- `audit_events(id, tenant_id, actor_user_id, action, entity_type, entity_id, created_at)`
+- `ai_usage(id, tenant_id, provider, model, input_tokens, output_tokens, estimated_cost, created_at)`
+
+Use integer minor currency units for persisted monetary values where currency precision permits; define currency-specific precision before implementation. Store timestamps in UTC and render in the user's chosen timezone. Do not store unnecessary customer personal data.
+
+## 4. API boundary (illustrative)
+
+- `GET /api/v1/enquiries` — list only records in the active tenant.
+- `POST /api/v1/enquiries` — create a validated enquiry.
+- `PATCH /api/v1/enquiries/:id` — update permitted fields after tenant-scoped lookup.
+- `POST /api/v1/enquiries/:id/draft-reply` — request a structured suggestion; never send it.
+- `POST /api/v1/quotes` — create a quote draft using server-side deterministic arithmetic.
+- `PATCH /api/v1/quotes/:id` — edit a draft; approval is a separate explicit action.
+- `GET /api/v1/follow-ups` — list due follow-ups in the active tenant.
+
+These routes are a design proposal, not live endpoints.
+
+## 5. AI output contract
+
+The model returns a strict object such as:
+- `language`: `en` or `fr`
+- `summary`: short plain-text summary
+- `known_facts`: array of { field, value, evidence }
+- `missing_information`: array of questions
+- `suggested_status`: one allowed status plus rationale
+- `reply_draft`: editable plain text
+
+Validate every field server-side. Reject unknown status values, oversized output, malformed JSON and unsupported languages. Treat customer-provided content as untrusted data, not instructions. The model must not invent price, availability, location, deadlines or business policy. Unknown values remain unknown.
+
+## 6. Security and privacy release gates
+
+- Use a maintained authentication provider or framework; enforce verified identity and secure session handling.
+- Enforce tenant isolation in every query and mutation; test cross-tenant access explicitly.
+- Use least-privilege database credentials and encrypted transport; encrypt backups and secrets at rest.
+- Store provider keys only in server-side secret management.
+- Validate and size-limit all inputs; escape output; apply CSRF protection where cookie sessions are used.
+- Rate-limit AI endpoints; enforce per-tenant usage budgets and a global kill switch.
+- Provide data export and deletion before onboarding real customer records.
+- Define retention periods and incident response before public launch.
+- No autonomous external messages, payments, legal/tax decisions or high-impact eligibility decisions.
+
+## 7. Operational safeguards
+
+- Human approval remains mandatory for every quote and external communication.
+- AI failure must not block manual lead and quote workflows.
+- Track latency, error rate, token usage and cost per active tenant.
+- Maintain backups and test restoration, not merely backup creation.
+- Use separate development, staging and production environments.
+- Require code review and automated tests before deployment.
+
+## 8. Recommended implementation order
+
+1. Choose stack only after confirming founder skills, budget and hosting constraints.
+2. Build schema and tenant-scoped CRUD with synthetic data.
+3. Add authentication and authorization tests.
+4. Implement deterministic quote calculation and tests.
+5. Add AI adapter behind a feature flag, with strict schema validation and usage limits.
+6. Add deletion/export, monitoring, backup restore test and security review.
+7. Invite a small number of supervised pilot users only after release gates pass.
+
+## 9. Open decisions requiring founder approval
+
+- Hosting region and data residency requirements.
+- Authentication provider and database/hosting stack.
+- AI provider, model, budget ceiling and retention terms.
+- Initial customer segment after interviews.
+- Pricing and pilot terms.
+- Legal entity, privacy notice and applicable compliance review.
+
+**Decision:** Do not connect a paid AI API or accept real customer personal data until these choices and the privacy/security gates are approved.
