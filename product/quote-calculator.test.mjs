@@ -21,3 +21,15 @@ test("rejects tax above 100 percent", () => {
 test("rejects non-finite input", () => {
   assert.throws(() => calculateQuote({ quantity: "nope", unitPrice: 10 }), TypeError);
 });
+test("rounds each monetary result to two decimal places", () => {
+  assert.deepEqual(calculateQuote({ quantity: 1, unitPrice: 0.105, taxPercent: 0 }), { subtotal: 0.11, taxAmount: 0, total: 0.11 });
+});
+test("supports fractional service quantities", () => {
+  assert.deepEqual(calculateQuote({ quantity: 1.5, unitPrice: 20, taxPercent: 10 }), { subtotal: 30, taxAmount: 3, total: 33 });
+});
+test("rejects an arithmetic overflow", () => {
+  assert.throws(() => calculateQuote({ quantity: Number.MAX_VALUE, unitPrice: 2 }), RangeError);
+});
+test("rejects tax below zero", () => {
+  assert.throws(() => calculateQuote({ quantity: 1, unitPrice: 10, taxPercent: -0.1 }), RangeError);
+});
