@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const REQUIRED_APPROVALS = [
@@ -70,7 +70,7 @@ async function main() {
   process.stdout.write(`Agent registry valid: ${registry.agents.length} roles; design-only status preserved.\\n`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch(error => {
     process.stderr.write(`Registry validation failed: ${error.message}\\n`);
     process.exitCode = 1;
