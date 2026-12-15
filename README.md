@@ -35,4 +35,7 @@ ASTRION is an early-stage project. We do not claim frontier-model capability, AG
 - [Agent Team Charter](agents/TEAM_CHARTER.md)
 - [MVP Specification](product/MVP_SPEC.md)
 - [Market Validation Plan](product/VALIDATION_PLAN.md)
+- [Secure Backend Architecture](product/BACKEND_ARCHITECTURE.md)
+- [Prototype QA Checklist](product/PROTOTYPE_QA.md)
+- [Quote Calculator Tests](product/quote-calculator.test.mjs)
 - [Interactive Prototype](prototype/index.html)
