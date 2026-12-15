@@ -23,15 +23,36 @@ The potential advantage is the connected workflow from enquiry to quotation to f
 | Crisp | Shared inbox and customer messaging for small teams | Competes on unified communication and predictable workspace pricing. |
 | Zoho Desk | Budget-oriented customer support within Zoho ecosystem | Price pressure; ASTRION must prove time saved or more won quotes. |
 
-Sources for this initial scan:
+Sources for the initial competitor scan:
 - https://www.tidio.com/blog/ai-customer-service-companies/
 - https://www.g2.com/categories/multilingual-customer-support/small-business
 - https://www.hackceleration.com/labs/best/ai-customer-service-software
 - https://dupple.com/learn/best-customer-support-software
 
-Third-party price comparisons are directional only. Recheck official vendor pricing before making price claims. No hands-on competitor testing has been performed.
+Third-party comparisons are directional only. No hands-on competitor testing has been performed.
 
-## 3. Customer segments to compare
+## 3. Official pricing snapshot — 15 December 2026
+
+Prices are public list prices displayed by vendors at research time. Billing cadence, region, taxes, promotional discounts, seats, usage, and add-ons differ; these are not perfectly comparable.
+
+| Vendor | Public price signal | Commercial lesson |
+|---|---|---|
+| Tidio Lyro | Starter displayed at $33/month with annual billing; 50 AI + human conversations | Small businesses can buy AI support at a relatively low entry price. We need a more specific sales workflow, not just AI replies. |
+| Intercom Fin | $0.99 per AI outcome; separate helpdesk seat plans | Outcome-based AI pricing is established. ASTRION must measure value per qualified enquiry/quote and keep usage costs predictable. |
+| Freshdesk | Freshdesk Growth listed at $19/agent/month billed annually; higher tiers listed at $55 and $89 | Per-agent helpdesk pricing creates a comparison point, but the product scope is broader than our MVP. |
+| Crisp | Free tier; Mini $45/workspace/month; Essentials $95; Plus $295 | Flat workspace pricing is attractive to small teams and should be tested against per-seat and per-outcome models. |
+| HubSpot Service Hub | Starter from $7/seat/month in the displayed promotion; Professional from $90/seat/month with onboarding charges noted | Low promotional entry prices coexist with higher-cost advanced tiers and ecosystem lock-in. |
+
+Official pricing references:
+- Tidio: https://www.tidio.com/pricing/
+- Intercom: https://www.intercom.com/pricing
+- Freshworks / Freshdesk: https://www.freshworks.com/products/what-is-freshdesk/pricing/
+- Crisp: https://crisp.chat/en/pricing/
+- HubSpot: https://www.hubspot.com/pricing/service
+
+**Pricing conclusion:** do not select ASTRION's price by copying competitors. Our first offer should be tested only after we measure time saved, quote quality, and follow-up completion. A simple flat monthly plan may be easier for microbusinesses to understand than charging per AI response, but this remains a hypothesis.
+
+## 4. Customer segments to compare
 
 ### Segment A — Home and property services
 Examples: maintenance, cleaning, repair, installation.
@@ -45,7 +66,7 @@ Examples: design, marketing, IT support, consulting.
 - Hypothesis: owners need faster, consistent responses and proposal preparation.
 - Risks: more customized proposals and longer sales cycles.
 
-## 4. Interview plan
+## 5. Interview plan
 
 Target: 10–15 owner/managers across both segments before choosing a beachhead.
 
@@ -63,7 +84,7 @@ Ask about recent behaviour, not hypothetical enthusiasm:
 
 Do not lead with the product pitch. Record consent, anonymize notes, and never upload customer personal data without permission.
 
-## 5. Evidence and decision rules
+## 6. Evidence and decision rules
 
 For every interview, record:
 - Segment and business size (non-identifying).
@@ -75,7 +96,7 @@ For every interview, record:
 
 Choose one initial segment only if evidence shows repeated pain, an accessible buyer, a frequent workflow, and willingness to test. If neither segment demonstrates urgency, revise the problem before adding features.
 
-## 6. First validation experiment
+## 7. First validation experiment
 
 Build a 5-minute demo around one realistic, fictional enquiry:
 - Show extraction of known facts and missing details.
@@ -86,7 +107,7 @@ Build a 5-minute demo around one realistic, fictional enquiry:
 
 Success threshold for the first round: at least 5 of 10 interviewed businesses confirm the problem is frequent and costly enough to test a workflow; at least 3 agree to a hands-on pilot. These are proposed decision thresholds, not achieved results.
 
-## 7. Next research actions
+## 8. Next research actions
 - Complete 10–15 discovery interviews.
 - Test Segment A versus Segment B.
 - Observe current enquiry-to-quote process.
