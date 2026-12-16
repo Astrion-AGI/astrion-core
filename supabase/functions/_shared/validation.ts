@@ -47,7 +47,9 @@ export function validateEnquiryUpdate(value: unknown): EnquiryUpdate | null {
   }
   if ("follow_up_at" in input) {
     if (input.follow_up_at !== null) {
-      if (typeof input.follow_up_at !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(input.follow_up_at) || Number.isNaN(Date.parse(input.follow_up_at))) return null;
+      if (typeof input.follow_up_at !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(input.follow_up_at)) return null;
+      const parsed = Date.parse(input.follow_up_at);
+      if (!Number.isFinite(parsed) || new Date(parsed).toISOString() !== input.follow_up_at) return null;
     }
     result.follow_up_at = input.follow_up_at as string | null;
   }
