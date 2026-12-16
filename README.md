@@ -26,6 +26,7 @@ The first version is a prototype. Customer demand, pricing, and the best initial
 - `product/` — product specifications, market validation, pilot measurement, and tests
 - `impact/` — human-impact mission, governance, and research directions
 - `prototype/` — early interactive product demo
+- `payments/cassia/` — testnet-only USDT payment adapter scaffold and webhook verification tests
 - `.github/workflows/` — automated quality checks
 
 ## Quality automation
