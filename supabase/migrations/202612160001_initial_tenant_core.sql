@@ -107,7 +107,7 @@ with check (
 
 create policy "members can update tenant enquiries"
 on public.enquiries for update to authenticated
-using (public.is_tenant_member(tenant_id))
+using (public.is_tenant_member(tenant_id) and created_by = auth.uid())
 with check (public.is_tenant_member(tenant_id) and created_by = auth.uid());
 
 grant select on public.tenants to authenticated;
