@@ -1,6 +1,6 @@
 # ASTRION Secure MVP — Backend Architecture Decision Record
 
-**Status:** Proposed design; not implemented  
+**Status:** Architecture proposed; Supabase development scaffold committed, not deployed  
 **Owner:** FORGE, reviewed by SENTINEL and LEDGER  
 **Scope:** First supervised pilot of ASTRION Business Assistant
 
@@ -97,3 +97,23 @@ Validate every field server-side. Reject unknown status values, oversized output
 - Legal entity, privacy notice and applicable compliance review.
 
 **Decision:** Do not connect a paid AI API or accept real customer personal data until these choices and the privacy/security gates are approved.
+
+
+## 10. Development stack evaluation — 16 December 2026
+
+The founder-approved infrastructure ceiling remains USD 20/month. Current official pricing was reviewed and recorded in [BACKEND_STACK_EVALUATION_2026-12-16.md](BACKEND_STACK_EVALUATION_2026-12-16.md).
+
+- Use Supabase Free only for disposable development with synthetic data: PostgreSQL, Auth, RLS and Edge Functions are integrated.
+- Do not use the Free tier for real customer data or production: projects pause after one week of inactivity and automatic backups are not included.
+- Supabase Pro currently starts at USD 25/month, above the existing infrastructure ceiling; do not upgrade without renewed founder approval.
+- Production provider selection remains open until at least three businesses commit to a supervised pilot and the cost/privacy review is complete.
+
+## 11. Development scaffold committed
+
+The repository now contains:
+- `supabase/config.toml` with JWT verification enabled for the API function.
+- `supabase/migrations/202612160001_initial_tenant_core.sql` defining tenants, memberships, enquiries, tenant-creation RPC and row-level security.
+- `supabase/functions/api/index.ts` with authenticated health and tenant-scoped enquiry list/create routes. It uses the caller's bearer token and public anon key; no service-role key is used.
+- Shared input validation and Deno tests under `supabase/functions/_shared/`.
+
+This is source code only. No Supabase project, credentials, migration application, deployment, browser integration, live authentication test or cross-tenant integration test exists yet. The scaffold is not approved for real customer information.
