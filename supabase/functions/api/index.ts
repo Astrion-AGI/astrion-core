@@ -116,7 +116,7 @@ Deno.serve(async (request: Request) => {
       const content = (item as Record<string, unknown>).content;
       return Array.isArray(content) ? content : [];
     }).filter((part) => part && typeof part === "object" && (part as Record<string, unknown>).type === "output_text")
-      .map((part) => String((part as Record<string, unknown>).text || "")).join("\\n").trim();
+      .map((part) => String((part as Record<string, unknown>).text || "")).join(" ").trim();
     if (!draft || draft.length > 8000) return json({ error: "The AI provider returned no usable draft." }, 502, origin);
     return json({ draft, model: String(result.model || Deno.env.get("ASTRION_OPENAI_MODEL") || "gpt-5.5") }, 200, origin);
   }
