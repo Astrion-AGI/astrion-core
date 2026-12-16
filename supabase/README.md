@@ -61,3 +61,10 @@ The current Supabase Free plan is for development only: projects may pause after
 ## Not ready for real customer data
 
 Before a supervised pilot, implement and test: cross-tenant denial, tenant-safe update/delete, export/deletion, rate limiting, audit logging, abuse controls, monitoring, backup/restore, retention policy, privacy disclosures, incident response, and SENTINEL review. No AI calls or payments are connected.
+
+
+## PostgreSQL tenant-isolation test
+
+GitHub Actions runs `supabase/tests/tenant_isolation.test.sql` against PostgreSQL 16 after applying the migration. The workflow creates a minimal local Auth shim (`auth.users` plus `auth.uid()` reading the JWT subject claim). It verifies cross-tenant read/update/insert denial, prevents direct membership self-assignment, and verifies owner updates to their own enquiry. Latest passing run: [49849893331](https://github.com/Astrion-AGI/astrion-core/actions/runs/49849893331).
+
+This test exercises PostgreSQL RLS and the migration, but it is not a full hosted Supabase test. Hosted Auth, JWT issuance, email confirmation, CORS and deployment still require a dedicated development project.
