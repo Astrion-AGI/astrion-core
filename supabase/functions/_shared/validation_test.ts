@@ -1,7 +1,12 @@
-import { assertEquals } from "jsr:@std/assert";
 import { isValidTenantId, validateEnquiryInput } from "./validation.ts";
 
 const tenant = "11111111-1111-4111-8111-111111111111";
+
+function assertEquals(actual: unknown, expected: unknown) {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+}
 
 Deno.test("accepts a valid English enquiry", () => {
   assertEquals(validateEnquiryInput({
