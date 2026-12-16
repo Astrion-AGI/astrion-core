@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASTRION — Invoice & Compliance Readiness Desk (Synthetic Demo)</title>
+<style>
+:root{font-family:Inter,system-ui,Arial,sans-serif;color:#182235;background:#f4f6fa}*{box-sizing:border-box}body{margin:0}.wrap{max-width:1100px;margin:auto;padding:28px 18px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.brand{font-weight:800;letter-spacing:.16em}.pill{font-size:12px;background:#fff2d9;color:#82520a;border:1px solid #f0d69e;padding:7px 10px;border-radius:99px;font-weight:700}.sub{color:#617086;line-height:1.5;max-width:760px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:22px 0}.metric,.panel,.item{background:white;border:1px solid #e2e7ef;border-radius:14px;padding:16px}.metric small,.muted{color:#6b778a}.metric strong{display:block;font-size:25px;margin-top:5px}.layout{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}@media(max-width:760px){.layout{grid-template-columns:1fr}}h1{font-size:clamp(26px,4vw,38px);margin:22px 0 8px}h2{font-size:18px;margin:0 0 14px}.item{margin:10px 0;padding:13px}.itemhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:700}.tag{font-size:11px;padding:4px 8px;border-radius:99px;background:#fff0e9;color:#9b421d}.ok{background:#e9f7ef;color:#17613a}.warn{background:#fff4dc;color:#80520b}.bad{background:#fdecec;color:#9c2c2c}ul{padding-left:19px;color:#46546a;line-height:1.65}.btn{border:0;border-radius:9px;background:#1c3154;color:white;padding:10px 14px;font-weight:700;cursor:pointer}.btn.secondary{background:#edf1f7;color:#24344e}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.status{font-weight:700}.foot{font-size:12px;color:#788397;margin-top:24px;border-top:1px solid #e0e5ed;padding-top:16px}
+</style>
+</head>
+<body><main class="wrap">
+<div class="top"><div class="brand">ASTRION</div><span class="pill">SYNTHETIC DEMONSTRATION — NOT A LIVE PRODUCT</span></div>
+<h1>Invoice & Compliance Readiness Desk</h1>
+<p class="sub">A concept workflow for commercial subcontractors. It checks a fictional invoice packet against a fictional purchase order and customer checklist, highlights exceptions, and leaves every decision with a human reviewer.</p>
+<div class="grid">
+<div class="metric"><small>Example packet</small><strong>INV-2048</strong><small>Fictional • Project North Quay</small></div>
+<div class="metric"><small>Checks passed</small><strong id="passed">4 / 7</strong><small>Illustrative rule checks</small></div>
+<div class="metric"><small>Items needing review</small><strong id="issues">3</strong><small>No automatic submission</small></div>
+<div class="metric"><small>Packet status</small><strong id="overall" style="font-size:19px">Needs review</strong><small>Human approval required</small></div>
+</div>
+<div class="layout">
+<section class="panel"><h2>Packet review</h2>
+<div class="item"><div class="itemhead"><span>Invoice identity & supplier details</span><span class="tag ok">PASS</span></div><p class="muted">Supplier name, invoice number and invoice date are present in the fictional sample.</p></div>
+<div class="item"><div class="itemhead"><span>Purchase-order reference</span><span class="tag ok">PASS</span></div><p class="muted">PO-7712 reference found.</p></div>
+<div class="item"><div class="itemhead"><span>Invoice amount vs PO balance</span><span class="tag bad">MISMATCH</span></div><p class="muted">Invoice: £12,480.00 • Illustrative PO balance: £11,980.00 • Difference: £500.00. Confirm variation or correct the invoice.</p></div>
+<div class="item"><div class="itemhead"><span>Required insurance certificate</span><span class="tag warn">MISSING</span></div><p class="muted">Checklist requires a current public-liability certificate. No file is attached in this fictional packet.</p></div>
+<div class="item"><div class="itemhead"><span>Site sign-off / work evidence</span><span class="tag ok">PASS</span></div><p class="muted">A fictional completion reference is present.</p></div>
+<div class="item"><div class="itemhead"><span>Supplier certificate validity</span><span class="tag bad">EXPIRED</span></div><p class="muted">Sample certificate expiry date: 30 Nov 2026. Request a current version; do not infer legal coverage.</p></div>
+<div class="item"><div class="itemhead"><span>Submission checklist fields</span><span class="tag ok">PASS</span></div><p class="muted">Project code, supplier reference and application period are populated.</p></div>
+<div class="actions"><button class="btn" id="approve">Mark reviewed by human</button><button class="btn secondary" id="reset">Reset demo</button></div>
+<p class="muted" id="reviewState" aria-live="polite">Human review not yet recorded.</p>
+</section>
+<aside class="panel"><h2>Action summary</h2>
+<ul><li>Resolve the £500 PO variance with the commercial contact.</li><li>Request the missing insurance certificate.</li><li>Request an updated certificate after checking the issuer and scope.</li><li>Re-run checklist after corrections.</li></ul>
+<h2 style="margin-top:24px">Illustrative audit trail</h2>
+<div class="item"><div class="itemhead"><span>09:14 • Packet received</span><span class="tag">SAMPLE</span></div><p class="muted">Fictional invoice and checklist loaded.</p></div>
+<div class="item"><div class="itemhead"><span>09:15 • Rule checks completed</span><span class="tag">SAMPLE</span></div><p class="muted">Four checks passed; three exceptions flagged.</p></div>
+<div class="item"><div class="itemhead"><span>Pending • Human decision</span><span class="tag warn">WAITING</span></div><p class="muted">No approval, portal login, external message or submission is performed by this demo.</p></div>
+</aside></div>
+<p class="foot">Prototype boundary: all company names, people, invoices, purchase orders, values, dates and certificates are invented. This page does not upload, store, transmit or process real documents. It is a static concept demonstration, not a functioning AI extraction or compliance system. A human must verify every field and decision.</p>
+</main>
+<script>
+const state=document.getElementById('reviewState');document.getElementById('approve').addEventListener('click',()=>{state.textContent='Demo review action recorded locally in this browser view only. No real packet was approved or submitted.';});document.getElementById('reset').addEventListener('click',()=>{state.textContent='Human review not yet recorded.';});
+</script></body></html>
