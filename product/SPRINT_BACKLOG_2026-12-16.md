@@ -119,29 +119,30 @@ Every weekly review must report:
 - Registering a legal entity, taking payments, or making tax/legal decisions without jurisdiction-specific professional review.
 
 
-## Engineering checkpoint — authenticated prototype foundation (16 December 2026)
+## Engineering checkpoint — live development backend (16 December 2026)
 
-**Completed in source (not deployed):**
-- Optional Supabase Auth adapter in `prototype/auth-client.mjs` with sign-up, sign-in, sign-out, workspace creation, membership lookup, and authenticated enquiry list/create/update.
-- Prototype account controls with explicit demo fallback; public backend configuration remains blank.
-- Access token held only in JavaScript memory; refresh ends the session. No browser storage or service-role key.
-- API supports PATCH of allowlisted status/follow-up fields; RLS and creator-only update policy remain the authorization boundary.
-- Enquiry follow-up timestamp added to the development schema.
-- Two-tenant SQL RLS integration script added at `supabase/tests/tenant_isolation.test.sql`.
-- CI now runs browser-source/auth-client tests and type-checks the Edge Function.
+**Deployed and verified:**
+- Dedicated Supabase Free development project is healthy in Europe (`eu-west-1`), PostgreSQL 17.
+- Three migrations applied: tenant core, security hardening, and foreign-key lookup indexes.
+- `tenants`, `memberships`, and `enquiries` exist with RLS enabled; live transaction-scoped synthetic-user tests verified tenant creation, own-tenant writes, cross-tenant read/update denial, and blocked membership self-assignment. Test transaction rolled back; tables remain empty.
+- API Edge Function `api` is ACTIVE at version 4. Public health route is unauthenticated by design; all protected routes manually require and verify a bearer token with Supabase Auth and use caller context for RLS.
+- Prototype public config points to the project using only the publishable key. No service-role/secret key is in frontend or Git.
+- Added indexes for `memberships.user_id` and `enquiries.created_by`; Supabase no longer reports unindexed foreign keys. New indexes are naturally unused while the database is empty.
+- Exact-origin public health/CORS smoke test and the previous six-job CI workflow passed in [run 49856291714](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856291714).
 
-**Still blocked / not verified:**
-- No Supabase development project, URL, anon key, database migration application, or Edge Function deployment.
-- SQL two-tenant integration script has not yet been executed against PostgreSQL.
-- No real signup, email confirmation, login, persistent write, browser CORS, or cross-tenant test.
-- No production data, AI API, or payment processing.
+**Still not complete / not verified:**
+- No independent synthetic-account end-to-end test of signup, email confirmation, login, workspace creation, enquiry CRUD and logout.
+- No browser refresh/session recovery; current prototype keeps access tokens in memory, so refresh ends the session.
+- No production backup/restore, export/deletion, retention, audit log, rate limiting, abuse controls, incident response or independent production security approval.
+- No AI provider, real customer communications, billing, checkout or live payments.
+- No real customer data. Do not use the development project for customer records.
 
-**Next engineering sequence:**
-1. Complete CI type-check and all automated tests.
-2. Run the SQL tenant-isolation test against a disposable local Supabase stack.
-3. Perform browser integration tests for signup/sign-in, workspace creation, enquiry CRUD and logout.
-4. Once a dedicated development project is authorized, configure only its public URL and anon key, apply the migration, deploy the API, and verify exact-origin CORS.
-5. Add rate limits, export/deletion, retention, audit events, monitoring, backup/restore, and refresh-token lifecycle before any supervised real-customer pilot.
+**Next sequence:**
+1. Run a dedicated synthetic-user browser end-to-end test; inspect Supabase Auth email confirmation and recovery settings before enabling any external user onboarding.
+2. Fix and test session lifecycle and user-facing error/empty states.
+3. Complete the product's missing operational controls and second security review before a supervised pilot.
+4. In parallel, founder-led customer discovery in the US must establish a real problem and at least three credible pilot candidates; no outreach is sent without approval.
+5. Confirm compliant merchant onboarding and payout route before accepting any payment.
+6. Keep production deployment, paid infrastructure and customer data blocked until all release gates pass.
 
-
-**Latest verification:** GitHub Actions run [49849893331](https://github.com/Astrion-AGI/astrion-core/actions/runs/49849893331) passed all five jobs, including PostgreSQL 16 execution of the actual migration and two-tenant RLS test script. This verifies core PostgreSQL row-level security behaviour with a minimal Auth shim; hosted Supabase Auth, CORS and deployment remain untested.
+**Evidence and limits:** [deployment report](SUPABASE_DEVELOPMENT_BACKEND_DEPLOYMENT_2026-12-16.md), [security review](BACKEND_SECURITY_REVIEW_2026-12-16.md), and [six-job CI run](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856291714). The last link predates the new index migration; a fresh CI run must pass before the new migration is considered fully CI-verified.
