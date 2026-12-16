@@ -42,6 +42,7 @@ ASTRION is an early-stage project. We do not claim frontier-model capability, AG
 - [MVP Specification](product/MVP_SPEC.md)
 - [Market Validation Plan](product/VALIDATION_PLAN.md)
 - [Customer Discovery Interview Kit](product/INTERVIEW_KIT.md)
+- [Sprint 2 Execution Record](product/SPRINT_02_EXECUTION.md)
 - [HubSpot-First Integration Plan](product/HUBSPOT_INTEGRATION_PLAN.md)
 - [Supervised Pilot Scorecard](product/PILOT_SCORECARD.md)
 - [Secure Backend Architecture](product/BACKEND_ARCHITECTURE.md)
