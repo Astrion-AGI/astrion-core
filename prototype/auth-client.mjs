@@ -80,5 +80,12 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
       });
       return result.data;
     },
+    async updateEnquiry(id, input) {
+      if (!session?.access_token) throw new Error("Sign in first.");
+      const result = await request(`/functions/v1/api/enquiries/${encodeURIComponent(id)}`, {
+        method: "PATCH", authenticated: true, body: input,
+      });
+      return result.data;
+    },
   });
 }
