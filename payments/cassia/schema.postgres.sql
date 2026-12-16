@@ -8,11 +8,13 @@ CREATE TABLE IF NOT EXISTS payment_intents (
   provider TEXT NOT NULL CHECK (provider = 'cassia'),
   provider_invoice_id TEXT UNIQUE,
   idempotency_key TEXT NOT NULL,
+  plan_code TEXT NOT NULL,
+  creation_error TEXT,
   amount NUMERIC(20,6) NOT NULL CHECK (amount > 0),
   currency TEXT NOT NULL DEFAULT 'USDT' CHECK (currency = 'USDT'),
   chain TEXT NOT NULL CHECK (chain = 'tron:testnet'),
   status TEXT NOT NULL CHECK (status IN (
-    'creating','pending','observed','needs_review','confirmed','expired','failed'
+    'creating','creation_unknown','pending','observed','needs_review','confirmed','expired','failed'
   )),
   deposit_address TEXT,
   expires_at TIMESTAMPTZ,
