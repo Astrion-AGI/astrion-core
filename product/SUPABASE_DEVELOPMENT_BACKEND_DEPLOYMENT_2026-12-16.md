@@ -2,7 +2,7 @@
 
 ## Outcome
 
-The dedicated Supabase development project is connected and healthy. The initial tenant-scoped schema and security-hardening migration have been applied. The authenticated API Edge Function is deployed and active.
+The dedicated Supabase development project is connected and healthy. The initial tenant-scoped schema, security-hardening migration, and foreign-key lookup indexes have been applied. The authenticated API Edge Function is deployed and active.
 
 - Project ref: `jrkcehrkgqxueveklpsw`
 - Project name: `astrion-business-assistant`
@@ -27,15 +27,18 @@ The dedicated Supabase development project is connected and healthy. The initial
    - Restricts function execution grants
    - Uses scalar subqueries for auth checks in RLS policies
 
+3. `20261216171712_index_foreign_key_lookup_paths`
+   - Adds indexes on `public.memberships(user_id)` and `public.enquiries(created_by)` to cover the two unindexed foreign-key paths.
+
 ## Verification completed
 
 - Supabase reports project status `ACTIVE_HEALTHY`.
 - Confirmed all three application tables exist and RLS is enabled.
-- Confirmed both migrations are recorded in Supabase migration history.
+- Confirmed all three migrations are recorded in Supabase migration history.
 - Ran a transaction-scoped live database test with synthetic users and data. It exercised tenant creation, own-tenant insertion, cross-tenant read denial, cross-tenant update denial, and direct membership self-assignment denial. The transaction was rolled back.
 - Follow-up query confirmed zero rows in tenants, memberships, and enquiries. No test customer data remains.
-- Supabase project issues/advisors returned no current findings at warning severity or above after hardening.
-- Edge Function deployment API returned ACTIVE version 3.
+- Supabase project issues/advisors returned no current security findings at warning severity or above after hardening. The two foreign-key index warnings were resolved; the new indexes are currently reported as unused because the development database has no workload.
+- Edge Function is ACTIVE at version 4; gateway JWT verification is disabled for the public health route, while protected routes manually require and validate a Bearer token.
 - The complete five-job quality workflow, including both ordered migrations and PostgreSQL tenant-isolation tests, passed: [run 49856076947](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856076947). The latest six-job workflow, including the live public-health/CORS smoke test, passed in full: [run 49856291714](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856291714).
 
 ## Important limitations
