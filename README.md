@@ -45,5 +45,7 @@ ASTRION is an early-stage project. We do not claim frontier-model capability, AG
 - [Supervised Pilot Scorecard](product/PILOT_SCORECARD.md)
 - [Secure Backend Architecture](product/BACKEND_ARCHITECTURE.md)
 - [Prototype QA Checklist](product/PROTOTYPE_QA.md)
+- [Five-Minute Customer Demo Script](product/FIVE_MINUTE_CUSTOMER_DEMO_SCRIPT.md)
+- [Project Completion and Release Gates](product/PROJECT_COMPLETION_AND_RELEASE_GATES.md)
 - [Quote Calculator Tests](product/quote-calculator.test.mjs)
 - [Interactive Prototype](prototype/index.html)
