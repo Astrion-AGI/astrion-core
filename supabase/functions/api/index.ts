@@ -59,7 +59,13 @@ Deno.serve(async (request: Request) => {
     const length = Number(request.headers.get("content-length") ?? "0");
     if (length > 12000) return json({ error: "Request body too large." }, 413, origin);
     let body: unknown;
-    try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
+    try {
+      const rawBody = await request.text();
+      if (new TextEncoder().encode(rawBody).byteLength > 12000) {
+        return json({ error: "Request body too large." }, 413, origin);
+      }
+      body = JSON.parse(rawBody);
+    } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
     const input = validateEnquiryInput(body);
     if (!input) return json({ error: "Invalid enquiry fields." }, 400, origin);
     const { data, error } = await supabase.from("enquiries").insert({
