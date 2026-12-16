@@ -48,3 +48,16 @@ jobs:
           deno-version: v2.x
       - name: Run pure backend validation tests
         run: deno test supabase/functions/_shared/validation_test.ts
+
+  prototype-source-tests:
+    name: Prototype source tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check prototype JavaScript and critical controls
+        run: node --test prototype/prototype.test.mjs
