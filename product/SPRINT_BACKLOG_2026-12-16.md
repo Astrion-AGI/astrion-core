@@ -17,6 +17,11 @@ The founder's instruction is to pursue the strongest evidence-backed, risk-adjus
 - Compare the two product segments within the US before selecting a niche. Do not assume home services or B2B services has won.
 - Research sources: UK Government software-market analysis identifies the US as the main target export market for surveyed UK software firms due to demand and pricing; Intuit's 2026 AI Impact Report reports regular AI use among surveyed US small/midsize businesses reached 77% by January 2026. These are directional market signals, not evidence that ASTRION customers will buy.
 
+
+
+## Founder-side payment and legal feasibility gate
+Serving US customers does **not** automatically mean ASTRION can receive their payments from Tunisia. Stripe's official supported-country list does not include Tunisia; Stripe also requires a genuine legal entity, tax ID, physical address, phone, and physical bank account in the country used for a foreign Stripe account. PayPal's official payout country table marks Tunisia as send-only, so it must not be treated as a confirmed receiving route. Before any paid pilot or subscription launch, LEDGER must compare compliant merchant-of-record/payment options available to the founder, verify payout to a Tunisian bank, fees, currency conversion, tax reporting, and local legal requirements. No borrowed address, nominee account, false residency, or circumvention of provider checks.
+
 ## Current verified baseline
 - Brand and repository exist; ASTRION is an early-stage project.
 - First product hypothesis: bilingual English/French enquiry-to-quotation assistant for small service businesses.
