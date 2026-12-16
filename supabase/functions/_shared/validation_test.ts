@@ -1,4 +1,4 @@
-import { isValidTenantId, validateEnquiryInput } from "./validation.ts";
+import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "./validation.ts";
 
 const tenant = "11111111-1111-4111-8111-111111111111";
 
@@ -37,4 +37,18 @@ Deno.test("rejects invalid language and overlong customer label", () => {
 Deno.test("rejects arrays and null bodies", () => {
   assertEquals(validateEnquiryInput(null), null);
   assertEquals(validateEnquiryInput([]), null);
+});
+
+Deno.test("accepts safe enquiry status and follow-up updates", () => {
+  assertEquals(validateEnquiryUpdate({ status: "qualified" }), { status: "qualified" });
+  assertEquals(validateEnquiryUpdate({ follow_up_at: null }), { follow_up_at: null });
+  assertEquals(validateEnquiryUpdate({ follow_up_at: "2026-12-20T10:00:00.000Z" }), { follow_up_at: "2026-12-20T10:00:00.000Z" });
+});
+
+Deno.test("rejects unsafe enquiry updates", () => {
+  assertEquals(validateEnquiryUpdate({ status: "admin" }), null);
+  assertEquals(validateEnquiryUpdate({ tenant_id: tenant }), null);
+  assertEquals(validateEnquiryUpdate({ follow_up_at: "tomorrow" }), null);
+  assertEquals(validateEnquiryUpdate({}), null);
+  assertEquals(validateEnquiryUpdate([]), null);
 });
