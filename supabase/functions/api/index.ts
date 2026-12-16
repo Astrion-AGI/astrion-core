@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isValidTenantId, validateEnquiryInput } from "../_shared/validation.ts";
+import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "../_shared/validation.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -49,7 +49,7 @@ Deno.serve(async (request: Request) => {
     const tenantId = url.searchParams.get("tenant_id");
     if (!isValidTenantId(tenantId)) return json({ error: "A valid tenant_id is required." }, 400, origin);
     const { data, error } = await supabase.from("enquiries")
-      .select("id,tenant_id,customer_label,request_text,language,status,created_at,updated_at")
+      .select("id,tenant_id,customer_label,request_text,language,status,follow_up_at,created_at,updated_at")
       .eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(100);
     if (error) return json({ error: "Could not load enquiries." }, 403, origin);
     return json({ data }, 200, origin);
@@ -70,9 +70,36 @@ Deno.serve(async (request: Request) => {
     if (!input) return json({ error: "Invalid enquiry fields." }, 400, origin);
     const { data, error } = await supabase.from("enquiries").insert({
       ...input, created_by: authData.user.id,
-    }).select("id,tenant_id,customer_label,request_text,language,status,created_at").single();
+    }).select("id,tenant_id,customer_label,request_text,language,status,follow_up_at,created_at,updated_at").single();
     if (error) return json({ error: "Could not create enquiry. Check tenant membership and input." }, 403, origin);
     return json({ data }, 201, origin);
+  }
+
+
+  const enquiryMatch = url.pathname.match(/\\/enquiries\\/([0-9a-f-]{36})$/i);
+  if (enquiryMatch && request.method === "PATCH") {
+    const enquiryId = enquiryMatch[1];
+    if (!isValidTenantId(enquiryId)) return json({ error: "Invalid enquiry id." }, 400, origin);
+    const length = Number(request.headers.get("content-length") ?? "0");
+    if (length > 4000) return json({ error: "Request body too large." }, 413, origin);
+    let body: unknown;
+    try {
+      const rawBody = await request.text();
+      if (new TextEncoder().encode(rawBody).byteLength > 4000) {
+        return json({ error: "Request body too large." }, 413, origin);
+      }
+      body = JSON.parse(rawBody);
+    } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
+    const update = validateEnquiryUpdate(body);
+    if (!update) return json({ error: "Invalid enquiry update." }, 400, origin);
+    const { data, error } = await supabase.from("enquiries")
+      .update({ ...update, updated_at: new Date().toISOString() })
+      .eq("id", enquiryId)
+      .select("id,tenant_id,customer_label,request_text,language,status,follow_up_at,created_at,updated_at")
+      .maybeSingle();
+    if (error) return json({ error: "Could not update enquiry." }, 403, origin);
+    if (!data) return json({ error: "Enquiry not found or not accessible." }, 404, origin);
+    return json({ data }, 200, origin);
   }
 
   return json({ error: "Route not found." }, 404, origin);
