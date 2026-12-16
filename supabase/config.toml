@@ -1,0 +1,4 @@
+project_id = "astrion-business-assistant"
+
+[functions.api]
+verify_jwt = true
