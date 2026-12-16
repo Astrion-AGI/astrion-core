@@ -6,7 +6,8 @@
 
 - `cassia-client.mjs`: server-side invoice creation locked to Cassia's Tron Nile testnet and USDT.
 - `verify-webhook.mjs`: HMAC-SHA256 signature verification over the raw request body, five-minute replay window, and event classification.
-- `verify-webhook.test.mjs`: dependency-free Node test suite for signature verification and activation policy.
+- `verify-webhook.test.mjs`: dependency-free Node tests for signature verification and activation policy.
+- `cassia-client.test.mjs`: mocked API tests proving invoice requests are restricted to Tron Nile testnet USDT and reject unsafe amount inputs.
 
 ## Why Tron Nile first
 
@@ -17,7 +18,7 @@ Cassia's published testing guide identifies Tron Nile (`tron:testnet`) as its te
 Requires Node.js 18 or later:
 
 ```bash
-node --test payments/cassia/verify-webhook.test.mjs
+node --test payments/cassia/*.test.mjs
 ```
 
 These tests cover local signature logic only. They do not prove Cassia connectivity or on-chain payment handling.
