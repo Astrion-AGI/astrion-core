@@ -12,7 +12,7 @@ function corsHeaders(origin: string | null): HeadersInit {
   const headers: Record<string, string> = {
     "Vary": "Origin",
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
   };
   if (origin && allowedOrigins.includes(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
