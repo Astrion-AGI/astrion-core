@@ -27,6 +27,7 @@ The first version is a prototype. Customer demand, pricing, and the best initial
 - `impact/` — human-impact mission, governance, and research directions
 - `prototype/` — early interactive product demo
 - `payments/cassia/` — testnet-only USDT payment adapter scaffold and webhook verification tests
+- `supabase/` — development-only authenticated API, tenant schema and row-level security scaffold
 - `.github/workflows/` — automated quality checks
 
 ## Quality automation
