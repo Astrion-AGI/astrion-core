@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "./_shared/validation.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
