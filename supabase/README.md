@@ -1,0 +1,50 @@
+# ASTRION Supabase development scaffold
+
+**Status:** Source committed; no Supabase project is connected or deployed. Use synthetic data only.
+
+## Components
+
+- `config.toml`: enables JWT verification at the Supabase Edge Function gateway.
+- `migrations/202612160001_initial_tenant_core.sql`: tenants, memberships, enquiries, owner-tenant creation RPC, and row-level security.
+- `functions/api/index.ts`: authenticated health and enquiry list/create endpoints.
+- `functions/_shared/validation.ts`: pure request validation.
+- `functions/_shared/validation_test.ts`: Deno unit tests run in GitHub Actions.
+
+## Development prerequisites
+
+1. Install the Supabase CLI and Deno 2.
+2. Create a separate development project only when ready; do not use a production project.
+3. Apply the migration with the Supabase CLI after reviewing it.
+4. Serve/deploy the `api` function using the CLI.
+5. Set `ASTRION_ALLOWED_ORIGINS` to a comma-separated exact list of approved frontend origins. Do not use `*`.
+6. Use the public anon key in the browser/function. Never put a service-role key in frontend code or this repository.
+
+Supabase supplies `SUPABASE_URL` and `SUPABASE_ANON_KEY` to deployed Edge Functions. The function forwards the user's bearer token to Supabase Auth and queries Postgres under that user's RLS identity.
+
+## Tenant onboarding
+
+After a user signs in, call the database RPC `create_tenant({ tenant_name, tenant_language })` with the authenticated Supabase client. It creates the tenant and owner membership in one database transaction. The returned tenant UUID can then be used in enquiry API requests. RLS, not the client-supplied UUID, enforces membership.
+
+## API
+
+- `GET /functions/v1/api/health` — non-sensitive health response.
+- `GET /functions/v1/api/enquiries?tenant_id=<uuid>` — lists at most 100 records visible under RLS.
+- `POST /functions/v1/api/enquiries` — creates a validated enquiry. Body: `{ "tenant_id": "<uuid>", "customer_label": "", "request_text": "...", "language": "en" }`.
+
+All protected routes require a valid Supabase access token. The API does not accept service-role credentials, does not call an AI provider, and does not send messages.
+
+## Test
+
+```sh
+deno test supabase/functions/_shared/validation_test.ts
+```
+
+These are unit tests for input validation only. They do not validate PostgreSQL policy behavior, authentication, deployment, CORS in a browser, or tenant isolation against a live project. Those require two independent test users and a dedicated staging project.
+
+## Free-tier and production warning
+
+The current Supabase Free plan is for development only: projects may pause after one week of inactivity and automatic backups are not included. Do not put real customer data in a disposable free project. Supabase Pro currently starts above ASTRION's USD 20/month infrastructure ceiling, so no paid upgrade is approved. See `product/BACKEND_STACK_EVALUATION_2026-12-16.md`.
+
+## Not ready for real customer data
+
+Before a supervised pilot, implement and test: cross-tenant denial, tenant-safe update/delete, export/deletion, rate limiting, audit logging, abuse controls, monitoring, backup/restore, retention policy, privacy disclosures, incident response, and SENTINEL review. No AI calls or payments are connected.
