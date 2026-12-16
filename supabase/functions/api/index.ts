@@ -5,8 +5,10 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL");
 const anonKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY");
 if (!supabaseUrl || !anonKey) throw new Error("Supabase function environment is incomplete.");
 
-const allowedOrigins = (Deno.env.get("ASTRION_ALLOWED_ORIGINS") ?? "")
-  .split(",").map((value) => value.trim()).filter(Boolean);
+const allowedOrigins = new Set([
+  "https://astrion-agi.github.io",
+  ...(Deno.env.get("ASTRION_ALLOWED_ORIGINS") ?? "").split(",").map((value) => value.trim()).filter(Boolean),
+]);
 
 function corsHeaders(origin: string | null): HeadersInit {
   const headers: Record<string, string> = {
