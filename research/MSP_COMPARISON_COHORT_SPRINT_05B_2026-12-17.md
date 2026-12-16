@@ -5,7 +5,7 @@ Status: public-source screening only; not a claim that these firms do not use or
 
 ## Purpose
 
-The first MSP register over-represents companies featured in AI vendor success stories. This companion cohort helps reduce that publication bias by identifying smaller MSPs with public evidence of a recurring managed-services business, operational systems, customer base or explicit service pricing, but without a public AI-agent deployment signal located in this research pass.
+The first MSP register over-represents companies featured in AI vendor success stories. This companion cohort reduces that publication bias by identifying smaller MSPs with public evidence of recurring managed-services business, operational systems, customer base or explicit service pricing, but without a public AI-agent deployment signal located in this research pass.
 
 **Important:** "No public AI spend evidence found" means not found in the sources reviewed. It does not mean the company does not pay for AI. These firms form a comparison sample, not verified no-AI controls.
 
@@ -13,16 +13,16 @@ The first MSP register over-represents companies featured in AI vendor success s
 
 | Company | Market | Public buyer/budget/pain signal | AI spend status in this pass | Research hypothesis |
 |---|---|---|---|---|
-| Earney IT — https://www.earneyit.com/ (domain requires confirmation before use) | United States | Kaseya case study describes 10 employees and a past state of fragmented vendors, Excel tracking and operational mess; company rebuilt on integrated MSP platform. | No public AI spend located; paid Kaseya platform deployment is evidence of operational software investment, not AI spend. | Potential workflow standardization / reporting / integration gaps outside core Kaseya stack. |
-| Clarity Technical Solutions — https://clarityts.com/ (domain requires confirmation before use) | United States | Kaseya case study describes 10–100 employee customers and disconnected platforms across operations, service delivery, security and backup. | No public AI spend located; Kaseya platform investment documented. | Potential exception handling and cross-platform operational reporting. |
-| Orchestrate Technologies — https://orchestrate.tech/ (domain requires confirmation before use) | United States | Syncro case study describes a 10–15 person MSP and 43% reduction in ticket handling time through platform automation. | No public AI-agent spend evidence located; Syncro automation platform usage documented. | Potential onboarding/offboarding and management reporting outside ticket handling. |
-| NCDS CANADA Inc. — https://www.ncds.ca/ | Canada | Public site explicitly targets businesses with 10–50 employees and sells managed IT, cybersecurity, Microsoft 365, device, network and backup support. | No public AI spend evidence located. | Possible recurring admin workflows across M365, devices, backups and client reporting; pain not yet verified. |
-| Inflection Point — https://inflectionpoint.uk/ | United Kingdom | Publishes managed IT pricing: 25 users from £1,225/month, including helpdesk, monitoring, patching, M365 admin and starters/leavers. | No public AI spend evidence located. | Good budget signal from published recurring service contract; possible onboarding/offboarding coordination, service reporting and admin automation. |
-| HGC IT — https://hgcit.co.uk/ | United Kingdom | Publishes managed IT for 5–50 staff, from £30/user/month; includes helpdesk, monitoring, patching, M365, cloud and backup. | No public AI spend evidence located. | Potential lean-provider admin automation, reporting and customer onboarding; likely lower ability to pay than larger MSPs. |
-| Prime Potential — https://prime-potential.co.uk/ | United Kingdom | Public site says most SME clients have 10–50 staff, sells fixed monthly support packages and offers co-managed IT. | No public AI spend evidence located. | Potential workflow coordination across helpdesk, client communication and service review. |
-| PIP — https://pip.com.au/ | Australia | Public site targets Sydney SMBs with 10–50 staff and describes recurring reactive IT issues, owner burden, lack of visibility and slow providers. | No public AI spend evidence located. | Pain signal around reactive work and service visibility; explore client intake, reporting and follow-up. |
-| Otto IT — https://www.ottoit.com.au/ | Australia | Public profile reports 11–50 employees, 231+ clients, managed IT, cybersecurity, AI & automation services. | AI service capability visible, but no specific internal paid AI deployment verified. | More likely competitor/partner benchmark than customer; inspect whether it buys specialist delivery. |
-| Senri — https://www.senri.co.uk/ | United Kingdom | Public site targets small businesses with 1–50 staff; services include helpdesk, M365, cyber security, device management, AI automation and monitoring. | AI service offering visible; internal paid AI spend not verified. | Likely competitor/partner benchmark; potential overflow implementation partnership only if public evidence supports subcontracting demand. |
+| Earney IT | United States | Kaseya case study describes 10 employees and a past state of fragmented vendors, Excel tracking and operational mess; company rebuilt on integrated MSP platform. | No public AI spend located; paid Kaseya platform deployment is evidence of operational software investment, not AI spend. | Potential workflow standardization / reporting / integration gaps outside core Kaseya stack. |
+| Clarity Technical Solutions | United States | Kaseya case study describes customers with 10–100 employees and disconnected platforms across operations, service delivery, security and backup. | No public AI spend located; Kaseya platform investment documented. | Potential exception handling and cross-platform operational reporting. |
+| Orchestrate Technologies | United States | Syncro case study describes a 10–15 person MSP and 43% reduction in ticket handling time through platform automation. | No public AI-agent spend evidence located; Syncro automation platform usage documented. | Potential onboarding/offboarding and management reporting outside ticket handling. |
+| NCDS CANADA Inc. | Canada | Public site explicitly targets businesses with 10–50 employees and sells managed IT, cybersecurity, Microsoft 365, device, network and backup support. | No public AI spend evidence located. | Possible recurring admin workflows across M365, devices, backups and client reporting; pain not yet verified. |
+| Inflection Point | United Kingdom | Publishes managed IT pricing: 25 users from £1,225/month, including helpdesk, monitoring, patching, M365 admin and starters/leavers. | No public AI spend evidence located. | Good budget signal from published recurring service contract; possible onboarding/offboarding coordination, service reporting and admin automation. |
+| HGC IT | United Kingdom | Publishes managed IT for 5–50 staff, from £30/user/month; includes helpdesk, monitoring, patching, M365, cloud and backup. | No public AI spend evidence located. | Potential lean-provider admin automation, reporting and customer onboarding; likely lower ability to pay than larger MSPs. |
+| Prime Potential | United Kingdom | Public site says most SME clients have 10–50 staff, sells fixed monthly support packages and offers co-managed IT. | No public AI spend evidence located. | Potential workflow coordination across helpdesk, client communication and service review. |
+| PIP | Australia | Public site targets Sydney SMBs with 10–50 staff and describes recurring reactive IT issues, owner burden, lack of visibility and slow providers. | No public AI spend evidence located. | Pain signal around reactive work and service visibility; explore client intake, reporting and follow-up. |
+| Otto IT | Australia | Public profile reports 11–50 employees, 231+ clients, managed IT, cybersecurity, AI & automation services. | AI service capability visible, but no specific internal paid AI deployment verified. | More likely competitor/partner benchmark than customer; inspect whether it buys specialist delivery. |
+| Senri | United Kingdom | Public site targets small businesses with 1–50 staff; services include helpdesk, M365, cyber security, device management, AI automation and monitoring. | AI service offering visible; internal paid AI spend not verified. | Likely competitor/partner benchmark; potential overflow implementation partnership only if public evidence supports subcontracting demand. |
 
 ## Evidence sources
 
@@ -37,6 +37,8 @@ The first MSP register over-represents companies featured in AI vendor success s
 - Otto IT company profile: https://au.linkedin.com/company/ottoit
 - Senri: https://www.senri.co.uk/services/managed-it
 
+Official website URLs for Earney IT, Clarity Technical Solutions and Orchestrate Technologies were not independently verified in this pass and are intentionally not supplied.
+
 ## Interpretation
 
 - The strongest explicit recurring budget signal in this cohort is Inflection Point's published 25-user service price of £1,225/month. This is its own advertised price, not proof of margin or willingness to buy ASTRION.
@@ -47,8 +49,8 @@ The first MSP register over-represents companies featured in AI vendor success s
 
 ## Shortlist implications
 
-For the first paid-customer probability, the best discovery shortlist now spans:
-1. Community Technology Services — documented AI agent adoption and explicitly stated adjacent workflow wishes.
+For first-customer probability, the best discovery shortlist now spans:
+1. Community Technology Services — documented AI-agent adoption and explicitly stated adjacent workflow wishes.
 2. InsITe — documented AI adoption and a stated reporting/data-quality roadmap.
 3. Starport — documented AI adoption and a stated underused insights layer; larger buyer.
 4. Modo Networks — documented AI adoption and stated cross-ticket pattern-recognition opportunity.
