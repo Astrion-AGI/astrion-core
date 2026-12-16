@@ -11,6 +11,8 @@
 - `webhook-handler.test.mjs`: tests confirmed-only activation, canonical invoice checks, amount mismatch, and signature rejection.
 - `schema.postgres.sql`: proposed PostgreSQL tables and unique constraints for payment intents and webhook-event deduplication. This is not applied to a live database.
 - `cassia-client.test.mjs`: mocked API tests proving invoice requests are restricted to Tron Nile testnet USDT and reject unsafe amount inputs.
+- `payment-intent-service.mjs`: reserves a local idempotency key before provider calls, uses a server-side fixed plan map, and refuses automatic retries after an uncertain outcome.
+- `payment-intent-service.test.mjs`: tests reservation ordering, duplicate requests, unknown outcomes, arbitrary-plan rejection, and provider response invariants.
 
 ## Why Tron Nile first
 
@@ -32,6 +34,8 @@ These tests cover local signature and webhook-policy logic using mocks. They do 
 
 ## Server integration contract
 
+Use `createPaymentIntent` to reserve a unique local intent before contacting Cassia. Existing pending requests return the original invoice; uncertain creation outcomes are held for reconciliation and never automatically retried. The database adapter must implement the documented transactional repository methods.
+
 The application backend must:
 1. Authenticate the customer and derive the order/subscription from trusted server-side records. Never accept an arbitrary amount, plan, user ID, or entitlement from the browser.
 2. Create a unique local payment-intent row before calling Cassia. Enforce a database uniqueness constraint on the local idempotency key because Cassia's invoice-create endpoint is not idempotent.
@@ -52,7 +56,7 @@ The application backend must:
 
 ## Not implemented yet
 
-- HTTP routes / deployment adapter and a concrete database repository implementation.
+- HTTP routes / deployment adapter and a concrete database repository implementation, including the transactional methods required by the payment-intent service.
 - Applying the proposed PostgreSQL schema after the production database is selected; subscription lifecycle and reconciliation.
 - QR rendering / customer checkout UI.
 - Webhook endpoint registration or live Cassia API call.
