@@ -39,7 +39,9 @@ export async function createTestnetUsdtInvoice({
     body: JSON.stringify({
       chain: TEST_CHAIN,
       token: "USDT",
-      amount,
+      // Cassia's published API schema requires a JSON number.
+      // Input remains a validated decimal string to avoid caller-side float handling.
+      amount: Number(amount),
       metadata: { order_id: orderId, environment: "astrion_test" },
     }),
     signal: AbortSignal.timeout(15000),
