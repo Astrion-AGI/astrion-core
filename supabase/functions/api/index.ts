@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "../_shared/validation.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
-const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+const anonKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY");
 if (!supabaseUrl || !anonKey) throw new Error("Supabase function environment is incomplete.");
 
 const allowedOrigins = (Deno.env.get("ASTRION_ALLOWED_ORIGINS") ?? "")
@@ -14,7 +14,7 @@ function corsHeaders(origin: string | null): HeadersInit {
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
     "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
   };
-  if (origin && allowedOrigins.includes(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  if (origin && allowedOrigins.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
 
@@ -27,7 +27,7 @@ function json(body: unknown, status = 200, origin: string | null = null): Respon
 
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("origin");
-  if (origin && !allowedOrigins.includes(origin)) return json({ error: "Origin not allowed." }, 403, null);
+  if (origin && !allowedOrigins.has(origin)) return json({ error: "Origin not allowed." }, 403, null);
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
 
   const url = new URL(request.url);
