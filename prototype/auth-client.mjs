@@ -31,22 +31,31 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
     return { payload, response };
   }
 
+  let refreshInFlight = null;
   async function refreshSession() {
-    if (!session?.refresh_token) {
-      session = null;
-      throw new Error("Your session expired. Please sign in again.");
+    if (refreshInFlight) return refreshInFlight;
+    refreshInFlight = (async () => {
+      if (!session?.refresh_token) {
+        session = null;
+        throw new Error("Your session expired. Please sign in again.");
+      }
+      const response = await fetchImpl(`${base}/auth/v1/token?grant_type=refresh_token`, {
+        method: "POST",
+        headers: headers(false),
+        body: JSON.stringify({ refresh_token: session.refresh_token }),
+      });
+      const { payload } = await readResponse(response);
+      if (!response.ok || !payload.access_token || !payload.refresh_token || !payload.user) {
+        session = null;
+        throw new Error("Your session expired. Please sign in again.");
+      }
+      session = payload;
+    })();
+    try {
+      await refreshInFlight;
+    } finally {
+      refreshInFlight = null;
     }
-    const response = await fetchImpl(`${base}/auth/v1/token?grant_type=refresh_token`, {
-      method: "POST",
-      headers: headers(false),
-      body: JSON.stringify({ refresh_token: session.refresh_token }),
-    });
-    const { payload } = await readResponse(response);
-    if (!response.ok || !payload.access_token || !payload.refresh_token || !payload.user) {
-      session = null;
-      throw new Error("Your session expired. Please sign in again.");
-    }
-    session = payload;
   }
 
   async function request(path, { method = "GET", body, authenticated = false, retryAuth = true } = {}) {
