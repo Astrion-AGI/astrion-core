@@ -25,16 +25,12 @@ The tests validate the deterministic arithmetic helper only. They do not validat
 ## 2. Static code review findings
 
 ### Finding P-01 — Status changes are applied before Save
-**Severity:** Medium  
-The status dropdown's change handler immediately mutates the in-memory lead and re-renders the list. The UI also presents a separate Save Changes button. This makes the apparent save boundary misleading: status changes are already applied before Save is clicked.
-
-**Recommendation:** Keep a draft copy of editable status and follow-up values. Apply both only on Save, or remove the separate Save action and clearly label immediate updates.
+**Status: Fixed in feature branch**  
+Removed the immediate mutation handler. The selected status is now applied when Save Changes is clicked, alongside the follow-up date. Browser interaction testing is still required.
 
 ### Finding P-02 — “Quotes drafted” metric counts status values
-**Severity:** Medium  
-The dashboard's quote count is calculated as the number of leads whose pipeline status is `Quoted`. It does not count actual quotation objects or saved quote drafts.
-
-**Recommendation:** Rename the metric to “Enquiries marked quoted” until a separate quote entity and lifecycle are implemented.
+**Status: Fixed in feature branch**  
+Renamed the metric to “Enquiries marked quoted” (and translated it in French). The underlying count remains a pipeline-status count, not a quote-object count.
 
 ### Finding P-03 — Quote total is not linked to a saved enquiry quote
 **Severity:** Medium  
@@ -80,4 +76,4 @@ These observations are based on source inspection, not a complete security or ac
 
 ## 5. Release decision
 
-**Prototype remains demo-only.** The arithmetic helper's existing tests pass, but P-01 through P-03 should be corrected before describing the quote workflow as production-ready. Browser/device QA remains outstanding.
+P-01 and P-02 were corrected in the feature branch. P-03 remains open: there is no persistent quote entity, line-item model or approval lifecycle. **Prototype remains demo-only.** The arithmetic helper's existing tests pass, but browser/device QA remains outstanding.
