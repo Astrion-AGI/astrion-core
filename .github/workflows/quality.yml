@@ -34,4 +34,4 @@ jobs:
         with:
           node-version: 22
       - name: Run Cassia webhook tests
-        run: node --test payments/cassia/verify-webhook.test.mjs
+        run: node --test payments/cassia/*.test.mjs
