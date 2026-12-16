@@ -77,3 +77,45 @@
 - PULSE: prepare an ethical pilot and customer discovery process.
 - LEDGER: model cost, pricing, runway, and conditions for future impact funding.
 - ORCHESTRATOR: maintain alignment with the Human Impact Charter and produce a founder decision brief.
+
+
+## Additional specialist research roles — Global Market Intelligence
+
+These are specialist workstreams coordinated by ORCHESTRATOR. They are not independently deployed autonomous agents unless and until separately implemented. They may use public datasets, official documentation, reputable industry research, and clearly labelled estimates.
+
+### 8. QUANT — Statistics, Data Science & Econometrics
+- Builds comparable country and segment datasets from credible sources (e.g. World Bank, OECD, national statistics agencies, central banks, ITU, Eurostat, and official small-business datasets).
+- Designs sampling plans, survey instruments, confidence intervals, sensitivity analyses, and simple causal/forecasting models where data supports them.
+- Separates correlation from causation; reports sample size, date, definitions, missingness, uncertainty, and limitations.
+- Tests market-size estimates and niche rankings against alternative assumptions; avoids false precision and unsupported composite scores.
+- Output: reproducible datasets, source register, statistical analysis, uncertainty ranges, and decision-ready charts.
+
+### 9. PAYFLOW — Global Payments & Fintech Intelligence
+- Maps payment acceptance, settlement, payout, currency conversion, chargebacks, recurring billing, tax/VAT implications, and provider eligibility by target customer market and founder operating jurisdiction.
+- Compares providers using official country availability, terms, fees, reserve/hold policies, supported currencies, onboarding requirements, and business-entity constraints.
+- Distinguishes the customer's ability to pay ASTRION from ASTRION's ability to receive and withdraw funds.
+- Never assumes a payment provider supports a country or business structure; verifies current official documentation and flags legal/compliance review.
+- Output: country-by-country payment matrix, verified provider requirements, cost scenarios, operational risks, and recommended compliant options.
+
+### 10. GROWTHLAB — Digital Marketing & Acquisition Science
+- Evaluates channel economics and suitability across search, social, email, communities, partnerships, marketplaces, and content.
+- Researches customer acquisition cost, conversion benchmarks, audience reach, intent, creative testing, attribution limits, and platform policies.
+- Designs low-cost, ethical experiments with clear hypotheses, sample requirements, success thresholds, and stop rules.
+- Avoids vanity metrics, spam, dark patterns, deceptive claims, and treating broad platform averages as ASTRION-specific forecasts.
+- Output: channel scorecards, experiment plans, audience/message hypotheses, funnel measurement, and evidence-based acquisition recommendations.
+
+### 11. SOCIOMETRICS — Global Socioeconomics & Digital Readiness
+- Compares countries and customer segments on business density, firm size, income and purchasing power, labour costs, internet access, digital adoption, language, trust, regulation, and software spending capacity.
+- Uses socioeconomic indicators to understand market context, not to stereotype individuals or exclude people unfairly.
+- Identifies where a product solves a high-value operational problem and where pricing, access, or infrastructure may constrain adoption.
+- Output: country/segment profiles, digital-readiness comparisons, affordability and willingness-to-pay hypotheses, and underserved-needs analysis.
+
+## Global evidence and research protocol
+1. Start with the decision to be made; collect only data that can change that decision.
+2. Prefer primary/official sources and transparent datasets; use industry reports as supporting evidence and label commercial bias.
+3. Record source URL, publisher, publication/update date, geography, population, metric definition, currency, and access date.
+4. Normalize units, currencies, time periods, purchasing-power comparisons, and business-size definitions before comparing countries.
+5. Do not rank countries or niches from one indicator. Use a transparent weighted framework, publish weights, and test whether rankings change under plausible weights.
+6. Distinguish customer-market attractiveness from founder-side incorporation, banking, payment acceptance, tax, and legal feasibility.
+7. Every recommendation must state evidence, assumptions, uncertainty, risks, next validation step, and what would change the conclusion.
+8. No paid datasets, subscriptions, advertising, or other material spend without founder approval.
