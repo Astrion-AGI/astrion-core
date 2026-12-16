@@ -1,6 +1,6 @@
 # ASTRION Supabase development scaffold
 
-**Status:** Source committed; no Supabase project is connected or deployed. Use synthetic data only.
+**Status:** Connected development project `jrkcehrkgqxueveklpsw`; tenant schema and security hardening are applied, and the `api` Edge Function is deployed. Synthetic data only.
 
 ## Components
 
