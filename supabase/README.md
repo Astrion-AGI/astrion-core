@@ -42,7 +42,17 @@ deno test supabase/functions/_shared/validation_test.ts
 
 The browser prototype includes an optional Supabase Auth adapter (`prototype/auth-client.mjs`) and an intentionally blank public config file (`prototype/backend-config.js`). It supports sign-up/sign-in, a single workspace, and authenticated enquiry list/create/update. Access tokens are memory-only and disappear on refresh; the frontend remains in demo mode until a development project URL and public anon key are configured. Never place a service-role key in browser code.
 
-These are unit tests for input validation and client request/session behaviour only. They do not validate PostgreSQL policy behavior, authentication, deployment, CORS in a browser, or tenant isolation against a live project. Those require two independent test users and a dedicated staging project.
+These are unit tests for input validation and client request/session behaviour only. They do not prove live RLS behaviour.
+
+A two-user/two-tenant database integration script is provided at `supabase/tests/tenant_isolation.test.sql`. On a disposable local Supabase stack, apply migrations and run:
+
+```sh
+supabase start
+supabase db reset
+psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/tenant_isolation.test.sql
+```
+
+The SQL script uses synthetic `.invalid` email addresses and rolls its transaction back. It is a prepared integration test, not yet executed in this environment. They do not validate PostgreSQL policy behavior, authentication, deployment, CORS in a browser, or tenant isolation against a live project. Those require two independent test users and a dedicated staging project.
 
 ## Free-tier and production warning
 
