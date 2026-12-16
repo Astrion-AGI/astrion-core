@@ -29,3 +29,27 @@ export function validateEnquiryInput(value: unknown): EnquiryInput | null {
 export function isValidTenantId(value: string | null): value is string {
   return typeof value === "string" && UUID.test(value);
 }
+
+export type EnquiryUpdate = {
+  status?: "new" | "qualified" | "waiting" | "quoted" | "won" | "lost";
+  follow_up_at?: string | null;
+};
+
+export function validateEnquiryUpdate(value: unknown): EnquiryUpdate | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const input = value as Record<string, unknown>;
+  const allowed = new Set(["status", "follow_up_at"]);
+  if (Object.keys(input).length === 0 || Object.keys(input).some((key) => !allowed.has(key))) return null;
+  const result: EnquiryUpdate = {};
+  if ("status" in input) {
+    if (!["new", "qualified", "waiting", "quoted", "won", "lost"].includes(String(input.status))) return null;
+    result.status = input.status as EnquiryUpdate["status"];
+  }
+  if ("follow_up_at" in input) {
+    if (input.follow_up_at !== null) {
+      if (typeof input.follow_up_at !== "string" || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(input.follow_up_at) || Number.isNaN(Date.parse(input.follow_up_at))) return null;
+    }
+    result.follow_up_at = input.follow_up_at as string | null;
+  }
+  return result;
+}
