@@ -13,7 +13,7 @@ export class CassiaWebhookError extends Error {
 
 function toMicrounits(value) {
   const text = typeof value === "number" ? String(value) : value;
-  if (typeof text !== "string" || !/^(?:0|[1-9]\\d*)(?:\\.\\d{1,6})?$/.test(text)) {
+  if (typeof text !== "string" || !/^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/.test(text)) {
     throw new CassiaWebhookError("Invalid Cassia decimal amount.");
   }
   const [whole, fraction = ""] = text.split(".");
