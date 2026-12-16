@@ -49,6 +49,7 @@ Deno.test("rejects unsafe enquiry updates", () => {
   assertEquals(validateEnquiryUpdate({ status: "admin" }), null);
   assertEquals(validateEnquiryUpdate({ tenant_id: tenant }), null);
   assertEquals(validateEnquiryUpdate({ follow_up_at: "tomorrow" }), null);
+  assertEquals(validateEnquiryUpdate({ follow_up_at: "2026-02-31T10:00:00.000Z" }), null);
   assertEquals(validateEnquiryUpdate({}), null);
   assertEquals(validateEnquiryUpdate([]), null);
 });
