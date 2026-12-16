@@ -35,3 +35,16 @@ jobs:
           node-version: 22
       - name: Run Cassia webhook tests
         run: node --test payments/cassia/*.test.mjs
+
+  backend-validation-tests:
+    name: Backend validation tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run pure backend validation tests
+        run: deno test supabase/functions/_shared/validation_test.ts
