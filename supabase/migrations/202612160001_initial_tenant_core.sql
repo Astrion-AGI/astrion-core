@@ -39,7 +39,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
   select exists (
     select 1 from public.memberships m
@@ -54,7 +54,7 @@ create or replace function public.create_tenant(tenant_name text, tenant_languag
 returns uuid
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   new_tenant_id uuid;
