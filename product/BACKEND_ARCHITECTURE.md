@@ -129,3 +129,10 @@ The static prototype now has an optional development-only Supabase Auth connecti
 - The API supports authenticated PATCH for status/follow-up updates, with an allowlisted payload and RLS enforcement.
 
 The adapter and API are not live-connected. The Supabase project has not been created, migration not applied, Edge Function not deployed, and no real authentication or cross-tenant integration test has been performed. Use synthetic data only.
+
+
+## 13. PostgreSQL RLS integration test
+
+A repeatable two-user/two-tenant SQL test is committed at `supabase/tests/tenant_isolation.test.sql`. GitHub Actions runs it against PostgreSQL 16 with a minimal `auth.users` table and `auth.uid()` JWT-claim shim, applying the actual tenant migration first. It checks cross-tenant read/update/insert denial, blocks direct membership self-assignment, and confirms a user can update their own enquiry. The complete CI workflow passed at [run 49849893331](https://github.com/Astrion-AGI/astrion-core/actions/runs/49849893331).
+
+This does not replace testing against a real Supabase project or a full hosted Auth/JWT/CORS integration test.
