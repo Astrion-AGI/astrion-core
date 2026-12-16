@@ -49,7 +49,7 @@ A two-user/two-tenant database integration script is provided at `supabase/tests
 ```sh
 supabase start
 supabase db reset
-psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/tenant_isolation.test.sql
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/tenant_isolation.test.sql
 ```
 
 The SQL script uses synthetic `.invalid` email addresses and rolls its transaction back. It is a prepared integration test, not yet executed in this environment. They do not validate PostgreSQL policy behavior, authentication, deployment, CORS in a browser, or tenant isolation against a live project. Those require two independent test users and a dedicated staging project.
