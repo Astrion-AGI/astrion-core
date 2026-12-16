@@ -6,6 +6,17 @@
 ## Operating rule
 The founder's instruction is to pursue the strongest evidence-backed, risk-adjusted path to success. Specialist roles are coordinated workstreams, not autonomous deployed agents. The founder retains approval over spending, legal commitments, customer outreach, partnerships, and production releases.
 
+
+
+## Market decision — first geography
+**Decision (16 December 2026): United States first for customer discovery.** Tunisia is not a target market for the initial customer-validation programme. The founder's concern is that local payment availability, purchasing power, and administrative friction could make it a poor first commercial test. The US is selected provisionally because it offers a large software-buying market, established online payment practices, and strong potential pricing; this is a market-entry hypothesis, not proof of product demand.
+
+- Recruit and interview US businesses remotely; no physical presence is required for discovery.
+- Keep Canada, the UK, Western Europe, and Australia as secondary markets for later comparison/expansion.
+- Keep product languages English and French. The initial US outreach and demo should be English-first; French remains a product capability for later markets and suitable US/Canadian users.
+- Compare the two product segments within the US before selecting a niche. Do not assume home services or B2B services has won.
+- Research sources: UK Government software-market analysis identifies the US as the main target export market for surveyed UK software firms due to demand and pricing; Intuit's 2026 AI Impact Report reports regular AI use among surveyed US small/midsize businesses reached 77% by January 2026. These are directional market signals, not evidence that ASTRION customers will buy.
+
 ## Current verified baseline
 - Brand and repository exist; ASTRION is an early-stage project.
 - First product hypothesis: bilingual English/French enquiry-to-quotation assistant for small service businesses.
@@ -27,7 +38,7 @@ The founder's instruction is to pursue the strongest evidence-backed, risk-adjus
 ## Priority 1 — Validate the customer problem
 | Task | Owner | Acceptance evidence | Status |
 |---|---|---|---|
-| Build a prospect universe of 30 reachable businesses: 15 home/property, 15 small B2B services | ATLAS + PULSE | Sourced list with public business contact route, segment, country, and source; no personal data beyond public business contact details | Next |
+| Build a US-only prospect universe of 30 reachable businesses: 15 home/property, 15 small B2B services | ATLAS + PULSE | Sourced list of US businesses with public business contact route, segment, city/state, and source; no personal data beyond public business contact details | Next |
 | Recruit 10–15 owner/manager interviews, aiming for at least 5 per segment | PULSE | Consented interview records using anonymous codes | Not started |
 | Conduct the first 5 interviews before expanding feature scope | Founder + ATLAS | Five completed, anonymised interview records | Founder participation needed |
 | Observe at least 3 enquiry-to-quote workflows using fictional/redacted examples | NOVA + ATLAS | Workflow maps and time estimates with participant consent | Not started |
@@ -78,7 +89,7 @@ No outreach, marketing email, campaign, or contact import is authorised by this 
 | Fund public-benefit work only after runway, legal and impact safeguards are met | Founder + LEDGER + SENTINEL | Approved budget and measurable beneficiary-led outcome | Later |
 
 ## Next execution sequence
-1. ATLAS/PULSE: prepare a sourced 30-business recruitment list across both candidate segments.
+1. ATLAS/PULSE: prepare a sourced US-only 30-business recruitment list (15 home/property, 15 small B2B services), prioritising independent owner-led firms and public business contact routes.
 2. NOVA/FORGE/SENTINEL: execute prototype QA and produce a defect report.
 3. PULSE: prepare the five-minute fictional-data demo and interview recruitment copy.
 4. LEDGER: prepare a low-cost operating and AI-usage budget with a hard spend ceiling proposal.
