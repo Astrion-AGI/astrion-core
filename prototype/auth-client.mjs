@@ -1,0 +1,84 @@
+const normalizeBase = (value) => String(value ?? "").replace(/\/+$/, "");
+
+export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
+  const base = normalizeBase(supabaseUrl);
+  if (!/^https:\/\//i.test(base)) throw new Error("A valid HTTPS Supabase URL is required.");
+  if (!anonKey || typeof anonKey !== "string") throw new Error("A public Supabase anon key is required.");
+
+  let session = null;
+  const headers = (authenticated = false) => ({
+    apikey: anonKey,
+    "Content-Type": "application/json",
+    ...(authenticated && session?.access_token
+      ? { Authorization: `Bearer ${session.access_token}` }
+      : {}),
+  });
+
+  async function request(path, { method = "GET", body, authenticated = false } = {}) {
+    const response = await fetchImpl(`${base}${path}`, {
+      method,
+      headers: headers(authenticated),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const raw = await response.text();
+    let payload = {};
+    try { payload = raw ? JSON.parse(raw) : {}; } catch { payload = {}; }
+    if (!response.ok) {
+      const message = payload.msg || payload.message || payload.error_description || payload.error || "Request failed.";
+      throw new Error(String(message).slice(0, 240));
+    }
+    return payload;
+  }
+
+  return Object.freeze({
+    isConfigured: true,
+    hasSession: () => Boolean(session?.access_token),
+    currentUser: () => session?.user ?? null,
+    async signUp(email, password) {
+      const result = await request("/auth/v1/signup", { method: "POST", body: { email, password } });
+      session = result.session ?? null;
+      return { user: result.user ?? null, needsEmailConfirmation: !session };
+    },
+    async signIn(email, password) {
+      const result = await request("/auth/v1/token?grant_type=password", {
+        method: "POST", body: { email, password },
+      });
+      if (!result.access_token || !result.user) throw new Error("Sign-in did not return a valid session.");
+      session = result;
+      return result.user;
+    },
+    async signOut() {
+      if (session?.access_token) {
+        await request("/auth/v1/logout", { method: "POST", authenticated: true });
+      }
+      session = null;
+    },
+    async createTenant(name, language = "en") {
+      if (!session?.access_token) throw new Error("Sign in before creating a workspace.");
+      if (!["en", "fr"].includes(language)) throw new Error("Unsupported workspace language.");
+      return request("/rest/v1/rpc/create_tenant", {
+        method: "POST", authenticated: true,
+        body: { tenant_name: name, tenant_language: language },
+      });
+    },
+    async listMemberships() {
+      if (!session?.access_token) throw new Error("Sign in first.");
+      return request("/rest/v1/memberships?select=tenant_id,role,created_at,tenants(name)&order=created_at.asc", {
+        authenticated: true,
+      });
+    },
+    async listEnquiries(tenantId) {
+      if (!session?.access_token) throw new Error("Sign in first.");
+      const query = new URLSearchParams({ tenant_id: tenantId });
+      const result = await request(`/functions/v1/api/enquiries?${query}`, { authenticated: true });
+      return result.data ?? [];
+    },
+    async createEnquiry(input) {
+      if (!session?.access_token) throw new Error("Sign in first.");
+      const result = await request("/functions/v1/api/enquiries", {
+        method: "POST", authenticated: true, body: input,
+      });
+      return result.data;
+    },
+  });
+}
