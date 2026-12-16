@@ -70,7 +70,7 @@ export async function createPaymentIntent({
     if (existing.status === "pending" && existing.providerInvoice) {
       return { status: "existing_invoice", intent: existing };
     }
-    if (existing.status === "creating") {
+    if (existing.status === "creating" || existing.status === "creation_unknown") {
       return { status: "creation_outcome_unknown", intentId: existing.id, retryAllowed: false };
     }
     return { status: "existing_intent_requires_review", intent: existing, retryAllowed: false };
