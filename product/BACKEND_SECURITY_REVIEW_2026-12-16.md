@@ -30,7 +30,7 @@
 ## Remaining blockers before real customer data
 
 1. Full hosted Auth end-to-end test: signup, confirmation email, sign-in, expired/invalid token, logout and recovery.
-2. Invoke the deployed health endpoint and protected routes from the actual browser origin; verify CORS and API key/header behavior.
+2. Invoke the deployed health endpoint and protected routes from the actual browser origin; CI now checks health/CORS plus missing and invalid bearer-token rejection. A full signed-in browser flow remains outstanding.
 3. Run the full latest CI workflow against all three ordered migrations and confirm a green conclusion.
 4. Add rate limiting, abuse controls, structured audit events, monitoring and request correlation.
 5. Implement account/data export, deletion, retention, backup and restore procedures.
