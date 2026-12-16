@@ -120,3 +120,36 @@ test("clears the session when refresh token is rejected", async () => {
   await assert.rejects(client.listMemberships(), /session expired/i);
   assert.equal(client.hasSession(), false);
 });
+
+test("coalesces concurrent refreshes so token rotation happens only once", async () => {
+  const calls = [];
+  const expiredToken = `header.${btoa(JSON.stringify({ exp: 1 })).replace(/=/g, "")}.signature`;
+  let releaseRefresh;
+  const refreshGate = new Promise(resolve => { releaseRefresh = resolve; });
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: async (url, options = {}) => {
+      calls.push({ url, options });
+      if (url.endsWith("/auth/v1/token?grant_type=password")) {
+        return new Response(JSON.stringify({ access_token: expiredToken, refresh_token: "refresh-once", user: { id: "u1" } }), { status: 200 });
+      }
+      if (url.endsWith("/auth/v1/token?grant_type=refresh_token")) {
+        await refreshGate;
+        return new Response(JSON.stringify({ access_token: "fresh-access", refresh_token: "rotated-refresh", user: { id: "u1" } }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/memberships")) {
+        return new Response("[]", { status: 200 });
+      }
+      return new Response(JSON.stringify({ message: "not found" }), { status: 404 });
+    },
+  });
+  await client.signIn("founder@example.com", "password");
+  const first = client.listMemberships();
+  const second = client.listMemberships();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.filter(x => x.url.endsWith("/auth/v1/token?grant_type=refresh_token")).length, 1);
+  releaseRefresh();
+  await Promise.all([first, second]);
+  assert.equal(calls.filter(x => x.url.endsWith("/auth/v1/token?grant_type=refresh_token")).length, 1);
+  assert.ok(calls.filter(x => x.url.includes("/rest/v1/memberships")).every(x => x.options.headers.Authorization === "Bearer fresh-access"));
+});
