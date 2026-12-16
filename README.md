@@ -23,7 +23,7 @@ The first version is a prototype. Customer demand, pricing, and the best initial
 
 ## Repository map
 - `agents/` — agent team charter, operating principles, and quality scorecard
-- `product/` — product specifications, market validation, pilot measurement, and tests
+- `product/` — product specifications, market validation, pilot measurement, integrations, and tests
 - `impact/` — human-impact mission, governance, and research directions
 - `prototype/` — early interactive product demo
 - `.github/workflows/` — automated quality checks
@@ -41,9 +41,13 @@ ASTRION is an early-stage project. We do not claim frontier-model capability, AG
 - [Agent Quality Scorecard](agents/QUALITY_SCORECARD.md)
 - [MVP Specification](product/MVP_SPEC.md)
 - [Market Validation Plan](product/VALIDATION_PLAN.md)
+- [Segment & Competitor Research](product/SEGMENT_COMPETITOR_RESEARCH.md)
 - [Customer Discovery Interview Kit](product/INTERVIEW_KIT.md)
+- [Sprint 2 Execution Record](product/SPRINT_02_EXECUTION.md)
+- [HubSpot-First Integration Plan](product/HUBSPOT_INTEGRATION_PLAN.md)
 - [Supervised Pilot Scorecard](product/PILOT_SCORECARD.md)
 - [Secure Backend Architecture](product/BACKEND_ARCHITECTURE.md)
 - [Prototype QA Checklist](product/PROTOTYPE_QA.md)
+- [Prototype Code Review](product/PROTOTYPE_CODE_REVIEW.md)
 - [Quote Calculator Tests](product/quote-calculator.test.mjs)
 - [Interactive Prototype](prototype/index.html)
