@@ -132,7 +132,7 @@ Every weekly review must report:
 
 **Still not complete / not verified:**
 - No independent synthetic-account end-to-end test of signup, email confirmation, login, workspace creation, enquiry CRUD and logout.
-- No browser refresh/session recovery; current prototype keeps access tokens in memory, so refresh ends the session.
+- Access-token refresh is now handled in memory before protected requests, with one retry after 401; invalid refresh tokens clear the session. Browser page refresh still ends the session because no persistent token storage is used.
 - No production backup/restore, export/deletion, retention, audit log, rate limiting, abuse controls, incident response or independent production security approval.
 - No AI provider, real customer communications, billing, checkout or live payments.
 - No real customer data. Do not use the development project for customer records.
