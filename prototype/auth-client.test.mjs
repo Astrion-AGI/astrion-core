@@ -1,0 +1,71 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createAuthClient } from "./auth-client.mjs";
+
+function mockFetch(routes, calls) {
+  return async (url, options = {}) => {
+    calls.push({ url, options });
+    const route = routes.find(([suffix, method]) => url.endsWith(suffix) && (method ?? "GET") === (options.method ?? "GET"));
+    if (!route) return new Response(JSON.stringify({ message: "not found" }), { status: 404 });
+    const result = route[2];
+    return new Response(JSON.stringify(typeof result === "function" ? result(options) : result), {
+      status: route[3] ?? 200, headers: { "Content-Type": "application/json" },
+    });
+  };
+}
+
+test("requires HTTPS and a public key", () => {
+  assert.throws(() => createAuthClient({ supabaseUrl: "http://localhost", anonKey: "x" }), /HTTPS/);
+  assert.throws(() => createAuthClient({ supabaseUrl: "https://example.supabase.co", anonKey: "" }), /anon key/);
+});
+
+test("signup does not pretend email-confirmation-only signup is an active session", async () => {
+  const calls = [];
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: mockFetch([["/auth/v1/signup", "POST", { user: { id: "u1" }, session: null }]], calls),
+  });
+  const result = await client.signUp("founder@example.com", "long-password");
+  assert.equal(result.needsEmailConfirmation, true);
+  assert.equal(client.hasSession(), false);
+  assert.equal(calls[0].options.headers.apikey, "public-key");
+  assert.equal("Authorization" in calls[0].options.headers, false);
+});
+
+test("sign-in keeps access token in memory and uses it for tenant API calls", async () => {
+  const calls = [];
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: mockFetch([
+      ["/auth/v1/token?grant_type=password", "POST", { access_token: "access-secret", user: { id: "u1" } }],
+      ["/rest/v1/rpc/create_tenant", "POST", { tenant_id: "t1" }],
+      ["/rest/v1/memberships?select=tenant_id,role,created_at,tenants(name)&order=created_at.asc", "GET", []],
+      ["/functions/v1/api/enquiries?tenant_id=t1", "GET", { data: [] }],
+      ["/auth/v1/logout", "POST", {}],
+    ], calls),
+  });
+  await client.signIn("founder@example.com", "password");
+  assert.equal(client.hasSession(), true);
+  await client.createTenant("ASTRION Demo", "en");
+  await client.listMemberships();
+  await client.listEnquiries("t1");
+  assert.ok(calls.slice(1, 4).every(x => x.options.headers.Authorization === "Bearer access-secret"));
+  assert.equal(calls.some(x => JSON.stringify(x.options).includes("service_role")), false);
+  await client.signOut();
+  assert.equal(client.hasSession(), false);
+});
+
+test("does not permit tenant operations without a session", async () => {
+  const client = createAuthClient({ supabaseUrl: "https://example.supabase.co", anonKey: "public-key", fetchImpl: async () => { throw new Error("unexpected network"); } });
+  await assert.rejects(client.createTenant("ASTRION"), /Sign in/);
+  await assert.rejects(client.listMemberships(), /Sign in/);
+  await assert.rejects(client.listEnquiries("t1"), /Sign in/);
+});
+
+test("surfaces safe provider errors without leaking response payloads", async () => {
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: async () => new Response(JSON.stringify({ msg: "Invalid login credentials", internal: "private" }), { status: 400 }),
+  });
+  await assert.rejects(client.signIn("x@example.com", "bad"), /Invalid login credentials/);
+});
