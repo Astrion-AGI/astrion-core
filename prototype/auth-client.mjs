@@ -14,17 +14,59 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
       : {}),
   });
 
-  async function request(path, { method = "GET", body, authenticated = false } = {}) {
-    const response = await fetchImpl(`${base}${path}`, {
+  function tokenExpiresSoon(token) {
+    try {
+      const part = token.split(".")[1];
+      if (!part) return false;
+      const normalized = part.replace(/-/g, "+").replace(/_/g, "/");
+      const claims = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
+      return Number.isFinite(claims.exp) && claims.exp * 1000 <= Date.now() + 60_000;
+    } catch { return false; }
+  }
+
+  async function readResponse(response) {
+    const raw = await response.text();
+    let payload = {};
+    try { payload = raw ? JSON.parse(raw) : {}; } catch { payload = {}; }
+    return { payload, response };
+  }
+
+  async function refreshSession() {
+    if (!session?.refresh_token) {
+      session = null;
+      throw new Error("Your session expired. Please sign in again.");
+    }
+    const response = await fetchImpl(`${base}/auth/v1/token?grant_type=refresh_token`, {
+      method: "POST",
+      headers: headers(false),
+      body: JSON.stringify({ refresh_token: session.refresh_token }),
+    });
+    const { payload } = await readResponse(response);
+    if (!response.ok || !payload.access_token || !payload.refresh_token || !payload.user) {
+      session = null;
+      throw new Error("Your session expired. Please sign in again.");
+    }
+    session = payload;
+  }
+
+  async function request(path, { method = "GET", body, authenticated = false, retryAuth = true } = {}) {
+    if (authenticated && session?.access_token && tokenExpiresSoon(session.access_token)) {
+      await refreshSession();
+    }
+    const send = () => fetchImpl(`${base}${path}`, {
       method,
       headers: headers(authenticated),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    const raw = await response.text();
-    let payload = {};
-    try { payload = raw ? JSON.parse(raw) : {}; } catch { payload = {}; }
+    let response = await send();
+    if (authenticated && response.status === 401 && retryAuth && session?.refresh_token) {
+      await refreshSession();
+      response = await send();
+    }
+    const { payload } = await readResponse(response);
     if (!response.ok) {
       const message = payload.msg || payload.message || payload.error_description || payload.error || "Request failed.";
+      if (authenticated && response.status === 401) session = null;
       throw new Error(String(message).slice(0, 240));
     }
     return payload;
