@@ -117,3 +117,15 @@ The repository now contains:
 - Shared input validation and Deno tests under `supabase/functions/_shared/`.
 
 This is source code only. No Supabase project, credentials, migration application, deployment, browser integration, live authentication test or cross-tenant integration test exists yet. The scaffold is not approved for real customer information.
+
+
+## 12. Authenticated prototype adapter — 16 December 2026
+
+The static prototype now has an optional development-only Supabase Auth connection:
+- `prototype/auth-client.mjs` implements signup, password sign-in, logout, workspace creation, membership lookup, and authenticated enquiry list/create/update requests.
+- `prototype/backend-config.js` contains blank public configuration placeholders. It must be populated only with the development project's URL and anon/publishable key. Never put a service-role key in browser code.
+- The browser holds the access token in memory only. Refreshing the page ends the session; refresh-token rotation and durable session management are intentionally not implemented.
+- The prototype supports one workspace per account for now. Multiple memberships are rejected rather than implicitly selecting one.
+- The API supports authenticated PATCH for status/follow-up updates, with an allowlisted payload and RLS enforcement.
+
+The adapter and API are not live-connected. The Supabase project has not been created, migration not applied, Edge Function not deployed, and no real authentication or cross-tenant integration test has been performed. Use synthetic data only.
