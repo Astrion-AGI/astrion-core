@@ -48,10 +48,13 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
       return result.user;
     },
     async signOut() {
-      if (session?.access_token) {
-        await request("/auth/v1/logout", { method: "POST", authenticated: true });
+      try {
+        if (session?.access_token) {
+          await request("/auth/v1/logout", { method: "POST", authenticated: true });
+        }
+      } finally {
+        session = null;
       }
-      session = null;
     },
     async createTenant(name, language = "en") {
       if (!session?.access_token) throw new Error("Sign in before creating a workspace.");
