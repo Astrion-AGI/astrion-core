@@ -110,6 +110,11 @@ on public.enquiries for update to authenticated
 using (public.is_tenant_member(tenant_id) and created_by = auth.uid())
 with check (public.is_tenant_member(tenant_id) and created_by = auth.uid());
 
+-- Supabase projects may apply permissive default table grants. Remove them explicitly
+-- before granting the minimum privileges required by this API.
+revoke all on table public.tenants, public.memberships, public.enquiries
+  from anon, authenticated;
+
 grant select on public.tenants to authenticated;
 grant select on public.memberships to authenticated;
 grant select, insert, update on public.enquiries to authenticated;
