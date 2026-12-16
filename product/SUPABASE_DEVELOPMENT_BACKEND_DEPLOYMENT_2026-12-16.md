@@ -36,7 +36,7 @@ The dedicated Supabase development project is connected and healthy. The initial
 - Follow-up query confirmed zero rows in tenants, memberships, and enquiries. No test customer data remains.
 - Supabase project issues/advisors returned no current findings at warning severity or above after hardening.
 - Edge Function deployment API returned ACTIVE version 3.
-- The complete five-job quality workflow, including both ordered migrations and PostgreSQL tenant-isolation tests, passed: [run 49856076947](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856076947). A later workflow added a live public-health/CORS smoke test; that smoke-test job passed in [run 49856291714](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856291714), while the remaining jobs were still running at report update time.
+- The complete five-job quality workflow, including both ordered migrations and PostgreSQL tenant-isolation tests, passed: [run 49856076947](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856076947). The latest six-job workflow, including the live public-health/CORS smoke test, passed in full: [run 49856291714](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856291714).
 
 ## Important limitations
 
