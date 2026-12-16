@@ -6,7 +6,10 @@
 
 - `cassia-client.mjs`: server-side invoice creation locked to Cassia's Tron Nile testnet and USDT.
 - `verify-webhook.mjs`: HMAC-SHA256 signature verification over the raw request body, five-minute replay window, and event classification.
-- `verify-webhook.test.mjs`: dependency-free Node tests for signature verification and activation policy.
+- `verify-webhook.test.mjs`: dependency-free Node tests for signature verification and event classification.
+- `webhook-handler.mjs`: framework-neutral webhook processing service. It verifies signatures, fetches Cassia's canonical invoice on `invoice.confirmed`, checks testnet/token/full amount, and delegates deduplication plus entitlement activation to a transactional repository.
+- `webhook-handler.test.mjs`: tests confirmed-only activation, canonical invoice checks, amount mismatch, and signature rejection.
+- `schema.postgres.sql`: proposed PostgreSQL tables and unique constraints for payment intents and webhook-event deduplication. This is not applied to a live database.
 - `cassia-client.test.mjs`: mocked API tests proving invoice requests are restricted to Tron Nile testnet USDT and reject unsafe amount inputs.
 
 ## Why Tron Nile first
@@ -25,7 +28,7 @@ Requires Node.js 18 or later:
 node --test payments/cassia/*.test.mjs
 ```
 
-These tests cover local signature logic only. They do not prove Cassia connectivity or on-chain payment handling.
+These tests cover local signature and webhook-policy logic using mocks. They do not prove Cassia connectivity, actual API credentials, webhook delivery, database transaction behavior, or on-chain payment handling.
 
 ## Server integration contract
 
@@ -49,8 +52,8 @@ The application backend must:
 
 ## Not implemented yet
 
-- HTTP routes / deployment adapter.
-- Database schema, order mapping, transactional idempotency, subscription lifecycle and reconciliation.
+- HTTP routes / deployment adapter and a concrete database repository implementation.
+- Applying the proposed PostgreSQL schema after the production database is selected; subscription lifecycle and reconciliation.
 - QR rendering / customer checkout UI.
 - Webhook endpoint registration or live Cassia API call.
 - Authentication, tenant authorization, monitoring, rate limiting and abuse controls.
