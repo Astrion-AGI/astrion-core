@@ -26,6 +26,7 @@ create table if not exists public.enquiries (
   request_text text not null check (char_length(request_text) between 1 and 8000),
   language text not null default 'en' check (language in ('en','fr')),
   status text not null default 'new' check (status in ('new','qualified','waiting','quoted','won','lost')),
+  follow_up_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
