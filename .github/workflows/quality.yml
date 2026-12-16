@@ -60,4 +60,4 @@ jobs:
         with:
           node-version: 22
       - name: Check prototype JavaScript and critical controls
-        run: node --test prototype/prototype.test.mjs
+        run: node --test prototype/*.test.mjs
