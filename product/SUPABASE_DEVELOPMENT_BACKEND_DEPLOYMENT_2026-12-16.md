@@ -9,7 +9,7 @@ The dedicated Supabase development project is connected and healthy. The initial
 - Region: `eu-west-1` (Europe)
 - Database: PostgreSQL 17
 - Plan: Free
-- Edge Function: `api`, version 4, status ACTIVE
+- Edge Function: `api`, version 5, status ACTIVE
 - Gateway JWT verification: disabled so the health route can be public; all protected routes manually require a Bearer token and verify it with `auth.getUser()`.
 - Public frontend configuration now contains only the project URL and publishable key. No secret/service-role key is stored in GitHub.
 
@@ -46,7 +46,7 @@ The dedicated Supabase development project is connected and healthy. The initial
 - No real customer data has been entered.
 - Live Supabase Auth sign-up/sign-in and email confirmation have not yet been exercised using an independent test account.
 - The browser prototype is configured with the public project URL and publishable key, but a full browser-origin end-to-end test has not been completed.
-- The public health route and exact GitHub Pages CORS origin passed a live external smoke test in GitHub Actions. Protected authenticated routes still need browser end-to-end testing.
+- The public health route and exact GitHub Pages CORS origin passed a live external smoke test in GitHub Actions. CI now also checks that protected enquiry routes reject missing and invalid bearer tokens. Successful authenticated browser CRUD still needs end-to-end testing.
 - The API does not call an AI model, send messages, create payment sessions, or process payments.
 - The current prototype holds access tokens in memory only; refreshing the page ends the session.
 - This is a development scaffold, not a production-ready or customer-data-ready service.
