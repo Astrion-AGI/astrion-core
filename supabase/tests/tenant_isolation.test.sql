@@ -64,6 +64,17 @@ begin
     raise exception 'RLS failure: user A inserted into user B tenant';
   end if;
 
+  rejected := false;
+  begin
+    insert into public.memberships (tenant_id, user_id, role)
+    values (tenant_b, auth.uid(), 'admin');
+  exception when insufficient_privilege then
+    rejected := true;
+  end;
+  if not rejected then
+    raise exception 'Privilege failure: authenticated user directly inserted a membership';
+  end if;
+
   update public.enquiries set status = 'qualified' where id = enquiry_a;
   get diagnostics changed_count = row_count;
   if changed_count <> 1 then
