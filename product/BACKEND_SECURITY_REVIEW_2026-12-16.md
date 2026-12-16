@@ -20,18 +20,18 @@
 ## Live verification
 
 - Project status: `ACTIVE_HEALTHY`, PostgreSQL 17, Europe region.
-- Both migrations are recorded in hosted migration history.
+- All three migrations are recorded in hosted migration history.
 - Confirmed all three application tables exist with RLS enabled.
 - Ran a transaction-scoped live test using synthetic test identities. It exercised tenant creation, own-tenant insert, cross-tenant read denial, cross-tenant update denial and direct membership self-assignment denial. No SQL error was returned.
 - The test transaction was rolled back. Follow-up query confirmed zero rows remain in tenants, memberships and enquiries.
-- Supabase project issue checks returned no findings at warning severity or above after hardening.
-- API Edge Function `api` is active at version 3.
+- Supabase security checks completed without findings at warning severity or above. Two informational unindexed-foreign-key findings were fixed by adding `memberships_user_id_idx` and `enquiries_created_by_idx`; these indexes are currently unused because the project has no production workload.
+- API Edge Function `api` is active at version 4. Gateway JWT verification is disabled to keep `/health` public; the function manually validates the bearer token with Supabase Auth before every protected route.
 
 ## Remaining blockers before real customer data
 
 1. Full hosted Auth end-to-end test: signup, confirmation email, sign-in, expired/invalid token, logout and recovery.
 2. Invoke the deployed health endpoint and protected routes from the actual browser origin; verify CORS and API key/header behavior.
-3. Run the full latest CI workflow against the complete ordered migration chain and confirm a green conclusion.
+3. Run the full latest CI workflow against all three ordered migrations and confirm a green conclusion.
 4. Add rate limiting, abuse controls, structured audit events, monitoring and request correlation.
 5. Implement account/data export, deletion, retention, backup and restore procedures.
 6. Review authentication settings, email delivery, CAPTCHA/rate limits and account recovery settings.
