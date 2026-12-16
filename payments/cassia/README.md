@@ -1,0 +1,57 @@
+# ASTRION × Cassia — testnet integration scaffold
+
+**Status:** Code scaffold committed; not connected to a Cassia account; not deployed; not yet run against Cassia testnet. No wallet, xpub, API key, webhook secret, or real funds have been supplied.
+
+## What is included
+
+- `cassia-client.mjs`: server-side invoice creation locked to Cassia's Tron Nile testnet and USDT.
+- `verify-webhook.mjs`: HMAC-SHA256 signature verification over the raw request body, five-minute replay window, and event classification.
+- `verify-webhook.test.mjs`: dependency-free Node test suite for signature verification and activation policy.
+
+## Why Tron Nile first
+
+Cassia's published testing guide identifies Tron Nile (`tron:testnet`) as its test network for USDT. Sepolia is also supported but its test stablecoin is USDC. This scaffold therefore uses Nile + USDT only. Mainnet chain identifiers are deliberately rejected by the client module.
+
+## Run the local unit tests
+
+Requires Node.js 18 or later:
+
+```bash
+node --test payments/cassia/verify-webhook.test.mjs
+```
+
+These tests cover local signature logic only. They do not prove Cassia connectivity or on-chain payment handling.
+
+## Server integration contract
+
+The application backend must:
+1. Authenticate the customer and derive the order/subscription from trusted server-side records. Never accept an arbitrary amount, plan, user ID, or entitlement from the browser.
+2. Create a unique local payment-intent row before calling Cassia. Enforce a database uniqueness constraint on the local idempotency key because Cassia's invoice-create endpoint is not idempotent.
+3. Use a server-side fixed plan-to-amount mapping. Keep amounts as decimal strings and validate against the expected order total.
+4. Call `createTestnetUsdtInvoice` from the server only. Never expose `CASSIA_API_KEY` to the browser.
+5. Display the returned deposit address, exact network (Tron Nile testnet), token (test USDT), amount and expiry. Clearly label this as test-only.
+6. Receive the webhook using the exact raw request bytes. Verify `X-Cassia-Timestamp` and `X-Cassia-Signature` before parsing or trusting the event.
+7. Persist verified webhook deliveries and deduplicate on `(event, invoice_id)` in a database transaction. Cassia retries deliveries; the handler must be idempotent.
+8. Match invoice ID, order ID, token, chain and received amount to the stored payment intent. Reject mismatches and underpayments.
+9. Activate access only after `invoice.confirmed`, not `invoice.paid`. The confirmed event should trigger a transactional, idempotent entitlement update.
+10. Keep refunds manual and wallet-controlled. Cassia is non-custodial and cannot reverse or refund transfers.
+
+## Required environment variables (values must never be committed)
+
+- `CASSIA_API_KEY` — test project key, server-side only.
+- `CASSIA_WEBHOOK_SECRET` — webhook signing secret, server-side only.
+- No mainnet or production credentials are supported by this scaffold.
+
+## Not implemented yet
+
+- HTTP routes / deployment adapter.
+- Database schema, order mapping, transactional idempotency, subscription lifecycle and reconciliation.
+- QR rendering / customer checkout UI.
+- Webhook endpoint registration or live Cassia API call.
+- Authentication, tenant authorization, monitoring, rate limiting and abuse controls.
+- Production refunds, cancellation and renewal handling.
+- Provider, company, legal, sanctions, tax and foreign-exchange due diligence.
+
+## Release restrictions
+
+This is a testnet-only engineering scaffold, not a payment service or launch approval. Do not paste seed phrases, private keys, xpubs, API keys, webhook secrets, identity documents or bank details into chat or GitHub. Do not connect a real wallet or accept mainnet/customer payments until Cassia's legal identity, security, terms, data handling, support and service continuity are independently assessed, and the founder has written legal/foreign-exchange advice for the relevant residence and operating jurisdiction.
