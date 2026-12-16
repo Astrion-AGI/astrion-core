@@ -13,6 +13,10 @@
 
 Cassia's published testing guide identifies Tron Nile (`tron:testnet`) as its test network for USDT. Sepolia is also supported but its test stablecoin is USDC. This scaffold therefore uses Nile + USDT only. Mainnet chain identifiers are deliberately rejected by the client module.
 
+**Credential clarification:** Cassia's current documentation describes project API keys as `csk_live_*`; it does not document a separate sandbox/test API-key class. The API key is a real credential, while testnet isolation is selected by the invoice chain (`tron:testnet`) and a wallet registered specifically for Nile. A key can potentially create mainnet invoices if another chain is passed, so keep it server-side and retain the hard-coded testnet allow-list. Do not generate/store the key until ASTRION has a secure server-side environment ready.
+
+**Wallet setup warning:** Cassia's dashboard's one-click "Generate" wallet flow registers wallets for all five mainnet chains plus both testnets. Do not use that flow for this test. Create a dedicated test wallet offline and register only the Tron Nile xpub through the manual wallet connection flow. Never enter or upload a seed phrase; never use an exchange deposit address or a personal wallet holding funds.
+
 ## Run the local unit tests
 
 Requires Node.js 18 or later:
