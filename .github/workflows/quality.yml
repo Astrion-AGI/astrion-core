@@ -22,3 +22,16 @@ jobs:
           node-version: 22
       - name: Run deterministic quote tests
         run: node --test product/quote-calculator.test.mjs
+
+  cassia-webhook-tests:
+    name: Cassia webhook verification tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Cassia webhook tests
+        run: node --test payments/cassia/verify-webhook.test.mjs
