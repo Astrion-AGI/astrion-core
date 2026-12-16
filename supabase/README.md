@@ -1,6 +1,6 @@
 # ASTRION Supabase development backend
 
-**Status:** Connected development project `jrkcehrkgqxueveklpsw`; both tenant migrations are applied and the `api` Edge Function is deployed (version 3). Use synthetic data only.
+**Status:** Connected development project `jrkcehrkgqxueveklpsw`; both tenant migrations are applied and the `api` Edge Function is deployed (version 4). Use synthetic data only.
 
 ## Components
 
