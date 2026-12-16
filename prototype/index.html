@@ -84,7 +84,8 @@ async function loadBackendEnquiries(preferredId=null){
 }
 async function activateAccount(){
   const memberships=await backendClient.listMemberships();
-  if(memberships.length){activeTenantId=memberships[0].tenant_id;}
+  if(memberships.length>1)throw new Error("This development prototype currently supports one workspace per account. No workspace was opened.");
+  if(memberships.length===1){activeTenantId=memberships[0].tenant_id;}
   else{const name=$("workspaceName").value.trim();if(name.length<2)throw new Error("Enter a workspace name with at least 2 characters.");activeTenantId=await backendClient.createTenant(name,lang);}
   backendMode=true;
   await loadBackendEnquiries();
@@ -93,8 +94,8 @@ async function activateAccount(){
   $("workspace").textContent="● "+(memberships[0]?.tenants?.name||$("workspaceName").value.trim());
   $("notice").textContent="Authenticated development mode. Use synthetic data only until security and privacy release gates are complete.";
 }
-async function doSignIn(){if(!backendClient)throw new Error("Backend is not configured yet.");const email=$("accountEmail").value.trim(),password=$("accountPassword").value;if(!email||!password)throw new Error("Enter your email and password.");await backendClient.signIn(email,password);await activateAccount();}
-async function doSignUp(){if(!backendClient)throw new Error("Backend is not configured yet.");const email=$("accountEmail").value.trim(),password=$("accountPassword").value;if(!email||password.length<8)throw new Error("Enter an email and a password of at least 8 characters.");const result=await backendClient.signUp(email,password);if(result.needsEmailConfirmation){$("backendStatus").textContent="Check your email to confirm the account, then sign in here.";return;}await activateAccount();}
+async function doSignIn(){if(!backendClient)throw new Error("Backend is not configured yet.");const email=$("accountEmail").value.trim(),password=$("accountPassword").value;if(!email||!password)throw new Error("Enter your email and password.");await backendClient.signIn(email,password);$("accountPassword").value="";await activateAccount();}
+async function doSignUp(){if(!backendClient)throw new Error("Backend is not configured yet.");const email=$("accountEmail").value.trim(),password=$("accountPassword").value;if(!email||password.length<8)throw new Error("Enter an email and a password of at least 8 characters.");const result=await backendClient.signUp(email,password);$("accountPassword").value="";if(result.needsEmailConfirmation){$("backendStatus").textContent="Check your email to confirm the account, then sign in here.";return;}await activateAccount();}
 $("accountSignIn").onclick=async()=>{try{await doSignIn();}catch(error){$("backendStatus").textContent=error.message;}};
 $("accountSignUp").onclick=async()=>{try{await doSignUp();}catch(error){$("backendStatus").textContent=error.message;}};
 $("accountSignOut").onclick=async()=>{try{await backendClient.signOut();}catch(error){$("backendStatus").textContent="Sign-out warning: "+error.message;}backendMode=false;activeTenantId=null;leads=sample.map(x=>({...x}));selected=1;render();select(1);$("accountSignIn").hidden=false;$("accountSignUp").hidden=false;$("accountSignOut").hidden=true;$("workspace").textContent=t("workspace");$("backendStatus").textContent="Signed out. Demo mode is active.";};
