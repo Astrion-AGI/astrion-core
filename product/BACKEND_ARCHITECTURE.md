@@ -1,6 +1,6 @@
 # ASTRION Secure MVP — Backend Architecture Decision Record
 
-**Status:** Architecture proposed; Supabase development scaffold committed, not deployed  
+**Status:** Development backend deployed to Supabase Free; production architecture and launch approval remain open  
 **Owner:** FORGE, reviewed by SENTINEL and LEDGER  
 **Scope:** First supervised pilot of ASTRION Business Assistant
 
