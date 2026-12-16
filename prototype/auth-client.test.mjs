@@ -69,3 +69,19 @@ test("surfaces safe provider errors without leaking response payloads", async ()
   });
   await assert.rejects(client.signIn("x@example.com", "bad"), /Invalid login credentials/);
 });
+
+test("sends enquiry updates only with the signed-in user's bearer token", async () => {
+  const calls = [];
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: mockFetch([
+      ["/auth/v1/token?grant_type=password", "POST", { access_token: "access-secret", user: { id: "u1" } }],
+      ["/functions/v1/api/enquiries/e1", "PATCH", { data: { id: "e1", status: "qualified" } }],
+    ], calls),
+  });
+  await client.signIn("founder@example.com", "password");
+  const result = await client.updateEnquiry("e1", { status: "qualified", follow_up_at: null });
+  assert.equal(result.id, "e1");
+  assert.equal(calls[1].options.method, "PATCH");
+  assert.equal(calls[1].options.headers.Authorization, "Bearer access-secret");
+});
