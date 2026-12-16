@@ -92,7 +92,7 @@ async function activateAccount(){
   $("backendStatus").textContent="Signed in. Your enquiries are stored in your authenticated development workspace.";
   $("accountSignIn").hidden=true;$("accountSignUp").hidden=true;$("accountSignOut").hidden=false;
   $("workspace").textContent="● "+(memberships[0]?.tenants?.name||$("workspaceName").value.trim());
-  $("notice").textContent="Authenticated development mode. Use synthetic data only until security and privacy release gates are complete.";
+  $("notice").textContent=lang==="fr"?"Mode de développement authentifié. Utilisez uniquement des données fictives. La session reste en mémoire pendant cette page; après actualisation, reconnectez-vous.":"Authenticated development mode. Use synthetic data only until security and privacy release gates are complete. Your session stays in memory on this page; after reloading, sign in again.";
 }
 async function doSignIn(){if(!backendClient)throw new Error("Backend is not configured yet.");const email=$("accountEmail").value.trim(),password=$("accountPassword").value;if(!email||!password)throw new Error("Enter your email and password.");await backendClient.signIn(email,password);$("accountPassword").value="";await activateAccount();}
 async function doSignUp(){if(!backendClient)throw new Error("Backend is not configured yet.");const email=$("accountEmail").value.trim(),password=$("accountPassword").value;if(!email||password.length<8)throw new Error("Enter an email and a password of at least 8 characters.");const result=await backendClient.signUp(email,password);$("accountPassword").value="";if(result.needsEmailConfirmation){$("backendStatus").textContent="Check your email to confirm the account, then sign in here.";return;}await activateAccount();}
