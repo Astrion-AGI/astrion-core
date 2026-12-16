@@ -117,3 +117,28 @@ Every weekly review must report:
 - Sending automated customer messages.
 - Accepting real customer records in the static prototype.
 - Registering a legal entity, taking payments, or making tax/legal decisions without jurisdiction-specific professional review.
+
+
+## Engineering checkpoint — authenticated prototype foundation (16 December 2026)
+
+**Completed in source (not deployed):**
+- Optional Supabase Auth adapter in `prototype/auth-client.mjs` with sign-up, sign-in, sign-out, workspace creation, membership lookup, and authenticated enquiry list/create/update.
+- Prototype account controls with explicit demo fallback; public backend configuration remains blank.
+- Access token held only in JavaScript memory; refresh ends the session. No browser storage or service-role key.
+- API supports PATCH of allowlisted status/follow-up fields; RLS and creator-only update policy remain the authorization boundary.
+- Enquiry follow-up timestamp added to the development schema.
+- Two-tenant SQL RLS integration script added at `supabase/tests/tenant_isolation.test.sql`.
+- CI now runs browser-source/auth-client tests and type-checks the Edge Function.
+
+**Still blocked / not verified:**
+- No Supabase development project, URL, anon key, database migration application, or Edge Function deployment.
+- SQL two-tenant integration script has not yet been executed against PostgreSQL.
+- No real signup, email confirmation, login, persistent write, browser CORS, or cross-tenant test.
+- No production data, AI API, or payment processing.
+
+**Next engineering sequence:**
+1. Complete CI type-check and all automated tests.
+2. Run the SQL tenant-isolation test against a disposable local Supabase stack.
+3. Perform browser integration tests for signup/sign-in, workspace creation, enquiry CRUD and logout.
+4. Once a dedicated development project is authorized, configure only its public URL and anon key, apply the migration, deploy the API, and verify exact-origin CORS.
+5. Add rate limits, export/deletion, retention, audit events, monitoring, backup/restore, and refresh-token lifecycle before any supervised real-customer pilot.
