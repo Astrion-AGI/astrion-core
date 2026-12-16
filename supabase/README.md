@@ -30,6 +30,7 @@ After a user signs in, call the database RPC `create_tenant({ tenant_name, tenan
 - `GET /functions/v1/api/health` — non-sensitive health response.
 - `GET /functions/v1/api/enquiries?tenant_id=<uuid>` — lists at most 100 records visible under RLS.
 - `POST /functions/v1/api/enquiries` — creates a validated enquiry. Body: `{ "tenant_id": "<uuid>", "customer_label": "", "request_text": "...", "language": "en" }`.
+- `PATCH /functions/v1/api/enquiries/<uuid>` — updates only `status` and/or `follow_up_at`; row-level security and the creator-only update policy still apply.
 
 All protected routes require a valid Supabase access token. The API does not accept service-role credentials, does not call an AI provider, and does not send messages.
 
@@ -39,7 +40,9 @@ All protected routes require a valid Supabase access token. The API does not acc
 deno test supabase/functions/_shared/validation_test.ts
 ```
 
-These are unit tests for input validation only. They do not validate PostgreSQL policy behavior, authentication, deployment, CORS in a browser, or tenant isolation against a live project. Those require two independent test users and a dedicated staging project.
+The browser prototype includes an optional Supabase Auth adapter (`prototype/auth-client.mjs`) and an intentionally blank public config file (`prototype/backend-config.js`). It supports sign-up/sign-in, a single workspace, and authenticated enquiry list/create/update. Access tokens are memory-only and disappear on refresh; the frontend remains in demo mode until a development project URL and public anon key are configured. Never place a service-role key in browser code.
+
+These are unit tests for input validation and client request/session behaviour only. They do not validate PostgreSQL policy behavior, authentication, deployment, CORS in a browser, or tenant isolation against a live project. Those require two independent test users and a dedicated staging project.
 
 ## Free-tier and production warning
 
