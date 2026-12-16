@@ -44,4 +44,4 @@ The deployed API does not call an AI model, send customer messages, generate or 
 
 ## CI
 
-The quality workflow has been updated to apply every SQL migration in order before running PostgreSQL tenant-isolation tests. The latest run must be checked for its final result before calling the migration chain CI-verified.
+The quality workflow has been updated to apply every SQL migration in order before running PostgreSQL tenant-isolation tests. The full six-job workflow passed, including the ordered PostgreSQL migrations, tenant-isolation tests, Deno validation, prototype tests, quote tests, Cassia tests, and live API health/CORS smoke test: [run 49856291714](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856291714).
