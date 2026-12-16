@@ -23,6 +23,20 @@ jobs:
           test "$status" = "200"
           grep -Fqi "access-control-allow-origin: https://astrion-agi.github.io" headers.txt
           grep -Fq '"status":"ok"' body.json
+      - name: Verify protected enquiry route rejects missing and invalid bearer tokens
+        shell: bash
+        run: |
+          missing_status=$(curl --silent --show-error --output missing.json --write-out "%{http_code}" \
+            --header "Origin: https://astrion-agi.github.io" \
+            "https://jrkcehrkgqxueveklpsw.supabase.co/functions/v1/api/enquiries?tenant_id=00000000-0000-4000-8000-000000000001")
+          test "$missing_status" = "401"
+          grep -Fq '"error":"Authentication required."' missing.json
+          invalid_status=$(curl --silent --show-error --output invalid.json --write-out "%{http_code}" \
+            --header "Origin: https://astrion-agi.github.io" \
+            --header "Authorization: Bearer invalid-test-token" \
+            "https://jrkcehrkgqxueveklpsw.supabase.co/functions/v1/api/enquiries?tenant_id=00000000-0000-4000-8000-000000000001")
+          test "$invalid_status" = "401"
+          grep -Fq '"error":"Invalid or expired session."' invalid.json
   quote-calculator-tests:
     name: Quote calculator tests
     runs-on: ubuntu-latest
