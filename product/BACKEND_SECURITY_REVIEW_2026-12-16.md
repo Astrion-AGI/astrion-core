@@ -56,3 +56,10 @@ The development source now includes an optional browser-side authentication adap
 **Automated verification:** GitHub Actions run [49848867717](https://github.com/Astrion-AGI/astrion-core/actions/runs/49848867717) completed successfully, including prototype/auth-client tests, backend validation tests, Cassia tests, and quote-calculator tests.
 
 **Still unverified:** no real Supabase Auth flow, confirmation email, RPC, database migration, RLS behaviour, browser CORS request, or persistent write has been executed. The adapter is source-complete for the current narrow workflow but cannot connect until a dedicated development project is configured. Synthetic data only.
+
+
+### PostgreSQL tenant-isolation test result
+
+The two-tenant SQL test now runs in GitHub Actions against PostgreSQL 16 with a minimal local Auth-schema/JWT-claim shim. It verifies cross-tenant enquiry reads are hidden, cross-tenant updates affect zero rows, cross-tenant inserts are rejected, direct membership self-assignment is denied, and a user can update their own enquiry. The full workflow passed: [run 49849893331](https://github.com/Astrion-AGI/astrion-core/actions/runs/49849893331).
+
+This is meaningful database/RLS integration evidence, but it is **not** a live Supabase Auth test. The shim does not reproduce every Supabase platform behaviour, email confirmation, JWT issuance, hosted CORS, or production configuration. Those remain open.
