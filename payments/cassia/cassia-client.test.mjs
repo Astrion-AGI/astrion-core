@@ -27,7 +27,7 @@ test("creates a Tron Nile test-USDT invoice only", async () => {
   assert.equal(captured.url, "https://cassiapay.com/api/invoices");
   assert.equal(captured.body.chain, "tron:testnet");
   assert.equal(captured.body.token, "USDT");
-  assert.equal(captured.body.amount, "19.00");
+  assert.equal(captured.body.amount, 19);
   assert.equal(invoice.testnet, true);
   assert.equal(invoice.depositAddress, "TTestDepositAddress");
 });
