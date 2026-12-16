@@ -142,3 +142,6 @@ Every weekly review must report:
 3. Perform browser integration tests for signup/sign-in, workspace creation, enquiry CRUD and logout.
 4. Once a dedicated development project is authorized, configure only its public URL and anon key, apply the migration, deploy the API, and verify exact-origin CORS.
 5. Add rate limits, export/deletion, retention, audit events, monitoring, backup/restore, and refresh-token lifecycle before any supervised real-customer pilot.
+
+
+**Latest verification:** GitHub Actions run [49849893331](https://github.com/Astrion-AGI/astrion-core/actions/runs/49849893331) passed all five jobs, including PostgreSQL 16 execution of the actual migration and two-tenant RLS test script. This verifies core PostgreSQL row-level security behaviour with a minimal Auth shim; hosted Supabase Auth, CORS and deployment remain untested.
