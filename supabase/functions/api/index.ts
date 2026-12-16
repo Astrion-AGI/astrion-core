@@ -76,7 +76,7 @@ Deno.serve(async (request: Request) => {
   }
 
 
-  const enquiryMatch = url.pathname.match(/\\/enquiries\\/([0-9a-f-]{36})$/i);
+  const enquiryMatch = url.pathname.match(/\/enquiries\/([0-9a-f-]{36})$/i);
   if (enquiryMatch && request.method === "PATCH") {
     const enquiryId = enquiryMatch[1];
     if (!isValidTenantId(enquiryId)) return json({ error: "Invalid enquiry id." }, 400, origin);
