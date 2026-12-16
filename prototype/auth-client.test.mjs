@@ -85,3 +85,38 @@ test("sends enquiry updates only with the signed-in user's bearer token", async 
   assert.equal(calls[1].options.method, "PATCH");
   assert.equal(calls[1].options.headers.Authorization, "Bearer access-secret");
 });
+
+test("refreshes an expiring access token before protected requests", async () => {
+  const calls = [];
+  const expiredToken = `header.${btoa(JSON.stringify({ exp: 1 })).replace(/=/g, "")}.signature`;
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: mockFetch([
+      ["/auth/v1/token?grant_type=password", "POST", { access_token: expiredToken, refresh_token: "refresh-secret", user: { id: "u1" } }],
+      ["/auth/v1/token?grant_type=refresh_token", "POST", { access_token: "fresh-access", refresh_token: "fresh-refresh", user: { id: "u1" } }],
+      ["/rest/v1/memberships?select=tenant_id,role,created_at,tenants(name)&order=created_at.asc", "GET", []],
+    ], calls),
+  });
+  await client.signIn("founder@example.com", "password");
+  await client.listMemberships();
+  assert.equal(calls[1].options.body, JSON.stringify({ refresh_token: "refresh-secret" }));
+  assert.equal(calls[2].options.headers.Authorization, "Bearer fresh-access");
+});
+
+test("clears the session when refresh token is rejected", async () => {
+  const calls = [];
+  const expiredToken = `header.${btoa(JSON.stringify({ exp: 1 })).replace(/=/g, "")}.signature`;
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: async (url, options = {}) => {
+      calls.push({ url, options });
+      if (url.endsWith("/auth/v1/token?grant_type=password")) {
+        return new Response(JSON.stringify({ access_token: expiredToken, refresh_token: "bad-refresh", user: { id: "u1" } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ error_description: "invalid refresh token" }), { status: 400 });
+    },
+  });
+  await client.signIn("founder@example.com", "password");
+  await assert.rejects(client.listMemberships(), /session expired/i);
+  assert.equal(client.hasSession(), false);
+});
