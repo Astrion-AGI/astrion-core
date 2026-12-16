@@ -4,15 +4,22 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
+const match = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/);
 assert.ok(match, "prototype module script must exist");
-
-const source = match[1].replace(/^import\s+\{[^}]+\}\s+from\s+["'][^"']+["'];\s*/m, "");
+const source = match[1].split("\\n").filter(line => !line.trimStart().startsWith("import ")).join("\\n");
 
 test("prototype module has valid JavaScript syntax", () => {
   assert.doesNotThrow(() => new vm.Script(source));
 });
 
 test("Save button handler is executable code, not swallowed by a comment", () => {
-  assert.match(source, /\n\s*\$\(["']save["']\)\.onclick\s*=\s*\(\)\s*=>/);
+  assert.match(source, /\\n\\s*\\$\\(["']save["']\\)\\.onclick\\s*=\\s*async\\s*\\(\\)\\s*=>/);
+});
+
+test("authenticated workspace controls and explicit demo fallback exist", () => {
+  assert.match(html, /id="accountSignIn"/);
+  assert.match(html, /id="accountSignUp"/);
+  assert.match(html, /id="accountSignOut"/);
+  assert.match(html, /backend-config\\.js/);
+  assert.match(source, /Backend not configured/);
 });
