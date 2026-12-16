@@ -39,12 +39,14 @@ Deno.serve(async (request: Request) => {
 
   const authorization = request.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) return json({ error: "Authentication required." }, 401, origin);
+  const accessToken = authorization.slice("Bearer ".length).trim();
+  if (!accessToken) return json({ error: "Authentication required." }, 401, origin);
 
   const supabase = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
-  const { data: authData, error: authError } = await supabase.auth.getUser();
+  const { data: authData, error: authError } = await supabase.auth.getUser(accessToken);
   if (authError || !authData.user) return json({ error: "Invalid or expired session." }, 401, origin);
 
   if (url.pathname.endsWith("/enquiries") && request.method === "GET") {
