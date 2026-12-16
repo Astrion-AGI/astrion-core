@@ -9,7 +9,7 @@ The dedicated Supabase development project is connected and healthy. The initial
 - Region: `eu-west-1` (Europe)
 - Database: PostgreSQL 17
 - Plan: Free
-- Edge Function: `api`, version 3, status ACTIVE
+- Edge Function: `api`, version 4, status ACTIVE
 - Gateway JWT verification: disabled so the health route can be public; all protected routes manually require a Bearer token and verify it with `auth.getUser()`.
 - Public frontend configuration now contains only the project URL and publishable key. No secret/service-role key is stored in GitHub.
 
@@ -36,14 +36,14 @@ The dedicated Supabase development project is connected and healthy. The initial
 - Follow-up query confirmed zero rows in tenants, memberships, and enquiries. No test customer data remains.
 - Supabase project issues/advisors returned no current findings at warning severity or above after hardening.
 - Edge Function deployment API returned ACTIVE version 3.
-- GitHub Actions quality workflow was still running at report preparation time: [run 49855957730](https://github.com/Astrion-AGI/astrion-core/actions/runs/49855957730). Do not treat CI as passed until its final conclusion is checked.
+- The complete five-job quality workflow, including both ordered migrations and PostgreSQL tenant-isolation tests, passed: [run 49856076947](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856076947). A later workflow added a live public-health/CORS smoke test; that smoke-test job passed in [run 49856291714](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856291714), while the remaining jobs were still running at report update time.
 
 ## Important limitations
 
 - No real customer data has been entered.
 - Live Supabase Auth sign-up/sign-in and email confirmation have not yet been exercised using an independent test account.
 - The browser prototype is configured with the public project URL and publishable key, but a full browser-origin end-to-end test has not been completed.
-- The public health route has not been independently invoked from an external client in this execution.
+- The public health route and exact GitHub Pages CORS origin passed a live external smoke test in GitHub Actions. Protected authenticated routes still need browser end-to-end testing.
 - The API does not call an AI model, send messages, create payment sessions, or process payments.
 - The current prototype holds access tokens in memory only; refreshing the page ends the session.
 - This is a development scaffold, not a production-ready or customer-data-ready service.
