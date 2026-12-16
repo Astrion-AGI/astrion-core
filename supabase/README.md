@@ -36,10 +36,10 @@ After sign-up/sign-in, call `create_tenant({ tenant_name, tenant_language })` us
 
 - GitHub Actions runs a live Supabase API health/CORS smoke test, Deno validation tests, prototype source tests, quote tests, Cassia tests, and PostgreSQL tenant-isolation tests.
 - The PostgreSQL job applies every migration in `supabase/migrations/` in order before running `supabase/tests/tenant_isolation.test.sql`. The complete five-job workflow including both migrations passed in [run 49856076947](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856076947).
-- The live health/CORS smoke-test job passed in [run 49856291714](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856291714); its other workflow jobs were still running at the time of this update.
+- All six jobs, including the live health/CORS smoke test, passed in [run 49856291714](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856291714).
 - A live transaction test was run against the hosted development database using synthetic users. It exercised tenant creation, own-tenant insert, cross-tenant read/update denial, and direct membership-write denial. The transaction was rolled back; a follow-up query confirmed zero rows remain in all three application tables.
 - Supabase issues/advisors returned no findings at warning severity or above after hardening.
-- Latest CI run: [52fbc41 workflow run pending verification](https://github.com/Astrion-AGI/astrion-core/actions).
+- The complete latest six-job workflow passed; the PostgreSQL job applied the full ordered migration chain and verified tenant isolation.
 
 ## Prototype and release limits
 
