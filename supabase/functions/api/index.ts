@@ -34,7 +34,9 @@ Deno.serve(async (request: Request) => {
 
   const url = new URL(request.url);
   if (url.pathname.endsWith("/health") && request.method === "GET") {
-    return json({ status: "ok", service: "astrion-api", mode: "development-scaffold", ai_configured: Boolean(Deno.env.get("OPENAI_API_KEY")) }, 200, origin);
+    const groqConfigured = Boolean(Deno.env.get("GROQ_API_KEY"));
+    const openaiConfigured = Boolean(Deno.env.get("OPENAI_API_KEY"));
+    return json({ status: "ok", service: "astrion-api", mode: "development-scaffold", ai_configured: groqConfigured || openaiConfigured, ai_provider: groqConfigured ? "groq" : openaiConfigured ? "openai" : null }, 200, origin);
   }
 
   const authorization = request.headers.get("Authorization");
@@ -50,8 +52,11 @@ Deno.serve(async (request: Request) => {
   if (authError || !authData.user) return json({ error: "Invalid or expired session." }, 401, origin);
 
   if (url.pathname.endsWith("/drafts") && request.method === "POST") {
-    const apiKey = Deno.env.get("OPENAI_API_KEY");
-    if (!apiKey) return json({ error: "AI drafting is not configured on the server yet." }, 503, origin);
+    const groqKey = Deno.env.get("GROQ_API_KEY");
+    const openaiKey = Deno.env.get("OPENAI_API_KEY");
+    const provider = groqKey ? "groq" : openaiKey ? "openai" : null;
+    const apiKey = groqKey || openaiKey;
+    if (!apiKey || !provider) return json({ error: "AI drafting is not configured on the server yet." }, 503, origin);
     const length = Number(request.headers.get("content-length") ?? "0");
     if (length > 2000) return json({ error: "Request body too large." }, 413, origin);
     let body: unknown;
@@ -87,12 +92,12 @@ Deno.serve(async (request: Request) => {
     });
     let aiResponse: Response;
     try {
-      aiResponse = await fetch("https://api.openai.com/v1/responses", {
+      aiResponse = await fetch(provider === "groq" ? "https://api.groq.com/openai/v1/responses" : "https://api.openai.com/v1/responses", {
         method: "POST",
         headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: Deno.env.get("ASTRION_OPENAI_MODEL") || "gpt-5.5",
-          store: false,
+          model: provider === "groq" ? (Deno.env.get("ASTRION_GROQ_MODEL") || "openai/gpt-oss-20b") : (Deno.env.get("ASTRION_OPENAI_MODEL") || "gpt-5.5"),
+          ...(provider === "openai" ? { store: false } : {}),
           max_output_tokens: 550,
           instructions,
           input
@@ -104,7 +109,7 @@ Deno.serve(async (request: Request) => {
     }
     const requestId = aiResponse.headers.get("x-request-id");
     if (!aiResponse.ok) {
-      console.error("AI provider error", { status: aiResponse.status, request_id: requestId });
+      console.error("AI provider error", { provider, status: aiResponse.status, request_id: requestId });
       return json({ error: "The AI provider could not complete this draft. Please try again." }, 502, origin);
     }
     let result: Record<string, unknown>;
@@ -118,7 +123,7 @@ Deno.serve(async (request: Request) => {
     }).filter((part) => part && typeof part === "object" && (part as Record<string, unknown>).type === "output_text")
       .map((part) => String((part as Record<string, unknown>).text || "")).join(" ").trim();
     if (!draft || draft.length > 8000) return json({ error: "The AI provider returned no usable draft." }, 502, origin);
-    return json({ draft, model: String(result.model || Deno.env.get("ASTRION_OPENAI_MODEL") || "gpt-5.5") }, 200, origin);
+    return json({ draft, model: String(result.model || (provider === "groq" ? (Deno.env.get("ASTRION_GROQ_MODEL") || "openai/gpt-oss-20b") : (Deno.env.get("ASTRION_OPENAI_MODEL") || "gpt-5.5"))), provider }, 200, origin);
   }
 
   if (url.pathname.endsWith("/enquiries") && request.method === "GET") {
