@@ -106,16 +106,16 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-    env:
-      POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Verify PostgreSQL service container
+      - name: Identify PostgreSQL service container
         shell: bash
         run: |
-          test -n "$POSTGRES_CONTAINER"
-          docker exec "$POSTGRES_CONTAINER" pg_isready -U postgres
+          container_id="$(docker ps --filter 'ancestor=postgres:16' --format '{{.ID}}' | head -n 1)"
+          test -n "$container_id"
+          echo "POSTGRES_CONTAINER=$container_id" >> "$GITHUB_ENV"
+          docker exec "$container_id" pg_isready -U postgres
       - name: Create minimal Supabase Auth test shim
         run: |
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
