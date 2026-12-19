@@ -1,6 +1,6 @@
 // Provider-neutral model gateway foundation for independent E.V.O.
 // No network calls or provider credentials. External side effects are out of scope.
-export type ModelPurpose = "summarize" | "classify" | "research" | "draft";
+export type ModelPurpose = "summarize" | "classify" | "research" | "draft" | "improve";
 export interface ModelRequest {
   purpose: ModelPurpose;
   systemInstruction: string;
@@ -54,6 +54,66 @@ export class MockModelAdapter implements ModelAdapter {
       model: "deterministic-mock-v1",
       inputCharacters: request.systemInstruction.length + request.untrustedInput.length,
       mock: true,
+    };
+  }
+}
+
+/**
+ * Provider-neutral adapter for OpenAI Responses-compatible APIs.
+ * Credentials are supplied only by the server runtime; never by the browser.
+ */
+export class ResponsesApiAdapter implements ModelAdapter {
+  readonly provider: string;
+  constructor(
+    private readonly config: {
+      provider: string;
+      endpoint: string;
+      apiKey: string;
+      model: string;
+      fetchImpl?: typeof fetch;
+    },
+  ) {
+    if (!config.provider.trim() || !config.apiKey.trim() || !config.model.trim()) {
+      throw new Error("Model provider configuration is incomplete.");
+    }
+    const endpoint = new URL(config.endpoint);
+    if (endpoint.protocol !== "https:") throw new Error("Model provider endpoint must use HTTPS.");
+    this.provider = config.provider;
+  }
+
+  async generate(request: ModelRequest): Promise<ModelResult> {
+    const fetchImpl = this.config.fetchImpl ?? fetch;
+    const response = await fetchImpl(this.config.endpoint, {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + this.config.apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: this.config.model,
+        ...(this.config.provider === "openai" ? { store: false } : {}),
+        max_output_tokens: request.maxOutputTokens,
+        instructions: request.systemInstruction,
+        input: request.untrustedInput,
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw new Error("The configured model provider could not complete the request.");
+    const result = await response.json() as Record<string, unknown>;
+    const output = Array.isArray(result.output) ? result.output : [];
+    const text = output.flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const content = (item as Record<string, unknown>).content;
+      return Array.isArray(content) ? content : [];
+    }).filter((part) => part && typeof part === "object" && (part as Record<string, unknown>).type === "output_text")
+      .map((part) => String((part as Record<string, unknown>).text || "")).join("\\n").trim();
+    if (!text || text.length > 12000) throw new Error("The model provider returned no usable output.");
+    return {
+      text,
+      provider: this.provider,
+      model: String(result.model || this.config.model).slice(0, 120),
+      inputCharacters: request.systemInstruction.length + request.untrustedInput.length,
+      mock: false,
     };
   }
 }
