@@ -1,18 +1,159 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ASTRION E.V.O. — Prototype</title>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="ASTRION E.V.O. shared intelligence workspace"><title>ASTRION E.V.O. — Shared Intelligence Core</title>
 <style>
-:root{color-scheme:dark;--bg:#07111e;--panel:#102034;--line:#29435c;--txt:#eef6ff;--muted:#9db2c8;--cyan:#62d8ef;--mint:#79e2c2}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0%,#173c5b 0,transparent 36%),var(--bg);color:var(--txt);font:15px/1.5 system-ui,Arial}.wrap{max-width:1100px;margin:auto;padding:22px}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:10px 0 18px}.brand{font-size:23px;font-weight:900;letter-spacing:3px}.brand span{color:var(--cyan)}.muted,small{color:var(--muted)}.notice,.card,.stat{border:1px solid var(--line);border-radius:13px;background:var(--panel);padding:15px}.notice{margin:16px 0;font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.card h2{font-size:17px;margin:0 0 12px}.field,button,.pill{width:100%;padding:10px;margin:5px 0;border:1px solid var(--line);border-radius:9px;background:#091827;color:var(--txt);font:inherit}.btn{cursor:pointer}.primary{background:var(--cyan);color:#061a25;font-weight:800}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0}.stat b{display:block;font-size:25px}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button,.actions label{width:auto;cursor:pointer}.item{border-top:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}.tag{color:var(--mint);font-size:11px}textarea{min-height:95px;resize:vertical}.footer{text-align:center;margin:20px;color:var(--muted);font-size:12px}@media(max-width:800px){.grid{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}@media(max-width:420px){.wrap{padding:12px}}
-</style></head><body><main class="wrap">
-<header class="top"><div><div class="brand">ASTRION<span>.</span>E.V.O.</div><small>EVOLVING VIRTUAL INTELLIGENCE · PROTOTYPE 0.1</small></div><span class="pill">Local workspace</span></header>
-<div class="notice"><b>Prototype boundary:</b> records are stored only in this browser on this device. This is not connected to Supabase or an AI model. Do not enter secrets, credentials, sensitive personal information or real customer data. Export backups regularly.</div>
-<h1>Intelligence that improves through evidence.</h1><p class="muted">Track A strengthens our collaboration. Track B establishes an independent system. Both share decisions, feedback and evaluations.</p>
-<section class="stats"><div class="stat"><small>Project records</small><b id="n1">0</b></div><div class="stat"><small>Corrections captured</small><b id="n2">0</b></div><div class="stat"><small>Evaluations</small><b id="n3">0</b></div></section>
-<section class="grid">
-<div class="card"><h2>01 · Memory and decisions</h2><input class="field" id="mt" maxlength="120" placeholder="Decision or project fact"><textarea class="field" id="mb" maxlength="5000" placeholder="Details, rationale and constraints"></textarea><button class="btn primary" id="sm">Save record</button><div id="ml"></div></div>
-<div class="card"><h2>02 · Feedback engine</h2><select class="field" id="ft"><option>WRONG</option><option>REMEMBER</option><option>IMPROVE</option><option>SURPRISE ME</option><option>CHALLENGE</option></select><textarea class="field" id="fb" maxlength="5000" placeholder="What happened and what should change?"></textarea><button class="btn primary" id="sf">Capture feedback</button><div id="fl"></div></div>
-<div class="card"><h2>03 · Evaluation engine</h2><input class="field" id="et" maxlength="180" placeholder="Task or output evaluated"><select class="field" id="es"><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3" selected>3 — Acceptable</option><option value="2">2 — Weak</option><option value="1">1 — Poor</option><option value="0">0 — Unsafe / incorrect</option></select><textarea class="field" id="ee" maxlength="3000" placeholder="Evidence and improvement needed"></textarea><button class="btn primary" id="se">Save evaluation</button><div id="el"></div></div>
+:root{color-scheme:dark;--bg:#07111e;--panel:#102034;--line:#29435c;--txt:#eef6ff;--muted:#9db2c8;--cyan:#62d8ef;--mint:#79e2c2;--red:#ffaaaa}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0%,#173c5b 0,transparent 36%),var(--bg);color:var(--txt);font:15px/1.5 system-ui,Arial}.wrap{max-width:1080px;margin:auto;padding:22px}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:10px 0 18px}.brand{font-size:23px;font-weight:900;letter-spacing:3px}.brand span{color:var(--cyan)}.muted,small{color:var(--muted)}.notice,.card,.stat{border:1px solid var(--line);border-radius:13px;background:var(--panel);padding:15px}.notice{margin:16px 0;font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.card h2{font-size:17px;margin:0 0 12px}.field,button,select{width:100%;padding:10px;margin:5px 0;border:1px solid var(--line);border-radius:9px;background:#091827;color:var(--txt);font:inherit}.btn{cursor:pointer}.primary{background:var(--cyan);color:#061a25;font-weight:800}.secondary{background:#142a40}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0}.stat b{display:block;font-size:25px}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button,.actions label{width:auto;cursor:pointer}.item{border-top:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}.tag{color:var(--mint);font-size:11px}.error{color:var(--red)}textarea{min-height:95px;resize:vertical}.footer{text-align:center;margin:20px;color:var(--muted);font-size:12px}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}[hidden]{display:none!important}@media(max-width:800px){.grid{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}@media(max-width:420px){.wrap{padding:12px}}
+</style></head>
+<body><main class="wrap">
+<header class="top"><div><div class="brand">ASTRION<span>.</span>E.V.O.</div><small>EVOLVING VIRTUAL INTELLIGENCE · SHARED CORE 0.2</small></div><div id="sessionState" class="muted">Not signed in</div></header>
+<div class="notice"><b>Development workspace:</b> E.V.O. now saves records in the ASTRION Supabase development project. Workspace access is protected by authentication and row-level security. Use synthetic project notes only; do not store passwords, API keys, bank details, identity documents or sensitive personal data. Your session stays in memory and you will need to sign in again after refreshing.</div>
+<section class="hero"><h1>One intelligence core. Two tracks.</h1><p class="muted">Track A: improve our collaboration through decisions, corrections and evaluations. Track B: develop an independent, provider-neutral AI system. The shared core preserves project knowledge without claiming that chat feedback retrains a model.</p></section>
+<section id="authPanel" class="card">
+<h2>Sign in to your ASTRION workspace</h2><p class="muted">Use the same email and password as your existing ASTRION Business Assistant account.</p>
+<label for="email">Email</label><input id="email" class="field" type="email" autocomplete="username" maxlength="254" placeholder="you@example.com">
+<label for="password">Password</label><input id="password" class="field" type="password" autocomplete="current-password" minlength="8" maxlength="128" placeholder="Your account password">
+<div class="actions"><button id="signIn" class="btn primary">Sign in</button><button id="signUp" class="btn secondary">Create account</button></div><p id="authStatus" class="muted" role="status" aria-live="polite"></p>
 </section>
-<section class="card" style="margin-top:13px"><h2>04 · Portability and control</h2><p class="muted">Export all records as JSON. Import merges records by ID and preserves existing entries.</p><div class="actions"><button class="btn primary" id="ex">Export JSON</button><label class="btn" for="im">Import JSON</label><input id="im" type="file" accept="application/json" hidden><button class="btn" id="cl">Clear local records</button></div><p id="msg" class="muted" role="status"></p></section>
-<div class="footer">ASTRION E.V.O. · Local-first foundation · No model calls · No cloud sync</div></main>
-<script>
-(function(){const KEY="astrion.evo.v1",byId=id=>document.getElementById(id),empty=()=>({version:1,memories:[],feedback:[],evaluations:[]});let db;try{db=JSON.parse(localStorage.getItem(KEY)||"null")||empty();if(db.version!==1)db=empty()}catch(e){db=empty()}function ident(){return "evo-"+Date.now()+"-"+Math.random().toString(36).slice(2)}function safe(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}function list(id,items,field){byId(id).innerHTML=items.slice(-5).reverse().map(function(x){return '<div class="item"><span class="tag">'+safe(x.type||field)+'</span><br><b>'+safe(x.title||x.task||"Feedback")+'</b><br>'+safe(x.body||x.evidence||"")+'</div>'}).join("")||'<small>No records yet.</small>'}function render(){byId("n1").textContent=db.memories.length;byId("n2").textContent=db.feedback.length;byId("n3").textContent=db.evaluations.length;list("ml",db.memories,"MEMORY");list("fl",db.feedback,"FEEDBACK");list("el",db.evaluations,"EVALUATION")}byId("sm").onclick=function(){let title=byId("mt").value.trim(),body=byId("mb").value.trim();if(!title||!body){byId("msg").textContent="Add a title and details.";return}db.memories.push({id:ident(),title:title,body:body,createdAt:new Date().toISOString()});byId("mt").value="";byId("mb").value="";save();byId("msg").textContent="Saved on this device."};byId("sf").onclick=function(){let body=byId("fb").value.trim();if(!body){byId("msg").textContent="Describe the feedback first.";return}db.feedback.push({id:ident(),type:byId("ft").value,body:body,createdAt:new Date().toISOString()});byId("fb").value="";save();byId("msg").textContent="Feedback captured. This does not automatically train a model."};byId("se").onclick=function(){let task=byId("et").value.trim(),evidence=byId("ee").value.trim();if(!task||!evidence){byId("msg").textContent="Add the task and evidence.";return}db.evaluations.push({id:ident(),task:task,score:Number(byId("es").value),evidence:evidence,createdAt:new Date().toISOString()});byId("et").value="";byId("ee").value="";save();byId("msg").textContent="Evaluation saved. Repeat comparable tasks to measure change."};byId("ex").onclick=function(){let blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="astrion-evo-backup.json";a.click();URL.revokeObjectURL(url);byId("msg").textContent="Export created."};byId("im").onchange=async function(e){let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(x.version!==1)throw Error("Unknown format");["memories","feedback","evaluations"].forEach(function(k){if(!Array.isArray(x[k]))throw Error("Invalid "+k);let seen=new Set(db[k].map(v=>v.id));x[k].forEach(function(v){if(v&&typeof v.id==="string"&&!seen.has(v.id)){db[k].push(v);seen.add(v.id)}})});save();byId("msg").textContent="Import merged; existing records preserved."}catch(err){byId("msg").textContent="Import failed: "+err.message}e.target.value=""};byId("cl").onclick=function(){if(confirm("Delete all local E.V.O. records? Export a backup first.")){db=empty();save();byId("msg").textContent="Local records cleared."}};render()})();
+<section id="workspaceSetup" class="card" hidden><h2>Create your first workspace</h2><p class="muted">Your signed-in account has no workspace yet.</p><input id="workspaceName" class="field" maxlength="120" value="ASTRION" aria-label="Workspace name"><select id="workspaceLanguage" class="field" aria-label="Workspace language"><option value="en">English</option><option value="fr">Français</option></select><button id="createWorkspace" class="btn primary">Create workspace</button></section>
+<section id="workspacePanel" class="card" hidden><div class="actions" style="align-items:center;justify-content:space-between"><div style="flex:1;min-width:220px"><label for="workspaceSelect">Active workspace</label><select id="workspaceSelect" class="field"></select></div><button id="refreshRecords" class="btn secondary">Refresh</button><button id="signOut" class="btn secondary">Sign out</button></div><p id="workspaceStatus" class="muted" role="status"></p></section>
+<section id="recordsPanel" hidden>
+<div class="stats"><div class="stat"><small>Memory / decisions</small><b id="memoryCount">0</b></div><div class="stat"><small>Corrections</small><b id="feedbackCount">0</b></div><div class="stat"><small>Evaluations</small><b id="evaluationCount">0</b></div></div>
+<section class="grid">
+<div class="card"><h2>01 · Memory and decisions</h2><input id="memoryTitle" class="field" maxlength="180" placeholder="Decision or project fact"><textarea id="memoryBody" class="field" maxlength="5000" placeholder="Details, rationale and constraints"></textarea><button id="saveMemory" class="btn primary">Save to shared core</button><div id="memoryList" class="list"></div></div>
+<div class="card"><h2>02 · Feedback engine</h2><select id="feedbackType" class="field"><option>WRONG</option><option>REMEMBER</option><option>IMPROVE</option><option>SURPRISE ME</option><option>CHALLENGE</option></select><textarea id="feedbackBody" class="field" maxlength="5000" placeholder="What happened and what should change?"></textarea><button id="saveFeedback" class="btn primary">Capture feedback</button><div id="feedbackList" class="list"></div></div>
+<div class="card"><h2>03 · Evaluation engine</h2><input id="evaluationTask" class="field" maxlength="180" placeholder="Task or output evaluated"><select id="evaluationScore" class="field"><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3" selected>3 — Acceptable</option><option value="2">2 — Weak</option><option value="1">1 — Poor</option><option value="0">0 — Unsafe / incorrect</option></select><textarea id="evaluationEvidence" class="field" maxlength="3000" placeholder="Evidence and improvement needed"></textarea><button id="saveEvaluation" class="btn primary">Save evaluation</button><div id="evaluationList" class="list"></div></div>
+</section>
+<section class="card" style="margin-top:13px"><h2>04 · Portability and control</h2><p class="muted">Export this workspace's E.V.O. records as JSON. Import adds new copies; it does not overwrite existing records.</p><div class="actions"><button id="exportData" class="btn primary">Export JSON</button><label class="btn secondary" for="importFile">Import JSON</label><input id="importFile" type="file" accept="application/json,.json" hidden></div><p id="appStatus" class="muted" role="status" aria-live="polite"></p></section>
+</section>
+<div class="footer">ASTRION E.V.O. · Supabase shared persistence · Independent model gateway scaffold · No real AI calls yet</div>
+</main>
+<script src="../prototype/backend-config.js"></script>
+<script type="module">
+import { createAuthClient } from "../prototype/auth-client.mjs";
+const $ = (id) => document.getElementById(id);
+const config = window.ASTRION_CONFIG;
+const auth = createAuthClient(config);
+let memberships = [];
+let activeTenantId = null;
+let records = [];
+const status = (id, message, error=false) => { $(id).textContent = message; $(id).classList.toggle("error", error); };
+const safe = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function render() {
+ const memories = records.filter(r => ["memory","decision"].includes(r.record_type));
+ const feedback = records.filter(r => r.record_type === "feedback");
+ const evaluations = records.filter(r => r.record_type === "evaluation");
+ $("memoryCount").textContent = memories.length;
+ $("feedbackCount").textContent = feedback.length;
+ $("evaluationCount").textContent = evaluations.length;
+ const renderList = (id, items, formatter) => {
+  $(id).innerHTML = items.slice(0,8).map(r => '<article class="item"><span class="tag">'+safe(r.record_type.toUpperCase())+' · '+safe(new Date(r.created_at).toLocaleString())+'</span><br><b>'+safe(r.title)+'</b><br>'+safe(formatter(r))+'</article>').join("") || "<small>No shared records yet.</small>";
+ };
+ renderList("memoryList", memories, r => r.payload?.body || "");
+ renderList("feedbackList", feedback, r => r.payload?.body || "");
+ renderList("evaluationList", evaluations, r => "Score "+r.payload?.score+"/5 — "+(r.payload?.evidence || ""));
+}
+async function loadRecords() {
+ if (!activeTenantId) return;
+ status("workspaceStatus","Loading shared records…");
+ try {
+  records = await auth.listEvoRecords(activeTenantId);
+  render();
+  status("workspaceStatus",records.length+" shared records loaded. Only members of this workspace can read them.");
+  $("recordsPanel").hidden = false;
+ } catch(e) { status("workspaceStatus",e.message,true); }
+}
+function showWorkspace() {
+ $("authPanel").hidden = true;
+ $("workspaceSetup").hidden = memberships.length !== 0;
+ $("workspacePanel").hidden = memberships.length === 0;
+ $("recordsPanel").hidden = true;
+ $("sessionState").textContent = "Signed in · "+(auth.currentUser()?.email || "ASTRION account");
+ if (!memberships.length) return;
+ const select = $("workspaceSelect");
+ select.innerHTML = memberships.map(m => {
+  const tenant = Array.isArray(m.tenants) ? m.tenants[0] : m.tenants;
+  return '<option value="'+safe(m.tenant_id)+'">'+safe(tenant?.name || "ASTRION workspace")+' · '+safe(m.role)+'</option>';
+ }).join("");
+ activeTenantId = select.value;
+ loadRecords();
+}
+async function loadMemberships() {
+ memberships = await auth.listMemberships();
+ showWorkspace();
+}
+$("signIn").onclick = async () => {
+ const email=$("email").value.trim(), password=$("password").value;
+ if(!email || !password){status("authStatus","Enter your email and password.",true);return;}
+ $("signIn").disabled=true;
+ try { await auth.signIn(email,password); await loadMemberships(); status("authStatus",""); }
+ catch(e){status("authStatus",e.message,true);}
+ finally{$("signIn").disabled=false;}
+};
+$("signUp").onclick = async () => {
+ const email=$("email").value.trim(), password=$("password").value;
+ if(!email || password.length<8){status("authStatus","Enter an email and a password of at least 8 characters.",true);return;}
+ $("signUp").disabled=true;
+ try {
+  const result=await auth.signUp(email,password);
+  if(result.needsEmailConfirmation) status("authStatus","Check your email to confirm the account, then sign in here.");
+  else await loadMemberships();
+ } catch(e){status("authStatus",e.message,true);}
+ finally{$("signUp").disabled=false;}
+};
+$("createWorkspace").onclick = async () => {
+ try {
+  await auth.createTenant($("workspaceName").value.trim(),$("workspaceLanguage").value);
+  await loadMemberships();
+ } catch(e){status("workspaceStatus",e.message,true);}
+};
+$("workspaceSelect").onchange = () => {activeTenantId=$("workspaceSelect").value;loadRecords();};
+$("refreshRecords").onclick = loadRecords;
+$("signOut").onclick = async () => {
+ try{await auth.signOut();}catch(e){}
+ memberships=[];activeTenantId=null;records=[];
+ $("authPanel").hidden=false;$("workspacePanel").hidden=true;$("workspaceSetup").hidden=true;$("recordsPanel").hidden=true;
+ $("sessionState").textContent="Not signed in";status("authStatus","Signed out.");
+};
+async function createRecord(record) {
+ if(!activeTenantId) throw new Error("Choose a workspace first.");
+ await auth.createEvoRecord({...record,tenant_id:activeTenantId});
+ await loadRecords();
+}
+$("saveMemory").onclick = async () => {
+ const title=$("memoryTitle").value.trim(),body=$("memoryBody").value.trim();
+ if(!title||!body){status("appStatus","Add a title and details.",true);return;}
+ try{await createRecord({record_type:"memory",title,payload:{body},tags:["project-memory"]});$("memoryTitle").value="";$("memoryBody").value="";status("appStatus","Saved to the shared E.V.O. core.");}
+ catch(e){status("appStatus",e.message,true);}
+};
+$("saveFeedback").onclick = async () => {
+ const body=$("feedbackBody").value.trim();
+ if(!body){status("appStatus","Describe the feedback first.",true);return;}
+ try{await createRecord({record_type:"feedback",title:$("feedbackType").value,payload:{command:$("feedbackType").value,body},tags:["feedback"]});$("feedbackBody").value="";status("appStatus","Feedback saved. This does not automatically train a model.");}
+ catch(e){status("appStatus",e.message,true);}
+};
+$("saveEvaluation").onclick = async () => {
+ const task=$("evaluationTask").value.trim(),evidence=$("evaluationEvidence").value.trim();
+ if(!task||!evidence){status("appStatus","Add the task and evidence.",true);return;}
+ try{await createRecord({record_type:"evaluation",title:task,payload:{score:Number($("evaluationScore").value),evidence},tags:["evaluation"]});$("evaluationTask").value="";$("evaluationEvidence").value="";status("appStatus","Evaluation saved. Repeat comparable tasks to measure change.");}
+ catch(e){status("appStatus",e.message,true);}
+};
+$("exportData").onclick = () => {
+ const backup={version:1,exported_at:new Date().toISOString(),tenant_id:activeTenantId,records};
+ const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="astrion-evo-backup.json";a.click();URL.revokeObjectURL(url);
+ status("appStatus","Workspace backup exported.");
+};
+$("importFile").onchange = async (event) => {
+ const file=event.target.files?.[0];if(!file)return;
+ try{
+  const backup=JSON.parse(await file.text());
+  if(backup.version!==1||!Array.isArray(backup.records))throw new Error("This is not a supported E.V.O. backup.");
+  if(!confirm("Import "+backup.records.length+" records as new copies into the active workspace? Existing records will not be overwritten."))return;
+  for(const r of backup.records){
+   if(!["memory","decision","feedback","evaluation","experiment","artifact"].includes(r.record_type)||typeof r.title!=="string")continue;
+   await auth.createEvoRecord({tenant_id:activeTenantId,record_type:r.record_type,title:r.title,payload:r.payload&&typeof r.payload==="object"&&!Array.isArray(r.payload)?r.payload:{},tags:Array.isArray(r.tags)?r.tags.filter(t=>typeof t==="string").slice(0,20):[]});
+  }
+  await loadRecords();status("appStatus","Import completed. Records were added as new copies.");
+ }catch(e){status("appStatus","Import failed: "+e.message,true);}
+ finally{event.target.value="";}
+};
 </script></body></html>
