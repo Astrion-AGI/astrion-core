@@ -37,6 +37,9 @@ The quote-calculator test suite runs automatically on pushes to `main` and pull 
 ASTRION is an early-stage project. We do not claim frontier-model capability, AGI, proven customer traction, or demonstrated humanitarian impact. These are ambitions to pursue through evidence, execution, and accountability. Agent role definitions currently describe a coordinated human-led workflow, not independently deployed autonomous agents.
 
 ## Start here
+- [Canonical ASTRION Project Memory](ASTRION_PROJECT_MEMORY.md)
+- [E.V.O. Dual-Track Architecture](EVO_ARCHITECTURE.md)
+- [E.V.O. Local Prototype](evo/index.html)
 - [Human Impact Charter](impact/HUMAN_IMPACT_CHARTER.md)
 - [Execution Roadmap](impact/EXECUTION_ROADMAP.md)
 - [Agent Team Charter](agents/TEAM_CHARTER.md)
