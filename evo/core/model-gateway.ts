@@ -1,5 +1,5 @@
-// Provider-neutral model gateway foundation for independent E.V.O.
-// No network calls or provider credentials. External side effects are out of scope.
+// Provider-neutral model gateway for independent E.V.O.
+// Server-side adapters may call explicitly configured providers; browser code never receives provider credentials.
 export type ModelPurpose = "summarize" | "classify" | "research" | "draft" | "improve";
 export interface ModelRequest {
   purpose: ModelPurpose;
