@@ -141,5 +141,12 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
       });
       return result.data;
     },
+    async analyzeDriveDocument(fileName, documentText) {
+      if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
+      return request("/functions/v1/api/drive/analyze", {
+        method: "POST", authenticated: true,
+        body: { file_name: fileName, document_text: documentText },
+      });
+    },
   });
 }
