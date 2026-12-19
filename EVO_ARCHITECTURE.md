@@ -48,3 +48,15 @@ Next engineering milestone: Supabase-backed shared persistence with tested RLS, 
 
 ## Open decisions
 Independent system's first deployment location (local or hosted); model/provider within budget/privacy constraints; whether E.V.O. uses existing Supabase project or a separate schema; initial golden evaluation set. Decide from evidence and cost/security review.
+## Implementation status — 19 December 2026
+
+Stage 0 is committed: local-first console and provider-neutral gateway interface/mock adapter.
+Stage 1 has begun and is now partly implemented:
+- Shared Supabase table public.evo_records applied to the existing development project.
+- RLS and creator-write policies verified by a synthetic two-user/two-tenant SQL test in a rolled-back transaction.
+- API Edge Function api version 14 deployed with authenticated CRUD routes for E.V.O. records.
+- Auth client and E.V.O. console connected in source; browser end-to-end testing with a real signed-in account remains outstanding.
+- JSON export/import is supported in the console.
+- No real model adapter is configured; the independent gateway currently has only a deterministic mock.
+
+Current release warning: Supabase Auth leaked-password protection is disabled. The project remains development-only and synthetic-data-only. Do not accept real customer data until this warning is addressed and privacy, backup, restore, deletion, operational monitoring and production-readiness reviews are complete.
