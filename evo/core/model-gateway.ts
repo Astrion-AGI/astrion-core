@@ -26,7 +26,7 @@ export interface GatewayPolicy {
   maxEstimatedCostUsd: number;
 }
 export const DEFAULT_GATEWAY_POLICY: GatewayPolicy = {
-  allowedPurposes: ["summarize", "classify", "research", "draft"],
+  allowedPurposes: ["summarize", "classify", "research", "draft", "improve"],
   maxInputCharacters: 10_000,
   maxOutputTokens: 600,
   maxEstimatedCostUsd: 0.02,
