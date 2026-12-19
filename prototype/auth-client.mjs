@@ -141,6 +141,33 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
       });
       return result.data;
     },
+    async listEvoRecords(tenantId, recordType) {
+      if (!session?.access_token) throw new Error("Sign in first.");
+      const query = new URLSearchParams({ tenant_id: tenantId });
+      if (recordType) query.set("record_type", recordType);
+      const result = await request(`/functions/v1/api/evo-records?${query}`, { authenticated: true });
+      return result.data ?? [];
+    },
+    async createEvoRecord(input) {
+      if (!session?.access_token) throw new Error("Sign in first.");
+      const result = await request("/functions/v1/api/evo-records", {
+        method: "POST", authenticated: true, body: input,
+      });
+      return result.data;
+    },
+    async updateEvoRecord(id, input) {
+      if (!session?.access_token) throw new Error("Sign in first.");
+      const result = await request(`/functions/v1/api/evo-records/${encodeURIComponent(id)}`, {
+        method: "PATCH", authenticated: true, body: input,
+      });
+      return result.data;
+    },
+    async deleteEvoRecord(id) {
+      if (!session?.access_token) throw new Error("Sign in first.");
+      return request(`/functions/v1/api/evo-records/${encodeURIComponent(id)}`, {
+        method: "DELETE", authenticated: true,
+      });
+    },
     async analyzeDriveDocument(fileName, documentText) {
       if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
       return request("/functions/v1/api/drive/analyze", {
