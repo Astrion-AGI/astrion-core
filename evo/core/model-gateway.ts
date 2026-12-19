@@ -106,7 +106,7 @@ export class ResponsesApiAdapter implements ModelAdapter {
       const content = (item as Record<string, unknown>).content;
       return Array.isArray(content) ? content : [];
     }).filter((part) => part && typeof part === "object" && (part as Record<string, unknown>).type === "output_text")
-      .map((part) => String((part as Record<string, unknown>).text || "")).join("\\n").trim();
+      .map((part) => String((part as Record<string, unknown>).text || "")).join(" ");
     if (!text || text.length > 12000) throw new Error("The model provider returned no usable output.");
     return {
       text,
