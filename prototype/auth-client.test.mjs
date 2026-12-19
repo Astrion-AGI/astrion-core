@@ -153,3 +153,34 @@ test("coalesces concurrent refreshes so token rotation happens only once", async
   assert.equal(calls.filter(x => x.url.endsWith("/auth/v1/token?grant_type=refresh_token")).length, 1);
   assert.ok(calls.filter(x => x.url.includes("/rest/v1/memberships")).every(x => x.options.headers.Authorization === "Bearer fresh-access"));
 });
+
+test("uses authenticated API methods for E.V.O. shared records", async () => {
+  const calls = [];
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: mockFetch([
+      ["/auth/v1/token?grant_type=password", "POST", { access_token: "access-secret", user: { id: "u1" } }],
+      ["/functions/v1/api/evo-records?tenant_id=t1", "GET", { data: [{ id: "r1" }] }],
+      ["/functions/v1/api/evo-records", "POST", { data: { id: "r2" } }, 201],
+      ["/functions/v1/api/evo-records/r2", "PATCH", { data: { id: "r2", title: "Updated" } }],
+      ["/functions/v1/api/evo-records/r2", "DELETE", { deleted: true, id: "r2" }],
+    ], calls),
+  });
+  await client.signIn("founder@example.com", "password");
+  assert.equal((await client.listEvoRecords("t1"))[0].id, "r1");
+  assert.equal((await client.createEvoRecord({ tenant_id: "t1", record_type: "memory", title: "Test" })).id, "r2");
+  assert.equal((await client.updateEvoRecord("r2", { title: "Updated" })).title, "Updated");
+  assert.equal((await client.deleteEvoRecord("r2")).deleted, true);
+  assert.ok(calls.slice(1).every(x => x.options.headers.Authorization === "Bearer access-secret"));
+  assert.equal(calls[2].options.method, "POST");
+  assert.equal(calls[3].options.method, "PATCH");
+  assert.equal(calls[4].options.method, "DELETE");
+});
+
+test("does not allow E.V.O. requests without a signed-in session", async () => {
+  const client = createAuthClient({ supabaseUrl: "https://example.supabase.co", anonKey: "public-key", fetchImpl: async () => { throw new Error("unexpected network"); } });
+  await assert.rejects(client.listEvoRecords("t1"), /Sign in/);
+  await assert.rejects(client.createEvoRecord({}), /Sign in/);
+  await assert.rejects(client.updateEvoRecord("r1", {}), /Sign in/);
+  await assert.rejects(client.deleteEvoRecord("r1"), /Sign in/);
+});
