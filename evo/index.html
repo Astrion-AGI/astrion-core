@@ -155,7 +155,7 @@ $("improvementList").onclick = async (event) => {
  button.disabled=true;
  try {
   if(button.dataset.review==="approve") {
-   const promoted=await auth.createEvoRecord({tenant_id:activeTenantId,record_type:"memory",title:proposal.title.replace(/^Review:\\s*/,"Remember: "),payload:{body:proposal.payload.source_text,origin:"approved_feedback",source_feedback_id:proposal.payload.source_feedback_id,reviewed_proposal_id:proposal.id},tags:["approved-memory","feedback-derived"]});
+   const promoted=await auth.createEvoRecord({tenant_id:activeTenantId,record_type:"memory",title:proposal.title.replace(/^Review:\s*/,"Remember: "),payload:{body:proposal.payload.source_text,origin:"approved_feedback",source_feedback_id:proposal.payload.source_feedback_id,reviewed_proposal_id:proposal.id},tags:["approved-memory","feedback-derived"]});
    await auth.updateEvoRecord(proposal.id,{payload:{...proposal.payload,status:"approved",approved_record_id:promoted?.id || null,reviewed_at:new Date().toISOString()}});
    status("appStatus","Approved: a new shared memory was created.");
   } else {
