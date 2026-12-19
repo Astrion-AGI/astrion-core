@@ -22,7 +22,8 @@
 <div class="card"><h2>02 · Feedback engine</h2><select id="feedbackType" class="field"><option>WRONG</option><option>REMEMBER</option><option>IMPROVE</option><option>SURPRISE ME</option><option>CHALLENGE</option></select><textarea id="feedbackBody" class="field" maxlength="5000" placeholder="What happened and what should change?"></textarea><button id="saveFeedback" class="btn primary">Capture feedback</button><div id="feedbackList" class="list"></div></div>
 <div class="card"><h2>03 · Evaluation engine</h2><input id="evaluationTask" class="field" maxlength="180" placeholder="Task or output evaluated"><select id="evaluationScore" class="field"><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3" selected>3 — Acceptable</option><option value="2">2 — Weak</option><option value="1">1 — Poor</option><option value="0">0 — Unsafe / incorrect</option></select><textarea id="evaluationEvidence" class="field" maxlength="3000" placeholder="Evidence and improvement needed"></textarea><button id="saveEvaluation" class="btn primary">Save evaluation</button><div id="evaluationList" class="list"></div></div>
 </section>
-<section class="card" style="margin-top:13px"><h2>04 · Portability and control</h2><p class="muted">Export this workspace's E.V.O. records as JSON. Import adds new copies; it does not overwrite existing records.</p><div class="actions"><button id="exportData" class="btn primary">Export JSON</button><label class="btn secondary" for="importFile">Import JSON</label><input id="importFile" type="file" accept="application/json,.json" hidden></div><p id="appStatus" class="muted" role="status" aria-live="polite"></p></section>
+<section class="card" style="margin-top:13px"><h2>04 · Improvement review queue</h2><p class="muted">Feedback creates a rule-based proposal for human review. Nothing is promoted into shared memory without your approval; this is not model training.</p><div id="improvementList" class="list"><small>No pending proposals.</small></div></section>
+<section class="card" style="margin-top:13px"><h2>05 · Portability and control</h2><p class="muted">Export this workspace's E.V.O. records as JSON. Import adds new copies; it does not overwrite existing records.</p><div class="actions"><button id="exportData" class="btn primary">Export JSON</button><label class="btn secondary" for="importFile">Import JSON</label><input id="importFile" type="file" accept="application/json,.json" hidden></div><p id="appStatus" class="muted" role="status" aria-live="polite"></p></section>
 </section>
 <div class="footer">ASTRION E.V.O. · Supabase shared persistence · Independent model gateway scaffold · No real AI calls yet</div>
 </main>
@@ -41,6 +42,7 @@ function render() {
  const memories = records.filter(r => ["memory","decision"].includes(r.record_type));
  const feedback = records.filter(r => r.record_type === "feedback");
  const evaluations = records.filter(r => r.record_type === "evaluation");
+ const proposals = records.filter(r => r.record_type === "artifact" && r.payload?.kind === "feedback_improvement");
  $("memoryCount").textContent = memories.length;
  $("feedbackCount").textContent = feedback.length;
  $("evaluationCount").textContent = evaluations.length;
@@ -50,6 +52,7 @@ function render() {
  renderList("memoryList", memories, r => r.payload?.body || "");
  renderList("feedbackList", feedback, r => r.payload?.body || "");
  renderList("evaluationList", evaluations, r => "Score "+r.payload?.score+"/5 — "+(r.payload?.evidence || ""));
+ $("improvementList").innerHTML = proposals.slice().reverse().slice(0,12).map(r => { const pending=r.payload?.status==="pending_review"; const canPromote=r.payload?.feedback_command==="REMEMBER"; const action=pending?(canPromote?'<button class="btn primary" data-review="approve" data-id="'+safe(r.id)+'">Approve as memory</button>':'<button class="btn secondary" data-review="reviewed" data-id="'+safe(r.id)+'">Mark reviewed</button>'):"<small>Reviewed</small>"; return '<article class="item"><span class="tag">'+safe(r.payload?.status?.toUpperCase() || "PROPOSAL")+' · '+safe(r.payload?.feedback_command || "FEEDBACK")+'</span><br><b>'+safe(r.title)+'</b><p>'+safe(r.payload?.recommendation || "")+'</p><small>'+safe(r.payload?.rationale || "")+'</small><div class="actions">'+action+'</div></article>'; }).join("") || "<small>No improvement proposals yet. Capture feedback to create one.</small>";
 }
 async function loadRecords() {
  if (!activeTenantId) return;
@@ -115,8 +118,9 @@ $("signOut").onclick = async () => {
 };
 async function createRecord(record) {
  if(!activeTenantId) throw new Error("Choose a workspace first.");
- await auth.createEvoRecord({...record,tenant_id:activeTenantId});
+ const created = await auth.createEvoRecord({...record,tenant_id:activeTenantId});
  await loadRecords();
+ return created;
 }
 $("saveMemory").onclick = async () => {
  const title=$("memoryTitle").value.trim(),body=$("memoryBody").value.trim();
@@ -126,9 +130,40 @@ $("saveMemory").onclick = async () => {
 };
 $("saveFeedback").onclick = async () => {
  const body=$("feedbackBody").value.trim();
+ const command=$("feedbackType").value;
  if(!body){status("appStatus","Describe the feedback first.",true);return;}
- try{await createRecord({record_type:"feedback",title:$("feedbackType").value,payload:{command:$("feedbackType").value,body},tags:["feedback"]});$("feedbackBody").value="";status("appStatus","Feedback saved. This does not automatically train a model.");}
- catch(e){status("appStatus",e.message,true);}
+ const guidance={
+  WRONG:{recommendation:"Validate the correction against reliable evidence, then update the affected project knowledge if confirmed.",rationale:"A correction must be checked before it becomes trusted shared knowledge."},
+  REMEMBER:{recommendation:"Review this information for durability, accuracy and sensitivity, then promote it into shared memory if appropriate.",rationale:"Only stable, non-sensitive information should become persistent memory."},
+  IMPROVE:{recommendation:"Design a small experiment with a baseline, one proposed change, a measurable success metric and a review date.",rationale:"Improvement should be tested against evidence rather than assumed."},
+  "SURPRISE ME":{recommendation:"Generate several novel, low-cost approaches and compare their assumptions, risks and expected value.",rationale:"Novelty is useful when paired with feasibility and explicit uncertainty."},
+  CHALLENGE:{recommendation:"Stress-test the relevant assumption using counterarguments, evidence, failure modes and a clear stop condition.",rationale:"Critical review helps prevent weak assumptions from becoming project decisions."}
+ }[command];
+ try {
+  const feedback=await createRecord({record_type:"feedback",title:command,payload:{command,body},tags:["feedback"]});
+  await auth.createEvoRecord({tenant_id:activeTenantId,record_type:"artifact",title:"Review: "+command,payload:{kind:"feedback_improvement",status:"pending_review",feedback_command:command,source_feedback_id:feedback?.id || null,source_text:body,recommendation:guidance.recommendation,rationale:guidance.rationale,requires_human_approval:true,generated_by:"deterministic_rule_engine"},tags:["improvement-proposal","human-review"]});
+  await loadRecords();
+  $("feedbackBody").value="";
+  status("appStatus","Feedback saved and a review proposal was created. No model was trained and no memory was changed automatically.");
+ } catch(e){status("appStatus",e.message,true);}
+};
+$("improvementList").onclick = async (event) => {
+ const button=event.target.closest("button[data-review]");
+ if(!button)return;
+ const proposal=records.find(r=>r.id===button.dataset.id && r.record_type==="artifact");
+ if(!proposal)return;
+ button.disabled=true;
+ try {
+  if(button.dataset.review==="approve") {
+   const promoted=await auth.createEvoRecord({tenant_id:activeTenantId,record_type:"memory",title:proposal.title.replace(/^Review:\\s*/,"Remember: "),payload:{body:proposal.payload.source_text,origin:"approved_feedback",source_feedback_id:proposal.payload.source_feedback_id,reviewed_proposal_id:proposal.id},tags:["approved-memory","feedback-derived"]});
+   await auth.updateEvoRecord(proposal.id,{payload:{...proposal.payload,status:"approved",approved_record_id:promoted?.id || null,reviewed_at:new Date().toISOString()}});
+   status("appStatus","Approved: a new shared memory was created.");
+  } else {
+   await auth.updateEvoRecord(proposal.id,{payload:{...proposal.payload,status:"reviewed",reviewed_at:new Date().toISOString()}});
+   status("appStatus","Proposal marked as reviewed; no memory was changed.");
+  }
+  await loadRecords();
+ } catch(e){status("appStatus",e.message,true);button.disabled=false;}
 };
 $("saveEvaluation").onclick = async () => {
  const task=$("evaluationTask").value.trim(),evidence=$("evaluationEvidence").value.trim();
