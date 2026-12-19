@@ -22,10 +22,10 @@
 <div class="card"><h2>02 · Feedback engine</h2><select id="feedbackType" class="field"><option>WRONG</option><option>REMEMBER</option><option>IMPROVE</option><option>SURPRISE ME</option><option>CHALLENGE</option></select><textarea id="feedbackBody" class="field" maxlength="5000" placeholder="What happened and what should change?"></textarea><button id="saveFeedback" class="btn primary">Capture feedback</button><div id="feedbackList" class="list"></div></div>
 <div class="card"><h2>03 · Evaluation engine</h2><input id="evaluationTask" class="field" maxlength="180" placeholder="Task or output evaluated"><select id="evaluationScore" class="field"><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3" selected>3 — Acceptable</option><option value="2">2 — Weak</option><option value="1">1 — Poor</option><option value="0">0 — Unsafe / incorrect</option></select><textarea id="evaluationEvidence" class="field" maxlength="3000" placeholder="Evidence and improvement needed"></textarea><button id="saveEvaluation" class="btn primary">Save evaluation</button><div id="evaluationList" class="list"></div></div>
 </section>
-<section class="card" style="margin-top:13px"><h2>04 · Improvement review queue</h2><p class="muted">Feedback creates a rule-based proposal for human review. Nothing is promoted into shared memory without your approval; this is not model training.</p><div id="improvementList" class="list"><small>No pending proposals.</small></div></section>
+<section class="card" style="margin-top:13px"><h2>04 · Improvement review queue</h2><p class="muted">Feedback creates a proposal for gateway analysis and human review. Nothing is promoted into shared memory without your approval.</p><div id="improvementList" class="list"><small>No pending proposals.</small></div></section>
 <section class="card" style="margin-top:13px"><h2>05 · Portability and control</h2><p class="muted">Export this workspace's E.V.O. records as JSON. Import adds new copies; it does not overwrite existing records.</p><div class="actions"><button id="exportData" class="btn primary">Export JSON</button><label class="btn secondary" for="importFile">Import JSON</label><input id="importFile" type="file" accept="application/json,.json" hidden></div><p id="appStatus" class="muted" role="status" aria-live="polite"></p></section>
 </section>
-<div class="footer">ASTRION E.V.O. · Supabase shared persistence · Independent model gateway scaffold · No real AI calls yet</div>
+<div class="footer">ASTRION E.V.O. · Supabase shared persistence · Provider-neutral E.V.O. gateway · Budget-gated model calls</div>
 </main>
 <script src="../prototype/backend-config.js"></script>
 <script type="module">
@@ -52,7 +52,7 @@ function render() {
  renderList("memoryList", memories, r => r.payload?.body || "");
  renderList("feedbackList", feedback, r => r.payload?.body || "");
  renderList("evaluationList", evaluations, r => "Score "+r.payload?.score+"/5 — "+(r.payload?.evidence || ""));
- $("improvementList").innerHTML = proposals.slice().reverse().slice(0,12).map(r => { const pending=r.payload?.status==="pending_review"; const canPromote=r.payload?.feedback_command==="REMEMBER"; const action=pending?(canPromote?'<button class="btn primary" data-review="approve" data-id="'+safe(r.id)+'">Approve as memory</button>':'<button class="btn secondary" data-review="reviewed" data-id="'+safe(r.id)+'">Mark reviewed</button>'):"<small>Reviewed</small>"; return '<article class="item"><span class="tag">'+safe(r.payload?.status?.toUpperCase() || "PROPOSAL")+' · '+safe(r.payload?.feedback_command || "FEEDBACK")+'</span><br><b>'+safe(r.title)+'</b><p>'+safe(r.payload?.recommendation || "")+'</p><small>'+safe(r.payload?.rationale || "")+'</small><div class="actions">'+action+'</div></article>'; }).join("") || "<small>No improvement proposals yet. Capture feedback to create one.</small>";
+ $("improvementList").innerHTML = proposals.slice().reverse().slice(0,12).map(r => { const pending=r.payload?.status==="pending_review"; const canPromote=r.payload?.feedback_command==="REMEMBER"; const action=pending?'<button class="btn secondary" data-analyze="1" data-id="'+safe(r.id)+'">Analyze with E.V.O.</button>' + (canPromote?'<button class="btn primary" data-review="approve" data-id="'+safe(r.id)+'">Approve as memory</button>':'<button class="btn secondary" data-review="reviewed" data-id="'+safe(r.id)+'">Mark reviewed</button>'):"<small>Reviewed</small>"; return '<article class="item"><span class="tag">'+safe(r.payload?.status?.toUpperCase() || "PROPOSAL")+' · '+safe(r.payload?.feedback_command || "FEEDBACK")+'</span><br><b>'+safe(r.title)+'</b><p>'+safe(r.payload?.recommendation || "")+'</p><small>'+safe(r.payload?.rationale || "")+'</small><div class="actions">'+action+'</div></article>'; }).join("") || "<small>No improvement proposals yet. Capture feedback to create one.</small>";
 }
 async function loadRecords() {
  if (!activeTenantId) return;
@@ -148,6 +148,21 @@ $("saveFeedback").onclick = async () => {
  } catch(e){status("appStatus",e.message,true);}
 };
 $("improvementList").onclick = async (event) => {
+ const analyzeButton=event.target.closest("button[data-analyze]");
+ if(analyzeButton) {
+  const proposal=records.find(r=>r.id===analyzeButton.dataset.id && r.record_type==="artifact");
+  if(!proposal)return;
+  analyzeButton.disabled=true;
+  status("appStatus","E.V.O. is preparing a review…");
+  try {
+   const result=await auth.analyzeEvoFeedback(activeTenantId,proposal.payload.feedback_command,proposal.payload.source_text);
+   const analysis=result.analysis || {};
+   await auth.updateEvoRecord(proposal.id,{payload:{...proposal.payload,recommendation:analysis.recommendation || proposal.payload.recommendation,rationale:analysis.rationale || proposal.payload.rationale,experiment:analysis.experiment || "",risks:analysis.risks || "",gateway:{mode:result.mode,model:result.model,analyzed_at:new Date().toISOString(),estimated_max_cost_usd:result.estimated_max_cost_usd},status:"pending_review"}});
+   await loadRecords();
+   status("appStatus",result.mode==="mock"?"E.V.O. returned development fallback guidance. No AI model was called and no cost was incurred.":"E.V.O. analysis completed with "+result.mode+". Review the proposal before approving it.");
+  } catch(e){status("appStatus",e.message,true);analyzeButton.disabled=false;}
+  return;
+ }
  const button=event.target.closest("button[data-review]");
  if(!button)return;
  const proposal=records.find(r=>r.id===button.dataset.id && r.record_type==="artifact");
