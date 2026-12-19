@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "./_shared/validation.ts";
+import { DEFAULT_GATEWAY_POLICY, ModelGateway, ResponsesApiAdapter } from "../../../evo/core/model-gateway.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
 const anonKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY");
@@ -97,39 +98,40 @@ Deno.serve(async (request: Request) => {
     let mode = "mock";
     let model = "deterministic-review-v1";
     if (provider) {
-      const apiKey = provider === "groq" ? groqKey! : openaiKey!;
-      const endpoint = provider === "groq" ? "https://api.groq.com/openai/v1/responses" : "https://api.openai.com/v1/responses";
-      const selectedModel = provider === "groq" ? (Deno.env.get("ASTRION_GROQ_MODEL") || "openai/gpt-oss-20b") : (Deno.env.get("ASTRION_OPENAI_MODEL") || "gpt-5.5");
-      let providerResponse: Response;
       try {
-        providerResponse = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ model: selectedModel, ...(provider === "openai" ? { store: false } : {}), max_output_tokens: 450, instructions: systemInstruction, input: untrustedInput }),
-          signal: AbortSignal.timeout(20000)
+        const adapter = new ResponsesApiAdapter({
+          provider,
+          endpoint: provider === "groq" ? "https://api.groq.com/openai/v1/responses" : "https://api.openai.com/v1/responses",
+          apiKey: provider === "groq" ? groqKey! : openaiKey!,
+          model: provider === "groq" ? (Deno.env.get("ASTRION_GROQ_MODEL") || "openai/gpt-oss-20b") : (Deno.env.get("ASTRION_OPENAI_MODEL") || "gpt-5.5"),
         });
-      } catch { return json({ error: "The configured model provider could not be reached." }, 502, origin); }
-      if (!providerResponse.ok) {
-        console.error("E.V.O. model gateway provider error", { provider, status: providerResponse.status, request_id: providerResponse.headers.get("x-request-id") });
-        return json({ error: "The configured model provider could not complete the review." }, 502, origin);
+        const gateway = new ModelGateway(adapter, {
+          ...DEFAULT_GATEWAY_POLICY,
+          maxEstimatedCostUsd: configuredBudget,
+        });
+        const result = await gateway.run({
+          purpose: "improve",
+          systemInstruction,
+          untrustedInput,
+          maxOutputTokens: 450,
+          estimatedMaxCostUsd,
+        });
+        const parsed = JSON.parse(result.text);
+        if (!parsed || typeof parsed.recommendation !== "string" || typeof parsed.rationale !== "string" || typeof parsed.experiment !== "string" || typeof parsed.risks !== "string") {
+          return json({ error: "The model response did not match E.V.O.'s required structure." }, 502, origin);
+        }
+        analysis = {
+          recommendation: parsed.recommendation.slice(0, 1200),
+          rationale: parsed.rationale.slice(0, 1200),
+          experiment: parsed.experiment.slice(0, 1200),
+          risks: parsed.risks.slice(0, 1200),
+        };
+        mode = result.provider;
+        model = result.model;
+      } catch (error) {
+        console.error("E.V.O. model gateway error", { message: String(error).slice(0, 180) });
+        return json({ error: "The E.V.O. model gateway could not complete the review." }, 502, origin);
       }
-      let providerResult: Record<string, unknown>;
-      try { providerResult = await providerResponse.json(); } catch { return json({ error: "The model provider returned invalid JSON." }, 502, origin); }
-      const output = Array.isArray(providerResult.output) ? providerResult.output : [];
-      const textOutput = output.flatMap((item) => {
-        if (!item || typeof item !== "object") return [];
-        const content = (item as Record<string, unknown>).content;
-        return Array.isArray(content) ? content : [];
-      }).filter((part) => part && typeof part === "object" && (part as Record<string, unknown>).type === "output_text")
-        .map((part) => String((part as Record<string, unknown>).text || "")).join("\n").trim();
-      try {
-        const parsed = JSON.parse(textOutput);
-        if (parsed && typeof parsed.recommendation === "string" && typeof parsed.rationale === "string" && typeof parsed.experiment === "string" && typeof parsed.risks === "string") {
-          analysis = { recommendation: parsed.recommendation.slice(0, 1200), rationale: parsed.rationale.slice(0, 1200), experiment: parsed.experiment.slice(0, 1200), risks: parsed.risks.slice(0, 1200) };
-          mode = provider;
-          model = String(providerResult.model || selectedModel).slice(0, 120);
-        } else return json({ error: "The model response did not match E.V.O.'s required structure." }, 502, origin);
-      } catch { return json({ error: "The model response was not valid structured JSON." }, 502, origin); }
     }
     return json({ analysis, mode, model, estimated_max_cost_usd: mode === "mock" ? 0 : estimatedCostUsd, memory_changed: false, model_trained: false }, 200, origin);
   }
