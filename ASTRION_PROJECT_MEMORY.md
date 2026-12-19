@@ -71,3 +71,13 @@ Founder has explored relocation from Tunisia to Rio/Brazil around February 2027 
 ## Source-of-truth files
 README.md; agents/TEAM_CHARTER.md; agents/QUALITY_SCORECARD.md; impact/HUMAN_IMPACT_CHARTER.md; impact/EXECUTION_ROADMAP.md; product/MVP_SPEC.md; product/VALIDATION_PLAN.md; product/BACKEND_ARCHITECTURE.md; product/PROTOTYPE_QA.md; supabase/; prototype/; EVO_ARCHITECTURE.md; evo/index.html.
 Maintenance: append dated decisions and mark superseded decisions instead of silently erasing history.
+## E.V.O. implementation update — 19 December 2026
+- Added tenant-scoped public.evo_records table to the existing development Supabase project jrkcehrkgqxueveklpsw (Europe, ACTIVE_HEALTHY). Migration recorded as 20261219212637 / evo_shared_core.
+- Table supports memory, decision, feedback, evaluation, experiment and artifact records. RLS is enabled. Workspace members can read; authenticated members can create their own records; only the creator can update/delete. Payload is JSON-object-only and capped at 20 KB; title and tags are bounded.
+- A synthetic two-user/two-tenant SQL test ran successfully in a rolled-back transaction: cross-tenant read/update/insert denied; creator update/delete succeeded. No test records remain.
+- Supabase API Edge Function api deployed as version 14. It retains existing API features and now supports authenticated GET/POST/PATCH/DELETE for /evo-records. It validates inputs and relies on the caller JWT plus RLS.
+- prototype/auth-client.mjs now includes authenticated E.V.O. record methods and corresponding Node tests.
+- evo/index.html now provides email/password sign-in, workspace selection/creation, shared memory/feedback/evaluation records, and JSON export/import. Auth session is memory-only; refresh requires sign-in. The frontend has not yet been browser-tested end-to-end against a real user session.
+- Independent Track B model gateway interface added at evo/core/model-gateway.ts with strict input/output/cost policy and a deterministic mock adapter. It makes no network calls and is not a real AI model. Deno unit tests added but have not yet been confirmed running in CI.
+- Supabase security advisor currently reports one warning: leaked-password protection is disabled. Enable it in Auth settings before public onboarding.
+- Important: E.V.O. still uses the development Supabase project and synthetic data only. Do not use it for real customer personal data or commercial records until release review, backups, privacy and security controls are completed.
