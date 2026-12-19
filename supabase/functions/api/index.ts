@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "./_shared/validation.ts";
-import { DEFAULT_GATEWAY_POLICY, ModelGateway, ResponsesApiAdapter } from "../../../evo/core/model-gateway.ts";
+import { DEFAULT_GATEWAY_POLICY, ModelGateway, ResponsesApiAdapter } from "./_shared/model-gateway.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
 const anonKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY");
