@@ -14,9 +14,9 @@ create table public.evo_records (
 create index evo_records_tenant_created_idx on public.evo_records (tenant_id, created_at desc);
 create index evo_records_tenant_type_created_idx on public.evo_records (tenant_id, record_type, created_at desc);
 alter table public.evo_records enable row level security;
-create policy "workspace members can read E.V.O. records" on public.evo_records for select to authenticated using (public.is_tenant_member(tenant_id));
-create policy "workspace members can create their own E.V.O. records" on public.evo_records for insert to authenticated with check (public.is_tenant_member(tenant_id) and created_by = (select auth.uid()));
-create policy "creators can update their E.V.O. records" on public.evo_records for update to authenticated using (public.is_tenant_member(tenant_id) and created_by = (select auth.uid())) with check (public.is_tenant_member(tenant_id) and created_by = (select auth.uid()));
-create policy "creators can delete their E.V.O. records" on public.evo_records for delete to authenticated using (public.is_tenant_member(tenant_id) and created_by = (select auth.uid()));
+create policy "workspace members can read E.V.O. records" on public.evo_records for select to authenticated using (private.is_tenant_member(tenant_id));
+create policy "workspace members can create their own E.V.O. records" on public.evo_records for insert to authenticated with check (private.is_tenant_member(tenant_id) and created_by = (select auth.uid()));
+create policy "creators can update their E.V.O. records" on public.evo_records for update to authenticated using (private.is_tenant_member(tenant_id) and created_by = (select auth.uid())) with check (private.is_tenant_member(tenant_id) and created_by = (select auth.uid()));
+create policy "creators can delete their E.V.O. records" on public.evo_records for delete to authenticated using (private.is_tenant_member(tenant_id) and created_by = (select auth.uid()));
 revoke all on table public.evo_records from anon, authenticated;
 grant select, insert, update, delete on public.evo_records to authenticated;
