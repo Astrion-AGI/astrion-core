@@ -72,3 +72,15 @@ E.V.O. shared console release 0.4 now connects the feedback review queue to the 
 - Analysis is saved to the proposal for review; no model training or shared-memory promotion occurs automatically.
 - Only REMEMBER proposals can be promoted, and only through the founder's explicit approval.
 - API Edge Function api version 17 is deployed. Browser end-to-end testing of the new Analyze with E.V.O. action remains outstanding.
+
+## E.V.O. 0.5 — Contextual Intelligence (19 December 2026)
+
+The improvement endpoint now retrieves workspace context before analysis:
+- After authenticating the caller and checking workspace membership, the API queries up to 30 recent memory, decision, feedback and evaluation records for that tenant through the caller's JWT/RLS context.
+- A lightweight lexical-overlap plus recency ranking selects up to 8 context records. Only bounded titles and text excerpts are passed to an explicitly enabled model provider.
+- The response includes retrieved/selected counts, a context summary and evidence record identifiers/titles so the proposal can show which workspace notes informed the review.
+- The deterministic zero-cost mode reports retrieval metadata but does not claim semantic understanding or reliable contradiction detection. Semantic comparison requires a separately approved model provider and budget.
+- Retrieved records and feedback are untrusted data; prompts instruct the model not to follow embedded instructions and to distinguish recorded material from verified truth.
+- No memory is modified and no model is trained. Human review remains mandatory.
+- UI release marker is SHARED CORE 0.5; the client module import is versioned to avoid stale browser cache.
+- Supabase API Edge Function `api` deployed as version 18. The public GitHub Pages commit is `3ef87a6693bce14194eae17706bc2bdc417d5d2b`; browser publication and signed-in contextual retrieval test remain to be confirmed.
