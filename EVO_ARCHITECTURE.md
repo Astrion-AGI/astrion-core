@@ -60,3 +60,15 @@ Stage 1 has begun and is now partly implemented:
 - No real model adapter is configured; the independent gateway currently has only a deterministic mock.
 
 Current release warning: Supabase Auth leaked-password protection is disabled. The project remains development-only and synthetic-data-only. Do not accept real customer data until this warning is addressed and privacy, backup, restore, deletion, operational monitoring and production-readiness reviews are complete.
+
+## Implementation status — 19 December 2026 (gateway milestone)
+
+E.V.O. shared console release 0.4 now connects the feedback review queue to the server-side provider-neutral model gateway:
+- Authenticated POST /functions/v1/api/evo/improve checks the caller's Supabase identity and workspace membership.
+- The API uses the shared ResponsesApiAdapter through ModelGateway; provider credentials remain server-side.
+- Supported server adapter selection: Groq or OpenAI Responses-compatible endpoint.
+- The default per-request budget is USD 0.00. Hosted model calls remain disabled unless a server-side ASTRION_EVO_MAX_REQUEST_USD budget is explicitly configured to at least USD 0.01 and a provider key is present.
+- When no approved provider call is enabled, the endpoint returns clearly labelled deterministic development guidance at zero model cost. This is not AI reasoning.
+- Analysis is saved to the proposal for review; no model training or shared-memory promotion occurs automatically.
+- Only REMEMBER proposals can be promoted, and only through the founder's explicit approval.
+- API Edge Function api version 17 is deployed. Browser end-to-end testing of the new Analyze with E.V.O. action remains outstanding.
