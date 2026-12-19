@@ -244,15 +244,12 @@ Deno.serve(async (request: Request) => {
     const allowedTypes = ["memory", "decision", "feedback", "evaluation", "experiment", "artifact"];
     if (!isValidTenantId(tenantId)) return json({ error: "A valid tenant_id is required." }, 400, origin);
     if (recordType && !allowedTypes.includes(recordType)) return json({ error: "Invalid E.V.O. record type." }, 400, origin);
-    let query = supabase.from("evo_records")
-      .select("id,tenant_id,created_by,record_type,title,payload,tags,created_at,updated_at")
-      .eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(100);
+    let query = supabase.from("evo_records").select("id,tenant_id,created_by,record_type,title,payload,tags,created_at,updated_at").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(100);
     if (recordType) query = query.eq("record_type", recordType);
     const { data, error } = await query;
     if (error) return json({ error: "Could not load E.V.O. records." }, 403, origin);
     return json({ data }, 200, origin);
   }
-
   if (url.pathname.endsWith("/evo-records") && request.method === "POST") {
     const rawBody = await request.text();
     if (new TextEncoder().encode(rawBody).byteLength > 26000) return json({ error: "Request body too large." }, 413, origin);
@@ -261,41 +258,21 @@ Deno.serve(async (request: Request) => {
     if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid E.V.O. record." }, 400, origin);
     const input = body as Record<string, unknown>;
     const allowedKeys = new Set(["tenant_id", "record_type", "title", "payload", "tags"]);
-    if (Object.keys(input).some((key) => !allowedKeys.has(key)) ||
-      !isValidTenantId(typeof input.tenant_id === "string" ? input.tenant_id : null) ||
-      !["memory", "decision", "feedback", "evaluation", "experiment", "artifact"].includes(String(input.record_type)) ||
-      typeof input.title !== "string" || input.title.trim().length < 1 || input.title.trim().length > 180) {
-      return json({ error: "Invalid E.V.O. record fields." }, 400, origin);
-    }
+    if (Object.keys(input).some((key) => !allowedKeys.has(key)) || !isValidTenantId(typeof input.tenant_id === "string" ? input.tenant_id : null) || !["memory", "decision", "feedback", "evaluation", "experiment", "artifact"].includes(String(input.record_type)) || typeof input.title !== "string" || input.title.trim().length < 1 || input.title.trim().length > 180) return json({ error: "Invalid E.V.O. record fields." }, 400, origin);
     const payload = input.payload === undefined ? {} : input.payload;
-    if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-      new TextEncoder().encode(JSON.stringify(payload)).byteLength > 20000) {
-      return json({ error: "Payload must be a JSON object no larger than 20 KB." }, 400, origin);
-    }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload) || new TextEncoder().encode(JSON.stringify(payload)).byteLength > 20000) return json({ error: "Payload must be a JSON object no larger than 20 KB." }, 400, origin);
     const tags = input.tags === undefined ? [] : input.tags;
-    if (!Array.isArray(tags) || tags.length > 20 ||
-      tags.some((tag) => typeof tag !== "string" || tag.length > 40)) {
-      return json({ error: "Tags must be an array of up to 20 short strings." }, 400, origin);
-    }
-    const { data, error } = await supabase.from("evo_records").insert({
-      tenant_id: input.tenant_id,
-      created_by: authData.user.id,
-      record_type: input.record_type,
-      title: input.title.trim(),
-      payload,
-      tags,
-    }).select("id,tenant_id,created_by,record_type,title,payload,tags,created_at,updated_at").single();
+    if (!Array.isArray(tags) || tags.length > 20 || tags.some((tag) => typeof tag !== "string" || tag.length > 40)) return json({ error: "Tags must be an array of up to 20 short strings." }, 400, origin);
+    const { data, error } = await supabase.from("evo_records").insert({ tenant_id: input.tenant_id, created_by: authData.user.id, record_type: input.record_type, title: input.title.trim(), payload, tags }).select("id,tenant_id,created_by,record_type,title,payload,tags,created_at,updated_at").single();
     if (error) return json({ error: "Could not create E.V.O. record. Check workspace membership and input." }, 403, origin);
     return json({ data }, 201, origin);
   }
-
-  const evoRecordMatch = url.pathname.match(/\\/evo-records\\/([0-9a-f-]{36})$/i);
+  const evoRecordMatch = url.pathname.match(/\/evo-records\/([0-9a-f-]{36})$/i);
   if (evoRecordMatch && (request.method === "PATCH" || request.method === "DELETE")) {
     const recordId = evoRecordMatch[1];
     if (!isValidTenantId(recordId)) return json({ error: "Invalid E.V.O. record id." }, 400, origin);
     if (request.method === "DELETE") {
-      const { data, error } = await supabase.from("evo_records")
-        .delete().eq("id", recordId).select("id").maybeSingle();
+      const { data, error } = await supabase.from("evo_records").delete().eq("id", recordId).select("id").maybeSingle();
       if (error) return json({ error: "Could not delete E.V.O. record." }, 403, origin);
       if (!data) return json({ error: "E.V.O. record not found or not owned by this user." }, 404, origin);
       return json({ deleted: true, id: data.id }, 200, origin);
@@ -307,29 +284,22 @@ Deno.serve(async (request: Request) => {
     if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid E.V.O. update." }, 400, origin);
     const input = body as Record<string, unknown>;
     const allowedKeys = new Set(["title", "payload", "tags"]);
-    if (Object.keys(input).length === 0 || Object.keys(input).some((key) => !allowedKeys.has(key))) {
-      return json({ error: "Only title, payload and tags may be updated." }, 400, origin);
-    }
+    if (Object.keys(input).length === 0 || Object.keys(input).some((key) => !allowedKeys.has(key))) return json({ error: "Only title, payload and tags may be updated." }, 400, origin);
     const update: Record<string, unknown> = {};
     if ("title" in input) {
       if (typeof input.title !== "string" || input.title.trim().length < 1 || input.title.trim().length > 180) return json({ error: "Invalid title." }, 400, origin);
       update.title = input.title.trim();
     }
     if ("payload" in input) {
-      if (!input.payload || typeof input.payload !== "object" || Array.isArray(input.payload) ||
-        new TextEncoder().encode(JSON.stringify(input.payload)).byteLength > 20000) return json({ error: "Invalid payload." }, 400, origin);
+      if (!input.payload || typeof input.payload !== "object" || Array.isArray(input.payload) || new TextEncoder().encode(JSON.stringify(input.payload)).byteLength > 20000) return json({ error: "Invalid payload." }, 400, origin);
       update.payload = input.payload;
     }
     if ("tags" in input) {
-      if (!Array.isArray(input.tags) || input.tags.length > 20 ||
-        input.tags.some((tag) => typeof tag !== "string" || tag.length > 40)) return json({ error: "Invalid tags." }, 400, origin);
+      if (!Array.isArray(input.tags) || input.tags.length > 20 || input.tags.some((tag) => typeof tag !== "string" || tag.length > 40)) return json({ error: "Invalid tags." }, 400, origin);
       update.tags = input.tags;
     }
     update.updated_at = new Date().toISOString();
-    const { data, error } = await supabase.from("evo_records").update(update)
-      .eq("id", recordId)
-      .select("id,tenant_id,created_by,record_type,title,payload,tags,created_at,updated_at")
-      .maybeSingle();
+    const { data, error } = await supabase.from("evo_records").update(update).eq("id", recordId).select("id,tenant_id,created_by,record_type,title,payload,tags,created_at,updated_at").maybeSingle();
     if (error) return json({ error: "Could not update E.V.O. record." }, 403, origin);
     if (!data) return json({ error: "E.V.O. record not found or not owned by this user." }, 404, origin);
     return json({ data }, 200, origin);
