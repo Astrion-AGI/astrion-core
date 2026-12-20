@@ -117,3 +117,69 @@ export class ResponsesApiAdapter implements ModelAdapter {
     };
   }
 }
+
+
+/**
+ * Google Gemini Developer API adapter using generateContent.
+ * API keys are sent only in the x-goog-api-key header from the server runtime.
+ * This adapter does not enable Google Search grounding or other billable tools.
+ */
+export class GeminiGenerateContentAdapter implements ModelAdapter {
+  readonly provider = "gemini";
+  constructor(
+    private readonly config: {
+      apiKey: string;
+      model: string;
+      fetchImpl?: typeof fetch;
+    },
+  ) {
+    if (!config.apiKey.trim() || !config.model.trim()) {
+      throw new Error("Gemini provider configuration is incomplete.");
+    }
+  }
+
+  async generate(request: ModelRequest): Promise<ModelResult> {
+    const fetchImpl = this.config.fetchImpl ?? fetch;
+    const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" +
+      encodeURIComponent(this.config.model) + ":generateContent";
+    const response = await fetchImpl(endpoint, {
+      method: "POST",
+      headers: {
+        "x-goog-api-key": this.config.apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: request.systemInstruction }] },
+        contents: [{ role: "user", parts: [{ text: request.untrustedInput }] }],
+        generationConfig: { maxOutputTokens: request.maxOutputTokens },
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) {
+      // Do not log or surface provider response bodies that may contain sensitive data.
+      throw new Error("Gemini could not complete the request (HTTP " + response.status + ").");
+    }
+    const result = await response.json() as Record<string, unknown>;
+    const candidates = Array.isArray(result.candidates) ? result.candidates : [];
+    const first = candidates[0] && typeof candidates[0] === "object"
+      ? candidates[0] as Record<string, unknown>
+      : {};
+    const content = first.content && typeof first.content === "object"
+      ? first.content as Record<string, unknown>
+      : {};
+    const parts = Array.isArray(content.parts) ? content.parts : [];
+    const text = parts
+      .filter((part) => part && typeof part === "object" && typeof (part as Record<string, unknown>).text === "string")
+      .map((part) => String((part as Record<string, unknown>).text))
+      .join("\\n")
+      .trim();
+    if (!text || text.length > 12000) throw new Error("Gemini returned no usable output.");
+    return {
+      text,
+      provider: this.provider,
+      model: String(result.modelVersion || this.config.model).slice(0, 120),
+      inputCharacters: request.systemInstruction.length + request.untrustedInput.length,
+      mock: false,
+    };
+  }
+}
