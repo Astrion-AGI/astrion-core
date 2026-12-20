@@ -127,3 +127,27 @@ Deno.test("Gemini adapter stops after one bounded timeout without retry", async 
     throw new Error("Gemini timeout must be bounded and must not retry.");
   }
 });
+
+Deno.test("Gemini adapter explains 429 quota or rate-limit failures without exposing provider body", async () => {
+  const adapter = new GeminiGenerateContentAdapter({
+    apiKey: "test-secret-not-real",
+    model: "gemini-3.8-flash",
+    fetchImpl: async () => new Response("sensitive quota details", { status: 429 }),
+  });
+  let message = "";
+  try {
+    await adapter.generate({
+      purpose: "research",
+      systemInstruction: "Connectivity diagnostic.",
+      untrustedInput: "Fixed synthetic input.",
+      maxOutputTokens: 40,
+      estimatedMaxCostUsd: 0,
+    });
+  } catch (error) {
+    message = error instanceof Error ? error.message : String(error);
+  }
+  if (!message.includes("HTTP 429") || !message.includes("quota or rate limit") ||
+      !message.includes("no retry or fallback") || message.includes("sensitive quota details")) {
+    throw new Error("Gemini 429 must be explained safely without retry or fallback.");
+  }
+});

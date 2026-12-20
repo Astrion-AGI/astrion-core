@@ -169,6 +169,7 @@ export class GeminiGenerateContentAdapter implements ModelAdapter {
     }
     if (!response.ok) {
       // Do not log or surface provider response bodies that may contain sensitive data.
+      if (response.status === 429) throw new Error("Gemini free-tier quota or rate limit was exceeded (HTTP 429). Check the project's Gemini usage and quota reset; no retry or fallback provider was attempted.");
       if (response.status === 503) throw new Error("Gemini is temporarily overloaded (HTTP 503). Retry later; no fallback provider was called.");
       throw new Error("Gemini could not complete the request (HTTP " + response.status + ").");
     }
