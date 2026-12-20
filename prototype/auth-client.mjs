@@ -168,6 +168,13 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
         method: "DELETE", authenticated: true,
       });
     },
+    async runGeminiSyntheticTest(tenantId) {
+      if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
+      return request("/functions/v1/api/evo/synthetic-test", {
+        method: "POST", authenticated: true,
+        body: { tenant_id: tenantId, confirm_free_test: true },
+      });
+    },
     async analyzeEvoFeedback(tenantId, command, feedbackText) {
       if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
       return request("/functions/v1/api/evo/improve", {
