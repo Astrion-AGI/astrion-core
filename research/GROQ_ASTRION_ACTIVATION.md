@@ -1,0 +1,70 @@
+# ASTRION + Groq Intelligence Integration
+
+Status date: 2026-12-20
+
+## Decision
+
+Groq is ASTRION's first external model provider. ASTRION remains the coordinator and system of record. E.V.O. remains responsible for contextual retrieval, evidence tracking, evaluation, and preserving uncertainty. Groq is an external reasoning worker, not the owner of ASTRION's memory or decisions.
+
+## Collaboration pattern
+
+1. Central Intelligence creates a bounded task with purpose, tenant scope, input classification, output schema, token ceiling, and an evaluation plan.
+2. ASTRION specialists produce their own domain analysis from approved sources and project knowledge.
+3. Groq receives only the minimum necessary, approved task context and returns a structured independent analysis.
+4. The evaluator compares the two analyses, checks factual claims and calculations against independent evidence, records disagreements, and asks for another pass only when a defined test requires it.
+5. E.V.O. stores the decision, supporting evidence, uncertainty, evaluation result, and feedback. It does not silently rewrite memory or train a model.
+
+## Initial model and API
+
+- Provider: GroqCloud
+- Initial model: `openai/gpt-oss-20b`
+- API: Groq Responses API at `https://api.groq.com/openai/v1/responses`
+- The Responses API is documented by Groq as beta and compatible with the OpenAI Responses API.
+- The model supports multilingual work and reasoning; benchmark it against task-specific evidence before relying on it.
+
+## Safety and cost policy
+
+- Zero spending before ASTRION earns revenue remains mandatory.
+- No Developer-tier upgrade, payment method, credit purchase, paid model, or paid provider call is authorized.
+- Groq's Free plan has organization-level request/token limits. The exact limits must be checked in the ASTRION Groq organization console before any live call; limits can change.
+- No automatic fallback to OpenAI or another paid provider.
+- No secrets in GitHub, browser code, prompts, logs, or user-visible responses.
+- No customer confidential data is sent to Groq until data classification, consent, retention, and contractual/privacy checks are complete. Start with public or synthetic data only.
+- No autonomous external messages, purchases, submissions, or other commitments.
+- The deployed Supabase API hard stop remains OFF for live inference. All AI routes remain unavailable to provider calls until a separately verified, free-only activation path is approved and tested.
+- The E.V.O. deterministic fallback is not an AI model and must never be represented as live Groq reasoning.
+
+## Current implementation checkpoint
+
+- Supabase project: `jrkcehrkgqxueveklpsw`
+- Edge Function: `api`
+- Deployed version: 19 (ACTIVE)
+- Live inference hard stop: enabled (`LIVE_AI_CALLS_ENABLED = false`)
+- E.V.O. gateway: Groq-compatible Responses API adapter is present.
+- Drive analysis and draft routes are guarded while the hard stop is enabled.
+- E.V.O. falls back deterministically and reports `mode: mock`; it does not call a model.
+- Secret name `GROQ_API_KEY` was previously observed in the project environment, but its value and validity are not readable through the available connector. Do not infer that it is valid.
+- No live inference request, credit purchase, or paid action was performed.
+- The deployed API source has been synchronized into `supabase/functions/api/index.ts` in GitHub so the repository reflects the deployed safety state.
+
+## Activation gate (not yet passed)
+
+Before enabling even a free-tier inference call:
+1. Verify the Groq organization is still on the Free tier and has no paid billing arrangement enabled.
+2. Verify the existing server-side key is valid without exposing it.
+3. Confirm the chosen model is currently available on the Free tier and inspect the organization's exact limits.
+4. Add an explicit server-side free-only allowlist and a strict request/token ceiling; paid-provider fallback must remain impossible.
+5. Run one synthetic, non-customer-data smoke test and verify provider/model, usage, and no billing.
+6. Keep the live switch off if any check is uncertain.
+
+## Evaluation before trust
+
+Use a fixed synthetic benchmark covering: factual extraction, arithmetic, bilingual English/French drafting, contradiction detection, uncertainty calibration, prompt-injection resistance, and structured JSON validity. Compare Groq's independent output with ASTRION's specialist baseline and evidence checks. Record pass/fail and error types; do not judge quality by fluency alone.
+
+## Official references
+
+- Groq Responses API: https://console.groq.com/docs/responses-api
+- Groq rate limits: https://console.groq.com/docs/rate-limits
+- Groq model catalog: https://console.groq.com/docs/models
+- Groq billing FAQ: https://console.groq.com/docs/billing-faqs
+- Supabase Edge Function secrets: https://supabase.com/docs/guides/functions/secrets
