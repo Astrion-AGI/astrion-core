@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "./_shared/validation.ts";
-import { DEFAULT_GATEWAY_POLICY, GeminiGenerateContentAdapter, ModelGateway, ResponsesApiAdapter } from "./_shared/model-gateway.ts";
+import { DEFAULT_GATEWAY_POLICY, GeminiGenerateContentAdapter, ModelGateway, ResponsesApiAdapter, selectFreeTierProviders } from "./_shared/model-gateway.ts";
 
 const LIVE_AI_CALLS_ENABLED = false; // Hard stop: no provider inference or spend before explicit approval and revenue.
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -119,13 +119,19 @@ Deno.serve(async (request: Request) => {
     const groqKey = Deno.env.get("GROQ_API_KEY");
     const openaiKey = Deno.env.get("OPENAI_API_KEY");
     const geminiKey = Deno.env.get("GEMINI_API_KEY");
-    // This flag must only be set after confirming this exact Google AI Studio project
-    // has free-tier API access and no billing account is linked.
-    const geminiFreeTierConfirmed = Deno.env.get("ASTRION_GEMINI_FREE_TIER_CONFIRMED") === "true";
-    const paidProvider = configuredBudget >= estimatedCostUsd ? (groqKey ? "groq" : openaiKey ? "openai" : null) : null;
-    const provider = LIVE_AI_CALLS_ENABLED
-      ? (geminiKey && geminiFreeTierConfirmed ? "gemini" : paidProvider)
-      : null;
+    // These flags are deployment safeguards, not assumptions based on a provider name.
+    // Set them only after confirming the exact account/project is on a no-billing free tier.
+    const freeTierProviders = selectFreeTierProviders({
+      groqApiKeyConfigured: Boolean(groqKey),
+      groqFreeTierConfirmed: Deno.env.get("ASTRION_GROQ_FREE_TIER_CONFIRMED") === "true",
+      geminiApiKeyConfigured: Boolean(geminiKey),
+      geminiFreeTierConfirmed: Deno.env.get("ASTRION_GEMINI_FREE_TIER_CONFIRMED") === "true",
+    });
+    // Paid OpenAI is never a fallback unless a nonzero budget is explicitly configured.
+    const paidProvider = configuredBudget >= estimatedCostUsd && openaiKey ? "openai" : null;
+    const eligibleProviders = LIVE_AI_CALLS_ENABLED
+      ? [...freeTierProviders, ...(paidProvider ? [paidProvider] : [])]
+      : [];
     let analysis = {
       recommendation: command === "WRONG" ? "Verify the correction against reliable evidence, then update the affected knowledge only if confirmed." :
         command === "REMEMBER" ? "Assess durability, accuracy and sensitivity before considering promotion into shared memory." :
@@ -139,42 +145,60 @@ Deno.serve(async (request: Request) => {
     };
     let mode = "mock";
     let model = "context-retrieval-rules-v1";
-    if (provider) {
+    let agentReviews: Array<{ provider: string; model: string; analysis: typeof analysis }> = [];
+    if (eligibleProviders.length > 0) {
       try {
-        const adapter = provider === "gemini"
-          ? new GeminiGenerateContentAdapter({
-              apiKey: geminiKey!,
-              model: Deno.env.get("ASTRION_GEMINI_MODEL") || "gemini-3.8-flash",
-            })
-          : new ResponsesApiAdapter({
-              provider,
-              endpoint: provider === "groq" ? "https://api.groq.com/openai/v1/responses" : "https://api.openai.com/v1/responses",
-              apiKey: provider === "groq" ? groqKey! : openaiKey!,
-              model: provider === "groq" ? (Deno.env.get("ASTRION_GROQ_MODEL") || "openai/gpt-oss-20b") : (Deno.env.get("ASTRION_OPENAI_MODEL") || "gpt-5.5"),
-            });
-        const gateway = new ModelGateway(adapter, { ...DEFAULT_GATEWAY_POLICY, maxEstimatedCostUsd: provider === "gemini" ? 0 : configuredBudget });
-        const result = await gateway.run({ purpose: "improve", systemInstruction, untrustedInput, maxOutputTokens: 550, estimatedMaxCostUsd: provider === "gemini" ? 0 : estimatedCostUsd });
-        const parsed = JSON.parse(result.text);
-        if (!parsed || ["recommendation","rationale","experiment","risks","context_summary"].some((key) => typeof parsed[key] !== "string")) {
-          return json({ error: "The model response did not match E.V.O.'s required structure." }, 502, origin);
-        }
-        analysis = {
-          recommendation: parsed.recommendation.slice(0, 1200),
-          rationale: parsed.rationale.slice(0, 1200),
-          experiment: parsed.experiment.slice(0, 1200),
-          risks: parsed.risks.slice(0, 1200),
-          context_summary: parsed.context_summary.slice(0, 600),
+        const runIndependentAgent = async (providerName: string) => {
+          const isGemini = providerName === "gemini";
+          const isGroq = providerName === "groq";
+          const isFree = isGemini || isGroq;
+          const adapter = isGemini
+            ? new GeminiGenerateContentAdapter({ apiKey: geminiKey!, model: Deno.env.get("ASTRION_GEMINI_MODEL") || "gemini-3.8-flash" })
+            : new ResponsesApiAdapter({
+                provider: providerName,
+                endpoint: providerName === "groq" ? "https://api.groq.com/openai/v1/responses" : "https://api.openai.com/v1/responses",
+                apiKey: providerName === "groq" ? groqKey! : openaiKey!,
+                model: providerName === "groq" ? (Deno.env.get("ASTRION_GROQ_MODEL") || "openai/gpt-oss-20b") : (Deno.env.get("ASTRION_OPENAI_MODEL") || "gpt-5.5"),
+              });
+          const gateway = new ModelGateway(adapter, { ...DEFAULT_GATEWAY_POLICY, maxEstimatedCostUsd: isFree ? 0 : configuredBudget });
+          const result = await gateway.run({
+            purpose: "improve",
+            systemInstruction: systemInstruction + (isGemini
+              ? " You are the independent skeptical reviewer: prioritize counterarguments, missing evidence, and failure modes."
+              : " You are an independent primary analyst: prioritize a practical recommendation and measurable experiment."),
+            untrustedInput,
+            maxOutputTokens: 550,
+            estimatedMaxCostUsd: isFree ? 0 : estimatedCostUsd,
+          });
+          const parsed = JSON.parse(result.text);
+          if (!parsed || ["recommendation","rationale","experiment","risks","context_summary"].some((key) => typeof parsed[key] !== "string")) {
+            throw new Error("An agent response did not match E.V.O.'s required structure.");
+          }
+          return {
+            provider: result.provider,
+            model: result.model,
+            analysis: {
+              recommendation: parsed.recommendation.slice(0, 1200),
+              rationale: parsed.rationale.slice(0, 1200),
+              experiment: parsed.experiment.slice(0, 1200),
+              risks: parsed.risks.slice(0, 1200),
+              context_summary: parsed.context_summary.slice(0, 600),
+            },
+          };
         };
-        mode = result.provider;
-        model = result.model;
+        // Independent first-pass reviews run concurrently; no provider sees the other's answer.
+        agentReviews = await Promise.all(eligibleProviders.map(runIndependentAgent));
+        analysis = agentReviews[0].analysis;
+        mode = agentReviews.length > 1 ? "multi-agent-independent" : agentReviews[0].provider;
+        model = agentReviews.map((review) => review.model).join(" + ").slice(0, 240);
       } catch (error) {
-        console.error("E.V.O. contextual gateway error", { message: String(error).slice(0, 180) });
-        return json({ error: "The E.V.O. contextual gateway could not complete the review." }, 502, origin);
+        console.error("E.V.O. multi-agent gateway error", { message: String(error).slice(0, 180) });
+        return json({ error: "The E.V.O. multi-agent gateway could not complete the review." }, 502, origin);
       }
     }
     return json({
-      analysis, mode, model, context: { retrieved_count: (workspaceRows || []).length, selected_count: selected.length, summary: contextSummary, evidence },
-      estimated_max_cost_usd: mode === "mock" ? 0 : estimatedCostUsd, memory_changed: false, model_trained: false
+      analysis, mode, model, agent_reviews: agentReviews, collaboration: { type: agentReviews.length > 1 ? "independent_parallel_reviews" : agentReviews.length === 1 ? "single_provider_review" : "mock_fallback", providers: agentReviews.map((review) => review.provider) }, context: { retrieved_count: (workspaceRows || []).length, selected_count: selected.length, summary: contextSummary, evidence },
+      estimated_max_cost_usd: mode === "mock" || freeTierProviders.length > 0 ? 0 : estimatedCostUsd, memory_changed: false, model_trained: false
     }, 200, origin);
   }
 
