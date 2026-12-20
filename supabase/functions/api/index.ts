@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "./_shared/validation.ts";
-import { DEFAULT_GATEWAY_POLICY, GeminiGenerateContentAdapter, ModelGateway, ResponsesApiAdapter, selectFreeTierProviders } from "./_shared/model-gateway.ts";
+import { DEFAULT_GATEWAY_POLICY, GeminiGenerateContentAdapter, ModelGateway, ResponsesApiAdapter, selectFreeTierProviders, isGeminiSyntheticTestEligible } from "./_shared/model-gateway.ts";
 
 const LIVE_AI_CALLS_ENABLED = Deno.env.get("ASTRION_LIVE_AI_CALLS_ENABLED") === "true"; // Default-off deployment gate; E.V.O. only selects explicitly confirmed free providers.
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -63,6 +63,56 @@ Deno.serve(async (request: Request) => {
   const { data: authData, error: authError } = await supabase.auth.getUser(accessToken);
   if (authError || !authData.user) return json({ error: "Invalid or expired session." }, 401, origin);
 
+
+  if (url.pathname.endsWith("/evo/synthetic-test") && request.method === "POST") {
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 1000) return json({ error: "Synthetic test request too large." }, 413, origin);
+    let body: unknown;
+    try { body = JSON.parse(rawBody); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid synthetic test request." }, 400, origin);
+    const input = body as Record<string, unknown>;
+    const tenantId = typeof input.tenant_id === "string" ? input.tenant_id : "";
+    if (!isValidTenantId(tenantId) || input.confirm_free_test !== true || Object.keys(input).some((key) => !["tenant_id", "confirm_free_test"].includes(key))) {
+      return json({ error: "A valid workspace and explicit free-test confirmation are required." }, 400, origin);
+    }
+    const { data: membership, error: membershipError } = await supabase.from("memberships")
+      .select("tenant_id").eq("tenant_id", tenantId).eq("user_id", authData.user.id).maybeSingle();
+    if (membershipError || !membership) return json({ error: "Workspace membership is required." }, 403, origin);
+
+    const geminiKey = Deno.env.get("GEMINI_API_KEY");
+    const freeTierConfirmed = Deno.env.get("ASTRION_GEMINI_FREE_TIER_CONFIRMED") === "true";
+    if (!isGeminiSyntheticTestEligible({ apiKeyConfigured: Boolean(geminiKey), freeTierConfirmed })) {
+      return json({ error: "Gemini synthetic testing is unavailable: a configured key and explicit free-tier confirmation are both required." }, 503, origin);
+    }
+
+    // Fixed synthetic prompt only: no workspace records, user text, customer data, tools, or fallback providers.
+    // This one-request diagnostic deliberately bypasses the global live-AI switch without enabling normal AI routes.
+    try {
+      const adapter = new GeminiGenerateContentAdapter({ apiKey: geminiKey!, model: "gemini-3.8-flash" });
+      const gateway = new ModelGateway(adapter, { ...DEFAULT_GATEWAY_POLICY, maxInputCharacters: 1200, maxOutputTokens: 120, maxEstimatedCostUsd: 0 });
+      const result = await gateway.run({
+        purpose: "research",
+        systemInstruction: "You are a connectivity diagnostic. Do not use tools or external information. Reply with the exact phrase ASTRION GEMINI SYNTHETIC TEST OK, followed by one short sentence stating that this was a synthetic connectivity check.",
+        untrustedInput: "This is a fixed synthetic test. No real user, workspace, or customer information is included.",
+        maxOutputTokens: 100,
+        estimatedMaxCostUsd: 0,
+      });
+      return json({
+        status: "ok",
+        test: "gemini_synthetic_connectivity",
+        provider: result.provider,
+        model: result.model,
+        response: result.text.slice(0, 1200),
+        synthetic_only: true,
+        other_providers_called: false,
+        global_live_ai_switch_changed: false,
+        estimated_max_cost_usd: 0,
+      }, 200, origin);
+    } catch (error) {
+      console.error("Gemini synthetic connectivity test failed", { message: String(error).slice(0, 160) });
+      return json({ error: "Gemini synthetic connectivity test failed. No fallback provider was called." }, 502, origin);
+    }
+  }
 
   if (url.pathname.endsWith("/evo/improve") && request.method === "POST") {
     const rawBody = await request.text();
