@@ -175,6 +175,14 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
         body: { tenant_id: tenantId, confirm_free_test: true },
       });
     },
+
+    async generateGeminiSyntheticDraft(tenantId, enquiryId) {
+      if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
+      return request("/functions/v1/api/evo/synthetic-draft", {
+        method: "POST", authenticated: true,
+        body: { tenant_id: tenantId, enquiry_id: enquiryId, confirm_synthetic_only: true },
+      });
+    },
     async analyzeEvoFeedback(tenantId, command, feedbackText) {
       if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
       return request("/functions/v1/api/evo/improve", {
