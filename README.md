@@ -25,6 +25,7 @@ The first version is a prototype. Customer demand, pricing, and the best initial
 - `agents/` — agent team charter, operating principles, and quality scorecard
 - `product/` — product specifications, market validation, pilot measurement, and tests
 - `impact/` — human-impact mission, governance, and research directions
+- `research/ASTRION_AI_PLAYBOOK.md` — adopted methods from successful business AI and AI-for-science systems
 - `prototype/` — early interactive product demo
 - `payments/cassia/` — testnet-only USDT payment adapter scaffold and webhook verification tests
 - `supabase/` — development-only authenticated API, tenant schema and row-level security scaffold
@@ -38,6 +39,7 @@ ASTRION is an early-stage project. We do not claim frontier-model capability, AG
 
 ## Start here
 - [Canonical ASTRION Project Memory](ASTRION_PROJECT_MEMORY.md)
+- [ASTRION AI Playbook](research/ASTRION_AI_PLAYBOOK.md)
 - [E.V.O. Dual-Track Architecture](EVO_ARCHITECTURE.md)
 - [E.V.O. Local Prototype](evo/index.html)
 - [Human Impact Charter](impact/HUMAN_IMPACT_CHARTER.md)
