@@ -1,0 +1,13 @@
+{
+  "name": "astrion-browser-agent",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Local, no-subscription browser automation foundation for ASTRION",
+  "type": "module",
+  "scripts": {
+    "browser:mcp": "playwright-mcp-server --port 8931"
+  },
+  "devDependencies": {
+    "@playwright/mcp": "latest"
+  }
+}
