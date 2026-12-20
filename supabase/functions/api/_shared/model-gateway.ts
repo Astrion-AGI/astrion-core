@@ -147,35 +147,30 @@ export class GeminiGenerateContentAdapter implements ModelAdapter {
       contents: [{ role: "user", parts: [{ text: request.untrustedInput }] }],
       generationConfig: { maxOutputTokens: request.maxOutputTokens },
     });
-    // Retry only transient HTTP 503 overloads and per-attempt timeouts. Each
-    // attempt gets a fresh timeout signal; reusing one would leave all retries
-    // aborted after the first 45-second timeout. Never switch providers.
-    let response: Response | undefined;
-    let timedOut = false;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        response = await fetchImpl(endpoint, {
-          method: "POST",
-          headers: {
-            "x-goog-api-key": this.config.apiKey,
-            "Content-Type": "application/json",
-          },
-          body,
-          signal: AbortSignal.timeout(45000),
-        });
-        if (response.status !== 503 || attempt === 2) break;
-      } catch (error) {
-        const isTimeout = error instanceof Error &&
-          (error.name === "TimeoutError" || error.name === "AbortError");
-        if (!isTimeout || attempt === 2) throw error;
-        timedOut = true;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 750 * (attempt + 1)));
+    // One bounded request only: repeated 45-second retries caused the browser
+    // connection to expire while the edge function kept waiting. Never switch
+    // providers or retry timeouts; this diagnostic must fail promptly and safely.
+    let response: Response;
+    try {
+      response = await fetchImpl(endpoint, {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": this.config.apiKey,
+          "Content-Type": "application/json",
+        },
+        body,
+        signal: AbortSignal.timeout(25000),
+      });
+    } catch (error) {
+      const isTimeout = error instanceof Error &&
+        (error.name === "TimeoutError" || error.name === "AbortError");
+      if (isTimeout) throw new Error("Gemini request timed out after 25 seconds. The provider may be overloaded; no retry or fallback was attempted.");
+      throw new Error("Gemini connection failed before a response was received.");
     }
-    if (!response || !response.ok) {
+    if (!response.ok) {
       // Do not log or surface provider response bodies that may contain sensitive data.
-      if (timedOut && !response) throw new Error("Gemini request timed out after bounded retries.");
-      throw new Error("Gemini could not complete the request (HTTP " + (response?.status ?? 0) + ").");
+      if (response.status === 503) throw new Error("Gemini is temporarily overloaded (HTTP 503). Retry later; no fallback provider was called.");
+      throw new Error("Gemini could not complete the request (HTTP " + response.status + ").");
     }
     const result = await response.json() as Record<string, unknown>;
     const candidates = Array.isArray(result.candidates) ? result.candidates : [];
