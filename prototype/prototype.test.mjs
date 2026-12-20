@@ -23,3 +23,12 @@ test("authenticated workspace controls and explicit demo fallback exist", () => 
   assert.match(html, /backend-config\.js/);
   assert.match(source, /Backend not configured/);
 });
+
+
+test("Gemini AI reply is an explicit authenticated synthetic-only workflow", () => {
+  assert.match(html, /id="geminiDraft"/);
+  assert.match(source, /generateGeminiSyntheticDraft/);
+  assert.match(source, /geminiDraftConfirm/);
+  assert.match(source, /other_providers_called!==false/);
+  assert.match(source, /sent!==false/);
+});
