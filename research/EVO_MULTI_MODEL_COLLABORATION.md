@@ -116,3 +116,17 @@ A multi-model result is not automatically better. Keep it only when measured gai
 ## Decision
 
 ASTRION should become provider-neutral and model-collaborative, while remaining evidence-led, privacy-preserving, human-governed and cost-controlled. The first deliverable is a tested mock orchestration protocol; real provider access comes later, only when approved and affordable.
+
+
+## Implementation status update — 2026-12-20
+
+The first provider-collaboration slice is now implemented in the ASTRION Supabase API:
+
+- Groq Responses and Gemini `generateContent` adapters are available through the provider-neutral gateway.
+- E.V.O. selects only providers with both a configured server-side key and an explicit free-tier confirmation flag.
+- When the default-off live switch is explicitly enabled, the eligible free providers run independent first-pass reviews concurrently on the same bounded synthetic/internal task context. The Groq role emphasizes practical analysis; the Gemini role emphasizes skeptical review. Their outputs remain separately visible in `agent_reviews`; no majority-vote synthesis is performed.
+- The E.V.O. route excludes paid provider fallback and reports USD 0.00 estimated spend. The live switch remains off by default.
+- Supabase Edge Function `api` version 25 is ACTIVE. GitHub Actions quality run 252 completed successfully, including Deno type-checking, Gemini adapter/policy tests, API health/auth smoke tests, tenant isolation, and existing product/prototype/webhook tests.
+- No live provider inference has yet been made. The connector cannot manage Supabase Edge Function secrets, so credential verification and free-tier flags remain outstanding.
+
+This is an initial independent-review ensemble, not yet the complete protocol above. Cross-examination of each other's outputs, evidence-based evaluation, and final synthesis remain future stages after live free-tier inference is verified.
