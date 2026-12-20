@@ -153,7 +153,9 @@ export class GeminiGenerateContentAdapter implements ModelAdapter {
         contents: [{ role: "user", parts: [{ text: request.untrustedInput }] }],
         generationConfig: { maxOutputTokens: request.maxOutputTokens },
       }),
-      signal: AbortSignal.timeout(20000),
+      // Gemini free-tier inference can take longer on a cold/loaded endpoint; keep
+      // the synthetic probe within the Edge Function wall-clock budget.
+      signal: AbortSignal.timeout(45000),
     });
     if (!response.ok) {
       // Do not log or surface provider response bodies that may contain sensitive data.
