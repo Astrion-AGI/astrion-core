@@ -124,7 +124,6 @@ Deno.serve(async (request: Request) => {
       "For WRONG, propose verification before correction. For REMEMBER, assess durability and sensitivity. For IMPROVE, propose a measurable experiment. For SURPRISE ME, offer a novel but low-cost approach. For CHALLENGE, identify counterarguments and failure modes."
     ].join(" ");
     const untrustedInput = JSON.stringify({ feedback_type: command, feedback: feedbackText, retrieved_workspace_context: contextText, context_summary: contextSummary });
-    const estimatedCostUsd = 0.01;
     const groqKey = Deno.env.get("GROQ_API_KEY");
     const geminiKey = Deno.env.get("GEMINI_API_KEY");
     // These flags are deployment safeguards, not assumptions based on a provider name.
@@ -155,16 +154,15 @@ Deno.serve(async (request: Request) => {
       try {
         const runIndependentAgent = async (providerName: string) => {
           const isGemini = providerName === "gemini";
-          const isFree = isGemini || isGroq;
           const adapter = isGemini
             ? new GeminiGenerateContentAdapter({ apiKey: geminiKey!, model: Deno.env.get("ASTRION_GEMINI_MODEL") || "gemini-3.8-flash" })
             : new ResponsesApiAdapter({
-                provider: providerName,
-                endpoint: providerName === "groq" ? "https://api.groq.com/openai/v1/responses" : "https://api.openai.com/v1/responses",
-                apiKey: providerName === "groq" ? groqKey! : openaiKey!,
-                model: providerName === "groq" ? (Deno.env.get("ASTRION_GROQ_MODEL") || "openai/gpt-oss-20b") : (Deno.env.get("ASTRION_OPENAI_MODEL") || "gpt-5.5"),
+                provider: "groq",
+                endpoint: "https://api.groq.com/openai/v1/responses",
+                apiKey: groqKey!,
+                model: Deno.env.get("ASTRION_GROQ_MODEL") || "openai/gpt-oss-20b",
               });
-          const gateway = new ModelGateway(adapter, { ...DEFAULT_GATEWAY_POLICY, maxEstimatedCostUsd: isFree ? 0 : configuredBudget });
+          const gateway = new ModelGateway(adapter, { ...DEFAULT_GATEWAY_POLICY, maxEstimatedCostUsd: 0 });
           const result = await gateway.run({
             purpose: "improve",
             systemInstruction: systemInstruction + (isGemini
@@ -172,7 +170,7 @@ Deno.serve(async (request: Request) => {
               : " You are an independent primary analyst: prioritize a practical recommendation and measurable experiment."),
             untrustedInput,
             maxOutputTokens: 550,
-            estimatedMaxCostUsd: isFree ? 0 : estimatedCostUsd,
+            estimatedMaxCostUsd: 0,
           });
           const parsed = JSON.parse(result.text);
           if (!parsed || ["recommendation","rationale","experiment","risks","context_summary"].some((key) => typeof parsed[key] !== "string")) {
