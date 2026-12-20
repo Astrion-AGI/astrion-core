@@ -88,7 +88,7 @@ Deno.serve(async (request: Request) => {
     // Fixed synthetic prompt only: no workspace records, user text, customer data, tools, or fallback providers.
     // This one-request diagnostic deliberately bypasses the global live-AI switch without enabling normal AI routes.
     try {
-      const adapter = new GeminiGenerateContentAdapter({ apiKey: geminiKey!, model: "gemini-3.8-flash" });
+      const adapter = new GeminiGenerateContentAdapter({ apiKey: geminiKey!, model: Deno.env.get("ASTRION_GEMINI_MODEL") || "gemini-3.8-flash" });
       const gateway = new ModelGateway(adapter, { ...DEFAULT_GATEWAY_POLICY, maxInputCharacters: 1200, maxOutputTokens: 120, maxEstimatedCostUsd: 0 });
       const result = await gateway.run({
         purpose: "research",
@@ -109,8 +109,10 @@ Deno.serve(async (request: Request) => {
         estimated_max_cost_usd: 0,
       }, 200, origin);
     } catch (error) {
-      console.error("Gemini synthetic connectivity test failed", { message: String(error).slice(0, 160) });
-      return json({ error: "Gemini synthetic connectivity test failed. No fallback provider was called." }, 502, origin);
+      // Adapter errors are deliberately sanitized static messages; never expose provider response bodies or credentials.
+      const detail = error instanceof Error ? error.message.slice(0, 240) : "Unknown provider error.";
+      console.error("Gemini synthetic connectivity test failed", { message: detail });
+      return json({ error: "Gemini synthetic connectivity test failed: " + detail + " No fallback provider was called." }, 502, origin);
     }
   }
 
