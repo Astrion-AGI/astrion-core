@@ -117,7 +117,6 @@ Deno.serve(async (request: Request) => {
     const estimatedCostUsd = 0.01;
     const configuredBudget = Number(Deno.env.get("ASTRION_EVO_MAX_REQUEST_USD") ?? "0");
     const groqKey = Deno.env.get("GROQ_API_KEY");
-    const openaiKey = Deno.env.get("OPENAI_API_KEY");
     const geminiKey = Deno.env.get("GEMINI_API_KEY");
     // These flags are deployment safeguards, not assumptions based on a provider name.
     // Set them only after confirming the exact account/project is on a no-billing free tier.
@@ -127,11 +126,8 @@ Deno.serve(async (request: Request) => {
       geminiApiKeyConfigured: Boolean(geminiKey),
       geminiFreeTierConfirmed: Deno.env.get("ASTRION_GEMINI_FREE_TIER_CONFIRMED") === "true",
     });
-    // Paid OpenAI is never a fallback unless a nonzero budget is explicitly configured.
-    const paidProvider = configuredBudget >= estimatedCostUsd && openaiKey ? "openai" : null;
-    const eligibleProviders = LIVE_AI_CALLS_ENABLED
-      ? [...freeTierProviders, ...(paidProvider ? [paidProvider] : [])]
-      : [];
+    // ASTRION's current zero-spend policy excludes every paid provider from this route.
+    const eligibleProviders = LIVE_AI_CALLS_ENABLED ? freeTierProviders : [];
     let analysis = {
       recommendation: command === "WRONG" ? "Verify the correction against reliable evidence, then update the affected knowledge only if confirmed." :
         command === "REMEMBER" ? "Assess durability, accuracy and sensitivity before considering promotion into shared memory." :
