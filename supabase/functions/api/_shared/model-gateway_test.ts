@@ -1,4 +1,4 @@
-import { GeminiGenerateContentAdapter } from "./model-gateway.ts";
+import { GeminiGenerateContentAdapter, selectFreeTierProviders } from "./model-gateway.ts";
 
 Deno.test("Gemini adapter sends API key in header and parses text output", async () => {
   let capturedUrl = "";
@@ -50,4 +50,14 @@ Deno.test("Gemini adapter fails closed on provider errors without exposing respo
   if (!message.includes("HTTP 403") || message.includes("sensitive provider error payload")) {
     throw new Error("Provider error was not handled safely.");
   }
+});
+
+
+Deno.test("free provider selection requires both a configured key and explicit free-tier confirmation", () => {
+  const none = selectFreeTierProviders({ groqApiKeyConfigured: false, groqFreeTierConfirmed: true, geminiApiKeyConfigured: true, geminiFreeTierConfirmed: false });
+  if (none.length !== 0) throw new Error("A provider was selected without all free-tier conditions.");
+  const groqOnly = selectFreeTierProviders({ groqApiKeyConfigured: true, groqFreeTierConfirmed: true, geminiApiKeyConfigured: true, geminiFreeTierConfirmed: false });
+  if (groqOnly.join(",") !== "groq") throw new Error("Groq free-tier selection failed.");
+  const both = selectFreeTierProviders({ groqApiKeyConfigured: true, groqFreeTierConfirmed: true, geminiApiKeyConfigured: true, geminiFreeTierConfirmed: true });
+  if (both.join(",") !== "groq,gemini") throw new Error("Independent dual-provider selection failed.");
 });
