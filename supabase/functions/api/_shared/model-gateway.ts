@@ -198,3 +198,9 @@ export function selectFreeTierProviders(config: {
   if (config.geminiApiKeyConfigured && config.geminiFreeTierConfirmed) providers.push("gemini");
   return providers;
 }
+
+
+/** The synthetic connectivity check is independent of the global live-AI switch. */
+export function isGeminiSyntheticTestEligible(config: { apiKeyConfigured: boolean; freeTierConfirmed: boolean }): boolean {
+  return config.apiKeyConfigured && config.freeTierConfirmed;
+}
