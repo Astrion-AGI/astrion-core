@@ -142,7 +142,7 @@ export class GeminiGenerateContentAdapter implements ModelAdapter {
     const fetchImpl = this.config.fetchImpl ?? fetch;
     const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" +
       encodeURIComponent(this.config.model) + ":generateContent";
-    const response = await fetchImpl(endpoint, {
+    const init: RequestInit = {
       method: "POST",
       headers: {
         "x-goog-api-key": this.config.apiKey,
@@ -154,12 +154,20 @@ export class GeminiGenerateContentAdapter implements ModelAdapter {
         generationConfig: { maxOutputTokens: request.maxOutputTokens },
       }),
       // Gemini free-tier inference can take longer on a cold/loaded endpoint; keep
-      // the synthetic probe within the Edge Function wall-clock budget.
+      // each attempt bounded within the Edge Function wall-clock budget.
       signal: AbortSignal.timeout(45000),
-    });
-    if (!response.ok) {
+    };
+    // Google documents HTTP 503 as transient serving overload. Retry only that
+    // status, at most twice, with bounded backoff; never switch providers.
+    let response: Response | undefined;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      response = await fetchImpl(endpoint, init);
+      if (response.status !== 503 || attempt === 2) break;
+      await new Promise((resolve) => setTimeout(resolve, 750 * (attempt + 1)));
+    }
+    if (!response || !response.ok) {
       // Do not log or surface provider response bodies that may contain sensitive data.
-      throw new Error("Gemini could not complete the request (HTTP " + response.status + ").");
+      throw new Error("Gemini could not complete the request (HTTP " + (response?.status ?? 0) + ").");
     }
     const result = await response.json() as Record<string, unknown>;
     const candidates = Array.isArray(result.candidates) ? result.candidates : [];

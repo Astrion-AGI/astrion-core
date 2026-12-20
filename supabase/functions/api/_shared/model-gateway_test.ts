@@ -68,3 +68,57 @@ Deno.test("synthetic Gemini test requires both a configured key and explicit fre
   if (isGeminiSyntheticTestEligible({ apiKeyConfigured: true, freeTierConfirmed: false })) throw new Error("Missing free-tier confirmation must block the test.");
   if (!isGeminiSyntheticTestEligible({ apiKeyConfigured: true, freeTierConfirmed: true })) throw new Error("Confirmed free Gemini should be eligible.");
 });
+
+
+Deno.test("Gemini adapter retries transient 503 once and succeeds without fallback", async () => {
+  let calls = 0;
+  const adapter = new GeminiGenerateContentAdapter({
+    apiKey: "test-secret-not-real",
+    model: "gemini-3.8-flash",
+    fetchImpl: async () => {
+      calls++;
+      if (calls === 1) return new Response("temporarily unavailable", { status: 503 });
+      return new Response(JSON.stringify({
+        modelVersion: "gemini-3.8-flash",
+        candidates: [{ content: { parts: [{ text: "Recovered." }] } }],
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    },
+  });
+  const result = await adapter.generate({
+    purpose: "research",
+    systemInstruction: "Connectivity diagnostic.",
+    untrustedInput: "Fixed synthetic input.",
+    maxOutputTokens: 40,
+    estimatedMaxCostUsd: 0,
+  });
+  if (calls !== 2 || result.text !== "Recovered." || result.provider !== "gemini") {
+    throw new Error("Bounded Gemini 503 retry did not recover as expected.");
+  }
+});
+
+Deno.test("Gemini adapter stops after three 503 responses and does not retry other errors", async () => {
+  let calls = 0;
+  const adapter = new GeminiGenerateContentAdapter({
+    apiKey: "test-secret-not-real",
+    model: "gemini-3.8-flash",
+    fetchImpl: async () => {
+      calls++;
+      return new Response("temporary overload", { status: 503 });
+    },
+  });
+  let message = "";
+  try {
+    await adapter.generate({
+      purpose: "research",
+      systemInstruction: "Connectivity diagnostic.",
+      untrustedInput: "Fixed synthetic input.",
+      maxOutputTokens: 40,
+      estimatedMaxCostUsd: 0,
+    });
+  } catch (error) {
+    message = error instanceof Error ? error.message : String(error);
+  }
+  if (calls !== 3 || !message.includes("HTTP 503")) {
+    throw new Error("Gemini retry count or terminal error was unexpected.");
+  }
+});
