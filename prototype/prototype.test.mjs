@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+const businessHtml = readFileSync(new URL("../business-assistant.html", import.meta.url), "utf8");
 const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
 assert.ok(match, "prototype module script must exist");
 const source = match[1].split("\n").filter(line => !line.trimStart().startsWith("import ")).join("\n");
@@ -26,7 +27,7 @@ test("authenticated workspace controls and explicit demo fallback exist", () => 
 
 
 test("Gemini AI reply is an explicit authenticated synthetic-only workflow", () => {
-  assert.match(html, /id="geminiDraft"/);
+  assert.match(businessHtml, /id="geminiDraft"/);
   assert.match(source, /generateGeminiSyntheticDraft/);
   assert.match(source, /geminiDraftConfirm/);
   assert.match(source, /other_providers_called!==false/);
