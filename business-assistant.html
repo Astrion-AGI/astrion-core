@@ -126,7 +126,7 @@ $("geminiTest").onclick=async()=>{
   }catch(error){$("geminiTestStatus").textContent=t("geminiTestFailed")+" "+safe(error.message);}
   finally{$("geminiTest").disabled=false;}
 };
-$("accountSignOut").onclick=async()=>{try{await backendClient.signOut();}catch(error){$("backendStatus").textContent="Sign-out warning: "+error.message;}backendMode=false;activeTenantId=null;leads=sample.map(x=>({...x}));selected=1;render();select(1);$("accountSignIn").hidden=false;$("accountSignUp").hidden=false;$("accountSignOut").hidden=true;$("geminiTest").hidden=true;$("geminiDraft").hidden=true;$("geminiTestStatus").textContent="";$("workspace").textContent=t("workspace");$("backendStatus").textContent="Signed out. Demo mode is active.";};
+$("accountSignOut").onclick=async()=>{try{await backendClient.signOut();}catch(error){$("backendStatus").textContent="Sign-out warning: "+error.message;}backendMode=false;activeTenantId=null;leads=sample.map(x=>({...x}));selected=1;render();select(1);$("accountSignIn").hidden=false;$("accountSignUp").hidden=false;$("accountSignOut").hidden=true;$("geminiTest").hidden=true;$("geminiDraft").hidden=true;$("geminiDraft").hidden=true;$("geminiTestStatus").textContent="";$("workspace").textContent=t("workspace");$("backendStatus").textContent="Signed out. Demo mode is active.";};
 
 render();select(1);total();applyLanguage();
 </script>
