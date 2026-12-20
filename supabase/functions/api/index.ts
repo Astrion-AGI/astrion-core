@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "./_shared/validation.ts";
 import { DEFAULT_GATEWAY_POLICY, ModelGateway, ResponsesApiAdapter } from "./_shared/model-gateway.ts";
 
+const LIVE_AI_CALLS_ENABLED = false; // Hard stop: no provider inference or spend before explicit approval and revenue.
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
 const anonKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY");
 if (!supabaseUrl || !anonKey) throw new Error("Supabase function environment is incomplete.");
@@ -117,7 +118,7 @@ Deno.serve(async (request: Request) => {
     const configuredBudget = Number(Deno.env.get("ASTRION_EVO_MAX_REQUEST_USD") ?? "0");
     const groqKey = Deno.env.get("GROQ_API_KEY");
     const openaiKey = Deno.env.get("OPENAI_API_KEY");
-    const provider = configuredBudget >= estimatedCostUsd ? (groqKey ? "groq" : openaiKey ? "openai" : null) : null;
+    const provider = LIVE_AI_CALLS_ENABLED && configuredBudget >= estimatedCostUsd ? (groqKey ? "groq" : openaiKey ? "openai" : null) : null;
     let analysis = {
       recommendation: command === "WRONG" ? "Verify the correction against reliable evidence, then update the affected knowledge only if confirmed." :
         command === "REMEMBER" ? "Assess durability, accuracy and sensitivity before considering promotion into shared memory." :
@@ -167,7 +168,7 @@ Deno.serve(async (request: Request) => {
 
   if (url.pathname.endsWith("/drive/analyze") && request.method === "POST") {
     const groqKey = Deno.env.get("GROQ_API_KEY");
-    if (!groqKey) return json({ error: "AI analysis is not configured." }, 503, origin);
+    if (!LIVE_AI_CALLS_ENABLED || !groqKey) return json({ error: "Live AI analysis is disabled until ASTRION explicitly authorizes provider usage." }, 503, origin);
     const rawBody = await request.text();
     if (new TextEncoder().encode(rawBody).byteLength > 70000) return json({ error: "Document text is too large. Limit: 16,000 characters." }, 413, origin);
     let body: unknown;
@@ -223,7 +224,7 @@ Deno.serve(async (request: Request) => {
     const openaiKey = Deno.env.get("OPENAI_API_KEY");
     const provider = groqKey ? "groq" : openaiKey ? "openai" : null;
     const apiKey = groqKey || openaiKey;
-    if (!apiKey || !provider) return json({ error: "AI drafting is not configured on the server yet." }, 503, origin);
+    if (!LIVE_AI_CALLS_ENABLED || !apiKey || !provider) return json({ error: "Live AI drafting is disabled until ASTRION explicitly authorizes provider usage." }, 503, origin);
     const length = Number(request.headers.get("content-length") ?? "0");
     if (length > 2000) return json({ error: "Request body too large." }, 413, origin);
     let body: unknown;
