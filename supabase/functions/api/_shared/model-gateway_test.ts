@@ -70,39 +70,15 @@ Deno.test("synthetic Gemini test requires both a configured key and explicit fre
 });
 
 
-Deno.test("Gemini adapter retries transient 503 once and succeeds without fallback", async () => {
+Deno.test("Gemini adapter fails promptly on one 503 without retry or fallback", async () => {
   let calls = 0;
   const adapter = new GeminiGenerateContentAdapter({
     apiKey: "test-secret-not-real",
     model: "gemini-3.8-flash",
-    fetchImpl: async () => {
+    fetchImpl: async (_input, init) => {
       calls++;
-      if (calls === 1) return new Response("temporarily unavailable", { status: 503 });
-      return new Response(JSON.stringify({
-        modelVersion: "gemini-3.8-flash",
-        candidates: [{ content: { parts: [{ text: "Recovered." }] } }],
-      }), { status: 200, headers: { "Content-Type": "application/json" } });
-    },
-  });
-  const result = await adapter.generate({
-    purpose: "research",
-    systemInstruction: "Connectivity diagnostic.",
-    untrustedInput: "Fixed synthetic input.",
-    maxOutputTokens: 40,
-    estimatedMaxCostUsd: 0,
-  });
-  if (calls !== 2 || result.text !== "Recovered." || result.provider !== "gemini") {
-    throw new Error("Bounded Gemini 503 retry did not recover as expected.");
-  }
-});
-
-Deno.test("Gemini adapter stops after three 503 responses and does not retry other errors", async () => {
-  let calls = 0;
-  const adapter = new GeminiGenerateContentAdapter({
-    apiKey: "test-secret-not-real",
-    model: "gemini-3.8-flash",
-    fetchImpl: async () => {
-      calls++;
+      const signal = init?.signal as AbortSignal | undefined;
+      if (!signal || signal.aborted) throw new Error("A bounded request signal is required.");
       return new Response("temporary overload", { status: 503 });
     },
   });
@@ -118,36 +94,36 @@ Deno.test("Gemini adapter stops after three 503 responses and does not retry oth
   } catch (error) {
     message = error instanceof Error ? error.message : String(error);
   }
-  if (calls !== 3 || !message.includes("HTTP 503")) {
-    throw new Error("Gemini retry count or terminal error was unexpected.");
+  if (calls !== 1 || !message.includes("HTTP 503") || !message.includes("no fallback provider")) {
+    throw new Error("Gemini must fail after one 503 without retry or fallback.");
   }
 });
 
-
-Deno.test("Gemini adapter retries a per-attempt timeout with a fresh signal", async () => {
+Deno.test("Gemini adapter stops after one bounded timeout without retry", async () => {
   let calls = 0;
-  const signals: AbortSignal[] = [];
+  let capturedSignal: AbortSignal | undefined;
   const adapter = new GeminiGenerateContentAdapter({
     apiKey: "test-secret-not-real",
     model: "gemini-3.8-flash",
     fetchImpl: async (_input, init) => {
       calls++;
-      signals.push(init?.signal as AbortSignal);
-      if (calls === 1) throw new DOMException("timed out", "TimeoutError");
-      return new Response(JSON.stringify({
-        modelVersion: "gemini-3.8-flash",
-        candidates: [{ content: { parts: [{ text: "Recovered after timeout." }] } }],
-      }), { status: 200, headers: { "Content-Type": "application/json" } });
+      capturedSignal = init?.signal as AbortSignal;
+      throw new DOMException("timed out", "TimeoutError");
     },
   });
-  const result = await adapter.generate({
-    purpose: "research",
-    systemInstruction: "Connectivity diagnostic.",
-    untrustedInput: "Fixed synthetic input.",
-    maxOutputTokens: 40,
-    estimatedMaxCostUsd: 0,
-  });
-  if (calls !== 2 || result.text !== "Recovered after timeout." || signals[0] === signals[1]) {
-    throw new Error("Timeout retry did not use a fresh signal and recover.");
+  let message = "";
+  try {
+    await adapter.generate({
+      purpose: "research",
+      systemInstruction: "Connectivity diagnostic.",
+      untrustedInput: "Fixed synthetic input.",
+      maxOutputTokens: 40,
+      estimatedMaxCostUsd: 0,
+    });
+  } catch (error) {
+    message = error instanceof Error ? error.message : String(error);
+  }
+  if (calls !== 1 || !capturedSignal || !message.includes("25 seconds") || !message.includes("no retry or fallback")) {
+    throw new Error("Gemini timeout must be bounded and must not retry.");
   }
 });
