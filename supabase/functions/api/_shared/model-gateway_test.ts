@@ -122,3 +122,32 @@ Deno.test("Gemini adapter stops after three 503 responses and does not retry oth
     throw new Error("Gemini retry count or terminal error was unexpected.");
   }
 });
+
+
+Deno.test("Gemini adapter retries a per-attempt timeout with a fresh signal", async () => {
+  let calls = 0;
+  const signals: AbortSignal[] = [];
+  const adapter = new GeminiGenerateContentAdapter({
+    apiKey: "test-secret-not-real",
+    model: "gemini-3.8-flash",
+    fetchImpl: async (_input, init) => {
+      calls++;
+      signals.push(init?.signal as AbortSignal);
+      if (calls === 1) throw new DOMException("timed out", "TimeoutError");
+      return new Response(JSON.stringify({
+        modelVersion: "gemini-3.8-flash",
+        candidates: [{ content: { parts: [{ text: "Recovered after timeout." }] } }],
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    },
+  });
+  const result = await adapter.generate({
+    purpose: "research",
+    systemInstruction: "Connectivity diagnostic.",
+    untrustedInput: "Fixed synthetic input.",
+    maxOutputTokens: 40,
+    estimatedMaxCostUsd: 0,
+  });
+  if (calls !== 2 || result.text !== "Recovered after timeout." || signals[0] === signals[1]) {
+    throw new Error("Timeout retry did not use a fresh signal and recover.");
+  }
+});
