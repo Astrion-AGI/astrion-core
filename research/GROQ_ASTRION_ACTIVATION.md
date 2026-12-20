@@ -68,3 +68,30 @@ Use a fixed synthetic benchmark covering: factual extraction, arithmetic, biling
 - Groq model catalog: https://console.groq.com/docs/models
 - Groq billing FAQ: https://console.groq.com/docs/billing-faqs
 - Supabase Edge Function secrets: https://supabase.com/docs/guides/functions/secrets
+
+
+## Second provider: Google Gemini (prepared, not activated)
+
+- Provider: Google Gemini Developer API (AI Studio), separate from Vertex AI billing.
+- Adapter: `GeminiGenerateContentAdapter` in `supabase/functions/api/_shared/model-gateway.ts`.
+- API: `generateContent` over HTTPS; key sent in `x-goog-api-key` header, never in URL or browser code.
+- Default model: `gemini-3.8-flash`, configurable with `ASTRION_GEMINI_MODEL`.
+- Routing: E.V.O. can select Gemini only when `GEMINI_API_KEY` exists and `ASTRION_GEMINI_FREE_TIER_CONFIRMED=true`. This confirmation flag must not be set until the exact AI Studio project shows Free tier, active free quota for the selected model, and no linked billing account. Gemini requests are cost-budgeted at USD 0 only under that explicit free-tier gate.
+- No Google Search grounding, paid tools, automatic paid fallback, or customer confidential data is enabled.
+- The global `LIVE_AI_CALLS_ENABLED=false` hard stop remains in force, so this routing is code-only and cannot make live requests.
+- Synthetic adapter tests added at `supabase/functions/api/_shared/model-gateway_test.ts`; tests verify header-only key transmission, response parsing, and safe failure handling. They have not been executed in a Deno test runner yet.
+
+### Gemini activation requirements
+
+1. Confirm the user's AI Studio project is eligible for the Free tier; eligibility is not universal.
+2. Check the selected model's exact active RPM/TPM/RPD limits in AI Studio; Google does not guarantee a single quota for all projects.
+3. Ensure no Cloud Billing account is linked and no paid-tier activation or prepayment is selected.
+4. Only then store the API key as server-side secret `GEMINI_API_KEY`, set `ASTRION_GEMINI_FREE_TIER_CONFIRMED=true`, and consider a single synthetic smoke test after explicit activation approval.
+5. Keep the global hard stop off until all checks are independently verified.
+
+Official references:
+- Gemini API getting started and API key creation: https://ai.google.dev/gemini-api/docs/get-started
+- Gemini API overview and current recommended Interactions API: https://ai.google.dev/gemini-api/docs
+- AI Studio usage and rate limits: https://aistudio.google.com/usage?timeRange=last-28-days&tab=rate-limit
+- Gemini API pricing: https://ai.google.dev/gemini-api/docs/pricing
+- Google states that some projects/accounts are not eligible for Free tier: https://discuss.ai.google.dev/t/gemini-api-free-tier-unavailable-403-permission-denied/205742
