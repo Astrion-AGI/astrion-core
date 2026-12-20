@@ -200,7 +200,7 @@ Deno.serve(async (request: Request) => {
     }
     return json({
       analysis, mode, model, agent_reviews: agentReviews, collaboration: { type: agentReviews.length > 1 ? "independent_parallel_reviews" : agentReviews.length === 1 ? "single_provider_review" : "mock_fallback", providers: agentReviews.map((review) => review.provider) }, context: { retrieved_count: (workspaceRows || []).length, selected_count: selected.length, summary: contextSummary, evidence },
-      estimated_max_cost_usd: mode === "mock" || freeTierProviders.length > 0 ? 0 : estimatedCostUsd, memory_changed: false, model_trained: false
+      estimated_max_cost_usd: 0, memory_changed: false, model_trained: false
     }, 200, origin);
   }
 
