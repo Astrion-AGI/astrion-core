@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "./_shared/validation.ts";
 import { DEFAULT_GATEWAY_POLICY, GeminiGenerateContentAdapter, ModelGateway, ResponsesApiAdapter, selectFreeTierProviders } from "./_shared/model-gateway.ts";
 
-const LIVE_AI_CALLS_ENABLED = false; // Hard stop: no provider inference or spend before explicit approval and revenue.
+const LIVE_AI_CALLS_ENABLED = Deno.env.get("ASTRION_LIVE_AI_CALLS_ENABLED") === "true"; // Default-off deployment gate; E.V.O. only selects explicitly confirmed free providers.
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
 const anonKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY");
 if (!supabaseUrl || !anonKey) throw new Error("Supabase function environment is incomplete.");
@@ -37,8 +37,18 @@ Deno.serve(async (request: Request) => {
   const url = new URL(request.url);
   if (url.pathname.endsWith("/health") && request.method === "GET") {
     const groqConfigured = Boolean(Deno.env.get("GROQ_API_KEY"));
+    const geminiConfigured = Boolean(Deno.env.get("GEMINI_API_KEY"));
     const openaiConfigured = Boolean(Deno.env.get("OPENAI_API_KEY"));
-    return json({ status: "ok", service: "astrion-api", mode: "development-scaffold", ai_configured: groqConfigured || openaiConfigured, ai_provider: groqConfigured ? "groq" : openaiConfigured ? "openai" : null }, 200, origin);
+    const freeProviders = [
+      ...(groqConfigured && Deno.env.get("ASTRION_GROQ_FREE_TIER_CONFIRMED") === "true" ? ["groq"] : []),
+      ...(geminiConfigured && Deno.env.get("ASTRION_GEMINI_FREE_TIER_CONFIRMED") === "true" ? ["gemini"] : []),
+    ];
+    return json({
+      status: "ok", service: "astrion-api", mode: "development-scaffold",
+      ai_configured: groqConfigured || geminiConfigured || openaiConfigured,
+      ai_live_enabled: LIVE_AI_CALLS_ENABLED,
+      confirmed_free_providers: freeProviders,
+    }, 200, origin);
   }
 
   const authorization = request.headers.get("Authorization");
@@ -115,7 +125,6 @@ Deno.serve(async (request: Request) => {
     ].join(" ");
     const untrustedInput = JSON.stringify({ feedback_type: command, feedback: feedbackText, retrieved_workspace_context: contextText, context_summary: contextSummary });
     const estimatedCostUsd = 0.01;
-    const configuredBudget = Number(Deno.env.get("ASTRION_EVO_MAX_REQUEST_USD") ?? "0");
     const groqKey = Deno.env.get("GROQ_API_KEY");
     const geminiKey = Deno.env.get("GEMINI_API_KEY");
     // These flags are deployment safeguards, not assumptions based on a provider name.
@@ -146,7 +155,6 @@ Deno.serve(async (request: Request) => {
       try {
         const runIndependentAgent = async (providerName: string) => {
           const isGemini = providerName === "gemini";
-          const isGroq = providerName === "groq";
           const isFree = isGemini || isGroq;
           const adapter = isGemini
             ? new GeminiGenerateContentAdapter({ apiKey: geminiKey!, model: Deno.env.get("ASTRION_GEMINI_MODEL") || "gemini-3.8-flash" })
