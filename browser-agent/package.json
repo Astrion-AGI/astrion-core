@@ -3,11 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "Local, no-subscription browser automation foundation for ASTRION",
-  "type": "module",
   "scripts": {
-    "browser:mcp": "playwright-mcp-server --port 8931"
-  },
-  "devDependencies": {
-    "@playwright/mcp": "latest"
+    "browser:mcp": "npx @playwright/mcp@latest --port 8931"
   }
 }
