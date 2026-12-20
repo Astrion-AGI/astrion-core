@@ -183,3 +183,18 @@ export class GeminiGenerateContentAdapter implements ModelAdapter {
     };
   }
 }
+
+export type FreeTierProviderName = "groq" | "gemini";
+
+/** Only providers explicitly confirmed as free for this deployment are eligible. */
+export function selectFreeTierProviders(config: {
+  groqApiKeyConfigured: boolean;
+  groqFreeTierConfirmed: boolean;
+  geminiApiKeyConfigured: boolean;
+  geminiFreeTierConfirmed: boolean;
+}): FreeTierProviderName[] {
+  const providers: FreeTierProviderName[] = [];
+  if (config.groqApiKeyConfigured && config.groqFreeTierConfirmed) providers.push("groq");
+  if (config.geminiApiKeyConfigured && config.geminiFreeTierConfirmed) providers.push("gemini");
+  return providers;
+}
