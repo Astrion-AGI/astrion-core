@@ -138,7 +138,7 @@ Deno.serve(async (request: Request) => {
     }
     const { data: enquiry, error: enquiryError } = await supabase.from("enquiries")
       .select("id,tenant_id,customer_label,request_text,language,status")
-      .eq("id", enquiryId).eq("tenant_id", tenantId).maybeSingle();
+      .eq("id", enquiryId).eq("tenant_id", tenantId).eq("is_synthetic", true).maybeSingle();
     if (enquiryError) return json({ error: "Could not load the selected enquiry securely." }, 403, origin);
     if (!enquiry) return json({ error: "Enquiry not found in this workspace." }, 404, origin);
     const language = enquiry.language === "fr" ? "French" : "English";
@@ -459,7 +459,7 @@ Deno.serve(async (request: Request) => {
     const input = validateEnquiryInput(body);
     if (!input) return json({ error: "Invalid enquiry fields." }, 400, origin);
     const { data, error } = await supabase.from("enquiries").insert({
-      ...input, created_by: authData.user.id,
+      ...input, created_by: authData.user.id, is_synthetic: true,
     }).select("id,tenant_id,customer_label,request_text,language,status,follow_up_at,created_at,updated_at").single();
     if (error) return json({ error: "Could not create enquiry. Check tenant membership and input." }, 403, origin);
     return json({ data }, 201, origin);
