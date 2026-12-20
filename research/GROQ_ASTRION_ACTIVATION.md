@@ -95,3 +95,22 @@ Official references:
 - AI Studio usage and rate limits: https://aistudio.google.com/usage?timeRange=last-28-days&tab=rate-limit
 - Gemini API pricing: https://ai.google.dev/gemini-api/docs/pricing
 - Google states that some projects/accounts are not eligible for Free tier: https://discuss.ai.google.dev/t/gemini-api-free-tier-unavailable-403-permission-denied/205742
+
+
+## Implementation update — 2026-12-20 (supersedes earlier checkpoint above)
+
+- Supabase Edge Function `api` is now ACTIVE at version 25.
+- The E.V.O. provider-neutral gateway contains Groq Responses and Gemini `generateContent` adapters.
+- E.V.O. now has a zero-cost eligibility allowlist: Groq requires `GROQ_API_KEY` plus `ASTRION_GROQ_FREE_TIER_CONFIRMED=true`; Gemini requires `GEMINI_API_KEY` plus `ASTRION_GEMINI_FREE_TIER_CONFIRMED=true`.
+- When explicitly enabled with `ASTRION_LIVE_AI_CALLS_ENABLED=true`, eligible free providers receive independent parallel first-pass reviews. Groq is the primary practical analyst; Gemini is the skeptical reviewer. The response preserves each provider's review separately.
+- Paid providers are excluded from this E.V.O. route. Estimated spend is hard-coded as USD 0.00 for this route; no paid fallback is available.
+- The live switch defaults OFF when the environment variable is absent. No live model call has been made, and neither provider's key/free-tier eligibility is fully verified from the available connector.
+- API smoke tests, backend Deno tests (including the new Gemini adapter and provider-eligibility tests), tenant-isolation tests, quote tests, prototype tests, and Cassia webhook tests passed in GitHub Actions run 252 after the health endpoint was made public while application-level authentication remains mandatory for protected routes.
+- The connector can deploy and inspect Edge Functions but does not expose Supabase Edge Function secret management. Do not embed keys in code; securely add provider secrets and confirmation flags through Supabase secrets management when available.
+
+### Current remaining activation gates
+
+1. Verify the Groq key is valid and that the Groq account is still on the no-billing Free plan.
+2. Create and securely store a Gemini AI Studio key only if the exact project shows Free tier, a positive quota for `gemini-3.8-flash`, and no linked Cloud Billing account.
+3. Set the matching free-tier confirmation flags only after those checks.
+4. Enable the default-off live switch only for a single synthetic request, then verify actual provider/model responses and zero billing. Keep customer data excluded.
