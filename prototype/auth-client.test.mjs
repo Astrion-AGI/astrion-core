@@ -184,3 +184,25 @@ test("does not allow E.V.O. requests without a signed-in session", async () => {
   await assert.rejects(client.updateEvoRecord("r1", {}), /Sign in/);
   await assert.rejects(client.deleteEvoRecord("r1"), /Sign in/);
 });
+
+
+test("runs only the authenticated synthetic Gemini diagnostic endpoint", async () => {
+  const calls = [];
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: mockFetch([
+      ["/auth/v1/token?grant_type=password", "POST", { access_token: "access-secret", user: { id: "u1" } }],
+      ["/functions/v1/api/evo/synthetic-test", "POST", { status: "ok", synthetic_only: true }],
+    ], calls),
+  });
+  await client.signIn("founder@example.com", "password");
+  const result = await client.runGeminiSyntheticTest("tenant-1");
+  assert.equal(result.synthetic_only, true);
+  assert.equal(calls[1].options.headers.Authorization, "Bearer access-secret");
+  assert.deepEqual(JSON.parse(calls[1].options.body), { tenant_id: "tenant-1", confirm_free_test: true });
+});
+
+test("does not allow synthetic Gemini diagnostics without authentication", async () => {
+  const client = createAuthClient({ supabaseUrl: "https://example.supabase.co", anonKey: "public-key", fetchImpl: async () => { throw new Error("unexpected network"); } });
+  await assert.rejects(client.runGeminiSyntheticTest("tenant-1"), /Sign in/);
+});

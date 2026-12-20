@@ -1,4 +1,4 @@
-import { GeminiGenerateContentAdapter, selectFreeTierProviders } from "./model-gateway.ts";
+import { GeminiGenerateContentAdapter, isGeminiSyntheticTestEligible, selectFreeTierProviders } from "./model-gateway.ts";
 
 Deno.test("Gemini adapter sends API key in header and parses text output", async () => {
   let capturedUrl = "";
@@ -60,4 +60,11 @@ Deno.test("free provider selection requires both a configured key and explicit f
   if (groqOnly.join(",") !== "groq") throw new Error("Groq free-tier selection failed.");
   const both = selectFreeTierProviders({ groqApiKeyConfigured: true, groqFreeTierConfirmed: true, geminiApiKeyConfigured: true, geminiFreeTierConfirmed: true });
   if (both.join(",") !== "groq,gemini") throw new Error("Independent dual-provider selection failed.");
+});
+
+
+Deno.test("synthetic Gemini test requires both a configured key and explicit free-tier confirmation", () => {
+  if (isGeminiSyntheticTestEligible({ apiKeyConfigured: false, freeTierConfirmed: true })) throw new Error("Missing key must block the test.");
+  if (isGeminiSyntheticTestEligible({ apiKeyConfigured: true, freeTierConfirmed: false })) throw new Error("Missing free-tier confirmation must block the test.");
+  if (!isGeminiSyntheticTestEligible({ apiKeyConfigured: true, freeTierConfirmed: true })) throw new Error("Confirmed free Gemini should be eligible.");
 });
