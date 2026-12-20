@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "./_shared/validation.ts";
-import { DEFAULT_GATEWAY_POLICY, ModelGateway, ResponsesApiAdapter } from "./_shared/model-gateway.ts";
+import { DEFAULT_GATEWAY_POLICY, GeminiGenerateContentAdapter, ModelGateway, ResponsesApiAdapter } from "./_shared/model-gateway.ts";
 
 const LIVE_AI_CALLS_ENABLED = false; // Hard stop: no provider inference or spend before explicit approval and revenue.
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -118,7 +118,14 @@ Deno.serve(async (request: Request) => {
     const configuredBudget = Number(Deno.env.get("ASTRION_EVO_MAX_REQUEST_USD") ?? "0");
     const groqKey = Deno.env.get("GROQ_API_KEY");
     const openaiKey = Deno.env.get("OPENAI_API_KEY");
-    const provider = LIVE_AI_CALLS_ENABLED && configuredBudget >= estimatedCostUsd ? (groqKey ? "groq" : openaiKey ? "openai" : null) : null;
+    const geminiKey = Deno.env.get("GEMINI_API_KEY");
+    // This flag must only be set after confirming this exact Google AI Studio project
+    // has free-tier API access and no billing account is linked.
+    const geminiFreeTierConfirmed = Deno.env.get("ASTRION_GEMINI_FREE_TIER_CONFIRMED") === "true";
+    const paidProvider = configuredBudget >= estimatedCostUsd ? (groqKey ? "groq" : openaiKey ? "openai" : null) : null;
+    const provider = LIVE_AI_CALLS_ENABLED
+      ? (geminiKey && geminiFreeTierConfirmed ? "gemini" : paidProvider)
+      : null;
     let analysis = {
       recommendation: command === "WRONG" ? "Verify the correction against reliable evidence, then update the affected knowledge only if confirmed." :
         command === "REMEMBER" ? "Assess durability, accuracy and sensitivity before considering promotion into shared memory." :
@@ -134,14 +141,19 @@ Deno.serve(async (request: Request) => {
     let model = "context-retrieval-rules-v1";
     if (provider) {
       try {
-        const adapter = new ResponsesApiAdapter({
-          provider,
-          endpoint: provider === "groq" ? "https://api.groq.com/openai/v1/responses" : "https://api.openai.com/v1/responses",
-          apiKey: provider === "groq" ? groqKey! : openaiKey!,
-          model: provider === "groq" ? (Deno.env.get("ASTRION_GROQ_MODEL") || "openai/gpt-oss-20b") : (Deno.env.get("ASTRION_OPENAI_MODEL") || "gpt-5.5"),
-        });
-        const gateway = new ModelGateway(adapter, { ...DEFAULT_GATEWAY_POLICY, maxEstimatedCostUsd: configuredBudget });
-        const result = await gateway.run({ purpose: "improve", systemInstruction, untrustedInput, maxOutputTokens: 550, estimatedMaxCostUsd });
+        const adapter = provider === "gemini"
+          ? new GeminiGenerateContentAdapter({
+              apiKey: geminiKey!,
+              model: Deno.env.get("ASTRION_GEMINI_MODEL") || "gemini-3.8-flash",
+            })
+          : new ResponsesApiAdapter({
+              provider,
+              endpoint: provider === "groq" ? "https://api.groq.com/openai/v1/responses" : "https://api.openai.com/v1/responses",
+              apiKey: provider === "groq" ? groqKey! : openaiKey!,
+              model: provider === "groq" ? (Deno.env.get("ASTRION_GROQ_MODEL") || "openai/gpt-oss-20b") : (Deno.env.get("ASTRION_OPENAI_MODEL") || "gpt-5.5"),
+            });
+        const gateway = new ModelGateway(adapter, { ...DEFAULT_GATEWAY_POLICY, maxEstimatedCostUsd: provider === "gemini" ? 0 : configuredBudget });
+        const result = await gateway.run({ purpose: "improve", systemInstruction, untrustedInput, maxOutputTokens: 550, estimatedMaxCostUsd: provider === "gemini" ? 0 : estimatedCostUsd });
         const parsed = JSON.parse(result.text);
         if (!parsed || ["recommendation","rationale","experiment","risks","context_summary"].some((key) => typeof parsed[key] !== "string")) {
           return json({ error: "The model response did not match E.V.O.'s required structure." }, 502, origin);
