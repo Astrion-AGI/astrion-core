@@ -79,3 +79,14 @@ No payment route is approved. Before accepting money, obtain provider-specific w
 ## Single highest-value next step
 
 **Founder-led completion of five short, consent-based US customer interviews, split across the two candidate segments, before further niche-specific product work or paid infrastructure.** This is the only direct route to replacing the current market hypotheses with evidence. No invitations should be sent until the founder explicitly approves the outreach wording and channel.
+
+
+## Additional Supabase advisor findings — 21 December 2026
+
+A read-only Supabase advisor check returned:
+- **Security warning:** leaked-password protection is disabled. This is an Auth configuration setting, not a source-code defect. It was not changed during this repository-only review. Before broader account onboarding, the founder should review and enable Supabase's leaked-password protection in the Auth password-security settings, then re-test signup and password changes. [Supabase password security](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+- **Performance info:** `public.evo_records.created_by` has no covering index for its foreign key. A new source migration `supabase/migrations/202612210001_evo_created_by_index.sql` adds it, and the PostgreSQL isolation test now asserts the index exists. This migration is committed to GitHub but has **not** been applied to the hosted Supabase project. The new CI run is pending.
+- **Performance info:** two indexes are currently unused. Given the tiny development dataset, this is expected; do not remove them without workload evidence.
+- **Health checks:** no current health issues were returned.
+
+No hosted Auth settings, schema or data were changed in response to these findings.
