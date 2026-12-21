@@ -1,5 +1,5 @@
 import http from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile, unlink } from "node:fs/promises";
 import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
@@ -20,6 +20,8 @@ const REMOTE_ORIGIN = createRemoteOrigin({
   port: PORT
 });
 const TOKEN = crypto.randomBytes(32).toString("hex");
+const TOKEN_FILE = "/tmp/astrion-evo-api-token";
+await writeFile(TOKEN_FILE, TOKEN, { mode: 0o600 });
 const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
 const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
