@@ -204,7 +204,48 @@ begin
   if current_status <> 'completed' then
     raise exception 'Worker queue failure: completed task status was not persisted';
   end if;
+
+  -- Verify crash recovery retries a leased task and dead-letters after max attempts.
+  select * into claimed
+  from public.claim_next_agent_task('ci-worker', 60);
+  if claimed.id is null or claimed.attempt_count <> 1 then
+    raise exception 'Worker retry failure: second queued task was not claimed';
+  end if;
+
+  update public.agent_tasks
+  set lease_expires_at = now() - interval '1 second'
+  where id = claimed.id;
+  select * into claimed
+  from public.claim_next_agent_task('ci-worker', 60);
+  if claimed.id is null or claimed.attempt_count <> 2 then
+    raise exception 'Worker retry failure: expired lease was not recovered on attempt two';
+  end if;
+
+  update public.agent_tasks
+  set lease_expires_at = now() - interval '1 second'
+  where id = claimed.id;
+  select * into claimed
+  from public.claim_next_agent_task('ci-worker', 60);
+  if claimed.id is null or claimed.attempt_count <> 3 then
+    raise exception 'Worker retry failure: expired lease was not recovered on attempt three';
+  end if;
+
+  update public.agent_tasks
+  set lease_expires_at = now() - interval '1 second'
+  where id = claimed.id;
+  select * into claimed
+  from public.claim_next_agent_task('ci-worker', 60);
+  if claimed.id is not null then
+    raise exception 'Worker retry failure: exhausted task was claimed again';
+  end if;
+
+  select status, failure_code into current_status, claimed.failure_code
+  from public.agent_tasks
+  where task_id = 'AGENT-B01';
+  if current_status <> 'failed' or claimed.failure_code <> 'lease_expired_max_attempts' then
+    raise exception 'Worker retry failure: exhausted task was not marked failed';
+  end if;
 end;
-$$;
+$;
 
 rollback;
