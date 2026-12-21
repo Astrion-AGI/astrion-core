@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 22
       - name: Run agent core, runtime and connector tests
-        run: node --test agents/agent-core.test.mjs agents/runtime.test.mjs agents/connectors/github-readonly.test.mjs agents/worker/worker.test.mjs agents/worker/run-once.test.mjs
+        run: node --test agents/agent-core.test.mjs agents/runtime.test.mjs agents/connectors/github-readonly.test.mjs agents/connectors/hubspot-readonly.test.mjs agents/worker/worker.test.mjs agents/worker/run-once.test.mjs
 
   github-readonly-smoke:
     runs-on: ubuntu-latest
