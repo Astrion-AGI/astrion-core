@@ -18,10 +18,21 @@ try {
   });
   const proxyPort = proxy.address().port;
 
+  // Do not pass the Actions runner's environment (which can contain runtime
+  // credentials) into the browser process. Keep Chromium's OS sandbox enabled.
+  const browserEnv = {
+    PATH: process.env.PATH || "",
+    HOME: process.env.HOME || "/tmp",
+    LANG: process.env.LANG || "C.UTF-8",
+    LC_ALL: process.env.LC_ALL || "C.UTF-8",
+    TMPDIR: process.env.RUNNER_TEMP || "/tmp"
+  };
   browser = await chromium.launch({
     headless: true,
+    chromiumSandbox: true,
+    env: browserEnv,
     proxy: { server: `http://127.0.0.1:${proxyPort}`, bypass: "<-loopback>" },
-    args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-background-networking", "--disable-webrtc"]
+    args: ["--disable-dev-shm-usage", "--disable-background-networking", "--disable-webrtc"]
   });
   const context = await browser.newContext({
     serviceWorkers: "block",
@@ -49,7 +60,7 @@ try {
   await page.waitForTimeout(1000);
 
   const snapshot = await page.evaluate((limit) => {
-    const clean = value => (value || "").replace(/\s+/g, " ").trim();
+    const clean = value => (value || "").replace(/\\s+/g, " ").trim();
     const links = [...document.querySelectorAll("a[href]")].slice(0, 60).map(a => ({
       text: clean(a.innerText || a.getAttribute("aria-label")).slice(0, 180),
       url: a.href
