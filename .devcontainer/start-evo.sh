@@ -10,10 +10,23 @@ HEALTH="http://127.0.0.1:$PORT/health"
 
 cd "$APP"
 
-# Reuse a healthy process rather than starting a second server.
+# Restart the previous E.V.O. process so the latest pulled code is loaded.
+EXISTING_PIDS="$(pgrep -f '[n]ode server.mjs' || true)"
+if [[ -n "$EXISTING_PIDS" ]]; then
+  kill $EXISTING_PIDS 2>/dev/null || true
+  for attempt in $(seq 1 10); do
+    alive=0
+    for pid in $EXISTING_PIDS; do
+      if kill -0 "$pid" 2>/dev/null; then alive=1; fi
+    done
+    [[ "$alive" -eq 0 ]] && break
+    sleep 1
+  done
+fi
+
 if curl --silent --fail "$HEALTH" >/dev/null 2>&1; then
-  echo "ASTRION E.V.O. is already responding on port $PORT."
-  exit 0
+  echo "Port $PORT is still serving another process; refusing to start a second E.V.O. instance." >&2
+  exit 1
 fi
 
 # Repair missing dependencies or Chromium in an existing Codespace without asking the user.
