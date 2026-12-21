@@ -26,7 +26,7 @@ launch_control_worker() {
     fi
     rm -f "$WORKER_PIDFILE"
   fi
-  nohup node control-worker.mjs >>"$LOG" 2>&1 </dev/null &
+  nohup node control-worker.mjs >>"$LOG" 2>&1 </dev/null 9>&- &
   echo "E.V.O. remote command worker launched (PID $!)."
 }
 
@@ -85,7 +85,7 @@ if ! node --input-type=module -e "import { chromium } from 'playwright'; import 
 fi
 
 # Launch Node directly so the recorded PID is the actual server process.
-nohup env -u ASTRION_SUPABASE_BACKEND_KEY -u ASTRION_SUPABASE_SERVICE_ROLE_KEY ASTRION_BROWSER_REMOTE=1 ASTRION_BROWSER_PORT="$PORT" node server.mjs >"$LOG" 2>&1 </dev/null &
+nohup env -u ASTRION_SUPABASE_BACKEND_KEY -u ASTRION_SUPABASE_SERVICE_ROLE_KEY ASTRION_BROWSER_REMOTE=1 ASTRION_BROWSER_PORT="$PORT" node server.mjs >"$LOG" 2>&1 </dev/null 9>&- &
 SERVER_PID=$!
 echo "$SERVER_PID" > "$PIDFILE"
 
