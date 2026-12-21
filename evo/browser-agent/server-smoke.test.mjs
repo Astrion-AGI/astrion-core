@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import path from "node:path";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -61,10 +62,10 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
     assert.equal(diagnostics.portListening, true);
     let token;
     for (let i = 0; i < 20 && !token; i++) {
-      token = stdout.match(/Access token \(keep private; paste into the dashboard\): ([a-f0-9]{64})/)?.[1];
+      try { token = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim(); } catch {}
       if (!token) await new Promise(resolve => setTimeout(resolve, 50));
     }
-    assert.ok(token, "server should issue its one-time access token");
+    assert.match(token || "", /^[a-f0-9]{64}$/, "server should create a private worker API token file");
 
     const dashboard = await fetch(base + "/ui");
     assert.equal(dashboard.status, 200);
@@ -87,7 +88,7 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
 
     const navigation = await fetch(base + "/navigate", {
       method: "POST",
-      headers: { Origin: origin, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: { Origin: origin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
       body: JSON.stringify({ url: "https://example.com/" })
     });
     const navigationText = await navigation.text();
