@@ -33,7 +33,7 @@ The first version is a prototype. Customer demand, pricing, and the best initial
 - `.github/workflows/` — automated quality checks
 
 ## Quality automation
-The ASTRION quality workflow runs on pushes and pull requests. The latest main-branch run on 21 December 2026 ([50704796726](https://github.com/Astrion-AGI/astrion-core/actions/runs/50704796726)) passed six jobs: prototype source checks, Supabase API health/CORS and invalid-token smoke tests, deterministic quote tests, Cassia webhook tests, PostgreSQL tenant-isolation tests, and backend validation. A passing workflow is scoped evidence, not a full browser end-to-end test or security certification.
+The ASTRION quality workflow runs on pushes and pull requests. The latest main-branch run on 21 December 2026 ([50753875874](https://github.com/Astrion-AGI/astrion-core/actions/runs/50704796726)) passed six jobs: prototype source checks, Supabase API health/CORS and invalid-token smoke tests, deterministic quote tests, Cassia webhook tests, PostgreSQL tenant-isolation tests, and backend validation. A passing workflow is scoped evidence, not a full browser end-to-end test or security certification.
 
 ## Important status note
 ASTRION is an early-stage project. We do not claim frontier-model capability, AGI, proven customer traction, or demonstrated humanitarian impact. These are ambitions to pursue through evidence, execution, and accountability. Agent role definitions currently describe a coordinated human-led workflow, not independently deployed autonomous agents.
