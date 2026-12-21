@@ -174,7 +174,12 @@ const server = http.createServer(async (req, res) => {
     res.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");
   }
   if (req.method === "OPTIONS") return res.writeHead(204).end();
-  if (origin && !isAllowedOrigin(origin)) return json(res, 403, { error: "Origin not allowed." });
+  if (origin && !isAllowedOrigin(origin)) return json(res, 403, {
+    error: "Origin not allowed.",
+    receivedOrigin: origin,
+    expectedOrigin: REMOTE_ORIGIN,
+    remoteMode: REMOTE_MODE
+  });
   if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.2", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
   if (req.url === "/diagnostics" && req.method === "GET") return json(res, 200, {
     service: "ASTRION E.V.O. Browser Agent",
