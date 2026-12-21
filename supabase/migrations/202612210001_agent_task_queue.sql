@@ -174,8 +174,8 @@ as $$
 declare
   changed integer;
 begin
-  if final_status not in ('completed','failed') then
-    raise exception 'Final status must be completed or failed' using errcode = '22023';
+  if final_status not in ('completed','failed','blocked','approval_required') then
+    raise exception 'Final status must be completed, failed, blocked or approval_required' using errcode = '22023';
   end if;
   if result_payload is null or jsonb_typeof(result_payload) <> 'object'
      or octet_length(result_payload::text) > 30000 then
