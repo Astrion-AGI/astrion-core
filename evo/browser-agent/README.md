@@ -1,6 +1,6 @@
 # ASTRION E.V.O. — Browser Agent
 
-**Status: experimental, supervised.** GitHub Actions is the primary phone-friendly environment for E.V.O. development, automated testing, and short-lived public-web inspection. A local desktop or Codespace is optional.
+**Status: experimental, AI-assisted and supervised.** GitHub Actions is the primary phone-friendly environment for E.V.O. development, automated testing, and short-lived public-web inspection. A local desktop or Codespace is optional.
 
 ## Phone-friendly validation
 
@@ -56,4 +56,4 @@ Do not expose the local service through a public tunnel. Do not use this experim
 
 ## Current limitations
 
-The dashboard is a **supervised browser-control interface, not an autonomous AI agent**. It has no connected LLM task planner and does not interpret natural-language goals into browser actions. GitHub Actions is ephemeral and read-only for public-web inspection. Codespaces is on-demand and single-user, not a persistent hosted production service. A real Codespaces end-to-end test and a separate AI-planner integration are still required before calling E.V.O. complete.
+The dashboard now includes an optional OpenAI Responses API task planner. It interprets a natural-language goal and current page snapshot, then proposes exactly one next step. The proposal must match an exact visible button or field; it is never executed automatically. The user must still prepare and approve each action. Set `ASTRION_OPENAI_API_KEY` in the Codespace environment to enable planning; optionally set `ASTRION_EVO_MODEL` (default `gpt-6.2-sol`). The key is read only by the E.V.O. server and must never be committed to Git or exposed in browser JavaScript. GitHub Actions is ephemeral and read-only for public-web inspection. Codespaces is on-demand and single-user, not a persistent hosted production service. A real Codespaces end-to-end test, API-key configuration, live planner smoke test, and deeper security review are still required before calling E.V.O. complete.
