@@ -24,7 +24,7 @@
 <section class="panel wide"><h2>04 / Operating boundary</h2><div class="snapshot"><section><div class="safe">ALLOWED IN THIS PROTOTYPE</div><p class="small">Open public HTTPS pages, inspect visible content, click non-submit controls, fill ordinary text fields and select dropdown options after approval.</p></section><section><div class="blocked">BLOCKED BY DEFAULT</div><p class="small">Passwords, OTPs, payment and identity fields, submit buttons, sending, applications, purchases, deletion, publishing, payments, signatures, bookings and external commitments.</p></section></div><p class="small">No AI model is connected. No task runs in the background. The local engine must run on the same computer as this dashboard. Session cookies are stored in a local Playwright profile, not in this dashboard.</p></section>
 </div></main>
 <script>
-const API="http://127.0.0.1:41739";let token="";let approvalId="";
+const API=location.origin;let token="";let approvalId="";
 const $=id=>document.getElementById(id), status=t=>$("connection").textContent=t;
 async function call(path,method="GET",data){if(!token)throw Error("Connect the local engine first.");const r=await fetch(API+path,{method,headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},...(data?{body:JSON.stringify(data)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||"Local agent error");return j}
 function showPage(p){$("pageStatus").textContent=p.title+" · "+p.url;$("snapshot").textContent=JSON.stringify({title:p.title,url:p.url,visibleText:p.text,links:p.links,buttons:p.buttons,fields:p.fields},null,2)}
