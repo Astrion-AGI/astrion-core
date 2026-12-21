@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parsePublicHttpsUrl, validateRemoteUrl } from "./remote-policy.mjs";
+import { parsePublicHttpsUrl, resolvePublicAddresses, validateRemoteUrl } from "./remote-policy.mjs";
 
 test("accepts a public HTTPS URL without embedded credentials", () => {
   const url = parsePublicHttpsUrl("https://example.com/path");
@@ -32,6 +32,23 @@ test("accepts public IPv4 and IPv6 literals", () => {
   assert.ok(parsePublicHttpsUrl("https://[2606:4700:4700::1111]").hostname.includes("2606"));
 });
 
-test("validates DNS answers and rejects mixed public/private records", async () => {
+test("rejects DNS responses containing any private or non-global address", async () => {
+  const url = parsePublicHttpsUrl("https://mixed.example");
+  await assert.rejects(resolvePublicAddresses(url, async () => [
+    { address: "1.1.1.1", family: 4 },
+    { address: "127.0.0.1", family: 4 }
+  ]), /non-public or mixed/);
+});
+
+test("returns the exact validated public IPs for proxy pinning", async () => {
+  const url = parsePublicHttpsUrl("https://public.example");
+  const addresses = await resolvePublicAddresses(url, async () => [
+    { address: "1.1.1.1", family: 4 },
+    { address: "2606:4700:4700::1111", family: 6 }
+  ]);
+  assert.deepEqual(addresses, ["1.1.1.1", "2606:4700:4700::1111"]);
+});
+
+test("rejects localhost during DNS validation", async () => {
   await assert.rejects(validateRemoteUrl("https://localhost"));
 });
