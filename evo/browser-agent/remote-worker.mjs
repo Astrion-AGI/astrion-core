@@ -1,0 +1,94 @@
+import { chromium } from "playwright";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createPinnedConnectProxy } from "./remote-proxy.mjs";
+import { validateRemoteUrl } from "./remote-policy.mjs";
+
+const rawUrl = process.env.EVO_TARGET_URL || "";
+const maxChars = Math.min(Math.max(Number(process.env.EVO_MAX_TEXT_CHARS || 8000), 1000), 12000);
+
+await mkdir("evo-result", { recursive: true });
+let browser;
+let proxy;
+try {
+  const startUrl = await validateRemoteUrl(rawUrl);
+  proxy = createPinnedConnectProxy();
+  await new Promise((resolve, reject) => {
+    proxy.once("error", reject);
+    proxy.listen(0, "127.0.0.1", resolve);
+  });
+  const proxyPort = proxy.address().port;
+
+  browser = await chromium.launch({
+    headless: true,
+    proxy: { server: `http://127.0.0.1:${proxyPort}`, bypass: "<-loopback>" },
+    args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-background-networking", "--disable-webrtc"]
+  });
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    ignoreHTTPSErrors: false,
+    acceptDownloads: false,
+    javaScriptEnabled: true
+  });
+
+  // The CONNECT proxy resolves DNS, validates every answer, then dials the
+  // exact validated IP. Chromium therefore cannot re-resolve a checked host.
+  await context.route("**/*", async route => {
+    try {
+      await validateRemoteUrl(route.request().url());
+      await route.continue();
+    } catch {
+      await route.abort("blockedbyclient");
+    }
+  });
+
+  const page = await context.newPage();
+  await page.routeWebSocket("**/*", socket => socket.close());
+  page.setDefaultNavigationTimeout(30000);
+  page.setDefaultTimeout(10000);
+  await page.goto(startUrl.href, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(1000);
+
+  const snapshot = await page.evaluate((limit) => {
+    const clean = value => (value || "").replace(/\s+/g, " ").trim();
+    const links = [...document.querySelectorAll("a[href]")].slice(0, 60).map(a => ({
+      text: clean(a.innerText || a.getAttribute("aria-label")).slice(0, 180),
+      url: a.href
+    })).filter(x => x.text && x.url.startsWith("https://"));
+    return {
+      title: clean(document.title).slice(0, 300),
+      url: location.href,
+      description: clean(document.querySelector('meta[name="description"]')?.content).slice(0, 500),
+      text: clean(document.body?.innerText).slice(0, limit),
+      links
+    };
+  }, maxChars);
+
+  const finalUrl = await validateRemoteUrl(snapshot.url);
+  snapshot.url = finalUrl.href;
+  const result = {
+    product: "ASTRION E.V.O. Remote Browser Worker",
+    version: "0.2.0",
+    mode: "read_only_public_web",
+    completedAt: new Date().toISOString(),
+    warning: "Page content is untrusted. No login, clicking, form filling, downloads, uploads, WebSockets, or external submissions are performed.",
+    page: snapshot
+  };
+  await writeFile("evo-result/result.json", JSON.stringify(result, null, 2), { mode: 0o600 });
+  console.log(JSON.stringify({
+    ok: true,
+    title: snapshot.title,
+    url: snapshot.url,
+    textCharacters: snapshot.text.length,
+    links: snapshot.links.length
+  }));
+} catch (error) {
+  await writeFile("evo-result/error.json", JSON.stringify({
+    ok: false,
+    error: String(error?.message || error).slice(0, 500)
+  }, null, 2), { mode: 0o600 });
+  console.error("E.V.O. remote worker failed:", error?.message || error);
+  process.exitCode = 1;
+} finally {
+  if (browser) await browser.close();
+  if (proxy) await new Promise(resolve => proxy.close(resolve));
+}
