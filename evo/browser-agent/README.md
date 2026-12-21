@@ -38,11 +38,9 @@ The remote worker is intentionally read-only: no login, persistent cookies, form
 
 ## Managed remote browser provider
 
-The service can connect to a managed Chromium browser over CDP instead of launching a browser in the Codespace. Configure `ASTRION_BROWSER_WS_ENDPOINT` as a **secret environment variable** containing the provider's complete `wss://` endpoint. The endpoint is never returned by health/status routes or printed in logs. Only secure WebSocket endpoints are accepted.
+A secure-WebSocket/CDP adapter and tests are included as an integration foundation. **The server deliberately refuses to activate it for now.** The current outbound DNS-pinning proxy runs beside the E.V.O. process; a remote browser provider does not automatically use that proxy. URL checks inside Playwright alone are not a sufficient substitute for provider-side network isolation. Enabling a remote provider before its outbound network controls are independently verified would weaken the browser's SSRF protections.
 
-When configured, E.V.O. uses the provider's default browser context. Session/cookie persistence, reconnect behavior, session duration, data residency and pricing are controlled by the provider's plan; this adapter does not promise persistence across provider session expiry. Do not use a short-lived/free session tier as a persistent browser. Verify provider-specific session persistence and reconnect semantics before using real accounts.
-
-Without the variable, E.V.O. retains its existing local/Codespaces persistent-profile behavior. No provider token is committed to Git.
+Do not set `ASTRION_BROWSER_WS_ENDPOINT` in a live deployment. The server fails closed if it is present. Re-enable only after a provider-side egress policy has been demonstrated to block private, loopback, link-local and rebinding destinations, and session persistence/reconnect behavior has been tested. No provider token is committed to Git.
 
 ## Network and security boundary
 
