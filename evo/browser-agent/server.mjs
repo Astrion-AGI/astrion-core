@@ -260,7 +260,7 @@ server.listen(PORT, HOST, async () => {
   console.log("Mode: " + (REMOTE_MODE ? "GitHub Codespaces (headless, private forwarded port)" : "local desktop"));
   console.log("Dashboard: " + (REMOTE_ORIGIN || ("http://127.0.0.1:" + PORT)) + "/ui");
   console.log("Local API: http://" + HOST + ":" + PORT);
-  console.log("Access token (keep private; paste into the dashboard): " + TOKEN);
+  console.log("Private browser session cookie initialized; no API token is printed.");
   console.log("Persistent browser profile: " + PROFILE);
   console.log("No browser opens until you start a navigation task.");
 });
