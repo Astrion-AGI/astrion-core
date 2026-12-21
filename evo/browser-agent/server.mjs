@@ -49,7 +49,8 @@ function auth(req) {
   const cookieHeader = req.headers.cookie || "";
   const cookieValue = cookieHeader.split(";").map(part => part.trim()).find(part => part.startsWith("evo_session="))?.slice("evo_session=".length) || "";
   const cookie = Buffer.from(cookieValue);
-  const session = cookie.length === expected.length && crypto.timingSafeEqual(cookie, expected);
+  const expectedCookie = Buffer.from(TOKEN);
+  const session = cookie.length === expectedCookie.length && crypto.timingSafeEqual(cookie, expectedCookie);
   return bearer || session;
 }
 function pageReady() {
