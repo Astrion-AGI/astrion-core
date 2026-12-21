@@ -71,3 +71,26 @@ test("uses Responses API and validates provider output", async () => {
   assert.equal(request.options.headers.authorization, "Bearer test-key");
   assert.equal(plan.action.target, "Open details");
 });
+
+test("rejects disabled controls and sensitive field types", () => {
+  const unsafePage = {
+    buttons: [{ text: "Disabled option", disabled: true }],
+    fields: [{ label: "Email address", kind: "email", disabled: false }]
+  };
+  assert.throws(() => validatePlannerResult({
+    status: "action", message: "Click it.",
+    action: { type: "click", target: "Disabled option" }
+  }, unsafePage), /enabled, safe/);
+  assert.throws(() => validatePlannerResult({
+    status: "action", message: "Fill it.",
+    action: { type: "fill", target: "Email address", value: "user@example.com" }
+  }, unsafePage), /enabled, safe/);
+});
+
+test("rejects sign-in and sign-out buttons", () => {
+  const unsafePage = { buttons: [{ text: "Log in", disabled: false }], fields: [] };
+  assert.throws(() => validatePlannerResult({
+    status: "action", message: "Sign in.",
+    action: { type: "click", target: "Log in" }
+  }, unsafePage), /blocked/);
+});
