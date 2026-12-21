@@ -27,8 +27,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run agent core, runtime and connector tests
-        run: node --test agents/agent-core.test.mjs agents/runtime.test.mjs agents/connectors/github-readonly.test.mjs agents/connectors/hubspot-readonly.test.mjs agents/connectors/apollo-readonly.test.mjs agents/worker/worker.test.mjs agents/worker/run-once.test.mjs
+      - name: Run agent core, approval, runtime and connector tests
+        run: node --test agents/agent-core.test.mjs agents/runtime.test.mjs agents/approval/hmac-approval.test.mjs agents/connectors/github-readonly.test.mjs agents/connectors/hubspot-readonly.test.mjs agents/connectors/apollo-readonly.test.mjs agents/worker/worker.test.mjs agents/worker/run-once.test.mjs
 
   github-readonly-smoke:
     runs-on: ubuntu-latest
