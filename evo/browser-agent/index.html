@@ -31,7 +31,7 @@
 <script>
 const API=location.origin;let token="";let approvalId="";
 const $=id=>document.getElementById(id), status=t=>$("connection").textContent=t;
-async function call(path,method="GET",data){const r=await fetch(API+path,{method,credentials:"same-origin",headers:{"Content-Type":"application/json"},...(data?{body:JSON.stringify(data)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||"Local agent error");return j}
+async function call(path,method="GET",data){const r=await fetch(API+path,{method,credentials:"same-origin",headers:{"Content-Type":"application/json"},...(data?{body:JSON.stringify(data)}:{})});const j=await r.json();if(!r.ok){const details=[j.receivedOrigin?"Received origin: "+j.receivedOrigin:"",j.expectedOrigin?"Expected origin: "+j.expectedOrigin:""].filter(Boolean);throw Error([j.error||"Local agent error",...details].join("\\n"))}return j}
 function showPage(p){$("pageStatus").textContent=p.title+" · "+p.url;$("snapshot").textContent=JSON.stringify({title:p.title,url:p.url,visibleText:p.text,links:p.links,buttons:p.buttons,fields:p.fields},null,2)}
 function err(e,target="actionStatus"){$(target).textContent=e.message||String(e)}
 async function refreshDiagnostics(){try{const d=await call("/diagnostics");$("diagStatus").textContent="Server diagnostics refreshed · "+d.status;$("diagnostics").textContent=JSON.stringify(d,null,2)}catch(e){$("diagStatus").textContent="Diagnostics unavailable";$("diagnostics").textContent=e.message||String(e)}}
