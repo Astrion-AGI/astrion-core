@@ -18,7 +18,7 @@ launch_control_worker() {
     local worker_pid worker_cmd
     worker_pid="$(cat "$WORKER_PIDFILE" 2>/dev/null || true)"
     if [[ "$worker_pid" =~ ^[0-9]+$ ]] && kill -0 "$worker_pid" 2>/dev/null; then
-      worker_cmd="$(tr '\\0' ' ' < "/proc/$worker_pid/cmdline" 2>/dev/null || true)"
+      worker_cmd="$(tr '\0' ' ' < "/proc/$worker_pid/cmdline" 2>/dev/null || true)"
       if [[ "$worker_cmd" == *"control-worker.mjs"* ]]; then
         echo "E.V.O. remote command worker is already running."
         return 0
