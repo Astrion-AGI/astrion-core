@@ -6,6 +6,19 @@
 
 begin;
 
+do $
+begin
+  if not exists (
+    select 1 from pg_indexes
+    where schemaname = 'public'
+      and tablename = 'evo_records'
+      and indexname = 'evo_records_created_by_idx'
+  ) then
+    raise exception 'Missing performance index: evo_records_created_by_idx';
+  end if;
+end;
+$;
+
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
