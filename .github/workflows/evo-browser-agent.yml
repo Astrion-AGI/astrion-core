@@ -12,11 +12,13 @@ on:
     paths:
       - "evo/browser-agent/**"
       - ".github/workflows/evo-browser-agent.yml"
+      - ".github/workflows/evo-remote-browser-worker.yml"
       - ".devcontainer/**"
   pull_request:
     paths:
       - "evo/browser-agent/**"
       - ".github/workflows/evo-browser-agent.yml"
+      - ".github/workflows/evo-remote-browser-worker.yml"
       - ".devcontainer/**"
 
 permissions:
