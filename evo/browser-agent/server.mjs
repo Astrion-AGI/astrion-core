@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
 import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs";
-import { validateAction, isBlockedButton, assertApprovalPage } from "./policy.mjs";
+import { validateAction, isBlockedButton, isSensitiveInput, assertApprovalPage } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 import { generateNextAction } from "./planner.mjs";
 
@@ -130,8 +130,8 @@ async function prepare(actionInput) {
     if (isBlockedButton(meta)) throw new Error("This control is classified as an external-commit or destructive action and is blocked.");
   } else {
     locator = await locatorFor(p, action.target, "field");
-    const meta = await locator.evaluate(el => ({ type: el.getAttribute("type") || "", name: el.getAttribute("name") || "", autocomplete: el.getAttribute("autocomplete") || "" }));
-    if (/password|hidden|file|email|tel|number|date|payment|cc-|one-time-code/i.test([meta.type,meta.name,meta.autocomplete].join(" "))) {
+    const meta = await locator.evaluate(el => ({ label: el.labels?.[0]?.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder") || "", type: el.getAttribute("type") || "", name: el.getAttribute("name") || "", autocomplete: el.getAttribute("autocomplete") || "" }));
+    if (isSensitiveInput(meta) || /hidden|file/i.test(meta.type)) {
       throw new Error("Sensitive or non-text input fields are blocked in this version.");
     }
   }
