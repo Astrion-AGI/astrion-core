@@ -17,13 +17,13 @@ Build a supervised multi-agent system that can coordinate research, product, eng
 - Deterministic task validation and role/action permissions.
 - Duplicate task ID protection and metadata-only audit events.
 - A dry-run-only runtime; no LLM or external side effects.
-- Short-lived HMAC approval-proof verification, bound to the founder identity and exact task contract.
+- Short-lived HMAC approval-proof verification bound to founder identity and exact task contract, with a mandatory atomic nonce-consumption callback.
 - Proposed tenant-scoped Supabase task queue with atomic leases, retry limits and worker-owned completion.
 - Server-side one-shot worker scaffold at `agents/worker/run-once.mjs`.
 - Read-only GitHub, HubSpot and Apollo connector scaffolds.
 
 ## Safety and deployment status
-The approval module verifies proofs but does not authenticate users or issue approvals; a separate authenticated issuer, durable audit record and replay prevention remain required. The queue migration is source code only and has not been applied to Supabase. The worker is not deployed and has no production credentials. HubSpot and Apollo require their own official credentials; ChatGPT's connected-app credentials are not reused. No customer messages, CRM writes, spending or production deployments are enabled.
+The approval module verifies proofs but does not authenticate users or issue approvals. Production use also requires a durable nonce-consumption store, an authenticated issuer and a persistent audit record. The queue migration is source code only and has not been applied to Supabase. The worker is not deployed and has no production credentials. HubSpot and Apollo require their own official credentials; ChatGPT's connected-app credentials are not reused. No customer messages, CRM writes, spending or production deployments are enabled.
 
 ## Operating principles
 - Specialized responsibilities and least-privilege permissions.
