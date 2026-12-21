@@ -117,6 +117,17 @@ begin
     raise exception 'Lease must be between 30 and 900 seconds' using errcode = '22023';
   end if;
 
+  -- Exhausted leases are terminally failed instead of remaining stuck as running.
+  update public.agent_tasks
+  set status = 'failed',
+      worker_id = null,
+      lease_expires_at = null,
+      failure_code = 'lease_expired_max_attempts',
+      updated_at = now()
+  where status = 'running'
+    and lease_expires_at < now()
+    and attempt_count >= max_attempts;
+
   with candidate as (
     select id
     from public.agent_tasks
