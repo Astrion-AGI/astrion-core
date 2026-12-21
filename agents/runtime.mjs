@@ -17,7 +17,7 @@ export class AgentRuntime {
   }
 
   static async create(options = {}) {
-    return new AgentRuntime({ registry: options.registry ?? await loadRegistry(), ...options });
+    return new AgentRuntime({ ...options, registry: options.registry ?? await loadRegistry() });
   }
 
   get auditLog() {
