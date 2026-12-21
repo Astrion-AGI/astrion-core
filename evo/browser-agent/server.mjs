@@ -58,10 +58,11 @@ function pageReady() {
 }
 async function ensureBrowser() {
   if (!context) {
-  if (process.env.ASTRION_BROWSER_WS_ENDPOINT || process.env.ASTRION_BROWSERLESS_TOKEN) {
-    throw new Error("Managed remote CDP is disabled until provider-side outbound network controls are verified. Use the local/Codespaces browser mode.");
+  const useBrowserless = !!process.env.ASTRION_BROWSERLESS_TOKEN;
+  if (process.env.ASTRION_BROWSER_WS_ENDPOINT) {
+    throw new Error("Static remote WebSocket endpoints are disabled; configure the Browserless Session API instead.");
   }
-  if (!pinnedProxy) {
+  if (!useBrowserless && !pinnedProxy) {
     pinnedProxy = createPinnedConnectProxy();
     await new Promise((resolve, reject) => {
       pinnedProxy.once("error", reject);
@@ -76,7 +77,7 @@ async function ensureBrowser() {
     profile: PROFILE,
     headless: REMOTE_MODE,
     viewport: { width: 1440, height: 900 },
-    proxy: { server: `http://127.0.0.1:${pinnedProxy.address().port}`, bypass: "<-loopback>" }
+    proxy: useBrowserless ? undefined : { server: `http://127.0.0.1:${pinnedProxy.address().port}`, bypass: "<-loopback>" }
   });
   context = session.context;
   remoteBrowser = session.browser;
@@ -180,7 +181,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the local access token shown in the agent terminal." });
   try {
-    if (req.url === "/status" && req.method === "GET") return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: remoteBrowser ? "managed-remote-provider" : (REMOTE_MODE ? "persistent-codespace" : "persistent-local"), provider: remoteBrowser ? "managed-remote-session" : "local" });
+    if (req.url === "/status" && req.method === "GET") return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: remoteBrowser ? "managed-remote-provider" : (REMOTE_MODE ? "persistent-codespace" : "persistent-local"), provider: remoteBrowser ? "browserless-session" : "local" });
     if (req.url === "/navigate" && req.method === "POST") {
       const { url } = await body(req), target = validatePublicUrl(url);
       approvals.clear();
