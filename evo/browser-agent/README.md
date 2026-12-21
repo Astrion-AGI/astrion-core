@@ -26,15 +26,10 @@ A page can still contain malicious instructions. Treat page content as untrusted
 Requires Node.js 20+ and a desktop operating system. Android/Termux is not supported by Playwright's browser binaries; run this on the Asus laptop or another supported computer.
 
 1. Install Node.js 20 or newer.
-2. Download/clone this repository.
-3. In this directory run:
-
-   `npm install`
-   `npx playwright install chromium`
-   `npm start`
-
-4. Keep the terminal open. Copy the one-time access token printed there into the E.V.O. Browser Agent dashboard.
-5. The first navigation opens a visible Chromium window. Sign in to a work platform manually in that window. The profile persists under `~/.astrion/browser-profile` between runs.
+2. Download/clone this repository and open the `evo/browser-agent` folder in PowerShell or Terminal.
+3. On Windows run `powershell -ExecutionPolicy Bypass -File .\\setup-windows.ps1`. On macOS/Linux run `bash ./setup-unix.sh`. These scripts install dependencies, install Chromium, run policy tests, and start the service.
+4. Keep the terminal open. Open `http://127.0.0.1:41739/ui` on the same computer and paste the one-time access token printed in the terminal.
+5. The first navigation opens a visible Chromium window. Sign in to each work platform manually in that window. The browser profile persists under `~/.astrion/browser-profile` between runs.
 
 Open the dashboard locally at `http://127.0.0.1:41739/ui`. The UI and API share the same loopback origin, avoiding cross-origin browser permissions. The hosted GitHub Pages copy is a static preview only; use the local UI to control the local browser.
 
