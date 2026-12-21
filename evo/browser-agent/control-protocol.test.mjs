@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateControlCommand, CONTROL_COMMANDS } from "./control-protocol.mjs";
+
+test("exposes only the finite supervised command allowlist", () => {
+  assert.deepEqual(CONTROL_COMMANDS.sort(), ["execute","inspect","navigate","plan","prepare","start","status","stop"]);
+  for (const command of ["shell","eval","script","upload","download","arbitrary"]) {
+    assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
+  }
+});
+
+test("lifecycle and inspection commands accept no payload", () => {
+  for (const command of ["start","status","stop","inspect"]) {
+    assert.deepEqual(validateControlCommand({ command, payload: {} }), {});
+    assert.throws(() => validateControlCommand({ command, payload: { command: "anything" } }), /unsupported payload/i);
+  }
+});
+
+test("navigation accepts only one bounded URL field", () => {
+  assert.deepEqual(validateControlCommand({ command: "navigate", payload: { url: "https://example.com" } }), { url: "https://example.com" });
+  assert.throws(() => validateControlCommand({ command: "navigate", payload: { url: "x".repeat(2049) } }), /2048/);
+  assert.throws(() => validateControlCommand({ command: "navigate", payload: { url: "https://example.com", headers: {} } }), /unsupported payload/i);
+});
+
+test("planner accepts bounded goal text", () => {
+  assert.equal(validateControlCommand({ command: "plan", payload: { goal: "Inspect the public contact page" } }).goal, "Inspect the public contact page");
+  assert.throws(() => validateControlCommand({ command: "plan", payload: { goal: " " } }), /between 1 and 1000/);
+  assert.throws(() => validateControlCommand({ command: "plan", payload: { goal: "x".repeat(1001) } }), /between 1 and 1000/);
+});
+
+test("prepare and execute require bounded structured, one-use approvals", () => {
+  assert.deepEqual(validateControlCommand({ command: "prepare", payload: { action: { type: "click", target: "Open details" } } }), { action: { type: "click", target: "Open details" } });
+  assert.throws(() => validateControlCommand({ command: "prepare", payload: { action: "click" } }), /structured action/i);
+  assert.throws(() => validateControlCommand({ command: "prepare", payload: { action: { note: "x".repeat(5000) } } }), /structured action/i);
+  assert.equal(validateControlCommand({ command: "execute", payload: { approvalId: "a".repeat(36) } }).approvalId, "a".repeat(36));
+  assert.throws(() => validateControlCommand({ command: "execute", payload: { approvalId: "not-an-approval" } }), /approval ID/i);
+});
