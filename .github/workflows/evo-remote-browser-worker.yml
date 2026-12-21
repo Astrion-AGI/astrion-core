@@ -1,0 +1,54 @@
+name: E.V.O. Remote Browser Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: Public HTTPS website to inspect (read-only)
+        required: true
+        type: string
+      max_text_chars:
+        description: Maximum extracted text length (1000–12000)
+        required: false
+        default: "8000"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evo-remote-browser-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  inspect-public-page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out ASTRION
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: evo/browser-agent/package.json
+      - name: Install browser automation
+        working-directory: evo/browser-agent
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Inspect public page (read-only)
+        working-directory: evo/browser-agent
+        env:
+          EVO_TARGET_URL: ${{ inputs.target_url }}
+          EVO_MAX_TEXT_CHARS: ${{ inputs.max_text_chars }}
+        run: node remote-worker.mjs
+      - name: Save inspection result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evo-inspection-${{ github.run_id }}
+          path: evo/browser-agent/evo-result/
+          if-no-files-found: ignore
+          retention-days: 1
