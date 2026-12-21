@@ -34,7 +34,7 @@ test("queue client claims with the fixed RPC and server-only headers", async () 
   assert.deepEqual(JSON.parse(request.options.body), { worker_name: "worker-01", lease_seconds: 300 });
 });
 
-test("queue client rejects insecure endpoints and invalid leases", () => {
+test("queue client rejects insecure endpoints and invalid leases", async () => {
   assert.throws(() => new SupabaseTaskQueue({ url: "http://example.supabase.co", serviceKey: "x" }), /HTTPS/);
   const queue = new SupabaseTaskQueue({ url: "https://example.supabase.co", serviceKey: "x", fetchImpl: async () => new Response("[]") });
   assert.rejects(queue.claimNext("wk", 5), /leaseSeconds/);
