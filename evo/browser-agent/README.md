@@ -8,6 +8,8 @@
 
 You do not need a PC. Open the repository's GitHub Actions page from Android and run **E.V.O. Remote Browser Worker** with a public HTTPS URL. It inspects the page and saves a one-day JSON artifact. See [REMOTE-WORKER.md](./REMOTE-WORKER.md) for exact steps.
 
+The remote browser uses a local CONNECT proxy that validates DNS answers and pins each HTTPS connection to the exact validated public IP. It allows standard HTTPS on port 443 only. This reduces DNS-rebinding risk; it does not make the hosted runner a hardened general-purpose network sandbox.
+
 This is a first milestone, not a full TinyFish replacement: it is read-only, has no persistent login sessions, and is subject to GitHub Actions quotas. It does not submit forms, send messages, apply for jobs, or make purchases.
 
 ## Local desktop agent
