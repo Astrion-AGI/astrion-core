@@ -28,8 +28,10 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
       CODESPACE_NAME: `astrion-ci-${port}`,
       GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev"
     },
-    stdio: "ignore"
+    stdio: ["ignore", "pipe", "pipe"]
   });
+  let stdout = "";
+  child.stdout.on("data", chunk => { stdout += chunk.toString(); });
 
   const base = `http://127.0.0.1:${port}`;
   try {
@@ -42,10 +44,27 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
       await new Promise(resolve => setTimeout(resolve, 250));
     }
     assert.ok(health?.ok, "server should start and answer its health endpoint");
+    let token;
+    for (let i = 0; i < 20 && !token; i++) {
+      token = stdout.match(/Access token \(keep private; paste into the dashboard\): ([a-f0-9]{64})/)?.[1];
+      if (!token) await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert.ok(token, "server should issue its one-time access token");
 
     const dashboard = await fetch(base);
     assert.equal(dashboard.status, 200);
     assert.match(await dashboard.text(), /ASTRION \/ E\.V\.O\./);
+
+    const navigation = await fetch(base + "/navigate", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://example.com/" })
+    });
+    const navigationText = await navigation.text();
+    assert.equal(navigation.status, 200, navigationText);
+    const navigationResult = JSON.parse(navigationText);
+    assert.equal(navigationResult.page.url, "https://example.com/");
+    assert.match(navigationResult.page.title, /Example Domain/);
 
     const preflight = await fetch(base + "/status", {
       method: "OPTIONS",
