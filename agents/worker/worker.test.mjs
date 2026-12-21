@@ -37,7 +37,7 @@ test("queue client claims with the fixed RPC and server-only headers", async () 
 test("queue client rejects insecure endpoints and invalid leases", async () => {
   assert.throws(() => new SupabaseTaskQueue({ url: "http://example.supabase.co", serviceKey: "x" }), /HTTPS/);
   const queue = new SupabaseTaskQueue({ url: "https://example.supabase.co", serviceKey: "x", fetchImpl: async () => new Response("[]") });
-  assert.rejects(queue.claimNext("wk", 5), /leaseSeconds/);
+  assert.rejects(queue.claimNext("worker-01", 5), /leaseSeconds/);
 });
 
 test("worker records a safe dry-run plan without external effects", async () => {
