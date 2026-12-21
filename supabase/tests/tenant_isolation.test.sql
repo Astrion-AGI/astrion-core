@@ -157,9 +157,6 @@ begin
 end;
 $$;
 
-rollback;
-
-
 -- Only the server worker role can claim and complete tasks.
 reset role;
 set local role service_role;
