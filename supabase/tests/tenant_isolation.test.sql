@@ -246,6 +246,6 @@ begin
     raise exception 'Worker retry failure: exhausted task was not marked failed';
   end if;
 end;
-$;
+$$;
 
 rollback;
