@@ -8,7 +8,7 @@ import { validatePublicUrl, assertPublicResolution, validateAction, isBlockedBut
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
-const ORIGINS = new Set(["https://astrion-agi.github.io", "http://127.0.0.1:41739", "http://localhost:41739"]);
+const ORIGINS = new Set(["http://127.0.0.1:41739", "http://localhost:41739"]);
 const TOKEN = crypto.randomBytes(32).toString("hex");
 const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
 const UI_FILE = new URL("./index.html", import.meta.url);
