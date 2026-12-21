@@ -3,7 +3,8 @@
 **Status: experimental, supervised.** E.V.O. now has two browser execution modes:
 
 1. **Local desktop browser:** persistent Playwright Chromium, manually signed-in sessions remain on the computer, and bounded click/fill/select actions require one-use approval.
-2. **Remote phone-first worker:** short-lived, read-only Chromium on GitHub-hosted runners. This mode can inspect public HTTPS pages from Android but does not retain sessions or perform actions.
+2. **Remote Codespaces browser:** on-demand headless Chromium in a private GitHub Codespace. It supports the same supervised bounded actions from an Android browser and stores its persistent profile inside that Codespace.
+3. **Remote phone-first worker:** short-lived, read-only Chromium on GitHub-hosted runners. It can inspect public HTTPS pages from Android but does not retain sessions or perform actions.
 
 ## Local desktop browser
 
@@ -41,10 +42,6 @@ Both modes use HTTPS-only destination validation and a DNS-pinned CONNECT proxy 
 
 **Do not expose the local service through a tunnel or public network.** Do not use this experimental browser for banking, healthcare, government identity, private customer systems or confidential data. Do not place credentials, cookies, API keys or browser storage in Git.
 
-## Important limitation
-
-This is not yet a full hosted TinyFish replacement. The Android-triggered worker is one-shot and read-only; the interactive persistent browser currently runs locally on a desktop. A secure hosted interactive mode requires a separately reviewed remote execution service, encrypted session handling, durable approval/ audit storage and operational monitoring. Do not claim that capability until implemented and tested.
-
 ## Zero-cost remote interactive mode (GitHub Codespaces)
 
 The same supervised browser service can run on demand in a GitHub Codespace, so it can be controlled from an Android browser without a local laptop browser installation.
@@ -60,4 +57,4 @@ In Codespaces mode Chromium runs headlessly. The dashboard displays page inspect
 
 GitHub Free personal accounts currently include 120 Codespaces core-hours and 15 GB-month storage. A 2-core machine consumes about two core-hours per active hour. Organization accounts do not include a free Codespaces quota; when using a Free organization repository, Codespaces usage is charged to the creating member's personal account. If the personal quota is exhausted, stop until it renews rather than enabling paid usage.
 
-The browser server accepts the exact forwarded Codespaces origin derived from the Codespace environment, requires its random bearer token for API routes, and the forwarded port is configured as private. Never change the port visibility to public. This remains an experimental supervised browser, not a hardened multi-tenant production service.
+The browser server accepts the exact forwarded Codespaces origin derived from the Codespace environment, requires its random bearer token for API routes, and the forwarded port is configured as private. Never change the port visibility to public. This remains an experimental, single-user supervised browser, not a hardened multi-tenant production service. It is an on-demand alternative for interactive sessions, not a 24/7 hosted replacement. End-to-end testing in a real Codespace is still required before retiring any other browser service.
