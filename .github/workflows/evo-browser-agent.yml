@@ -53,6 +53,7 @@ jobs:
           node --check network-policy.mjs
           node --check pinned-proxy.mjs
           node --check policy.mjs
+          node --check planner.mjs
           node --check remote-policy.mjs
           node --check remote-worker.mjs
           node --check remote-proxy.mjs
