@@ -174,7 +174,24 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === "OPTIONS") return res.writeHead(204).end();
   if (origin && !isAllowedOrigin(origin)) return json(res, 403, { error: "Origin not allowed." });
-  if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.1", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
+  if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.2", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
+  if (req.url === "/diagnostics" && req.method === "GET") return json(res, 200, {
+    service: "ASTRION E.V.O. Browser Agent",
+    version: "0.3.2",
+    status: stopped ? "stopped" : "online",
+    mode: REMOTE_MODE ? "codespaces" : "local",
+    host: HOST,
+    port: PORT,
+    uptimeSeconds: Math.floor(process.uptime()),
+    browserOpen: !!(page && !page.isClosed()),
+    plannerConfigured: !!(process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY),
+    codespacesEnvironmentDetected: process.env.CODESPACES === "true",
+    codespaceNamePresent: !!process.env.CODESPACE_NAME,
+    forwardingDomainPresent: !!process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN,
+    dashboardOriginConfigured: !!REMOTE_ORIGIN,
+    dashboardOriginMatchesRequest: !origin || !REMOTE_ORIGIN || origin === REMOTE_ORIGIN,
+    portListening: !!server.address()
+  });
   if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
     const html = await readFile(UI_FILE);
     const cookie = `evo_session=${TOKEN}; Path=/; HttpOnly; SameSite=Strict${REMOTE_MODE ? "; Secure" : ""}`;
@@ -225,6 +242,11 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+server.on("error", error => {
+  console.error("E.V.O. server listener error:", error?.code || error?.message || error);
+  process.exitCode = 1;
+  if (error?.code === "EADDRINUSE") console.error("Port is already occupied. Check the recorded E.V.O. PID and forwarded port configuration.");
+});
 server.listen(PORT, HOST, async () => {
   console.log("\\nASTRION E.V.O. — BROWSER AGENT");
   console.log("Mode: " + (REMOTE_MODE ? "GitHub Codespaces (headless, private forwarded port)" : "local desktop"));
