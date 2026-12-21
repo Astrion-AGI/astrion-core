@@ -154,11 +154,26 @@ async function execute(id) {
   const item = approvals.get(id);
   approvals.delete(id);
   if (!item || item.expires < Date.now()) throw new Error("Approval is missing or expired. Prepare the action again.");
-  const p = pageReady(), a = item.action;
+  const p = pageReady(), a = validateAction(item.action);
   assertApprovalPage(p.url(), item.pageUrl);
-  if (a.type === "click") await (await locatorFor(p, a.target, "button")).click();
-  if (a.type === "fill") await (await locatorFor(p, a.target, "field")).fill(a.value);
-  if (a.type === "select") await (await locatorFor(p, a.target, "field")).selectOption({ label: a.value });
+  if (a.type === "click") {
+    const locator = await locatorFor(p, a.target, "button");
+    const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), type: el.type || "", href: el.getAttribute("href") || "" }));
+    if (isBlockedButton(meta)) throw new Error("The control became blocked after approval. No action was taken.");
+    await locator.click();
+  } else {
+    const locator = await locatorFor(p, a.target, "field");
+    const meta = await locator.evaluate(el => ({
+      type: el.getAttribute("type") || "",
+      name: el.getAttribute("name") || "",
+      autocomplete: el.getAttribute("autocomplete") || ""
+    }));
+    if (/password|hidden|file|email|tel|number|date|payment|cc-|one-time-code/i.test([meta.type, meta.name, meta.autocomplete].join(" "))) {
+      throw new Error("The field became sensitive or non-text after approval. No action was taken.");
+    }
+    if (a.type === "fill") await locator.fill(a.value);
+    if (a.type === "select") await locator.selectOption({ label: a.value });
+  }
   return { completed: true, action: a, page: await inspect() };
 }
 
