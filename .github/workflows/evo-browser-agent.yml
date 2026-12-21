@@ -1,0 +1,31 @@
+name: E.V.O. Browser Agent Tests
+
+on:
+  push:
+    branches: [feat/evo-browser-agent-local]
+    paths:
+      - "evo/browser-agent/**"
+      - ".github/workflows/evo-browser-agent.yml"
+  pull_request:
+    paths:
+      - "evo/browser-agent/**"
+      - ".github/workflows/evo-browser-agent.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  policy-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: evo/browser-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: node --check server.mjs
+      - run: node --check policy.mjs
+      - run: npm test
