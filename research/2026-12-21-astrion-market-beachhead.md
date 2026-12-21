@@ -109,3 +109,27 @@ If those thresholds fail, compare the job-shop/RFQ segment before building furth
 5. Only then choose the first commercial segment and a price test.
 
 **Current decision:** validate commercial HVAC/refrigeration service contractors first; do not claim product-market fit, do not scale build-out, and do not spend money before a paying pilot.
+
+
+## Preliminary company sample (research only; not contacted)
+
+Apollo's free shallow company lookup was used to discover candidates; its employee/location/industry filters are approximate and its returned records are not proof of fit. Each row below was then checked against public company information. This is a **candidate sample**, not a validated prospect list. No contact details were enriched and no outreach was sent.
+
+| Candidate | Market | Publicly verified evidence | Qualification notes |
+|---|---|---|---|
+| [AC Mechanical Refrigeration Ltd](https://acmech.ca/) | Ottawa, Canada | Commercial/industrial HVAC-R, industrial refrigeration, maintenance and emergency service; LinkedIn lists 11–50 employees. | Strong initial interview candidate: specialist service and maintenance, appears within the target size band. |
+| [Sterling Industrial Refrigeration](https://sterling-refrigeration.com/) | North Carolina, U.S. | Company says it has 30+ employees, 500+ projects, and provides design/build, preventive maintenance and 24/7 support. | Strong candidate: specialist refrigeration with repeat customers and maintenance workflow. |
+| [Seward Refrigeration Ltd](https://sewardrl.co.uk/) | Manchester / U.K. | Industrial and heavy-commercial refrigeration design, installation, service and maintenance; LinkedIn shows 50 employees. | Strong candidate: independent specialist with nationwide service and recurring maintenance. |
+| [Industrial Refrigeration Service, Inc.](https://www.industrialrefrigserv.com/) | U.S. | Industrial refrigeration, process piping and HVAC; design, engineering, fabrication, installation, service and maintenance. | Good workflow fit; employee count not independently confirmed. |
+| [Bel Air Mechanical, Inc.](https://www.belairmechanical.com/) | San Francisco Bay Area, U.S. | Commercial HVAC service, maintenance contracts, design/build and tenant improvements. | Potential candidate; company size and current workflow require verification. |
+| [Thor Plumbing & Heating Ltd.](https://thorplumbing.ca/) | Winnipeg, Canada | Commercial mechanical contracting, building maintenance and emergency service; company website references seven current contract customers. | Potential candidate; employee count and request/quote volume require verification. |
+
+### Useful exclusions from the initial sample
+- CustomAir publicly reports 110+ technicians and 50+ office support staff: likely too large for the first small-business beachhead.
+- Donnelly Mechanical reports 200+ employees: outside the initial small-firm hypothesis.
+- Alliance Industrial Refrigeration reports a team of more than 75 full-time technical staff: likely a later-stage account, not a first pilot.
+- HVAC Systems & Solutions is described as a wholesale supplier/distributor rather than a direct service contractor: not the target workflow.
+
+Sources for this sample: [AC Mechanical company profile](https://acmech.ca/), [AC Mechanical LinkedIn company page](https://ca.linkedin.com/company/ac-mechanical-ltd), [Sterling company profile](https://sterling-refrigeration.com/about/), [Seward company profile](https://sewardrl.co.uk/), [Seward LinkedIn company page](https://uk.linkedin.com/company/seward-refrigeration-ltd), [Industrial Refrigeration Service](https://www.industrialrefrigserv.com/), [Bel Air Mechanical](https://www.belairmechanical.com/about-us/), [Thor Plumbing & Heating](https://thorplumbing.ca/), [CustomAir](https://customair.ca/), [Donnelly Mechanical](https://donnellymech.com/), [Alliance Industrial Refrigeration](https://www.therefrigerationalliance.com/services), [HVAC Systems & Solutions](https://www.hvacsystems.ca/).
+
+**Next research task:** verify actual request volume, current systems, estimator/office staffing and owner willingness to pay for the six candidates before choosing any one as an interview target. Public websites cannot establish those facts.
