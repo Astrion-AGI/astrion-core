@@ -52,7 +52,7 @@ The Codespaces startup script runs on container start and attach, checks whether
 
 The bridge is a small Codespaces worker that polls a private Supabase command queue. It accepts only three commands: `status`, `start`, and `stop`. It does not accept arbitrary shell commands, URLs, scripts, or browser actions. Browser interactions remain subject to the dashboard's existing per-action approval flow.
 
-Before the bridge can run, apply the migration `20261221110000_evo_remote_control_queue.sql` to the existing ASTRION Supabase project and add these **Codespaces secrets** (never commit them or paste them into chat):
+Before the bridge can run, apply the migration `20261221182718_evo_remote_control_queue.sql` to the existing ASTRION Supabase project and add these **Codespaces secrets** (never commit them or paste them into chat):
 
 - `ASTRION_SUPABASE_URL`: the project's HTTPS URL.
 - `ASTRION_SUPABASE_BACKEND_KEY`: the project's server-only secret key (`sb_secret_...`) or legacy `service_role` key.
