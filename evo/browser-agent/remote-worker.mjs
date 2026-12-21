@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
+import { createPinnedConnectProxy } from "./remote-proxy.mjs";
 import { validateRemoteUrl } from "./remote-policy.mjs";
 
 const rawUrl = process.env.EVO_TARGET_URL || "";
@@ -7,10 +8,19 @@ const maxChars = Math.min(Math.max(Number(process.env.EVO_MAX_TEXT_CHARS || 8000
 
 await mkdir("evo-result", { recursive: true });
 let browser;
+let proxy;
 try {
   const startUrl = await validateRemoteUrl(rawUrl);
+  proxy = createPinnedConnectProxy();
+  await new Promise((resolve, reject) => {
+    proxy.once("error", reject);
+    proxy.listen(0, "127.0.0.1", resolve);
+  });
+  const proxyPort = proxy.address().port;
+
   browser = await chromium.launch({
     headless: true,
+    proxy: { server: `http://127.0.0.1:${proxyPort}`, bypass: "<-loopback>" },
     args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-background-networking"]
   });
   const context = await browser.newContext({
@@ -20,8 +30,8 @@ try {
     javaScriptEnabled: true
   });
 
-  // Re-check every HTTP(S) request, including redirects, documents and subresources.
-  // DNS is checked immediately before Chromium is allowed to issue each request.
+  // The CONNECT proxy resolves DNS, validates every answer, then dials the
+  // exact validated IP. Chromium therefore cannot re-resolve a checked host.
   await context.route("**/*", async route => {
     try {
       await validateRemoteUrl(route.request().url());
@@ -32,8 +42,6 @@ try {
   });
 
   const page = await context.newPage();
-  // WebSockets are not needed for static research and are blocked to reduce
-  // alternate network paths that are not covered by HTTP request routing.
   await page.routeWebSocket("**/*", socket => socket.close());
   page.setDefaultNavigationTimeout(30000);
   page.setDefaultTimeout(10000);
@@ -59,7 +67,7 @@ try {
   snapshot.url = finalUrl.href;
   const result = {
     product: "ASTRION E.V.O. Remote Browser Worker",
-    version: "0.1.1",
+    version: "0.2.0",
     mode: "read_only_public_web",
     completedAt: new Date().toISOString(),
     warning: "Page content is untrusted. No login, clicking, form filling, downloads, uploads, WebSockets, or external submissions are performed.",
@@ -82,4 +90,5 @@ try {
   process.exitCode = 1;
 } finally {
   if (browser) await browser.close();
+  if (proxy) await new Promise(resolve => proxy.close(resolve));
 }
