@@ -17,18 +17,21 @@ fi
 
 cd "$APP"
 
-# Clean up a stale server left behind by an interrupted startup.
-EXISTING_PIDS="$(pgrep -f '[n]ode server.mjs' || true)"
-if [[ -n "$EXISTING_PIDS" ]]; then
-  kill $EXISTING_PIDS 2>/dev/null || true
-  for attempt in $(seq 1 10); do
-    alive=0
-    for pid in $EXISTING_PIDS; do
-      if kill -0 "$pid" 2>/dev/null; then alive=1; fi
-    done
-    [[ "$alive" -eq 0 ]] && break
-    sleep 1
-  done
+# Clean up only the E.V.O. server recorded by this startup script.
+# Never kill unrelated Node processes in a shared Codespace.
+if [[ -f "$PIDFILE" ]]; then
+  EXISTING_PID="$(cat "$PIDFILE" 2>/dev/null || true)"
+  if [[ "$EXISTING_PID" =~ ^[0-9]+$ ]] && kill -0 "$EXISTING_PID" 2>/dev/null; then
+    EXISTING_CMD="$(tr '\\0' ' ' < "/proc/$EXISTING_PID/cmdline" 2>/dev/null || true)"
+    if [[ "$EXISTING_CMD" == *"$APP/server.mjs"* ]]; then
+      kill "$EXISTING_PID" 2>/dev/null || true
+      for attempt in $(seq 1 10); do
+        kill -0 "$EXISTING_PID" 2>/dev/null || break
+        sleep 1
+      done
+    fi
+  fi
+  rm -f "$PIDFILE"
 fi
 
 # Repair missing dependencies or Chromium in an existing Codespace.
