@@ -8,12 +8,11 @@ import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs"
 import { validateAction, isBlockedButton, isSensitiveInput, assertApprovalPage } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 import { generateNextAction } from "./planner.mjs";
+import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
 const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
-import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
-
 const ORIGINS = new Set(["http://127.0.0.1:41739", "http://localhost:41739"]);
 const REMOTE_ORIGIN = createRemoteOrigin({
   codespaceName: process.env.CODESPACE_NAME,
@@ -174,7 +173,7 @@ const server = http.createServer(async (req, res) => {
     res.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");
   }
   if (req.method === "OPTIONS") return res.writeHead(204).end();
-  if (origin && !isAllowedOrigin(origin)) return json(res, 403, {
+  if (origin && !isAllowedOrigin(origin, { remoteMode: REMOTE_MODE, remoteOrigin: REMOTE_ORIGIN, localOrigins: ORIGINS })) return json(res, 403, {
     error: "Origin not allowed.",
     receivedOrigin: origin,
     expectedOrigin: REMOTE_ORIGIN,
