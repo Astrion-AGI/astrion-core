@@ -6,6 +6,8 @@ import { createHmacApprovalVerifier, createTaskApprovalDigest } from "./hmac-app
 const secret = "test-only-secret-with-at-least-32-bytes";
 const founderId = "founder-user-123";
 const task = {
+  tenant_id: "11111111-1111-4111-8111-111111111111",
+  queue_record_id: "22222222-2222-4222-8222-222222222222",
   task_id: "ASTRION-APPROVAL-01",
   objective: "Review the release plan",
   owner_agent: "FORGE",
@@ -76,6 +78,13 @@ test("rejects expired, future-dated and overlong approvals", async () => {
   assert.equal(await verifier({ task, taskId: task.task_id, approvalProof: issueProof({ iat: 1_799_999_000, exp: 1_799_999_300 }) }), false);
   assert.equal(await verifier({ task, taskId: task.task_id, approvalProof: issueProof({ iat: 1_800_000_200, exp: 1_800_000_300 }) }), false);
   assert.equal(await verifier({ task, taskId: task.task_id, approvalProof: issueProof({ exp: 1_800_002_000 }) }), false);
+});
+
+test("binds approvals to the tenant and immutable queue record", async () => {
+  const proof = issueProof();
+  assert.equal(await verifier({ task: { ...task, tenant_id: "33333333-3333-4333-8333-333333333333" }, taskId: task.task_id, approvalProof: proof }), false);
+  assert.equal(await verifier({ task: { ...task, queue_record_id: "44444444-4444-4444-8444-444444444444" }, taskId: task.task_id, approvalProof: proof }), false);
+  assert.equal(await verifier({ task: { ...task, tenant_id: undefined }, taskId: task.task_id, approvalProof: proof }), false);
 });
 
 test("rejects task edits after approval was issued", async () => {
