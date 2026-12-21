@@ -29,7 +29,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = pg_catalog, private
-as $
+as $$
 declare
   claimed jsonb;
 begin
@@ -54,7 +54,7 @@ begin
 
   return claimed;
 end;
-$;
+$$;
 
 create or replace function public.evo_complete_command(
   p_id uuid,
