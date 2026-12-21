@@ -12,14 +12,14 @@ import { generateNextAction } from "./planner.mjs";
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
 const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
+import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
+
 const ORIGINS = new Set(["http://127.0.0.1:41739", "http://localhost:41739"]);
-const REMOTE_ORIGIN = process.env.CODESPACE_NAME && process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN
-  ? `https://${process.env.CODESPACE_NAME}-${PORT}.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}`
-  : null;
-function isAllowedOrigin(origin) {
-  if (!REMOTE_MODE) return ORIGINS.has(origin);
-  return !!REMOTE_ORIGIN && origin === REMOTE_ORIGIN;
-}
+const REMOTE_ORIGIN = createRemoteOrigin({
+  codespaceName: process.env.CODESPACE_NAME,
+  forwardingDomain: process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN,
+  port: PORT
+});
 const TOKEN = crypto.randomBytes(32).toString("hex");
 const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
 const UI_FILE = new URL("./index.html", import.meta.url);
@@ -167,7 +167,7 @@ async function execute(id) {
 
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin;
-  if (origin && isAllowedOrigin(origin)) {
+  if (origin && isAllowedOrigin(origin, { remoteMode: REMOTE_MODE, remoteOrigin: REMOTE_ORIGIN, localOrigins: ORIGINS })) {
     res.setHeader("access-control-allow-origin", origin);
     res.setHeader("vary", "Origin");
     res.setHeader("access-control-allow-headers", "authorization,content-type");
@@ -195,7 +195,8 @@ const server = http.createServer(async (req, res) => {
     codespaceNamePresent: !!process.env.CODESPACE_NAME,
     forwardingDomainPresent: !!process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN,
     dashboardOriginConfigured: !!REMOTE_ORIGIN,
-    dashboardOriginMatchesRequest: !origin || !REMOTE_ORIGIN || origin === REMOTE_ORIGIN,
+    dashboardOriginMatchesRequest: origin ? origin === REMOTE_ORIGIN : null,
+    dashboardOriginCheck: origin ? (origin === REMOTE_ORIGIN ? "matched" : "mismatch") : "not-provided",
     portListening: !!server.address()
   });
   if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
