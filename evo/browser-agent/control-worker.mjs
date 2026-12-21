@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { readFile, writeFile, unlink, readlink } from "node:fs/promises";
 import path from "node:path";
+import { isExpectedServerProcess } from "./process-identity.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
@@ -90,11 +91,7 @@ async function stop() {
   try { cmdline = await readFile("/proc/" + pid + "/cmdline", "utf8"); } catch {}
   try { cwd = await readlink("/proc/" + pid + "/cwd"); } catch {}
   try { environment = (await readFile("/proc/" + pid + "/environ", "utf8")).split("\\0"); } catch {}
-  const args = cmdline.split("\\0").filter(Boolean);
-  const commandMatches = args.includes(SERVER) || (cwd === APP && args.some(arg => arg === "server.mjs" || arg.endsWith("/server.mjs")));
-  const configuredPort = environment.find(value => value.startsWith("ASTRION_BROWSER_PORT="));
-  const portMatches = !configuredPort || configuredPort === "ASTRION_BROWSER_PORT=" + PORT;
-  if (cwd !== APP || !commandMatches || !portMatches) {
+  if (!isExpectedServerProcess({ cmdline, cwd, environment: environment.join(String.fromCharCode(0)), app: APP, server: SERVER, port: PORT })) {
     return { stopped: false, reason: "Recorded PID could not be verified as the E.V.O. server in its expected workspace and port; no process was signalled." };
   }
 
