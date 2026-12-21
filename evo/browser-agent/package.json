@@ -1,11 +1,12 @@
 {
-  "name": "@astrion/evo-remote-browser-worker",
-  "version": "0.2.0",
+  "name": "@astrion/evo-browser-agent",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Short-lived read-only public-web inspection worker for ASTRION E.V.O.",
+  "description": "ASTRION supervised browser agent with local persistent desktop mode and remote read-only worker",
   "scripts": {
-    "test": "node --test remote-policy.test.mjs remote-proxy.test.mjs"
+    "start": "node server.mjs",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"
