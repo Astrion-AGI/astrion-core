@@ -19,7 +19,7 @@ The browser runs on a short-lived GitHub-hosted Linux runner. Nothing is install
 - Extracts page title, description, visible text (bounded), and up to 60 public HTTPS links.
 - Rejects private, loopback, link-local, documentation, benchmarking, multicast and reserved IP ranges.
 - Sends Chromium traffic through a local HTTPS CONNECT proxy. The proxy resolves each hostname, rejects mixed public/private DNS answers, and connects to the exact validated IP address. Chromium cannot independently re-resolve the destination after validation.
-- Blocks non-HTTPS proxy traffic, non-443 CONNECT destinations, WebSockets, downloads, service workers and browser permissions.
+- Blocks non-HTTPS proxy traffic, non-443 CONNECT destinations, WebSockets, WebRTC, downloads, service workers and browser permissions.
 - Result artifact is retained for one day.
 - No third-party browser service or API key is required by this workflow.
 
