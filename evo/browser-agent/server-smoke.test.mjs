@@ -87,7 +87,7 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
 
     const navigation = await fetch(base + "/navigate", {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: { Origin: origin, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ url: "https://example.com/" })
     });
     const navigationText = await navigation.text();
@@ -112,6 +112,10 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
       headers: { Origin: "https://untrusted.example" }
     });
     assert.equal(rejected.status, 403);
+    const rejectedBody = await rejected.json();
+    assert.equal(rejectedBody.receivedOrigin, "https://untrusted.example");
+    assert.equal(rejectedBody.expectedOrigin, origin);
+    assert.equal(rejectedBody.remoteMode, true);
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));
