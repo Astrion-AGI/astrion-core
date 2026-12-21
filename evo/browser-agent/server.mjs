@@ -1,4 +1,4 @@
-import http from "node:http";
+import http from "node:http";\nimport { readFile } from "node:fs/promises";
 import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
@@ -10,7 +10,7 @@ const HOST = "127.0.0.1";
 const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
 const ORIGINS = new Set(["https://astrion-agi.github.io", "http://127.0.0.1:41739", "http://localhost:41739"]);
 const TOKEN = crypto.randomBytes(32).toString("hex");
-const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
+const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");\nconst UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
 let context;
 let page;
@@ -133,6 +133,11 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") return res.writeHead(204).end();
   if (origin && !ORIGINS.has(origin)) return json(res, 403, { error: "Origin not allowed." });
   if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION Local Browser Agent", version: "0.1.0", status: "online", authenticated: false });
+  if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
+    const html = await readFile(UI_FILE);
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    return res.end(html);
+  }
   if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the local access token shown in the agent terminal." });
   try {
     if (req.url === "/status" && req.method === "GET") return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: "persistent-local" });
@@ -163,7 +168,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, async () => {
   console.log("\\nASTRION E.V.O. — LOCAL BROWSER AGENT");
-  console.log("Dashboard: https://astrion-agi.github.io/evo/browser-agent/");
+  console.log("Dashboard: http://" + HOST + ":" + PORT + "/ui");
   console.log("Local API: http://" + HOST + ":" + PORT);
   console.log("Access token (keep private; paste into the dashboard): " + TOKEN);
   console.log("Persistent browser profile: " + PROFILE);
