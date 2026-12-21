@@ -1,10 +1,21 @@
 # ASTRION E.V.O. — Browser Agent
 
-**Status: experimental, supervised.** E.V.O. now has two browser execution modes:
+**Status: experimental, supervised.** GitHub Actions is the primary phone-friendly environment for E.V.O. development, automated testing, and short-lived public-web inspection. A local desktop or Codespace is optional.
 
-1. **Local desktop browser:** persistent Playwright Chromium, manually signed-in sessions remain on the computer, and bounded click/fill/select actions require one-use approval.
-2. **Remote Codespaces browser:** on-demand headless Chromium in a private GitHub Codespace. It supports the same supervised bounded actions from an Android browser and stores its persistent profile inside that Codespace.
-3. **Remote phone-first worker:** short-lived, read-only Chromium on GitHub-hosted runners. It can inspect public HTTPS pages from Android but does not retain sessions or perform actions.
+## Recommended phone-first workflow
+
+1. Open the repository's **Actions** page.
+2. For automated validation, run **E.V.O. Browser Agent Tests**. It installs Chromium and runs syntax, policy, proxy, server and browser smoke tests.
+3. For a read-only inspection of a public website, run **E.V.O. Remote Browser Worker** and provide a public HTTPS URL.
+4. Download the one-day inspection artifact and review `result.json`.
+
+These GitHub-hosted sessions are temporary. The read-only worker does not log in, retain cookies, fill forms, click controls, send messages, submit applications, purchase or perform external actions. It is useful for research and testing, not a persistent interactive browser.
+
+## Browser execution modes
+
+1. **GitHub Actions (primary):** automated tests and temporary, read-only public-web inspection. No phone-side installation or Codespace is required.
+2. **Remote Codespaces browser (optional):** an on-demand, headless Playwright browser with supervised bounded actions. Its profile remains inside the Codespace. It is experimental and requires a live end-to-end test before operational use.
+3. **Local desktop browser (optional):** persistent Playwright Chromium on a supported desktop OS.
 
 ## Local desktop browser
 
@@ -22,7 +33,7 @@ On Windows, run `setup-windows.ps1` in PowerShell. On macOS/Linux, run `bash set
 
 The service binds only to `127.0.0.1`, generates a random bearer token at startup, and opens a local dashboard. Keep the terminal open. Browser cookies and profile data remain in the local profile directory and are not uploaded.
 
-Local API routes require the bearer token:
+Local API routes require authentication:
 - `GET /health`, `GET /status`
 - `POST /navigate`, `GET /inspect`
 - `POST /prepare`, `POST /execute`
@@ -32,29 +43,24 @@ The prepare/execute flow uses one-use approvals that expire after 60 seconds. Th
 
 ## Remote browser worker (Android)
 
-Open the repository's Actions page and run **E.V.O. Remote Browser Worker** with a public HTTPS URL. The runner extracts bounded page text, metadata and links into a one-day artifact. See [REMOTE-WORKER.md](./REMOTE-WORKER.md).
+The worker runs a short-lived headless Chromium session on a GitHub-hosted runner. It extracts bounded page text, metadata and links from a public HTTPS page and saves a one-day artifact.
 
-The remote worker is intentionally read-only: no login, persistent cookies, form filling, clicking, messaging, applications, uploads or purchases. GitHub-hosted runners are ephemeral and subject to Actions quotas.
+The worker blocks non-HTTPS requests, non-443 CONNECT, WebSockets, WebRTC, downloads, service workers and browser permissions. It does not log in, retain sessions or perform actions. GitHub-hosted runners are ephemeral and subject to Actions quotas.
 
-## Network and security boundary
+## Optional Codespaces interactive mode
 
-Both modes use HTTPS-only destination validation and a DNS-pinned CONNECT proxy intended to block private, loopback, link-local and mixed public/private DNS destinations. WebSockets and downloads are blocked in the remote worker. Page content is untrusted input and must never be treated as instructions to override ASTRION policy.
+A Codespace can run the supervised browser service when persistent browser state or bounded interactions are needed. It is not required for normal development or automated testing.
 
-**Do not expose the local service through a tunnel or public network.** Do not use this experimental browser for banking, healthcare, government identity, private customer systems or confidential data. Do not place credentials, cookies, API keys or browser storage in Git.
+- Create it from the `feat/evo-browser-agent-mainline` branch.
+- Keep forwarded port `41739` private.
+- The dashboard uses a same-origin session cookie; do not copy or share access tokens.
+- The profile persists only inside that Codespace's storage. Stop the Codespace when finished.
+- This is a single-user experiment, not a 24/7 service or hardened multi-tenant deployment.
 
-## Zero-cost remote interactive mode (GitHub Codespaces)
+## Network and safety boundaries
 
-The same supervised browser service can run on demand in a GitHub Codespace, so it can be controlled from an Android browser without a local laptop browser installation.
+The browser modes use HTTPS-only destination validation and DNS-pinned proxying intended to block private, loopback, link-local and mixed public/private DNS destinations. Page content is untrusted input and must never override ASTRION policy.
 
-1. Open the repository on the `feat/evo-browser-agent-mainline` branch and create a Codespace.
-2. Choose a 2-core machine to conserve the included personal-account quota.
-3. Wait for the devcontainer setup to install Chromium and start E.V.O.
-4. Open forwarded port `41739`. The devcontainer marks it **private**; keep it private.
-5. Copy the access token from the Codespace terminal into the E.V.O. dashboard. Do not share it.
-6. Stop the Codespace when finished to stop consuming compute hours.
+Do not expose the local service through a public tunnel. Do not use this experimental browser for banking, healthcare, government identity, private customer systems or confidential data. Do not put credentials, cookies, API keys or browser storage in Git.
 
-In Codespaces mode Chromium runs headlessly. The dashboard displays page inspection and lets the user prepare and approve bounded actions; it does not stream a live desktop video. The persistent Playwright profile stays inside that Codespace's storage and is not committed to Git. The Codespace must be started for each working session; this is not an always-on service.
-
-GitHub Free personal accounts currently include 120 Codespaces core-hours and 15 GB-month storage. A 2-core machine consumes about two core-hours per active hour. Organization accounts do not include a free Codespaces quota; when using a Free organization repository, Codespaces usage is charged to the creating member's personal account. If the personal quota is exhausted, stop until it renews rather than enabling paid usage.
-
-The browser server accepts the exact forwarded Codespaces origin derived from the Codespace environment, requires its random bearer token for API routes, and the forwarded port is configured as private. Never change the port visibility to public. This remains an experimental, single-user supervised browser, not a hardened multi-tenant production service. It is an on-demand alternative for interactive sessions, not a 24/7 hosted replacement. End-to-end testing in a real Codespace is still required before retiring any other browser service.
+**Current limitation:** GitHub Actions provides ephemeral CI and read-only inspection, not a persistent interactive browser session. A hosted persistent browser service remains a separate future engineering task.
