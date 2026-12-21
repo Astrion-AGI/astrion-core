@@ -10,6 +10,9 @@ The companion migration adds a tenant-scoped `public.agent_tasks` queue. It is s
 - Authenticated users have no UPDATE or DELETE privileges.
 - RLS checks workspace membership and creator identity.
 - The queue has a tenant-scoped idempotency key and bounded JSON payload sizes.
+- Workers claim tasks atomically with `FOR UPDATE SKIP LOCKED` and short leases.
+- Expired leases can be reclaimed after a worker crash; tasks that exhaust their retry budget are marked failed.
+- Only the worker that owns the active lease can complete a task.
 
 ## Worker permissions
 A future server-side worker may update task status and results using a server-only credential. Never put the Supabase service-role key in browser code, GitHub Pages, mobile apps, or a public repository.
