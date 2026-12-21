@@ -4,7 +4,7 @@ function validateBaseUrl(value) {
   let url;
   try { url = new URL(value); } catch { throw new TypeError("Supabase URL must be a valid HTTPS URL."); }
   if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash ||
-      !/^[a-z0-9-]+\\.supabase\\.co$/i.test(url.hostname) || (url.port && url.port !== "443")) {
+      !/^[a-z0-9-]+\.supabase\.co$/i.test(url.hostname) || (url.port && url.port !== "443")) {
     throw new TypeError("Supabase URL must be an official HTTPS *.supabase.co project URL without credentials, query or fragment.");
   }
   return url.origin;
