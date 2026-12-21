@@ -30,9 +30,9 @@ async function body(req) {
   return raw ? JSON.parse(raw) : {};
 }
 function auth(req) {
-  const supplied = req.headers.authorization || "";
-  return crypto.timingSafeEqual(Buffer.from(supplied.padEnd(72).slice(0,72)), Buffer.from(("Bearer " + TOKEN).padEnd(72).slice(0,72))) &&
-    supplied === "Bearer " + TOKEN;
+  const supplied = Buffer.from(req.headers.authorization || "");
+  const expected = Buffer.from("Bearer " + TOKEN);
+  return supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
 }
 function pageReady() {
   if (!page || page.isClosed()) throw new Error("Browser is not ready. Restart the local agent.");
@@ -67,7 +67,7 @@ async function inspect() {
       const s = getComputedStyle(el), r = el.getBoundingClientRect();
       return s.visibility !== "hidden" && s.display !== "none" && r.width > 0 && r.height > 0;
     };
-    const clip = s => (s || "").replace(/\\s+/g, " ").trim().slice(0, 240);
+    const clip = s => (s || "").replace(/\s+/g, " ").trim().slice(0, 240);
     const links = [...document.querySelectorAll("a[href]")].filter(visible).slice(0,80).map(a => ({
       text: clip(a.innerText || a.getAttribute("aria-label")), href: a.href
     }));
