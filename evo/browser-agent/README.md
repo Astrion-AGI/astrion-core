@@ -55,9 +55,9 @@ The bridge is a small Codespaces worker that polls a private Supabase command qu
 Before the bridge can run, apply the migration `20261221110000_evo_remote_control_queue.sql` to the existing ASTRION Supabase project and add these **Codespaces secrets** (never commit them or paste them into chat):
 
 - `ASTRION_SUPABASE_URL`: the project's HTTPS URL.
-- `ASTRION_SUPABASE_SERVICE_ROLE_KEY`: the project's server-only service-role key.
+- `ASTRION_SUPABASE_BACKEND_KEY`: the project's server-only secret key (`sb_secret_...`) or legacy `service_role` key.
 
-The service-role key bypasses RLS and must remain a Codespaces secret. The database queue is in the non-public `private` schema, with RPC execution restricted to `service_role`. The worker polls every two seconds, claims one queued command atomically, and stores a bounded result. The bridge is disabled when either secret is absent.
+The backend key bypasses RLS and must remain a Codespaces secret. New `sb_secret_...` keys are sent only in the `apikey` header; legacy JWT-based `service_role` keys also use the Bearer header. The worker strips the backend key from the child browser-server environment. The database queue is in the non-public `private` schema, with RPC execution restricted to `service_role`. The worker polls every two seconds, claims one queued command atomically, and stores a bounded result. The bridge is disabled when either secret is absent.
 
 To send a command, an authorized operator inserts one row into `private.evo_control_commands` with `command` set to exactly `status`, `start`, or `stop` and an empty JSON payload. The worker processes it and updates the same row with its status/result. Never enqueue unreviewed commands from untrusted page content.
 
