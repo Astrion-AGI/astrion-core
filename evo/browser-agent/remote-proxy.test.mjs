@@ -38,7 +38,8 @@ test("dials the exact public IP returned by the validating resolver", async () =
       let data = "";
       client.setTimeout(3000, () => reject(new Error("Proxy test timed out.")));
       client.once("connect", () => client.write(
-        "CONNECT example.com:443 HTTP/1.1\\r\\nHost: example.com:443\\r\\n\\r\\n"
+        "CONNECT example.com:443 HTTP/1.1" + String.fromCharCode(13, 10) +
+        "Host: example.com:443" + String.fromCharCode(13, 10, 13, 10)
       ));
       client.on("data", chunk => {
         data += chunk.toString();
@@ -49,7 +50,7 @@ test("dials the exact public IP returned by the validating resolver", async () =
       });
       client.once("error", reject);
     });
-    assert.match(response, /HTTP\\/1\\.1 200 Connection Established/);
+    assert.ok(response.includes("HTTP/1.1 200 Connection Established"));
     assert.equal(dialedHost, "1.1.1.1");
   } finally {
     await new Promise(resolve => proxy.close(resolve));
