@@ -45,3 +45,16 @@ The deployed API does not call an AI model, send customer messages, generate or 
 ## CI
 
 The quality workflow has been updated to apply every SQL migration in order before running PostgreSQL tenant-isolation tests. The full six-job workflow passed, including the ordered PostgreSQL migrations, tenant-isolation tests, Deno validation, prototype tests, quote tests, Cassia tests, and live API health/CORS smoke test: [run 49856291714](https://github.com/Astrion-AGI/astrion-core/actions/runs/49856291714).
+
+
+## 21 December 2026 — current deployment re-check
+
+The 16 December snapshot above is historical and its zero-row/three-migration/version-4 statements are superseded. A read-only inspection on 21 December confirmed:
+- Project active and healthy in `eu-west-1`, PostgreSQL 17.
+- Five migrations recorded.
+- `api` Edge Function active at version 34; gateway JWT verification disabled to permit the public health route, with manual Supabase Auth bearer-token validation before protected routes.
+- RLS enabled on all four current public application tables: tenants, memberships, enquiries and evo_records.
+- Current counts: 1 tenant, 1 membership, 5 enquiries (all marked synthetic), 3 E.V.O. records and 1 Auth user. E.V.O. record contents were not inspected.
+- Main-branch CI run [50704796726](https://github.com/Astrion-AGI/astrion-core/actions/runs/50704796726) passed six jobs, including PostgreSQL isolation, backend validation, API health/CORS and invalid-token smoke tests, prototype, quote and Cassia tests.
+
+This evidence improves confidence in the development baseline but does not establish production readiness. The outstanding controls listed above remain release blockers, including signed-in browser end-to-end coverage, independent review of the deployed API/RLS, backups and restore, export/deletion, retention, rate limits, monitoring, abuse controls, incident response and legal/privacy review. Synthetic data only.
