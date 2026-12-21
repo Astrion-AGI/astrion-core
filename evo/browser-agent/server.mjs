@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
+import { connectBrowserSession } from "./browser-provider.mjs";
 import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs";
 import { validateAction, isBlockedButton, assertApprovalPage } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
@@ -24,6 +25,7 @@ const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), "
 const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
 let context;
+let remoteBrowser;
 let page;
 let pinnedProxy;
 let stopped = false;
@@ -56,19 +58,29 @@ function pageReady() {
 }
 async function ensureBrowser() {
   if (!context) {
-  if (!pinnedProxy) {
+  const useBrowserless = !!process.env.ASTRION_BROWSERLESS_TOKEN;
+  if (process.env.ASTRION_BROWSER_WS_ENDPOINT) {
+    throw new Error("Static remote WebSocket endpoints are disabled; configure the Browserless Session API instead.");
+  }
+  if (!useBrowserless && !pinnedProxy) {
     pinnedProxy = createPinnedConnectProxy();
     await new Promise((resolve, reject) => {
       pinnedProxy.once("error", reject);
       pinnedProxy.listen(0, "127.0.0.1", resolve);
     });
   }
-  context = await chromium.launchPersistentContext(PROFILE, {
+  const session = await connectBrowserSession(chromium, {
+    remoteEndpoint: process.env.ASTRION_BROWSER_WS_ENDPOINT,
+    browserlessToken: process.env.ASTRION_BROWSERLESS_TOKEN,
+    browserlessApiOrigin: process.env.ASTRION_BROWSERLESS_API_ORIGIN,
+    sessionFile: path.join(path.dirname(PROFILE), "browserless-session.json"),
+    profile: PROFILE,
     headless: REMOTE_MODE,
     viewport: { width: 1440, height: 900 },
-    proxy: { server: `http://127.0.0.1:${pinnedProxy.address().port}`, bypass: "<-loopback>" },
-    args: ["--disable-background-networking", "--disable-sync", "--no-first-run", "--disable-webrtc"]
+    proxy: useBrowserless ? undefined : { server: `http://127.0.0.1:${pinnedProxy.address().port}`, bypass: "<-loopback>" }
   });
+  context = session.context;
+  remoteBrowser = session.browser;
   context.setDefaultTimeout(8000);
   await context.route("**/*", async route => {
     try {
@@ -142,11 +154,26 @@ async function execute(id) {
   const item = approvals.get(id);
   approvals.delete(id);
   if (!item || item.expires < Date.now()) throw new Error("Approval is missing or expired. Prepare the action again.");
-  const p = pageReady(), a = item.action;
+  const p = pageReady(), a = validateAction(item.action);
   assertApprovalPage(p.url(), item.pageUrl);
-  if (a.type === "click") await (await locatorFor(p, a.target, "button")).click();
-  if (a.type === "fill") await (await locatorFor(p, a.target, "field")).fill(a.value);
-  if (a.type === "select") await (await locatorFor(p, a.target, "field")).selectOption({ label: a.value });
+  if (a.type === "click") {
+    const locator = await locatorFor(p, a.target, "button");
+    const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), type: el.type || "", href: el.getAttribute("href") || "" }));
+    if (isBlockedButton(meta)) throw new Error("The control became blocked after approval. No action was taken.");
+    await locator.click();
+  } else {
+    const locator = await locatorFor(p, a.target, "field");
+    const meta = await locator.evaluate(el => ({
+      type: el.getAttribute("type") || "",
+      name: el.getAttribute("name") || "",
+      autocomplete: el.getAttribute("autocomplete") || ""
+    }));
+    if (/password|hidden|file|email|tel|number|date|payment|cc-|one-time-code/i.test([meta.type, meta.name, meta.autocomplete].join(" "))) {
+      throw new Error("The field became sensitive or non-text after approval. No action was taken.");
+    }
+    if (a.type === "fill") await locator.fill(a.value);
+    if (a.type === "select") await locator.selectOption({ label: a.value });
+  }
   return { completed: true, action: a, page: await inspect() };
 }
 
@@ -169,7 +196,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the local access token shown in the agent terminal." });
   try {
-    if (req.url === "/status" && req.method === "GET") return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local" });
+    if (req.url === "/status" && req.method === "GET") return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: remoteBrowser ? "managed-remote-provider" : (REMOTE_MODE ? "persistent-codespace" : "persistent-local"), provider: remoteBrowser ? "browserless-session" : "local" });
     if (req.url === "/navigate" && req.method === "POST") {
       const { url } = await body(req), target = validatePublicUrl(url);
       approvals.clear();
@@ -186,8 +213,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.url === "/stop" && req.method === "POST") {
       stopped = true; approvals.clear();
-      if (context) await context.close();
-      context = undefined; page = undefined;
+      if (remoteBrowser) await remoteBrowser.close();
+      else if (context) await context.close();
+      remoteBrowser = undefined; context = undefined; page = undefined;
       if (pinnedProxy) await new Promise(resolve => pinnedProxy.close(resolve));
       pinnedProxy = undefined;
       return json(res, 200, { stopped: true });
@@ -208,12 +236,14 @@ server.listen(PORT, HOST, async () => {
   console.log("No browser opens until you start a navigation task.");
 });
 process.on("SIGINT", async () => {
-  if (context) await context.close();
+  if (remoteBrowser) await remoteBrowser.close();
+  else if (context) await context.close();
   if (pinnedProxy) await new Promise(resolve => pinnedProxy.close(resolve));
   server.close(() => process.exit(0));
 });
 process.on("SIGTERM", async () => {
-  if (context) await context.close();
+  if (remoteBrowser) await remoteBrowser.close();
+  else if (context) await context.close();
   if (pinnedProxy) await new Promise(resolve => pinnedProxy.close(resolve));
   server.close(() => process.exit(0));
 });
