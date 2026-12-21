@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs";
 import { validateAction, isBlockedButton, assertApprovalPage } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
+import { generateNextAction } from "./planner.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -179,6 +180,11 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { page: await inspect() });
     }
     if (req.url === "/inspect" && req.method === "GET") return json(res, 200, { page: await inspect() });
+    if (req.url === "/plan" && req.method === "POST") {
+      const { goal } = await body(req);
+      const plan = await generateNextAction({ goal, page: await inspect() });
+      return json(res, 200, plan);
+    }
     if (req.url === "/prepare" && req.method === "POST") return json(res, 200, await prepare(await body(req)));
     if (req.url === "/execute" && req.method === "POST") {
       const { approvalId } = await body(req);
@@ -194,7 +200,7 @@ const server = http.createServer(async (req, res) => {
     }
     return json(res, 404, { error: "Unknown endpoint." });
   } catch (error) {
-    return json(res, 400, { error: String(error?.message || error).slice(0,500) });
+    return json(res, error.statusCode || 400, { error: String(error?.message || error).slice(0,500) });
   }
 });
 
