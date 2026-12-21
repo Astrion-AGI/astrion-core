@@ -80,3 +80,150 @@ grant insert (
 
 -- Only trusted server-side workers should receive the service_role credential.
 grant select, insert, update, delete on public.agent_tasks to service_role;
+
+
+-- Durable worker leases and atomic claiming. A lease permits recovery after a
+-- worker crash without allowing two workers to claim the same task concurrently.
+alter table public.agent_tasks
+  add column worker_id text,
+  add column claimed_at timestamptz,
+  add column lease_expires_at timestamptz,
+  add column attempt_count smallint not null default 0 check (attempt_count >= 0),
+  add column max_attempts smallint not null default 3 check (max_attempts between 1 and 10),
+  add column completed_at timestamptz,
+  add constraint agent_tasks_lease_fields check (
+    (status = 'running' and worker_id is not null and claimed_at is not null and lease_expires_at is not null)
+    or
+    (status <> 'running' and worker_id is null and lease_expires_at is null)
+  );
+
+create index if not exists agent_tasks_expired_lease_idx
+  on public.agent_tasks (lease_expires_at)
+  where status = 'running';
+
+create or replace function private.claim_next_agent_task(worker_name text, lease_seconds integer default 300)
+returns setof public.agent_tasks
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  claimed public.agent_tasks;
+begin
+  if worker_name is null or char_length(trim(worker_name)) not between 3 and 80 then
+    raise exception 'Invalid worker name' using errcode = '22023';
+  end if;
+  if lease_seconds not between 30 and 900 then
+    raise exception 'Lease must be between 30 and 900 seconds' using errcode = '22023';
+  end if;
+
+  with candidate as (
+    select id
+    from public.agent_tasks
+    where attempt_count < max_attempts
+      and (
+        status = 'queued'
+        or (status = 'running' and lease_expires_at < now())
+      )
+    order by created_at
+    for update skip locked
+    limit 1
+  )
+  update public.agent_tasks task
+  set status = 'running',
+      worker_id = trim(worker_name),
+      claimed_at = now(),
+      lease_expires_at = now() + make_interval(secs => lease_seconds),
+      attempt_count = attempt_count + 1,
+      updated_at = now()
+  from candidate
+  where task.id = candidate.id
+  returning task.* into claimed;
+
+  if claimed.id is null then
+    return;
+  end if;
+  return next claimed;
+  return;
+end;
+$$;
+
+create or replace function private.finish_agent_task(
+  task_uuid uuid,
+  worker_name text,
+  final_status text,
+  result_payload jsonb default '{}'::jsonb,
+  failure text default null
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  changed integer;
+begin
+  if final_status not in ('completed','failed') then
+    raise exception 'Final status must be completed or failed' using errcode = '22023';
+  end if;
+  if result_payload is null or jsonb_typeof(result_payload) <> 'object'
+     or octet_length(result_payload::text) > 30000 then
+    raise exception 'Invalid result payload' using errcode = '22023';
+  end if;
+  if failure is not null and char_length(failure) > 120 then
+    raise exception 'Failure code is too long' using errcode = '22023';
+  end if;
+
+  update public.agent_tasks
+  set status = final_status,
+      result = result_payload,
+      failure_code = failure,
+      worker_id = null,
+      lease_expires_at = null,
+      completed_at = case when final_status = 'completed' then now() else null end,
+      updated_at = now()
+  where id = task_uuid
+    and status = 'running'
+    and worker_id = trim(worker_name);
+
+  get diagnostics changed = row_count;
+  return changed = 1;
+end;
+$$;
+
+revoke all on function private.claim_next_agent_task(text, integer) from public, anon, authenticated;
+revoke all on function private.finish_agent_task(uuid, text, text, jsonb, text) from public, anon, authenticated;
+grant usage on schema private to service_role;
+grant execute on function private.claim_next_agent_task(text, integer) to service_role;
+grant execute on function private.finish_agent_task(uuid, text, text, jsonb, text) to service_role;
+
+-- Public PostgREST wrappers are invoker-rights and executable only by the
+-- server-side worker role. The privileged implementation remains in private.
+create or replace function public.claim_next_agent_task(worker_name text, lease_seconds integer default 300)
+returns setof public.agent_tasks
+language sql
+security invoker
+set search_path = ''
+as $$
+  select * from private.claim_next_agent_task(worker_name, lease_seconds);
+$$;
+
+create or replace function public.finish_agent_task(
+  task_uuid uuid,
+  worker_name text,
+  final_status text,
+  result_payload jsonb default '{}'::jsonb,
+  failure text default null
+)
+returns boolean
+language sql
+security invoker
+set search_path = ''
+as $$
+  select private.finish_agent_task(task_uuid, worker_name, final_status, result_payload, failure);
+$$;
+
+revoke all on function public.claim_next_agent_task(text, integer) from public, anon, authenticated;
+revoke all on function public.finish_agent_task(uuid, text, text, jsonb, text) from public, anon, authenticated;
+grant execute on function public.claim_next_agent_task(text, integer) to service_role;
+grant execute on function public.finish_agent_task(uuid, text, text, jsonb, text) to service_role;
