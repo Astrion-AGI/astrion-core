@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { readFile, writeFile, unlink, readlink } from "node:fs/promises";
+import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -60,13 +60,24 @@ async function start() {
   const childEnv = { ...process.env, ASTRION_BROWSER_REMOTE: "1", ASTRION_BROWSER_PORT: String(PORT) };
   delete childEnv.ASTRION_SUPABASE_BACKEND_KEY;
   delete childEnv.ASTRION_SUPABASE_SERVICE_ROLE_KEY;
+  const logHandle = await open(LOGFILE, "a", 0o600);
   const child = spawn(process.execPath, [SERVER], {
     cwd: APP,
     detached: true,
-    stdio: "ignore",
+    stdio: ["ignore", logHandle.fd, logHandle.fd],
     env: childEnv
   });
+  try {
+    await new Promise((resolve, reject) => {
+      child.once("spawn", resolve);
+      child.once("error", reject);
+    });
+  } catch (error) {
+    await logHandle.close();
+    return { online: false, error: "Could not launch E.V.O.: " + String(error?.message || error).slice(0, 300) };
+  }
   child.unref();
+  await logHandle.close();
   await writeFile(PIDFILE, String(child.pid), { mode: 0o600 });
 
   for (let i = 0; i < 30; i++) {
@@ -87,11 +98,11 @@ async function stop() {
 
   let cmdline = "";
   let cwd = "";
-  let environment = [];
+  let environment = "";
   try { cmdline = await readFile("/proc/" + pid + "/cmdline", "utf8"); } catch {}
   try { cwd = await readlink("/proc/" + pid + "/cwd"); } catch {}
-  try { environment = (await readFile("/proc/" + pid + "/environ", "utf8")).split("\\0"); } catch {}
-  if (!isExpectedServerProcess({ cmdline, cwd, environment: environment.join(String.fromCharCode(0)), app: APP, server: SERVER, port: PORT })) {
+  try { environment = await readFile("/proc/" + pid + "/environ", "utf8"); } catch {}
+  if (!isExpectedServerProcess({ cmdline, cwd, environment, app: APP, server: SERVER, port: PORT })) {
     return { stopped: false, reason: "Recorded PID could not be verified as the E.V.O. server in its expected workspace and port; no process was signalled." };
   }
 
