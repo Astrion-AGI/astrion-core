@@ -10,7 +10,7 @@ const LOGFILE = "/tmp/astrion-evo.log";
 const WORKER_PIDFILE = "/tmp/astrion-evo-control-worker.pid";
 const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
 const BASE = String(process.env.ASTRION_SUPABASE_URL || "").replace(/\/$/, "");
-const KEY = process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
+const KEY = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
 
 if (!BASE.startsWith("https://") || !KEY) {
   console.error("E.V.O. control bridge disabled: Supabase URL or service-role secret is missing.");
@@ -20,14 +20,16 @@ if (!BASE.startsWith("https://") || !KEY) {
 await writeFile(WORKER_PIDFILE, String(process.pid), { mode: 0o600 });
 
 async function request(pathname, body) {
+  const headers = {
+    apikey: KEY,
+    "content-type": "application/json",
+    accept: "application/json"
+  };
+  // New sb_secret keys are not JWTs and must not be sent as Bearer tokens.
+  if (!KEY.startsWith("sb_secret_")) headers.authorization = "Bearer " + KEY;
   const response = await fetch(BASE + "/rest/v1/" + pathname, {
     method: "POST",
-    headers: {
-      apikey: KEY,
-      authorization: "Bearer " + KEY,
-      "content-type": "application/json",
-      accept: "application/json"
-    },
+    headers,
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(10000)
   });
@@ -54,11 +56,14 @@ async function start() {
   const current = await health();
   if (current.online) return { online: true, alreadyRunning: true, diagnostics: current.diagnostics };
 
+  const childEnv = { ...process.env, ASTRION_BROWSER_REMOTE: "1", ASTRION_BROWSER_PORT: String(PORT) };
+  delete childEnv.ASTRION_SUPABASE_BACKEND_KEY;
+  delete childEnv.ASTRION_SUPABASE_SERVICE_ROLE_KEY;
   const child = spawn(process.execPath, [SERVER], {
     cwd: APP,
     detached: true,
     stdio: "ignore",
-    env: { ...process.env, ASTRION_BROWSER_REMOTE: "1", ASTRION_BROWSER_PORT: String(PORT) }
+    env: childEnv
   });
   child.unref();
   await writeFile(PIDFILE, String(child.pid), { mode: 0o600 });
