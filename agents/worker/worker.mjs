@@ -2,6 +2,8 @@ import { createDefaultRuntime } from "../runtime.mjs";
 
 function toRuntimeTask(row) {
   return {
+    tenant_id: row.tenant_id,
+    queue_record_id: row.id,
     task_id: row.task_id,
     objective: row.objective,
     owner_agent: row.owner_agent,
