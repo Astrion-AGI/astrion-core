@@ -5,8 +5,8 @@ import { validatePublicUrl, validateAction, isBlockedButton } from "./policy.mjs
 test("allows public HTTPS sites", () => {
   assert.equal(validatePublicUrl("https://example.com/path").hostname, "example.com");
 });
-test("blocks insecure and private destinations", () => {
-  for (const url of ["http://example.com", "https://localhost", "https://127.0.0.1", "https://192.168.1.2", "file:///etc/passwd"]) {
+test("blocks insecure, private and literal IPv6 destinations", () => {
+  for (const url of ["http://example.com", "https://localhost", "https://127.0.0.1", "https://192.168.1.2", "https://[::1]", "https://[2606:4700:4700::1111]", "file:///etc/passwd"]) {
     assert.throws(() => validatePublicUrl(url));
   }
 });
