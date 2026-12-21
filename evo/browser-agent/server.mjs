@@ -86,7 +86,7 @@ async function inspect() {
       const s = getComputedStyle(el), r = el.getBoundingClientRect();
       return s.visibility !== "hidden" && s.display !== "none" && r.width > 0 && r.height > 0;
     };
-    const clip = s => (s || "").replace(/\s+/g, " ").trim().slice(0, 240);
+    const clip = (s, max = 240) => (s || "").replace(/\s+/g, " ").trim().slice(0, max);
     const links = [...document.querySelectorAll("a[href]")].filter(visible).slice(0,80).map(a => ({
       text: clip(a.innerText || a.getAttribute("aria-label")), href: a.href
     }));
