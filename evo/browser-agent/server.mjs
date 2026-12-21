@@ -79,7 +79,7 @@ async function inspect() {
       kind: e.tagName.toLowerCase() === "select" ? "select" : e.tagName.toLowerCase() === "textarea" ? "textarea" : e.getAttribute("type") || "text",
       disabled: !!e.disabled
     }));
-    return { title: document.title, url: location.href, text: clip(document.body?.innerText).slice(0,5000), links, buttons, fields };
+    return { title: document.title, url: location.href, text: clip(document.body?.innerText, 5000), links, buttons, fields };
   });
   return snapshot;
 }
