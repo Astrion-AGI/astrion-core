@@ -1,7 +1,7 @@
 import net from "node:net";
 import { lookup } from "node:dns/promises";
 
-const BLOCKED_ACTION_WORDS = /\\b(send|submit|apply|purchase|buy|checkout|pay|transfer|delete|remove|publish|post|invite|accept|sign|subscribe|unsubscribe|cancel|book|confirm|hire|withdraw|deposit)\\b/i;
+const BLOCKED_ACTION_WORDS = /\b(send|submit|apply|purchase|buy|checkout|pay|transfer|delete|remove|publish|post|invite|accept|sign|subscribe|unsubscribe|cancel|book|confirm|hire|withdraw|deposit)\b/i;
 const SENSITIVE_INPUT = /password|one-time-code|otp|token|secret|credit-card|cc-|cardnumber|cvv|cvc|iban|bank|ssn|national-id/i;
 
 function isPrivateIPv4(ip) {
@@ -59,6 +59,6 @@ export function validateAction(action) {
 
 export function isBlockedButton({ text = "", type = "", href = "" }) {
   return type.toLowerCase() === "submit" || BLOCKED_ACTION_WORDS.test(text) ||
-    /\\b(logout|log out|sign out)\\b/i.test(text) ||
-    /\\b(delete|remove|unsubscribe|cancel|checkout|payment|billing)\\b/i.test(href);
+    /\b(logout|log out|sign out)\b/i.test(text) ||
+    /\b(delete|remove|unsubscribe|cancel|checkout|payment|billing)\b/i.test(href);
 }
