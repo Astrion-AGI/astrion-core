@@ -3,10 +3,44 @@ const MAX_RESPONSE_BYTES = 64 * 1024;
 function validateBaseUrl(value) {
   let url;
   try { url = new URL(value); } catch { throw new TypeError("Supabase URL must be a valid HTTPS URL."); }
-  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
-    throw new TypeError("Supabase URL must use HTTPS and contain no credentials, query or fragment.");
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash ||
+      !/^[a-z0-9-]+\\.supabase\\.co$/i.test(url.hostname) || (url.port && url.port !== "443")) {
+    throw new TypeError("Supabase URL must be an official HTTPS *.supabase.co project URL without credentials, query or fragment.");
   }
   return url.origin;
+}
+
+async function readLimitedText(response) {
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_RESPONSE_BYTES) {
+    await response.body?.cancel();
+    throw new Error("Supabase queue response exceeded the configured size limit.");
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new Error("Supabase queue response exceeded the configured size limit.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 export class SupabaseTaskQueue {
@@ -37,10 +71,7 @@ export class SupabaseTaskQueue {
       body: JSON.stringify(payload),
     });
     if (!response.ok) throw new Error(`Supabase queue RPC ${name} failed with HTTP ${response.status}.`);
-    const raw = await response.text();
-    if (new TextEncoder().encode(raw).byteLength > MAX_RESPONSE_BYTES) {
-      throw new Error("Supabase queue response exceeded the configured size limit.");
-    }
+    const raw = await readLimitedText(response);
     try { return raw ? JSON.parse(raw) : null; }
     catch { throw new Error("Supabase queue returned invalid JSON."); }
   }
