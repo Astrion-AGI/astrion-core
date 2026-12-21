@@ -1,7 +1,9 @@
 {
   "name": "ASTRION E.V.O. Browser Agent",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
-  "forwardPorts": [41739],
+  "forwardPorts": [
+    41739
+  ],
   "portsAttributes": {
     "41739": {
       "label": "ASTRION E.V.O. private browser",
@@ -11,5 +13,6 @@
   },
   "postCreateCommand": "cd evo/browser-agent && npm install --no-audit --no-fund && npx playwright install --with-deps chromium",
   "postStartCommand": "bash .devcontainer/start-evo.sh",
-  "shutdownAction": "stopContainer"
+  "shutdownAction": "stopContainer",
+  "postAttachCommand": "bash .devcontainer/start-evo.sh"
 }
