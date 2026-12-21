@@ -6,10 +6,12 @@ on:
     paths:
       - "evo/browser-agent/**"
       - ".github/workflows/evo-browser-agent.yml"
+      - ".devcontainer/**"
   pull_request:
     paths:
       - "evo/browser-agent/**"
       - ".github/workflows/evo-browser-agent.yml"
+      - ".devcontainer/**"
 
 permissions:
   contents: read
