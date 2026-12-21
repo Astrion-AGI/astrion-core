@@ -28,4 +28,5 @@ jobs:
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: node --check server.mjs
       - run: node --check policy.mjs
+      - run: node --check remote-worker.mjs
       - run: npm test
