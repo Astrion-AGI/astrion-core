@@ -58,6 +58,9 @@ function pageReady() {
 }
 async function ensureBrowser() {
   if (!context) {
+  if (process.env.ASTRION_BROWSER_WS_ENDPOINT) {
+    throw new Error("Managed remote CDP is disabled until provider-side outbound network controls are verified. Use the local/Codespaces browser mode.");
+  }
   if (!pinnedProxy) {
     pinnedProxy = createPinnedConnectProxy();
     await new Promise((resolve, reject) => {
@@ -220,7 +223,8 @@ process.on("SIGINT", async () => {
   server.close(() => process.exit(0));
 });
 process.on("SIGTERM", async () => {
-  if (context) await context.close();
+  if (remoteBrowser) await remoteBrowser.close();
+  else if (context) await context.close();
   if (pinnedProxy) await new Promise(resolve => pinnedProxy.close(resolve));
   server.close(() => process.exit(0));
 });
