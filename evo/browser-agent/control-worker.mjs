@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { readFile, writeFile, unlink } from "node:fs/promises";
+import { readFile, writeFile, unlink, readlink } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -85,9 +85,17 @@ async function stop() {
   }
 
   let cmdline = "";
-  try { cmdline = (await readFile("/proc/" + pid + "/cmdline", "utf8")).replaceAll("\0", " "); } catch {}
-  if (!cmdline.includes(SERVER)) {
-    return { stopped: false, reason: "Recorded PID does not match the E.V.O. server; no process was signalled." };
+  let cwd = "";
+  let environment = [];
+  try { cmdline = await readFile("/proc/" + pid + "/cmdline", "utf8"); } catch {}
+  try { cwd = await readlink("/proc/" + pid + "/cwd"); } catch {}
+  try { environment = (await readFile("/proc/" + pid + "/environ", "utf8")).split("\\0"); } catch {}
+  const args = cmdline.split("\\0").filter(Boolean);
+  const commandMatches = args.includes(SERVER) || (cwd === APP && args.some(arg => arg === "server.mjs" || arg.endsWith("/server.mjs")));
+  const configuredPort = environment.find(value => value.startsWith("ASTRION_BROWSER_PORT="));
+  const portMatches = !configuredPort || configuredPort === "ASTRION_BROWSER_PORT=" + PORT;
+  if (cwd !== APP || !commandMatches || !portMatches) {
+    return { stopped: false, reason: "Recorded PID could not be verified as the E.V.O. server in its expected workspace and port; no process was signalled." };
   }
 
   try { process.kill(pid, "SIGTERM"); } catch (error) {
