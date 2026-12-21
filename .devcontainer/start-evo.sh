@@ -8,9 +8,16 @@ LOG="/tmp/astrion-evo.log"
 PIDFILE="/tmp/astrion-evo.pid"
 HEALTH="http://127.0.0.1:$PORT/health"
 
+# Codespaces may run both postStartCommand and postAttachCommand.
+# Keep a healthy server instead of restarting it on every attach.
+if curl --silent --fail --max-time 2 "$HEALTH" >/dev/null 2>&1; then
+  echo "ASTRION E.V.O. is already healthy on port $PORT."
+  exit 0
+fi
+
 cd "$APP"
 
-# Restart the previous E.V.O. process so the latest pulled code is loaded.
+# Clean up a stale server left behind by an interrupted startup.
 EXISTING_PIDS="$(pgrep -f '[n]ode server.mjs' || true)"
 if [[ -n "$EXISTING_PIDS" ]]; then
   kill $EXISTING_PIDS 2>/dev/null || true
@@ -24,12 +31,7 @@ if [[ -n "$EXISTING_PIDS" ]]; then
   done
 fi
 
-if curl --silent --fail "$HEALTH" >/dev/null 2>&1; then
-  echo "Port $PORT is still serving another process; refusing to start a second E.V.O. instance." >&2
-  exit 1
-fi
-
-# Repair missing dependencies or Chromium in an existing Codespace without asking the user.
+# Repair missing dependencies or Chromium in an existing Codespace.
 if ! node --input-type=module -e "import { chromium } from 'playwright'; import { existsSync } from 'node:fs'; process.exit(existsSync(chromium.executablePath()) ? 0 : 1)" 2>/dev/null; then
   if ! node -e "import('playwright').then(() => process.exit(0)).catch(() => process.exit(1))"; then
     npm install --no-audit --no-fund
@@ -37,15 +39,17 @@ if ! node --input-type=module -e "import { chromium } from 'playwright'; import 
   npx playwright install --with-deps chromium
 fi
 
-nohup env ASTRION_BROWSER_REMOTE=1 ASTRION_BROWSER_PORT="$PORT" npm start >"$LOG" 2>&1 </dev/null &
-echo "$!" > "$PIDFILE"
+# Launch Node directly so the recorded PID is the actual server process.
+nohup env ASTRION_BROWSER_REMOTE=1 ASTRION_BROWSER_PORT="$PORT" node server.mjs >"$LOG" 2>&1 </dev/null &
+SERVER_PID=$!
+echo "$SERVER_PID" > "$PIDFILE"
 
 for attempt in $(seq 1 45); do
-  if curl --silent --fail "$HEALTH" >/dev/null 2>&1; then
-    echo "ASTRION E.V.O. is healthy on port $PORT."
+  if curl --silent --fail --max-time 2 "$HEALTH" >/dev/null 2>&1; then
+    echo "ASTRION E.V.O. is healthy on port $PORT (PID $SERVER_PID)."
     exit 0
   fi
-  if ! kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
     break
   fi
   sleep 1
