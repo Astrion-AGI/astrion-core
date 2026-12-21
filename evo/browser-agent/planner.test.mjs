@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateNextAction, validatePlannerResult } from "./planner.mjs";
+
+const page = {
+  title: "Demo",
+  url: "https://example.com",
+  text: "A public demo page",
+  buttons: [{ text: "Open details", disabled: false }],
+  fields: [{ label: "Company name", kind: "text", disabled: false }]
+};
+
+test("accepts only an exact visible button target", () => {
+  const plan = validatePlannerResult({
+    status: "action", message: "Open the details panel.",
+    action: { type: "click", target: "Open details" }
+  }, page);
+  assert.deepEqual(plan.action, { type: "click", target: "Open details" });
+});
+
+test("accepts only an exact visible field target", () => {
+  const plan = validatePlannerResult({
+    status: "action", message: "Enter the company name.",
+    action: { type: "fill", target: "Company name", value: "Astrion" }
+  }, page);
+  assert.equal(plan.action.value, "Astrion");
+});
+
+test("rejects invented targets", () => {
+  assert.throws(() => validatePlannerResult({
+    status: "action", message: "Click submit.",
+    action: { type: "click", target: "Submit" }
+  }, page), /exact visible label/);
+});
+
+test("allows ask/done only without actions", () => {
+  assert.equal(validatePlannerResult({ status: "ask", message: "Need clarification.", action: null }, page).status, "ask");
+  assert.equal(validatePlannerResult({ status: "done", message: "The task appears complete.", action: null }, page).status, "done");
+});
+
+test("rejects malformed or unsupported plans", () => {
+  assert.throws(() => validatePlannerResult("not json", page), /invalid JSON/);
+  assert.throws(() => validatePlannerResult({ status: "action", message: "Do it", action: { type: "navigate", target: "x" } }, page), /unsupported action/);
+});
+
+test("does not call provider when API key is missing", async () => {
+  await assert.rejects(
+    generateNextAction({ goal: "Open details", page, apiKey: "", fetchImpl: async () => { throw new Error("must not run"); } }),
+    /not configured/
+  );
+});
+
+test("uses Responses API and validates provider output", async () => {
+  let request;
+  const plan = await generateNextAction({
+    goal: "Open the details panel",
+    page,
+    apiKey: "test-key",
+    model: "test-model",
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return {
+        ok: true,
+        json: async () => ({ output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({
+          status: "action", message: "Open details.", action: { type: "click", target: "Open details" }
+        }) }] }] })
+      };
+    }
+  });
+  assert.equal(request.url, "https://api.openai.com/v1/responses");
+  assert.equal(request.options.headers.authorization, "Bearer test-key");
+  assert.equal(plan.action.target, "Open details");
+});
