@@ -1,4 +1,4 @@
-import { validateAction, isBlockedButton } from "./policy.mjs";
+import { validateAction, isBlockedButton, isSensitiveInput } from "./policy.mjs";
 
 const MAX_GOAL_CHARS = 1000;
 
@@ -52,7 +52,7 @@ export function validatePlannerResult(raw, page) {
   const candidates = action.type === "click"
     ? (Array.isArray(page?.buttons) ? page.buttons : []).filter(item => !item.disabled)
     : (Array.isArray(page?.fields) ? page.fields : []).filter(item =>
-        !item.disabled && !/password|email|tel|number|date|hidden|file|payment|otp|one-time-code/i.test(String(item.kind || "")));
+        !item.disabled && !isSensitiveInput({ label: item.label, kind: item.kind }));
   const candidate = candidates.find(item => (action.type === "click" ? item.text : item.label) === action.target);
   if (!candidate) {
     throw new Error("The AI planner target is not an enabled, safe, exact visible label on the current page.");
