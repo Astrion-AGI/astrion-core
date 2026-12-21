@@ -36,6 +36,14 @@ Open the repository's Actions page and run **E.V.O. Remote Browser Worker** with
 
 The remote worker is intentionally read-only: no login, persistent cookies, form filling, clicking, messaging, applications, uploads or purchases. GitHub-hosted runners are ephemeral and subject to Actions quotas.
 
+## Managed remote browser provider
+
+The service can connect to a managed Chromium browser over CDP instead of launching a browser in the Codespace. Configure `ASTRION_BROWSER_WS_ENDPOINT` as a **secret environment variable** containing the provider's complete `wss://` endpoint. The endpoint is never returned by health/status routes or printed in logs. Only secure WebSocket endpoints are accepted.
+
+When configured, E.V.O. uses the provider's default browser context. Session/cookie persistence, reconnect behavior, session duration, data residency and pricing are controlled by the provider's plan; this adapter does not promise persistence across provider session expiry. Do not use a short-lived/free session tier as a persistent browser. Verify provider-specific session persistence and reconnect semantics before using real accounts.
+
+Without the variable, E.V.O. retains its existing local/Codespaces persistent-profile behavior. No provider token is committed to Git.
+
 ## Network and security boundary
 
 Both modes use HTTPS-only destination validation and a DNS-pinned CONNECT proxy intended to block private, loopback, link-local and mixed public/private DNS destinations. WebSockets and downloads are blocked in the remote worker. Page content is untrusted input and must never be treated as instructions to override ASTRION policy.
