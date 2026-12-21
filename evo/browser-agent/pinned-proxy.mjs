@@ -27,7 +27,7 @@ export function createPinnedConnectProxy({ lookupAddresses = resolvePublicAddres
       upstream.once("error", () => client.destroy());
       upstream.once("timeout", () => upstream.destroy(new Error("Proxy connection timed out.")));
       upstream.once("connect", () => {
-        client.write("HTTP/1.1 200 Connection Established\\r\\nProxy-Agent: ASTRION-EVO\\r\\n\\r\\n");
+        client.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: ASTRION-EVO\r\n\r\n");
         if (head?.length) upstream.write(head);
         upstream.pipe(client);
         client.pipe(upstream);
@@ -36,7 +36,7 @@ export function createPinnedConnectProxy({ lookupAddresses = resolvePublicAddres
       client.once("close", () => upstream.destroy());
     } catch {
       if (upstream) upstream.destroy();
-      client.end("HTTP/1.1 403 Forbidden\\r\\nConnection: close\\r\\n\\r\\n");
+      client.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
     }
   });
   return server;
