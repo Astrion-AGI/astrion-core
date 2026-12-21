@@ -8,6 +8,7 @@ on:
       - feat/evo-browser-agent-local
       - feat/evo-remote-browser-worker
       - feat/evo-browser-agent-mainline
+      - feat/evo-supabase-remote-bridge
     paths:
       - "evo/browser-agent/**"
       - ".github/workflows/evo-browser-agent.yml"
@@ -56,6 +57,7 @@ jobs:
           node --check planner.mjs
           node --check remote-policy.mjs
           node --check remote-worker.mjs
+          node --check control-worker.mjs
           node --check remote-proxy.mjs
       - name: Run policy, proxy, server and browser smoke tests
         run: npm test
