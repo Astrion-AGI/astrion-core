@@ -16,7 +16,7 @@ test("concept has responsive and accessible affordances", () => {
 });
 test("sandbox interaction is local-only", () => {
   assert.match(html, /synthetic\.task\.created/);
-  assert.match(html, /no network/);
+  assert.match(html, /no network/i);
   assert.doesNotMatch(html, /fetch\s*\(|XMLHttpRequest|WebSocket|navigator\.sendBeacon/);
 });
 test("inline JavaScript parses without executing", () => {
