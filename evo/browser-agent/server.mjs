@@ -43,7 +43,12 @@ async function body(req) {
 function auth(req) {
   const supplied = Buffer.from(req.headers.authorization || "");
   const expected = Buffer.from("Bearer " + TOKEN);
-  return supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+  const bearer = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+  const cookieHeader = req.headers.cookie || "";
+  const cookieValue = cookieHeader.split(";").map(part => part.trim()).find(part => part.startsWith("evo_session="))?.slice("evo_session=".length) || "";
+  const cookie = Buffer.from(cookieValue);
+  const session = cookie.length === expected.length && crypto.timingSafeEqual(cookie, expected);
+  return bearer || session;
 }
 function pageReady() {
   if (!page || page.isClosed()) throw new Error("Browser is not ready. Restart the E.V.O. browser service.");
@@ -158,7 +163,8 @@ const server = http.createServer(async (req, res) => {
   if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.1", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
   if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
     const html = await readFile(UI_FILE);
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    const cookie = `evo_session=${TOKEN}; Path=/; HttpOnly; SameSite=Strict${REMOTE_MODE ? "; Secure" : ""}`;
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "set-cookie": cookie });
     return res.end(html);
   }
   if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the local access token shown in the agent terminal." });
