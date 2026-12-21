@@ -20,6 +20,10 @@ It uses a fixed API host, GET-only requests, redirect rejection, bounded list si
 
 It uses the fixed HubSpot API host, GET-only requests, redirect rejection, bounded responses and redacted errors. A separate HubSpot Private App or OAuth credential with `crm.objects.companies.read` is required. See [HUBSPOT.md](./HUBSPOT.md).
 
+## Apollo read-only
+
+`apollo-readonly.mjs` supports bounded People API Search using job-title, seniority, location, company-size and keyword filters. It returns only an allowlist of professional profile and company fields, discarding email addresses and phone numbers. Apollo documents this search endpoint as zero-credit; account eligibility and rate limits still apply. A separate endpoint-scoped API key with `mixed_people_api_search` access is required. See [APOLLO.md](./APOLLO.md).
+
 ## Credential rules
 
 - Keep credentials in a server-side secret manager or environment.
@@ -31,5 +35,5 @@ It uses the fixed HubSpot API host, GET-only requests, redirect rejection, bound
 ## Tests
 
 ```bash
-node --test agents/connectors/github-readonly.test.mjs agents/connectors/hubspot-readonly.test.mjs
+node --test agents/connectors/github-readonly.test.mjs agents/connectors/hubspot-readonly.test.mjs agents/connectors/apollo-readonly.test.mjs
 ```
