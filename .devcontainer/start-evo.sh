@@ -10,7 +10,7 @@ HEALTH="http://127.0.0.1:$PORT/health"
 WORKER_PIDFILE="/tmp/astrion-evo-control-worker.pid"
 
 launch_control_worker() {
-  if [[ -z "${ASTRION_SUPABASE_URL:-}" || -z "${ASTRION_SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
+  if [[ -z "${ASTRION_SUPABASE_URL:-}" || ( -z "${ASTRION_SUPABASE_BACKEND_KEY:-}" && -z "${ASTRION_SUPABASE_SERVICE_ROLE_KEY:-}" ) ]]; then
     echo "E.V.O. browser is available locally; remote command bridge is disabled until its two Codespaces secrets are configured."
     return 0
   fi
