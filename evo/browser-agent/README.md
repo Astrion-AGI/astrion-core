@@ -22,8 +22,11 @@ A self-hosted browser-control service designed for carefully supervised website 
 - Navigates public HTTPS websites and reuses sign-ins made manually in that browser.
 - Inspects visible page text, links, buttons and non-sensitive text fields.
 - Supports prepare → explicit approve → execute for uniquely identified click, fill and select actions.
+- Keeps short-lived, one-use approvals in memory; approvals expire after 60 seconds.
+- Routes browser HTTPS connections through a local DNS-pinned CONNECT proxy. The proxy rejects mixed public/private DNS answers and dials the exact validated public IP, preventing Chromium from re-resolving a checked hostname.
 - Blocks submit controls, password/OTP/payment/identity fields and high-impact actions.
 - Binds to 127.0.0.1, requires a random bearer token, restricts origins and blocks local/private destinations.
+- DNS-pinned proxying materially reduces DNS-rebinding risk; this remains an experimental desktop agent, not a hardened network sandbox.
 
 ### Local limitations
 
