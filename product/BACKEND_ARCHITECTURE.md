@@ -136,3 +136,20 @@ The adapter and API are not live-connected. The Supabase project has not been cr
 A repeatable two-user/two-tenant SQL test is committed at `supabase/tests/tenant_isolation.test.sql`. GitHub Actions runs it against PostgreSQL 16 with a minimal `auth.users` table and `auth.uid()` JWT-claim shim, applying the actual tenant migration first. It checks cross-tenant read/update/insert denial, blocks direct membership self-assignment, and confirms a user can update their own enquiry. The complete CI workflow passed at [run 49849893331](https://github.com/Astrion-AGI/astrion-core/actions/runs/49849893331).
 
 This does not replace testing against a real Supabase project or a full hosted Auth/JWT/CORS integration test.
+
+
+## 14. Verified deployment update — 21 December 2026
+
+This section supersedes the deployment-status statements in Sections 11–13 above.
+
+**Live project inspection (read-only, 21 December 2026):**
+- Supabase project `astrion-business-assistant` is `ACTIVE_HEALTHY`, PostgreSQL 17, region `eu-west-1`.
+- Hosted migration history contains five migrations: initial tenant core, security hardening, foreign-key lookup indexes, E.V.O. shared core, and synthetic enquiry classification.
+- Edge Function `api` is ACTIVE at version 34. Gateway `verify_jwt` is false because the public health route is intentionally unauthenticated; the function manually requires a Bearer token and validates it with `supabase.auth.getUser(accessToken)` before every protected route. This design must remain covered by the missing/invalid-token tests and independent review.
+- Live public tables `tenants`, `memberships`, `enquiries`, and `evo_records` all report RLS enabled.
+- Read-only counts: 1 tenant, 1 membership, 5 enquiries (all 5 marked `is_synthetic=true`), 3 E.V.O. records, and 1 Auth user. E.V.O. record contents were not inspected. Counts are not customer traction.
+- The deployed API source includes E.V.O. routes and a default-off global live-AI switch. A separate synthetic Gemini test/draft route is gated by an explicit free-tier confirmation and a configured server-side key. No provider key or secret value was read in this review.
+
+**CI evidence:** the main-branch ASTRION quality workflow passed all six jobs in [run 50704796726](https://github.com/Astrion-AGI/astrion-core/actions/runs/50704796726), including prototype source checks, API health/CORS and invalid-token smoke tests, quote tests, Cassia webhook tests, PostgreSQL tenant-isolation tests and backend validation. These are CI tests; they are not a full signed-in browser end-to-end test or production security certification.
+
+**Still not approved for real customer data:** no verified full browser signup/confirmation/login/recovery/logout journey, no independent review of the current deployed version, no tested backup/restore, export/deletion or retention workflow, and no rate-limiting/abuse-control/incident-response evidence. Keep synthetic-only data restrictions in force. Supabase project existence and an active API do not make the application production-ready.
