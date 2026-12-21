@@ -58,3 +58,10 @@ The 16 December snapshot above is historical and its zero-row/three-migration/ve
 - Main-branch CI run [50704796726](https://github.com/Astrion-AGI/astrion-core/actions/runs/50704796726) passed six jobs, including PostgreSQL isolation, backend validation, API health/CORS and invalid-token smoke tests, prototype, quote and Cassia tests.
 
 This evidence improves confidence in the development baseline but does not establish production readiness. The outstanding controls listed above remain release blockers, including signed-in browser end-to-end coverage, independent review of the deployed API/RLS, backups and restore, export/deletion, retention, rate limits, monitoring, abuse controls, incident response and legal/privacy review. Synthetic data only.
+
+
+## 21 December 2026 — advisor follow-up
+
+A current read-only advisor check returned one security warning: leaked-password protection is disabled. It is an Auth configuration setting and was not changed in this repository-only review. Enable/retest before broader onboarding; see [Supabase password security](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+
+The performance advisor identified the missing `evo_records.created_by` foreign-key index. A source-only migration and CI assertion were added on 21 December; the hosted database has not been changed. Two unused-index notices are informational given the small development dataset. No health issues were reported.
