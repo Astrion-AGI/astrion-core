@@ -1,0 +1,17 @@
+{
+  "name": "@astrion/evo-remote-browser-worker",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Short-lived read-only public-web inspection worker for ASTRION E.V.O.",
+  "scripts": {
+    "test": "node --test remote-policy.test.mjs remote-proxy.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ipaddr.js": "2.2.0",
+    "playwright": "1.57.0"
+  }
+}
