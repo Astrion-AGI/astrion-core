@@ -47,12 +47,13 @@ function decodeToken(token) {
 
 /**
  * Verifies short-lived, founder-bound approval proofs signed by a separate,
- * authenticated approval issuer. This module verifies; it does not issue tokens
- * or authenticate a browser/user session.
+ * authenticated approval issuer. A durable atomic nonce consumer is mandatory;
+ * this module verifies and consumes proofs but does not issue tokens or log users in.
  */
 export function createHmacApprovalVerifier({
   secret,
   founderId,
+  consumeNonce,
   now = () => Date.now(),
   maxLifetimeSeconds = 900,
   clockSkewSeconds = 30,
@@ -62,6 +63,9 @@ export function createHmacApprovalVerifier({
   }
   if (typeof founderId !== "string" || !founderId.trim() || founderId.length > 200) {
     throw new TypeError("A configured founder identity is required.");
+  }
+  if (typeof consumeNonce !== "function") {
+    throw new TypeError("A durable atomic approval nonce consumer is required.");
   }
   if (!Number.isInteger(maxLifetimeSeconds) || maxLifetimeSeconds < 30 || maxLifetimeSeconds > 900) {
     throw new RangeError("maxLifetimeSeconds must be an integer from 30 to 900.");
@@ -90,6 +94,16 @@ export function createHmacApprovalVerifier({
     const nowSeconds = Math.floor(now() / 1000);
     if (c.iat > nowSeconds + clockSkewSeconds || c.exp <= nowSeconds ||
         c.exp <= c.iat || c.exp - c.iat > maxLifetimeSeconds) return false;
-    return true;
+
+    try {
+      return await consumeNonce({
+        nonce: c.jti,
+        taskId,
+        founderId: c.sub,
+        expiresAt: c.exp,
+      }) === true;
+    } catch {
+      return false;
+    }
   };
 }
