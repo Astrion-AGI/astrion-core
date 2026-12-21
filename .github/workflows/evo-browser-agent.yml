@@ -38,3 +38,9 @@ jobs:
       - run: node --check remote-worker.mjs
       - run: node --check remote-proxy.mjs
       - run: npm test
+      - name: Browserless live session smoke test
+        if: github.event_name == 'push'
+        env:
+          ASTRION_BROWSERLESS_TOKEN: ${{ secrets.ASTRION_BROWSERLESS_TOKEN }}
+          ASTRION_BROWSERLESS_API_ORIGIN: ${{ vars.ASTRION_BROWSERLESS_API_ORIGIN }}
+        run: node browser-provider.live-smoke.mjs
