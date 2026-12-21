@@ -27,5 +27,7 @@ jobs:
           node-version: 22
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: node --check server.mjs
+      - run: node --check network-policy.mjs
+      - run: node --check pinned-proxy.mjs
       - run: node --check policy.mjs
       - run: npm test
