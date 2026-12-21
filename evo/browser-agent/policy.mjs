@@ -62,3 +62,10 @@ export function isBlockedButton({ text = "", type = "", href = "" }) {
     /\b(logout|log out|sign out)\b/i.test(text) ||
     /\b(delete|remove|unsubscribe|cancel|checkout|payment|billing)\b/i.test(href);
 }
+
+export function assertApprovalPage(currentUrl, approvedUrl) {
+  if (typeof currentUrl !== "string" || typeof approvedUrl !== "string" || currentUrl !== approvedUrl) {
+    throw new Error("The page changed after approval was prepared. Prepare the action again.");
+  }
+  return true;
+}
