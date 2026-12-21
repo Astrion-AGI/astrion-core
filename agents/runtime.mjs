@@ -44,9 +44,9 @@ export class AgentRuntime {
       return { decision: "rejected", reasons: ["Duplicate task_id; task IDs are idempotency keys."], task_id: task.task_id };
     }
 
-    // Approval comes from an injected trusted verifier, never from task fields.
+    // The verifier receives the complete contract so proofs can be bound to it.
     const approvalGranted = approvalProof !== null &&
-      await this.#approvalVerifier({ taskId: task.task_id, approvalProof });
+      await this.#approvalVerifier({ taskId: task.task_id, task, approvalProof });
     const planned = planTask(task, { registry: this.#registry, approvalGranted });
 
     const record = {
