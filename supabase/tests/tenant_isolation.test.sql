@@ -31,6 +31,8 @@ declare
   tenant_b uuid;
   enquiry_a uuid;
   enquiry_b uuid;
+  task_a uuid;
+  task_b uuid;
   visible_count integer;
   changed_count integer;
   rejected boolean := false;
@@ -82,10 +84,173 @@ begin
     raise exception 'Privilege failure: authenticated user directly inserted a membership';
   end if;
 
+  -- User A creates a task in tenant A.
+  insert into public.agent_tasks (
+    tenant_id, created_by, task_id, owner_agent, objective, deliverable,
+    acceptance_criteria, requested_actions, risk_level, approval_required
+  ) values (
+    tenant_a, auth.uid(), 'AGENT-A01', 'ATLAS',
+    'Review public market information for ASTRION.',
+    'A concise evidence-based research brief.',
+    '["Cite all public sources."]'::jsonb,
+    array['read_project_docs'], 'low', false
+  ) returning id into task_a;
+
+  -- User B creates a task in tenant B.
+  perform set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  insert into public.agent_tasks (
+    tenant_id, created_by, task_id, owner_agent, objective, deliverable,
+    acceptance_criteria, requested_actions, risk_level, approval_required
+  ) values (
+    tenant_b, auth.uid(), 'AGENT-B01', 'ATLAS',
+    'Review public market information for tenant B.',
+    'A concise evidence-based research brief.',
+    '["Cite all public sources."]'::jsonb,
+    array['read_project_docs'], 'low', false
+  ) returning id into task_b;
+
+  -- User A must not see or enqueue work into tenant B.
+  perform set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  select count(*) into visible_count
+  from public.agent_tasks where tenant_id = tenant_b;
+  if visible_count <> 0 then
+    raise exception 'Agent queue RLS failure: user A can read user B tasks';
+  end if;
+
+  rejected := false;
+  begin
+    insert into public.agent_tasks (
+      tenant_id, created_by, task_id, owner_agent, objective, deliverable,
+      acceptance_criteria, requested_actions, risk_level, approval_required
+    ) values (
+      tenant_b, auth.uid(), 'AGENT-X01', 'ATLAS',
+      'Attempt a cross-tenant task insertion.',
+      'This task must be rejected.',
+      '["The insert must fail."]'::jsonb,
+      array['read_project_docs'], 'low', false
+    );
+  exception when insufficient_privilege then
+    rejected := true;
+  end;
+  if not rejected then
+    raise exception 'Agent queue RLS failure: user A inserted into tenant B';
+  end if;
+
+  rejected := false;
+  begin
+    perform * from public.claim_next_agent_task('unauthorized-client', 60);
+  exception when insufficient_privilege then
+    rejected := true;
+  end;
+  if not rejected then
+    raise exception 'Agent queue privilege failure: authenticated user claimed a task';
+  end if;
+
+  rejected := false;
+  begin
+    update public.agent_tasks set status = 'completed' where id = task_a;
+  exception when insufficient_privilege then
+    rejected := true;
+  end;
+  if not rejected then
+    raise exception 'Agent queue privilege failure: authenticated user changed worker status';
+  end if;
+
   update public.enquiries set status = 'qualified' where id = enquiry_a;
   get diagnostics changed_count = row_count;
   if changed_count <> 1 then
     raise exception 'RLS failure: owner cannot update their own enquiry';
+  end if;
+end;
+$$;
+
+-- Only the server worker role can claim and complete tasks.
+reset role;
+set local role service_role;
+
+do $$
+declare
+  claimed public.agent_tasks;
+  current_status text;
+  finished boolean;
+begin
+  select * into claimed
+  from public.claim_next_agent_task('ci-worker', 60);
+
+  if claimed.id is null then
+    raise exception 'Worker queue failure: no queued task was claimed';
+  end if;
+  if claimed.status <> 'running' or claimed.worker_id <> 'ci-worker' or claimed.attempt_count <> 1 then
+    raise exception 'Worker queue failure: claim metadata is incorrect';
+  end if;
+
+  finished := public.finish_agent_task(
+    claimed.id,
+    'different-worker',
+    'completed',
+    '{"mode":"dry_run"}'::jsonb,
+    null
+  );
+  if finished then
+    raise exception 'Worker ownership failure: another worker completed this task';
+  end if;
+
+  finished := public.finish_agent_task(
+    claimed.id,
+    'ci-worker',
+    'completed',
+    '{"mode":"dry_run","external_side_effects":false}'::jsonb,
+    null
+  );
+  if not finished then
+    raise exception 'Worker queue failure: owner worker could not complete task';
+  end if;
+
+  select status into current_status
+  from public.agent_tasks where id = claimed.id;
+  if current_status <> 'completed' then
+    raise exception 'Worker queue failure: completed task status was not persisted';
+  end if;
+
+  -- Verify crash recovery retries a leased task and dead-letters after max attempts.
+  select * into claimed
+  from public.claim_next_agent_task('ci-worker', 60);
+  if claimed.id is null or claimed.attempt_count <> 1 then
+    raise exception 'Worker retry failure: second queued task was not claimed';
+  end if;
+
+  update public.agent_tasks
+  set lease_expires_at = now() - interval '1 second'
+  where id = claimed.id;
+  select * into claimed
+  from public.claim_next_agent_task('ci-worker', 60);
+  if claimed.id is null or claimed.attempt_count <> 2 then
+    raise exception 'Worker retry failure: expired lease was not recovered on attempt two';
+  end if;
+
+  update public.agent_tasks
+  set lease_expires_at = now() - interval '1 second'
+  where id = claimed.id;
+  select * into claimed
+  from public.claim_next_agent_task('ci-worker', 60);
+  if claimed.id is null or claimed.attempt_count <> 3 then
+    raise exception 'Worker retry failure: expired lease was not recovered on attempt three';
+  end if;
+
+  update public.agent_tasks
+  set lease_expires_at = now() - interval '1 second'
+  where id = claimed.id;
+  select * into claimed
+  from public.claim_next_agent_task('ci-worker', 60);
+  if claimed.id is not null then
+    raise exception 'Worker retry failure: exhausted task was claimed again';
+  end if;
+
+  select status, failure_code into current_status, claimed.failure_code
+  from public.agent_tasks
+  where task_id = 'AGENT-B01';
+  if current_status <> 'failed' or claimed.failure_code <> 'lease_expired_max_attempts' then
+    raise exception 'Worker retry failure: exhausted task was not marked failed';
   end if;
 end;
 $$;

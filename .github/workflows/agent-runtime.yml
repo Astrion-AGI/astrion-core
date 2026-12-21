@@ -1,0 +1,55 @@
+name: Agent Runtime Tests
+
+on:
+  pull_request:
+    paths:
+      - "agents/**"
+      - ".github/workflows/agent-runtime.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "agents/**"
+      - ".github/workflows/agent-runtime.yml"
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run agent core, approval, runtime and connector tests
+        run: node --test agents/agent-core.test.mjs agents/runtime.test.mjs agents/approval/hmac-approval.test.mjs agents/connectors/github-readonly.test.mjs agents/connectors/hubspot-readonly.test.mjs agents/connectors/apollo-readonly.test.mjs agents/worker/worker.test.mjs agents/worker/run-once.test.mjs
+
+  github-readonly-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify least-privilege GitHub connection (read-only)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { GitHubReadOnlyConnector } from "./agents/connectors/github-readonly.mjs";
+          const github = new GitHubReadOnlyConnector({ token: process.env.GITHUB_TOKEN });
+          const repo = await github.getRepository("Astrion-AGI/astrion-core");
+          assert.equal(repo.full_name, "Astrion-AGI/astrion-core");
+          const prs = await github.listOpenPullRequests("Astrion-AGI/astrion-core", { limit: 5 });
+          assert.ok(Array.isArray(prs));
+          console.log("Read-only GitHub connector smoke test passed.");
+          NODE
