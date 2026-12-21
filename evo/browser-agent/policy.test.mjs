@@ -21,7 +21,13 @@ test("blocks high-impact actions and credential fields", () => {
     {type:"fill",target:"Bank account",value:"123"}
   ]) assert.throws(() => validateAction(action));
 });
-test("blocks sensitive fields even when their HTML type is misleading", () => {\n  assert.equal(isSensitiveInput({ label: "Work email", type: "text" }), true);\n  assert.equal(isSensitiveInput({ label: "Contact phone", type: "text" }), true);\n  assert.equal(isSensitiveInput({ label: "Company name", type: "text" }), false);\n  assert.throws(() => validateAction({ type: "fill", target: "Work email", value: "person@example.com" }), /personal-data/);\n});\ntest("blocks submit buttons even if their visible label looks harmless", () => {
+test("blocks sensitive fields even when their HTML type is misleading", () => {
+  assert.equal(isSensitiveInput({ label: "Work email", type: "text" }), true);
+  assert.equal(isSensitiveInput({ label: "Contact phone", type: "text" }), true);
+  assert.equal(isSensitiveInput({ label: "Company name", type: "text" }), false);
+  assert.throws(() => validateAction({ type: "fill", target: "Work email", value: "person@example.com" }), /personal-data/);
+});
+test("blocks submit buttons even if their visible label looks harmless", () => {
   assert.equal(isBlockedButton({text:"Continue",type:"submit"}), true);
   assert.equal(isBlockedButton({text:"Open details",type:"button"}), false);
 });
