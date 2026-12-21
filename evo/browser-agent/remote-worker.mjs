@@ -21,7 +21,7 @@ try {
   browser = await chromium.launch({
     headless: true,
     proxy: { server: `http://127.0.0.1:${proxyPort}`, bypass: "<-loopback>" },
-    args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-background-networking"]
+    args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-background-networking", "--disable-webrtc"]
   });
   const context = await browser.newContext({
     serviceWorkers: "block",
