@@ -6,6 +6,8 @@ const MAX_TOKEN_LENGTH = 4096;
 
 function approvalContract(task) {
   return {
+    tenant_id: task?.tenant_id ?? null,
+    queue_record_id: task?.queue_record_id ?? null,
     task_id: task?.task_id ?? null,
     objective: task?.objective ?? null,
     owner_agent: task?.owner_agent ?? null,
@@ -75,7 +77,9 @@ export function createHmacApprovalVerifier({
   }
 
   return async ({ task, taskId, approvalProof } = {}) => {
-    if (!task || task.task_id !== taskId || typeof taskId !== "string") return false;
+    if (!task || task.task_id !== taskId || typeof taskId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(task.tenant_id ?? "") ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(task.queue_record_id ?? "")) return false;
     const decoded = decodeToken(approvalProof);
     if (!decoded) return false;
 
@@ -99,6 +103,8 @@ export function createHmacApprovalVerifier({
       return await consumeNonce({
         nonce: c.jti,
         taskId,
+        tenantId: task.tenant_id,
+        queueRecordId: task.queue_record_id,
         founderId: c.sub,
         expiresAt: c.exp,
       }) === true;
