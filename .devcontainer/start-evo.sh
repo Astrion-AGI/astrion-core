@@ -7,6 +7,28 @@ PORT="${ASTRION_BROWSER_PORT:-41739}"
 LOG="/tmp/astrion-evo.log"
 PIDFILE="/tmp/astrion-evo.pid"
 HEALTH="http://127.0.0.1:$PORT/health"
+WORKER_PIDFILE="/tmp/astrion-evo-control-worker.pid"
+
+launch_control_worker() {
+  if [[ -z "${ASTRION_SUPABASE_URL:-}" || -z "${ASTRION_SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
+    echo "E.V.O. browser is available locally; remote command bridge is disabled until its two Codespaces secrets are configured."
+    return 0
+  fi
+  if [[ -f "$WORKER_PIDFILE" ]]; then
+    local worker_pid worker_cmd
+    worker_pid="$(cat "$WORKER_PIDFILE" 2>/dev/null || true)"
+    if [[ "$worker_pid" =~ ^[0-9]+$ ]] && kill -0 "$worker_pid" 2>/dev/null; then
+      worker_cmd="$(tr '\\0' ' ' < "/proc/$worker_pid/cmdline" 2>/dev/null || true)"
+      if [[ "$worker_cmd" == *"control-worker.mjs"* ]]; then
+        echo "E.V.O. remote command worker is already running."
+        return 0
+      fi
+    fi
+    rm -f "$WORKER_PIDFILE"
+  fi
+  nohup node control-worker.mjs >>"$LOG" 2>&1 </dev/null &
+  echo "E.V.O. remote command worker launched (PID $!)."
+}
 
 health_is_evo() {
   local response
@@ -18,6 +40,7 @@ health_is_evo() {
 # Reuse only the expected E.V.O. service, not any unrelated process on this port.
 if health_is_evo; then
   echo "ASTRION E.V.O. is already healthy on port $PORT."
+  launch_control_worker
   exit 0
 fi
 
@@ -56,6 +79,7 @@ echo "$SERVER_PID" > "$PIDFILE"
 for attempt in $(seq 1 45); do
   if health_is_evo; then
     echo "ASTRION E.V.O. is healthy on port $PORT (PID $SERVER_PID)."
+    launch_control_worker
     exit 0
   fi
   if ! kill -0 "$SERVER_PID" 2>/dev/null; then
