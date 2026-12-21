@@ -153,3 +153,10 @@ This section supersedes the deployment-status statements in Sections 11–13 abo
 **CI evidence:** the main-branch ASTRION quality workflow passed all six jobs in [run 50704796726](https://github.com/Astrion-AGI/astrion-core/actions/runs/50704796726), including prototype source checks, API health/CORS and invalid-token smoke tests, quote tests, Cassia webhook tests, PostgreSQL tenant-isolation tests and backend validation. These are CI tests; they are not a full signed-in browser end-to-end test or production security certification.
 
 **Still not approved for real customer data:** no verified full browser signup/confirmation/login/recovery/logout journey, no independent review of the current deployed version, no tested backup/restore, export/deletion or retention workflow, and no rate-limiting/abuse-control/incident-response evidence. Keep synthetic-only data restrictions in force. Supabase project existence and an active API do not make the application production-ready.
+
+
+## 15. Advisor follow-up — 21 December 2026
+
+A current Supabase advisor scan found one warning: leaked-password protection is disabled. This is an Auth dashboard setting and was not changed during this repository-only review; review and enable it before broader onboarding, then test signup/password-change behaviour. See [Supabase password security](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+
+The performance advisor also identified an unindexed foreign key on `evo_records.created_by`. A source-only migration `202612210001_evo_created_by_index.sql` and a CI assertion have been added. The migration has not been applied to the hosted database; await the new CI result and separately review/apply it only through the approved migration process. Two unused-index notices are informational and unsurprising with the very small development dataset. No health findings were returned.
