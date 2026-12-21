@@ -36,7 +36,7 @@ Requires Node.js 20+ and a desktop operating system. Android/Termux is not suppo
 4. Keep the terminal open. Copy the one-time access token printed there into the E.V.O. Browser Agent dashboard.
 5. The first navigation opens a visible Chromium window. Sign in to a work platform manually in that window. The profile persists under `~/.astrion/browser-profile` between runs.
 
-The dashboard is hosted at `https://astrion-agi.github.io/evo/browser-agent/`. The local agent must be running on the same computer as that browser. If the dashboard is not published yet, open the local UI at `http://127.0.0.1:41739/ui` (local UI server support is planned; use the hosted dashboard for this prototype).
+Open the dashboard locally at `http://127.0.0.1:41739/ui`. The UI and API share the same loopback origin, avoiding cross-origin browser permissions. The hosted GitHub Pages copy is a static preview only; use the local UI to control the local browser.
 
 ## API
 
