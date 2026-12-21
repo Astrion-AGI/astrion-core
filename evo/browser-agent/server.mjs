@@ -1,8 +1,8 @@
-import http from "node:http";\nimport { readFile } from "node:fs/promises";
+import http from "node:http";
+import { readFile } from "node:fs/promises";
 import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { validatePublicUrl, assertPublicResolution, validateAction, isBlockedButton } from "./policy.mjs";
 
@@ -10,7 +10,8 @@ const HOST = "127.0.0.1";
 const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
 const ORIGINS = new Set(["https://astrion-agi.github.io", "http://127.0.0.1:41739", "http://localhost:41739"]);
 const TOKEN = crypto.randomBytes(32).toString("hex");
-const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");\nconst UI_FILE = new URL("./index.html", import.meta.url);
+const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
+const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
 let context;
 let page;
@@ -38,7 +39,7 @@ function pageReady() {
   return page;
 }
 async function ensureBrowser() {
-  if (context) return;
+  if (!context) {
   context = await chromium.launchPersistentContext(PROFILE, {
     headless: false,
     viewport: { width: 1440, height: 900 },
@@ -54,7 +55,9 @@ async function ensureBrowser() {
       await route.abort("blockedbyclient");
     }
   });
-  page = context.pages()[0] || await context.newPage();
+  }
+  page = page && !page.isClosed() ? page : (context.pages()[0] || await context.newPage());
+  stopped = false;
   page.on("close", () => { page = undefined; });
 }
 async function inspect() {
