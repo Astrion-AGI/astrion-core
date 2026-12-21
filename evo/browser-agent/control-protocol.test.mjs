@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateControlCommand, CONTROL_COMMANDS } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual(CONTROL_COMMANDS.sort(), ["execute","inspect","navigate","plan","prepare","start","status","stop"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["execute","inspect","navigate","plan","prepare","start","status","stop"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
