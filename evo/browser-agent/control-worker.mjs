@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
+import { validateControlCommand, CONTROL_COMMANDS } from "./control-protocol.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
@@ -132,42 +133,12 @@ async function stop() {
   return { stopped: false, reason: "E.V.O. did not exit after SIGTERM; no force-kill was attempted." };
 }
 
-function validatePayload(row) {
-  const payload = row.payload && typeof row.payload === "object" && !Array.isArray(row.payload) ? row.payload : {};
-  const keys = Object.keys(payload);
-  const exact = (...allowed) => {
-    if (keys.some(key => !allowed.includes(key))) throw new Error("Command contains unsupported payload fields.");
-  };
-  if (["start","status","stop","inspect"].includes(row.command)) {
-    exact();
-  } else if (row.command === "navigate") {
-    exact("url");
-    if (typeof payload.url !== "string" || payload.url.length > 2048) throw new Error("navigate requires one URL up to 2048 characters.");
-  } else if (row.command === "plan") {
-    exact("goal");
-    if (typeof payload.goal !== "string" || !payload.goal.trim() || payload.goal.length > 1000) throw new Error("plan requires a task between 1 and 1000 characters.");
-  } else if (row.command === "prepare") {
-    exact("action");
-    if (!payload.action || typeof payload.action !== "object" || Array.isArray(payload.action)) throw new Error("prepare requires one structured action.");
-  } else if (row.command === "execute") {
-    exact("approvalId");
-    if (typeof payload.approvalId !== "string" || !/^[a-f0-9]{36}$/.test(payload.approvalId)) throw new Error("execute requires a valid one-time approval ID.");
-  } else {
-    throw new Error("Unsupported remote command.");
-  }
-  return payload;
-}
-
 async function execute(row) {
-  if (!row || typeof row !== "object" ||
-      !["start","status","stop","navigate","inspect","plan","prepare","execute"].includes(row.command)) {
-    throw new Error("Unsupported remote command.");
-  }
-  const payload = validatePayload(row);
+  const payload = validateControlCommand(row);
   if (row.command === "start") return start();
   if (row.command === "stop") return stop();
   if (row.command === "status") return { ...(await health()), worker: "online",
-    allowedCommands: ["start","status","stop","navigate","inspect","plan","prepare","execute"] };
+    allowedCommands: CONTROL_COMMANDS };
   if (row.command === "navigate") return api("/navigate", "POST", { url: payload.url });
   if (row.command === "inspect") return api("/inspect");
   if (row.command === "plan") return api("/plan", "POST", { goal: payload.goal });
