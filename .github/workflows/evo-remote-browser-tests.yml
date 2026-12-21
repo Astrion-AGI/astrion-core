@@ -5,18 +5,20 @@ on:
     paths:
       - "evo/browser-agent/**"
       - ".github/workflows/evo-remote-browser-tests.yml"
+      - ".devcontainer/**"
   push:
     branches: [feat/evo-remote-worker-mainline]
     paths:
       - "evo/browser-agent/**"
       - ".github/workflows/evo-remote-browser-tests.yml"
+      - ".devcontainer/**"
 
 permissions:
   contents: read
 
 jobs:
   remote-worker-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: evo/browser-agent
@@ -26,6 +28,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: bash -n ../../.devcontainer/start-evo.sh
       - run: node --check remote-policy.mjs
       - run: node --check remote-proxy.mjs
       - run: node --check remote-worker.mjs

@@ -1,0 +1,268 @@
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import crypto from "node:crypto";
+import os from "node:os";
+import path from "node:path";
+import { chromium } from "playwright";
+import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs";
+import { validateAction, isBlockedButton, isSensitiveInput, assertApprovalPage } from "./policy.mjs";
+import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
+import { generateNextAction } from "./planner.mjs";
+
+const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
+const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
+const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
+const ORIGINS = new Set(["http://127.0.0.1:41739", "http://localhost:41739"]);
+const REMOTE_ORIGIN = process.env.CODESPACE_NAME && process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN
+  ? `https://${process.env.CODESPACE_NAME}-${PORT}.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}`
+  : null;
+function isAllowedOrigin(origin) {
+  if (!REMOTE_MODE) return ORIGINS.has(origin);
+  return !!REMOTE_ORIGIN && origin === REMOTE_ORIGIN;
+}
+const TOKEN = crypto.randomBytes(32).toString("hex");
+const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
+const UI_FILE = new URL("./index.html", import.meta.url);
+const approvals = new Map();
+const plannerRequests = [];
+let context;
+let page;
+let pinnedProxy;
+let stopped = false;
+
+const json = (res, status, data) => {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  res.end(JSON.stringify(data));
+};
+async function body(req) {
+  let raw = "";
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > 16_384) throw new Error("Request too large.");
+  }
+  return raw ? JSON.parse(raw) : {};
+}
+function auth(req) {
+  const supplied = Buffer.from(req.headers.authorization || "");
+  const expected = Buffer.from("Bearer " + TOKEN);
+  const bearer = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+  const cookieHeader = req.headers.cookie || "";
+  const cookieValue = cookieHeader.split(";").map(part => part.trim()).find(part => part.startsWith("evo_session="))?.slice("evo_session=".length) || "";
+  const cookie = Buffer.from(cookieValue);
+  const session = cookie.length === expected.length && crypto.timingSafeEqual(cookie, expected);
+  return bearer || session;
+}
+function pageReady() {
+  if (!page || page.isClosed()) throw new Error("Browser is not ready. Restart the E.V.O. browser service.");
+  return page;
+}
+async function ensureBrowser() {
+  if (!context) {
+  if (!pinnedProxy) {
+    pinnedProxy = createPinnedConnectProxy();
+    await new Promise((resolve, reject) => {
+      pinnedProxy.once("error", reject);
+      pinnedProxy.listen(0, "127.0.0.1", resolve);
+    });
+  }
+  context = await chromium.launchPersistentContext(PROFILE, {
+    headless: REMOTE_MODE,
+    viewport: { width: 1440, height: 900 },
+    proxy: { server: `http://127.0.0.1:${pinnedProxy.address().port}`, bypass: "<-loopback>" },
+    args: ["--disable-background-networking", "--disable-sync", "--no-first-run", "--disable-webrtc"]
+  });
+  context.setDefaultTimeout(8000);
+  await context.route("**/*", async route => {
+    try {
+      const u = validatePublicUrl(route.request().url());
+      await assertPublicResolution(u.hostname);
+      await route.continue();
+    } catch {
+      await route.abort("blockedbyclient");
+    }
+  });
+  }
+  page = page && !page.isClosed() ? page : (context.pages()[0] || await context.newPage());
+  stopped = false;
+  page.on("close", () => { page = undefined; });
+}
+async function inspect() {
+  const p = pageReady();
+  const snapshot = await p.evaluate(() => {
+    const visible = el => {
+      const s = getComputedStyle(el), r = el.getBoundingClientRect();
+      return s.visibility !== "hidden" && s.display !== "none" && r.width > 0 && r.height > 0;
+    };
+    const clip = (s, max = 240) => (s || "").replace(/\s+/g, " ").trim().slice(0, max);
+    const links = [...document.querySelectorAll("a[href]")].filter(visible).slice(0,80).map(a => ({
+      text: clip(a.innerText || a.getAttribute("aria-label")), href: a.href
+    }));
+    const buttons = [...document.querySelectorAll("button,[role=button],input[type=button],input[type=submit]")].filter(visible).slice(0,80).map(b => ({
+      text: clip(b.innerText || b.getAttribute("aria-label") || b.value), type: b.type || "", disabled: !!b.disabled
+    }));
+    const fields = [...document.querySelectorAll("input:not([type=password]),textarea,select,[contenteditable=true]")].filter(visible).slice(0,80).map((e,i) => ({
+      label: clip(e.labels?.[0]?.innerText || e.getAttribute("aria-label") || e.getAttribute("placeholder") || e.name || e.id || "Field " + (i+1)),
+      kind: e.tagName.toLowerCase() === "select" ? "select" : e.tagName.toLowerCase() === "textarea" ? "textarea" : e.getAttribute("type") || "text",
+      disabled: !!e.disabled
+    }));
+    return { title: document.title, url: location.href, text: clip(document.body?.innerText, 5000), links, buttons, fields };
+  });
+  return snapshot;
+}
+async function locatorFor(p, target, kind) {
+  const roles = kind === "button" ? ["button"] : kind === "link" ? ["link"] : ["textbox", "combobox"];
+  for (const role of roles) {
+    const l = p.getByRole(role, { name: target, exact: true });
+    if (await l.count() === 1) return l;
+  }
+  const label = p.getByLabel(target, { exact: true });
+  if (await label.count() === 1) return label;
+  const placeholder = p.getByPlaceholder(target, { exact: true });
+  if (await placeholder.count() === 1) return placeholder;
+  throw new Error("Could not identify exactly one visible element with that label. No action was taken.");
+}
+async function prepare(actionInput) {
+  const action = validateAction(actionInput);
+  const p = pageReady();
+  let locator;
+  if (action.type === "click") {
+    locator = await locatorFor(p, action.target, "button");
+    const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), type: el.type || "", href: el.getAttribute("href") || "" }));
+    if (isBlockedButton(meta)) throw new Error("This control is classified as an external-commit or destructive action and is blocked.");
+  } else {
+    locator = await locatorFor(p, action.target, "field");
+    const meta = await locator.evaluate(el => ({ label: el.labels?.[0]?.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder") || "", type: el.getAttribute("type") || "", name: el.getAttribute("name") || "", autocomplete: el.getAttribute("autocomplete") || "" }));
+    if (isSensitiveInput(meta) || /hidden|file/i.test(meta.type)) {
+      throw new Error("Sensitive or non-text input fields are blocked in this version.");
+    }
+  }
+  const id = crypto.randomBytes(18).toString("hex");
+  approvals.set(id, { action, pageUrl: p.url(), expires: Date.now() + 60_000 });
+  return { approvalId: id, action, expiresInSeconds: 60, message: "Review this exact action in the dashboard, then explicitly approve it." };
+}
+async function execute(id) {
+  const item = approvals.get(id);
+  approvals.delete(id);
+  if (!item || item.expires < Date.now()) throw new Error("Approval is missing or expired. Prepare the action again.");
+  const p = pageReady(), a = item.action;
+  assertApprovalPage(p.url(), item.pageUrl);
+  // Re-check the live DOM at execution time: a page can mutate a field after
+  // approval was prepared without changing its URL.
+  if (a.type === "click") {
+    const locator = await locatorFor(p, a.target, "button");
+    const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), type: el.type || "", href: el.getAttribute("href") || "" }));
+    if (isBlockedButton(meta)) throw new Error("The control changed into a blocked action after approval. Prepare again.");
+    await locator.click();
+  }
+  if (a.type === "fill" || a.type === "select") {
+    const locator = await locatorFor(p, a.target, "field");
+    const meta = await locator.evaluate(el => ({ label: el.labels?.[0]?.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder") || "", type: el.getAttribute("type") || "", name: el.getAttribute("name") || "", autocomplete: el.getAttribute("autocomplete") || "" }));
+    if (isSensitiveInput(meta) || /hidden|file/i.test(meta.type)) throw new Error("The field became sensitive after approval. No data was entered.");
+    if (a.type === "fill") await locator.fill(a.value);
+    else await locator.selectOption({ label: a.value });
+  }
+  return { completed: true, action: a, page: await inspect() };
+}
+
+const server = http.createServer(async (req, res) => {
+  const origin = req.headers.origin;
+  if (origin && isAllowedOrigin(origin)) {
+    res.setHeader("access-control-allow-origin", origin);
+    res.setHeader("vary", "Origin");
+    res.setHeader("access-control-allow-headers", "authorization,content-type");
+    res.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");
+  }
+  if (req.method === "OPTIONS") return res.writeHead(204).end();
+  if (origin && !isAllowedOrigin(origin)) return json(res, 403, { error: "Origin not allowed." });
+  if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.2", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
+  if (req.url === "/diagnostics" && req.method === "GET") return json(res, 200, {
+    service: "ASTRION E.V.O. Browser Agent",
+    version: "0.3.2",
+    status: stopped ? "stopped" : "online",
+    mode: REMOTE_MODE ? "codespaces" : "local",
+    host: HOST,
+    port: PORT,
+    uptimeSeconds: Math.floor(process.uptime()),
+    browserOpen: !!(page && !page.isClosed()),
+    plannerConfigured: !!(process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY),
+    codespacesEnvironmentDetected: process.env.CODESPACES === "true",
+    codespaceNamePresent: !!process.env.CODESPACE_NAME,
+    forwardingDomainPresent: !!process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN,
+    dashboardOriginConfigured: !!REMOTE_ORIGIN,
+    dashboardOriginMatchesRequest: !origin || !REMOTE_ORIGIN || origin === REMOTE_ORIGIN,
+    portListening: !!server.address()
+  });
+  if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
+    const html = await readFile(UI_FILE);
+    const cookie = `evo_session=${TOKEN}; Path=/; HttpOnly; SameSite=Strict${REMOTE_MODE ? "; Secure" : ""}`;
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", "set-cookie": cookie });
+    return res.end(html);
+  }
+  if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the local access token shown in the agent terminal." });
+  try {
+    if (req.url === "/status" && req.method === "GET") return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: !!(process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY), aiModel: process.env.ASTRION_EVO_MODEL || "gpt-6.2-sol" });
+    if (req.url === "/navigate" && req.method === "POST") {
+      const { url } = await body(req), target = validatePublicUrl(url);
+      approvals.clear();
+      await ensureBrowser();
+      await assertPublicResolution(target.hostname);
+      await page.goto(target.href, { waitUntil: "domcontentloaded", timeout: 30_000 });
+      return json(res, 200, { page: await inspect() });
+    }
+    if (req.url === "/inspect" && req.method === "GET") return json(res, 200, { page: await inspect() });
+    if (req.url === "/plan" && req.method === "POST") {
+      const now = Date.now();
+      while (plannerRequests.length && plannerRequests[0] < now - 60_000) plannerRequests.shift();
+      if (plannerRequests.length >= 8) {
+        const error = new Error("E.V.O. planner rate limit reached. Wait one minute before another request.");
+        error.statusCode = 429;
+        throw error;
+      }
+      plannerRequests.push(now);
+      const { goal } = await body(req);
+      const plan = await generateNextAction({ goal, page: await inspect() });
+      return json(res, 200, plan);
+    }
+    if (req.url === "/prepare" && req.method === "POST") return json(res, 200, await prepare(await body(req)));
+    if (req.url === "/execute" && req.method === "POST") {
+      const { approvalId } = await body(req);
+      return json(res, 200, await execute(approvalId));
+    }
+    if (req.url === "/stop" && req.method === "POST") {
+      stopped = true; approvals.clear();
+      if (context) await context.close();
+      context = undefined; page = undefined;
+      if (pinnedProxy) await new Promise(resolve => pinnedProxy.close(resolve));
+      pinnedProxy = undefined;
+      return json(res, 200, { stopped: true });
+    }
+    return json(res, 404, { error: "Unknown endpoint." });
+  } catch (error) {
+    return json(res, error.statusCode || 400, { error: String(error?.message || error).slice(0,500) });
+  }
+});
+
+server.on("error", error => {
+  console.error("E.V.O. server listener error:", error?.code || error?.message || error);
+  process.exitCode = 1;
+  if (error?.code === "EADDRINUSE") console.error("Port is already occupied. Check the recorded E.V.O. PID and forwarded port configuration.");
+});
+server.listen(PORT, HOST, async () => {
+  console.log("\\nASTRION E.V.O. — BROWSER AGENT");
+  console.log("Mode: " + (REMOTE_MODE ? "GitHub Codespaces (headless, private forwarded port)" : "local desktop"));
+  console.log("Dashboard: " + (REMOTE_ORIGIN || ("http://127.0.0.1:" + PORT)) + "/ui");
+  console.log("Local API: http://" + HOST + ":" + PORT);
+  console.log("Access token (keep private; paste into the dashboard): " + TOKEN);
+  console.log("Persistent browser profile: " + PROFILE);
+  console.log("No browser opens until you start a navigation task.");
+});
+process.on("SIGINT", async () => {
+  if (context) await context.close();
+  if (pinnedProxy) await new Promise(resolve => pinnedProxy.close(resolve));
+  server.close(() => process.exit(0));
+});
+process.on("SIGTERM", async () => {
+  if (context) await context.close();
+  if (pinnedProxy) await new Promise(resolve => pinnedProxy.close(resolve));
+  server.close(() => process.exit(0));
+});

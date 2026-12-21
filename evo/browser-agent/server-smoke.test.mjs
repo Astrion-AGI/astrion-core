@@ -1,0 +1,104 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+async function freePort() {
+  const server = createServer();
+  await new Promise((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  await new Promise(resolve => server.close(resolve));
+  return port;
+}
+
+test("Codespaces server serves dashboard and permits only its exact forwarded origin", async () => {
+  const port = await freePort();
+  const origin = `https://astrion-ci-${port}-${port}.app.github.dev`;
+  const child = spawn(process.execPath, ["server.mjs"], {
+    cwd: here,
+    env: {
+      ...process.env,
+      ASTRION_BROWSER_REMOTE: "1",
+      ASTRION_BROWSER_PORT: String(port),
+      CODESPACES: "true",
+      CODESPACE_NAME: `astrion-ci-${port}`,
+      GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev"
+    },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  let stdout = "";
+  child.stdout.on("data", chunk => { stdout += chunk.toString(); });
+
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    let health;
+    for (let i = 0; i < 30; i++) {
+      try {
+        health = await fetch(`${base}/health`);
+        if (health.ok) break;
+      } catch {}
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    assert.ok(health?.ok, "server should start and answer its health endpoint");
+    const healthInfo = await health.json();
+    assert.equal(healthInfo.service, "ASTRION E.V.O. Browser Agent");
+    assert.equal(healthInfo.version, "0.3.2");
+    const diagnosticsResponse = await fetch(base + "/diagnostics");
+    assert.equal(diagnosticsResponse.status, 200);
+    const diagnostics = await diagnosticsResponse.json();
+    assert.equal(diagnostics.status, "online");
+    assert.equal(diagnostics.mode, "codespaces");
+    assert.equal(diagnostics.host, "0.0.0.0");
+    assert.equal(diagnostics.port, port);
+    assert.equal(diagnostics.codespacesEnvironmentDetected, true);
+    assert.equal(diagnostics.codespaceNamePresent, true);
+    assert.equal(diagnostics.forwardingDomainPresent, true);
+    assert.equal(diagnostics.dashboardOriginConfigured, true);
+    assert.equal(diagnostics.portListening, true);
+    let token;
+    for (let i = 0; i < 20 && !token; i++) {
+      token = stdout.match(/Access token \(keep private; paste into the dashboard\): ([a-f0-9]{64})/)?.[1];
+      if (!token) await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert.ok(token, "server should issue its one-time access token");
+
+    const dashboard = await fetch(base);
+    assert.equal(dashboard.status, 200);
+    assert.match(await dashboard.text(), /ASTRION \/ E\.V\.O\./);
+
+    const navigation = await fetch(base + "/navigate", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://example.com/" })
+    });
+    const navigationText = await navigation.text();
+    assert.equal(navigation.status, 200, navigationText);
+    const navigationResult = JSON.parse(navigationText);
+    assert.equal(navigationResult.page.url, "https://example.com/");
+    assert.match(navigationResult.page.title, /Example Domain/);
+
+    const preflight = await fetch(base + "/status", {
+      method: "OPTIONS",
+      headers: {
+        Origin: origin,
+        "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "authorization,content-type"
+      }
+    });
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
+    assert.match(preflight.headers.get("access-control-allow-headers") || "", /authorization/i);
+
+    const rejected = await fetch(base + "/status", {
+      headers: { Origin: "https://untrusted.example" }
+    });
+    assert.equal(rejected.status, 403);
+  } finally {
+    child.kill("SIGTERM");
+    await new Promise(resolve => child.once("exit", resolve));
+  }
+});

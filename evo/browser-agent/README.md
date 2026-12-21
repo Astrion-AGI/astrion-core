@@ -1,14 +1,59 @@
-# ASTRION E.V.O. — Remote Browser Worker
+# ASTRION E.V.O. — Browser Agent
 
-**Status:** experimental, phone-first, read-only public-web inspection.
+**Status: experimental, AI-assisted and supervised.** GitHub Actions is the primary phone-friendly environment for E.V.O. development, automated testing, and short-lived public-web inspection. A local desktop or Codespace is optional.
 
-See [REMOTE-WORKER.md](./REMOTE-WORKER.md) for Android usage and safety boundaries. This isolated release does not include the local desktop browser controller.
+## Phone-friendly validation
 
-Run tests with:
+Open the repository's **Actions** page and run **E.V.O. Browser Agent Tests**. It installs Chromium and runs syntax, policy, proxy, server and browser smoke tests. The workflow can also run automatically when relevant code changes.
+
+## Browser execution modes
+
+1. **GitHub Actions:** automated tests and temporary public-web inspection. This is not a persistent interactive browser.
+2. **Remote Codespaces browser:** on-demand headless Playwright browser with supervised bounded actions. Its profile stays inside the Codespace. It is experimental and requires a live end-to-end test before operational use.
+3. **Local desktop browser:** persistent Playwright Chromium on a supported desktop OS.
+
+## Local desktop browser
+
+Requirements: Node.js 20+, a supported desktop OS, and Chromium installed by Playwright.
 
 ```bash
-npm install --ignore-scripts --no-audit --no-fund
+cd evo/browser-agent
+npm install --no-audit --no-fund
+npx playwright install chromium
 npm test
+npm start
 ```
 
-The worker runs only when manually dispatched through GitHub Actions. It does not retain sessions or perform external actions.
+On Windows, run `setup-windows.ps1` in PowerShell. On macOS/Linux, run `bash setup-unix.sh`.
+
+The service binds only to `127.0.0.1`, generates a random bearer token at startup, and opens a local dashboard. Keep the terminal open. Browser cookies and profile data remain in the local profile directory and are not uploaded.
+
+Local API routes require authentication:
+- `GET /health`, `GET /status`
+- `POST /navigate`, `GET /inspect`
+- `POST /prepare`, `POST /execute`
+- `POST /stop`
+
+The prepare/execute flow uses one-use approvals that expire after 60 seconds. The policy blocks password, OTP, payment, identity and other sensitive fields, plus submit/destructive/external-commit actions. This is a safety boundary, not a guarantee that arbitrary website actions are harmless.
+
+## Remote Codespaces browser (Android)
+
+A Codespace can run the supervised browser service on demand so it can be controlled from an Android browser.
+
+- Create it from the `feat/evo-browser-agent-mainline` branch.
+- Keep forwarded port `41739` private.
+- The dashboard uses a same-origin session cookie; do not copy or share access tokens.
+- The browser profile persists only inside that Codespace's storage.
+- Stop the Codespace when finished. It is not a 24/7 service.
+
+The Codespaces startup script runs on container start and attach, checks whether the service is already healthy, repairs missing Playwright/Chromium dependencies, and records startup logs at `/tmp/astrion-evo.log`. This configuration is covered by CI syntax checks, but actual Codespaces startup and forwarded-port access still require live verification.
+
+## Network and safety boundaries
+
+The browser service uses HTTPS-only destination validation and a DNS-pinned CONNECT proxy intended to block private, loopback, link-local and mixed public/private DNS destinations. Page content is untrusted input and must never override ASTRION policy.
+
+Do not expose the local service through a public tunnel. Do not use this experimental browser for banking, healthcare, government identity, private customer systems or confidential data. Do not put credentials, cookies, API keys or browser storage in Git.
+
+## Current limitations
+
+The dashboard now includes an optional OpenAI Responses API task planner. It interprets a natural-language goal and current page snapshot, then proposes exactly one next step. The proposal must match an exact visible button or field; it is never executed automatically. The user must still prepare and approve each action. Set `ASTRION_OPENAI_API_KEY` in the Codespace environment to enable planning. Planner requests are limited to 8 per minute, sent with `store: false`, and use low reasoning effort by default; optionally set `ASTRION_EVO_MODEL` (default `gpt-6.2-sol`). The key is read only by the E.V.O. server and must never be committed to Git or exposed in browser JavaScript. GitHub Actions is ephemeral and read-only for public-web inspection. Codespaces is on-demand and single-user, not a persistent hosted production service. A real Codespaces end-to-end test, API-key configuration, live planner smoke test, and deeper security review are still required before calling E.V.O. complete.
