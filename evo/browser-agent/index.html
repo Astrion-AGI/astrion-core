@@ -9,8 +9,7 @@
 <div class="notice">This prototype does not submit applications, send messages, publish, pay, purchase, delete, sign or commit externally. Never use it for banking or sensitive identity workflows. Website content is untrusted.</div>
 <div class="grid">
 <section class="panel"><h2>01 / Connect E.V.O. engine</h2>
-<label for="token">One-time access token (from the E.V.O. terminal)</label><input id="token" type="password" autocomplete="off" placeholder="Paste E.V.O. token — kept only in this tab">
-<div class="actions"><button class="primary" id="connect">Connect</button><button id="disconnect">Disconnect</button></div><div class="status" id="connection">Not connected</div>
+<div class="status" id="connection">Connecting securely to this private E.V.O. session…</div>
 <label for="url">Navigate to public HTTPS website</label><input id="url" type="url" placeholder="https://example.com">
 <div class="actions"><button class="primary" id="navigate" disabled>Open website</button><button id="inspect" disabled>Refresh inspection</button><button class="danger" id="stop" disabled>Stop browser</button></div>
 </section>
@@ -26,11 +25,11 @@
 <script>
 const API=location.origin;let token="";let approvalId="";
 const $=id=>document.getElementById(id), status=t=>$("connection").textContent=t;
-async function call(path,method="GET",data){if(!token)throw Error("Connect E.V.O. first.");const r=await fetch(API+path,{method,headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},...(data?{body:JSON.stringify(data)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||"Local agent error");return j}
+async function call(path,method="GET",data){const r=await fetch(API+path,{method,credentials:"same-origin",headers:{"Content-Type":"application/json"},...(data?{body:JSON.stringify(data)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||"Local agent error");return j}
 function showPage(p){$("pageStatus").textContent=p.title+" · "+p.url;$("snapshot").textContent=JSON.stringify({title:p.title,url:p.url,visibleText:p.text,links:p.links,buttons:p.buttons,fields:p.fields},null,2)}
 function err(e,target="actionStatus"){$(target).textContent=e.message||String(e)}
-$("connect").onclick=async()=>{token=$("token").value.trim();try{const s=await call("/status");status("Connected · "+s.status);["navigate","inspect","stop","prepare"].forEach(x=>$(x).disabled=false)}catch(e){token="";status("Connection failed");err(e,"connection")}};
-$("disconnect").onclick=()=>{token="";approvalId="";$("token").value="";status("Disconnected");["navigate","inspect","stop","prepare"].forEach(x=>$(x).disabled=true);$("approval").replaceChildren()};
+async function connect(){try{const s=await call("/status");status("Secure session connected · "+s.status);["navigate","inspect","stop","prepare"].forEach(x=>$(x).disabled=false)}catch(e){status("Connection failed");err(e,"connection")}}
+connect();
 $("navigate").onclick=async()=>{try{const r=await call("/navigate","POST",{url:$("url").value.trim()});showPage(r.page);$("actionStatus").textContent="Page ready. Inspect and prepare an action."}catch(e){err(e)}};
 $("inspect").onclick=async()=>{try{const r=await call("/inspect");showPage(r.page)}catch(e){err(e)}};
 $("prepare").onclick=async()=>{try{const action={type:$("type").value,target:$("target").value.trim()};if(action.type!=="click")action.value=$("value").value;const r=await call("/prepare","POST",action);approvalId=r.approvalId;$("approval").innerHTML='<div class="approval"><strong>Review exact action</strong><p>'+escapeHtml(action.type.toUpperCase()+" · "+action.target+(action.value?" · "+action.value:""))+'</p><p class="small">One-time approval expires in 60 seconds. The agent will re-check the target before acting.</p><button class="primary" id="approve">Approve and execute this one action</button></div>';$("approve").onclick=execute;$("actionStatus").textContent="Prepared. Nothing has happened yet."}catch(e){err(e)}};
