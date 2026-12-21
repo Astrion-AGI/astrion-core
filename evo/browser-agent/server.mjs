@@ -4,7 +4,8 @@ import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
-import { validatePublicUrl, assertPublicResolution, validateAction, isBlockedButton } from "./policy.mjs";
+import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs";
+import { validateAction, isBlockedButton } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 
 const HOST = "127.0.0.1";
