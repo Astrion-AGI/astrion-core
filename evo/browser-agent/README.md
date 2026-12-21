@@ -38,9 +38,11 @@ The remote worker is intentionally read-only: no login, persistent cookies, form
 
 ## Managed remote browser provider
 
-A secure-WebSocket/CDP adapter and tests are included as an integration foundation. **The server deliberately refuses to activate it for now.** The current outbound DNS-pinning proxy runs beside the E.V.O. process; a remote browser provider does not automatically use that proxy. URL checks inside Playwright alone are not a sufficient substitute for provider-side network isolation. Enabling a remote provider before its outbound network controls are independently verified would weaken the browser's SSRF protections.
+A Browserless Session API adapter and tests are included. It can create a remote session, save the provider's session handles in a private local state file, reconnect with Playwright, and reuse the same browser profile data across browser-process restarts. Browserless documents up to one day of persisted cookies/localStorage on its Free plan, but the Free plan's maximum active browser session is only two minutes. This is short-run continuity, not a continuously running browser. See the [Browserless session API](https://docs.browserless.io/baas/session-management/persisting-state) and [plan limits](https://www.browserless.io/pricing).
 
-Do not set `ASTRION_BROWSER_WS_ENDPOINT` in a live deployment. The server fails closed if it is present. Re-enable only after a provider-side egress policy has been demonstrated to block private, loopback, link-local and rebinding destinations, and session persistence/reconnect behavior has been tested. No provider token is committed to Git.
+**The E.V.O. server deliberately refuses to activate the remote provider for now.** The existing outbound DNS-pinning proxy runs beside the E.V.O. process; a remote browser provider does not automatically use that proxy. URL checks inside Playwright alone are not a sufficient substitute for provider-side network isolation. Enabling a remote provider before its outbound network controls are independently verified would weaken the browser's SSRF protections.
+
+Do not set `ASTRION_BROWSERLESS_TOKEN` or `ASTRION_BROWSER_WS_ENDPOINT` in a live deployment yet. The server fails closed if either is present. Re-enable only after provider-side egress controls have been demonstrated to block private, loopback, link-local and rebinding destinations. No provider token is committed to Git.
 
 ## Network and security boundary
 
