@@ -44,6 +44,21 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
       await new Promise(resolve => setTimeout(resolve, 250));
     }
     assert.ok(health?.ok, "server should start and answer its health endpoint");
+    const healthInfo = await health.json();
+    assert.equal(healthInfo.service, "ASTRION E.V.O. Browser Agent");
+    assert.equal(healthInfo.version, "0.3.2");
+    const diagnosticsResponse = await fetch(base + "/diagnostics");
+    assert.equal(diagnosticsResponse.status, 200);
+    const diagnostics = await diagnosticsResponse.json();
+    assert.equal(diagnostics.status, "online");
+    assert.equal(diagnostics.mode, "codespaces");
+    assert.equal(diagnostics.host, "0.0.0.0");
+    assert.equal(diagnostics.port, port);
+    assert.equal(diagnostics.codespacesEnvironmentDetected, true);
+    assert.equal(diagnostics.codespaceNamePresent, true);
+    assert.equal(diagnostics.forwardingDomainPresent, true);
+    assert.equal(diagnostics.dashboardOriginConfigured, true);
+    assert.equal(diagnostics.portListening, true);
     let token;
     for (let i = 0; i < 20 && !token; i++) {
       token = stdout.match(/Access token \(keep private; paste into the dashboard\): ([a-f0-9]{64})/)?.[1];
