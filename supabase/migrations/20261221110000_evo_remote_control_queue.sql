@@ -25,18 +25,19 @@ revoke all on private.evo_control_commands from public, anon, authenticated;
 grant select, insert, update on private.evo_control_commands to service_role;
 
 create or replace function public.evo_claim_command()
-returns setof private.evo_control_commands
+returns jsonb
 language plpgsql
 security definer
 set search_path = pg_catalog, private
-as $$
+as $
+declare
+  claimed jsonb;
 begin
   -- Recover commands abandoned by a worker crash after a two-minute lease.
   update private.evo_control_commands
   set status = 'queued', claimed_at = null
   where status = 'running' and claimed_at < now() - interval '2 minutes';
 
-  return query
   with next_command as (
     select id
     from private.evo_control_commands
@@ -49,9 +50,11 @@ begin
   set status = 'running', claimed_at = now(), error = null
   from next_command n
   where c.id = n.id
-  returning c.*;
+  returning to_jsonb(c) into claimed;
+
+  return claimed;
 end;
-$$;
+$;
 
 create or replace function public.evo_complete_command(
   p_id uuid,
