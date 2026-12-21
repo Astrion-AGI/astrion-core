@@ -9,5 +9,8 @@
     "test": "node --test"
   },
   "engines": { "node": ">=20" },
-  "dependencies": { "playwright": "^1.57.0" }
+  "dependencies": {
+    "ipaddr.js": "2.2.0",
+    "playwright": "1.57.0"
+  }
 }
