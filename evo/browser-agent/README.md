@@ -1,10 +1,13 @@
 # ASTRION E.V.O. — Browser Agent
 
-**Status: experimental, supervised.** E.V.O. now has two browser execution modes:
+**Status: experimental, supervised; not production-ready or fully autonomous.** E.V.O. has three browser execution modes:
 
-1. **Local desktop browser:** persistent Playwright Chromium, manually signed-in sessions remain on the computer, and bounded click/fill/select actions require one-use approval.
-2. **Remote Codespaces browser:** on-demand headless Chromium in a private GitHub Codespace. It supports the same supervised bounded actions from an Android browser and stores its persistent profile inside that Codespace.
-3. **Remote phone-first worker:** short-lived, read-only Chromium on GitHub-hosted runners. It can inspect public HTTPS pages from Android but does not retain sessions or perform actions.
+1. **Local desktop browser:** persistent Playwright Chromium; manually signed-in sessions remain on the computer. Bounded click/fill/select actions require one-use approval.
+2. **Remote Browserless session:** verified live Playwright/CDP connection to Browserless Cloud. Browser profile state is held by the provider for its supported persistence window; it is not stored locally and it is not a continuously running browser.
+3. **Remote Codespaces browser:** on-demand headless Chromium in a private GitHub Codespace. It supports supervised actions from an Android browser and stores its profile inside that Codespace.
+4. **Remote phone-first worker:** short-lived, read-only Chromium on GitHub-hosted runners. It can inspect public HTTPS pages from Android but does not retain sessions or perform actions.
+
+The Browserless live smoke test has passed: E.V.O. created a remote session, connected over CDP, loaded a public page, and closed the test browser. Automated policy and provider tests are run separately. This verifies provider connectivity, not full production security or autonomous task completion.
 
 ## Local desktop browser
 
