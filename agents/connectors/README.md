@@ -1,22 +1,35 @@
 # ASTRION service connectors
 
-## First connector: GitHub read-only
+Connectors are narrow, service-specific adapters. Each one has its own credential and permission scope. ChatGPT's connected-app session is not shared with the independent ASTRION runtime.
 
-`github-readonly.mjs` supports only fixed-host GitHub REST GET requests:
-- Read repository metadata.
-- List open pull requests.
-- List open issues (pull requests filtered out).
+## GitHub read-only
 
-It rejects arbitrary hosts, rejects redirects, bounds list sizes, uses GET only, and does not include secrets or response bodies in errors.
+`github-readonly.mjs` supports:
+- Repository metadata.
+- Open pull requests.
+- Open issues (pull requests filtered out).
 
-## Credentials
+It uses a fixed API host, GET-only requests, redirect rejection, bounded list sizes and redacted errors. GitHub Actions uses its short-lived token with read-only permissions for CI.
 
-Pass a narrowly scoped GitHub token from an environment/secret manager. Never hardcode it, commit it, place it in browser JavaScript, or reuse ChatGPT's private connector session. GitHub Actions can provide its short-lived `GITHUB_TOKEN` with read-only workflow permissions.
+## HubSpot read-only
+
+`hubspot-readonly.mjs` supports:
+- Bounded listing of company records.
+- Reading one company by numeric record ID.
+- Only allowlisted business properties: name, domain, industry, employee count, city and country.
+
+It uses the fixed HubSpot API host, GET-only requests, redirect rejection, bounded responses and redacted errors. A separate HubSpot Private App or OAuth credential with `crm.objects.companies.read` is required. See [HUBSPOT.md](./HUBSPOT.md).
+
+## Credential rules
+
+- Keep credentials in a server-side secret manager or environment.
+- Never hardcode, commit, print or expose credentials in browser/mobile code.
+- Never reuse ChatGPT cookies, sessions or private connector tokens.
+- Grant only the scopes needed by the specific adapter.
+- Do not add write methods until a separate review, approval flow, idempotency and audit controls exist.
 
 ## Tests
 
 ```bash
-node --test agents/connectors/github-readonly.test.mjs
+node --test agents/connectors/github-readonly.test.mjs agents/connectors/hubspot-readonly.test.mjs
 ```
-
-This connector is not a general-purpose HTTP client and has no write methods. Add a separate reviewed adapter for each service and each action scope.
