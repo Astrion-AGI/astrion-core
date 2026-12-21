@@ -30,6 +30,19 @@ launch_control_worker() {
   echo "E.V.O. remote command worker launched (PID $!)."
 }
 
+# Codespaces may invoke postStartCommand and postAttachCommand close together.
+# Serialize startup so only one script can launch/recover the browser and worker.
+LOCKFILE="/tmp/astrion-evo-start.lock"
+if ! command -v flock >/dev/null 2>&1; then
+  echo "E.V.O. startup requires flock; refusing to start without duplicate-start protection." >&2
+  exit 1
+fi
+exec 9>"$LOCKFILE"
+if ! flock -w 60 9; then
+  echo "Timed out waiting for another E.V.O. startup check to finish." >&2
+  exit 1
+fi
+
 health_is_evo() {
   local response
   response="$(curl --silent --fail --max-time 2 "$HEALTH" 2>/dev/null)" || return 1
