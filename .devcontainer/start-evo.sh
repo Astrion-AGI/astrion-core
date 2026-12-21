@@ -16,9 +16,11 @@ if curl --silent --fail "$HEALTH" >/dev/null 2>&1; then
   exit 0
 fi
 
-# Repair missing dependencies in an existing Codespace without asking the user.
-if ! node -e "import('playwright').then(() => process.exit(0)).catch(() => process.exit(1))"; then
-  npm install --no-audit --no-fund
+# Repair missing dependencies or Chromium in an existing Codespace without asking the user.
+if ! node --input-type=module -e "import { chromium } from 'playwright'; import { existsSync } from 'node:fs'; process.exit(existsSync(chromium.executablePath()) ? 0 : 1)" 2>/dev/null; then
+  if ! node -e "import('playwright').then(() => process.exit(0)).catch(() => process.exit(1))"; then
+    npm install --no-audit --no-fund
+  fi
   npx playwright install --with-deps chromium
 fi
 
