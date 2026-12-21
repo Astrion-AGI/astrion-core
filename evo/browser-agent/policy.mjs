@@ -14,7 +14,7 @@ function isPrivateIPv4(ip) {
 function isPrivateIPv6(ip) {
   const x = ip.toLowerCase();
   return x === "::" || x === "::1" || x.startsWith("fc") || x.startsWith("fd") ||
-    /^fe[89ab]/.test(x) || x.startsWith("::ffff:127.") || x.startsWith("::ffff:10.");
+    /^fe[89ab]/.test(x) || x.startsWith("ff") || x.startsWith("::ffff:");
 }
 
 export function validatePublicUrl(raw) {
@@ -22,7 +22,7 @@ export function validatePublicUrl(raw) {
   try { url = new URL(raw); } catch { throw new Error("Enter a valid website URL."); }
   if (url.protocol !== "https:") throw new Error("Only HTTPS websites are allowed.");
   if (url.username || url.password) throw new Error("URLs containing credentials are not allowed.");
-  const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "");
+  const host = url.hostname.toLowerCase().replaceAll("[", "").replaceAll("]", "");
   if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
       host.endsWith(".internal") || host.endsWith(".test")) throw new Error("Private and local network destinations are blocked.");
   const family = net.isIP(host);
