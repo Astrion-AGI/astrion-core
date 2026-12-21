@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validatePublicUrl, validateAction, isBlockedButton } from "./policy.mjs";
+
+test("allows public HTTPS sites", () => {
+  assert.equal(validatePublicUrl("https://example.com/path").hostname, "example.com");
+});
+test("blocks insecure, private and literal IPv6 destinations", () => {
+  for (const url of ["http://example.com", "https://localhost", "https://127.0.0.1", "https://192.168.1.2", "https://[::1]", "https://[2606:4700:4700::1111]", "file:///etc/passwd"]) {
+    assert.throws(() => validatePublicUrl(url));
+  }
+});
+test("accepts a constrained text-field action", () => {
+  assert.deepEqual(validateAction({type:"fill",target:"Company name",value:"Astrion"}), {type:"fill",target:"Company name",value:"Astrion"});
+});
+test("blocks high-impact actions and credential fields", () => {
+  for (const action of [
+    {type:"click",target:"Submit application"},
+    {type:"click",target:"Delete account"},
+    {type:"fill",target:"Password",value:"secret"},
+    {type:"fill",target:"Bank account",value:"123"}
+  ]) assert.throws(() => validateAction(action));
+});
+test("blocks submit buttons even if their visible label looks harmless", () => {
+  assert.equal(isBlockedButton({text:"Continue",type:"submit"}), true);
+  assert.equal(isBlockedButton({text:"Open details",type:"button"}), false);
+});
