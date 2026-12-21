@@ -84,6 +84,8 @@ export async function generateNextAction({ goal, page, apiKey = process.env.ASTR
       headers: { "authorization": `Bearer ${apiKey}`, "content-type": "application/json" },
       body: JSON.stringify({
         model,
+        store: false,
+        reasoning: { effort: "low" },
         instructions: SYSTEM_INSTRUCTIONS,
         input: JSON.stringify({
           task: goal.trim(),
