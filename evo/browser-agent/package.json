@@ -3,7 +3,7 @@
   "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "ASTRION supervised browser agent with local persistent desktop mode and remote read-only worker",
+  "description": "ASTRION E.V.O. AI-assisted supervised browser agent with local persistent desktop mode and remote read-only worker",
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test"
