@@ -69,6 +69,9 @@ test("uses Responses API and validates provider output", async () => {
   });
   assert.equal(request.url, "https://api.openai.com/v1/responses");
   assert.equal(request.options.headers.authorization, "Bearer test-key");
+  const payload = JSON.parse(request.options.body);
+  assert.equal(payload.store, false);
+  assert.deepEqual(payload.reasoning, { effort: "low" });
   assert.equal(plan.action.target, "Open details");
 });
 
