@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
 import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs";
-import { validateAction, isBlockedButton } from "./policy.mjs";
+import { validateAction, isBlockedButton, assertApprovalPage } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 
 const HOST = "127.0.0.1";
@@ -130,7 +130,7 @@ async function execute(id) {
   approvals.delete(id);
   if (!item || item.expires < Date.now()) throw new Error("Approval is missing or expired. Prepare the action again.");
   const p = pageReady(), a = item.action;
-  if (p.url() !== item.pageUrl) throw new Error("The page changed after approval was prepared. Prepare the action again.");
+  assertApprovalPage(p.url(), item.pageUrl);
   if (a.type === "click") await (await locatorFor(p, a.target, "button")).click();
   if (a.type === "fill") await (await locatorFor(p, a.target, "field")).fill(a.value);
   if (a.type === "select") await (await locatorFor(p, a.target, "field")).selectOption({ label: a.value });
