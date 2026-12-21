@@ -24,6 +24,7 @@ const TOKEN = crypto.randomBytes(32).toString("hex");
 const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
 const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
+const plannerRequests = [];
 let context;
 let page;
 let pinnedProxy;
@@ -145,9 +146,21 @@ async function execute(id) {
   if (!item || item.expires < Date.now()) throw new Error("Approval is missing or expired. Prepare the action again.");
   const p = pageReady(), a = item.action;
   assertApprovalPage(p.url(), item.pageUrl);
-  if (a.type === "click") await (await locatorFor(p, a.target, "button")).click();
-  if (a.type === "fill") await (await locatorFor(p, a.target, "field")).fill(a.value);
-  if (a.type === "select") await (await locatorFor(p, a.target, "field")).selectOption({ label: a.value });
+  // Re-check the live DOM at execution time: a page can mutate a field after
+  // approval was prepared without changing its URL.
+  if (a.type === "click") {
+    const locator = await locatorFor(p, a.target, "button");
+    const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), type: el.type || "", href: el.getAttribute("href") || "" }));
+    if (isBlockedButton(meta)) throw new Error("The control changed into a blocked action after approval. Prepare again.");
+    await locator.click();
+  }
+  if (a.type === "fill" || a.type === "select") {
+    const locator = await locatorFor(p, a.target, "field");
+    const meta = await locator.evaluate(el => ({ label: el.labels?.[0]?.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder") || "", type: el.getAttribute("type") || "", name: el.getAttribute("name") || "", autocomplete: el.getAttribute("autocomplete") || "" }));
+    if (isSensitiveInput(meta) || /hidden|file/i.test(meta.type)) throw new Error("The field became sensitive after approval. No data was entered.");
+    if (a.type === "fill") await locator.fill(a.value);
+    else await locator.selectOption({ label: a.value });
+  }
   return { completed: true, action: a, page: await inspect() };
 }
 
@@ -165,12 +178,12 @@ const server = http.createServer(async (req, res) => {
   if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
     const html = await readFile(UI_FILE);
     const cookie = `evo_session=${TOKEN}; Path=/; HttpOnly; SameSite=Strict${REMOTE_MODE ? "; Secure" : ""}`;
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "set-cookie": cookie });
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", "set-cookie": cookie });
     return res.end(html);
   }
   if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the local access token shown in the agent terminal." });
   try {
-    if (req.url === "/status" && req.method === "GET") return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local" });
+    if (req.url === "/status" && req.method === "GET") return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: !!(process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY), aiModel: process.env.ASTRION_EVO_MODEL || "gpt-6.2-sol" });
     if (req.url === "/navigate" && req.method === "POST") {
       const { url } = await body(req), target = validatePublicUrl(url);
       approvals.clear();
@@ -181,6 +194,14 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.url === "/inspect" && req.method === "GET") return json(res, 200, { page: await inspect() });
     if (req.url === "/plan" && req.method === "POST") {
+      const now = Date.now();
+      while (plannerRequests.length && plannerRequests[0] < now - 60_000) plannerRequests.shift();
+      if (plannerRequests.length >= 8) {
+        const error = new Error("E.V.O. planner rate limit reached. Wait one minute before another request.");
+        error.statusCode = 429;
+        throw error;
+      }
+      plannerRequests.push(now);
       const { goal } = await body(req);
       const plan = await generateNextAction({ goal, page: await inspect() });
       return json(res, 200, plan);
