@@ -39,12 +39,26 @@ function issueProof(overrides = {}, signingSecret = secret) {
   return `${payload}.${signature}`;
 }
 
+const consumed = new Set();
 const verifier = createHmacApprovalVerifier({
-  secret, founderId, now: () => 1_800_000_100_000,
+  secret,
+  founderId,
+  now: () => 1_800_000_100_000,
+  consumeNonce: async ({ nonce }) => {
+    if (consumed.has(nonce)) return false;
+    consumed.add(nonce);
+    return true;
+  },
 });
 
 test("accepts a valid, founder-bound, task-bound short-lived proof", async () => {
   assert.equal(await verifier({ task, taskId: task.task_id, approvalProof: issueProof() }), true);
+});
+
+test("consumes a valid proof only once", async () => {
+  const proof = issueProof();
+  assert.equal(await verifier({ task, taskId: task.task_id, approvalProof: proof }), true);
+  assert.equal(await verifier({ task, taskId: task.task_id, approvalProof: proof }), false);
 });
 
 test("rejects missing, malformed and forged proofs", async () => {
@@ -76,9 +90,23 @@ test("rejects invalid decisions, audiences and additional claims", async () => {
   assert.equal(await verifier({ task, taskId: task.task_id, approvalProof: issueProof({ admin: true }) }), false);
 });
 
-test("requires a sufficiently strong secret and configured founder identity", () => {
-  assert.throws(() => createHmacApprovalVerifier({ secret: "short", founderId }), /at least 32/);
-  assert.throws(() => createHmacApprovalVerifier({ secret, founderId: " " }), /founder identity/);
+test("requires strong secrets, founder identity and durable nonce consumer", () => {
+  assert.throws(() => createHmacApprovalVerifier({ secret: "short", founderId, consumeNonce: async () => true }), /at least 32/);
+  assert.throws(() => createHmacApprovalVerifier({ secret, founderId: " ", consumeNonce: async () => true }), /founder identity/);
+  assert.throws(() => createHmacApprovalVerifier({ secret, founderId }), /durable atomic/);
+});
+
+test("fails closed when the nonce store errors or refuses consumption", async () => {
+  const broken = createHmacApprovalVerifier({
+    secret, founderId, now: () => 1_800_000_100_000,
+    consumeNonce: async () => { throw new Error("database unavailable"); },
+  });
+  assert.equal(await broken({ task, taskId: task.task_id, approvalProof: issueProof() }), false);
+  const refused = createHmacApprovalVerifier({
+    secret, founderId, now: () => 1_800_000_100_000,
+    consumeNonce: async () => false,
+  });
+  assert.equal(await refused({ task, taskId: task.task_id, approvalProof: issueProof() }), false);
 });
 
 test("rejects malformed invocation context", async () => {
