@@ -122,7 +122,7 @@ async function prepare(actionInput) {
     }
   }
   const id = crypto.randomBytes(18).toString("hex");
-  approvals.set(id, { action, expires: Date.now() + 60_000 });
+  approvals.set(id, { action, pageUrl: p.url(), expires: Date.now() + 60_000 });
   return { approvalId: id, action, expiresInSeconds: 60, message: "Review this exact action in the dashboard, then explicitly approve it." };
 }
 async function execute(id) {
@@ -130,6 +130,7 @@ async function execute(id) {
   approvals.delete(id);
   if (!item || item.expires < Date.now()) throw new Error("Approval is missing or expired. Prepare the action again.");
   const p = pageReady(), a = item.action;
+  if (p.url() !== item.pageUrl) throw new Error("The page changed after approval was prepared. Prepare the action again.");
   if (a.type === "click") await (await locatorFor(p, a.target, "button")).click();
   if (a.type === "fill") await (await locatorFor(p, a.target, "field")).fill(a.value);
   if (a.type === "select") await (await locatorFor(p, a.target, "field")).selectOption({ label: a.value });
@@ -157,6 +158,7 @@ const server = http.createServer(async (req, res) => {
     if (req.url === "/status" && req.method === "GET") return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: "persistent-local" });
     if (req.url === "/navigate" && req.method === "POST") {
       const { url } = await body(req), target = validatePublicUrl(url);
+      approvals.clear();
       await ensureBrowser();
       await assertPublicResolution(target.hostname);
       await page.goto(target.href, { waitUntil: "domcontentloaded", timeout: 30_000 });
