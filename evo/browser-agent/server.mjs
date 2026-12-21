@@ -1,5 +1,5 @@
 import http from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile, unlink } from "node:fs/promises";
 import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
@@ -8,19 +8,20 @@ import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs"
 import { validateAction, isBlockedButton, isSensitiveInput, assertApprovalPage } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 import { generateNextAction } from "./planner.mjs";
+import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
 const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
 const ORIGINS = new Set(["http://127.0.0.1:41739", "http://localhost:41739"]);
-const REMOTE_ORIGIN = process.env.CODESPACE_NAME && process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN
-  ? `https://${process.env.CODESPACE_NAME}-${PORT}.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}`
-  : null;
-function isAllowedOrigin(origin) {
-  if (!REMOTE_MODE) return ORIGINS.has(origin);
-  return !!REMOTE_ORIGIN && origin === REMOTE_ORIGIN;
-}
+const REMOTE_ORIGIN = createRemoteOrigin({
+  codespaceName: process.env.CODESPACE_NAME,
+  forwardingDomain: process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN,
+  port: PORT
+});
 const TOKEN = crypto.randomBytes(32).toString("hex");
+const TOKEN_FILE = "/tmp/astrion-evo-api-token";
+await writeFile(TOKEN_FILE, TOKEN, { mode: 0o600 });
 const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
 const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
@@ -49,7 +50,8 @@ function auth(req) {
   const cookieHeader = req.headers.cookie || "";
   const cookieValue = cookieHeader.split(";").map(part => part.trim()).find(part => part.startsWith("evo_session="))?.slice("evo_session=".length) || "";
   const cookie = Buffer.from(cookieValue);
-  const session = cookie.length === expected.length && crypto.timingSafeEqual(cookie, expected);
+  const expectedCookie = Buffer.from(TOKEN);
+  const session = cookie.length === expectedCookie.length && crypto.timingSafeEqual(cookie, expectedCookie);
   return bearer || session;
 }
 function pageReady() {
@@ -166,14 +168,19 @@ async function execute(id) {
 
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin;
-  if (origin && isAllowedOrigin(origin)) {
+  if (origin && isAllowedOrigin(origin, { remoteMode: REMOTE_MODE, remoteOrigin: REMOTE_ORIGIN, localOrigins: ORIGINS })) {
     res.setHeader("access-control-allow-origin", origin);
     res.setHeader("vary", "Origin");
     res.setHeader("access-control-allow-headers", "authorization,content-type");
     res.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");
   }
   if (req.method === "OPTIONS") return res.writeHead(204).end();
-  if (origin && !isAllowedOrigin(origin)) return json(res, 403, { error: "Origin not allowed." });
+  if (origin && !isAllowedOrigin(origin, { remoteMode: REMOTE_MODE, remoteOrigin: REMOTE_ORIGIN, localOrigins: ORIGINS })) return json(res, 403, {
+    error: "Origin not allowed.",
+    receivedOrigin: origin,
+    expectedOrigin: REMOTE_ORIGIN,
+    remoteMode: REMOTE_MODE
+  });
   if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.2", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
   if (req.url === "/diagnostics" && req.method === "GET") return json(res, 200, {
     service: "ASTRION E.V.O. Browser Agent",
@@ -189,7 +196,8 @@ const server = http.createServer(async (req, res) => {
     codespaceNamePresent: !!process.env.CODESPACE_NAME,
     forwardingDomainPresent: !!process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN,
     dashboardOriginConfigured: !!REMOTE_ORIGIN,
-    dashboardOriginMatchesRequest: !origin || !REMOTE_ORIGIN || origin === REMOTE_ORIGIN,
+    dashboardOriginMatchesRequest: origin ? origin === REMOTE_ORIGIN : null,
+    dashboardOriginCheck: origin ? (origin === REMOTE_ORIGIN ? "matched" : "mismatch") : "not-provided",
     portListening: !!server.address()
   });
   if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
@@ -252,7 +260,7 @@ server.listen(PORT, HOST, async () => {
   console.log("Mode: " + (REMOTE_MODE ? "GitHub Codespaces (headless, private forwarded port)" : "local desktop"));
   console.log("Dashboard: " + (REMOTE_ORIGIN || ("http://127.0.0.1:" + PORT)) + "/ui");
   console.log("Local API: http://" + HOST + ":" + PORT);
-  console.log("Access token (keep private; paste into the dashboard): " + TOKEN);
+  console.log("Private browser session cookie initialized; no API token is printed.");
   console.log("Persistent browser profile: " + PROFILE);
   console.log("No browser opens until you start a navigation task.");
 });

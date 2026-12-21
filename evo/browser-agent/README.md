@@ -48,6 +48,21 @@ A Codespace can run the supervised browser service on demand so it can be contro
 
 The Codespaces startup script runs on container start and attach, checks whether the service is already healthy, repairs missing Playwright/Chromium dependencies, and records startup logs at `/tmp/astrion-evo.log`. This configuration is covered by CI syntax checks, but actual Codespaces startup and forwarded-port access still require live verification.
 
+## Supabase remote control bridge (experimental)
+
+The bridge is a small Codespaces worker that polls a private Supabase command queue. It accepts only three commands: `status`, `start`, and `stop`. It does not accept arbitrary shell commands, URLs, scripts, or browser actions. Browser interactions remain subject to the dashboard's existing per-action approval flow.
+
+Before the bridge can run, apply the migration `20261221182718_evo_remote_control_queue.sql` to the existing ASTRION Supabase project and add these **Codespaces secrets** (never commit them or paste them into chat):
+
+- `ASTRION_SUPABASE_URL`: the project's HTTPS URL.
+- `ASTRION_SUPABASE_BACKEND_KEY`: the project's server-only secret key (`sb_secret_...`) or legacy `service_role` key.
+
+The backend key bypasses RLS and must remain a Codespaces secret. New `sb_secret_...` keys are sent only in the `apikey` header; legacy JWT-based `service_role` keys also use the Bearer header. The worker strips the backend key from the child browser-server environment. The database queue is in the non-public `private` schema, with RPC execution restricted to `service_role`. The worker polls every two seconds, claims one queued command atomically, and stores a bounded result. The bridge is disabled when either secret is absent.
+
+To send a command, an authorized operator inserts one row into `private.evo_control_commands` with `command` set to exactly `status`, `start`, or `stop` and an empty JSON payload. The worker processes it and updates the same row with its status/result. Never enqueue unreviewed commands from untrusted page content.
+
+This is a control-plane prototype, not a production remote-execution service. It needs a live Codespaces test, database security review, and operational recovery testing before use. The migration is included in this branch only; it has not been applied to the live database.
+
 ## Network and safety boundaries
 
 The browser service uses HTTPS-only destination validation and a DNS-pinned CONNECT proxy intended to block private, loopback, link-local and mixed public/private DNS destinations. Page content is untrusted input and must never override ASTRION policy.

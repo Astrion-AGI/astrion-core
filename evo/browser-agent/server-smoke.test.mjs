@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import path from "node:path";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -61,18 +62,33 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
     assert.equal(diagnostics.portListening, true);
     let token;
     for (let i = 0; i < 20 && !token; i++) {
-      token = stdout.match(/Access token \(keep private; paste into the dashboard\): ([a-f0-9]{64})/)?.[1];
+      try { token = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim(); } catch {}
       if (!token) await new Promise(resolve => setTimeout(resolve, 50));
     }
-    assert.ok(token, "server should issue its one-time access token");
+    assert.match(token || "", /^[a-f0-9]{64}$/, "server should create a private worker API token file");
 
-    const dashboard = await fetch(base);
+    const dashboard = await fetch(base + "/ui");
     assert.equal(dashboard.status, 200);
     assert.match(await dashboard.text(), /ASTRION \/ E\.V\.O\./);
+    const setCookie = dashboard.headers.get("set-cookie") || "";
+    const sessionCookie = setCookie.match(/(?:^|,\\s*)evo_session=([^;]+)/)?.[1];
+    assert.ok(sessionCookie, "dashboard should issue an HttpOnly session cookie");
+    assert.match(setCookie, /HttpOnly/i);
+    assert.match(setCookie, /SameSite=Strict/i);
+    assert.match(setCookie, /Secure/i);
+
+    const unauthenticated = await fetch(base + "/status");
+    assert.equal(unauthenticated.status, 401, "private API should reject requests without a session");
+    const cookieStatus = await fetch(base + "/status", {
+      headers: { Cookie: `evo_session=${sessionCookie}` }
+    });
+    assert.equal(cookieStatus.status, 200, "session cookie should authenticate the dashboard API");
+    const cookieStatusBody = await cookieStatus.json();
+    assert.equal(cookieStatusBody.status, "ready");
 
     const navigation = await fetch(base + "/navigate", {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: { Origin: origin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
       body: JSON.stringify({ url: "https://example.com/" })
     });
     const navigationText = await navigation.text();
@@ -97,6 +113,10 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
       headers: { Origin: "https://untrusted.example" }
     });
     assert.equal(rejected.status, 403);
+    const rejectedBody = await rejected.json();
+    assert.equal(rejectedBody.receivedOrigin, "https://untrusted.example");
+    assert.equal(rejectedBody.expectedOrigin, origin);
+    assert.equal(rejectedBody.remoteMode, true);
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));
