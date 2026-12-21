@@ -44,3 +44,20 @@ Both modes use HTTPS-only destination validation and a DNS-pinned CONNECT proxy 
 ## Important limitation
 
 This is not yet a full hosted TinyFish replacement. The Android-triggered worker is one-shot and read-only; the interactive persistent browser currently runs locally on a desktop. A secure hosted interactive mode requires a separately reviewed remote execution service, encrypted session handling, durable approval/ audit storage and operational monitoring. Do not claim that capability until implemented and tested.
+
+## Zero-cost remote interactive mode (GitHub Codespaces)
+
+The same supervised browser service can run on demand in a GitHub Codespace, so it can be controlled from an Android browser without a local laptop browser installation.
+
+1. Open the repository on the `feat/evo-browser-agent-mainline` branch and create a Codespace.
+2. Choose a 2-core machine to conserve the included personal-account quota.
+3. Wait for the devcontainer setup to install Chromium and start E.V.O.
+4. Open forwarded port `41739`. The devcontainer marks it **private**; keep it private.
+5. Copy the access token from the Codespace terminal into the E.V.O. dashboard. Do not share it.
+6. Stop the Codespace when finished to stop consuming compute hours.
+
+In Codespaces mode Chromium runs headlessly. The dashboard displays page inspection and lets the user prepare and approve bounded actions; it does not stream a live desktop video. The persistent Playwright profile stays inside that Codespace's storage and is not committed to Git. The Codespace must be started for each working session; this is not an always-on service.
+
+GitHub Free personal accounts currently include 120 Codespaces core-hours and 15 GB-month storage. A 2-core machine consumes about two core-hours per active hour. Organization accounts do not include a free Codespaces quota; when using a Free organization repository, Codespaces usage is charged to the creating member's personal account. If the personal quota is exhausted, stop until it renews rather than enabling paid usage.
+
+The browser server accepts the exact forwarded Codespaces origin derived from the Codespace environment, requires its random bearer token for API routes, and the forwarded port is configured as private. Never change the port visibility to public. This remains an experimental supervised browser, not a hardened multi-tenant production service.
