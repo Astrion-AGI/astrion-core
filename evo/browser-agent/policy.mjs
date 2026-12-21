@@ -2,7 +2,11 @@ import net from "node:net";
 import { lookup } from "node:dns/promises";
 
 const BLOCKED_ACTION_WORDS = /\b(send|submit|apply|purchase|buy|checkout|pay|transfer|delete|remove|publish|post|invite|accept|sign|login|log\s+in|signin|logout|log\s+out|signout|subscribe|unsubscribe|cancel|book|confirm|hire|withdraw|deposit)\b/i;
-const SENSITIVE_INPUT = /password|one-time-code|otp|token|secret|credit-card|cc-|cardnumber|cvv|cvc|iban|bank|ssn|national-id/i;
+const SENSITIVE_INPUT = /password|one-time-code|otp|token|secret|credit.?card|cc-|cardnumber|cvv|cvc|iban|bank|ssn|national.?id|passport|driver.?licen[cs]e|tax.?id|social.?security|email|e-mail|phone|mobile|telephone|\baddress\b|date.?of.?birth|\bdob\b|payment|routing.?number|account.?number/i;
+
+export function isSensitiveInput(meta = {}) {
+  return SENSITIVE_INPUT.test([meta.label, meta.type, meta.name, meta.autocomplete, meta.kind].filter(Boolean).join(" "));
+}
 
 function isPrivateIPv4(ip) {
   const p = ip.split(".").map(Number);
@@ -53,7 +57,7 @@ export function validateAction(action) {
   if (typeof target !== "string" || !target.trim() || target.length > 180) throw new Error("A short, visible label is required.");
   if (type !== "click" && (typeof value !== "string" || value.length > 2000)) throw new Error("Text value is missing or too long.");
   if (BLOCKED_ACTION_WORDS.test(target)) throw new Error("This action is blocked because it may submit, send, publish, purchase, delete or commit externally.");
-  if (type !== "click" && SENSITIVE_INPUT.test(target)) throw new Error("Credential, payment and identity fields are blocked.");
+  if (type !== "click" && isSensitiveInput({ label: target })) throw new Error("Credential, payment and personal-data fields are blocked.");
   return { type, target: target.trim(), ...(type === "click" ? {} : { value }) };
 }
 
