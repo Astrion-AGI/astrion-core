@@ -90,3 +90,10 @@ A read-only Supabase advisor check returned:
 - **Health checks:** no current health issues were returned.
 
 No hosted Auth settings, schema or data were changed in response to these findings.
+
+
+## Competitor price-page refresh — 21 December 2026
+
+Official vendor pages were rechecked after the original 16 December snapshot. Core entry points remain directionally stable: Jobber Core $29/month annual, Housecall Pro Basic $59 annual/$79 monthly, Pipedrive Lite $14/seat/month annual, and Smith.ai AI Receptionist Basic $50/month for 25 calls. HoneyBook's current pages show Starter around $29–$30 annual/$36 monthly, Essentials $49 annual/$59 monthly and Premium $109 annual/$129 monthly; Bonsai shows annual Basic/Essentials/Premium/Elite at $9/$19/$29/$49 per user, with higher monthly rates. Promotions and page variants exist. The detailed dated comparison and source links are appended to `research/US_PRICING_RESEARCH_AND_HYPOTHESIS_2026-12-16.md`.
+
+This refresh does not change the commercial decision: $19/month remains unvalidated and must not be sold or published as an available plan.
