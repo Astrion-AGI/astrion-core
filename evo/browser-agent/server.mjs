@@ -8,9 +8,17 @@ import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs"
 import { validateAction, isBlockedButton, assertApprovalPage } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 
-const HOST = "127.0.0.1";
+const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
+const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
 const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
 const ORIGINS = new Set(["http://127.0.0.1:41739", "http://localhost:41739"]);
+const REMOTE_ORIGIN = process.env.CODESPACE_NAME && process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN
+  ? `https://${process.env.CODESPACE_NAME}-${PORT}.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}`
+  : null;
+function isAllowedOrigin(origin) {
+  if (!REMOTE_MODE) return ORIGINS.has(origin);
+  return !!REMOTE_ORIGIN && origin === REMOTE_ORIGIN;
+}
 const TOKEN = crypto.randomBytes(32).toString("hex");
 const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
 const UI_FILE = new URL("./index.html", import.meta.url);
@@ -51,7 +59,7 @@ async function ensureBrowser() {
     });
   }
   context = await chromium.launchPersistentContext(PROFILE, {
-    headless: false,
+    headless: REMOTE_MODE,
     viewport: { width: 1440, height: 900 },
     proxy: { server: `http://127.0.0.1:${pinnedProxy.address().port}`, bypass: "<-loopback>" },
     args: ["--disable-background-networking", "--disable-sync", "--no-first-run", "--disable-webrtc"]
@@ -146,7 +154,7 @@ const server = http.createServer(async (req, res) => {
     res.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");
   }
   if (req.method === "OPTIONS") return res.writeHead(204).end();
-  if (origin && !ORIGINS.has(origin)) return json(res, 403, { error: "Origin not allowed." });
+  if (origin && !isAllowedOrigin(origin)) return json(res, 403, { error: "Origin not allowed." });
   if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION Local Browser Agent", version: "0.1.0", status: "online", authenticated: false });
   if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
     const html = await readFile(UI_FILE);
@@ -185,8 +193,9 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, async () => {
-  console.log("\\nASTRION E.V.O. — LOCAL BROWSER AGENT");
-  console.log("Dashboard: http://" + HOST + ":" + PORT + "/ui");
+  console.log("\\nASTRION E.V.O. — BROWSER AGENT");
+  console.log("Mode: " + (REMOTE_MODE ? "GitHub Codespaces (headless, private forwarded port)" : "local desktop"));
+  console.log("Dashboard: " + (REMOTE_ORIGIN || ("http://127.0.0.1:" + PORT)) + "/ui");
   console.log("Local API: http://" + HOST + ":" + PORT);
   console.log("Access token (keep private; paste into the dashboard): " + TOKEN);
   console.log("Persistent browser profile: " + PROFILE);
