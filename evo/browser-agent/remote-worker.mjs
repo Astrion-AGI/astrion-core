@@ -60,7 +60,7 @@ try {
   await page.waitForTimeout(1000);
 
   const snapshot = await page.evaluate((limit) => {
-    const clean = value => (value || "").replace(/\\s+/g, " ").trim();
+    const clean = value => (value || "").replace(/\s+/g, " ").trim();
     const links = [...document.querySelectorAll("a[href]")].slice(0, 60).map(a => ({
       text: clean(a.innerText || a.getAttribute("aria-label")).slice(0, 180),
       url: a.href
