@@ -31,6 +31,11 @@ security definer
 set search_path = pg_catalog, private
 as $$
 begin
+  -- Recover commands abandoned by a worker crash after a two-minute lease.
+  update private.evo_control_commands
+  set status = 'queued', claimed_at = null
+  where status = 'running' and claimed_at < now() - interval '2 minutes';
+
   return query
   with next_command as (
     select id
