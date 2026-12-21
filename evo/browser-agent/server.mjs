@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
 import { validatePublicUrl, assertPublicResolution, validateAction, isBlockedButton } from "./policy.mjs";
+import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
@@ -15,6 +16,7 @@ const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
 let context;
 let page;
+let pinnedProxy;
 let stopped = false;
 
 const json = (res, status, data) => {
@@ -40,10 +42,18 @@ function pageReady() {
 }
 async function ensureBrowser() {
   if (!context) {
+  if (!pinnedProxy) {
+    pinnedProxy = createPinnedConnectProxy();
+    await new Promise((resolve, reject) => {
+      pinnedProxy.once("error", reject);
+      pinnedProxy.listen(0, "127.0.0.1", resolve);
+    });
+  }
   context = await chromium.launchPersistentContext(PROFILE, {
     headless: false,
     viewport: { width: 1440, height: 900 },
-    args: ["--disable-background-networking", "--disable-sync", "--no-first-run"]
+    proxy: { server: `http://127.0.0.1:${pinnedProxy.address().port}`, bypass: "<-loopback>" },
+    args: ["--disable-background-networking", "--disable-sync", "--no-first-run", "--disable-webrtc"]
   });
   context.setDefaultTimeout(8000);
   await context.route("**/*", async route => {
@@ -161,6 +171,8 @@ const server = http.createServer(async (req, res) => {
       stopped = true; approvals.clear();
       if (context) await context.close();
       context = undefined; page = undefined;
+      if (pinnedProxy) await new Promise(resolve => pinnedProxy.close(resolve));
+      pinnedProxy = undefined;
       return json(res, 200, { stopped: true });
     }
     return json(res, 404, { error: "Unknown endpoint." });
@@ -177,5 +189,13 @@ server.listen(PORT, HOST, async () => {
   console.log("Persistent browser profile: " + PROFILE);
   console.log("No browser opens until you start a navigation task.");
 });
-process.on("SIGINT", async () => { if (context) await context.close(); server.close(() => process.exit(0)); });
-process.on("SIGTERM", async () => { if (context) await context.close(); server.close(() => process.exit(0)); });
+process.on("SIGINT", async () => {
+  if (context) await context.close();
+  if (pinnedProxy) await new Promise(resolve => pinnedProxy.close(resolve));
+  server.close(() => process.exit(0));
+});
+process.on("SIGTERM", async () => {
+  if (context) await context.close();
+  if (pinnedProxy) await new Promise(resolve => pinnedProxy.close(resolve));
+  server.close(() => process.exit(0));
+});
