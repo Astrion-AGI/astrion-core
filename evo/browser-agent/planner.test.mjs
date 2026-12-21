@@ -72,7 +72,7 @@ test("uses Responses API and validates provider output", async () => {
   assert.equal(plan.action.target, "Open details");
 });
 
-test("rejects disabled controls and sensitive field types", () => {
+test("rejects misleading sensitive labels even when field kind is text", () => {\n  const disguised = { buttons: [], fields: [{ label: "Contact email", kind: "text", disabled: false }] };\n  assert.throws(() => validatePlannerResult({ status: "action", message: "Fill it.", action: { type: "fill", target: "Contact email", value: "x@y.com" } }, disguised), /enabled, safe/);\n});\n\ntest("rejects disabled controls and sensitive field types", () => {
   const unsafePage = {
     buttons: [{ text: "Disabled option", disabled: true }],
     fields: [{ label: "Email address", kind: "email", disabled: false }]
