@@ -22,7 +22,7 @@ cd "$APP"
 if [[ -f "$PIDFILE" ]]; then
   EXISTING_PID="$(cat "$PIDFILE" 2>/dev/null || true)"
   if [[ "$EXISTING_PID" =~ ^[0-9]+$ ]] && kill -0 "$EXISTING_PID" 2>/dev/null; then
-    EXISTING_CMD="$(tr '\\0' ' ' < "/proc/$EXISTING_PID/cmdline" 2>/dev/null || true)"
+    EXISTING_CMD="$(tr '\0' ' ' < "/proc/$EXISTING_PID/cmdline" 2>/dev/null || true)"
     if [[ "$EXISTING_CMD" == *"$APP/server.mjs"* ]]; then
       kill "$EXISTING_PID" 2>/dev/null || true
       for attempt in $(seq 1 10); do
