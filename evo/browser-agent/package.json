@@ -1,0 +1,10 @@
+{
+  "name": "@astrion/evo-browser-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-first, human-supervised browser agent for ASTRION E.V.O.",
+  "scripts": { "start": "node server.mjs", "test": "node --test" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ipaddr.js": "2.2.0", "playwright": "1.57.0" }
+}
