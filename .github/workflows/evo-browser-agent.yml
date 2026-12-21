@@ -2,7 +2,7 @@ name: E.V.O. Browser Agent Tests
 
 on:
   push:
-    branches: [feat/evo-browser-agent-local]
+    branches: [feat/evo-browser-agent-local, feat/evo-remote-browser-worker]
     paths:
       - "evo/browser-agent/**"
       - ".github/workflows/evo-browser-agent.yml"
@@ -30,4 +30,7 @@ jobs:
       - run: node --check network-policy.mjs
       - run: node --check pinned-proxy.mjs
       - run: node --check policy.mjs
+      - run: node --check remote-policy.mjs
+      - run: node --check remote-worker.mjs
+      - run: node --check remote-proxy.mjs
       - run: npm test
