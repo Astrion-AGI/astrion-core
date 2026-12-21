@@ -1,0 +1,29 @@
+name: Agent Runtime Tests
+
+on:
+  pull_request:
+    paths:
+      - "agents/**"
+      - ".github/workflows/agent-runtime.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "agents/**"
+      - ".github/workflows/agent-runtime.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run agent core and runtime tests
+        run: node --test agents/agent-core.test.mjs agents/runtime.test.mjs
