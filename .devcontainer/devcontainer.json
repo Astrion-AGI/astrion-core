@@ -10,6 +10,6 @@
     }
   },
   "postCreateCommand": "cd evo/browser-agent && npm install --no-audit --no-fund && npx playwright install --with-deps chromium",
-  "postStartCommand": "bash -lc 'cd evo/browser-agent && (nohup env ASTRION_BROWSER_REMOTE=1 npm start > /tmp/astrion-evo.log 2>&1 &)'",
+  "postStartCommand": "bash .devcontainer/start-evo.sh",
   "shutdownAction": "stopContainer"
 }
