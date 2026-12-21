@@ -1,0 +1,43 @@
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
+import ipaddr from "ipaddr.js";
+
+const BLOCKED_SUFFIXES = [".localhost", ".local", ".internal", ".test"];
+
+function isPublicAddress(address) {
+  try {
+    const parsed = ipaddr.process(address);
+    return parsed.range() === "unicast";
+  } catch {
+    return false;
+  }
+}
+
+export function parsePublicHttpsUrl(raw) {
+  let url;
+  try { url = new URL(raw); } catch { throw new Error("Enter a valid URL."); }
+  if (url.protocol !== "https:" || url.username || url.password) {
+    throw new Error("Only public HTTPS URLs without embedded credentials are allowed.");
+  }
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host || host === "localhost" || BLOCKED_SUFFIXES.some(suffix => host.endsWith(suffix))) {
+    throw new Error("Local and private network destinations are blocked.");
+  }
+  const family = isIP(host);
+  if (family && !isPublicAddress(host)) {
+    throw new Error("The destination is not a globally routable public IP address.");
+  }
+  return url;
+}
+
+export async function validateRemoteUrl(raw) {
+  const url = parsePublicHttpsUrl(raw);
+  const host = url.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!isIP(host)) {
+    const records = await lookup(host, { all: true, verbatim: true });
+    if (!records.length || records.some(record => !isPublicAddress(record.address))) {
+      throw new Error("The destination resolves to a non-public or mixed public/private address set.");
+    }
+  }
+  return url;
+}
