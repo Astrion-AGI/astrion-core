@@ -1,31 +1,33 @@
 # ASTRION — AI Agents Department
 
 ## Purpose
-Develop a coordinated multi-agent AI system.
+Build a supervised multi-agent system that can coordinate research, product, engineering, operations and customer work. The registry documents specialist roles; it does not imply every role is already an autonomous agent.
 
-## Initial Agent Architecture
+## Specialist roles
+- ORCHESTRATOR — strategy and task routing.
+- ATLAS — market and human-needs research.
+- NOVA — product requirements and customer experience.
+- FORGE — software engineering.
+- SENTINEL — security and safety review.
+- PULSE — ethical growth and customer success.
+- LEDGER — pricing, finance and unit economics.
+- Additional specialist roles remain proposed until their permissions, tests and tools are implemented.
 
-1. CEO Agent
-   Strategy and decision coordination.
+## Current technical foundation
+- Deterministic task validation and role/action permissions.
+- Duplicate task ID protection and metadata-only audit events.
+- A dry-run-only runtime; no LLM or external side effects.
+- Proposed tenant-scoped Supabase task queue with atomic leases, retry limits and worker-owned completion.
+- Server-side one-shot worker scaffold at `agents/worker/run-once.mjs`.
+- Read-only GitHub and HubSpot connector scaffolds.
 
-2. Research Agent
-   Scientific research and innovation.
+## Safety and deployment status
+The queue migration is source code only and has not been applied to Supabase. The worker is not deployed and has no production credentials. HubSpot requires its own official Private App/OAuth authorization; ChatGPT's HubSpot connection is not reused. No customer messages, CRM writes, spending or production deployments are enabled.
 
-3. Development Agent
-   Software engineering and implementation.
-
-4. Market Intelligence Agent
-   Market research and competitor analysis.
-
-5. Product Agent
-   Product design and development.
-
-6. Quality and Safety Agent
-   Testing, reliability and safety evaluation.
-
-## Operating Principles
-- Specialized responsibilities
-- Coordinated collaboration
-- Human oversight
-- Continuous evaluation
-- Efficient resource utilization
+## Operating principles
+- Specialized responsibilities and least-privilege permissions.
+- Human approval for external communication, financial/legal commitments, sensitive data and production release.
+- Evidence-backed research; clearly label hypotheses.
+- Test changes before release.
+- Protect customer data and secrets.
+- Prefer no-cost infrastructure until ASTRION earns revenue.
