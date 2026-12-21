@@ -51,6 +51,26 @@ test("requires approval verifier for high-risk tasks", async () => {
   assert.equal((await verified.submit(highRisk, { approvalProof: "verified-test-proof" })).decision, "plan_ready");
 });
 
+test("passes the complete task contract to the approval verifier", async () => {
+  const highRisk = task({
+    task_id: "RUN-VERIFY-01",
+    risk_level: "high",
+    approval_required: true,
+    approval_reason: "Founder review.",
+  });
+  let verifiedTask;
+  const runtime = new AgentRuntime({
+    registry,
+    approvalVerifier: async context => {
+      verifiedTask = context.task;
+      return context.taskId === highRisk.task_id && context.approvalProof === "proof";
+    },
+  });
+  const result = await runtime.submit(highRisk, { approvalProof: "proof" });
+  assert.equal(result.decision, "plan_ready");
+  assert.deepEqual(verifiedTask, highRisk);
+});
+
 test("task IDs prevent duplicate submissions", async () => {
   const runtime = new AgentRuntime({ registry });
   await runtime.submit(task());
