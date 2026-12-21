@@ -66,9 +66,24 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
     }
     assert.ok(token, "server should issue its one-time access token");
 
-    const dashboard = await fetch(base);
+    const dashboard = await fetch(base + "/ui");
     assert.equal(dashboard.status, 200);
     assert.match(await dashboard.text(), /ASTRION \/ E\.V\.O\./);
+    const setCookie = dashboard.headers.get("set-cookie") || "";
+    const sessionCookie = setCookie.match(/(?:^|,\\s*)evo_session=([^;]+)/)?.[1];
+    assert.ok(sessionCookie, "dashboard should issue an HttpOnly session cookie");
+    assert.match(setCookie, /HttpOnly/i);
+    assert.match(setCookie, /SameSite=Strict/i);
+    assert.match(setCookie, /Secure/i);
+
+    const unauthenticated = await fetch(base + "/status");
+    assert.equal(unauthenticated.status, 401, "private API should reject requests without a session");
+    const cookieStatus = await fetch(base + "/status", {
+      headers: { Cookie: `evo_session=${sessionCookie}` }
+    });
+    assert.equal(cookieStatus.status, 200, await cookieStatus.text());
+    const cookieStatusBody = await cookieStatus.json();
+    assert.equal(cookieStatusBody.status, "ready");
 
     const navigation = await fetch(base + "/navigate", {
       method: "POST",
