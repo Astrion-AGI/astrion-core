@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validatePublicUrl, validateAction, isBlockedButton } from "./policy.mjs";
+import { validatePublicUrl, validateAction, isBlockedButton, assertApprovalPage } from "./policy.mjs";
 
 test("allows public HTTPS sites", () => {
   assert.equal(validatePublicUrl("https://example.com/path").hostname, "example.com");
@@ -24,4 +24,10 @@ test("blocks high-impact actions and credential fields", () => {
 test("blocks submit buttons even if their visible label looks harmless", () => {
   assert.equal(isBlockedButton({text:"Continue",type:"submit"}), true);
   assert.equal(isBlockedButton({text:"Open details",type:"button"}), false);
+});
+
+test("one-use approvals are bound to the exact page URL", () => {
+  assert.equal(assertApprovalPage("https://example.com/form", "https://example.com/form"), true);
+  assert.throws(() => assertApprovalPage("https://example.com/other", "https://example.com/form"), /page changed/i);
+  assert.throws(() => assertApprovalPage("https://evil.example", "https://example.com/form"), /page changed/i);
 });
