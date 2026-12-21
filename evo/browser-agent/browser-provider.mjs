@@ -40,7 +40,7 @@ export async function connectBrowserSession(chromium, options = {}) {
     if (apiUrl.protocol !== "https:" || !BROWSERLESS_HOSTS.has(apiUrl.hostname) ||
         (apiUrl.port && apiUrl.port !== "443") || apiUrl.username || apiUrl.password ||
         apiUrl.pathname !== "/" || apiUrl.search || apiUrl.hash) {
-      throw new Error("Browserless API origin must be an approved HTTPS Browserless host in a shared-cloud region.");
+      throw new Error("Browserless API origin must be an approved HTTPS Browserless host (approved HTTPS shared-cloud Browserless host).");
     }
 
     const sessionFile = options.sessionFile;
