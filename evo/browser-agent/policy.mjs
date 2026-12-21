@@ -22,12 +22,12 @@ export function validatePublicUrl(raw) {
   try { url = new URL(raw); } catch { throw new Error("Enter a valid website URL."); }
   if (url.protocol !== "https:") throw new Error("Only HTTPS websites are allowed.");
   if (url.username || url.password) throw new Error("URLs containing credentials are not allowed.");
-  const host = url.hostname.toLowerCase();
+  const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "");
   if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
       host.endsWith(".internal") || host.endsWith(".test")) throw new Error("Private and local network destinations are blocked.");
   const family = net.isIP(host);
   if (family === 4 && isPrivateIPv4(host)) throw new Error("Private network destinations are blocked.");
-  if (family === 6 && isPrivateIPv6(host)) throw new Error("Private network destinations are blocked.");
+  if (family === 6) throw new Error("IPv6 literal destinations are not supported by this prototype.");
   return url;
 }
 
