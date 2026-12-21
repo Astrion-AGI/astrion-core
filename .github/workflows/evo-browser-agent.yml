@@ -30,4 +30,5 @@ jobs:
       - run: node --check policy.mjs
       - run: node --check remote-policy.mjs
       - run: node --check remote-worker.mjs
+      - run: node --check remote-proxy.mjs
       - run: npm test
