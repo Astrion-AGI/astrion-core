@@ -12,7 +12,7 @@ function browserlessUrl(raw, protocol, hostname) {
   try { url = new URL(raw); } catch { return false; }
   return url.protocol === protocol && url.hostname === hostname &&
     (!url.port || url.port === "443") && !url.username && !url.password &&
-    !url.hash && url.pathname.startsWith("/session/");
+    !url.hash && url.pathname !== "/";
 }
 
 function validSessionState(state, hostname) {
@@ -40,7 +40,7 @@ export async function connectBrowserSession(chromium, options = {}) {
     if (apiUrl.protocol !== "https:" || !BROWSERLESS_HOSTS.has(apiUrl.hostname) ||
         (apiUrl.port && apiUrl.port !== "443") || apiUrl.username || apiUrl.password ||
         apiUrl.pathname !== "/" || apiUrl.search || apiUrl.hash) {
-      throw new Error("Browserless API origin must be an approved HTTPS shared-cloud Browserless host.");
+      throw new Error("Browserless API origin must be an approved HTTPS Browserless host in a shared-cloud region.");
     }
 
     const sessionFile = options.sessionFile;
