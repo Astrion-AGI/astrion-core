@@ -2,7 +2,9 @@
 -- No browser action is executed by this queue. The worker accepts only start/status/stop.
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
-grant usage on schema private to service_role;
+-- Authenticated users need schema usage for the existing, explicitly granted tenant helper functions.
+-- This does not grant access to the service-role-only command table below.
+grant usage on schema private to authenticated, service_role;
 
 create table if not exists private.evo_control_commands (
   id uuid primary key default gen_random_uuid(),
@@ -29,7 +31,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = pg_catalog, private
-as $
+as $$
 declare
   claimed jsonb;
 begin
@@ -54,7 +56,7 @@ begin
 
   return claimed;
 end;
-$;
+$$;
 
 create or replace function public.evo_complete_command(
   p_id uuid,
