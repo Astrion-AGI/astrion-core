@@ -74,3 +74,9 @@ test("runtime exposes task status without mutable internal references", async ()
   snapshot.status = "tampered";
   assert.equal(runtime.getTask("RUN-001").status, "dry_run_completed");
 });
+
+test("create() loads the default registry when none is supplied", async () => {
+  const runtime = await AgentRuntime.create();
+  const result = await runtime.submit(task({ task_id: "RUN-003" }));
+  assert.equal(result.decision, "plan_ready");
+});
