@@ -23,7 +23,7 @@ test("lists only an allowlisted set of company properties", async () => {
 
 test("validates company ID and page cursor", async () => {
   const connector = new HubSpotReadOnlyConnector({ accessToken: "x", fetchImpl: async () => new Response("{}") });
-  assert.throws(() => connector.getCompany("1/../contacts"), /numeric/);
+  await assert.rejects(connector.getCompany("1/../contacts"), /numeric/);
   await assert.rejects(connector.listCompanies({ after: "../admin" }), /cursor/);
   await assert.rejects(connector.listCompanies({ limit: 101 }), /limit/);
 });
