@@ -45,6 +45,7 @@ jobs:
           EVO_MAX_TEXT_CHARS: ${{ inputs.max_text_chars }}
         run: node remote-worker.mjs
       - name: Save inspection result
+        id: upload
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -52,3 +53,22 @@ jobs:
           path: evo/browser-agent/evo-result/
           if-no-files-found: ignore
           retention-days: 1
+      - name: Write run summary
+        if: always()
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+          RUN_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "## E.V.O. public-page inspection"
+            echo
+            echo "- Result: **${RUN_STATUS}**"
+            echo "- Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            if [ -n "${ARTIFACT_URL}" ]; then
+              echo "- [Open inspection artifact](${ARTIFACT_URL})"
+            else
+              echo "- No artifact was produced; inspect the run logs for the validation error."
+            fi
+            echo
+            echo "Read-only mode: no login, clicks, form submissions, uploads, downloads, or purchases."
+          } >> "${GITHUB_STEP_SUMMARY}"
