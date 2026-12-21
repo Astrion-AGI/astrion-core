@@ -81,7 +81,7 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
     const cookieStatus = await fetch(base + "/status", {
       headers: { Cookie: `evo_session=${sessionCookie}` }
     });
-    assert.equal(cookieStatus.status, 200, await cookieStatus.text());
+    assert.equal(cookieStatus.status, 200, "session cookie should authenticate the dashboard API");
     const cookieStatusBody = await cookieStatus.json();
     assert.equal(cookieStatusBody.status, "ready");
 
