@@ -24,6 +24,8 @@ declare
   tenant_b uuid;
   enquiry_a uuid;
   enquiry_b uuid;
+  task_a uuid;
+  task_b uuid;
   visible_count integer;
   changed_count integer;
   rejected boolean := false;
@@ -73,6 +75,68 @@ begin
   end;
   if not rejected then
     raise exception 'Privilege failure: authenticated user directly inserted a membership';
+  end if;
+
+  -- User A creates a task in tenant A.
+  insert into public.agent_tasks (
+    tenant_id, created_by, task_id, owner_agent, objective, deliverable,
+    acceptance_criteria, requested_actions, risk_level, approval_required
+  ) values (
+    tenant_a, auth.uid(), 'AGENT-A01', 'ATLAS',
+    'Review public market information for ASTRION.',
+    'A concise evidence-based research brief.',
+    '["Cite all public sources."]'::jsonb,
+    array['read_project_docs'], 'low', false
+  ) returning id into task_a;
+
+  -- User B creates a task in tenant B.
+  perform set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  insert into public.agent_tasks (
+    tenant_id, created_by, task_id, owner_agent, objective, deliverable,
+    acceptance_criteria, requested_actions, risk_level, approval_required
+  ) values (
+    tenant_b, auth.uid(), 'AGENT-B01', 'ATLAS',
+    'Review public market information for tenant B.',
+    'A concise evidence-based research brief.',
+    '["Cite all public sources."]'::jsonb,
+    array['read_project_docs'], 'low', false
+  ) returning id into task_b;
+
+  -- User A must not see or enqueue work into tenant B.
+  perform set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  select count(*) into visible_count
+  from public.agent_tasks where tenant_id = tenant_b;
+  if visible_count <> 0 then
+    raise exception 'Agent queue RLS failure: user A can read user B tasks';
+  end if;
+
+  rejected := false;
+  begin
+    insert into public.agent_tasks (
+      tenant_id, created_by, task_id, owner_agent, objective, deliverable,
+      acceptance_criteria, requested_actions, risk_level, approval_required
+    ) values (
+      tenant_b, auth.uid(), 'AGENT-X01', 'ATLAS',
+      'Attempt a cross-tenant task insertion.',
+      'This task must be rejected.',
+      '["The insert must fail."]'::jsonb,
+      array['read_project_docs'], 'low', false
+    );
+  exception when insufficient_privilege then
+    rejected := true;
+  end;
+  if not rejected then
+    raise exception 'Agent queue RLS failure: user A inserted into tenant B';
+  end if;
+
+  rejected := false;
+  begin
+    update public.agent_tasks set status = 'completed' where id = task_a;
+  exception when insufficient_privilege then
+    rejected := true;
+  end;
+  if not rejected then
+    raise exception 'Agent queue privilege failure: authenticated user changed worker status';
   end if;
 
   update public.enquiries set status = 'qualified' where id = enquiry_a;
