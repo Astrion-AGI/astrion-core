@@ -2,7 +2,7 @@ name: E.V.O. Browser Agent Tests
 
 on:
   push:
-    branches: [feat/evo-browser-agent-local, feat/evo-remote-browser-worker]
+    branches: [feat/evo-browser-agent-local, feat/evo-remote-browser-worker, feat/evo-browser-agent-mainline]
     paths:
       - "evo/browser-agent/**"
       - ".github/workflows/evo-browser-agent.yml"
