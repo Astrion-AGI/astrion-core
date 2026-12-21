@@ -68,3 +68,9 @@ In Codespaces mode Chromium runs headlessly. The dashboard displays page inspect
 GitHub Free personal accounts currently include 120 Codespaces core-hours and 15 GB-month storage. A 2-core machine consumes about two core-hours per active hour. Organization accounts do not include a free Codespaces quota; when using a Free organization repository, Codespaces usage is charged to the creating member's personal account. If the personal quota is exhausted, stop until it renews rather than enabling paid usage.
 
 The browser server accepts the exact forwarded Codespaces origin derived from the Codespace environment, requires its random bearer token for API routes, and the forwarded port is configured as private. Never change the port visibility to public. This remains an experimental, single-user supervised browser, not a hardened multi-tenant production service. It is an on-demand alternative for interactive sessions, not a 24/7 hosted replacement. End-to-end testing in a real Codespace is still required before retiring any other browser service.
+
+## Current activation boundary
+
+The Browserless credential used by GitHub Actions is a **repository Actions secret**. GitHub does not automatically expose Actions secrets to a Codespace. To run the interactive E.V.O. server inside a Codespace with Browserless enabled, add the same credential separately as a **Codespaces secret** named `ASTRION_BROWSERLESS_TOKEN` (and make it available to this repository), then restart/rebuild that Codespace. Keep the forwarded port private.
+
+No OpenAI/LLM task planner is connected in this version. The dashboard is a supervised browser-control interface: navigation, inspection, and individually approved bounded actions. The Browserless live smoke test proves remote browser connectivity only; it does not prove a full Android-to-Codespaces session or autonomous task execution.
