@@ -35,7 +35,9 @@ test("queue client claims with the fixed RPC and server-only headers", async () 
 });
 
 test("queue client rejects insecure endpoints and invalid leases", async () => {
-  assert.throws(() => new SupabaseTaskQueue({ url: "http://example.supabase.co", serviceKey: "x" }), /HTTPS/);
+  assert.throws(() => new SupabaseTaskQueue({ url: "http://example.supabase.co", serviceKey: "x" }), /official HTTPS/);
+  assert.throws(() => new SupabaseTaskQueue({ url: "https://attacker.example", serviceKey: "x" }), /official HTTPS/);
+  assert.throws(() => new SupabaseTaskQueue({ url: "https://example.supabase.co:8443", serviceKey: "x" }), /official HTTPS/);
   const queue = new SupabaseTaskQueue({ url: "https://example.supabase.co", serviceKey: "x", fetchImpl: async () => new Response("[]") });
   assert.rejects(queue.claimNext("worker-01", 5), /leaseSeconds/);
 });
@@ -80,4 +82,19 @@ test("worker reports a lost lease instead of claiming completion", async () => {
   const runtime = { submit: async () => ({ decision: "plan_ready", status: "dry_run_completed", reasons: [], plan: {} }) };
   const result = await processNextTask({ queue, runtime, workerId: "worker-01" });
   assert.equal(result.outcome, "lease_lost");
+});
+
+test("queue client enforces the response limit while streaming", async () => {
+  const queue = new SupabaseTaskQueue({
+    url: "https://example.supabase.co",
+    serviceKey: "server-secret",
+    fetchImpl: async () => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(40 * 1024));
+        controller.enqueue(new Uint8Array(30 * 1024));
+        controller.close();
+      },
+    }), { status: 200 }),
+  });
+  await assert.rejects(queue.claimNext("worker-01"), /response exceeded the configured size limit/);
 });
