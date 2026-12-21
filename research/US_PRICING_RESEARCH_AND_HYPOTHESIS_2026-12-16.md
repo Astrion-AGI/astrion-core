@@ -93,3 +93,27 @@ Do not select a beachhead from competitor prices alone. Use customer discovery t
 ## Decision requested
 
 Recommended next step: founder approves or revises the $19/month test hypothesis. This approval would authorise further validation and draft pricing presentation only; it would **not** authorise a sale, Paddle Live activation or collection of payments.
+
+
+## Official pricing-page recheck — 21 December 2026
+
+A fresh check of vendor pages found the earlier snapshot broadly directionally correct, with some dynamic pricing differences:
+
+| Vendor | Current public page observation | Comparison note |
+|---|---:|---|
+| Jobber | Core $29/month annual billing; Connect $99; Grow $149 (single-user entry pricing) | Annual-prepaid amounts; higher tiers add automation, reminders, payments and reporting. |
+| Housecall Pro | Basic $59/month annual or $79 monthly; Essentials $149 annual or $189 monthly | One user on Basic, five users on Essentials; scheduling, dispatch, estimates, invoicing and payments make it a broader field-service suite. |
+| HoneyBook | Starter page displays about $29–$30/month annual and $36/month monthly; Essentials $49 annual/$59 monthly; Premium $109 annual/$129 monthly | Promotions and page variants can alter displayed amounts; verify checkout price before any future comparison. |
+| Bonsai | Basic $9/user/month annual; Essentials $19; Premium $29; Elite $49 (annual billing) | Current page also displays monthly rates of $15/$25/$39/$59. |
+| Pipedrive | Lite $14/seat/month annual | CRM/lead pipeline baseline; plan tiers and add-ons differ. |
+| Smith.ai AI Receptionist | Basic $50/month for 25 calls; Pro $150/month for 75 calls | Usage-limited voice intake/qualification; not a direct workflow equivalent. |
+
+Official pages checked:
+- Jobber: https://www.getjobber.com/pricing/
+- Housecall Pro: https://www.housecallpro.com/pricing/
+- HoneyBook: https://www.honeybook.com/pricing
+- Bonsai: https://www.hellobonsai.com/pricing
+- Pipedrive: https://www.pipedrive.com/en/pricing
+- Smith.ai: https://smith.ai/pricing/ai-receptionist
+
+These are public page observations on 21 December 2026, not binding quotes. Prices vary with billing cadence, promotions, seats, taxes, country and plan selection. Do not infer ASTRION willingness to pay from this table. The $19/month entry price remains a research hypothesis, not a public offer or approved sale price.
