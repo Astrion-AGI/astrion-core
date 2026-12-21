@@ -1,3 +1,5 @@
+import { validateAction, isBlockedButton } from "./policy.mjs";
+
 const MAX_GOAL_CHARS = 1000;
 
 const SYSTEM_INSTRUCTIONS = `You are E.V.O., a cautious browser task planner.
@@ -48,16 +50,18 @@ export function validatePlannerResult(raw, page) {
     throw new Error("The AI planner proposed an invalid field value.");
   }
   const candidates = action.type === "click"
-    ? (Array.isArray(page?.buttons) ? page.buttons : []).map(item => item.text)
-    : (Array.isArray(page?.fields) ? page.fields : []).map(item => item.label);
-  if (!candidates.includes(action.target)) {
-    throw new Error("The AI planner target is not an exact visible label on the current page.");
+    ? (Array.isArray(page?.buttons) ? page.buttons : []).filter(item => !item.disabled)
+    : (Array.isArray(page?.fields) ? page.fields : []).filter(item =>
+        !item.disabled && !/password|email|tel|number|date|hidden|file|payment|otp|one-time-code/i.test(String(item.kind || "")));
+  const candidate = candidates.find(item => (action.type === "click" ? item.text : item.label) === action.target);
+  if (!candidate) {
+    throw new Error("The AI planner target is not an enabled, safe, exact visible label on the current page.");
   }
-  return {
-    status: "action",
-    message: result.message,
-    action: { type: action.type, target: action.target, ...(action.type === "click" ? {} : { value: action.value }) }
-  };
+  const safeAction = validateAction(action);
+  if (action.type === "click" && isBlockedButton({ text: candidate.text, type: candidate.type || "", href: candidate.href || "" })) {
+    throw new Error("The AI planner proposed a blocked sign-in, submit, destructive or external-commit control.");
+  }
+  return { status: "action", message: result.message, action: safeAction };
 }
 
 export async function generateNextAction({ goal, page, apiKey = process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY, model = process.env.ASTRION_EVO_MODEL || "gpt-6.2-sol", fetchImpl = fetch }) {
