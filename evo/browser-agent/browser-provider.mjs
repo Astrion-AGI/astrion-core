@@ -32,7 +32,10 @@ export async function connectBrowserSession(chromium, options = {}) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ttl: options.ttlMs || 86_400_000, headless: true, browser: "chromium" })
       });
-      if (!response.ok) throw new Error(`Browserless session creation failed (${response.status}).`);
+      if (!response.ok) {
+        const detail = (await response.text()).replace(/\\s+/g, " ").trim().slice(0, 400);
+        throw new Error(`Browserless session creation failed (${response.status})${detail ? `: ${detail}` : "."}`);
+      }
       const session = await response.json();
       if (!session?.connect?.startsWith("wss://") || !session?.stop?.startsWith("https://")) {
         throw new Error("Browserless returned an invalid session response.");
