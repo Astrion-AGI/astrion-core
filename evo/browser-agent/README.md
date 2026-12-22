@@ -83,7 +83,7 @@ After installing, add these as **Codespaces secrets** for the ASTRION repository
 
 The server reads these environment variables only at startup. Restart the Codespace after adding or rotating them. Do not paste the private key into ChatGPT, source files, issue comments, logs, or browser JavaScript. The integration status endpoint reports whether the three variables are present but never returns their values.
 
-The supervised command queue adds `github_status`, `github_repositories`, `github_issues`, `github_pulls` and `github_workflows`. These commands have exact payload validation and route only to GET endpoints. The queue constraint change is in migration `20261222153000_evo_github_readonly_commands.sql`; apply it only when deploying this branch's matching worker code. The Codespaces worker must be restarted onto the matching branch before queueing these new commands.
+The supervised command queue adds `github_status`, `github_repositories`, `github_issues`, `github_pulls` and `github_workflows`. These commands have exact payload validation and route only to GET endpoints. Issue, pull-request and workflow commands default to `Astrion-AGI/astrion-core` when owner/repo are omitted; optionally override with trusted server environment variables `ASTRION_GITHUB_OWNER` and `ASTRION_GITHUB_REPO`. Explicit overrides are still strictly validated. The queue constraint change is in migration `20261222153000_evo_github_readonly_commands.sql`; apply it only when deploying this branch's matching worker code. The Codespaces worker must be restarted onto the matching branch before queueing these new commands.
 
 ## Network and safety boundaries
 

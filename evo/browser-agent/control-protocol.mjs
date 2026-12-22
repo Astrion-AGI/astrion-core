@@ -1,3 +1,7 @@
+const OWNER_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,98}[A-Za-z0-9])?$/;
+const DEFAULT_GITHUB_OWNER = process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI";
+const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
+
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","github_status","github_repositories"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
 const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,"navigate","plan","prepare","execute"]);
@@ -15,13 +19,16 @@ export function validateControlCommand(row) {
     exact();
   } else if (GITHUB_REPO_COMMANDS.has(row.command)) {
     exact("owner", "repo", "state");
-    if (typeof payload.owner !== "string" || !/^[A-Za-z0-9_.-]{1,100}$/.test(payload.owner) ||
-        typeof payload.repo !== "string" || !/^[A-Za-z0-9_.-]{1,100}$/.test(payload.repo)) {
+    const owner = payload.owner ?? DEFAULT_GITHUB_OWNER;
+    const repo = payload.repo ?? DEFAULT_GITHUB_REPO;
+    if (typeof owner !== "string" || !OWNER_REPO.test(owner) ||
+        typeof repo !== "string" || !OWNER_REPO.test(repo)) {
       throw new Error(row.command + " requires a valid owner and repository.");
     }
     if (payload.state !== undefined && !["open", "closed", "all"].includes(payload.state)) {
       throw new Error("GitHub state must be open, closed, or all.");
     }
+    return { ...payload, owner, repo };
   } else if (row.command === "navigate") {
     exact("url");
     if (typeof payload.url !== "string" || !payload.url.trim() || payload.url.length > 2048) {
