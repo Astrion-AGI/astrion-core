@@ -106,8 +106,9 @@ The server-side planner supports four independently configured providers:
 | Anthropic / Claude | `ASTRION_ANTHROPIC_API_KEY` | `claude-sonnet-5-6` |
 | DeepSeek | `ASTRION_DEEPSEEK_API_KEY` | `deepseek-flash` |
 | Qwen | `ASTRION_QWEN_API_KEY` | `qwen3.7-plus` |
+| Groq (optional execution backend, not a fifth core research-team member) | `ASTRION_GROQ_API_KEY` | `openai/gpt-oss-20b` |
 
-Select one provider with `ASTRION_EVO_PROVIDER=openai|anthropic|deepseek|qwen`. An optional `ASTRION_EVO_MODEL` overrides the selected provider's default model. Keep all keys in the trusted server environment only; never put them in browser JavaScript, GitHub Pages, workflow inputs, source control or chat.
+Select one provider with `ASTRION_EVO_PROVIDER=openai|anthropic|deepseek|qwen|groq`. Groq is an optional execution backend; the core independent research team remains ChatGPT, Claude, DeepSeek and Qwen. Each provider accepts its own model override (`ASTRION_OPENAI_MODEL`, `ASTRION_ANTHROPIC_MODEL`, `ASTRION_DEEPSEEK_MODEL`, `ASTRION_QWEN_MODEL`, or `ASTRION_GROQ_MODEL`); the shared `ASTRION_EVO_MODEL` remains a fallback override. Keep all keys in the trusted server environment only; never put them in browser JavaScript, GitHub Pages, workflow inputs, source control or chat.
 
 The primary planner still proposes one next action. When the optional independent review gate is configured below, up to three other providers can challenge that proposal before it is returned. This is sequential independent review, not a free-form multi-model debate or autonomous execution. All proposals remain subject to exact-target validation, the browser safety policy and human approval. Provider calls require the corresponding server-side credential and available quota. No provider is called by CI tests.
 
