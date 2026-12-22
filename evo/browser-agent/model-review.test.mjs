@@ -6,7 +6,7 @@ const page = {
   title: "Demo", url: "https://example.com", text: "Public page",
   buttons: [{ text: "Open details", disabled: false }], links: [], fields: []
 };
-const plan = { status: "action", message: "Open details.", action: { type: "click", target: "Open details" } };
+const plan = { status: "action", message: "Open details.", action: { type: "click", target: "Open details" } };\nconst env = { ASTRION_ANTHROPIC_API_KEY: "test-anthropic", ASTRION_DEEPSEEK_API_KEY: "test-deepseek" };
 
 test("review providers are opt-in, unique, supported, and separate from primary", () => {
   assert.deepEqual(parseReviewProviders("", "openai"), []);
@@ -20,7 +20,7 @@ test("review providers are opt-in, unique, supported, and separate from primary"
 test("independent reviewer can approve without executing the action", async () => {
   const calls = [];
   const result = await reviewProposedAction({
-    goal: "Open details", page, plan, providers: ["anthropic", "deepseek"], env: {},
+    goal: "Open details", page, plan, providers: ["anthropic", "deepseek"], env,
     fetchImpl: async (url, options) => {
       calls.push({ url, options });
       return { ok: true, json: async () => ({ content: [{ type: "text", text: JSON.stringify({ approved: true, concerns: "The target matches the visible button." }) }] }) };
@@ -36,7 +36,7 @@ test("independent reviewer can approve without executing the action", async () =
 test("first rejection stops later reviewers and blocks the action", async () => {
   let calls = 0;
   const result = await reviewProposedAction({
-    goal: "Open details", page, plan, providers: ["anthropic", "deepseek"], env: {},
+    goal: "Open details", page, plan, providers: ["anthropic", "deepseek"], env,
     fetchImpl: async () => {
       calls++;
       return { ok: true, json: async () => ({ content: [{ type: "text", text: JSON.stringify({ approved: false, concerns: "The action is not necessary." }) }] }) };
@@ -49,14 +49,14 @@ test("first rejection stops later reviewers and blocks the action", async () => 
 
 test("malformed reviewer output fails closed", async () => {
   await assert.rejects(reviewProposedAction({
-    goal: "Open details", page, plan, providers: ["anthropic"], env: {},
+    goal: "Open details", page, plan, providers: ["anthropic"], env,
     fetchImpl: async () => ({ ok: true, json: async () => ({ content: [{ type: "text", text: "not json" }] }) })
   }), /not approved/);
 });
 
 test("reviewer errors do not expose provider response bodies", async () => {
   await assert.rejects(reviewProposedAction({
-    goal: "Open details", page, plan, providers: ["anthropic"], env: {},
+    goal: "Open details", page, plan, providers: ["anthropic"], env,
     fetchImpl: async () => ({ ok: false, status: 429, text: async () => "private quota payload" })
   }), error => error.statusCode === 429 && !error.message.includes("private"));
 });
