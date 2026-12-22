@@ -126,7 +126,7 @@ test("requires independent review approval before returning a browser action", a
     action: { type: "click", target: "Open details" }
   });
   const result = await generateNextAction({
-    goal: "Open the details panel", page, apiKey: "primary-test-key", env: {},
+    goal: "Open the details panel", page, apiKey: "primary-test-key", env: { ASTRION_ANTHROPIC_API_KEY: "test-anthropic", ASTRION_DEEPSEEK_API_KEY: "test-deepseek" },
     reviewProviders: "anthropic",
     fetchImpl: async (url, options) => {
       calls.push(url);
@@ -144,7 +144,7 @@ test("requires independent review approval before returning a browser action", a
 
 test("an independent reviewer rejection turns a proposed action into ask", async () => {
   const result = await generateNextAction({
-    goal: "Open the details panel", page, apiKey: "primary-test-key", env: {},
+    goal: "Open the details panel", page, apiKey: "primary-test-key", env: { ASTRION_ANTHROPIC_API_KEY: "test-anthropic", ASTRION_DEEPSEEK_API_KEY: "test-deepseek" },
     reviewProviders: "deepseek",
     fetchImpl: async url => url === "https://api.openai.com/v1/responses"
       ? { ok: true, json: async () => ({ output_text: JSON.stringify({
@@ -162,7 +162,7 @@ test("an independent reviewer rejection turns a proposed action into ask", async
 
 test("does not allow primary provider to review its own action", async () => {
   await assert.rejects(generateNextAction({
-    goal: "Open details", page, apiKey: "primary-test-key", env: {},
+    goal: "Open details", page, apiKey: "primary-test-key", env: { ASTRION_ANTHROPIC_API_KEY: "test-anthropic", ASTRION_DEEPSEEK_API_KEY: "test-deepseek" },
     reviewProviders: "openai",
     fetchImpl: async () => { throw new Error("must not run"); }
   }), /distinct from the primary/);
