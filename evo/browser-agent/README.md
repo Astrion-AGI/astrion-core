@@ -109,7 +109,7 @@ The server-side planner supports four independently configured providers:
 
 Select one provider with `ASTRION_EVO_PROVIDER=openai|anthropic|deepseek|qwen`. An optional `ASTRION_EVO_MODEL` overrides the selected provider's default model. Keep all keys in the trusted server environment only; never put them in browser JavaScript, GitHub Pages, workflow inputs, source control or chat.
 
-This change makes the planner provider-neutral; it does **not** yet run a multi-model debate or claim that all four providers are connected. The existing browser planner still asks one selected provider for one proposed next action, validates that proposal against the current page and safety policy, and requires the existing approval flow before browser execution. Provider calls are opt-in and require the corresponding provider credential and available quota. No provider is called by CI tests.
+The primary planner still proposes one next action. When the optional independent review gate is configured below, up to three other providers can challenge that proposal before it is returned. This is sequential independent review, not a free-form multi-model debate or autonomous execution. All proposals remain subject to exact-target validation, the browser safety policy and human approval. Provider calls require the corresponding server-side credential and available quota. No provider is called by CI tests.
 
 
 ### Independent model review gate (opt-in)
