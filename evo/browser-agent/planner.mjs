@@ -86,14 +86,10 @@ export async function generateNextAction({ goal, page, apiKey = process.env.ASTR
   if (typeof goal !== "string" || !goal.trim() || goal.length > MAX_GOAL_CHARS) {
     throw new Error("Enter a task between 1 and 1000 characters.");
   }
-  if (!apiKey) {
-    const error = new Error("AI planning is not configured. Add ASTRION_OPENAI_API_KEY to the Codespace environment to enable it.");
-    error.statusCode = 503;
-    throw error;
-  }
   if (!page || typeof page.url !== "string" || !Array.isArray(page.buttons) || !Array.isArray(page.fields)) {
     throw new Error("Open and inspect a website before asking E.V.O. to plan.");
   }
+  if (!apiKey) return generateOfflinePlan(goal, page);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25_000);
   try {
