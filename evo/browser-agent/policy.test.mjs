@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validatePublicUrl, validateAction, isBlockedButton, isSensitiveInput, assertApprovalPage } from "./policy.mjs";
+import { validatePublicUrl, validateAction, isBlockedButton, isBlockedLink, isSensitiveInput, assertApprovalPage } from "./policy.mjs";
 
 test("allows public HTTPS sites", () => {
   assert.equal(validatePublicUrl("https://example.com/path").hostname, "example.com");
@@ -10,6 +10,16 @@ test("blocks insecure, private and literal IPv6 destinations", () => {
     assert.throws(() => validatePublicUrl(url));
   }
 });
+test("accepts visible HTTPS link actions without a text payload", () => {
+  assert.deepEqual(validateAction({ type: "open_link", target: "Learn more" }), { type: "open_link", target: "Learn more" });
+  assert.equal(isBlockedLink({ text: "Learn more", href: "https://iana.org/help/example-domains" }), false);
+});
+test("blocks risky and downloadable links", () => {
+  assert.equal(isBlockedLink({ text: "Submit application", href: "https://example.com/" }), true);
+  assert.equal(isBlockedLink({ text: "Download report", href: "https://example.com/report", download: true }), true);
+  assert.equal(isBlockedLink({ text: "Continue", href: "https://example.com/checkout" }), true);
+});
+
 test("accepts a constrained text-field action", () => {
   assert.deepEqual(validateAction({type:"fill",target:"Company name",value:"Astrion"}), {type:"fill",target:"Company name",value:"Astrion"});
 });
