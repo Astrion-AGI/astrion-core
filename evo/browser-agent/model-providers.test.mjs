@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildProviderRequest, extractProviderText, listSupportedProviders, requestModelPlan } from "./model-providers.mjs";
 
-test("exposes the four core providers plus optional Groq execution backend", () => {
+test("exposes the four configured independent model providers", () => {
   assert.deepEqual(listSupportedProviders(), ["openai", "anthropic", "deepseek", "qwen", "groq"]);
 });
 
