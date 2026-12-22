@@ -29,7 +29,7 @@ test("accepts only an exact visible HTTPS link target", () => {
 
 test("rejects unsafe or invented link targets", () => {
   const unsafe = { buttons: [], fields: [], links: [{ text: "Continue", href: "javascript:alert(1)" }] };
-  assert.throws(() => validatePlannerResult({ status: "action", message: "Open link.", action: { type: "open_link", target: "Continue" } }, unsafe), /blocked|valid website URL/i);
+  assert.throws(() => validatePlannerResult({ status: "action", message: "Open link.", action: { type: "open_link", target: "Continue" } }, unsafe), /blocked|public HTTPS/i);
   assert.throws(() => validatePlannerResult({ status: "action", message: "Open link.", action: { type: "open_link", target: "Unknown" } }, page), /exact visible label/);
 });
 
