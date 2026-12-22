@@ -2,3 +2,6 @@ project_id = "astrion-business-assistant"
 
 [functions.api]
 verify_jwt = false # API validates user JWTs internally; health route is public.
+
+[functions.contra-mcp]
+verify_jwt = false # OAuth callback is public; all other routes validate the caller JWT and workspace membership internally.
