@@ -16,7 +16,7 @@ async function freePort() {
   return port;
 }
 
-test("Codespaces server serves dashboard and permits only its exact forwarded origin", async () => {
+test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF proof and rejects hostile origins", async () => {
   const port = await freePort();
   const origin = `https://astrion-ci-${port}-${port}.app.github.dev`;
   const child = spawn(process.execPath, ["server.mjs"], {
@@ -113,6 +113,11 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
       body: JSON.stringify({ url: "https://example.com/" })
     });
     assert.equal(missingMutationCsrf.status, 403, "authenticated mutations must reject missing CSRF proof");
+    const wrongMutationCsrf = await fetch(base + "/navigate", {
+      method: "POST", headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": "0".repeat(64) },
+      body: JSON.stringify({ url: "https://example.com/" })
+    });
+    assert.equal(wrongMutationCsrf.status, 403, "authenticated mutations must reject forged CSRF proof");
     const navigation = await fetch(base + "/navigate", {
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
@@ -128,7 +133,7 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
       method: "OPTIONS",
       headers: {
         Origin: origin,
-        "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Method": "POST",
         "Access-Control-Request-Headers": "authorization,content-type,x-evo-csrf"
       }
     });
