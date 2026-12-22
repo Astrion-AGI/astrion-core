@@ -17,7 +17,16 @@ export function isReadOnlyRequestMethod(method) {
   return method === "GET" || method === "HEAD";
 }
 
+export function parseMaxTextChars(raw = "8000") {
+  const value = raw === "" ? "8000" : raw;
+  if (typeof value !== "string" || !/^\d+$/.test(value)) throw new Error("Text limit must be an integer from 1000 to 12000.");
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1000 || parsed > 12000) throw new Error("Text limit must be an integer from 1000 to 12000.");
+  return parsed;
+}
+
 export function parsePublicHttpsUrl(raw) {
+  if (typeof raw !== "string" || raw.length > 2048) throw new Error("URL must be a string no longer than 2048 characters.");
   let url;
   try { url = new URL(raw); } catch { throw new Error("Enter a valid URL."); }
   if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) {
