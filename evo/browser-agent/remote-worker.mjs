@@ -46,7 +46,7 @@ try {
     serviceWorkers: "block",
     ignoreHTTPSErrors: false,
     acceptDownloads: false,
-    javaScriptEnabled: true
+    javaScriptEnabled: false
   });
 
   // The CONNECT proxy resolves DNS, validates every answer, then dials the
@@ -97,19 +97,15 @@ try {
     page: snapshot
   };
   await writeFile("evo-result/result.json", JSON.stringify(result, null, 2), { mode: 0o600 });
-  console.log(JSON.stringify({
-    ok: true,
-    title: snapshot.title,
-    url: snapshot.url,
-    textCharacters: snapshot.text.length,
-    links: snapshot.links.length
-  }));
+  // Never emit tenant-supplied URLs, page titles, or extracted content to public Actions logs.
+  console.log(JSON.stringify({ ok: true, resultWritten: true, textCharacters: snapshot.text.length, links: snapshot.links.length }));
 } catch (error) {
   await writeFile("evo-result/error.json", JSON.stringify({
     ok: false,
     error: String(error?.message || error).slice(0, 500)
   }, null, 2), { mode: 0o600 });
-  console.error("E.V.O. remote worker failed:", error?.message || error);
+  // Error messages can contain user-supplied URLs; keep public workflow logs generic.
+  console.error("E.V.O. remote worker failed. See private runtime diagnostics.");
   process.exitCode = 1;
 } finally {
   if (browser) await browser.close();
