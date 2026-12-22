@@ -78,7 +78,7 @@ async function mcpPost(url: string, token: string, sessionId: string | null, pay
 async function callContraReadTool(token: string, name: string, args: Record<string,unknown>): Promise<any> {
   const endpoint=env("CONTRA_MCP_URL");
   if(!isHttpsContraUrl(endpoint)||!isAllowedContraReadTool(name))throw new Error("Contra tool is not permitted.");
-  let sessionId=null;
+  let sessionId: string | null = null;
   const init=await mcpPost(endpoint,token,null,{jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-06-18",capabilities:{},clientInfo:{name:"astrion-evo",version:"0.1.0"}}},1);
   sessionId=init.sessionId;
   await mcpPost(endpoint,token,sessionId,{jsonrpc:"2.0",method:"notifications/initialized"},undefined);
@@ -101,14 +101,14 @@ async function getAccessToken(db: ReturnType<typeof createClient>, connection: a
   if(!connection.refresh_token_ciphertext||!connection.refresh_token_iv)throw new Error("Contra connection expired. Reconnect the account.");
   const refresh=await decryptSecret(connection.refresh_token_ciphertext,connection.refresh_token_iv,key);
   const next=await tokenRequest({grant_type:"refresh_token",refresh_token:refresh});
-  const encryptedAccess=await encryptSecret(next.access_token,key);
+  const encryptedAccess=await encryptSecret(String(next.access_token),key);
   const encryptedRefresh=typeof next.refresh_token==="string"?await encryptSecret(next.refresh_token,key):null;
   const expires=Number(next.expires_in);
   const update={access_token_ciphertext:encryptedAccess.ciphertext,access_token_iv:encryptedAccess.iv,token_expires_at:Number.isFinite(expires)&&expires>0?new Date(Date.now()+expires*1000).toISOString():null,updated_at:new Date().toISOString()};
   if(encryptedRefresh){update.refresh_token_ciphertext=encryptedRefresh.ciphertext;update.refresh_token_iv=encryptedRefresh.iv;}
   const {error}=await db.from("evo_provider_connections").update(update).eq("tenant_id",connection.tenant_id).eq("user_id",connection.user_id).eq("provider","contra");
   if(error)throw new Error("Could not safely update the Contra connection.");
-  access=next.access_token;return access;
+  access=String(next.access_token);return access;
 }
 Deno.serve(async(request: Request)=>{
   const origin=request.headers.get("origin");
@@ -129,7 +129,7 @@ Deno.serve(async(request: Request)=>{
       if(membershipCheckError||!stillMember)throw new Error("Workspace membership ended before OAuth completed.");
       const verifier=await decryptSecret(pending.code_verifier_ciphertext,pending.code_verifier_iv,env("ASTRION_INTEGRATION_ENCRYPTION_KEY"));
       const tokens=await tokenRequest({grant_type:"authorization_code",code,redirect_uri:env("CONTRA_OAUTH_REDIRECT_URI"),code_verifier:verifier});
-      const access=await encryptSecret(tokens.access_token,env("ASTRION_INTEGRATION_ENCRYPTION_KEY"));
+      const access=await encryptSecret(String(tokens.access_token),env("ASTRION_INTEGRATION_ENCRYPTION_KEY"));
       const refresh=typeof tokens.refresh_token==="string"?await encryptSecret(tokens.refresh_token,env("ASTRION_INTEGRATION_ENCRYPTION_KEY")):null;
       const expires=Number(tokens.expires_in),scopes=String(tokens.scope||"").split(/\s+/).filter(Boolean);
       const {error:saveError}=await db.from("evo_provider_connections").upsert({
@@ -193,7 +193,7 @@ Deno.serve(async(request: Request)=>{
     const connection=await loadConnection(db,tenantId,identity.user.id);if(!connection)return json({error:"Contra is not connected to this E.V.O. workspace."},409,origin);
     try{
       const token=await getAccessToken(db,connection);
-      let args={};
+      let args: Record<string,unknown> = {};
       if(tool==="list_job_feed"){
         const requestedPreset=typeof body.preset==="string"?body.preset:"";
         const preset=["FOR_YOU","ALL","APPLIED","BOOKMARKED"].includes(requestedPreset)?requestedPreset:"FOR_YOU";
