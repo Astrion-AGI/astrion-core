@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { isReadOnlyRequestMethod, parseMaxTextChars, parsePublicHttpsUrl, resolvePublicAddresses, validateRemoteUrl } from "./remote-policy.mjs";
 
 test("accepts a public HTTPS URL without embedded credentials", () => {
@@ -73,4 +74,9 @@ test("enforces bounded integer text extraction limits", () => {
 
 test("rejects URLs over the worker input length limit", () => {
   assert.throws(() => parsePublicHttpsUrl("https://" + "a".repeat(2048) + ".com"), /2048/);
+});
+
+test("Chromium is configured to block non-proxied WebRTC UDP", async () => {
+  const worker = await readFile(new URL("./remote-worker.mjs", import.meta.url), "utf8");
+  assert.match(worker, /--force-webrtc-ip-handling-policy=disable_non_proxied_udp/);
 });
