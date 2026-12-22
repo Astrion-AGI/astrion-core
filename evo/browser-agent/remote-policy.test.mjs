@@ -76,7 +76,15 @@ test("rejects URLs over the worker input length limit", () => {
   assert.throws(() => parsePublicHttpsUrl("https://" + "a".repeat(2048) + ".com"), /2048/);
 });
 
-test("Chromium is configured to block non-proxied WebRTC UDP", async () => {
+test("Chromium blocks non-proxied WebRTC UDP and page JavaScript", async () => {
   const worker = await readFile(new URL("./remote-worker.mjs", import.meta.url), "utf8");
   assert.match(worker, /--force-webrtc-ip-handling-policy=disable_non_proxied_udp/);
+  assert.match(worker, /javaScriptEnabled:\s*false/);
+  assert.match(worker, /serviceWorkers:\s*"block"/);
+});
+
+test("worker logs do not include page URLs or titles", async () => {
+  const worker = await readFile(new URL("./remote-worker.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(worker, /title:\s*snapshot\.title,\s*url:\s*snapshot\.url/);
+  assert.match(worker, /Never emit tenant-supplied URLs, page titles, or extracted content/);
 });
