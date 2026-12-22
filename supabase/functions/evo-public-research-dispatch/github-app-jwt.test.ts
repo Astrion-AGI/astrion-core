@@ -1,12 +1,6 @@
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { createAppJwt } from "./github-app-jwt.ts";
 
-function toBase64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-}
-
 function fromBase64Url(value: string): Uint8Array {
   const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
   const binary = atob(base64 + "=".repeat((4 - base64.length % 4) % 4));
@@ -47,10 +41,13 @@ async function verifyJwt(jwt: string, publicKey: CryptoKey, appId: string) {
   assertEquals(payload.iss, appId);
   assertEquals(Number.isInteger(payload.iat), true);
   assertEquals(payload.exp - payload.iat, 510);
+  const signatureBytes = fromBase64Url(signaturePart);
+  const signatureBuffer = new Uint8Array(signatureBytes.length);
+  signatureBuffer.set(signatureBytes);
   const verified = await crypto.subtle.verify(
     "RSASSA-PKCS1-v1_5",
     publicKey,
-    fromBase64Url(signaturePart),
+    signatureBuffer.buffer,
     new TextEncoder().encode(headerPart + "." + payloadPart),
   );
   assertEquals(verified, true);
