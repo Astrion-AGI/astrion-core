@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
-import { parseDispatchInput, readBoundedBody } from "./security.ts";
+import { isDispatchExplicitlyEnabled, parseDispatchInput, readBoundedBody } from "./security.ts";
 import { createAppJwt } from "./github-app-jwt.ts";
 
 const REPOSITORY = "Astrion-AGI/astrion-core";
@@ -47,6 +47,11 @@ Deno.serve(async (request: Request) => {
     },
   });
   if (request.method !== "POST") return response({ error: "Method not allowed." }, 405, origin);
+
+  // Safe by default: activation requires an explicit server-side feature flag.
+  if (!isDispatchExplicitlyEnabled(Deno.env.get("ASTRION_PUBLIC_DISPATCH_ENABLED"))) {
+    return response({ error: "Public research dispatch is disabled pending security and policy approval." }, 503, origin);
+  }
 
   const authorization = request.headers.get("Authorization") ?? "";
   if (!authorization.startsWith("Bearer ")) return response({ error: "Authentication required." }, 401, origin);
