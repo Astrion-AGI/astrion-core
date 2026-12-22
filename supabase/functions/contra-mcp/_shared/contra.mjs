@@ -1,4 +1,4 @@
-export const CONTRA_READ_TOOLS = new Set(["whoami", "list_job_feed", "list_portfolio_projects"]);
+const CONTRA_READ_TOOLS = new Set(["whoami", "list_job_feed"]);
 const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 export function isHttpsContraUrl(value) {
   try { const u=new URL(value); return u.protocol==="https:"&&(u.hostname==="contra.com"||u.hostname.endsWith(".contra.com"))&&!u.username&&!u.password&&!u.hash; } catch { return false; }
