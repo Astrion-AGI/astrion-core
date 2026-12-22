@@ -121,6 +121,8 @@ Deno.serve(async(request)=>{
       if(error||!pending)throw new Error("Authorization request expired or was already used.");
       const {data:consumed,error:consumeError}=await db.from("evo_oauth_transactions").update({consumed_at:new Date().toISOString()}).eq("id",pending.id).is("consumed_at",null).select("*").maybeSingle();
       if(consumeError||!consumed)throw new Error("Authorization request has already been consumed.");
+      const {data:stillMember,error:membershipCheckError}=await db.from("memberships").select("tenant_id").eq("tenant_id",pending.tenant_id).eq("user_id",pending.user_id).maybeSingle();
+      if(membershipCheckError||!stillMember)throw new Error("Workspace membership ended before OAuth completed.");
       const verifier=await decryptSecret(pending.code_verifier_ciphertext,pending.code_verifier_iv,env("ASTRION_INTEGRATION_ENCRYPTION_KEY"));
       const tokens=await tokenRequest({grant_type:"authorization_code",code,redirect_uri:env("CONTRA_OAUTH_REDIRECT_URI"),code_verifier:verifier});
       const access=await encryptSecret(tokens.access_token,env("ASTRION_INTEGRATION_ENCRYPTION_KEY"));
