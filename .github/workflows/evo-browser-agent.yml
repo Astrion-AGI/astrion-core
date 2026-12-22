@@ -54,6 +54,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check server.mjs
+          node --check browser-guard.mjs
           node --check csrf-policy.mjs
           node --check network-policy.mjs
           node --check pinned-proxy.mjs
