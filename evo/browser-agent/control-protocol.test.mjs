@@ -112,5 +112,6 @@ test("automatic retries are limited to idempotent read-only commands and transie
   }
   assert.equal(isRetryableControlFailure("github_issues", Object.assign(new Error("timeout"), { name: "TimeoutError" })), true);
   assert.equal(isRetryableControlFailure("github_issues", new TypeError("network unavailable")), true);
+  assert.equal(isRetryableControlFailure("github_issues", new TypeError("invalid response shape")), false);
   assert.equal(isRetryableControlFailure("github_issues", new Error("permanent")), false);
 });
