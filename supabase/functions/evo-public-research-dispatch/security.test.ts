@@ -1,5 +1,12 @@
+Deno.test("dispatcher requires an exact explicit true feature flag", () => {
+  assertEquals(isDispatchExplicitlyEnabled("true"), true);
+  for (const value of [undefined, "", "TRUE", "1", "yes", "false"]) {
+    assertEquals(isDispatchExplicitlyEnabled(value), false);
+  }
+});
+
 import { assertEquals, assertRejects, assertThrows } from "jsr:@std/assert@1";
-import { parseDispatchInput, readBoundedBody } from "./security.ts";
+import { isDispatchExplicitlyEnabled, parseDispatchInput, readBoundedBody } from "./security.ts";
 
 const valid = {
   tenant_id: "123e4567-e89b-42d3-a456-426614174000",
