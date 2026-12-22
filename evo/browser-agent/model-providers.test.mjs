@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildProviderRequest, extractProviderText, listSupportedProviders, requestModelPlan } from "./model-providers.mjs";
 
 test("exposes the four configured independent model providers", () => {
-  assert.deepEqual(listSupportedProviders(), ["openai", "anthropic", "deepseek", "qwen"]);
+  assert.deepEqual(listSupportedProviders(), ["openai", "anthropic", "deepseek", "qwen", "groq"]);
 });
 
 test("builds OpenAI Responses requests without storing prompts", () => {
@@ -28,16 +28,20 @@ test("builds Anthropic Messages requests with server-side key header", () => {
   assert.equal(JSON.parse(request.options.body).messages[0].content, "task");
 });
 
-test("builds DeepSeek and Qwen OpenAI-compatible requests", () => {
+test("builds DeepSeek, Qwen and Groq OpenAI-compatible requests", () => {
   const deepseek = buildProviderRequest({ provider: "deepseek", apiKey: "ds", instructions: "s", input: "u", env: {} });
   const qwen = buildProviderRequest({ provider: "qwen", apiKey: "qw", instructions: "s", input: "u", env: {} });
+  const groq = buildProviderRequest({ provider: "groq", apiKey: "gq", instructions: "s", input: "u", env: {} });
   assert.equal(deepseek.url, "https://api.deepseek.com/chat/completions");
   assert.equal(qwen.url, "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions");
+  assert.equal(groq.url, "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(JSON.parse(groq.options.body).model, "openai/gpt-oss-20b");
   assert.deepEqual(JSON.parse(qwen.options.body).response_format, { type: "json_object" });
 });
 
 test("requires provider-specific server credentials and rejects unknown providers", () => {
   assert.throws(() => buildProviderRequest({ provider: "anthropic", env: {} }), /ASTRION_ANTHROPIC_API_KEY/);
+  assert.throws(() => buildProviderRequest({ provider: "groq", env: {} }), /ASTRION_GROQ_API_KEY/);
   assert.throws(() => buildProviderRequest({ provider: "other", apiKey: "x" }), /Unsupported/);
 });
 
@@ -46,6 +50,7 @@ test("extracts provider-specific text response formats", () => {
   assert.equal(extractProviderText("anthropic", { content: [{ type: "text", text: "claude output" }] }), "claude output");
   assert.equal(extractProviderText("deepseek", { choices: [{ message: { content: "{\"status\":\"ask\"}" } }] }), "{\"status\":\"ask\"}");
   assert.equal(extractProviderText("qwen", { choices: [{ message: { content: [{ type: "text", text: "qwen output" }] } }] }), "qwen output");
+  assert.equal(extractProviderText("groq", { choices: [{ message: { content: "groq output" } }] }), "groq output");
 });
 
 test("sends requests only to fixed provider endpoints", async () => {
@@ -60,6 +65,14 @@ test("sends requests only to fixed provider endpoints", async () => {
   assert.equal(seen.url, "https://api.deepseek.com/chat/completions");
   assert.equal(seen.options.headers.authorization, "Bearer secret");
   assert.equal(result, "valid plan");
+});
+
+test("uses provider-specific model override before the shared fallback", () => {
+  const request = buildProviderRequest({
+    provider: "groq", apiKey: "gq", instructions: "s", input: "u",
+    env: { ASTRION_GROQ_MODEL: "custom-groq-model", ASTRION_EVO_MODEL: "shared-model" }
+  });
+  assert.equal(JSON.parse(request.options.body).model, "custom-groq-model");
 });
 
 test("maps rate limits without exposing provider response bodies", async () => {
