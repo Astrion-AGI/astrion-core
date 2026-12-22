@@ -46,6 +46,7 @@ let remoteBrowser;
 let activeBrowserProvider = "local";
 let stopped = false;
 const websocketGuardedPages = new WeakSet();
+const guardedContexts = new WeakSet();
 let githubAppClient;
 function getGitHubAppClient() {
   if (githubAppClient) return githubAppClient;
@@ -159,7 +160,10 @@ async function ensureBrowser() {
     activePage.on("close", () => { if (page === activePage) page = undefined; });
   };
   guardPage(page);
-  context.on("page", guardPage);
+  if (!guardedContexts.has(context)) {
+    context.on("page", guardPage);
+    guardedContexts.add(context);
+  }
   stopped = false;
 }
 async function inspect() {
@@ -399,9 +403,10 @@ const server = http.createServer(async (req, res) => {
     if (req.url === "/status" && req.method === "GET") return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: activeBrowserProvider === "browserless" ? "ephemeral-browserless" : (REMOTE_MODE ? "persistent-codespace" : "persistent-local"),
     browserProvider: activeBrowserProvider, aiPlannerConfigured: !!(process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY), aiModel: process.env.ASTRION_EVO_MODEL || "gpt-6.2-sol" });
     if (req.url === "/navigate" && req.method === "POST") {
-      const { url } = await body(req), target = assertProviderDestination(validatePublicUrl(url));
+      const { url } = await body(req), target = validatePublicUrl(url);
       approvals.clear();
       await ensureBrowser();
+      assertProviderDestination(target);
       await assertPublicResolution(target.hostname);
       await page.goto(target.href, { waitUntil: "domcontentloaded", timeout: 30_000 });
       return json(res, 200, { page: await inspect() });
