@@ -50,16 +50,18 @@ async function body(req) {
   }
   return raw ? JSON.parse(raw) : {};
 }
-function auth(req) {
+function hasBearerAuth(req) {
   const supplied = Buffer.from(req.headers.authorization || "");
   const expected = Buffer.from("Bearer " + TOKEN);
-  const bearer = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+  return supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+}
+function auth(req) {
+  if (hasBearerAuth(req)) return true;
   const cookieHeader = req.headers.cookie || "";
   const cookieValue = cookieHeader.split(";").map(part => part.trim()).find(part => part.startsWith("evo_session="))?.slice("evo_session=".length) || "";
   const cookie = Buffer.from(cookieValue);
   const expectedCookie = Buffer.from(TOKEN);
-  const session = cookie.length === expectedCookie.length && crypto.timingSafeEqual(cookie, expectedCookie);
-  return bearer || session;
+  return cookie.length === expectedCookie.length && crypto.timingSafeEqual(cookie, expectedCookie);
 }
 function pageReady() {
   if (!page || page.isClosed()) throw new Error("Browser is not ready. Restart the E.V.O. browser service.");
@@ -191,9 +193,16 @@ const server = http.createServer(async (req, res) => {
   // and a secret CSRF header. This safely handles Codespaces rewriting Origin to localhost
   // without trusting X-Forwarded-Host or other proxy-supplied headers.
   if (req.method === "POST") {
-    const expectedCsrf = req.url === "/login" ? LOGIN_CSRF_TOKEN : createCsrfToken(TOKEN);
-    if (!isJsonContentType(req.headers["content-type"]) || !isValidCsrfToken(req.headers["x-evo-csrf"], expectedCsrf)) {
-      return json(res, 403, { error: "CSRF validation failed. Reload the dashboard and sign in again." });
+    if (!isJsonContentType(req.headers["content-type"])) {
+      return json(res, 403, { error: "JSON content type required for state-changing requests." });
+    }
+    // Trusted server-to-server calls authenticate with the private bearer token and
+    // do not use ambient browser cookies, so they do not need a CSRF proof.
+    if (req.url === "/login" || !hasBearerAuth(req)) {
+      const expectedCsrf = req.url === "/login" ? LOGIN_CSRF_TOKEN : createCsrfToken(TOKEN);
+      if (!isValidCsrfToken(req.headers["x-evo-csrf"], expectedCsrf)) {
+        return json(res, 403, { error: "CSRF validation failed. Reload the dashboard and sign in again." });
+      }
     }
   }
   // GET requests remain protected by strict Origin validation. POST requests are
