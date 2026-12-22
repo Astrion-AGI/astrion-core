@@ -64,6 +64,24 @@ export function validatePlannerResult(raw, page) {
   return { status: "action", message: result.message, action: safeAction };
 }
 
+// Offline fallback: accept only explicit, quoted, single-step instructions.
+// This is deterministic parsing, not an LLM and not autonomous task reasoning.
+export function generateOfflinePlan(goal, page) {
+  if (typeof goal !== "string" || !goal.trim() || goal.length > MAX_GOAL_CHARS) {
+    throw new Error("Enter a task between 1 and 1000 characters.");
+  }
+  const input = goal.trim();
+  let match = input.match(/^fill\\s+"([^"\\n]{1,180})"\\s+with\\s+"([^"\\n]{0,1000})"$/i);
+  if (match) {
+    return validatePlannerResult({ status: "action", message: "Proposed one explicitly specified field fill. Review before approval.", action: { type: "fill", target: match[1], value: match[2] } }, page);
+  }
+  match = input.match(/^click\\s+"([^"\\n]{1,180})"$/i);
+  if (match) {
+    return validatePlannerResult({ status: "action", message: "Proposed one explicitly specified button click. Review before approval.", action: { type: "click", target: match[1] } }, page);
+  }
+  return { status: "ask", message: 'No API key is configured. Offline mode accepts only: fill "Exact field label" with "value" OR click "Exact button label". No action was proposed.', action: null };
+}
+
 export async function generateNextAction({ goal, page, apiKey = process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY, model = process.env.ASTRION_EVO_MODEL || "gpt-6.2-sol", fetchImpl = fetch }) {
   if (typeof goal !== "string" || !goal.trim() || goal.length > MAX_GOAL_CHARS) {
     throw new Error("Enter a task between 1 and 1000 characters.");
