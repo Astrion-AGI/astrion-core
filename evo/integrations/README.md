@@ -44,3 +44,14 @@ Mindrift's published rules prohibit automated task completion unless the individ
 Run: node --test evo/integrations/registry.test.mjs
 
 This branch does not deploy the Supabase function, create database migrations, store credentials, connect accounts, or perform external website actions.
+
+
+## YPAI contributor API access request
+
+- Contacted YPAI at its published contact address, `contact@ypai.ai`, on 2026-12-23.
+- Requested confirmation of an officially supported contributor-facing API, OAuth integration, webhook, or approved export.
+- Requested read-only access only: the contributor's own opportunities/invitations, assignment status, deadlines, and earnings/payout status where supported.
+- Explicitly excluded task completion, work submission, offer acceptance, payout changes, scraping, and access to other contributors' data.
+- Status: **awaiting YPAI response**. No API endpoint, credentials, scopes, or permission have been established.
+- Do not implement a live YPAI adapter or display YPAI as connected until written authorization and technical documentation are verified.
+- If no API is available, evaluate only YPAI-approved notification/export methods; otherwise keep E.V.O.'s tracker user-maintained.
