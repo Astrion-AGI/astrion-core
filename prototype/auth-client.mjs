@@ -190,6 +190,30 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
         body: { tenant_id: tenantId, command, feedback_text: feedbackText },
       });
     },
+
+    async getContraStatus(tenantId) {
+      if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
+      return request(`/functions/v1/contra-mcp/status?tenant_id=${encodeURIComponent(tenantId)}`, { authenticated: true });
+    },
+    async startContraConnect(tenantId) {
+      if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
+      return request("/functions/v1/contra-mcp/authorize", {
+        method: "POST", authenticated: true, body: { tenant_id: tenantId },
+      });
+    },
+    async readContraJobs(tenantId, preset = "FOR_YOU") {
+      if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
+      return request("/functions/v1/contra-mcp/read", {
+        method: "POST", authenticated: true,
+        body: { tenant_id: tenantId, tool: "list_job_feed", preset, first: 20 },
+      });
+    },
+    async disconnectContra(tenantId) {
+      if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
+      return request("/functions/v1/contra-mcp/disconnect", {
+        method: "POST", authenticated: true, body: { tenant_id: tenantId },
+      });
+    },
     async analyzeDriveDocument(fileName, documentText) {
       if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
       return request("/functions/v1/api/drive/analyze", {

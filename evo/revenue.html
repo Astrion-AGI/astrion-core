@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="ASTRION E.V.O. revenue operations workspace"><title>ASTRION E.V.O. — Revenue Operations</title>
+<style>
+:root{color-scheme:dark;--bg:#07111e;--panel:#102034;--line:#29435c;--txt:#eef6ff;--muted:#9db2c8;--cyan:#62d8ef;--mint:#79e2c2;--red:#ffaaaa}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0%,#173c5b 0,transparent 36%),var(--bg);color:var(--txt);font:15px/1.5 system-ui,Arial}.wrap{max-width:1080px;margin:auto;padding:22px}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:10px 0 18px}.brand{font-size:22px;font-weight:900;letter-spacing:2px}.brand span{color:var(--cyan)}a{color:var(--cyan)}.muted,small{color:var(--muted)}.card,.notice,.stat{border:1px solid var(--line);border-radius:13px;background:var(--panel);padding:15px}.notice{margin:16px 0;font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.card h2{font-size:17px;margin:0 0 8px}.field,button,select{width:100%;padding:10px;margin:5px 0;border:1px solid var(--line);border-radius:9px;background:#091827;color:var(--txt);font:inherit}.btn{cursor:pointer}.primary{background:var(--cyan);color:#061a25;font-weight:800}.secondary{background:#142a40}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0}.stat b{display:block;font-size:24px}.tag{font-size:11px;color:var(--mint);text-transform:uppercase}.item{border-top:1px solid var(--line);padding:11px 0;overflow-wrap:anywhere}.error{color:var(--red)}.row{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{width:auto}.footer{text-align:center;margin:20px;color:var(--muted);font-size:12px}[hidden]{display:none!important}@media(max-width:760px){.grid,.row{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.wrap{padding:12px}}
+</style></head><body><main class="wrap">
+<header class="top"><div><div class="brand">ASTRION<span>.</span>E.V.O.</div><small>REVENUE OPERATIONS · DIRECT INTEGRATION HUB</small></div><a href="./index.html">← Back to E.V.O. core</a></header>
+<div class="notice"><b>Controlled integration mode.</b> This workspace manages opportunities, assignments, deadlines and earnings. It does not store website passwords or automate prohibited platform tasks. No platform is represented as natively connected until its approved connection is configured and verified.</div>
+<section class="grid" aria-label="Platform integration status">
+<article class="card"><h2>Contra</h2><span class="tag">Direct E.V.O. OAuth · read-only</span><p class="muted">Connect your Contra account separately to E.V.O. using Contra’s hosted MCP authorization. The integration stores encrypted tokens server-side and exposes only profile identity and job-feed reads.</p><p><a href="https://contra.com/features/mcp" target="_blank" rel="noopener noreferrer">Contra MCP details ↗</a></p><div class="actions"><button id="contraConnect" class="btn primary" type="button">Connect Contra to E.V.O.</button><button id="contraLoadJobs" class="btn secondary" type="button" hidden>Load opportunities</button><button id="contraDisconnect" class="btn secondary" type="button" hidden>Disconnect</button></div><p id="contraStatus" class="muted" role="status" aria-live="polite">Sign in to E.V.O. to check connection setup.</p><pre id="contraJobs" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto" hidden></pre><small>No applications, messages, profile changes, contracts or payments can be executed through this first connector.</small></article>
+<article class="card"><h2>Upwork</h2><span class="tag">ChatGPT connector active · E.V.O. API blocked</span><p class="muted">Your freelancer account is connected to ChatGPT. Upwork's native API has strict approval and eligibility requirements that are not currently met.</p><p><a href="https://www.upwork.com/" target="_blank" rel="noopener noreferrer">Open Upwork ↗</a></p><small>Use supervised discovery and local tracking; no scraping or automated proposals.</small></article>
+<article class="card"><h2>YPAI</h2><span class="tag">Contributor API request pending</span><p class="muted">ASTRION requested an approved read-only contributor integration. YPAI's technology-partner API is not assumed to cover contributors.</p><p><a href="https://freelancer.ypai.ai/" target="_blank" rel="noopener noreferrer">Open YPAI portal ↗</a></p><small>Await written permission or an approved export/notification method.</small></article>
+<article class="card"><h2>Mindrift</h2><span class="tag">Contributor API not verified</span><p class="muted">The contributor platform is mindrift.ai. A separate mindrift.art generation API is unrelated to contributor task management.</p><p><a href="https://mindrift.ai/" target="_blank" rel="noopener noreferrer">Open Mindrift ↗</a></p><small>E.V.O. can track tasks; you perform task work and submissions.</small></article>
+<article class="card"><h2>Fiverr</h2><span class="tag">Official API approval required</span><p class="muted">Fiverr reviews API applications and issues OAuth credentials/scopes only after approval. No E.V.O. credentials exist yet.</p><p><a href="https://www.fiverr.com/docs/get-access" target="_blank" rel="noopener noreferrer">Fiverr API access ↗</a></p><small>Next: request least-privilege read-only access before building a live adapter.</small></article>
+</section>
+<section id="authPanel" class="card" style="margin-top:14px"><h2>Sign in to your ASTRION workspace</h2><p class="muted">Use the same account as the E.V.O. shared core. This page does not save your password.</p>
+<label for="email">Email</label><input id="email" class="field" type="email" autocomplete="username" maxlength="254"><label for="password">Password</label><input id="password" class="field" type="password" autocomplete="current-password" minlength="8" maxlength="128"><button id="signIn" class="btn primary">Sign in</button><p id="authStatus" class="muted" role="status" aria-live="polite"></p></section>
+<section id="workspacePanel" class="card" hidden style="margin-top:14px"><div class="actions"><label style="flex:1">Workspace<select id="workspaceSelect" class="field"></select></label><button id="refresh" class="btn secondary">Refresh</button><button id="signOut" class="btn secondary">Sign out</button></div><p id="status" class="muted" role="status" aria-live="polite"></p>
+<div class="stats"><div class="stat"><small>Tracked opportunities</small><b id="countAll">0</b></div><div class="stat"><small>In progress</small><b id="countActive">0</b></div><div class="stat"><small>Recorded paid</small><b id="countPaid">0</b></div></div></section>
+<section id="tracker" class="card" hidden style="margin-top:14px"><h2>Add an opportunity or assignment</h2><p class="muted">Record only non-sensitive work details. Do not enter passwords, bank information, identity documents, private client data or confidential task content.</p>
+<form id="opportunityForm"><label for="platform">Platform</label><select id="platform" class="field"><option value="contra">Contra</option><option value="upwork">Upwork</option><option value="ypai">YPAI</option><option value="mindrift">Mindrift</option><option value="fiverr">Fiverr</option><option value="other">Other</option></select>
+<label for="title">Opportunity / assignment title</label><input id="title" class="field" maxlength="180" required placeholder="e.g. AI response evaluation">
+<div class="row"><label>Status<select id="stage" class="field"><option value="saved">Saved</option><option value="considering">Considering</option><option value="applied">Applied</option><option value="accepted">Accepted</option><option value="in_progress">In progress</option><option value="submitted">Submitted</option><option value="approved">Approved</option><option value="paid">Paid</option><option value="declined">Declined</option></select></label><label>Expected amount<input id="amount" class="field" type="number" min="0" max="1000000" step="0.01" placeholder="0.00"></label><label>Currency<select id="currency" class="field"><option>USD</option><option>EUR</option><option>TND</option><option>GBP</option><option>CAD</option><option>AUD</option></select></label></div>
+<label for="due">Deadline (optional)</label><input id="due" class="field" type="date"><label for="notes">Notes (non-sensitive only)</label><textarea id="notes" class="field" maxlength="2000" rows="3" placeholder="Eligibility, rate, requirements, next step…"></textarea><button class="btn primary" type="submit">Save to E.V.O.</button></form><p id="formStatus" class="muted" role="status" aria-live="polite"></p></section>
+<section id="listPanel" class="card" hidden style="margin-top:14px"><h2>Opportunity and earnings ledger</h2><div id="items"><small class="muted">No records yet.</small></div></section>
+<div class="footer">ASTRION E.V.O. · Local opportunity tracking · Human approval · No automatic platform submissions</div></main>
+<script src="../prototype/backend-config.js"></script><script type="module">
+import {createAuthClient} from "../prototype/auth-client.mjs?v=0.5.0";
+const $=id=>document.getElementById(id),config=window.ASTRION_CONFIG;
+const auth=createAuthClient({supabaseUrl:config?.supabaseUrl,anonKey:config?.supabaseAnonKey});
+let memberships=[],tenantId=null,items=[];
+const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const say=(id,msg,error=false)=>{$(id).textContent=msg;$(id).classList.toggle("error",error);};
+const reveal=ok=>{for(const id of ["workspacePanel","tracker","listPanel"])$(id).hidden=!ok;$("authPanel").hidden=ok;};
+async function load(){
+ if(!tenantId)return;say("status","Loading E.V.O. revenue records…");
+ try{
+  const rows=await auth.listEvoRecords(tenantId,"artifact");items=rows.filter(r=>r.payload?.kind==="revenue_opportunity");
+  $("countAll").textContent=items.length;$("countActive").textContent=items.filter(r=>["accepted","in_progress","submitted"].includes(r.payload?.stage)).length;$("countPaid").textContent=items.filter(r=>r.payload?.stage==="paid").length;
+  $("items").innerHTML=items.map(r=>{const p=r.payload||{};const amount=p.amount===null||p.amount===undefined?"Amount not recorded":String(p.amount)+" "+String(p.currency||"");return '<article class="item"><span class="tag">'+safe(p.platform)+' · '+safe(p.stage)+'</span><br><b>'+safe(r.title)+'</b><br><small>'+safe(amount)+(p.due_date?" · Due "+safe(p.due_date):"")+'</small><p>'+safe(p.notes||"")+'</p><label>Update status<select class="field" data-stage="'+safe(r.id)+'">'+["saved","considering","applied","accepted","in_progress","submitted","approved","paid","declined"].map(s=>'<option value="'+s+'" '+(p.stage===s?"selected":"")+'>'+s.replace("_"," ")+'</option>').join("")+'</select></label><button class="btn secondary" data-save="'+safe(r.id)+'">Save status</button></article>';}).join("")||'<small class="muted">No opportunities recorded yet.</small>';
+  say("status",items.length+" revenue records loaded.");
+ }catch(e){say("status",e.message,true);}
+}
+async function loadContraStatus(){
+ if(!tenantId)return;
+ const connect=$("contraConnect"),read=$("contraLoadJobs"),disconnect=$("contraDisconnect");
+ connect.disabled=true;read.hidden=true;disconnect.hidden=true;
+ try{
+  const result=await auth.getContraStatus(tenantId);
+  if(!result.configured){
+   say("contraStatus","Secure connector code is in place, but provider OAuth registration and server-side secrets are not configured yet. No authorization was started.");
+   connect.hidden=true;return;
+  }
+  if(result.connected){
+   say("contraStatus","Contra is authorized for this E.V.O. workspace. Only read-only tools are enabled.");
+   connect.hidden=true;read.hidden=false;disconnect.hidden=false;
+  }else{
+   say("contraStatus","OAuth setup is ready. Connect your Contra account to this E.V.O. workspace.");
+   connect.hidden=false;
+  }
+ }catch(e){say("contraStatus","Connection status unavailable: "+e.message,true);}
+ finally{connect.disabled=false;}
+}
+async function enter(){
+ memberships=await auth.listMemberships();if(!memberships.length)throw new Error("Your account has no ASTRION workspace membership.");
+ $("workspaceSelect").innerHTML=memberships.map(m=>{const t=Array.isArray(m.tenants)?m.tenants[0]:m.tenants;return '<option value="'+safe(m.tenant_id)+'">'+safe(t?.name||"ASTRION")+'</option>';}).join("");
+ tenantId=$("workspaceSelect").value;reveal(true);await load();await loadContraStatus();
+}
+$("contraConnect").onclick=async()=>{
+ $("contraConnect").disabled=true;
+ try{
+  const result=await auth.startContraConnect(tenantId);
+  const target=new URL(result.authorize_url);
+  if(target.protocol!=="https:"||(target.hostname!=="contra.com"&&!target.hostname.endsWith(".contra.com")))throw new Error("The authorization URL is not a trusted Contra URL.");
+  window.location.assign(target.toString());
+ }catch(e){say("contraStatus",e.message,true);$("contraConnect").disabled=false;}
+};
+$("contraLoadJobs").onclick=async()=>{
+ $("contraLoadJobs").disabled=true;say("contraStatus","Loading read-only Contra opportunities…");
+ try{
+  const result=await auth.readContraJobs(tenantId,"FOR_YOU");
+  $("contraJobs").textContent=JSON.stringify(result.result??result,null,2);$("contraJobs").hidden=false;
+  say("contraStatus","Read-only Contra feed loaded. No external action was performed.");
+ }catch(e){say("contraStatus",e.message,true);}
+ finally{$("contraLoadJobs").disabled=false;}
+};
+$("contraDisconnect").onclick=async()=>{
+ $("contraDisconnect").disabled=true;
+ try{await auth.disconnectContra(tenantId);$("contraJobs").hidden=true;say("contraStatus","E.V.O. disconnected Contra locally. The provider token was marked revoked in E.V.O.");await loadContraStatus();}
+ catch(e){say("contraStatus",e.message,true);}
+ finally{$("contraDisconnect").disabled=false;}
+};
+$("signIn").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value;if(!email||!password){say("authStatus","Enter your email and password.",true);return;}$("signIn").disabled=true;try{await auth.signIn(email,password);await enter();say("authStatus","");}catch(e){say("authStatus",e.message,true);}finally{$("signIn").disabled=false;}};
+$("workspaceSelect").onchange=()=>{tenantId=$("workspaceSelect").value;load();loadContraStatus();};$("refresh").onclick=load;
+$("signOut").onclick=async()=>{try{await auth.signOut();}catch{}memberships=[];tenantId=null;items=[];reveal(false);say("authStatus","Signed out.");};
+$("opportunityForm").onsubmit=async event=>{event.preventDefault();const title=$("title").value.trim(),raw=$("amount").value;if(!title){say("formStatus","Enter a title.",true);return;}const amount=raw===""?null:Number(raw);if(amount!==null&&(!Number.isFinite(amount)||amount<0||amount>1000000)){say("formStatus","Enter a valid non-negative amount.",true);return;}const platform=$("platform").value,stage=$("stage").value,currency=$("currency").value,dueDate=$("due").value,notes=$("notes").value.trim();try{await auth.createEvoRecord({tenant_id:tenantId,record_type:"artifact",title:"Revenue: "+title,payload:{kind:"revenue_opportunity",platform,stage,amount,currency,due_date:dueDate||null,notes,updated_at:new Date().toISOString()},tags:["revenue","opportunity",platform]});$("opportunityForm").reset();say("formStatus","Saved to the shared E.V.O. workspace.");await load();}catch(e){say("formStatus",e.message,true);}};
+$("items").onclick=async event=>{const button=event.target.closest("button[data-save]");if(!button)return;const id=button.dataset.save,record=items.find(r=>r.id===id);if(!record)return;const select=$("items").querySelector('select[data-stage="'+id+'"]');if(!select)return;button.disabled=true;try{await auth.updateEvoRecord(id,{payload:{...record.payload,stage:select.value,updated_at:new Date().toISOString()}});say("status","Status updated.");await load();}catch(e){say("status",e.message,true);button.disabled=false;}};
+</script></body></html>

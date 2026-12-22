@@ -77,6 +77,7 @@ jobs:
           deno test supabase/functions/_shared/validation_test.ts
           deno test supabase/functions/api/_shared/model-gateway_test.ts
           deno check supabase/functions/api/index.ts
+          deno check supabase/functions/contra-mcp/index.ts
 
   prototype-source-tests:
     name: Prototype source tests
@@ -153,6 +154,21 @@ jobs:
         run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_queue_reliability.test.sql
       - name: Verify tenant isolation and membership privileges
         run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/tenant_isolation.test.sql
+
+  evo-integration-registry-tests:
+    name: E.V.O. direct integration policy tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify fail-closed platform permissions
+        run: node --test evo/integrations/registry.test.mjs
+      - name: Test Contra OAuth and read-only MCP security primitives
+        run: node --test supabase/functions/contra-mcp/_shared/contra.test.mjs
 
   evo-repository-health-tests:
     name: E.V.O. repository health reporter tests
