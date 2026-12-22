@@ -61,13 +61,23 @@ export function validatePlannerResult(raw, page) {
   return { status: "action", message: result.message, action: safeAction };
 }
 
-export async function generateNextAction({ goal, page, provider = process.env.ASTRION_EVO_PROVIDER || "openai", apiKey, model, fetchImpl = fetch, env = process.env, reviewProviders = env.ASTRION_EVO_REVIEW_PROVIDERS || "" }) {
+export async function generateNextAction({
+  goal,
+  page,
+  env = process.env,
+  provider = env.ASTRION_EVO_PROVIDER || "openai",
+  apiKey,
+  model,
+  fetchImpl = fetch,
+  reviewProviders = env.ASTRION_EVO_REVIEW_PROVIDERS || ""
+} = {}) {
   if (typeof goal !== "string" || !goal.trim() || goal.length > MAX_GOAL_CHARS) {
     throw new Error("Enter a task between 1 and 1000 characters.");
   }
   if (!page || typeof page.url !== "string" || !Array.isArray(page.buttons) || !Array.isArray(page.fields)) {
     throw new Error("Open and inspect a website before asking E.V.O. to plan.");
   }
+  const reviewers = parseReviewProviders(reviewProviders, provider);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25_000);
   try {
@@ -75,6 +85,7 @@ export async function generateNextAction({ goal, page, provider = process.env.AS
       provider,
       apiKey,
       model,
+      env,
       instructions: SYSTEM_INSTRUCTIONS,
       input: {
         task: goal.trim(),
@@ -90,7 +101,16 @@ export async function generateNextAction({ goal, page, provider = process.env.AS
       fetchImpl,
       signal: controller.signal
     });
-    const plan = validatePlannerResult(output, page);\n    if (plan.status !== "action" || reviewers.length === 0) return plan;\n    const review = await reviewProposedAction({\n      goal, page, plan, providers: reviewers, fetchImpl, signal: controller.signal, env\n    });\n    if (!review.approved) {\n      const concern = review.reviews.at(-1)?.concerns || "An independent reviewer rejected this action.";\n      return { status: "ask", message: ("Independent review blocked this action: " + concern).slice(0, 500), action: null };\n    }\n    return plan;
+    const plan = validatePlannerResult(output, page);
+    if (plan.status !== "action" || reviewers.length === 0) return plan;
+    const review = await reviewProposedAction({
+      goal, page, plan, providers: reviewers, fetchImpl, signal: controller.signal, env
+    });
+    if (!review.approved) {
+      const concern = review.reviews.at(-1)?.concerns || "An independent reviewer rejected this action.";
+      return { status: "ask", message: ("Independent review blocked this action: " + concern).slice(0, 500), action: null };
+    }
+    return plan;
   } catch (error) {
     if (error.name === "AbortError") throw new Error("AI planning timed out. Try again.");
     throw error;
