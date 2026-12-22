@@ -9,19 +9,19 @@ const PROVIDERS = Object.freeze({
   anthropic: {
     endpoint: "https://api.anthropic.com/v1/messages",
     keyEnv: "ASTRION_ANTHROPIC_API_KEY",
-    defaultModel: "claude-sonnet-4-5",
+    defaultModel: "claude-sonnet-5-6",
     kind: "anthropic"
   },
   deepseek: {
     endpoint: "https://api.deepseek.com/chat/completions",
     keyEnv: "ASTRION_DEEPSEEK_API_KEY",
-    defaultModel: "deepseek-chat",
+    defaultModel: "deepseek-flash",
     kind: "chat"
   },
   qwen: {
     endpoint: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
     keyEnv: "ASTRION_QWEN_API_KEY",
-    defaultModel: "qwen-plus",
+    defaultModel: "qwen3.7-plus",
     kind: "chat"
   }
 });
