@@ -4,7 +4,7 @@
 
 ASTRION should not depend on a founder's laptop or an active Codespace for routine repository monitoring. This first hosted operations capability runs on GitHub-hosted runners and can be started manually or on a weekday schedule.
 
-## Available after this branch is merged
+## Available in the current main branch
 
 The **E.V.O. Hosted Repository Operations** workflow:
 
@@ -35,20 +35,28 @@ The workflow also runs on weekdays. GitHub may delay scheduled workflows during 
 - [x] Implement bounded, read-only GitHub inventory.
 - [x] Add deterministic tests with a mocked API.
 - [x] Run from GitHub-hosted Actions without Codespaces.
-- [ ] Merge this pull request and verify a real workflow run.
+- [x] Merge the hosted monitoring implementation into `main`.
+- [x] Pass hosted reporter tests and ASTRION quality checks in CI.
+- [ ] Trigger one real scheduled or manually dispatched report and verify its artifact.
 
 ### Gate 2 — autonomous engineering preparation
 
 - [ ] Add a task planner that converts a founder-approved objective into a bounded task contract.
-- [ ] Add provider adapters for ChatGPT/OpenAI, Claude/Anthropic, DeepSeek and Qwen; do not assume credentials or free quotas exist.
-- [ ] Require independent engineering review (Claude included) and automated tests before proposing changes.
+- [x] Add provider adapters for ChatGPT/OpenAI, Claude/Anthropic, DeepSeek and Qwen; keep credentials server-side.
+- [x] Add optional independent action review with fail-closed behavior; reviewers cannot execute actions.
+- [x] Pass mocked provider, reviewer, browser-agent, remote-worker and ASTRION quality tests.
+- [ ] Configure approved provider credentials and verify one live planning call; no API call is made until explicitly authorized.
+- [ ] Verify Claude as an enabled independent reviewer using approved credentials; the code supports this, but it is not yet live-verified.
+- [ ] Add a multi-model engineering review workflow that challenges implementation and math, not only browser-action safety.
 - [ ] Prepare branches and pull requests only; no auto-merge.
 
 ### Gate 3 — independent hosted worker
 
-- [ ] Choose a supported hosted runtime and document uptime, free-tier limits, secrets handling and recovery.
-- [ ] Implement authenticated queue claims, leases, bounded retries and durable audit events.
-- [ ] Add a real approval issuer and one-use approval proofs before any privileged action.
+- [x] Establish GitHub-hosted Actions for read-only repository monitoring and one-shot public-page inspection.
+- [ ] Choose and verify a durable queue-triggered hosted runtime; current queue polling still depends on the Codespaces control worker.
+- [x] Implement service-role-only queue claims and a two-minute worker lease in Supabase.
+- [ ] Add bounded retry/dead-letter behavior and durable audit events for the full browser task lifecycle.
+- [ ] Verify the complete approval issuer and one-use approval-proof lifecycle end-to-end before enabling remote execution.
 - [ ] Test tenant isolation and worker identity in a non-production environment.
 - [ ] Deploy only after explicit founder approval.
 
