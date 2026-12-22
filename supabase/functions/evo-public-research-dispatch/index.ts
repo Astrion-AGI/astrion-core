@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
+import { parseDispatchInput, readBoundedBody } from "./security.ts";
 
 const REPOSITORY = "Astrion-AGI/astrion-core";
 const WORKFLOW = "evo-remote-browser-worker.yml";
@@ -121,42 +122,25 @@ Deno.serve(async (request: Request) => {
   const { data: authData, error: authError } = await caller.auth.getUser(accessToken);
   if (authError || !authData.user) return response({ error: "Invalid or expired session." }, 401, origin);
 
-  const rawBody = await request.text();
-  if (new TextEncoder().encode(rawBody).byteLength > 3000) return response({ error: "Request body too large." }, 413, origin);
-  let body: unknown;
-  try { body = JSON.parse(rawBody); } catch { return response({ error: "Invalid JSON body." }, 400, origin); }
-  if (!body || typeof body !== "object" || Array.isArray(body)) return response({ error: "Invalid request." }, 400, origin);
-  const input = body as Record<string, unknown>;
-  if (Object.keys(input).some((key) => !["tenant_id", "target_url", "max_text_chars"].includes(key))) {
-    return response({ error: "Unsupported request fields." }, 400, origin);
+  if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {
+    return response({ error: "Content-Type must be application/json." }, 415, origin);
   }
-  const tenantId = typeof input.tenant_id === "string" ? input.tenant_id : "";
-  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  if (!uuid.test(tenantId)) return response({ error: "A valid workspace is required." }, 400, origin);
-
-  let target: URL;
-  try { target = new URL(typeof input.target_url === "string" ? input.target_url : ""); }
-  catch { return response({ error: "A valid public HTTPS URL is required." }, 400, origin); }
-  if (target.protocol !== "https:" || target.username || target.password || (target.port && target.port !== "443") ||
-      !target.hostname || target.hostname === "localhost" || target.hostname.endsWith(".localhost") ||
-      target.hostname.endsWith(".local") || target.hostname.endsWith(".internal")) {
-    return response({ error: "Only public HTTPS URLs are accepted." }, 400, origin);
+  let input: ReturnType<typeof parseDispatchInput>;
+  try {
+    const rawBody = await readBoundedBody(request, 3000);
+    let parsed: unknown;
+    try { parsed = JSON.parse(rawBody); }
+    catch { return response({ error: "Invalid JSON body." }, 400, origin); }
+    input = parseDispatchInput(parsed);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Invalid request.";
+    return response({ error: message }, message.includes("too large") ? 413 : 400, origin);
   }
-  const maxChars = input.max_text_chars === undefined ? 8000 : Number(input.max_text_chars);
-  if (!Number.isInteger(maxChars) || maxChars < 1000 || maxChars > 12000) {
-    return response({ error: "max_text_chars must be an integer from 1000 to 12000." }, 400, origin);
-  }
+  const { tenantId, targetUrl: target, maxTextChars: maxChars } = input;
 
   const { data: membership, error: membershipError } = await caller.from("memberships")
     .select("tenant_id").eq("tenant_id", tenantId).eq("user_id", authData.user.id).maybeSingle();
   if (membershipError || !membership) return response({ error: "Workspace membership is required." }, 403, origin);
-
-  const admin = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-  const { data: slot, error: slotError } = await admin.rpc("evo_reserve_public_dispatch_slot", { p_user_id: authData.user.id });
-  if (slotError) return response({ error: "Dispatch rate limit could not be checked. No job was started." }, 503, origin);
-  if (slot !== true) return response({ error: "Dispatch cooldown active. Allow 30 minutes between jobs." }, 429, origin);
 
   try {
     const appJwt = await createAppJwt(appId, privateKey);
@@ -182,6 +166,16 @@ Deno.serve(async (request: Request) => {
     if (!tokenResponse.ok) throw new Error("Could not obtain a narrowly scoped Actions token.");
     const tokenData = await tokenResponse.json();
     if (typeof tokenData.token !== "string") throw new Error("GitHub installation token was missing.");
+
+    // Reserve the cooldown only after GitHub credentials are valid, immediately before dispatch.
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const { data: slot, error: slotError } = await admin.rpc("evo_reserve_public_dispatch_slot", {
+      p_user_id: authData.user.id,
+    });
+    if (slotError) return response({ error: "Dispatch rate limit could not be checked. No job was started." }, 503, origin);
+    if (slot !== true) return response({ error: "Dispatch cooldown active. Allow 30 minutes between jobs." }, 429, origin);
 
     const dispatchResponse = await githubRequest(
       "https://api.github.com/repos/" + REPOSITORY + "/actions/workflows/" + WORKFLOW + "/dispatches",
