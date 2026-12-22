@@ -7,15 +7,27 @@ export const INTEGRATIONS = freeze({
   upwork: freeze({
     id:"upwork", label:"Upwork", url:"https://www.upwork.com/",
     connectionMode:"chatgpt_connector_plus_api_gate",
-    evoNativeConnected:false, publicContributorApiVerified:false, automationAllowed:false,
+    evoNativeConnected:false, chatgptConnectorConnected:true, apiApprovalRequired:true, apiEligibilityCurrentlyMet:false, automationAllowed:false,
     capabilities:freeze({trackOpportunities:true,trackApplications:true,trackAssignments:true,trackEarnings:true,readViaApprovedApi:false,submitApplications:false,executeClientWork:false}),
     blockers:freeze([
-      "E.V.O. has no approved Upwork API credentials.",
-      "Upwork API access has account eligibility requirements and is not a general commercial integration.",
-      "The existing ChatGPT Upwork connector is separate from the independent E.V.O. application.",
-      "Unapproved bots, scraping, and automated proposals can put the account at risk."
+      "The connected ChatGPT Upwork connector is separate from the independent E.V.O. application.",
+      "Upwork's published API criteria include $25,000 lifetime earnings/spend, a verified payment method, identity verification and a 90% Job Success Score for freelancers/agencies; the current profile has no completed jobs or feedback.",
+      "Upwork API access is approval-gated and its published policy says API use is for personal/internal use, not commercial use.",
+      "Unapproved bots, scraping and automated proposals can put the account at risk."
     ]),
-    nextStep:"Use the existing approved ChatGPT connector for supervised discovery; revisit a native API only if Upwork approves access."
+    nextStep:"Keep using the authenticated ChatGPT connector for supervised discovery; do not pursue an API key unless eligibility changes and Upwork approves the use case."
+  }),
+  contra: freeze({
+    id:"contra", label:"Contra", url:"https://contra.com/",
+    connectionMode:"official_remote_mcp_oauth",
+    evoNativeConnected:false, chatgptConnectorConnected:true, remoteMcpOfficiallyAdvertised:true, oauthRequired:true, automationAllowed:false,
+    capabilities:freeze({trackOpportunities:true,trackApplications:true,trackAssignments:true,trackEarnings:false,readViaApprovedApi:false,submitApplications:false,executeClientWork:false}),
+    blockers:freeze([
+      "The user's Contra account is authenticated in ChatGPT, but that session cannot be transferred into E.V.O.",
+      "Contra officially offers a hosted MCP server for compatible clients; E.V.O. needs its own OAuth authorization and a secure MCP client before it can connect.",
+      "No E.V.O. OAuth connection has been completed; account changes still require explicit user approval."
+    ]),
+    nextStep:"Implement a server-side OAuth/MCP client for Contra, then let the user authorize E.V.O. in Contra; begin with read-only opportunities and application status."
   }),
   ypai: freeze({
     id:"ypai", label:"YPAI", url:"https://freelancer.ypai.ai/",
@@ -24,20 +36,33 @@ export const INTEGRATIONS = freeze({
     capabilities:freeze({trackOpportunities:true,trackApplications:true,trackAssignments:true,trackEarnings:true,readViaApprovedApi:false,submitApplications:false,executeClientWork:false}),
     blockers:freeze([
       "No public API for individual contributor accounts has been verified.",
-      "YPAI advertises API/SDK integration through its technology-partner programme; this is not evidence of contributor-account API access."
+      "YPAI advertises API/SDK integration through its technology-partner programme; this is not evidence of contributor-account API access.",
+      "A read-only contributor API access request was emailed to YPAI on 2026-12-23; response is pending."
     ]),
-    nextStep:"Use the contributor portal manually; investigate the technology-partner route separately only if ASTRION has a concrete partnership case."
+    nextStep:"Wait for YPAI's written response; if no contributor API is offered, use only approved notifications or exports."
   }),
   mindrift: freeze({
     id:"mindrift", label:"Mindrift", url:"https://mindrift.ai/",
-    connectionMode:"human_performed_tasks",
-    evoNativeConnected:false, publicContributorApiVerified:false, automationAllowed:false,
+    connectionMode:"contributor_portal_manual",
+    evoNativeConnected:false, contributorApiVerified:false, automationAllowed:false,
     capabilities:freeze({trackOpportunities:true,trackApplications:true,trackAssignments:true,trackEarnings:true,readViaApprovedApi:false,submitApplications:false,executeClientWork:false}),
     blockers:freeze([
-      "Mindrift prohibits automated task completion unless the specific task expressly permits it.",
-      "E.V.O. must not use bots, scripts, or AI agents to perform or submit contributor tasks by default."
+      "No official contributor-facing API for the Mindrift AI-training marketplace has been verified.",
+      "The separate mindrift.art developer API is for paid model-generation services, not contributor opportunities or task management.",
+      "Website scraping or browser automation must not be used to bypass platform controls."
     ]),
-    nextStep:"E.V.O. may track tasks and deadlines; the contributor performs the work and submission personally unless task-specific rules explicitly allow assistance."
+    nextStep:"Track tasks and deadlines in E.V.O.; use the contributor portal personally unless Mindrift publishes an approved integration."
+  }),
+  fiverr: freeze({
+    id:"fiverr", label:"Fiverr", url:"https://www.fiverr.com/",
+    connectionMode:"official_api_application_required",
+    evoNativeConnected:false, officialApiAvailable:true, apiApprovalRequired:true, automationAllowed:false,
+    capabilities:freeze({trackOpportunities:true,trackApplications:true,trackAssignments:true,trackEarnings:false,readViaApprovedApi:false,submitApplications:false,executeClientWork:false}),
+    blockers:freeze([
+      "Fiverr's public API requires an application review; credentials and permitted OAuth scopes are issued only after approval.",
+      "No Fiverr developer credentials or OAuth authorization have been established for E.V.O."
+    ]),
+    nextStep:"Prepare a least-privilege read-only API request for Fiverr and wait for approval before implementing live account reads."
   })
 });
 export function listIntegrations(){return Object.values(INTEGRATIONS);}
