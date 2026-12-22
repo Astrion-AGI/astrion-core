@@ -3,25 +3,36 @@ const PROVIDERS = Object.freeze({
     endpoint: "https://api.openai.com/v1/responses",
     keyEnv: "ASTRION_OPENAI_API_KEY",
     fallbackKeyEnv: "OPENAI_API_KEY",
+    modelEnv: "ASTRION_OPENAI_MODEL",
     defaultModel: "gpt-6.2-sol",
     kind: "responses"
   },
   anthropic: {
     endpoint: "https://api.anthropic.com/v1/messages",
     keyEnv: "ASTRION_ANTHROPIC_API_KEY",
+    modelEnv: "ASTRION_ANTHROPIC_MODEL",
     defaultModel: "claude-sonnet-5-6",
     kind: "anthropic"
   },
   deepseek: {
     endpoint: "https://api.deepseek.com/chat/completions",
     keyEnv: "ASTRION_DEEPSEEK_API_KEY",
+    modelEnv: "ASTRION_DEEPSEEK_MODEL",
     defaultModel: "deepseek-flash",
     kind: "chat"
   },
   qwen: {
     endpoint: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
     keyEnv: "ASTRION_QWEN_API_KEY",
+    modelEnv: "ASTRION_QWEN_MODEL",
     defaultModel: "qwen3.7-plus",
+    kind: "chat"
+  },
+  groq: {
+    endpoint: "https://api.groq.com/openai/v1/chat/completions",
+    keyEnv: "ASTRION_GROQ_API_KEY",
+    modelEnv: "ASTRION_GROQ_MODEL",
+    defaultModel: "openai/gpt-oss-20b",
     kind: "chat"
   }
 });
@@ -39,7 +50,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
     error.statusCode = 503;
     throw error;
   }
-  const selectedModel = model || env.ASTRION_EVO_MODEL || config.defaultModel;
+  const selectedModel = model || (config.modelEnv ? env[config.modelEnv] : "") || env.ASTRION_EVO_MODEL || config.defaultModel;
   const prompt = typeof input === "string" ? input : JSON.stringify(input);
   let headers;
   let body;
