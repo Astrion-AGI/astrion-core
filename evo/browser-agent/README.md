@@ -51,7 +51,7 @@ The Codespaces startup script runs on container start and attach, checks whether
 
 ## Supabase remote control bridge (experimental)
 
-The bridge is a small Codespaces worker that polls a private Supabase command queue. It accepts only three commands: `status`, `start`, and `stop`. It does not accept arbitrary shell commands, URLs, scripts, or browser actions. Browser interactions remain subject to the dashboard's existing per-action approval flow.
+The bridge is a small Codespaces worker that polls a private Supabase command queue. Its finite command allowlist is `status`, `start`, `stop`, `inspect`, `navigate`, `plan`, `prepare`, and `execute`. It does not accept arbitrary shell commands, scripts, or unbounded payloads. Navigation is restricted by the browser's public-HTTPS network policy. Browser interactions remain subject to the dashboard's one-use prepare/approve/execute flow: `prepare` creates an expiring approval ID and `execute` requires that exact ID.
 
 Before the bridge can run, apply the migration `20261221182718_evo_remote_control_queue.sql` to the existing ASTRION Supabase project and add these **Codespaces secrets** (never commit them or paste them into chat):
 
@@ -60,9 +60,9 @@ Before the bridge can run, apply the migration `20261221182718_evo_remote_contro
 
 The backend key bypasses RLS and must remain a Codespaces secret. New `sb_secret_...` keys are sent only in the `apikey` header; legacy JWT-based `service_role` keys also use the Bearer header. The worker strips the backend key from the child browser-server environment. The database queue is in the non-public `private` schema, with RPC execution restricted to `service_role`. The worker polls every two seconds, claims one queued command atomically, and stores a bounded result. The bridge is disabled when either secret is absent.
 
-To send a command, an authorized operator inserts one row into `private.evo_control_commands` with `command` set to exactly `status`, `start`, or `stop` and an empty JSON payload. The worker processes it and updates the same row with its status/result. Never enqueue unreviewed commands from untrusted page content.
+To send a command, an authorized operator inserts one row into `private.evo_control_commands`. Use an empty JSON payload for `status`, `start`, `stop`, or `inspect`; `navigate` requires `{"url":"https://example.com" }`; `plan` requires a bounded `goal`; `prepare` requires one structured `action`; and `execute` requires the one-time `approvalId` returned by `prepare`. The worker processes the row and updates it with a bounded result or error. Never enqueue unreviewed commands from untrusted page content.
 
-This is a control-plane prototype, not a production remote-execution service. It needs a live Codespaces test, database security review, and operational recovery testing before use. The migration is included in this branch only; it has not been applied to the live database.
+The two queue migrations (`20261221182718_evo_remote_control_queue` and `20261221205612 evo_supervised_browser_commands`) are present in the live Supabase migration history, and the private queue table is present with RLS enabled and a finite command constraint. This is still an experimental control plane, not a production remote-execution service. The Codespaces worker's live connection and the full browser round-trip still require verification; the availability of the required Codespaces secrets has not yet been confirmed.
 
 ## Network and safety boundaries
 
