@@ -36,6 +36,8 @@ try {
       "--disable-dev-shm-usage",
       "--disable-background-networking",
       "--disable-webrtc",
+      // Prevent WebRTC from emitting direct UDP packets outside the HTTP CONNECT proxy.
+      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
       "--disable-quic",
       "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost"
     ]
