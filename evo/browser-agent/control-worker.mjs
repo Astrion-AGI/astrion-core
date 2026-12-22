@@ -53,7 +53,8 @@ async function api(pathname, method = "GET", payload) {
 
 async function health() {
   try {
-    const response = await fetch("http://127.0.0.1:" + PORT + "/diagnostics", { signal: AbortSignal.timeout(2500) });
+    const token = (await readFile(TOKENFILE, "utf8")).trim();
+    const response = await fetch("http://127.0.0.1:" + PORT + "/diagnostics", { headers: { authorization: "Bearer " + token }, signal: AbortSignal.timeout(2500) });
     if (!response.ok) return { online: false };
     const data = await response.json();
     return data.service === "ASTRION E.V.O. Browser Agent"
