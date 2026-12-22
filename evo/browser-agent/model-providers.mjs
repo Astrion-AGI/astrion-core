@@ -1,0 +1,123 @@
+const PROVIDERS = Object.freeze({
+  openai: {
+    endpoint: "https://api.openai.com/v1/responses",
+    keyEnv: "ASTRION_OPENAI_API_KEY",
+    fallbackKeyEnv: "OPENAI_API_KEY",
+    defaultModel: "gpt-6.2-sol",
+    kind: "responses"
+  },
+  anthropic: {
+    endpoint: "https://api.anthropic.com/v1/messages",
+    keyEnv: "ASTRION_ANTHROPIC_API_KEY",
+    defaultModel: "claude-sonnet-4-5",
+    kind: "anthropic"
+  },
+  deepseek: {
+    endpoint: "https://api.deepseek.com/chat/completions",
+    keyEnv: "ASTRION_DEEPSEEK_API_KEY",
+    defaultModel: "deepseek-chat",
+    kind: "chat"
+  },
+  qwen: {
+    endpoint: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
+    keyEnv: "ASTRION_QWEN_API_KEY",
+    defaultModel: "qwen-plus",
+    kind: "chat"
+  }
+});
+
+export function listSupportedProviders() {
+  return Object.keys(PROVIDERS);
+}
+
+export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, env = process.env } = {}) {
+  const config = PROVIDERS[provider];
+  if (!config) throw new TypeError("Unsupported E.V.O. model provider.");
+  const key = apiKey ?? env[config.keyEnv] ?? (config.fallbackKeyEnv ? env[config.fallbackKeyEnv] : "");
+  if (typeof key !== "string" || !key.trim()) {
+    const error = new Error(`AI planning is not configured. Add ${config.keyEnv} to the trusted server environment.`);
+    error.statusCode = 503;
+    throw error;
+  }
+  const selectedModel = model || env.ASTRION_EVO_MODEL || config.defaultModel;
+  const prompt = typeof input === "string" ? input : JSON.stringify(input);
+  let headers;
+  let body;
+  if (config.kind === "responses") {
+    headers = { authorization: `Bearer ${key}`, "content-type": "application/json" };
+    body = {
+      model: selectedModel,
+      store: false,
+      reasoning: { effort: "low" },
+      instructions,
+      input: prompt,
+      text: { format: { type: "json_object" } },
+      max_output_tokens: 350
+    };
+  } else if (config.kind === "anthropic") {
+    headers = {
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json"
+    };
+    body = {
+      model: selectedModel,
+      max_tokens: 350,
+      system: instructions,
+      messages: [{ role: "user", content: prompt }]
+    };
+  } else {
+    headers = { authorization: `Bearer ${key}`, "content-type": "application/json" };
+    body = {
+      model: selectedModel,
+      messages: [
+        { role: "system", content: instructions },
+        { role: "user", content: prompt }
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: 350,
+      stream: false
+    };
+  }
+  return { url: config.endpoint, options: { method: "POST", headers, body: JSON.stringify(body), signal } };
+}
+
+export function extractProviderText(provider, data) {
+  if (provider === "openai") {
+    if (typeof data?.output_text === "string" && data.output_text.trim()) return data.output_text;
+    const parts = [];
+    for (const item of data?.output || []) {
+      if (item.type !== "message") continue;
+      for (const part of item.content || []) {
+        if (part.type === "output_text" && typeof part.text === "string") parts.push(part.text);
+      }
+    }
+    return parts.join("\n").trim();
+  }
+  if (provider === "anthropic") {
+    return (data?.content || []).filter(part => part.type === "text" && typeof part.text === "string")
+      .map(part => part.text).join("\n").trim();
+  }
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content === "string") return content.trim();
+  if (Array.isArray(content)) return content.filter(part => typeof part?.text === "string").map(part => part.text).join("\n").trim();
+  return "";
+}
+
+export async function requestModelPlan({ provider = "openai", apiKey, model, instructions, input, fetchImpl = fetch, signal, env = process.env } = {}) {
+  const request = buildProviderRequest({ provider, apiKey, model, instructions, input, signal, env });
+  const response = await fetchImpl(request.url, request.options);
+  if (!response.ok) {
+    const status = response.status;
+    const error = new Error(status === 401 || status === 403
+      ? "The AI provider rejected the configured API key."
+      : status === 429 ? "AI provider rate limit or quota reached."
+      : `AI provider request failed (HTTP ${status}).`);
+    error.statusCode = status === 429 ? 429 : 502;
+    throw error;
+  }
+  const data = await response.json();
+  const output = extractProviderText(provider, data);
+  if (!output) throw new Error("The AI planner returned no plan. Try again.");
+  return output;
+}
