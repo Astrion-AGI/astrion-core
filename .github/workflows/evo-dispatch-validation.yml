@@ -24,6 +24,6 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type check
-        run: deno check supabase/functions/evo-public-research-dispatch/index.ts supabase/functions/evo-public-research-dispatch/security.ts
+        run: deno check supabase/functions/evo-public-research-dispatch/index.ts supabase/functions/evo-public-research-dispatch/security.ts supabase/functions/evo-public-research-dispatch/github-app-jwt.ts
       - name: Security input tests
-        run: deno test --allow-net supabase/functions/evo-public-research-dispatch/security.test.ts
+        run: deno test --allow-net supabase/functions/evo-public-research-dispatch/security.test.ts supabase/functions/evo-public-research-dispatch/github-app-jwt.test.ts
