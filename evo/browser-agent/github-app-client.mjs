@@ -29,8 +29,11 @@ export class GitHubAppReadOnlyClient {
   constructor({ appId, privateKey, installationId, fetchImpl = fetch, clock = () => Date.now() }) {
     this.appId = required(appId, "ASTRION_GITHUB_APP_ID", 80);
     this.privateKey = required(privateKey, "ASTRION_GITHUB_PRIVATE_KEY", 20_000)
+      .replace(/\\r\\n/g, "\n")
       .replace(/\\n/g, "\n")
-      .replace(/\r\n/g, "\n");
+      .replace(/\\r/g, "\n")
+      .replace(/\r\n/g, "\n")
+      .trim();
     this.installationId = required(installationId, "ASTRION_GITHUB_INSTALLATION_ID", 80);
     if (!/^\d+$/.test(this.appId) || !/^\d+$/.test(this.installationId)) {
       throw new Error("GitHub App ID and installation ID must be numeric.");

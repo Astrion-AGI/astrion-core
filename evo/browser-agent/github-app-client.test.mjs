@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateKeyPairSync } from "node:crypto";
+import { generateKeyPairSync, createVerify } from "node:crypto";
 import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 
 function fixture() {
@@ -70,4 +70,23 @@ test("app JWT has a bounded lifetime and identifies the app", () => {
   assert.equal(claims.iss, "12345");
   assert.ok(claims.exp - claims.iat <= 8 * 60 + 30);
   assert.ok(signature.length > 100);
+});
+
+
+test("normalizes escaped LF and CRLF private-key environment values", () => {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    publicKeyEncoding: { type: "spki", format: "pem" },
+  });
+  const escapedPrivateKey = privateKey.replace(/\n/g, "\\r\\n");
+  const client = new GitHubAppReadOnlyClient({
+    appId: "12345", installationId: "67890", privateKey: escapedPrivateKey,
+  });
+  const jwt = client.createAppJwt();
+  const [header, payload, signature] = jwt.split(".");
+  const verifier = createVerify("RSA-SHA256");
+  verifier.update(header + "." + payload);
+  verifier.end();
+  assert.equal(verifier.verify(publicKey, Buffer.from(signature, "base64url")), true);
 });
