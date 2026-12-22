@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
 import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs";
-import { validateAction, isBlockedButton, isSensitiveInput, assertApprovalPage } from "./policy.mjs";
+import { validateAction, isBlockedButton, isBlockedLink, isSensitiveInput, assertApprovalPage } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 import { generateNextAction } from "./planner.mjs";
 import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
@@ -151,6 +151,13 @@ async function prepare(actionInput) {
     locator = await locatorFor(p, action.target, "button");
     const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), type: el.type || "", href: el.getAttribute("href") || "" }));
     if (isBlockedButton(meta)) throw new Error("This control is classified as an external-commit or destructive action and is blocked.");
+  } else if (action.type === "open_link") {
+    locator = await locatorFor(p, action.target, "link");
+    const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), href: el.href, download: el.hasAttribute("download") }));
+    if (isBlockedLink(meta)) throw new Error("This link is classified as a submission, download, destructive or external-commit action and is blocked.");
+    const destination = validatePublicUrl(meta.href);
+    await assertPublicResolution(destination.hostname);
+    action.destination = destination.href;
   } else {
     locator = await locatorFor(p, action.target, "field");
     const meta = await locator.evaluate(el => ({ label: el.labels?.[0]?.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder") || "", type: el.getAttribute("type") || "", name: el.getAttribute("name") || "", autocomplete: el.getAttribute("autocomplete") || "" }));
@@ -175,6 +182,14 @@ async function execute(id) {
     const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), type: el.type || "", href: el.getAttribute("href") || "" }));
     if (isBlockedButton(meta)) throw new Error("The control changed into a blocked action after approval. Prepare again.");
     await locator.click();
+  }
+  if (a.type === "open_link") {
+    const locator = await locatorFor(p, a.target, "link");
+    const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), href: el.href, download: el.hasAttribute("download") }));
+    if (isBlockedLink(meta) || meta.href !== a.destination) throw new Error("The link changed after approval or is now blocked. Prepare the action again.");
+    const destination = validatePublicUrl(meta.href);
+    await assertPublicResolution(destination.hostname);
+    await p.goto(destination.href, { waitUntil: "domcontentloaded", timeout: 30_000 });
   }
   if (a.type === "fill" || a.type === "select") {
     const locator = await locatorFor(p, a.target, "field");
@@ -226,10 +241,10 @@ const server = http.createServer(async (req, res) => {
     requestHost: req.headers.host || null,
     forwardedHost: req.headers["x-forwarded-host"] || null
   });
-  if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.4", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
+  if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.5", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
   if (req.url === "/diagnostics" && req.method === "GET" && auth(req)) return json(res, 200, {
     service: "ASTRION E.V.O. Browser Agent",
-    version: "0.3.4",
+    version: "0.3.5",
     status: stopped ? "stopped" : "online",
     mode: REMOTE_MODE ? "codespaces" : "local",
     host: HOST,
