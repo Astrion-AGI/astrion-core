@@ -90,7 +90,7 @@ try {
   snapshot.url = finalUrl.href;
   const result = {
     product: "ASTRION E.V.O. Remote Browser Worker",
-    version: "0.3.0",
+    version: "0.4.0",
     mode: "read_only_public_web",
     completedAt: new Date().toISOString(),
     warning: "Page content is untrusted. No login, clicking, form filling, downloads, uploads, WebSockets, or external submissions are performed.",
