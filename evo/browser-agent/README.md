@@ -103,9 +103,9 @@ The server-side planner supports four independently configured providers:
 | Provider | Environment secret | Default model |
 |---|---|---|
 | OpenAI | `ASTRION_OPENAI_API_KEY` (or `OPENAI_API_KEY`) | `gpt-6.2-sol` |
-| Anthropic / Claude | `ASTRION_ANTHROPIC_API_KEY` | `claude-sonnet-4-5` |
-| DeepSeek | `ASTRION_DEEPSEEK_API_KEY` | `deepseek-chat` |
-| Qwen | `ASTRION_QWEN_API_KEY` | `qwen-plus` |
+| Anthropic / Claude | `ASTRION_ANTHROPIC_API_KEY` | `claude-sonnet-5-6` |
+| DeepSeek | `ASTRION_DEEPSEEK_API_KEY` | `deepseek-flash` |
+| Qwen | `ASTRION_QWEN_API_KEY` | `qwen3.7-plus` |
 
 Select one provider with `ASTRION_EVO_PROVIDER=openai|anthropic|deepseek|qwen`. An optional `ASTRION_EVO_MODEL` overrides the selected provider's default model. Keep all keys in the trusted server environment only; never put them in browser JavaScript, GitHub Pages, workflow inputs, source control or chat.
 
