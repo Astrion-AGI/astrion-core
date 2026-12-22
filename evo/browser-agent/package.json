@@ -1,6 +1,6 @@
 {
   "name": "@astrion/evo-browser-agent",
-  "version": "0.3.0",
+  "version": "0.3.3",
   "private": true,
   "type": "module",
   "description": "ASTRION E.V.O. AI-assisted supervised browser agent with local persistent desktop mode and remote read-only worker",
