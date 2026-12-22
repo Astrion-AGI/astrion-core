@@ -48,7 +48,9 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
     const healthInfo = await health.json();
     assert.equal(healthInfo.service, "ASTRION E.V.O. Browser Agent");
     assert.equal(healthInfo.version, "0.3.2");
-    const diagnosticsResponse = await fetch(base + "/diagnostics");
+    assert.equal((await fetch(base + "/diagnostics")).status, 401);
+    const internal = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim();
+    const diagnosticsResponse = await fetch(base + "/diagnostics", { headers: { authorization: "Bearer " + internal } });
     assert.equal(diagnosticsResponse.status, 200);
     const diagnostics = await diagnosticsResponse.json();
     assert.equal(diagnostics.status, "online");
@@ -70,7 +72,14 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
     const dashboard = await fetch(base + "/ui");
     assert.equal(dashboard.status, 200);
     assert.match(await dashboard.text(), /ASTRION \/ E\.V\.O\./);
-    const setCookie = dashboard.headers.get("set-cookie") || "";
+    assert.equal(dashboard.headers.get("set-cookie"), null, "anonymous visitors must not receive a session");
+    const login = key => fetch(base + "/login", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ key }) });
+    const wrong = await login("wrong");
+    assert.equal(wrong.status, 401);
+    assert.equal(wrong.headers.get("set-cookie"), null);
+    const right = await login((await readFile("/tmp/astrion-evo-access-key", "utf8")).trim());
+    assert.equal(right.status, 200);
+    const setCookie = right.headers.get("set-cookie") || "";
     const sessionCookie = setCookie.match(/(?:^|,\\s*)evo_session=([^;]+)/)?.[1];
     assert.ok(sessionCookie, "dashboard should issue an HttpOnly session cookie");
     assert.match(setCookie, /HttpOnly/i);

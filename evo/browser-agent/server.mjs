@@ -22,6 +22,11 @@ const REMOTE_ORIGIN = createRemoteOrigin({
 const TOKEN = crypto.randomBytes(32).toString("hex");
 const TOKEN_FILE = "/tmp/astrion-evo-api-token";
 await writeFile(TOKEN_FILE, TOKEN, { mode: 0o600 });
+// Separate secret a person types once; only someone with Codespace access can read it.
+const ACCESS_KEY = crypto.randomBytes(16).toString("hex");
+const ACCESS_KEY_FILE = process.env.ASTRION_ACCESS_KEY_FILE || "/tmp/astrion-evo-access-key";
+await writeFile(ACCESS_KEY_FILE, ACCESS_KEY, { mode: 0o600 });
+const loginAttempts = [];
 const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
 const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
@@ -179,10 +184,12 @@ const server = http.createServer(async (req, res) => {
     error: "Origin not allowed.",
     receivedOrigin: origin,
     expectedOrigin: REMOTE_ORIGIN,
-    remoteMode: REMOTE_MODE
+    remoteMode: REMOTE_MODE,
+    requestHost: req.headers.host || null,
+    forwardedHost: req.headers["x-forwarded-host"] || null
   });
   if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.2", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
-  if (req.url === "/diagnostics" && req.method === "GET") return json(res, 200, {
+  if (req.url === "/diagnostics" && req.method === "GET" && auth(req)) return json(res, 200, {
     service: "ASTRION E.V.O. Browser Agent",
     version: "0.3.2",
     status: stopped ? "stopped" : "online",
@@ -205,11 +212,26 @@ const server = http.createServer(async (req, res) => {
   });
   if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
     const html = await readFile(UI_FILE);
-    const cookie = `evo_session=${TOKEN}; Path=/; HttpOnly; SameSite=Strict${REMOTE_MODE ? "; Secure" : ""}`;
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", "set-cookie": cookie });
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
     return res.end(html);
   }
-  if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the local access token shown in the agent terminal." });
+  if (req.url === "/login" && req.method === "POST") {
+    const now = Date.now();
+    while (loginAttempts.length && loginAttempts[0] < now - 60_000) loginAttempts.shift();
+    if (loginAttempts.length >= 10) return json(res, 429, { error: "Too many attempts. Wait one minute." });
+    loginAttempts.push(now);
+    try {
+      const { key } = await body(req);
+      const supplied = Buffer.from(String(key || "").trim());
+      const expected = Buffer.from(ACCESS_KEY);
+      if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return json(res, 401, { error: "Wrong access key." });
+    } catch {
+      return json(res, 400, { error: "Invalid request." });
+    }
+    res.setHeader("set-cookie", `evo_session=${TOKEN}; Path=/; HttpOnly; SameSite=Strict${REMOTE_MODE ? "; Secure" : ""}`);
+    return json(res, 200, { ok: true });
+  }
+  if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the dashboard access key." });
   try {
     if (req.url === "/status" && req.method === "GET") return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: !!(process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY), aiModel: process.env.ASTRION_EVO_MODEL || "gpt-6.2-sol" });
     if (req.url === "/navigate" && req.method === "POST") {
