@@ -79,7 +79,7 @@ test("normalizes escaped LF and CRLF private-key environment values", () => {
     privateKeyEncoding: { type: "pkcs8", format: "pem" },
     publicKeyEncoding: { type: "spki", format: "pem" },
   });
-  const escapedPrivateKey = privateKey.replace(/\\n/g, "\\\\r\\\\n");
+  const escapedPrivateKey = privateKey.replace(/\n/g, "\\r\\n");
   const client = new GitHubAppReadOnlyClient({
     appId: "12345", installationId: "67890", privateKey: escapedPrivateKey,
   });
