@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { parseDispatchInput, readBoundedBody } from "./security.ts";
+import { createAppJwt } from "./github-app-jwt.ts";
 
 const REPOSITORY = "Astrion-AGI/astrion-core";
 const WORKFLOW = "evo-remote-browser-worker.yml";
@@ -18,63 +19,6 @@ function response(body: unknown, status: number, origin: string | null): Respons
   };
   if (origin && ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return new Response(JSON.stringify(body), { status, headers });
-}
-
-function base64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-}
-
-function pemToBytes(pem: string): Uint8Array {
-  const normalized = pem.replace(/\\n/g, "\n");
-  const encoded = normalized.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\s/g, "");
-  const binary = atob(encoded);
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
-}
-
-function derLength(length: number): Uint8Array {
-  if (length < 128) return new Uint8Array([length]);
-  const bytes: number[] = [];
-  let value = length;
-  while (value > 0) { bytes.unshift(value & 255); value >>>= 8; }
-  return new Uint8Array([0x80 | bytes.length, ...bytes]);
-}
-
-function concatBytes(...parts: Uint8Array[]): Uint8Array {
-  const output = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-  let offset = 0;
-  for (const part of parts) { output.set(part, offset); offset += part.length; }
-  return output;
-}
-
-function pkcs1ToPkcs8(pkcs1: Uint8Array): Uint8Array {
-  const version = new Uint8Array([0x02, 0x01, 0x00]);
-  const algorithm = new Uint8Array([0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00]);
-  const privateKey = concatBytes(new Uint8Array([0x04]), derLength(pkcs1.length), pkcs1);
-  const body = concatBytes(version, algorithm, privateKey);
-  return concatBytes(new Uint8Array([0x30]), derLength(body.length), body);
-}
-
-async function createAppJwt(appId: string, privateKeyPem: string): Promise<string> {
-  const now = Math.floor(Date.now() / 1000);
-  const header = base64Url(new TextEncoder().encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
-  const payload = base64Url(new TextEncoder().encode(JSON.stringify({ iat: now - 30, exp: now + 8 * 60, iss: appId })));
-  const unsigned = header + "." + payload;
-  const keyBytes = pemToBytes(privateKeyPem);
-  const pkcs8 = privateKeyPem.includes("BEGIN RSA PRIVATE KEY") ? pkcs1ToPkcs8(keyBytes) : keyBytes;
-  // Copy into a concrete ArrayBuffer for strict TypeScript BufferSource compatibility.
-  const keyData = new Uint8Array(pkcs8.length);
-  keyData.set(pkcs8);
-  const key = await crypto.subtle.importKey(
-    "pkcs8",
-    keyData.buffer,
-    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
-  return unsigned + "." + base64Url(new Uint8Array(signature));
 }
 
 async function githubRequest(url: string, token: string, init: RequestInit = {}): Promise<Response> {
