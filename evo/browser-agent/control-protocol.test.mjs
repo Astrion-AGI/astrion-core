@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS } from "./control-protocol.mjs";
+import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
   assert.deepEqual([...CONTROL_COMMANDS].sort(), ["execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop"]);
@@ -98,4 +98,20 @@ test("GitHub read commands still reject malformed explicit repository overrides"
   assert.throws(() => validateControlCommand({
     command: "github_issues", payload: { repo: "../secrets" }
   }), /valid owner/i);
+});
+
+
+test("automatic retries are limited to idempotent read-only commands and transient failures", () => {
+  for (const command of ["status", "inspect", "github_status", "github_repositories", "github_issues", "github_pulls", "github_workflows"]) {
+    assert.equal(isRetryableControlFailure(command, Object.assign(new Error("temporary"), { statusCode: 503 })), true);
+    assert.equal(isRetryableControlFailure(command, Object.assign(new Error("rate limited"), { statusCode: 429 })), true);
+    assert.equal(isRetryableControlFailure(command, Object.assign(new Error("bad request"), { statusCode: 400 })), false);
+  }
+  for (const command of ["start", "stop", "navigate", "plan", "prepare", "execute", "unknown"]) {
+    assert.equal(isRetryableControlFailure(command, Object.assign(new Error("temporary"), { statusCode: 503 })), false);
+  }
+  assert.equal(isRetryableControlFailure("github_issues", Object.assign(new Error("timeout"), { name: "TimeoutError" })), true);
+  assert.equal(isRetryableControlFailure("github_issues", new TypeError("network unavailable")), true);
+  assert.equal(isRetryableControlFailure("github_issues", new TypeError("invalid response shape")), false);
+  assert.equal(isRetryableControlFailure("github_issues", new Error("permanent")), false);
 });
