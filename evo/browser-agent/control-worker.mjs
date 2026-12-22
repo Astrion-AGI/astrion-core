@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
-import { validateControlCommand, CONTROL_COMMANDS } from "./control-protocol.mjs";
+import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS } from "./control-protocol.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
@@ -140,11 +140,8 @@ async function execute(row) {
   if (row.command === "stop") return stop();
   if (row.command === "status") return { ...(await health()), worker: "online",
     allowedCommands: CONTROL_COMMANDS };
-  if (row.command === "navigate") return api("/navigate", "POST", { url: payload.url });
-  if (row.command === "inspect") return api("/inspect");
-  if (row.command === "plan") return api("/plan", "POST", { goal: payload.goal });
-  if (row.command === "prepare") return api("/prepare", "POST", { action: payload.action });
-  if (row.command === "execute") return api("/execute", "POST", { approvalId: payload.approvalId });
+  const request = createBrowserApiRequest(row.command, payload);
+  if (request) return api(request.path, request.method, request.body);
 }
 
 console.log("ASTRION E.V.O. remote control worker is polling Supabase.");

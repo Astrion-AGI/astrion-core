@@ -37,4 +37,13 @@ export function validateControlCommand(row) {
   return payload;
 }
 
+export function createBrowserApiRequest(command, payload) {
+  if (command === "navigate") return { path: "/navigate", method: "POST", body: { url: payload.url } };
+  if (command === "inspect") return { path: "/inspect", method: "GET" };
+  if (command === "plan") return { path: "/plan", method: "POST", body: { goal: payload.goal } };
+  if (command === "prepare") return { path: "/prepare", method: "POST", body: payload.action };
+  if (command === "execute") return { path: "/execute", method: "POST", body: { approvalId: payload.approvalId } };
+  return null;
+}
+
 export const CONTROL_COMMANDS = Object.freeze([...COMMANDS]);

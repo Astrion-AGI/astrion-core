@@ -9,6 +9,7 @@ import { validateAction, isBlockedButton, isSensitiveInput, assertApprovalPage }
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 import { generateNextAction } from "./planner.mjs";
 import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
+import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-policy.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -27,6 +28,7 @@ const ACCESS_KEY = crypto.randomBytes(16).toString("hex");
 const ACCESS_KEY_FILE = process.env.ASTRION_ACCESS_KEY_FILE || "/tmp/astrion-evo-access-key";
 await writeFile(ACCESS_KEY_FILE, ACCESS_KEY, { mode: 0o600 });
 const loginAttempts = [];
+const LOGIN_CSRF_TOKEN = crypto.randomBytes(32).toString("hex");
 const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
 const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
@@ -48,16 +50,18 @@ async function body(req) {
   }
   return raw ? JSON.parse(raw) : {};
 }
-function auth(req) {
+function hasBearerAuth(req) {
   const supplied = Buffer.from(req.headers.authorization || "");
   const expected = Buffer.from("Bearer " + TOKEN);
-  const bearer = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+  return supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+}
+function auth(req) {
+  if (hasBearerAuth(req)) return true;
   const cookieHeader = req.headers.cookie || "";
   const cookieValue = cookieHeader.split(";").map(part => part.trim()).find(part => part.startsWith("evo_session="))?.slice("evo_session=".length) || "";
   const cookie = Buffer.from(cookieValue);
   const expectedCookie = Buffer.from(TOKEN);
-  const session = cookie.length === expectedCookie.length && crypto.timingSafeEqual(cookie, expectedCookie);
-  return bearer || session;
+  return cookie.length === expectedCookie.length && crypto.timingSafeEqual(cookie, expectedCookie);
 }
 function pageReady() {
   if (!page || page.isClosed()) throw new Error("Browser is not ready. Restart the E.V.O. browser service.");
@@ -173,14 +177,37 @@ async function execute(id) {
 
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin;
-  if (origin && isAllowedOrigin(origin, { remoteMode: REMOTE_MODE, remoteOrigin: REMOTE_ORIGIN, localOrigins: ORIGINS })) {
+  const originAllowed = !origin || isAllowedOrigin(origin, { remoteMode: REMOTE_MODE, remoteOrigin: REMOTE_ORIGIN, localOrigins: ORIGINS });
+  if (origin && originAllowed) {
     res.setHeader("access-control-allow-origin", origin);
     res.setHeader("vary", "Origin");
-    res.setHeader("access-control-allow-headers", "authorization,content-type");
+    res.setHeader("access-control-allow-headers", "authorization,content-type,x-evo-csrf");
     res.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");
   }
-  if (req.method === "OPTIONS") return res.writeHead(204).end();
-  if (origin && !isAllowedOrigin(origin, { remoteMode: REMOTE_MODE, remoteOrigin: REMOTE_ORIGIN, localOrigins: ORIGINS })) return json(res, 403, {
+  // Cross-origin preflights are denied. Same-origin browser requests do not preflight.
+  if (req.method === "OPTIONS") {
+    if (!origin || !originAllowed) return json(res, 403, { error: "Cross-origin preflight denied." });
+    return res.writeHead(204).end();
+  }
+  // Every state-changing request, including login, requires a non-simple JSON request
+  // and a secret CSRF header. This safely handles Codespaces rewriting Origin to localhost
+  // without trusting X-Forwarded-Host or other proxy-supplied headers.
+  if (req.method === "POST") {
+    if (!isJsonContentType(req.headers["content-type"])) {
+      return json(res, 403, { error: "JSON content type required for state-changing requests." });
+    }
+    // Trusted server-to-server calls authenticate with the private bearer token and
+    // do not use ambient browser cookies, so they do not need a CSRF proof.
+    if (req.url === "/login" || !hasBearerAuth(req)) {
+      const expectedCsrf = req.url === "/login" ? LOGIN_CSRF_TOKEN : createCsrfToken(TOKEN);
+      if (!isValidCsrfToken(req.headers["x-evo-csrf"], expectedCsrf)) {
+        return json(res, 403, { error: "CSRF validation failed. Reload the dashboard and sign in again." });
+      }
+    }
+  }
+  // GET requests remain protected by strict Origin validation. POST requests are
+  // protected by the secret CSRF token above, not by untrusted forwarded headers.
+  if (origin && !originAllowed && req.method !== "POST") return json(res, 403, {
     error: "Origin not allowed.",
     receivedOrigin: origin,
     expectedOrigin: REMOTE_ORIGIN,
@@ -188,10 +215,10 @@ const server = http.createServer(async (req, res) => {
     requestHost: req.headers.host || null,
     forwardedHost: req.headers["x-forwarded-host"] || null
   });
-  if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.2", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
+  if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.3", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
   if (req.url === "/diagnostics" && req.method === "GET" && auth(req)) return json(res, 200, {
     service: "ASTRION E.V.O. Browser Agent",
-    version: "0.3.2",
+    version: "0.3.3",
     status: stopped ? "stopped" : "online",
     mode: REMOTE_MODE ? "codespaces" : "local",
     host: HOST,
@@ -211,7 +238,7 @@ const server = http.createServer(async (req, res) => {
     portListening: !!server.address()
   });
   if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
-    const html = await readFile(UI_FILE);
+    const html = (await readFile(UI_FILE, "utf8")).replace("__EVO_LOGIN_CSRF_TOKEN__", LOGIN_CSRF_TOKEN);
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
     return res.end(html);
   }
@@ -229,10 +256,11 @@ const server = http.createServer(async (req, res) => {
       return json(res, 400, { error: "Invalid request." });
     }
     res.setHeader("set-cookie", `evo_session=${TOKEN}; Path=/; HttpOnly; SameSite=Strict${REMOTE_MODE ? "; Secure" : ""}`);
-    return json(res, 200, { ok: true });
+    return json(res, 200, { ok: true, csrfToken: createCsrfToken(TOKEN) });
   }
   if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the dashboard access key." });
   try {
+    if (req.url === "/csrf" && req.method === "GET") return json(res, 200, { csrfToken: createCsrfToken(TOKEN) });
     if (req.url === "/status" && req.method === "GET") return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: !!(process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY), aiModel: process.env.ASTRION_EVO_MODEL || "gpt-6.2-sol" });
     if (req.url === "/navigate" && req.method === "POST") {
       const { url } = await body(req), target = validatePublicUrl(url);
