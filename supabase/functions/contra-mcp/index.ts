@@ -1,22 +1,26 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { decryptSecret, encryptSecret, isAllowedContraReadTool, isHttpsContraUrl, parseSseJsonRpc, validateContraOAuthConfig } from "./_shared/contra.mjs";
 
-const env = (name) => Deno.env.get(name) ?? "";
+const env = (name: string): string => Deno.env.get(name) ?? "";
 const supabaseUrl = env("SUPABASE_URL");
 const anonKey = env("SUPABASE_PUBLISHABLE_KEY") || env("SUPABASE_ANON_KEY");
 const corsOrigins = new Set(["https://astrion-agi.github.io", ...(env("ASTRION_ALLOWED_ORIGINS").split(",").map(x=>x.trim()).filter(Boolean))]);
-const json = (body,status=200,origin=null) => new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin",...(origin&&corsOrigins.has(origin)?{"Access-Control-Allow-Origin":origin}:{})}});
-const randomBytes = (size) => crypto.getRandomValues(new Uint8Array(size));
-const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
-const sha256 = async (value) => new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
+const json = (body: unknown, status = 200, origin: string | null = null): Response => {
+  const headers: Record<string,string> = {"Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin"};
+  if(origin&&corsOrigins.has(origin))headers["Access-Control-Allow-Origin"]=origin;
+  return new Response(JSON.stringify(body),{status,headers});
+};
+const randomBytes = (size: number): Uint8Array => crypto.getRandomValues(new Uint8Array(size));
+const b64url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
+const sha256 = async (value: string): Promise<Uint8Array> => new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
 const config = () => validateContraOAuthConfig({
   SUPABASE_URL:supabaseUrl,SUPABASE_SERVICE_ROLE_KEY:env("SUPABASE_SERVICE_ROLE_KEY"),ASTRION_INTEGRATION_ENCRYPTION_KEY:env("ASTRION_INTEGRATION_ENCRYPTION_KEY"),
   CONTRA_MCP_URL:env("CONTRA_MCP_URL"),CONTRA_OAUTH_AUTHORIZE_URL:env("CONTRA_OAUTH_AUTHORIZE_URL"),CONTRA_OAUTH_TOKEN_URL:env("CONTRA_OAUTH_TOKEN_URL"),
   CONTRA_OAUTH_CLIENT_ID:env("CONTRA_OAUTH_CLIENT_ID"),CONTRA_OAUTH_REDIRECT_URI:env("CONTRA_OAUTH_REDIRECT_URI"),CONTRA_OAUTH_SCOPES:env("CONTRA_OAUTH_SCOPES"),CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY:env("CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY")
 });
 const admin = () => createClient(supabaseUrl,env("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
-const userClient = (authorization) => createClient(supabaseUrl,anonKey,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
-async function authenticate(request) {
+const userClient = (authorization: string) => createClient(supabaseUrl,anonKey,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+async function authenticate(request: Request) {
   const header=request.headers.get("Authorization");
   if(!header?.startsWith("Bearer ")||!anonKey)throw new Error("AUTH_REQUIRED");
   const token=header.slice(7).trim();if(!token)throw new Error("AUTH_REQUIRED");
@@ -24,7 +28,7 @@ async function authenticate(request) {
   if(error||!data.user)throw new Error("AUTH_INVALID");
   return {client,user:data.user};
 }
-async function membership(client,userId,tenantId) {
+async function membership(client: ReturnType<typeof createClient>, userId: string, tenantId: string): Promise<boolean> {
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenantId||""))return false;
   const {data,error}=await client.from("memberships").select("tenant_id").eq("tenant_id",tenantId).eq("user_id",userId).maybeSingle();
   return !error&&Boolean(data);
@@ -39,20 +43,20 @@ function validateRedirect() {
   if(parsed.origin!=="https://astrion-agi.github.io"||parsed.pathname!=="/astrion-core/evo/revenue.html")throw new Error("Invalid E.V.O. return URL.");
   return url;
 }
-async function tokenRequest(body) {
+async function tokenRequest(body: Record<string,string>): Promise<Record<string,unknown>> {
   const endpoint=env("CONTRA_OAUTH_TOKEN_URL");
   if(!isHttpsContraUrl(endpoint))throw new Error("Invalid Contra token endpoint.");
-  const headers={"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"};
+  const headers: Record<string,string>={"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"};
   const secret=env("CONTRA_OAUTH_CLIENT_SECRET"),clientId=env("CONTRA_OAUTH_CLIENT_ID");
   if(secret)headers.Authorization="Basic "+btoa(clientId+":"+secret);
   else body.client_id=clientId;
   const response=await fetch(endpoint,{method:"POST",headers,body:new URLSearchParams(body),redirect:"error"});
   const raw=await response.text();if(raw.length>20000)throw new Error("Contra token response exceeded its size limit.");
-  let payload={};try{payload=raw?JSON.parse(raw):{};}catch{throw new Error("Contra returned an invalid token response.");}
+  let payload: Record<string,unknown>={};try{payload=raw?JSON.parse(raw) as Record<string,unknown>:{};}catch{throw new Error("Contra returned an invalid token response.");}
   if(!response.ok||typeof payload.access_token!=="string")throw new Error("Contra authorization exchange failed ("+response.status+").");
   return payload;
 }
-async function readMcpResponse(response,id) {
+async function readMcpResponse(response: Response, id: number | undefined): Promise<any> {
   const raw=await response.text();if(raw.length>100000)throw new Error("Contra MCP response exceeded its size limit.");
   if(!response.ok)throw new Error("Contra MCP request failed ("+response.status+").");
   if(!raw)return null;
@@ -63,15 +67,15 @@ async function readMcpResponse(response,id) {
   if(parsed?.error)throw new Error("Contra MCP returned a protocol error.");
   return parsed?.result??null;
 }
-async function mcpPost(url,token,sessionId,payload,id) {
-  const headers={"Authorization":"Bearer "+token,"Content-Type":"application/json","Accept":"application/json, text/event-stream","MCP-Protocol-Version":"2025-06-18"};
+async function mcpPost(url: string, token: string, sessionId: string | null, payload: Record<string,unknown>, id: number | undefined): Promise<{result:any;sessionId:string|null}> {
+  const headers: Record<string,string>={"Authorization":"Bearer "+token,"Content-Type":"application/json","Accept":"application/json, text/event-stream","MCP-Protocol-Version":"2025-06-18"};
   if(sessionId)headers["MCP-Session-Id"]=sessionId;
   const response=await fetch(url,{method:"POST",headers,body:JSON.stringify(payload),redirect:"error"});
   const nextSession=response.headers.get("mcp-session-id")||sessionId;
   const result=await readMcpResponse(response,id);
   return {result,sessionId:nextSession};
 }
-async function callContraReadTool(token,name,args) {
+async function callContraReadTool(token: string, name: string, args: Record<string,unknown>): Promise<any> {
   const endpoint=env("CONTRA_MCP_URL");
   if(!isHttpsContraUrl(endpoint)||!isAllowedContraReadTool(name))throw new Error("Contra tool is not permitted.");
   let sessionId=null;
@@ -85,12 +89,12 @@ async function callContraReadTool(token,name,args) {
   const called=await mcpPost(endpoint,token,sessionId,{jsonrpc:"2.0",id:3,method:"tools/call",params:{name,arguments:args}},3);
   return called.result;
 }
-async function loadConnection(db,tenantId,userId) {
+async function loadConnection(db: ReturnType<typeof createClient>, tenantId: string, userId: string): Promise<any> {
   const {data,error}=await db.from("evo_provider_connections").select("*").eq("tenant_id",tenantId).eq("user_id",userId).eq("provider","contra").is("revoked_at",null).maybeSingle();
   if(error)throw new Error("Could not load the Contra connection.");
   return data;
 }
-async function getAccessToken(db,connection) {
+async function getAccessToken(db: ReturnType<typeof createClient>, connection: any): Promise<string> {
   const key=env("ASTRION_INTEGRATION_ENCRYPTION_KEY");
   let access=await decryptSecret(connection.access_token_ciphertext,connection.access_token_iv,key);
   if(!connection.token_expires_at||Date.parse(connection.token_expires_at)>Date.now()+60000)return access;
@@ -106,7 +110,7 @@ async function getAccessToken(db,connection) {
   if(error)throw new Error("Could not safely update the Contra connection.");
   access=next.access_token;return access;
 }
-Deno.serve(async(request)=>{
+Deno.serve(async(request: Request)=>{
   const origin=request.headers.get("origin");
   if(origin&&!corsOrigins.has(origin))return json({error:"Origin not allowed."},403,null);
   if(request.method==="OPTIONS")return new Response("ok",{headers:{"Access-Control-Allow-Origin":origin||"null","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Vary":"Origin"}});
@@ -144,7 +148,14 @@ Deno.serve(async(request)=>{
   }
   let identity;
   try{identity=await authenticate(request);}catch(error){return json({error:String(error)==="Error: AUTH_REQUIRED"?"Authentication required.":"Invalid or expired session."},401,origin);}
-  let body={};if(request.method==="POST"){try{body=await request.json();}catch{return json({error:"Invalid JSON body."},400,origin);}}
+  let body: Record<string,unknown> = {};
+  if(request.method==="POST"){
+    try{
+      const parsed: unknown = await request.json();
+      if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return json({error:"Invalid JSON body."},400,origin);
+      body=parsed as Record<string,unknown>;
+    }catch{return json({error:"Invalid JSON body."},400,origin);}
+  }
   const tenantId=typeof body.tenant_id==="string"?body.tenant_id:url.searchParams.get("tenant_id")||"";
   if(!await membership(identity.client,identity.user.id,tenantId))return json({error:"Workspace membership is required."},403,origin);
   if(path.endsWith("/status")&&request.method==="GET"){
@@ -184,8 +195,9 @@ Deno.serve(async(request)=>{
       const token=await getAccessToken(db,connection);
       let args={};
       if(tool==="list_job_feed"){
-        const preset=["FOR_YOU","ALL","APPLIED","BOOKMARKED"].includes(body.preset)?body.preset:"FOR_YOU";
-        const first=Number.isInteger(body.first)?Math.max(1,Math.min(25,body.first)):20;
+        const requestedPreset=typeof body.preset==="string"?body.preset:"";
+        const preset=["FOR_YOU","ALL","APPLIED","BOOKMARKED"].includes(requestedPreset)?requestedPreset:"FOR_YOU";
+        const first=typeof body.first==="number"&&Number.isInteger(body.first)?Math.max(1,Math.min(25,body.first)):20;
         const search=typeof body.search==="string"?body.search.trim().slice(0,200):"";
         args={preset,first,...(search?{search}:{})};
       }
