@@ -28,7 +28,9 @@ function safeRepo(owner, repo) {
 export class GitHubAppReadOnlyClient {
   constructor({ appId, privateKey, installationId, fetchImpl = fetch, clock = () => Date.now() }) {
     this.appId = required(appId, "ASTRION_GITHUB_APP_ID", 80);
-    this.privateKey = required(privateKey, "ASTRION_GITHUB_PRIVATE_KEY", 20_000);
+    this.privateKey = required(privateKey, "ASTRION_GITHUB_PRIVATE_KEY", 20_000)
+      .replace(/\\n/g, "\n")
+      .replace(/\r\n/g, "\n");
     this.installationId = required(installationId, "ASTRION_GITHUB_INSTALLATION_ID", 80);
     if (!/^\d+$/.test(this.appId) || !/^\d+$/.test(this.installationId)) {
       throw new Error("GitHub App ID and installation ID must be numeric.");
