@@ -32,7 +32,11 @@ async function request(pathname, body) {
   const response = await fetch(BASE + "/rest/v1/" + pathname, {
     method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10000)
   });
-  if (!response.ok) {\n    const error = new Error("Supabase bridge request failed with HTTP " + response.status);\n    error.statusCode = response.status;\n    throw error;\n  }
+  if (!response.ok) {
+    const error = new Error("Supabase bridge request failed with HTTP " + response.status);
+    error.statusCode = response.status;
+    throw error;
+  }
   return response.json();
 }
 
@@ -47,7 +51,11 @@ async function api(pathname, method = "GET", payload) {
   }
   const response = await fetch("http://127.0.0.1:" + PORT + pathname, options);
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) {\n    const error = new Error(String(data.error || ("E.V.O. API failed with HTTP " + response.status)).slice(0, 500));\n    error.statusCode = response.status;\n    throw error;\n  }
+  if (!response.ok) {
+    const error = new Error(String(data.error || ("E.V.O. API failed with HTTP " + response.status)).slice(0, 500));
+    error.statusCode = response.status;
+    throw error;
+  }
   return data;
 }
 
