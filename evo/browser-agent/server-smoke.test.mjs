@@ -70,6 +70,15 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     }
     assert.match(token || "", /^[a-f0-9]{64}$/, "server should create a private worker API token file");
 
+    let pairingMatch;
+    for (let i = 0; i < 30 && !pairingMatch; i++) {
+      pairingMatch = stdout.match(/Phone pairing link \(one use, expires in 10 minutes; do not share\): (https:\/\/[^\s#]+\/ui#evo_pair=([a-f0-9]{64}))/);
+      if (!pairingMatch) await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert.ok(pairingMatch, "remote startup should print a one-tap pairing link");
+    assert.equal(new URL(pairingMatch[1]).origin, origin, "pairing link must target the configured Codespaces origin");
+    const pairingToken = pairingMatch[2];
+
     const dashboard = await fetch(base + "/ui");
     assert.equal(dashboard.status, 200);
     const dashboardText = await dashboard.text();
@@ -83,6 +92,8 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const loginCsrf = dashboardText.match(/const LOGIN_CSRF_TOKEN="([a-f0-9]{64})"/)?.[1];
     assert.ok(loginCsrf, "dashboard must receive a fresh pre-login CSRF token");
     assert.doesNotMatch(dashboardText, /__EVO_LOGIN_CSRF_TOKEN__/);
+    assert.doesNotMatch(dashboardText, new RegExp(pairingToken), "pairing token must stay in the URL fragment, not the HTML response");
+    assert.match(dashboardText, /get\("evo_pair"\)/, "dashboard should consume a pairing token from the URL fragment");
     const rewrittenOrigin = `https://localhost:${port}`;
     const login = (key, csrf = loginCsrf) => fetch(base + "/login", { method: "POST", headers: { Origin: rewrittenOrigin, "Content-Type": "application/json", "x-evo-csrf": csrf }, body: JSON.stringify({ key }) });
     const missingLoginCsrf = await fetch(base + "/login", { method: "POST", headers: { Origin: rewrittenOrigin, "Content-Type": "application/json" }, body: JSON.stringify({ key: "wrong" }) });
@@ -90,8 +101,12 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const wrong = await login("wrong");
     assert.equal(wrong.status, 401);
     assert.equal(wrong.headers.get("set-cookie"), null);
+    const paired = await fetch(base + "/login", { method: "POST", headers: { Origin: rewrittenOrigin, "Content-Type": "application/json", "x-evo-csrf": loginCsrf }, body: JSON.stringify({ pairingToken }) });
+    assert.equal(paired.status, 200, "one-tap pairing token should authenticate once");
+    const reusedPairing = await fetch(base + "/login", { method: "POST", headers: { Origin: rewrittenOrigin, "Content-Type": "application/json", "x-evo-csrf": loginCsrf }, body: JSON.stringify({ pairingToken }) });
+    assert.equal(reusedPairing.status, 401, "pairing token must be one-use");
     const right = await login((await readFile("/tmp/astrion-evo-access-key", "utf8")).trim());
-    assert.equal(right.status, 200);
+    assert.equal(right.status, 200, "manual access-key login should remain available as fallback");
     const loginBody = await right.json();
     assert.match(loginBody.csrfToken, /^[a-f0-9]{64}$/);
     const setCookie = right.headers.get("set-cookie") || "";

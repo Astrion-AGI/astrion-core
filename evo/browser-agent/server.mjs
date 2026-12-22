@@ -25,6 +25,9 @@ const TOKEN_FILE = "/tmp/astrion-evo-api-token";
 await writeFile(TOKEN_FILE, TOKEN, { mode: 0o600 });
 // Separate secret a person types once; only someone with Codespace access can read it.
 const ACCESS_KEY = crypto.randomBytes(16).toString("hex");
+const PAIRING_TOKEN = crypto.randomBytes(32).toString("hex");
+const PAIRING_EXPIRES_AT = Date.now() + 10 * 60_000;
+let pairingTokenUsed = false;
 const ACCESS_KEY_FILE = process.env.ASTRION_ACCESS_KEY_FILE || "/tmp/astrion-evo-access-key";
 await writeFile(ACCESS_KEY_FILE, ACCESS_KEY, { mode: 0o600 });
 const loginAttempts = [];
@@ -248,10 +251,15 @@ const server = http.createServer(async (req, res) => {
     if (loginAttempts.length >= 10) return json(res, 429, { error: "Too many attempts. Wait one minute." });
     loginAttempts.push(now);
     try {
-      const { key } = await body(req);
+      const { key, pairingToken } = await body(req);
       const supplied = Buffer.from(String(key || "").trim());
       const expected = Buffer.from(ACCESS_KEY);
-      if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return json(res, 401, { error: "Wrong access key." });
+      const keyValid = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+      const suppliedPairing = Buffer.from(String(pairingToken || "").trim());
+      const expectedPairing = Buffer.from(PAIRING_TOKEN);
+      const pairingValid = !pairingTokenUsed && Date.now() <= PAIRING_EXPIRES_AT && suppliedPairing.length === expectedPairing.length && crypto.timingSafeEqual(suppliedPairing, expectedPairing);
+      if (!keyValid && !pairingValid) return json(res, 401, { error: "Invalid or expired pairing link/access key." });
+      if (pairingValid) pairingTokenUsed = true;
     } catch {
       return json(res, 400, { error: "Invalid request." });
     }
@@ -320,6 +328,7 @@ server.listen(PORT, HOST, async () => {
   console.log("\\nASTRION E.V.O. — BROWSER AGENT");
   console.log("Mode: " + (REMOTE_MODE ? "GitHub Codespaces (headless, private forwarded port)" : "local desktop"));
   console.log("Dashboard: " + (REMOTE_ORIGIN || ("http://127.0.0.1:" + PORT)) + "/ui");
+  if (REMOTE_MODE && REMOTE_ORIGIN) console.log("Phone pairing link (one use, expires in 10 minutes; do not share): " + REMOTE_ORIGIN + "/ui#evo_pair=" + PAIRING_TOKEN);
   console.log("Local API: http://" + HOST + ":" + PORT);
   console.log("Private browser session cookie initialized; no API token is printed.");
   console.log("Persistent browser profile: " + PROFILE);
