@@ -125,7 +125,7 @@ Deno.serve(async (request: Request) => {
   const { data: authData, error: authError } = await caller.auth.getUser(accessToken);
   if (authError || !authData.user) return response({ error: "Invalid or expired session." }, 401, origin);
 
-  if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {
+  if ((request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase() !== "application/json") {
     return response({ error: "Content-Type must be application/json." }, 415, origin);
   }
   let input: ReturnType<typeof parseDispatchInput>;
