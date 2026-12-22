@@ -322,7 +322,8 @@ const server = http.createServer(async (req, res) => {
       if (!client) return json(res, 503, { error: "GitHub App credentials are not configured." });
       return json(res, 200, await client.listRepositories());
     }
-    const githubResource = req.url.match(/^\\/integrations\\/github\\/repos\\/([A-Za-z0-9_.-]{1,100})\\/([A-Za-z0-9_.-]{1,100})\\/(issues|pulls|workflows)$/);
+    const githubPath = new URL(req.url, "http://127.0.0.1").pathname;
+    const githubResource = githubPath.match(/^\\/integrations\\/github\\/repos\\/([A-Za-z0-9_.-]{1,100})\\/([A-Za-z0-9_.-]{1,100})\\/(issues|pulls|workflows)$/);
     if (githubResource && req.method === "GET") {
       const client = getGitHubAppClient();
       if (!client) return json(res, 503, { error: "GitHub App credentials are not configured." });
