@@ -48,7 +48,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.ok(health?.ok, "server should start and answer its health endpoint");
     const healthInfo = await health.json();
     assert.equal(healthInfo.service, "ASTRION E.V.O. Browser Agent");
-    assert.equal(healthInfo.version, "0.3.3");
+    assert.equal(healthInfo.version, "0.3.4");
     assert.equal((await fetch(base + "/diagnostics")).status, 401);
     const internal = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim();
     const diagnosticsResponse = await fetch(base + "/diagnostics", { headers: { authorization: "Bearer " + internal } });
@@ -134,6 +134,14 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const navigationResult = JSON.parse(navigationText);
     assert.equal(navigationResult.page.url, "https://example.com/");
     assert.match(navigationResult.page.title, /Example Domain/);
+    const legacyPrepare = await fetch(base + "/prepare", {
+      method: "POST",
+      headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
+      body: JSON.stringify({ action: { type: "fill", target: "Missing test field", value: "ASTRION compatibility test" } })
+    });
+    assert.equal(legacyPrepare.status, 400);
+    const legacyPrepareBody = await legacyPrepare.json();
+    assert.match(legacyPrepareBody.error, /Could not identify exactly one visible element/);
 
     const preflight = await fetch(base + "/status", {
       method: "OPTIONS",
