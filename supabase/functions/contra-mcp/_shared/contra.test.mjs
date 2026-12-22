@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   base64Decode, base64Encode, base64UrlEncode, decryptSecret, encryptSecret,
   isAllowedContraReadTool, isHttpsContraUrl, parseSseJsonRpc, validateContraOAuthConfig
-} from "./contra.ts";
+} from "./contra.mjs";
 
 test("Contra endpoints must be HTTPS on Contra-controlled hosts", () => {
   assert.equal(isHttpsContraUrl("https://contra.com/mcp"), true);
