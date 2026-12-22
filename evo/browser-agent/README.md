@@ -94,3 +94,19 @@ Do not expose the local service through a public tunnel. Do not use this experim
 ## Current limitations
 
 The dashboard now includes an optional OpenAI Responses API task planner. It interprets a natural-language goal and current page snapshot, then proposes exactly one next step. The proposal must match an exact visible button, link or field; links are restricted to validated public HTTPS destinations and are never opened automatically. The user must still prepare and approve each action. Set `ASTRION_OPENAI_API_KEY` in the Codespace environment to enable planning. Planner requests are limited to 8 per minute, sent with `store: false`, and use low reasoning effort by default; optionally set `ASTRION_EVO_MODEL` (default `gpt-6.2-sol`). The key is read only by the E.V.O. server and must never be committed to Git or exposed in browser JavaScript. GitHub Actions is ephemeral and read-only for public-web inspection. Codespaces is on-demand and single-user, not a persistent hosted production service. The AI planner remains disabled unless a server-side API key is configured; a ChatGPT subscription is not an API key. No API spending is required for the deterministic browser controls. Remaining release gates: broader adversarial SSRF/DNS-rebinding tests, full supervised action regression coverage (including live link navigation), live planner tests only if an API key is separately approved, and independent security review. Do not describe this prototype as autonomous or production-ready.
+
+
+## Provider-neutral AI planner (experimental)
+
+The server-side planner supports four independently configured providers:
+
+| Provider | Environment secret | Default model |
+|---|---|---|
+| OpenAI | `ASTRION_OPENAI_API_KEY` (or `OPENAI_API_KEY`) | `gpt-6.2-sol` |
+| Anthropic / Claude | `ASTRION_ANTHROPIC_API_KEY` | `claude-sonnet-4-5` |
+| DeepSeek | `ASTRION_DEEPSEEK_API_KEY` | `deepseek-chat` |
+| Qwen | `ASTRION_QWEN_API_KEY` | `qwen-plus` |
+
+Select one provider with `ASTRION_EVO_PROVIDER=openai|anthropic|deepseek|qwen`. An optional `ASTRION_EVO_MODEL` overrides the selected provider's default model. Keep all keys in the trusted server environment only; never put them in browser JavaScript, GitHub Pages, workflow inputs, source control or chat.
+
+This change makes the planner provider-neutral; it does **not** yet run a multi-model debate or claim that all four providers are connected. The existing browser planner still asks one selected provider for one proposed next action, validates that proposal against the current page and safety policy, and requires the existing approval flow before browser execution. Provider calls are opt-in and require the corresponding provider credential and available quota. No provider is called by CI tests.
