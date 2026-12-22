@@ -6,29 +6,67 @@ E.V.O. is the control plane for ASTRION's opportunity discovery, application tra
 
 ## Current verified position
 
-| Platform | E.V.O. native connection | Allowed now |
+| Platform | Current account / API state | Direct E.V.O. route |
 |---|---|---|
-| Upwork | Not connected. The ChatGPT Upwork connector is separate from this independent application. Native API access is gated by Upwork approval and account eligibility. | Track opportunities, applications, assignments and earnings locally; use the approved ChatGPT connector for supervised discovery. No scraping, automated proposals or submissions. |
-| YPAI | No public contributor API verified. YPAI advertises API/SDK integration for technology partners, which is a separate programme. | Track contributor opportunities, applications, assignments and earnings locally; use the contributor portal manually. |
-| Mindrift | No contributor API verified. Platform rules prohibit automated task completion unless the individual task expressly allows it. | Track opportunities, task details, deadlines and earnings. Human performs the task and submission unless task-specific permission explicitly allows assistance. |
+| Contra | User is authenticated through the ChatGPT Contra connector. Contra officially offers a hosted MCP server for compatible clients. This does **not** mean E.V.O. is connected. | Best first candidate: implement a server-side MCP client and separate OAuth consent for E.V.O.; start read-only. |
+| Upwork | User's freelancer account is authenticated through the ChatGPT Upwork connector. E.V.O. cannot reuse that connector's session. Current profile data shows zero completed jobs and zero feedback. | Official API is approval-gated. Published eligibility includes $25,000 lifetime earnings/spend, verified payment method, identity verification, valid profile details and 90% Job Success Score. Do not spend or attempt to bypass eligibility. Keep ChatGPT connector as supervised discovery. |
+| YPAI | Contributor API request sent to YPAI on 2026-12-23; response pending. Partner API/SDK programme is not evidence of contributor-account API access. | Wait for written confirmation of a contributor-facing read-only API, webhook or export. |
+| Mindrift | The contributor marketplace is at mindrift.ai. No official contributor-facing API has been verified. | Tracker plus approved notifications/exports only. No scraping or automated website interaction. |
+| Fiverr | Official Public API exists, but Fiverr requires an application review and issues client credentials/scopes only after approval. No E.V.O. credentials or OAuth grant exist. | Prepare a least-privilege read-only application; implement only after approval. |
 
-## Design
+## Design and security
 
 - registry.mjs is the fail-closed capability registry.
 - The E.V.O. web app stores revenue opportunity records as ordinary tenant-scoped E.V.O. artifacts.
 - No platform password, session cookie, API key, payout credential, identity document, or payment detail belongs in E.V.O. records.
-- Native API adapters must be implemented only after the platform grants the relevant access and the exact allowed scopes are known.
-- Browser automation is a fallback only when the platform permits it. It must never bypass CAPTCHA, identity checks, access controls, or platform policy.
+- Provider tokens must be stored server-side only, encrypted, tenant-bound and revocable. Never expose tokens to browser code or GitHub.
+- Native API/MCP adapters must be implemented only after the platform grants the relevant access and the exact allowed scopes are known.
+- Browser automation is not a substitute for an API or OAuth grant. It must never bypass CAPTCHA, identity checks, access controls, or platform policy.
 - The model may help evaluate public opportunity descriptions and prepare drafts, but it cannot approve or submit applications, accept contracts, perform platform tasks, or change payout settings.
 - An external action requires a user-specific, exact-action approval and must not be retried blindly after an uncertain outcome.
 
-## Why the first implementation is a tracker
+## Platform-specific findings
 
-Upwork's published API eligibility requirements include verified identity, verified payment method, a profile with valid details, at least $25,000 in lifetime earnings/spend, and a 90% Job Success Score for freelancers/agencies. Upwork also says its API is for personal/internal use and does not support commercial use. We therefore do not assume ASTRION can obtain a native API key.
+### Contra
 
-YPAI's public partner material describes API/SDK integration for technology partners, not a public self-service API for individual contributors. That route is not treated as a contributor connector.
+Contra's official MCP page says its hosted MCP server supports remote/streamable HTTP clients and OAuth. The user's Contra account is already authenticated in ChatGPT, confirmed by the connected Contra account tool. E.V.O. needs its own OAuth flow and MCP client; no ChatGPT cookie or token will be copied. Initial scope should be read-only opportunity feed, application status and project metadata. Sending messages, applying, changing profile/portfolio, invoicing or payments remain disabled until the user explicitly approves each exact action.
 
-Mindrift's published rules prohibit automated task completion unless the individual task expressly permits it. The registry therefore denies automated execution by default.
+Official reference: https://contra.com/features/mcp
+
+### Upwork
+
+Upwork's official API help says personal/internal API access is reviewed and requires (among other criteria) $25,000 lifetime earnings/spend, verified payment method, identity verification, valid profile details and a 90% Job Success Score for freelancers/agencies. Its API help also says commercial API use is not supported. The connected ChatGPT Upwork integration is separate from E.V.O.; do not present it as a direct E.V.O. connection.
+
+Official references:
+- https://support.upwork.com/hc/en-us/articles/115015857647-How-to-request-an-API-key-from-Upwork
+- https://support.upwork.com/hc/en-us/articles/115015933448-API-authentication-and-security
+
+### YPAI
+
+- Contacted YPAI at its published contact address, `contact@ypai.ai`, on 2026-12-23.
+- Requested confirmation of an officially supported contributor-facing API, OAuth integration, webhook, or approved export.
+- Requested read-only access only: the contributor's own opportunities/invitations, assignment status, deadlines, and earnings/payout status where supported.
+- Explicitly excluded task completion, work submission, offer acceptance, payout changes, scraping, and access to other contributors' data.
+- Status: **awaiting YPAI response**. No API endpoint, credentials, scopes, or permission have been established.
+- Do not implement a live YPAI adapter or display YPAI as connected until written authorization and technical documentation are verified.
+- If no API is available, evaluate only YPAI-approved notification/export methods; otherwise keep E.V.O.'s tracker user-maintained.
+
+### Mindrift
+
+The contributor opportunity platform is https://mindrift.ai/. Its public contributor pages describe AI-training opportunities, task access and payout partners, but no contributor-facing account API was verified. A separate service at https://www.mindrift.art/ exposes an API for paid model-generation services; it is not the Mindrift contributor task platform and must not be used as a false connector. Never confuse those services or incur generation charges for this project.
+
+Official references:
+- https://mindrift.ai/
+- https://mindrift.ai/faq
+- https://docs.mindrift.art/authentication (separate model-generation product only)
+
+### Fiverr
+
+Fiverr's official public API uses OAuth 2.0/PKCE, but app registration is not self-service. Fiverr reviews access requests and issues credentials and allowed scopes only after approval. No credentials have been requested or stored.
+
+Official references:
+- https://www.fiverr.com/docs
+- https://www.fiverr.com/docs/get-access
 
 ## Activation gates
 
@@ -41,17 +79,6 @@ Mindrift's published rules prohibit automated task completion unless the individ
 
 ## Verification
 
-Run: node --test evo/integrations/registry.test.mjs
+Run: `node --test evo/integrations/registry.test.mjs`
 
-This branch does not deploy the Supabase function, create database migrations, store credentials, connect accounts, or perform external website actions.
-
-
-## YPAI contributor API access request
-
-- Contacted YPAI at its published contact address, `contact@ypai.ai`, on 2026-12-23.
-- Requested confirmation of an officially supported contributor-facing API, OAuth integration, webhook, or approved export.
-- Requested read-only access only: the contributor's own opportunities/invitations, assignment status, deadlines, and earnings/payout status where supported.
-- Explicitly excluded task completion, work submission, offer acceptance, payout changes, scraping, and access to other contributors' data.
-- Status: **awaiting YPAI response**. No API endpoint, credentials, scopes, or permission have been established.
-- Do not implement a live YPAI adapter or display YPAI as connected until written authorization and technical documentation are verified.
-- If no API is available, evaluate only YPAI-approved notification/export methods; otherwise keep E.V.O.'s tracker user-maintained.
+This branch does not deploy the Supabase function, create database migrations, store credentials, complete any new OAuth authorization, or perform external website actions.
