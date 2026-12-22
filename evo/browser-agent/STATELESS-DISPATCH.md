@@ -14,9 +14,9 @@ Call the authenticated Supabase Edge Function `evo-public-research-dispatch` wit
 }
 ```
 
-The caller must be a member of the requested workspace. Only these fields are accepted. The URL must be HTTPS and contain no credentials; the existing remote worker applies DNS/IP pinning and blocks private-network targets and unsafe navigation. The worker is read-only: no login, clicking, form submission, upload, download, WebSocket, purchase, or external submission.
+The caller must be a member of the requested workspace. Only these fields are accepted; request bodies are streamed with a 3 KB hard limit, the URL is limited to 2,048 characters, and `max_text_chars` must be a JSON integer from 1,000 to 12,000. The dispatcher accepts only HTTPS URLs without credentials or nonstandard ports. The remote worker independently resolves every destination, rejects mixed/private DNS answers, pins the validated IP through its CONNECT proxy, and revalidates navigations and redirects before continuing. The worker is read-only: no login, clicking, form submission, upload, download, WebSocket, purchase, or external submission.
 
-A successful response means GitHub accepted a workflow dispatch, not that the inspection completed. Results remain in the Actions run artifact (one-day retention); they are not written to the E.V.O. command queue or Supabase records. Each user is limited to one dispatch every 30 minutes.
+A successful response means GitHub accepted a workflow dispatch, not that the inspection completed. Results remain in the Actions run artifact (one-day retention); they are not written to the E.V.O. command queue or Supabase records. Each user is limited to one dispatch every 30 minutes. The cooldown is reserved immediately before the workflow dispatch; if GitHub rejects or times out after that reservation, the cooldown can still be consumed.
 
 ## Required server-side configuration (not set by this PR)
 
@@ -31,7 +31,7 @@ The GitHub App must be installed only on `Astrion-AGI/astrion-core` and have **A
 
 ## Activation checklist
 
-1. Review this code and migration; obtain an independent security review (Claude is part of ASTRION's required engineering review set).
+1. Review this code and migration; the dedicated Deno type-check and request-validation tests must pass, then obtain an independent security review (Claude is part of ASTRION's required engineering review set).
 2. Apply the migration and deploy the function only after explicit approval.
 3. Configure the dedicated GitHub App and server-side secrets only after explicit approval.
 4. Test with a public, non-sensitive URL and confirm the artifact is produced.
