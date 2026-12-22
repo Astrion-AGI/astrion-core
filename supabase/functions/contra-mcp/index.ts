@@ -104,7 +104,7 @@ async function getAccessToken(db: ReturnType<typeof createClient>, connection: a
   const encryptedAccess=await encryptSecret(String(next.access_token),key);
   const encryptedRefresh=typeof next.refresh_token==="string"?await encryptSecret(next.refresh_token,key):null;
   const expires=Number(next.expires_in);
-  const update={access_token_ciphertext:encryptedAccess.ciphertext,access_token_iv:encryptedAccess.iv,token_expires_at:Number.isFinite(expires)&&expires>0?new Date(Date.now()+expires*1000).toISOString():null,updated_at:new Date().toISOString()};
+  const update: Record<string,unknown> = {access_token_ciphertext:encryptedAccess.ciphertext,access_token_iv:encryptedAccess.iv,token_expires_at:Number.isFinite(expires)&&expires>0?new Date(Date.now()+expires*1000).toISOString():null,updated_at:new Date().toISOString()};
   if(encryptedRefresh){update.refresh_token_ciphertext=encryptedRefresh.ciphertext;update.refresh_token_iv=encryptedRefresh.iv;}
   const {error}=await db.from("evo_provider_connections").update(update).eq("tenant_id",connection.tenant_id).eq("user_id",connection.user_id).eq("provider","contra");
   if(error)throw new Error("Could not safely update the Contra connection.");
@@ -146,7 +146,7 @@ Deno.serve(async(request: Request)=>{
       return Response.redirect(validateRedirect()+"?contra=error",303);
     }
   }
-  let identity;
+  let identity: Awaited<ReturnType<typeof authenticate>>;
   try{identity=await authenticate(request);}catch(error){return json({error:String(error)==="Error: AUTH_REQUIRED"?"Authentication required.":"Invalid or expired session."},401,origin);}
   let body: Record<string,unknown> = {};
   if(request.method==="POST"){
