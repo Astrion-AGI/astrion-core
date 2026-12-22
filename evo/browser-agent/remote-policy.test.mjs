@@ -10,7 +10,8 @@ test("accepts a public HTTPS URL without embedded credentials", () => {
 test("rejects insecure, credentialed, local and non-public literal destinations", () => {
   for (const value of [
     "http://example.com",
-    "https://user:pass@example.com",\n    "https://example.com:8443",
+    "https://user:pass@example.com",
+    "https://example.com:8443",
     "https://localhost",
     "https://service.local",
     "https://127.0.0.1",
