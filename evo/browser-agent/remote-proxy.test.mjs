@@ -57,3 +57,34 @@ test("dials the exact public IP returned by the validating resolver", async () =
     await new Promise(resolve => upstream.close(resolve));
   }
 });
+
+test("refuses private and loopback addresses even from an injected resolver", async () => {
+  for (const address of ["127.0.0.1", "10.0.0.5", "169.254.169.254", "::1", "fc00::1"]) {
+    let dialCalled = false;
+    const proxy = createPinnedConnectProxy({
+      lookupAddresses: async () => [address],
+      dial: () => { dialCalled = true; throw new Error("must not dial"); }
+    });
+    await new Promise(resolve => proxy.listen(0, "127.0.0.1", resolve));
+    try {
+      const response = await new Promise((resolve, reject) => {
+        const client = connect(proxy.address().port, "127.0.0.1");
+        let data = "";
+        client.setTimeout(3000, () => reject(new Error("Proxy test timed out.")));
+        client.once("connect", () => client.write(
+          "CONNECT redirect-target.example:443 HTTP/1.1" + String.fromCharCode(13, 10) +
+          "Host: redirect-target.example:443" + String.fromCharCode(13, 10, 13, 10)
+        ));
+        client.on("data", chunk => {
+          data += chunk.toString();
+          if (data.includes("403 Forbidden")) { client.destroy(); resolve(data); }
+        });
+        client.once("error", reject);
+      });
+      assert.ok(response.includes("403 Forbidden"), address);
+      assert.equal(dialCalled, false, address);
+    } finally {
+      await new Promise(resolve => proxy.close(resolve));
+    }
+  }
+});
