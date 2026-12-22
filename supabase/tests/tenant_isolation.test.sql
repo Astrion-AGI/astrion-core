@@ -96,6 +96,29 @@ begin
   if row_status <> 'dead_letter' then
     raise exception 'Expired execute command was not held for manual review';
   end if;
+
+  insert into private.evo_control_commands (command, payload)
+  values ('navigate', '{"url":"https://example.com"}'::jsonb)
+  returning id into execute_id;
+
+  claimed := public.evo_claim_command();
+  if claimed is null or (claimed->>'id')::uuid <> execute_id then
+    raise exception 'Queue did not claim the synthetic navigate command';
+  end if;
+
+  update private.evo_control_commands
+  set claimed_at = now() - interval '3 minutes'
+  where id = execute_id;
+  claimed := public.evo_claim_command();
+  if claimed is not null then
+    raise exception 'Expired navigation command was automatically replayed';
+  end if;
+
+  select status into row_status
+  from private.evo_control_commands where id = execute_id;
+  if row_status <> 'dead_letter' then
+    raise exception 'Expired navigation command was not held for manual review';
+  end if;
 end;
 $queue_test$;
 
