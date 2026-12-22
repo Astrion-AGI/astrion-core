@@ -1,0 +1,40 @@
+# E.V.O. stateless public-web dispatcher
+
+This is an opt-in, one-shot dispatcher for the existing read-only public-page workflow. It is **not** a persistent browser, background agent, or replacement for the supervised Codespaces browser.
+
+## Request contract
+
+Call the authenticated Supabase Edge Function `evo-public-research-dispatch` with a signed-in user's access token:
+
+```json
+{
+  "tenant_id": "<workspace UUID>",
+  "target_url": "https://example.org/",
+  "max_text_chars": 8000
+}
+```
+
+The caller must be a member of the requested workspace. Only these fields are accepted. The URL must be HTTPS and contain no credentials; the existing remote worker applies DNS/IP pinning and blocks private-network targets and unsafe navigation. The worker is read-only: no login, clicking, form submission, upload, download, WebSocket, purchase, or external submission.
+
+A successful response means GitHub accepted a workflow dispatch, not that the inspection completed. Results remain in the Actions run artifact (one-day retention); they are not written to the E.V.O. command queue or Supabase records. Each user is limited to one dispatch every 30 minutes.
+
+## Required server-side configuration (not set by this PR)
+
+Configure these secrets only after a separate activation approval:
+
+- `ASTRION_GITHUB_APP_ID`: dedicated GitHub App ID.
+- `ASTRION_GITHUB_APP_PRIVATE_KEY`: PEM private key for that App (PKCS#1 or PKCS#8).
+- `SUPABASE_SERVICE_ROLE_KEY`: server-side Supabase service-role key (never expose to the browser).
+- Supabase's normal `SUPABASE_URL` and `SUPABASE_ANON_KEY` / `SUPABASE_PUBLISHABLE_KEY`.
+
+The GitHub App must be installed only on `Astrion-AGI/astrion-core` and have **Actions: write** permission. The function mints a short-lived installation token scoped to that one repository and only the Actions permission, then dispatches the existing workflow on `main`. Do not broaden the existing read-only GitHub App integration.
+
+## Activation checklist
+
+1. Review this code and migration; obtain an independent security review (Claude is part of ASTRION's required engineering review set).
+2. Apply the migration and deploy the function only after explicit approval.
+3. Configure the dedicated GitHub App and server-side secrets only after explicit approval.
+4. Test with a public, non-sensitive URL and confirm the artifact is produced.
+5. Keep interactive, multi-step browser sessions in Codespaces; this one-shot runner has no persistent page state or approval memory.
+
+No deployment, secret access, GitHub App permission change, or workflow run is performed by this PR.
