@@ -79,8 +79,10 @@ export function isRetryableControlFailure(command, error) {
   if (!RETRYABLE_READ_COMMANDS.has(command)) return false;
   const status = Number(error?.statusCode);
   if ([408, 425, 429].includes(status) || (status >= 500 && status <= 599)) return true;
-  return error?.name === "AbortError" ||
-    error?.name === "TimeoutError" ||
-    error instanceof TypeError;
+  if (error?.name === "AbortError" || error?.name === "TimeoutError") return true;
+  if (error instanceof TypeError) {
+    return /fetch|network|socket|connect|econn|enotfound|timed out/i.test(String(error.message || ""));
+  }
+  return false;
 }
 
