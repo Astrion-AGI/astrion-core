@@ -63,9 +63,12 @@ async function createAppJwt(appId: string, privateKeyPem: string): Promise<strin
   const unsigned = header + "." + payload;
   const keyBytes = pemToBytes(privateKeyPem);
   const pkcs8 = privateKeyPem.includes("BEGIN RSA PRIVATE KEY") ? pkcs1ToPkcs8(keyBytes) : keyBytes;
+  // Copy into a concrete ArrayBuffer for strict TypeScript BufferSource compatibility.
+  const keyData = new Uint8Array(pkcs8.length);
+  keyData.set(pkcs8);
   const key = await crypto.subtle.importKey(
     "pkcs8",
-    pkcs8,
+    keyData.buffer,
     { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
     false,
     ["sign"],
