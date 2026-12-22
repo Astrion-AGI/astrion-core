@@ -328,6 +328,7 @@ server.listen(PORT, HOST, async () => {
   console.log("\\nASTRION E.V.O. — BROWSER AGENT");
   console.log("Mode: " + (REMOTE_MODE ? "GitHub Codespaces (headless, private forwarded port)" : "local desktop"));
   console.log("Dashboard: " + (REMOTE_ORIGIN || ("http://127.0.0.1:" + PORT)) + "/ui");
+  if (REMOTE_MODE && REMOTE_ORIGIN) console.log("Phone pairing link (one use, expires in 10 minutes; do not share): " + REMOTE_ORIGIN + "/ui#evo_pair=" + PAIRING_TOKEN);
   console.log("Local API: http://" + HOST + ":" + PORT);
   console.log("Private browser session cookie initialized; no API token is printed.");
   console.log("Persistent browser profile: " + PROFILE);
