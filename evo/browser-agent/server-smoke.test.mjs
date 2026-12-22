@@ -153,6 +153,10 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(rejectedBody.receivedOrigin, "https://untrusted.example");
     assert.equal(rejectedBody.expectedOrigin, origin);
     assert.equal(rejectedBody.remoteMode, true);
+    const internalStop = await fetch(base + "/stop", {
+      method: "POST", headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" }, body: "{}"
+    });
+    assert.equal(internalStop.status, 200, "private bearer-authenticated control-worker requests must remain supported");
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));
