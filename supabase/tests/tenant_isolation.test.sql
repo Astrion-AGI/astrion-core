@@ -27,7 +27,7 @@ on conflict (id) do nothing;
 -- The service-role-only queue is exercised with synthetic commands in this rolled-back transaction.
 set local role service_role;
 
-do $
+do $queue_test$
 declare
   retry_id uuid;
   execute_id uuid;
@@ -97,7 +97,7 @@ begin
     raise exception 'Expired execute command was not held for manual review';
   end if;
 end;
-$;
+$queue_test$;
 
 reset role;
 
