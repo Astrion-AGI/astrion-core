@@ -76,3 +76,26 @@ test("GitHub read commands cannot smuggle write operations", () => {
   assert.throws(() => validateControlCommand({ command: "github_create_issue", payload: {} }), /unsupported/i);
   assert.throws(() => validateControlCommand({ command: "github_issues", payload: { owner: "Astrion-AGI", repo: "astrion-core", method: "POST" } }), /unsupported/i);
 });
+
+
+test("GitHub read commands default to the Astrion repository when owner and repo are omitted", () => {
+  for (const command of ["github_issues", "github_pulls", "github_workflows"]) {
+    const payload = validateControlCommand({ command, payload: {} });
+    assert.equal(payload.owner, "Astrion-AGI");
+    assert.equal(payload.repo, "astrion-core");
+    assert.match(createBrowserApiRequest(command, payload).path, /Astrion-AGI/);
+    assert.match(createBrowserApiRequest(command, payload).path, /astrion-core/);
+  }
+  const stateOnly = validateControlCommand({ command: "github_pulls", payload: { state: "all" } });
+  assert.equal(stateOnly.state, "all");
+  assert.match(createBrowserApiRequest("github_pulls", stateOnly).path, /state=all$/);
+});
+
+test("GitHub read commands still reject malformed explicit repository overrides", () => {
+  assert.throws(() => validateControlCommand({
+    command: "github_pulls", payload: { owner: "../other" }
+  }), /valid owner/i);
+  assert.throws(() => validateControlCommand({
+    command: "github_issues", payload: { repo: "../secrets" }
+  }), /valid owner/i);
+});
