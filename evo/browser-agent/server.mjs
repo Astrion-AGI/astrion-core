@@ -10,6 +10,7 @@ import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 import { generateNextAction } from "./planner.mjs";
 import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
 import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-policy.mjs";
+import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -40,6 +41,7 @@ let context;
 let page;
 let pinnedProxy;
 let stopped = false;
+const websocketGuardedPages = new WeakSet();
 
 const json = (res, status, data) => {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -81,6 +83,7 @@ async function ensureBrowser() {
   }
   context = await chromium.launchPersistentContext(PROFILE, {
     headless: REMOTE_MODE,
+    ...INTERACTIVE_CONTEXT_POLICY,
     viewport: { width: 1440, height: 900 },
     proxy: { server: `http://127.0.0.1:${pinnedProxy.address().port}`, bypass: "<-loopback>" },
     args: ["--disable-background-networking", "--disable-sync", "--no-first-run", "--disable-webrtc"]
@@ -97,8 +100,13 @@ async function ensureBrowser() {
   });
   }
   page = page && !page.isClosed() ? page : (context.pages()[0] || await context.newPage());
+  if (!websocketGuardedPages.has(page)) {
+    blockPageWebSockets(page);
+    websocketGuardedPages.add(page);
+    const activePage = page;
+    activePage.on("close", () => { if (page === activePage) page = undefined; });
+  }
   stopped = false;
-  page.on("close", () => { page = undefined; });
 }
 async function inspect() {
   const p = pageReady();

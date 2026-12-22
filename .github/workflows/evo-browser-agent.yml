@@ -9,14 +9,17 @@ on:
       - feat/evo-remote-browser-worker
       - feat/evo-browser-agent-mainline
       - feat/evo-supabase-remote-bridge
+      - feat/evo-browser-final-hardening
     paths:
       - "evo/browser-agent/**"
       - ".github/workflows/evo-browser-agent.yml"
+      - ".github/workflows/evo-remote-browser-worker.yml"
       - ".devcontainer/**"
   pull_request:
     paths:
       - "evo/browser-agent/**"
       - ".github/workflows/evo-browser-agent.yml"
+      - ".github/workflows/evo-remote-browser-worker.yml"
       - ".devcontainer/**"
 
 permissions:
@@ -51,6 +54,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check server.mjs
+          node --check browser-guard.mjs
           node --check csrf-policy.mjs
           node --check network-policy.mjs
           node --check pinned-proxy.mjs
