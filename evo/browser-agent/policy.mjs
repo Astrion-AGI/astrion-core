@@ -2,7 +2,7 @@ import net from "node:net";
 import { lookup } from "node:dns/promises";
 
 const BLOCKED_ACTION_WORDS = /\b(send|submit|apply|purchase|buy|checkout|pay|transfer|delete|remove|publish|post|invite|accept|sign|login|log\s+in|signin|logout|log\s+out|signout|subscribe|unsubscribe|cancel|book|confirm|hire|withdraw|deposit)\b/i;
-const SENSITIVE_INPUT = /password|one-time-code|otp|token|secret|credit.?card|cc-|cardnumber|cvv|cvc|iban|bank|ssn|national.?id|passport|driver.?licen[cs]e|tax.?id|social.?security|email|e-mail|phone|mobile|telephone|\baddress\b|date.?of.?birth|\bdob\b|payment|routing.?number|account.?number/i;
+const SENSITIVE_INPUT = /password|one-time-code|otp|token|secret|credit.?card|cc-|cardnumber|cvv|cvc|iban|bank|ssn|national.?id|passport|driver.?licen[cs]e|tax.?id|social.?security|email|e-mail|phone|mobile|telephone|\btel\b|\baddress\b|date.?of.?birth|\bdob\b|payment|routing.?number|account.?number/i;
 
 export function isSensitiveInput(meta = {}) {
   return SENSITIVE_INPUT.test([meta.label, meta.type, meta.name, meta.autocomplete, meta.kind].filter(Boolean).join(" "));
