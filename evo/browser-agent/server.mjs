@@ -11,6 +11,7 @@ import { generateNextAction } from "./planner.mjs";
 import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
 import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-policy.mjs";
 import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
+import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -42,6 +43,16 @@ let page;
 let pinnedProxy;
 let stopped = false;
 const websocketGuardedPages = new WeakSet();
+let githubAppClient;
+function getGitHubAppClient() {
+  if (githubAppClient) return githubAppClient;
+  const appId = process.env.ASTRION_GITHUB_APP_ID || "";
+  const privateKey = process.env.ASTRION_GITHUB_PRIVATE_KEY || "";
+  const installationId = process.env.ASTRION_GITHUB_INSTALLATION_ID || "";
+  if (!appId || !privateKey || !installationId) return null;
+  githubAppClient = new GitHubAppReadOnlyClient({ appId, privateKey, installationId });
+  return githubAppClient;
+}
 
 const json = (res, status, data) => {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -291,6 +302,37 @@ const server = http.createServer(async (req, res) => {
   }
   if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the dashboard access key." });
   try {
+    if (req.url === "/integrations/github/status" && req.method === "GET") {
+      const configured = Boolean(
+        process.env.ASTRION_GITHUB_APP_ID &&
+        process.env.ASTRION_GITHUB_PRIVATE_KEY &&
+        process.env.ASTRION_GITHUB_INSTALLATION_ID
+      );
+      return json(res, 200, {
+        provider: "github",
+        configured,
+        mode: "read-only",
+        permissionsRequired: ["Metadata: read-only", "Contents: read-only", "Issues: read-only", "Pull requests: read-only", "Actions: read-only"],
+        writesEnabled: false,
+        message: configured ? "GitHub App credentials are present; connection can be tested." : "GitHub App credentials are not configured on this server."
+      });
+    }
+    if (req.url === "/integrations/github/repositories" && req.method === "GET") {
+      const client = getGitHubAppClient();
+      if (!client) return json(res, 503, { error: "GitHub App credentials are not configured." });
+      return json(res, 200, await client.listRepositories());
+    }
+    const githubPath = new URL(req.url, "http://127.0.0.1").pathname;
+    const githubResource = githubPath.match(/^\/integrations\/github\/repos\/([A-Za-z0-9_.-]{1,100})\/([A-Za-z0-9_.-]{1,100})\/(issues|pulls|workflows)$/);
+    if (githubResource && req.method === "GET") {
+      const client = getGitHubAppClient();
+      if (!client) return json(res, 503, { error: "GitHub App credentials are not configured." });
+      const [, owner, repo, resource] = githubResource;
+      const state = new URL(req.url, "http://127.0.0.1").searchParams.get("state") || "open";
+      if (resource === "issues") return json(res, 200, { issues: await client.listIssues(owner, repo, state) });
+      if (resource === "pulls") return json(res, 200, { pullRequests: await client.listPullRequests(owner, repo, state) });
+      return json(res, 200, { workflowRuns: await client.listWorkflowRuns(owner, repo) });
+    }
     if (req.url === "/csrf" && req.method === "GET") return json(res, 200, { csrfToken: createCsrfToken(TOKEN) });
     if (req.url === "/status" && req.method === "GET") return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: !!(process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY), aiModel: process.env.ASTRION_EVO_MODEL || "gpt-6.2-sol" });
     if (req.url === "/navigate" && req.method === "POST") {

@@ -1,5 +1,6 @@
-const EMPTY_COMMANDS = new Set(["start","status","stop","inspect"]);
-const COMMANDS = new Set([...EMPTY_COMMANDS,"navigate","plan","prepare","execute"]);
+const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","github_status","github_repositories"]);
+const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
+const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,"navigate","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
   if (!row || typeof row !== "object" || !COMMANDS.has(row.command)) {
@@ -12,6 +13,15 @@ export function validateControlCommand(row) {
   };
   if (EMPTY_COMMANDS.has(row.command)) {
     exact();
+  } else if (GITHUB_REPO_COMMANDS.has(row.command)) {
+    exact("owner", "repo", "state");
+    if (typeof payload.owner !== "string" || !/^[A-Za-z0-9_.-]{1,100}$/.test(payload.owner) ||
+        typeof payload.repo !== "string" || !/^[A-Za-z0-9_.-]{1,100}$/.test(payload.repo)) {
+      throw new Error(row.command + " requires a valid owner and repository.");
+    }
+    if (payload.state !== undefined && !["open", "closed", "all"].includes(payload.state)) {
+      throw new Error("GitHub state must be open, closed, or all.");
+    }
   } else if (row.command === "navigate") {
     exact("url");
     if (typeof payload.url !== "string" || !payload.url.trim() || payload.url.length > 2048) {
@@ -38,6 +48,11 @@ export function validateControlCommand(row) {
 }
 
 export function createBrowserApiRequest(command, payload) {
+  if (command === "github_status") return { path: "/integrations/github/status", method: "GET" };
+  if (command === "github_repositories") return { path: "/integrations/github/repositories", method: "GET" };
+  if (command === "github_issues") return { path: "/integrations/github/repos/" + encodeURIComponent(payload.owner) + "/" + encodeURIComponent(payload.repo) + "/issues" + (payload.state ? "?state=" + encodeURIComponent(payload.state) : ""), method: "GET" };
+  if (command === "github_pulls") return { path: "/integrations/github/repos/" + encodeURIComponent(payload.owner) + "/" + encodeURIComponent(payload.repo) + "/pulls" + (payload.state ? "?state=" + encodeURIComponent(payload.state) : ""), method: "GET" };
+  if (command === "github_workflows") return { path: "/integrations/github/repos/" + encodeURIComponent(payload.owner) + "/" + encodeURIComponent(payload.repo) + "/workflows", method: "GET" };
   if (command === "navigate") return { path: "/navigate", method: "POST", body: { url: payload.url } };
   if (command === "inspect") return { path: "/inspect", method: "GET" };
   if (command === "plan") return { path: "/plan", method: "POST", body: { goal: payload.goal } };

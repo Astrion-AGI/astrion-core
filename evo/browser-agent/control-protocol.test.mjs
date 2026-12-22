@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["execute","inspect","navigate","plan","prepare","start","status","stop"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
@@ -52,4 +52,27 @@ test("prepare and execute require bounded structured, one-use approvals", () => 
   assert.throws(() => validateControlCommand({ command: "prepare", payload: { action: { note: "x".repeat(5000) } } }), /structured action/i);
   assert.equal(validateControlCommand({ command: "execute", payload: { approvalId: "a".repeat(36) } }).approvalId, "a".repeat(36));
   assert.throws(() => validateControlCommand({ command: "execute", payload: { approvalId: "not-an-approval" } }), /approval ID/i);
+});
+
+test("GitHub connector commands are allowlisted and read-only", () => {
+  for (const command of ["github_status", "github_repositories", "github_issues", "github_pulls", "github_workflows"]) {
+    assert.ok(CONTROL_COMMANDS.includes(command));
+  }
+  assert.equal(createBrowserApiRequest("github_status", {}).method, "GET");
+  assert.equal(createBrowserApiRequest("github_repositories", {}).method, "GET");
+  assert.equal(createBrowserApiRequest("github_issues", { owner: "Astrion-AGI", repo: "astrion-core" }).method, "GET");
+});
+
+test("GitHub issue command accepts only a valid repository and state", () => {
+  const row = { command: "github_issues", payload: { owner: "Astrion-AGI", repo: "astrion-core", state: "open" } };
+  assert.deepEqual(validateControlCommand(row), row.payload);
+  assert.match(createBrowserApiRequest(row.command, row.payload).path, /issues\?state=open$/);
+  assert.throws(() => validateControlCommand({ ...row, payload: { ...row.payload, state: "draft" } }), /state/i);
+  assert.throws(() => validateControlCommand({ ...row, payload: { ...row.payload, extra: true } }), /unsupported/i);
+  assert.throws(() => validateControlCommand({ ...row, payload: { ...row.payload, owner: "../other" } }), /valid owner/i);
+});
+
+test("GitHub read commands cannot smuggle write operations", () => {
+  assert.throws(() => validateControlCommand({ command: "github_create_issue", payload: {} }), /unsupported/i);
+  assert.throws(() => validateControlCommand({ command: "github_issues", payload: { owner: "Astrion-AGI", repo: "astrion-core", method: "POST" } }), /unsupported/i);
 });
