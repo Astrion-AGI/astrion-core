@@ -1,10 +1,10 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createPinnedConnectProxy } from "./remote-proxy.mjs";
-import { isReadOnlyRequestMethod, validateRemoteUrl } from "./remote-policy.mjs";
+import { isReadOnlyRequestMethod, parseMaxTextChars, validateRemoteUrl } from "./remote-policy.mjs";
 
 const rawUrl = process.env.EVO_TARGET_URL || "";
-const maxChars = Math.min(Math.max(Number(process.env.EVO_MAX_TEXT_CHARS || 8000), 1000), 12000);
+const maxChars = parseMaxTextChars(process.env.EVO_MAX_TEXT_CHARS);
 
 await mkdir("evo-result", { recursive: true });
 let browser;
