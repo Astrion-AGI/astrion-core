@@ -1,3 +1,7 @@
+const OWNER_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,98}[A-Za-z0-9])?$/;
+const DEFAULT_GITHUB_OWNER = process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI";
+const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
+
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","github_status","github_repositories"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
 const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,"navigate","plan","prepare","execute"]);
