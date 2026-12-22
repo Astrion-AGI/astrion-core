@@ -70,3 +70,24 @@ test("OAuth configuration rejects untrusted endpoints and redirect hosts", () =>
   assert.ok(result.invalid.includes("CONTRA_OAUTH_AUTHORIZE_URL"));
   assert.ok(result.invalid.includes("CONTRA_OAUTH_REDIRECT_URI"));
 });
+
+test("OAuth configuration requires exact callback path and read-only scope attestation", () => {
+  const env = {
+    SUPABASE_URL:"https://project.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY:"server-only",
+    ASTRION_INTEGRATION_ENCRYPTION_KEY:Buffer.alloc(32, 3).toString("base64"),
+    CONTRA_MCP_URL:"https://contra.com/mcp",
+    CONTRA_OAUTH_AUTHORIZE_URL:"https://auth.contra.com/authorize",
+    CONTRA_OAUTH_TOKEN_URL:"https://auth.contra.com/token",
+    CONTRA_OAUTH_CLIENT_ID:"client",
+    CONTRA_OAUTH_REDIRECT_URI:"https://project.supabase.co/functions/v1/contra-mcp/callback",
+    CONTRA_OAUTH_SCOPES:"profile:read jobs:read",
+    CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY:"true"
+  };
+  assert.equal(validateContraOAuthConfig(env).ready,true);
+  env.CONTRA_OAUTH_REDIRECT_URI="https://project.supabase.co/functions/v1/other/callback";
+  assert.equal(validateContraOAuthConfig(env).invalid.includes("CONTRA_OAUTH_REDIRECT_URI"),true);
+  env.CONTRA_OAUTH_REDIRECT_URI="https://project.supabase.co/functions/v1/contra-mcp/callback";
+  env.CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY="false";
+  assert.equal(validateContraOAuthConfig(env).ready,false);
+});
