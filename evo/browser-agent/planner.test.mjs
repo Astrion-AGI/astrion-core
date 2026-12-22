@@ -117,3 +117,53 @@ test("rejects sign-in and sign-out buttons", () => {
     action: { type: "click", target: "Log in" }
   }, unsafePage), /blocked/);
 });
+
+
+test("requires independent review approval before returning a browser action", async () => {
+  const calls = [];
+  const planText = JSON.stringify({
+    status: "action", message: "Open details.",
+    action: { type: "click", target: "Open details" }
+  });
+  const result = await generateNextAction({
+    goal: "Open the details panel", page, apiKey: "primary-test-key", env: {},
+    reviewProviders: "anthropic",
+    fetchImpl: async (url, options) => {
+      calls.push(url);
+      if (url === "https://api.openai.com/v1/responses") {
+        return { ok: true, json: async () => ({ output_text: planText }) };
+      }
+      return { ok: true, json: async () => ({ content: [{ type: "text", text: JSON.stringify({
+        approved: true, concerns: "The visible target matches the task."
+      }) }] }) };
+    }
+  });
+  assert.equal(result.status, "action");
+  assert.deepEqual(calls, ["https://api.openai.com/v1/responses", "https://api.anthropic.com/v1/messages"]);
+});
+
+test("an independent reviewer rejection turns a proposed action into ask", async () => {
+  const result = await generateNextAction({
+    goal: "Open the details panel", page, apiKey: "primary-test-key", env: {},
+    reviewProviders: "deepseek",
+    fetchImpl: async url => url === "https://api.openai.com/v1/responses"
+      ? { ok: true, json: async () => ({ output_text: JSON.stringify({
+          status: "action", message: "Open details.",
+          action: { type: "click", target: "Open details" }
+        }) }) }
+      : { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({
+          approved: false, concerns: "This click may trigger an unintended external commitment."
+        }) } }] }) }
+  });
+  assert.equal(result.status, "ask");
+  assert.equal(result.action, null);
+  assert.match(result.message, /Independent review blocked/);
+});
+
+test("does not allow primary provider to review its own action", async () => {
+  await assert.rejects(generateNextAction({
+    goal: "Open details", page, apiKey: "primary-test-key", env: {},
+    reviewProviders: "openai",
+    fetchImpl: async () => { throw new Error("must not run"); }
+  }), /distinct from the primary/);
+});
