@@ -51,7 +51,12 @@ export class GitHubAppReadOnlyClient {
   }
 
   async request(path, { method = "GET", token, body } = {}) {
-    if (!path.startsWith("/") || path.startsWith("//") || path.includes("..") || path.includes("?") || path.includes("#")) {
+    let parsedPath;
+    try { parsedPath = new URL(path, API); } catch { throw new Error("GitHub API path is invalid."); }
+    if (parsedPath.origin !== API || !parsedPath.pathname.startsWith("/")) {
+      throw new Error("GitHub API path is invalid.");
+    }
+    if (parsedPath.pathname.split("/").some((part) => part === "." || part === "..")) {
       throw new Error("GitHub API path is invalid.");
     }
     const headers = {
