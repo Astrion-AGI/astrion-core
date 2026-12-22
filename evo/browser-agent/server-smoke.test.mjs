@@ -47,7 +47,7 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
     assert.ok(health?.ok, "server should start and answer its health endpoint");
     const healthInfo = await health.json();
     assert.equal(healthInfo.service, "ASTRION E.V.O. Browser Agent");
-    assert.equal(healthInfo.version, "0.3.2");
+    assert.equal(healthInfo.version, "0.3.3");
     assert.equal((await fetch(base + "/diagnostics")).status, 401);
     const internal = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim();
     const diagnosticsResponse = await fetch(base + "/diagnostics", { headers: { authorization: "Bearer " + internal } });
@@ -71,16 +71,25 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
 
     const dashboard = await fetch(base + "/ui");
     assert.equal(dashboard.status, 200);
-    assert.match(await dashboard.text(), /ASTRION \/ E\.V\.O\./);
+    const dashboardText = await dashboard.text();
+    assert.match(dashboardText, /ASTRION \/ E\.V\.O\./);
     assert.equal(dashboard.headers.get("set-cookie"), null, "anonymous visitors must not receive a session");
-    const login = key => fetch(base + "/login", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ key }) });
+    const loginCsrf = dashboardText.match(/const LOGIN_CSRF_TOKEN="([a-f0-9]{64})"/)?.[1];
+    assert.ok(loginCsrf, "dashboard must receive a fresh pre-login CSRF token");
+    assert.doesNotMatch(dashboardText, /__EVO_LOGIN_CSRF_TOKEN__/);
+    const rewrittenOrigin = `https://localhost:${port}`;
+    const login = (key, csrf = loginCsrf) => fetch(base + "/login", { method: "POST", headers: { Origin: rewrittenOrigin, "Content-Type": "application/json", "x-evo-csrf": csrf }, body: JSON.stringify({ key }) });
+    const missingLoginCsrf = await fetch(base + "/login", { method: "POST", headers: { Origin: rewrittenOrigin, "Content-Type": "application/json" }, body: JSON.stringify({ key: "wrong" }) });
+    assert.equal(missingLoginCsrf.status, 403, "login must reject requests without the pre-login CSRF proof");
     const wrong = await login("wrong");
     assert.equal(wrong.status, 401);
     assert.equal(wrong.headers.get("set-cookie"), null);
     const right = await login((await readFile("/tmp/astrion-evo-access-key", "utf8")).trim());
     assert.equal(right.status, 200);
+    const loginBody = await right.json();
+    assert.match(loginBody.csrfToken, /^[a-f0-9]{64}$/);
     const setCookie = right.headers.get("set-cookie") || "";
-    const sessionCookie = setCookie.match(/(?:^|,\\s*)evo_session=([^;]+)/)?.[1];
+    const sessionCookie = setCookie.match(/evo_session=([^;]+)/)?.[1];
     assert.ok(sessionCookie, "dashboard should issue an HttpOnly session cookie");
     assert.match(setCookie, /HttpOnly/i);
     assert.match(setCookie, /SameSite=Strict/i);
@@ -95,9 +104,18 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
     const cookieStatusBody = await cookieStatus.json();
     assert.equal(cookieStatusBody.status, "ready");
 
+    const csrfResponse = await fetch(base + "/csrf", { headers: { Cookie: `evo_session=${sessionCookie}` } });
+    assert.equal(csrfResponse.status, 200);
+    const sessionCsrf = (await csrfResponse.json()).csrfToken;
+    assert.equal(sessionCsrf, loginBody.csrfToken, "CSRF token must be bound to the authenticated session");
+    const missingMutationCsrf = await fetch(base + "/navigate", {
+      method: "POST", headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://example.com/" })
+    });
+    assert.equal(missingMutationCsrf.status, 403, "authenticated mutations must reject missing CSRF proof");
     const navigation = await fetch(base + "/navigate", {
       method: "POST",
-      headers: { Origin: origin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
+      headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
       body: JSON.stringify({ url: "https://example.com/" })
     });
     const navigationText = await navigation.text();
@@ -111,12 +129,16 @@ test("Codespaces server serves dashboard and permits only its exact forwarded or
       headers: {
         Origin: origin,
         "Access-Control-Request-Method": "GET",
-        "Access-Control-Request-Headers": "authorization,content-type"
+        "Access-Control-Request-Headers": "authorization,content-type,x-evo-csrf"
       }
     });
     assert.equal(preflight.status, 204);
     assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
-    assert.match(preflight.headers.get("access-control-allow-headers") || "", /authorization/i);
+    assert.match(preflight.headers.get("access-control-allow-headers") || "", /x-evo-csrf/i);
+    const hostilePreflight = await fetch(base + "/navigate", {
+      method: "OPTIONS", headers: { Origin: "https://untrusted.example", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type,x-evo-csrf" }
+    });
+    assert.equal(hostilePreflight.status, 403, "untrusted cross-origin preflights must be denied");
 
     const rejected = await fetch(base + "/status", {
       headers: { Origin: "https://untrusted.example" }
