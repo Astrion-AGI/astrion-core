@@ -110,3 +110,17 @@ The server-side planner supports four independently configured providers:
 Select one provider with `ASTRION_EVO_PROVIDER=openai|anthropic|deepseek|qwen`. An optional `ASTRION_EVO_MODEL` overrides the selected provider's default model. Keep all keys in the trusted server environment only; never put them in browser JavaScript, GitHub Pages, workflow inputs, source control or chat.
 
 This change makes the planner provider-neutral; it does **not** yet run a multi-model debate or claim that all four providers are connected. The existing browser planner still asks one selected provider for one proposed next action, validates that proposal against the current page and safety policy, and requires the existing approval flow before browser execution. Provider calls are opt-in and require the corresponding provider credential and available quota. No provider is called by CI tests.
+
+
+### Independent model review gate (opt-in)
+
+The planner can require independent model approval before it returns a proposed browser action. Set `ASTRION_EVO_REVIEW_PROVIDERS` to a comma-separated list of up to three providers, excluding the primary planner provider. Example:
+
+```text
+ASTRION_EVO_PROVIDER=openai
+ASTRION_EVO_REVIEW_PROVIDERS=anthropic,deepseek,qwen
+```
+
+The primary model proposes one action. Each reviewer independently checks the goal, bounded page snapshot and proposed action. A rejection, malformed response, unavailable credential or provider error fails closed: E.V.O. returns an `ask` result or an error and does not return the proposed action. Reviewers cannot execute or replace actions. The existing exact-target validation and human prepare/approve/execute boundary remain mandatory.
+
+This review gate is disabled by default to avoid unexpected API calls or costs. Each enabled reviewer causes one additional provider request per proposed action; configure only providers with approved credentials and budget. No provider credentials or live API calls are used in CI. A ChatGPT subscription is not an API key. The four-provider configuration is a capability, not evidence that all providers are connected or funded.
