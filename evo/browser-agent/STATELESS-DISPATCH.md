@@ -23,7 +23,7 @@ A successful response means GitHub accepted a workflow dispatch, not that the in
 Configure these secrets only after a separate activation approval:
 
 - `ASTRION_GITHUB_APP_ID`: dedicated GitHub App ID.
-- `ASTRION_GITHUB_APP_PRIVATE_KEY`: PEM private key for that App (PKCS#1 or PKCS#8).
+- `ASTRION_GITHUB_APP_PRIVATE_KEY`: PEM private key for that App (PKCS#1 or PKCS#8 RSA (minimum 2,048 bits)).
 - `SUPABASE_SERVICE_ROLE_KEY`: server-side Supabase service-role key (never expose to the browser).
 - Supabase's normal `SUPABASE_URL` and `SUPABASE_ANON_KEY` / `SUPABASE_PUBLISHABLE_KEY`.
 
@@ -31,7 +31,7 @@ The GitHub App must be installed only on `Astrion-AGI/astrion-core` and have **A
 
 ## Activation checklist
 
-1. Review this code and migration; the dedicated Deno type-check and request-validation tests must pass, then obtain an independent security review (Claude is part of ASTRION's required engineering review set).
+1. Review this code and migration; the dedicated Deno type-check, request-validation tests, and generated-key JWT signature tests must pass, then obtain an independent security review (Claude is part of ASTRION's required engineering review set).
 2. Apply the migration and deploy the function only after explicit approval.
 3. Configure the dedicated GitHub App and server-side secrets only after explicit approval.
 4. Test with a public, non-sensitive URL and confirm the artifact is produced.
