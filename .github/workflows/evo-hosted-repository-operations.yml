@@ -1,0 +1,65 @@
+name: E.V.O. Hosted Repository Operations
+
+on:
+  pull_request:
+    paths:
+      - "agents/operations/**"
+      - "evo/HOSTED_OPERATIONS_ROADMAP.md"
+      - ".github/workflows/evo-hosted-repository-operations.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "17 7 * * 1-5"
+
+permissions:
+  contents: read
+  actions: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: evo-hosted-repository-operations-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository-health:
+    name: Build read-only repository health report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test report generator
+        run: node --test agents/operations/repository-health.test.mjs
+
+      - name: Generate repository health report
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node agents/operations/repository-health.mjs
+
+      - name: Publish run summary
+        if: always()
+        run: |
+          if [ -f evo-report/repository-health.md ]; then
+            cat evo-report/repository-health.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Unit tests completed. Live inventory is generated only by scheduled or manually dispatched runs." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload report artifacts
+        if: success() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: evo-repository-health-${{ github.run_id }}
+          path: evo-report/
+          if-no-files-found: error
+          retention-days: 7
