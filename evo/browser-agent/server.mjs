@@ -308,13 +308,39 @@ const server = http.createServer(async (req, res) => {
         process.env.ASTRION_GITHUB_PRIVATE_KEY &&
         process.env.ASTRION_GITHUB_INSTALLATION_ID
       );
+      let privateKey = { valid: false, type: null, modulusLength: null, errorCode: null };
+      if (process.env.ASTRION_GITHUB_PRIVATE_KEY) {
+        try {
+          const parsedKey = crypto.createPrivateKey(
+            process.env.ASTRION_GITHUB_PRIVATE_KEY
+              .replace(/\\\\r\\\\n/g, "\\n")
+              .replace(/\\\\n/g, "\\n")
+              .replace(/\\\\r/g, "\\n")
+              .replace(/\\r\\n/g, "\\n")
+              .trim()
+          );
+          privateKey = {
+            valid: true,
+            type: parsedKey.asymmetricKeyType || null,
+            modulusLength: parsedKey.asymmetricKeyDetails?.modulusLength || null,
+            errorCode: null
+          };
+        } catch (error) {
+          privateKey.errorCode = String(error?.code || "KEY_PARSE_FAILED").slice(0, 80);
+        }
+      }
       return json(res, 200, {
         provider: "github",
         configured,
+        privateKey,
         mode: "read-only",
         permissionsRequired: ["Metadata: read-only", "Contents: read-only", "Issues: read-only", "Pull requests: read-only", "Actions: read-only"],
         writesEnabled: false,
-        message: configured ? "GitHub App credentials are present; connection can be tested." : "GitHub App credentials are not configured on this server."
+        message: !configured
+          ? "GitHub App credentials are not configured on this server."
+          : privateKey.valid
+            ? "GitHub App private key parses successfully; repository access can be tested."
+            : "GitHub App private key is present but could not be parsed. Secret contents are never returned."
       });
     }
     if (req.url === "/integrations/github/repositories" && req.method === "GET") {
