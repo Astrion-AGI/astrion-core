@@ -83,7 +83,7 @@ After installing, add these as **Codespaces secrets** for the ASTRION repository
 
 The server reads these environment variables only at startup. Restart the Codespace after adding or rotating them. Do not paste the private key into ChatGPT, source files, issue comments, logs, or browser JavaScript. The integration status endpoint reports whether the three variables are present but never returns their values.
 
-The supervised command queue adds `github_status`, `github_repositories`, `github_issues`, `github_pulls` and `github_workflows`. These commands have exact payload validation and route only to GET endpoints. Issue, pull-request and workflow commands default to `Astrion-AGI/astrion-core` when owner/repo are omitted; optionally override with trusted server environment variables `ASTRION_GITHUB_OWNER` and `ASTRION_GITHUB_REPO`. Explicit overrides are still strictly validated. The queue constraint change is in migration `20261222153000_evo_github_readonly_commands.sql`; apply it only when deploying this branch's matching worker code. The Codespaces worker must be restarted onto the matching branch before queueing these new commands.
+The supervised command queue adds `github_status`, `github_repositories`, `github_issues`, `github_pulls` and `github_workflows`. These commands have exact payload validation and route only to GET endpoints. The queue constraint change is in migration `20261222153000_evo_github_readonly_commands.sql`; apply it only when deploying this branch's matching worker code. The Codespaces worker must be restarted onto the matching branch before queueing these new commands.
 
 ## Network and safety boundaries
 
@@ -94,3 +94,33 @@ Do not expose the local service through a public tunnel. Do not use this experim
 ## Current limitations
 
 The dashboard now includes an optional OpenAI Responses API task planner. It interprets a natural-language goal and current page snapshot, then proposes exactly one next step. The proposal must match an exact visible button, link or field; links are restricted to validated public HTTPS destinations and are never opened automatically. The user must still prepare and approve each action. Set `ASTRION_OPENAI_API_KEY` in the Codespace environment to enable planning. Planner requests are limited to 8 per minute, sent with `store: false`, and use low reasoning effort by default; optionally set `ASTRION_EVO_MODEL` (default `gpt-6.2-sol`). The key is read only by the E.V.O. server and must never be committed to Git or exposed in browser JavaScript. GitHub Actions is ephemeral and read-only for public-web inspection. Codespaces is on-demand and single-user, not a persistent hosted production service. The AI planner remains disabled unless a server-side API key is configured; a ChatGPT subscription is not an API key. No API spending is required for the deterministic browser controls. Remaining release gates: broader adversarial SSRF/DNS-rebinding tests, full supervised action regression coverage (including live link navigation), live planner tests only if an API key is separately approved, and independent security review. Do not describe this prototype as autonomous or production-ready.
+
+
+## Provider-neutral AI planner (experimental)
+
+The server-side planner supports four independently configured providers:
+
+| Provider | Environment secret | Default model |
+|---|---|---|
+| OpenAI | `ASTRION_OPENAI_API_KEY` (or `OPENAI_API_KEY`) | `gpt-6.2-sol` |
+| Anthropic / Claude | `ASTRION_ANTHROPIC_API_KEY` | `claude-sonnet-5-6` |
+| DeepSeek | `ASTRION_DEEPSEEK_API_KEY` | `deepseek-flash` |
+| Qwen | `ASTRION_QWEN_API_KEY` | `qwen3.7-plus` |
+
+Select one provider with `ASTRION_EVO_PROVIDER=openai|anthropic|deepseek|qwen`. An optional `ASTRION_EVO_MODEL` overrides the selected provider's default model. Keep all keys in the trusted server environment only; never put them in browser JavaScript, GitHub Pages, workflow inputs, source control or chat.
+
+The primary planner still proposes one next action. When the optional independent review gate is configured below, up to three other providers can challenge that proposal before it is returned. This is sequential independent review, not a free-form multi-model debate or autonomous execution. All proposals remain subject to exact-target validation, the browser safety policy and human approval. Provider calls require the corresponding server-side credential and available quota. No provider is called by CI tests.
+
+
+### Independent model review gate (opt-in)
+
+The planner can require independent model approval before it returns a proposed browser action. Set `ASTRION_EVO_REVIEW_PROVIDERS` to a comma-separated list of up to three providers, excluding the primary planner provider. Example:
+
+```text
+ASTRION_EVO_PROVIDER=openai
+ASTRION_EVO_REVIEW_PROVIDERS=anthropic,deepseek,qwen
+```
+
+The primary model proposes one action. Each reviewer independently checks the goal, bounded page snapshot and proposed action. A rejection, malformed response, unavailable credential or provider error fails closed: E.V.O. returns an `ask` result or an error and does not return the proposed action. Reviewers cannot execute or replace actions. The existing exact-target validation and human prepare/approve/execute boundary remain mandatory.
+
+This review gate is disabled by default to avoid unexpected API calls or costs. Each enabled reviewer causes one additional provider request per proposed action; configure only providers with approved credentials and budget. No provider credentials or live API calls are used in CI. A ChatGPT subscription is not an API key. The four-provider configuration is a capability, not evidence that all providers are connected or funded.
