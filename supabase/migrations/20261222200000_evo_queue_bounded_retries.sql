@@ -1,6 +1,6 @@
 -- Bound recovery of abandoned E.V.O. queue leases.
 -- Read-only/idempotent commands may be retried at most three times.
--- Planner/provider calls and browser approval/execution commands are never replayed
+-- Navigation, planner/provider calls, and browser approval/execution commands are never replayed
 -- automatically after an ambiguous worker crash.
 alter table private.evo_control_commands
   add column if not exists attempt_count integer not null default 0,
@@ -34,7 +34,7 @@ begin
   -- Commands with ambiguous external effects are dead-lettered rather than replayed.
   update private.evo_control_commands
   set status = case
-        when command in ('plan', 'prepare', 'execute') then 'dead_letter'
+        when command in ('navigate', 'plan', 'prepare', 'execute') then 'dead_letter'
         when attempt_count >= max_attempts then 'dead_letter'
         else 'queued'
       end,
