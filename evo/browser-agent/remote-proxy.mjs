@@ -1,17 +1,12 @@
 import { createServer } from "node:http";
 import { connect } from "node:net";
-import { resolvePublicAddresses } from "./remote-policy.mjs";
+import { isPublicAddress, resolvePublicAddresses } from "./remote-policy.mjs";
 
 export function parseConnectAuthority(authority) {
-  if (typeof authority !== "string" || authority.length > 300) {
-    throw new Error("Invalid proxy destination.");
-  }
+  if (typeof authority !== "string" || authority.length > 300) throw new Error("Invalid proxy destination.");
   let url;
-  try {
-    url = new URL(`https://${authority}/`);
-  } catch {
-    throw new Error("Invalid proxy destination.");
-  }
+  try { url = new URL(`https://${authority}/`); }
+  catch { throw new Error("Invalid proxy destination."); }
   if (url.username || url.password || url.pathname !== "/" || url.search || url.hash || url.port && url.port !== "443") {
     throw new Error("Only HTTPS CONNECT on port 443 is allowed.");
   }
@@ -25,14 +20,15 @@ export function createPinnedConnectProxy({ lookupAddresses = resolvePublicAddres
     response.writeHead(403, { "content-type": "text/plain", connection: "close" });
     response.end("Only HTTPS CONNECT is supported.");
   });
-
   server.on("connect", async (request, client, head) => {
     let upstream;
     try {
       const target = parseConnectAuthority(request.url);
       const addresses = await lookupAddresses(target.url);
-      if (!Array.isArray(addresses) || addresses.length === 0) throw new Error("No public destination address.");
-      // Dial the exact validated IP. Chromium never performs a second DNS lookup.
+      // Defense in depth at the actual network boundary, even for injected resolvers.
+      if (!Array.isArray(addresses) || addresses.length === 0 || addresses.some(address => !isPublicAddress(address))) {
+        throw new Error("Proxy destination did not resolve exclusively to public IP addresses.");
+      }
       upstream = dial({ host: addresses[0], port: target.port, timeout: 10000 });
       upstream.once("error", () => client.destroy());
       upstream.once("timeout", () => upstream.destroy(new Error("Proxy connection timed out.")));
@@ -49,6 +45,5 @@ export function createPinnedConnectProxy({ lookupAddresses = resolvePublicAddres
       client.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
     }
   });
-
   return server;
 }
