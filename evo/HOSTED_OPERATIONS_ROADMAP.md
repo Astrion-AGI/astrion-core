@@ -55,7 +55,7 @@ The workflow also runs on weekdays. GitHub may delay scheduled workflows during 
 - [x] Establish GitHub-hosted Actions for read-only repository monitoring and one-shot public-page inspection.
 - [ ] Choose and verify a durable queue-triggered hosted runtime; current queue polling still depends on the Codespaces control worker.
 - [x] Implement service-role-only queue claims and a two-minute worker lease in Supabase.
-- [ ] Add bounded retry/dead-letter behavior and durable audit events for the full browser task lifecycle.
+- [x] Implement bounded retries for transient failures on idempotent read-only queue commands, lease recovery, dead-lettering, and service-role-only audit events (migration proposed; not yet applied).
 - [ ] Verify the complete approval issuer and one-use approval-proof lifecycle end-to-end before enabling remote execution.
 - [ ] Test tenant isolation and worker identity in a non-production environment.
 - [ ] Deploy only after explicit founder approval.
@@ -69,3 +69,10 @@ The workflow also runs on weekdays. GitHub may delay scheduled workflows during 
 ## Release rule
 
 Do not describe E.V.O. as fully autonomous or always-on until the hosted worker, authenticated approval service, provider adapters, durable queue, security tests and recovery behavior are implemented and independently verified. Codespaces can remain an optional debugging environment, not a dependency for routine operation.
+
+
+### Queue reliability implementation note (proposed)
+
+The proposed migration `20261222200000_evo_queue_retries_and_audit.sql` adds three attempts by default, bounded exponential retry delays, two-minute lease recovery, terminal dead-letter handling, and append-only operational events. The worker retries only transient failures for status, inspect and GitHub read commands. It does not retry navigation, AI planning, lifecycle changes, prepare or execute. This implementation is covered by CI once the PR is opened; it remains inactive in the live Supabase project until separately approved and applied.
+
+The durable hosted queue consumer is still unresolved. GitHub Actions cron polling is not being introduced because a frequent schedule could consume included runner minutes without providing a true persistent worker. The next architecture decision must select an event-driven trigger/runtime, establish narrowly scoped credentials, and verify end-to-end one-use approval and audit behavior before deployment.
