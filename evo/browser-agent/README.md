@@ -42,7 +42,7 @@ A Codespace can run the supervised browser service on demand so it can be contro
 
 - Create it from the current `main` branch. Do not use the legacy `feat/evo-browser-agent-mainline` branch; it predates the current dashboard authentication hardening.
 - Keep forwarded port `41739` private.
-- The dashboard uses an HttpOnly, SameSite=Strict session cookie and a session-bound CSRF token for every state-changing request; do not copy or share access tokens.
+- The dashboard uses an HttpOnly, SameSite=Strict session cookie and a session-bound CSRF token for every state-changing request. To avoid phone clipboard problems, remote startup prints a one-tap pairing URL in the Codespaces terminal. Tap it directly; its URL-fragment token expires after 10 minutes and works once. The dashboard removes the fragment before making the login request. The original access-key login remains as a fallback. Never share the pairing URL.
 - Codespaces may rewrite the browser `Origin` header. E.V.O. does not trust forwarded-host headers: it validates a secret CSRF proof and JSON content type for POST requests, while denying untrusted CORS preflights. Private server-to-server calls using the protected bearer token remain supported without a browser CSRF proof.
 - The browser profile persists only inside that Codespace's storage.
 - Stop the Codespace when finished. It is not a 24/7 service.
