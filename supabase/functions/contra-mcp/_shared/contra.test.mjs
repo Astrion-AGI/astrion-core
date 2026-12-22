@@ -18,7 +18,7 @@ test("Contra endpoints must be HTTPS on Contra-controlled hosts", () => {
 test("only explicitly allowlisted read-only Contra tools are exposed", () => {
   assert.equal(isAllowedContraReadTool("whoami"), true);
   assert.equal(isAllowedContraReadTool("list_job_feed"), true);
-  assert.equal(isAllowedContraReadTool("list_portfolio_projects"), true);
+  assert.equal(isAllowedContraReadTool("list_portfolio_projects"), false);
   assert.equal(isAllowedContraReadTool("apply_to_job_confirm"), false);
   assert.equal(isAllowedContraReadTool("send_chat_message_confirm"), false);
   assert.equal(isAllowedContraReadTool("create_payment_link_confirm"), false);
@@ -60,7 +60,7 @@ test("OAuth configuration rejects untrusted endpoints and redirect hosts", () =>
     CONTRA_OAUTH_TOKEN_URL:"https://contra.com/oauth/token",
     CONTRA_OAUTH_CLIENT_ID:"client",
     CONTRA_OAUTH_REDIRECT_URI:"https://evil.invalid/callback",
-    CONTRA_OAUTH_SCOPES:"profile:read",
+    CONTRA_OAUTH_SCOPES:"profile:read",\n    CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY:"true",
     SUPABASE_SERVICE_ROLE_KEY:"server-only",
     ASTRION_INTEGRATION_ENCRYPTION_KEY:Buffer.alloc(32, 1).toString("base64")
   };
