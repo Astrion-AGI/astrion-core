@@ -93,6 +93,11 @@ begin
     raise exception 'Read-only lease recovery audit event is missing.';
   end if;
 
+  -- Finish the deliberately delayed row so it cannot block the next test command.
+  update private.evo_control_commands
+  set status = 'completed', completed_at = now()
+  where id = v_id;
+
   -- An expired execute lease fails closed; it is never replayed.
   insert into private.evo_control_commands(command, payload)
   values ('execute', '{"approvalId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}'::jsonb)
