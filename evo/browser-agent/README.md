@@ -53,7 +53,7 @@ The Codespaces startup script runs on container start and attach, checks whether
 
 The bridge is a small Codespaces worker that polls a private Supabase command queue. Its finite command allowlist is `status`, `start`, `stop`, `inspect`, `navigate`, `plan`, `prepare`, and `execute`. It does not accept arbitrary shell commands, scripts, or unbounded payloads. Navigation is restricted by the browser's public-HTTPS network policy. Browser interactions remain subject to the dashboard's one-use prepare/approve/execute flow: `prepare` creates an expiring approval ID and `execute` requires that exact ID. The server accepts both the current direct action request and the previous worker's wrapped action request during a rolling Codespaces update.
 
-The live ASTRION Supabase project already has both queue migrations applied. For a new environment, apply `20261221182718_evo_remote_control_queue.sql` and `20261221210000_evo_supervised_browser_commands.sql`, then add these **Codespaces secrets** (never commit them or paste them into chat):
+The live ASTRION Supabase project already has both queue migrations applied. For a new environment, apply `20261221182718_evo_remote_control_queue.sql` and `20261221210000_evo_supervised_browser_commands.sql`, then apply `20261222200000_evo_queue_retries_and_audit.sql` for bounded retry and audit support, and add these **Codespaces secrets** (never commit them or paste them into chat):
 
 - `ASTRION_SUPABASE_URL`: the project's HTTPS URL.
 - `ASTRION_SUPABASE_BACKEND_KEY`: the project's server-only secret key (`sb_secret_...`) or legacy `service_role` key.
@@ -125,3 +125,14 @@ ASTRION_EVO_REVIEW_PROVIDERS=anthropic,deepseek,qwen
 The primary model proposes one action. Each reviewer independently checks the goal, bounded page snapshot and proposed action. A rejection, malformed response, unavailable credential or provider error fails closed: E.V.O. returns an `ask` result or an error and does not return the proposed action. Reviewers cannot execute or replace actions. The existing exact-target validation and human prepare/approve/execute boundary remain mandatory.
 
 This review gate is disabled by default to avoid unexpected API calls or costs. Each enabled reviewer causes one additional provider request per proposed action; configure only providers with approved credentials and budget. No provider credentials or live API calls are used in CI. A ChatGPT subscription is not an API key. The four-provider configuration is a capability, not evidence that all providers are connected or funded.
+
+
+## Queue recovery and audit (migration pending)
+
+The queue reliability migration `20261222200000_evo_queue_retries_and_audit.sql` adds a bounded attempt budget (three attempts by default), delayed retry scheduling, explicit lease expiry, a terminal `dead_letter` state, and an append-only service-role-only event table. It does not start a hosted worker or change the existing human approval requirement.
+
+Automatic retry is deliberately limited to transient failures on idempotent read-only commands: status, inspect, and the GitHub read operations. HTTP 408, 425, 429 and 5xx responses, plus network/timeout failures, may be retried with bounded exponential delay. Browser navigation, AI planning, lifecycle changes, prepare and execute are never automatically retried. Once the attempt budget is exhausted, the command is dead-lettered. Expired worker leases are recovered with the same bounded attempt budget.
+
+The event table records claims, completions, retry scheduling, lease recovery, failures and dead-letter outcomes. It does not copy command payloads, page content or credentials. The event table is not exposed to anon/authenticated roles.
+
+**Deployment status:** this migration and worker update are proposed code until merged and applied to Supabase. The existing live queue does not gain these fields or behaviors merely because this code is in Git. The worker still runs in Codespaces; a durable Codespaces-independent queue consumer remains a separate release gate.
