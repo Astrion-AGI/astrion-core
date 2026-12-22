@@ -1,0 +1,63 @@
+# E.V.O. hosted operations — current capability and next gates
+
+## Why this exists
+
+ASTRION should not depend on a founder's laptop or an active Codespace for routine repository monitoring. This first hosted operations capability runs on GitHub-hosted runners and can be started manually or on a weekday schedule.
+
+## Available after this branch is merged
+
+The **E.V.O. Hosted Repository Operations** workflow:
+
+- runs on GitHub Actions, independently of any Codespace;
+- inventories open pull requests and issues;
+- checks the latest 30 GitHub Actions workflow runs and highlights unsuccessful runs;
+- publishes a Markdown summary and JSON report as a seven-day artifact;
+- uses the workflow's short-lived GitHub token with read-only repository, issue, pull-request and Actions permissions;
+- does not require a personal access token, private key, Supabase secret, paid API, or local computer.
+
+This is deterministic repository monitoring, not an LLM agent. It does not write to GitHub, merge pull requests, deploy software, access private third-party websites, or send messages. A scheduled GitHub Actions run is temporary compute, not a continuously running service.
+
+## How to use it
+
+After the pull request is merged:
+
+1. Open the repository's Actions tab.
+2. Select **E.V.O. Hosted Repository Operations**.
+3. Choose **Run workflow** for an immediate report.
+4. Open the completed run summary or download its artifact.
+
+The workflow also runs on weekdays. GitHub may delay scheduled workflows during periods of high load.
+
+## Independence roadmap
+
+### Gate 1 — hosted repository monitoring
+
+- [x] Implement bounded, read-only GitHub inventory.
+- [x] Add deterministic tests with a mocked API.
+- [x] Run from GitHub-hosted Actions without Codespaces.
+- [ ] Merge this pull request and verify a real workflow run.
+
+### Gate 2 — autonomous engineering preparation
+
+- [ ] Add a task planner that converts a founder-approved objective into a bounded task contract.
+- [ ] Add provider adapters for ChatGPT/OpenAI, Claude/Anthropic, DeepSeek and Qwen; do not assume credentials or free quotas exist.
+- [ ] Require independent engineering review (Claude included) and automated tests before proposing changes.
+- [ ] Prepare branches and pull requests only; no auto-merge.
+
+### Gate 3 — independent hosted worker
+
+- [ ] Choose a supported hosted runtime and document uptime, free-tier limits, secrets handling and recovery.
+- [ ] Implement authenticated queue claims, leases, bounded retries and durable audit events.
+- [ ] Add a real approval issuer and one-use approval proofs before any privileged action.
+- [ ] Test tenant isolation and worker identity in a non-production environment.
+- [ ] Deploy only after explicit founder approval.
+
+### Gate 4 — controlled operations
+
+- [ ] Read-only monitoring may run on a schedule.
+- [ ] Code changes may be proposed in pull requests.
+- [ ] Merging, production deployment, customer communication, external submissions, spending, and access to sensitive accounts remain founder-approved actions.
+
+## Release rule
+
+Do not describe E.V.O. as fully autonomous or always-on until the hosted worker, authenticated approval service, provider adapters, durable queue, security tests and recovery behavior are implemented and independently verified. Codespaces can remain an optional debugging environment, not a dependency for routine operation.
