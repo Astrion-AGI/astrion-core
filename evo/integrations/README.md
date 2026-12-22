@@ -29,7 +29,18 @@ E.V.O. is the control plane for ASTRION's opportunity discovery, application tra
 
 ### Contra
 
-Contra's official MCP page says its hosted MCP server supports remote/streamable HTTP clients and OAuth. The user's Contra account is already authenticated in ChatGPT, confirmed by the connected Contra account tool. E.V.O. needs its own OAuth flow and MCP client; no ChatGPT cookie or token will be copied. Initial scope should be read-only opportunity feed, application status and project metadata. Sending messages, applying, changing profile/portfolio, invoicing or payments remain disabled until the user explicitly approves each exact action.
+Contra's official MCP page confirms a hosted Streamable HTTP option, OAuth for hosted/team deployments, and prepare/confirm gates for write actions. The connected ChatGPT account is separate from E.V.O.; no ChatGPT cookie or token is copied.
+
+The PR now contains:
+- `supabase/functions/contra-mcp`: a separate Edge Function with user-JWT and tenant-membership checks, OAuth authorization-code + PKCE, single-use hashed state, ten-minute transaction expiry, AES-GCM encryption of provider tokens, server-only service-role storage, refresh-token handling, and local disconnect.
+- `evo_provider_connections` and `evo_oauth_transactions` migration tables. Browser roles receive no table grants; the Edge Function is the only intended access path.
+- A Streamable HTTP MCP client with an explicit read-only allowlist: `whoami` and `list_job_feed`. No apply, message, profile edit, contract, invoice, payment, or other write tool is exposed.
+- E.V.O. UI controls to start OAuth, check connection status, load the read-only job feed, and disconnect.
+- Fail-closed configuration validation and unit tests.
+
+**Not activated:** Contra's exact hosted MCP endpoint, OAuth authorization/token endpoints, client ID, redirect registration, and permitted read-only scopes have not yet been supplied/verified for ASTRION. They must be obtained from Contra's official connection/developer instructions. Until then, the UI reports setup pending and the authorization endpoint refuses to start. Do not guess these values or enable broad scopes.
+
+Required server-side environment names (values must never be committed): `CONTRA_MCP_URL`, `CONTRA_OAUTH_AUTHORIZE_URL`, `CONTRA_OAUTH_TOKEN_URL`, `CONTRA_OAUTH_CLIENT_ID`, optional `CONTRA_OAUTH_CLIENT_SECRET`, `CONTRA_OAUTH_REDIRECT_URI`, `CONTRA_OAUTH_SCOPES`, `CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY=true`, `ASTRION_INTEGRATION_ENCRYPTION_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. The redirect URI must be exactly `https://jrkcehrkgqxueveklpsw.supabase.co/functions/v1/contra-mcp/callback` for the current Supabase project.
 
 Official reference: https://contra.com/features/mcp
 
@@ -81,4 +92,4 @@ Official references:
 
 Run: `node --test evo/integrations/registry.test.mjs`
 
-This branch does not deploy the Supabase function, create database migrations, store credentials, complete any new OAuth authorization, or perform external website actions.
+This branch adds the Contra Edge Function, configuration, tests and a SQL migration file, but does not apply the migration, deploy the function, configure secrets, store credentials, complete OAuth authorization, or perform external website actions.
