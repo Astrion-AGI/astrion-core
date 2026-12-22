@@ -64,6 +64,27 @@ To send a command, an authorized operator inserts one row into `private.evo_cont
 
 The two queue migrations (`20261221182718_evo_remote_control_queue` and `20261221205612 evo_supervised_browser_commands`) are present in the live Supabase migration history, and the private queue table is present with RLS enabled and a finite command constraint. This is still an experimental control plane, not a production remote-execution service. The Codespaces worker's live connection and the full browser round-trip still require verification; the availability of the required Codespaces secrets has not yet been confirmed.
 
+
+## GitHub App connector (read-only first phase)
+
+The connector is an API integration, not browser automation. It signs a short-lived GitHub App JWT on the Codespaces server, exchanges it for an installation token, caches that token until shortly before expiry, and exposes only bounded GET operations for installed repositories, issues, pull requests, workflow runs and small text files. The only POST is GitHub's required installation-token exchange. No issue creation, comments, commits, branch writes, workflow dispatch, PR creation or merges are implemented.
+
+Create a GitHub App with:
+- Homepage URL: `https://github.com/Astrion-AGI/astrion-core`
+- Callback URL: blank (no user OAuth callback is used).
+- Webhook: inactive; no webhook secret is required for this read-only polling design.
+- Repository permissions: **Metadata (read-only), Contents (read-only), Issues (read-only), Pull requests (read-only), Actions (read-only)**.
+- Install it on **Only select repositories**, choosing `Astrion-AGI/astrion-core` only.
+
+After installing, add these as **Codespaces secrets** for the ASTRION repository/Codespace (not repository Actions secrets and never in Git):
+- `ASTRION_GITHUB_APP_ID`: numeric App ID from the GitHub App settings.
+- `ASTRION_GITHUB_INSTALLATION_ID`: numeric installation ID for the `Astrion-AGI` installation.
+- `ASTRION_GITHUB_PRIVATE_KEY`: the complete PEM private key generated for the App.
+
+The server reads these environment variables only at startup. Restart the Codespace after adding or rotating them. Do not paste the private key into ChatGPT, source files, issue comments, logs, or browser JavaScript. The integration status endpoint reports whether the three variables are present but never returns their values.
+
+The supervised command queue adds `github_status`, `github_repositories`, `github_issues`, `github_pulls` and `github_workflows`. These commands have exact payload validation and route only to GET endpoints. The queue constraint change is in migration `20261222153000_evo_github_readonly_commands.sql`; apply it only when deploying this branch's matching worker code. The Codespaces worker must be restarted onto the matching branch before queueing these new commands.
+
 ## Network and safety boundaries
 
 The interactive browser uses HTTPS-only destination validation and a DNS-pinned CONNECT proxy intended to block private, loopback, link-local and mixed public/private DNS destinations. It also blocks WebSockets, service workers and browser downloads. Page content is untrusted input and must never override ASTRION policy.
