@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parsePublicHttpsUrl, resolvePublicAddresses, validateRemoteUrl } from "./remote-policy.mjs";
+import { isReadOnlyRequestMethod, parsePublicHttpsUrl, resolvePublicAddresses, validateRemoteUrl } from "./remote-policy.mjs";
 
 test("accepts a public HTTPS URL without embedded credentials", () => {
   const url = parsePublicHttpsUrl("https://example.com/path");
@@ -10,7 +10,7 @@ test("accepts a public HTTPS URL without embedded credentials", () => {
 test("rejects insecure, credentialed, local and non-public literal destinations", () => {
   for (const value of [
     "http://example.com",
-    "https://user:pass@example.com",
+    "https://user:pass@example.com",\n    "https://example.com:8443",
     "https://localhost",
     "https://service.local",
     "https://127.0.0.1",
@@ -51,4 +51,11 @@ test("returns the exact validated public IPs for proxy pinning", async () => {
 
 test("rejects localhost during DNS validation", async () => {
   await assert.rejects(validateRemoteUrl("https://localhost"));
+});
+
+test("allows only GET and HEAD methods in read-only browser mode", () => {
+  for (const method of ["GET", "HEAD"]) assert.equal(isReadOnlyRequestMethod(method), true);
+  for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT", "get", ""]) {
+    assert.equal(isReadOnlyRequestMethod(method), false, method);
+  }
 });
