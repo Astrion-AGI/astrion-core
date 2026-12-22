@@ -22,6 +22,7 @@ A successful response means GitHub accepted a workflow dispatch, not that the in
 
 Configure these secrets only after a separate activation approval:
 
+- `ASTRION_PUBLIC_DISPATCH_ENABLED=true`: explicit opt-in feature flag; the function returns HTTP 503 unless this exact value is configured. Do not set it until all release blockers are resolved.
 - `ASTRION_GITHUB_APP_ID`: dedicated GitHub App ID.
 - `ASTRION_GITHUB_APP_PRIVATE_KEY`: PEM private key for that App (PKCS#1 or PKCS#8 RSA (minimum 2,048 bits)).
 - `SUPABASE_SERVICE_ROLE_KEY`: server-side Supabase service-role key (never expose to the browser).
@@ -51,3 +52,6 @@ Every HTTPS CONNECT request is resolved and checked again at the proxy boundary 
 - This repository is public. Workflow artifacts and run metadata must be treated as accessible to repository viewers; tenant-specific research results are not safe to store here. A private, tenant-scoped result store and a compliant execution runtime are prerequisites for a customer-facing research service.
 - The stateless worker now disables page JavaScript to prevent SharedWorker/service-worker script-driven network activity. This means dynamic, JavaScript-rendered pages may not be fully extractable.
 - The Chromium WebRTC flag is defense in depth only. A host-level egress firewall or equivalent network isolation remains unverified and required for any untrusted browsing runtime.
+
+
+The dispatcher is **disabled by default**. `ASTRION_PUBLIC_DISPATCH_ENABLED` must equal the exact string `true` before any GitHub API call can occur. This is a safety interlock, not authorization to activate the service.
