@@ -40,7 +40,7 @@ The prepare/execute flow uses one-use approvals that expire after 60 seconds. Th
 
 A Codespace can run the supervised browser service on demand so it can be controlled from an Android browser.
 
-- Create it from the `feat/evo-browser-agent-mainline` branch.
+- Create it from the current `main` branch. Do not use the legacy `feat/evo-browser-agent-mainline` branch; it predates the current dashboard authentication hardening.
 - Keep forwarded port `41739` private.
 - The dashboard uses an HttpOnly, SameSite=Strict session cookie and a session-bound CSRF token for every state-changing request; do not copy or share access tokens.
 - Codespaces may rewrite the browser `Origin` header. E.V.O. does not trust forwarded-host headers: it validates a secret CSRF proof and JSON content type for POST requests, while denying untrusted CORS preflights. Private server-to-server calls using the protected bearer token remain supported without a browser CSRF proof.
