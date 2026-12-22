@@ -51,7 +51,7 @@ The Codespaces startup script runs on container start and attach, checks whether
 
 ## Supabase remote control bridge (experimental)
 
-The bridge is a small Codespaces worker that polls a private Supabase command queue. Its finite command allowlist is `status`, `start`, `stop`, `inspect`, `navigate`, `plan`, `prepare`, and `execute`. It does not accept arbitrary shell commands, scripts, or unbounded payloads. Navigation is restricted by the browser's public-HTTPS network policy. Browser interactions remain subject to the dashboard's one-use prepare/approve/execute flow: `prepare` creates an expiring approval ID and `execute` requires that exact ID.
+The bridge is a small Codespaces worker that polls a private Supabase command queue. Its finite command allowlist is `status`, `start`, `stop`, `inspect`, `navigate`, `plan`, `prepare`, and `execute`. It does not accept arbitrary shell commands, scripts, or unbounded payloads. Navigation is restricted by the browser's public-HTTPS network policy. Browser interactions remain subject to the dashboard's one-use prepare/approve/execute flow: `prepare` creates an expiring approval ID and `execute` requires that exact ID. The server accepts both the current direct action request and the previous worker's wrapped action request during a rolling Codespaces update.
 
 The live ASTRION Supabase project already has both queue migrations applied. For a new environment, apply `20261221182718_evo_remote_control_queue.sql` and `20261221210000_evo_supervised_browser_commands.sql`, then add these **Codespaces secrets** (never commit them or paste them into chat):
 
