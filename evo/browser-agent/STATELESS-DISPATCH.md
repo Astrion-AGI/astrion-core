@@ -38,3 +38,8 @@ The GitHub App must be installed only on `Astrion-AGI/astrion-core` and have **A
 5. Keep interactive, multi-step browser sessions in Codespaces; this one-shot runner has no persistent page state or approval memory.
 
 No deployment, secret access, GitHub App permission change, or workflow run is performed by this PR.
+
+
+## Network-boundary hardening (0.4.0)
+
+Every HTTPS CONNECT request is resolved and checked again at the proxy boundary immediately before dialing. The proxy rejects the entire destination set if any returned address is not globally routable, including literal IPv4/IPv6 destinations; this applies to redirected subresources even if browser-level redirect interception is skipped. Regression tests use a fake dialer to prove loopback, RFC1918, link-local, and IPv6 local targets are rejected before a connection is attempted. Chromium is also launched with `--force-webrtc-ip-handling-policy=disable_non_proxied_udp` in addition to `--disable-webrtc`, preventing non-proxied WebRTC UDP candidates from sending direct UDP traffic. This browser flag is defense in depth, not a substitute for host-level egress controls; production activation should additionally validate runner-level network isolation against the exact hosted Chromium build.
