@@ -125,13 +125,15 @@ Deno.serve(async(request: Request)=>{
       if(error||!pending)throw new Error("Authorization request expired or was already used.");
       const {data:consumed,error:consumeError}=await db.from("evo_oauth_transactions").update({consumed_at:new Date().toISOString()}).eq("id",pending.id).is("consumed_at",null).select("*").maybeSingle();
       if(consumeError||!consumed)throw new Error("Authorization request has already been consumed.");
+      if(pending.redirect_uri!==env("CONTRA_OAUTH_REDIRECT_URI"))throw new Error("OAuth redirect URI changed after authorization started.");
       const {data:stillMember,error:membershipCheckError}=await db.from("memberships").select("tenant_id").eq("tenant_id",pending.tenant_id).eq("user_id",pending.user_id).maybeSingle();
       if(membershipCheckError||!stillMember)throw new Error("Workspace membership ended before OAuth completed.");
       const verifier=await decryptSecret(pending.code_verifier_ciphertext,pending.code_verifier_iv,env("ASTRION_INTEGRATION_ENCRYPTION_KEY"));
       const tokens=await tokenRequest({grant_type:"authorization_code",code,redirect_uri:env("CONTRA_OAUTH_REDIRECT_URI"),code_verifier:verifier});
       const access=await encryptSecret(String(tokens.access_token),env("ASTRION_INTEGRATION_ENCRYPTION_KEY"));
       const refresh=typeof tokens.refresh_token==="string"?await encryptSecret(tokens.refresh_token,env("ASTRION_INTEGRATION_ENCRYPTION_KEY")):null;
-      const expires=Number(tokens.expires_in),scopes=String(tokens.scope||"").split(/\s+/).filter(Boolean);
+      const expires=Number(tokens.expires_in),requestedScopes=env("CONTRA_OAUTH_SCOPES").split(/\s+/).filter(Boolean),scopes=typeof tokens.scope==="string"?tokens.scope.split(/\s+/).filter(Boolean):requestedScopes;
+      if(scopes.some(scope=>!requestedScopes.includes(scope)))throw new Error("Contra granted scopes outside the reviewed read-only request.");
       const {error:saveError}=await db.from("evo_provider_connections").upsert({
         tenant_id:pending.tenant_id,user_id:pending.user_id,provider:"contra",
         access_token_ciphertext:access.ciphertext,access_token_iv:access.iv,
