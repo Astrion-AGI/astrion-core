@@ -55,22 +55,48 @@ begin
   -- Recover expired leases. Retry only while the bounded attempt budget remains.
   with expired as (
     update private.evo_control_commands
-    set status = case when attempt_count >= max_attempts then 'dead_letter' else 'queued' end,
+    set status = case
+          when attempt_count >= max_attempts then 'dead_letter'
+          when command = any(array[
+            'status','inspect','github_status','github_repositories',
+            'github_issues','github_pulls','github_workflows'
+          ]::text[]) then 'queued'
+          else 'failed'
+        end,
         available_at = case
-          when attempt_count >= max_attempts then available_at
-          else now() + make_interval(secs => least(300, 5 * power(2, greatest(attempt_count - 1, 0))::integer))
+          when attempt_count < max_attempts and command = any(array[
+            'status','inspect','github_status','github_repositories',
+            'github_issues','github_pulls','github_workflows'
+          ]::text[])
+          then now() + make_interval(secs => least(300, 5 * power(2, greatest(attempt_count - 1, 0))::integer))
+          else available_at
         end,
         lease_expires_at = null,
         dead_lettered_at = case when attempt_count >= max_attempts then now() else null end,
-        error = left('Worker lease expired before completion.', 500),
-        completed_at = case when attempt_count >= max_attempts then now() else null end
+        error = left(case
+          when attempt_count >= max_attempts then 'Worker lease expired; retry budget exhausted.'
+          when command = any(array[
+            'status','inspect','github_status','github_repositories',
+            'github_issues','github_pulls','github_workflows'
+          ]::text[]) then 'Worker lease expired; read-only command queued for retry.'
+          else 'Worker lease expired; command was not replayed automatically.'
+        end, 500),
+        completed_at = case
+          when attempt_count >= max_attempts or command <> all(array[
+            'status','inspect','github_status','github_repositories',
+            'github_issues','github_pulls','github_workflows'
+          ]::text[]) then now()
+          else null
+        end
     where status = 'running'
       and coalesce(lease_expires_at, claimed_at + interval '2 minutes') < now()
     returning id, status, attempt_count
   )
   insert into private.evo_control_command_events(command_id, event_type, attempt, details)
   select id,
-         case when status = 'dead_letter' then 'dead_lettered' else 'lease_recovered' end,
+         case when status = 'dead_letter' then 'dead_lettered'
+              when status = 'queued' then 'lease_recovered'
+              else 'failed' end,
          attempt_count,
          jsonb_build_object('reason', 'lease_expired')
   from expired;
