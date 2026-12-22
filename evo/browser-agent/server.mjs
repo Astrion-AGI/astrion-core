@@ -103,11 +103,19 @@ async function ensureBrowser() {
       remoteBrowser = connected.browser;
       browserlessAllowedDomains = connected.config.allowedDomains;
       activeBrowserProvider = "browserless";
-      context = await remoteBrowser.newContext({
-        acceptDownloads: false,
-        serviceWorkers: "block",
-        viewport: { width: 1440, height: 900 }
-      });
+      try {
+        context = await remoteBrowser.newContext({
+          acceptDownloads: false,
+          serviceWorkers: "block",
+          viewport: { width: 1440, height: 900 }
+        });
+      } catch {
+        await remoteBrowser.close().catch(() => {});
+        remoteBrowser = undefined;
+        activeBrowserProvider = "local";
+        browserlessAllowedDomains = [];
+        throw new Error("Could not create an isolated Browserless browser context.");
+      }
       context.setDefaultTimeout(8000);
       // Browserless runs in a third-party network. Intercept every request and
       // allow only approved HTTPS platform hosts; redirects and subresources
@@ -469,13 +477,20 @@ server.listen(PORT, HOST, async () => {
   console.log("Persistent browser profile: " + PROFILE);
   console.log("No browser opens until you start a navigation task.");
 });
-process.on("SIGINT", async () => {
-  if (context) await context.close();
+async function shutdownBrowserResources() {
+  if (context) await context.close().catch(() => {});
+  context = undefined;
+  page = undefined;
+  if (remoteBrowser) await remoteBrowser.close().catch(() => {});
+  remoteBrowser = undefined;
   if (pinnedProxy) await new Promise(resolve => pinnedProxy.close(resolve));
+  pinnedProxy = undefined;
+}
+process.on("SIGINT", async () => {
+  await shutdownBrowserResources();
   server.close(() => process.exit(0));
 });
 process.on("SIGTERM", async () => {
-  if (context) await context.close();
-  if (pinnedProxy) await new Promise(resolve => pinnedProxy.close(resolve));
+  await shutdownBrowserResources();
   server.close(() => process.exit(0));
 });
