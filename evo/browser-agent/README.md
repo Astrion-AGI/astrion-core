@@ -66,7 +66,7 @@ The two queue migrations (`20261221182718_evo_remote_control_queue` and `2026122
 
 ## Network and safety boundaries
 
-The browser service uses HTTPS-only destination validation and a DNS-pinned CONNECT proxy intended to block private, loopback, link-local and mixed public/private DNS destinations. Page content is untrusted input and must never override ASTRION policy.
+The interactive browser uses HTTPS-only destination validation and a DNS-pinned CONNECT proxy intended to block private, loopback, link-local and mixed public/private DNS destinations. It also blocks WebSockets, service workers and browser downloads. Page content is untrusted input and must never override ASTRION policy.
 
 Do not expose the local service through a public tunnel. Do not use this experimental browser for banking, healthcare, government identity, private customer systems or confidential data. Do not put credentials, cookies, API keys or browser storage in Git.
 
