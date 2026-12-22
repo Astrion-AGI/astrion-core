@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
-import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS } from "./control-protocol.mjs";
+import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
@@ -32,7 +32,7 @@ async function request(pathname, body) {
   const response = await fetch(BASE + "/rest/v1/" + pathname, {
     method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10000)
   });
-  if (!response.ok) throw new Error("Supabase bridge request failed with HTTP " + response.status);
+  if (!response.ok) {\n    const error = new Error("Supabase bridge request failed with HTTP " + response.status);\n    error.statusCode = response.status;\n    throw error;\n  }
   return response.json();
 }
 
@@ -47,7 +47,7 @@ async function api(pathname, method = "GET", payload) {
   }
   const response = await fetch("http://127.0.0.1:" + PORT + pathname, options);
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(String(data.error || ("E.V.O. API failed with HTTP " + response.status)).slice(0, 500));
+  if (!response.ok) {\n    const error = new Error(String(data.error || ("E.V.O. API failed with HTTP " + response.status)).slice(0, 500));\n    error.statusCode = response.status;\n    throw error;\n  }
   return data;
 }
 
@@ -155,10 +155,10 @@ try {
       if (!row) { await sleep(2000); continue; }
       try {
         const result = await execute(row);
-        await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null });
+        await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
       } catch (error) {
         const message = String(error?.message || error).slice(0, 500);
-        await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message });
+        await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
       }
     } catch (error) {
       console.error("E.V.O. control poll failed:", String(error?.message || error).slice(0, 200));
