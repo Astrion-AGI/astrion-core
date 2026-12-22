@@ -1,3 +1,7 @@
+export function isDispatchExplicitlyEnabled(value: string | undefined): boolean {
+  return value === "true";
+}
+
 export type DispatchInput = {
   tenantId: string;
   targetUrl: URL;
