@@ -60,7 +60,8 @@ test("OAuth configuration rejects untrusted endpoints and redirect hosts", () =>
     CONTRA_OAUTH_TOKEN_URL:"https://contra.com/oauth/token",
     CONTRA_OAUTH_CLIENT_ID:"client",
     CONTRA_OAUTH_REDIRECT_URI:"https://evil.invalid/callback",
-    CONTRA_OAUTH_SCOPES:"profile:read",\n    CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY:"true",
+    CONTRA_OAUTH_SCOPES:"profile:read",
+    CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY:"true",
     SUPABASE_SERVICE_ROLE_KEY:"server-only",
     ASTRION_INTEGRATION_ENCRYPTION_KEY:Buffer.alloc(32, 1).toString("base64")
   };
