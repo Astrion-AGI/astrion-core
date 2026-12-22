@@ -53,12 +53,17 @@ export async function assertPublicResolution(hostname) {
 export function validateAction(action) {
   if (!action || typeof action !== "object") throw new Error("An action is required.");
   const { type, target, value } = action;
-  if (!["click", "fill", "select"].includes(type)) throw new Error("Supported actions: click, fill, select.");
+  if (!["click", "open_link", "fill", "select"].includes(type)) throw new Error("Supported actions: click, open_link, fill, select.");
   if (typeof target !== "string" || !target.trim() || target.length > 180) throw new Error("A short, visible label is required.");
-  if (type !== "click" && (typeof value !== "string" || value.length > 2000)) throw new Error("Text value is missing or too long.");
+  if (!["click", "open_link"].includes(type) && (typeof value !== "string" || value.length > 2000)) throw new Error("Text value is missing or too long.");
   if (BLOCKED_ACTION_WORDS.test(target)) throw new Error("This action is blocked because it may submit, send, publish, purchase, delete or commit externally.");
   if (type !== "click" && isSensitiveInput({ label: target })) throw new Error("Credential, payment and personal-data fields are blocked.");
-  return { type, target: target.trim(), ...(type === "click" ? {} : { value }) };
+  return { type, target: target.trim(), ...(["click", "open_link"].includes(type) ? {} : { value }) };
+}
+
+export function isBlockedLink({ text = "", href = "", download = false }) {
+  return !!download || BLOCKED_ACTION_WORDS.test(text) ||
+    /\b(logout|log out|sign out|delete|remove|unsubscribe|cancel|checkout|payment|billing|apply|submit|confirm|book|purchase|pay|transfer)\b/i.test(href);
 }
 
 export function isBlockedButton({ text = "", type = "", href = "" }) {

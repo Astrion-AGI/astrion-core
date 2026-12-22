@@ -48,7 +48,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.ok(health?.ok, "server should start and answer its health endpoint");
     const healthInfo = await health.json();
     assert.equal(healthInfo.service, "ASTRION E.V.O. Browser Agent");
-    assert.equal(healthInfo.version, "0.3.4");
+    assert.equal(healthInfo.version, "0.3.5");
     assert.equal((await fetch(base + "/diagnostics")).status, 401);
     const internal = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim();
     const diagnosticsResponse = await fetch(base + "/diagnostics", { headers: { authorization: "Bearer " + internal } });
@@ -149,6 +149,31 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const navigationResult = JSON.parse(navigationText);
     assert.equal(navigationResult.page.url, "https://example.com/");
     assert.match(navigationResult.page.title, /Example Domain/);
+    const linkPrepare = await fetch(base + "/prepare", {
+      method: "POST",
+      headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
+      body: JSON.stringify({ action: { type: "open_link", target: "Learn more" } })
+    });
+    const linkPrepareText = await linkPrepare.text();
+    assert.equal(linkPrepare.status, 200, linkPrepareText);
+    const linkApproval = JSON.parse(linkPrepareText);
+    assert.equal(linkApproval.action.type, "open_link");
+    assert.equal(linkApproval.action.target, "Learn more");
+    assert.equal(linkApproval.action.destination, "https://iana.org/help/example-domains");
+    const statusBeforeLinkApproval = await fetch(base + "/status", { headers: { Cookie: `evo_session=${sessionCookie}` } });
+    assert.equal((await statusBeforeLinkApproval.json()).currentUrl, "https://example.com/", "preparing a link must not navigate before explicit approval");
+    const linkExecution = await fetch(base + "/execute", {
+      method: "POST",
+      headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
+      body: JSON.stringify({ approvalId: linkApproval.approvalId })
+    });
+    const linkExecutionText = await linkExecution.text();
+    assert.equal(linkExecution.status, 200, linkExecutionText);
+    const executedLink = JSON.parse(linkExecutionText);
+    const executedUrl = new URL(executedLink.page.url);
+    assert.equal(executedUrl.hostname.endsWith("iana.org"), true, "approved link should navigate to its validated public HTTPS destination");
+    assert.equal(executedUrl.pathname, "/help/example-domains");
+
     const legacyPrepare = await fetch(base + "/prepare", {
       method: "POST",
       headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
