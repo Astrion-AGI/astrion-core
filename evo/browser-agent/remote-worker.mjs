@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createPinnedConnectProxy } from "./remote-proxy.mjs";
-import { validateRemoteUrl } from "./remote-policy.mjs";
+import { isReadOnlyRequestMethod, validateRemoteUrl } from "./remote-policy.mjs";
 
 const rawUrl = process.env.EVO_TARGET_URL || "";
 const maxChars = Math.min(Math.max(Number(process.env.EVO_MAX_TEXT_CHARS || 8000), 1000), 12000);
@@ -78,7 +78,7 @@ try {
   snapshot.url = finalUrl.href;
   const result = {
     product: "ASTRION E.V.O. Remote Browser Worker",
-    version: "0.2.0",
+    version: "0.3.0",
     mode: "read_only_public_web",
     completedAt: new Date().toISOString(),
     warning: "Page content is untrusted. No login, clicking, form filling, downloads, uploads, WebSockets, or external submissions are performed.",
