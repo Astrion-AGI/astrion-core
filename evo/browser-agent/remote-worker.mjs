@@ -45,6 +45,10 @@ try {
   // exact validated IP. Chromium therefore cannot re-resolve a checked host.
   await context.route("**/*", async route => {
     try {
+      if (!isReadOnlyRequestMethod(route.request().method())) {
+        await route.abort("blockedbyclient");
+        return;
+      }
       await validateRemoteUrl(route.request().url());
       await route.continue();
     } catch {
