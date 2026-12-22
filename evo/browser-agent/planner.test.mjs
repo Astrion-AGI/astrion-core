@@ -7,6 +7,7 @@ const page = {
   url: "https://example.com",
   text: "A public demo page",
   buttons: [{ text: "Open details", disabled: false }],
+  links: [{ text: "Learn more", href: "https://iana.org/help/example-domains" }],
   fields: [{ label: "Company name", kind: "text", disabled: false }]
 };
 
@@ -16,6 +17,20 @@ test("accepts only an exact visible button target", () => {
     action: { type: "click", target: "Open details" }
   }, page);
   assert.deepEqual(plan.action, { type: "click", target: "Open details" });
+});
+
+test("accepts only an exact visible HTTPS link target", () => {
+  const plan = validatePlannerResult({
+    status: "action", message: "Open the documentation link.",
+    action: { type: "open_link", target: "Learn more" }
+  }, page);
+  assert.deepEqual(plan.action, { type: "open_link", target: "Learn more" });
+});
+
+test("rejects unsafe or invented link targets", () => {
+  const unsafe = { buttons: [], fields: [], links: [{ text: "Continue", href: "javascript:alert(1)" }] };
+  assert.throws(() => validatePlannerResult({ status: "action", message: "Open link.", action: { type: "open_link", target: "Continue" } }, unsafe), /blocked|valid website URL/i);
+  assert.throws(() => validatePlannerResult({ status: "action", message: "Open link.", action: { type: "open_link", target: "Unknown" } }, page), /exact visible label/);
 });
 
 test("accepts only an exact visible field target", () => {
