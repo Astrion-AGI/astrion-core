@@ -5,6 +5,7 @@ import { createServer } from "node:net";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { Script } from "node:vm";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -72,6 +73,9 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const dashboard = await fetch(base + "/ui");
     assert.equal(dashboard.status, 200);
     const dashboardText = await dashboard.text();
+    const dashboardScript = dashboardText.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+    assert.ok(dashboardScript, "dashboard must contain its inline controller script");
+    assert.doesNotThrow(() => new Script(dashboardScript), "dashboard JavaScript must parse before it is served");
     assert.match(dashboardText, /ASTRION \/ E\.V\.O\./);
     assert.equal(dashboard.headers.get("set-cookie"), null, "anonymous visitors must not receive a session");
     const loginCsrf = dashboardText.match(/const LOGIN_CSRF_TOKEN="([a-f0-9]{64})"/)?.[1];
