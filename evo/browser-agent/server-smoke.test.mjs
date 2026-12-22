@@ -73,7 +73,9 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const dashboard = await fetch(base + "/ui");
     assert.equal(dashboard.status, 200);
     const dashboardText = await dashboard.text();
-    const dashboardScript = dashboardText.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+    const scriptStart = dashboardText.indexOf("<script>") + "<script>".length;
+    const scriptEnd = dashboardText.indexOf("</script>", scriptStart);
+    const dashboardScript = scriptStart >= "<script>".length && scriptEnd > scriptStart ? dashboardText.slice(scriptStart, scriptEnd) : "";
     assert.ok(dashboardScript, "dashboard must contain its inline controller script");
     assert.doesNotThrow(() => new Script(dashboardScript), "dashboard JavaScript must parse before it is served");
     assert.match(dashboardText, /ASTRION \/ E\.V\.O\./);
