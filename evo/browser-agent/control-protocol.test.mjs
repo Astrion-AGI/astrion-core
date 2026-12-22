@@ -66,7 +66,7 @@ test("GitHub connector commands are allowlisted and read-only", () => {
 test("GitHub issue command accepts only a valid repository and state", () => {
   const row = { command: "github_issues", payload: { owner: "Astrion-AGI", repo: "astrion-core", state: "open" } };
   assert.deepEqual(validateControlCommand(row), row.payload);
-  assert.match(createBrowserApiRequest(row.command, row.payload).path, /issues\\?state=open$/);
+  assert.match(createBrowserApiRequest(row.command, row.payload).path, /issues\?state=open$/);
   assert.throws(() => validateControlCommand({ ...row, payload: { ...row.payload, state: "draft" } }), /state/i);
   assert.throws(() => validateControlCommand({ ...row, payload: { ...row.payload, extra: true } }), /unsupported/i);
   assert.throws(() => validateControlCommand({ ...row, payload: { ...row.payload, owner: "../other" } }), /valid owner/i);
