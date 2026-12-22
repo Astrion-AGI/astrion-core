@@ -32,7 +32,13 @@ try {
     chromiumSandbox: true,
     env: browserEnv,
     proxy: { server: `http://127.0.0.1:${proxyPort}`, bypass: "<-loopback>" },
-    args: [\n      "--disable-dev-shm-usage",\n      "--disable-background-networking",\n      "--disable-webrtc",\n      "--disable-quic",\n      "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost"\n    ]
+    args: [
+      "--disable-dev-shm-usage",
+      "--disable-background-networking",
+      "--disable-webrtc",
+      "--disable-quic",
+      "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost"
+    ]
   });
   const context = await browser.newContext({
     serviceWorkers: "block",
