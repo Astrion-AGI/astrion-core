@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateNextAction, validatePlannerResult } from "./planner.mjs";
+import { generateNextAction, generateOfflinePlan, validatePlannerResult } from "./planner.mjs";
 
 const page = {
   title: "Demo",
@@ -43,11 +43,24 @@ test("rejects malformed or unsupported plans", () => {
   assert.throws(() => validatePlannerResult({ status: "action", message: "Do it", action: { type: "navigate", target: "x" } }, page), /unsupported action/);
 });
 
-test("does not call provider when API key is missing", async () => {
-  await assert.rejects(
-    generateNextAction({ goal: "Open details", page, apiKey: "", fetchImpl: async () => { throw new Error("must not run"); } }),
-    /not configured/
-  );
+test("uses deterministic offline planner when API key is missing", async () => {
+  const plan = await generateNextAction({
+    goal: 'fill "Company name" with "Astrion"',
+    page,
+    apiKey: "",
+    fetchImpl: async () => { throw new Error("must not run"); }
+  });
+  assert.equal(plan.status, "action");
+  assert.deepEqual(plan.action, { type: "fill", target: "Company name", value: "Astrion" });
+});
+
+test("offline planner requires explicit quoted commands and exact safe targets", () => {
+  assert.equal(generateOfflinePlan("do something smart", page).status, "ask");
+  assert.throws(() => generateOfflinePlan('click "Submit"', {
+    buttons: [{ text: "Submit", type: "submit", disabled: false }], fields: []
+  }), /blocked/);
+  assert.throws(() => generateOfflinePlan('fill "Missing field" with "x"', page), /exact visible label/);
+  assert.deepEqual(generateOfflinePlan('click "Open details"', page).action, { type: "click", target: "Open details" });
 });
 
 test("uses Responses API and validates provider output", async () => {
