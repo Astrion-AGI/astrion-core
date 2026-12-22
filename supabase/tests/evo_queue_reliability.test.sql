@@ -16,7 +16,7 @@ begin
   returning id into v_id;
 
   v_claim := public.evo_claim_command();
-  if (v_claim->>'id')::uuid <> v_id or (v_claim->>'attempt_count')::integer <> 1 then
+  if v_claim is null or (v_claim->>'id')::uuid <> v_id or (v_claim->>'attempt_count')::integer <> 1 then
     raise exception 'Read-only command was not claimed with attempt 1.';
   end if;
 
@@ -35,7 +35,7 @@ begin
   where id = v_id;
 
   v_claim := public.evo_claim_command();
-  if (v_claim->>'id')::uuid <> v_id or (v_claim->>'attempt_count')::integer <> 2 then
+  if v_claim is null or (v_claim->>'id')::uuid <> v_id or (v_claim->>'attempt_count')::integer <> 2 then
     raise exception 'Read-only retry did not increment attempt count.';
   end if;
 
@@ -54,7 +54,7 @@ begin
   returning id into v_id;
 
   v_claim := public.evo_claim_command();
-  if (v_claim->>'id')::uuid <> v_id then
+  if v_claim is null or (v_claim->>'id')::uuid <> v_id then
     raise exception 'Execute command was not claimed for fail-closed test.';
   end if;
 
@@ -125,7 +125,7 @@ begin
   returning id into v_id;
 
   v_claim := public.evo_claim_command();
-  if (v_claim->>'id')::uuid <> v_id or (v_claim->>'attempt_count')::integer <> 3 then
+  if v_claim is null or (v_claim->>'id')::uuid <> v_id or (v_claim->>'attempt_count')::integer <> 3 then
     raise exception 'Final permitted attempt was not claimed.';
   end if;
 
