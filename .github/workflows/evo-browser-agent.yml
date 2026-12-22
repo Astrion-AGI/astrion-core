@@ -9,6 +9,7 @@ on:
       - feat/evo-remote-browser-worker
       - feat/evo-browser-agent-mainline
       - feat/evo-supabase-remote-bridge
+      - feat/evo-browser-clean-recovery
     paths:
       - "evo/browser-agent/**"
       - ".github/workflows/evo-browser-agent.yml"
