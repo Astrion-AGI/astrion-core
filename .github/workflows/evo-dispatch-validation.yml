@@ -1,0 +1,31 @@
+name: E.V.O. Dispatcher Validation
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/evo-public-research-dispatch/**"
+      - ".github/workflows/evo-dispatch-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/evo-public-research-dispatch/**"
+      - ".github/workflows/evo-dispatch-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deno-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Format check
+        run: deno fmt --check supabase/functions/evo-public-research-dispatch
+      - name: Type check
+        run: deno check supabase/functions/evo-public-research-dispatch/index.ts supabase/functions/evo-public-research-dispatch/security.ts
+      - name: Security input tests
+        run: deno test --allow-net supabase/functions/evo-public-research-dispatch/security.test.ts
