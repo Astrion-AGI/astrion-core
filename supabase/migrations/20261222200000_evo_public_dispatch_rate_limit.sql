@@ -8,6 +8,7 @@ create table if not exists private.evo_public_dispatch_limits (
 
 alter table private.evo_public_dispatch_limits enable row level security;
 revoke all on private.evo_public_dispatch_limits from public, anon, authenticated;
+grant usage on schema private to service_role;
 grant select, insert, update on private.evo_public_dispatch_limits to service_role;
 
 create or replace function public.evo_reserve_public_dispatch_slot(p_user_id uuid)
