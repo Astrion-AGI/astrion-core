@@ -72,7 +72,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
 
     let pairingMatch;
     for (let i = 0; i < 30 && !pairingMatch; i++) {
-      pairingMatch = stdout.match(/Phone pairing link \(one use, expires in 10 minutes; do not share\): (https:\/\/[^\\s#]+\/ui#evo_pair=([a-f0-9]{64}))/);
+      pairingMatch = stdout.match(/Phone pairing link \(one use, expires in 10 minutes; do not share\): (https:\/\/[^\s#]+\/ui#evo_pair=([a-f0-9]{64}))/);
       if (!pairingMatch) await new Promise(resolve => setTimeout(resolve, 50));
     }
     assert.ok(pairingMatch, "remote startup should print a one-tap pairing link");
