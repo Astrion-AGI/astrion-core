@@ -29,3 +29,28 @@ test("returns validated IP addresses for the pinned proxy", async () => {
     { address: "1.1.1.1", family: 4 }
   ]), ["1.1.1.1"]);
 });
+
+test("normalizes hostnames before rejecting local and test-only suffixes", () => {
+  for (const raw of [
+    "https://LOCALHOST.",
+    "https://printer.local.",
+    "https://service.internal",
+    "https://staging.test"
+  ]) assert.throws(() => validatePublicUrl(raw), undefined, raw);
+});
+
+test("rejects empty, private-only, and malformed DNS answer sets", async () => {
+  await assert.rejects(resolvePublicAddresses("empty.example", async () => []), /No public|non-public/i);
+  await assert.rejects(resolvePublicAddresses("private.example", async () => [
+    { address: "10.0.0.8", family: 4 }
+  ]), /non-public or mixed/);
+  await assert.rejects(resolvePublicAddresses("malformed.example", async () => [
+    { address: "not-an-ip", family: 4 }
+  ]), /non-public or mixed/);
+});
+
+test("rejects IPv4-mapped private IPv6 addresses", () => {
+  for (const ip of ["::ffff:127.0.0.1", "::ffff:10.0.0.1", "::ffff:192.168.1.1"]) {
+    assert.equal(isPublicAddress(ip), false, ip);
+  }
+});
