@@ -12,7 +12,7 @@ const sha256 = async (value) => new Uint8Array(await crypto.subtle.digest("SHA-2
 const config = () => validateContraOAuthConfig({
   SUPABASE_URL:supabaseUrl,SUPABASE_SERVICE_ROLE_KEY:env("SUPABASE_SERVICE_ROLE_KEY"),ASTRION_INTEGRATION_ENCRYPTION_KEY:env("ASTRION_INTEGRATION_ENCRYPTION_KEY"),
   CONTRA_MCP_URL:env("CONTRA_MCP_URL"),CONTRA_OAUTH_AUTHORIZE_URL:env("CONTRA_OAUTH_AUTHORIZE_URL"),CONTRA_OAUTH_TOKEN_URL:env("CONTRA_OAUTH_TOKEN_URL"),
-  CONTRA_OAUTH_CLIENT_ID:env("CONTRA_OAUTH_CLIENT_ID"),CONTRA_OAUTH_REDIRECT_URI:env("CONTRA_OAUTH_REDIRECT_URI"),CONTRA_OAUTH_SCOPES:env("CONTRA_OAUTH_SCOPES")
+  CONTRA_OAUTH_CLIENT_ID:env("CONTRA_OAUTH_CLIENT_ID"),CONTRA_OAUTH_REDIRECT_URI:env("CONTRA_OAUTH_REDIRECT_URI"),CONTRA_OAUTH_SCOPES:env("CONTRA_OAUTH_SCOPES"),CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY:env("CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY")
 });
 const admin = () => createClient(supabaseUrl,env("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 const userClient = (authorization) => createClient(supabaseUrl,anonKey,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
