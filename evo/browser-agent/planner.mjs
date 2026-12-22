@@ -71,11 +71,11 @@ export function generateOfflinePlan(goal, page) {
     throw new Error("Enter a task between 1 and 1000 characters.");
   }
   const input = goal.trim();
-  let match = input.match(/^fill\\s+"([^"\\n]{1,180})"\\s+with\\s+"([^"\\n]{0,1000})"$/i);
+  let match = input.match(/^fill\s+"([^"\n]{1,180})"\s+with\s+"([^"\n]{0,1000})"$/i);
   if (match) {
     return validatePlannerResult({ status: "action", message: "Proposed one explicitly specified field fill. Review before approval.", action: { type: "fill", target: match[1], value: match[2] } }, page);
   }
-  match = input.match(/^click\\s+"([^"\\n]{1,180})"$/i);
+  match = input.match(/^click\s+"([^"\n]{1,180})"$/i);
   if (match) {
     return validatePlannerResult({ status: "action", message: "Proposed one explicitly specified button click. Review before approval.", action: { type: "click", target: match[1] } }, page);
   }
