@@ -29,6 +29,7 @@ export async function decryptSecret(ciphertext,ivValue,base64Key,cryptoImpl=cryp
 export function validateContraOAuthConfig(env) {
   const required=["SUPABASE_URL","SUPABASE_SERVICE_ROLE_KEY","ASTRION_INTEGRATION_ENCRYPTION_KEY","CONTRA_MCP_URL","CONTRA_OAUTH_AUTHORIZE_URL","CONTRA_OAUTH_TOKEN_URL","CONTRA_OAUTH_CLIENT_ID","CONTRA_OAUTH_REDIRECT_URI","CONTRA_OAUTH_SCOPES","CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY"];
   const missing=required.filter(k=>!env[k]),invalid=["CONTRA_MCP_URL","CONTRA_OAUTH_AUTHORIZE_URL","CONTRA_OAUTH_TOKEN_URL"].filter(k=>env[k]&&!isHttpsContraUrl(env[k]));
-  if(env.CONTRA_OAUTH_REDIRECT_URI){try{const r=new URL(env.CONTRA_OAUTH_REDIRECT_URI);if(r.protocol!=="https:"||r.hostname!==new URL(env.SUPABASE_URL).hostname||r.pathname!=="/functions/v1/contra-mcp/callback")invalid.push("CONTRA_OAUTH_REDIRECT_URI");}catch{invalid.push("CONTRA_OAUTH_REDIRECT_URI");}}\n  if(env.CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY!=="true")missing.push("CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY");
+  if(env.CONTRA_OAUTH_REDIRECT_URI){try{const r=new URL(env.CONTRA_OAUTH_REDIRECT_URI);if(r.protocol!=="https:"||r.hostname!==new URL(env.SUPABASE_URL).hostname||r.pathname!=="/functions/v1/contra-mcp/callback")invalid.push("CONTRA_OAUTH_REDIRECT_URI");}catch{invalid.push("CONTRA_OAUTH_REDIRECT_URI");}}
+  if(env.CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY!=="true")missing.push("CONTRA_OAUTH_SCOPES_APPROVED_READ_ONLY");
   return {ready:missing.length===0&&invalid.length===0,missing,invalid};
 }
