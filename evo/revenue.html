@@ -7,7 +7,7 @@
 <header class="top"><div><div class="brand">ASTRION<span>.</span>E.V.O.</div><small>REVENUE OPERATIONS · DIRECT INTEGRATION HUB</small></div><a href="./index.html">← Back to E.V.O. core</a></header>
 <div class="notice"><b>Controlled integration mode.</b> This workspace manages opportunities, assignments, deadlines and earnings. It does not store website passwords or automate prohibited platform tasks. No platform is represented as natively connected until its approved connection is configured and verified.</div>
 <section class="grid" aria-label="Platform integration status">
-<article class="card"><h2>Contra</h2><span class="tag">OAuth bridge planned · not connected to E.V.O.</span><p class="muted">Your Contra account is authenticated in ChatGPT. Contra officially supports remote MCP/OAuth; E.V.O. still needs its own secure authorization flow.</p><p><a href="https://contra.com/features/mcp" target="_blank" rel="noopener noreferrer">Contra MCP connection details ↗</a></p><small>Next: build E.V.O.'s server-side OAuth/MCP client. No messages or applications are sent.</small></article>
+<article class="card"><h2>Contra</h2><span class="tag">Direct E.V.O. OAuth · read-only</span><p class="muted">Connect your Contra account separately to E.V.O. using Contra’s hosted MCP authorization. The integration stores encrypted tokens server-side and exposes only profile identity and job-feed reads.</p><p><a href="https://contra.com/features/mcp" target="_blank" rel="noopener noreferrer">Contra MCP details ↗</a></p><div class="actions"><button id="contraConnect" class="btn primary" type="button">Connect Contra to E.V.O.</button><button id="contraLoadJobs" class="btn secondary" type="button" hidden>Load opportunities</button><button id="contraDisconnect" class="btn secondary" type="button" hidden>Disconnect</button></div><p id="contraStatus" class="muted" role="status" aria-live="polite">Sign in to E.V.O. to check connection setup.</p><pre id="contraJobs" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto" hidden></pre><small>No applications, messages, profile changes, contracts or payments can be executed through this first connector.</small></article>
 <article class="card"><h2>Upwork</h2><span class="tag">ChatGPT connector active · E.V.O. API blocked</span><p class="muted">Your freelancer account is connected to ChatGPT. Upwork's native API has strict approval and eligibility requirements that are not currently met.</p><p><a href="https://www.upwork.com/" target="_blank" rel="noopener noreferrer">Open Upwork ↗</a></p><small>Use supervised discovery and local tracking; no scraping or automated proposals.</small></article>
 <article class="card"><h2>YPAI</h2><span class="tag">Contributor API request pending</span><p class="muted">ASTRION requested an approved read-only contributor integration. YPAI's technology-partner API is not assumed to cover contributors.</p><p><a href="https://freelancer.ypai.ai/" target="_blank" rel="noopener noreferrer">Open YPAI portal ↗</a></p><small>Await written permission or an approved export/notification method.</small></article>
 <article class="card"><h2>Mindrift</h2><span class="tag">Contributor API not verified</span><p class="muted">The contributor platform is mindrift.ai. A separate mindrift.art generation API is unrelated to contributor task management.</p><p><a href="https://mindrift.ai/" target="_blank" rel="noopener noreferrer">Open Mindrift ↗</a></p><small>E.V.O. can track tasks; you perform task work and submissions.</small></article>
@@ -41,13 +41,57 @@ async function load(){
   say("status",items.length+" revenue records loaded.");
  }catch(e){say("status",e.message,true);}
 }
+async function loadContraStatus(){
+ if(!tenantId)return;
+ const connect=$("contraConnect"),read=$("contraLoadJobs"),disconnect=$("contraDisconnect");
+ connect.disabled=true;read.hidden=true;disconnect.hidden=true;
+ try{
+  const result=await auth.getContraStatus(tenantId);
+  if(!result.configured){
+   say("contraStatus","Secure connector code is in place, but provider OAuth registration and server-side secrets are not configured yet. No authorization was started.");
+   connect.hidden=true;return;
+  }
+  if(result.connected){
+   say("contraStatus","Contra is authorized for this E.V.O. workspace. Only read-only tools are enabled.");
+   connect.hidden=true;read.hidden=false;disconnect.hidden=false;
+  }else{
+   say("contraStatus","OAuth setup is ready. Connect your Contra account to this E.V.O. workspace.");
+   connect.hidden=false;
+  }
+ }catch(e){say("contraStatus","Connection status unavailable: "+e.message,true);}
+ finally{connect.disabled=false;}
+}
 async function enter(){
  memberships=await auth.listMemberships();if(!memberships.length)throw new Error("Your account has no ASTRION workspace membership.");
  $("workspaceSelect").innerHTML=memberships.map(m=>{const t=Array.isArray(m.tenants)?m.tenants[0]:m.tenants;return '<option value="'+safe(m.tenant_id)+'">'+safe(t?.name||"ASTRION")+'</option>';}).join("");
- tenantId=$("workspaceSelect").value;reveal(true);await load();
+ tenantId=$("workspaceSelect").value;reveal(true);await load();await loadContraStatus();
 }
+$("contraConnect").onclick=async()=>{
+ $("contraConnect").disabled=true;
+ try{
+  const result=await auth.startContraConnect(tenantId);
+  const target=new URL(result.authorize_url);
+  if(target.protocol!=="https:"||(target.hostname!=="contra.com"&&!target.hostname.endsWith(".contra.com")))throw new Error("The authorization URL is not a trusted Contra URL.");
+  window.location.assign(target.toString());
+ }catch(e){say("contraStatus",e.message,true);$("contraConnect").disabled=false;}
+};
+$("contraLoadJobs").onclick=async()=>{
+ $("contraLoadJobs").disabled=true;say("contraStatus","Loading read-only Contra opportunities…");
+ try{
+  const result=await auth.readContraJobs(tenantId,"FOR_YOU");
+  $("contraJobs").textContent=JSON.stringify(result.result??result,null,2);$("contraJobs").hidden=false;
+  say("contraStatus","Read-only Contra feed loaded. No external action was performed.");
+ }catch(e){say("contraStatus",e.message,true);}
+ finally{$("contraLoadJobs").disabled=false;}
+};
+$("contraDisconnect").onclick=async()=>{
+ $("contraDisconnect").disabled=true;
+ try{await auth.disconnectContra(tenantId);$("contraJobs").hidden=true;say("contraStatus","E.V.O. disconnected Contra locally. The provider token was marked revoked in E.V.O.");await loadContraStatus();}
+ catch(e){say("contraStatus",e.message,true);}
+ finally{$("contraDisconnect").disabled=false;}
+};
 $("signIn").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value;if(!email||!password){say("authStatus","Enter your email and password.",true);return;}$("signIn").disabled=true;try{await auth.signIn(email,password);await enter();say("authStatus","");}catch(e){say("authStatus",e.message,true);}finally{$("signIn").disabled=false;}};
-$("workspaceSelect").onchange=()=>{tenantId=$("workspaceSelect").value;load();};$("refresh").onclick=load;
+$("workspaceSelect").onchange=()=>{tenantId=$("workspaceSelect").value;load();loadContraStatus();};$("refresh").onclick=load;
 $("signOut").onclick=async()=>{try{await auth.signOut();}catch{}memberships=[];tenantId=null;items=[];reveal(false);say("authStatus","Signed out.");};
 $("opportunityForm").onsubmit=async event=>{event.preventDefault();const title=$("title").value.trim(),raw=$("amount").value;if(!title){say("formStatus","Enter a title.",true);return;}const amount=raw===""?null:Number(raw);if(amount!==null&&(!Number.isFinite(amount)||amount<0||amount>1000000)){say("formStatus","Enter a valid non-negative amount.",true);return;}const platform=$("platform").value,stage=$("stage").value,currency=$("currency").value,dueDate=$("due").value,notes=$("notes").value.trim();try{await auth.createEvoRecord({tenant_id:tenantId,record_type:"artifact",title:"Revenue: "+title,payload:{kind:"revenue_opportunity",platform,stage,amount,currency,due_date:dueDate||null,notes,updated_at:new Date().toISOString()},tags:["revenue","opportunity",platform]});$("opportunityForm").reset();say("formStatus","Saved to the shared E.V.O. workspace.");await load();}catch(e){say("formStatus",e.message,true);}};
 $("items").onclick=async event=>{const button=event.target.closest("button[data-save]");if(!button)return;const id=button.dataset.save,record=items.find(r=>r.id===id);if(!record)return;const select=$("items").querySelector('select[data-stage="'+id+'"]');if(!select)return;button.disabled=true;try{await auth.updateEvoRecord(id,{payload:{...record.payload,stage:select.value,updated_at:new Date().toISOString()}});say("status","Status updated.");await load();}catch(e){say("status",e.message,true);button.disabled=false;}};
