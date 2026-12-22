@@ -162,6 +162,17 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(linkApproval.action.destination, "https://iana.org/help/example-domains");
     const statusBeforeLinkApproval = await fetch(base + "/status", { headers: { Cookie: `evo_session=${sessionCookie}` } });
     assert.equal((await statusBeforeLinkApproval.json()).currentUrl, "https://example.com/", "preparing a link must not navigate before explicit approval");
+    const linkExecution = await fetch(base + "/execute", {
+      method: "POST",
+      headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
+      body: JSON.stringify({ approvalId: linkApproval.approvalId })
+    });
+    const linkExecutionText = await linkExecution.text();
+    assert.equal(linkExecution.status, 200, linkExecutionText);
+    const executedLink = JSON.parse(linkExecutionText);
+    const executedUrl = new URL(executedLink.page.url);
+    assert.equal(executedUrl.hostname.endsWith("iana.org"), true, "approved link should navigate to its validated public HTTPS destination");
+    assert.equal(executedUrl.pathname, "/help/example-domains");
 
     const legacyPrepare = await fetch(base + "/prepare", {
       method: "POST",
