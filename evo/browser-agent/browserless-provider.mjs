@@ -36,7 +36,7 @@ export function getBrowserProviderConfig(env = {}) {
   const extraDomains = String(env.ASTRION_BROWSER_ALLOWED_HOSTS || "")
     .split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
   const allowedDomains = [...new Set([...DEFAULT_ALLOWED_DOMAINS, ...extraDomains])];
-  if (allowedDomains.some(domain => !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(domain))) {
+  if (allowedDomains.some(domain => !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain))) {
     throw new Error("Browserless allowed-host configuration contains an invalid domain.");
   }
   return Object.freeze({
@@ -51,7 +51,7 @@ export function getBrowserProviderConfig(env = {}) {
 }
 
 export function isBrowserlessHostAllowed(hostname, allowedDomains) {
-  const host = String(hostname || "").toLowerCase().replace(/\\.$/, "");
+  const host = String(hostname || "").toLowerCase().replace(/\.$/, "");
   if (!host || !Array.isArray(allowedDomains)) return false;
   return allowedDomains.some(domain => host === domain || host.endsWith("." + domain));
 }
