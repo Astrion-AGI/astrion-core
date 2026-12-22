@@ -13,7 +13,11 @@ export function isPublicAddress(address) {
   }
 }
 
-export function isReadOnlyRequestMethod(method) {\n  return method === "GET" || method === "HEAD";\n}\n\nexport function parsePublicHttpsUrl(raw) {
+export function isReadOnlyRequestMethod(method) {
+  return method === "GET" || method === "HEAD";
+}
+
+export function parsePublicHttpsUrl(raw) {
   let url;
   try { url = new URL(raw); } catch { throw new Error("Enter a valid URL."); }
   if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) {
