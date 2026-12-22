@@ -215,10 +215,10 @@ const server = http.createServer(async (req, res) => {
     requestHost: req.headers.host || null,
     forwardedHost: req.headers["x-forwarded-host"] || null
   });
-  if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.3", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
+  if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.4", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
   if (req.url === "/diagnostics" && req.method === "GET" && auth(req)) return json(res, 200, {
     service: "ASTRION E.V.O. Browser Agent",
-    version: "0.3.3",
+    version: "0.3.4",
     status: stopped ? "stopped" : "online",
     mode: REMOTE_MODE ? "codespaces" : "local",
     host: HOST,
@@ -284,7 +284,15 @@ const server = http.createServer(async (req, res) => {
       const plan = await generateNextAction({ goal, page: await inspect() });
       return json(res, 200, plan);
     }
-    if (req.url === "/prepare" && req.method === "POST") return json(res, 200, await prepare(await body(req)));
+    if (req.url === "/prepare" && req.method === "POST") {
+      const input = await body(req);
+      // Accept both the current direct action shape and the older control-worker
+      // wrapper shape so a Codespace can update the server before restarting its worker.
+      const actionInput = input && typeof input === "object" && !Array.isArray(input) &&
+        input.action && typeof input.action === "object" && !Array.isArray(input.action)
+        ? input.action : input;
+      return json(res, 200, await prepare(actionInput));
+    }
     if (req.url === "/execute" && req.method === "POST") {
       const { approvalId } = await body(req);
       return json(res, 200, await execute(approvalId));
