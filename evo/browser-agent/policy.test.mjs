@@ -34,6 +34,8 @@ test("blocks high-impact actions and credential fields", () => {
 test("blocks sensitive fields even when their HTML type is misleading", () => {
   assert.equal(isSensitiveInput({ label: "Work email", type: "text" }), true);
   assert.equal(isSensitiveInput({ label: "Contact phone", type: "text" }), true);
+  assert.equal(isSensitiveInput({ label: "Contact", type: "tel" }), true);
+  assert.equal(isSensitiveInput({ label: "Contact", type: "text", autocomplete: "tel-national" }), true);
   assert.equal(isSensitiveInput({ label: "Company name", type: "text" }), false);
   assert.throws(() => validateAction({ type: "fill", target: "Work email", value: "person@example.com" }), /personal-data/);
 });
