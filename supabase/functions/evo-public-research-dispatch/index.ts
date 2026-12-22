@@ -89,6 +89,16 @@ Deno.serve(async (request: Request) => {
     .select("tenant_id").eq("tenant_id", tenantId).eq("user_id", authData.user.id).maybeSingle();
   if (membershipError || !membership) return response({ error: "Workspace membership is required." }, 403, origin);
 
+  // Reserve the cooldown before any GitHub App JWT, installation lookup, or token API call.
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const { data: slot, error: slotError } = await admin.rpc("evo_reserve_public_dispatch_slot", {
+    p_user_id: authData.user.id,
+  });
+  if (slotError) return response({ error: "Dispatch rate limit could not be checked. No job was started." }, 503, origin);
+  if (slot !== true) return response({ error: "Dispatch cooldown active. Allow 30 minutes between jobs." }, 429, origin);
+
   try {
     const appJwt = await createAppJwt(appId, privateKey);
     const installationResponse = await githubRequest(
@@ -113,16 +123,6 @@ Deno.serve(async (request: Request) => {
     if (!tokenResponse.ok) throw new Error("Could not obtain a narrowly scoped Actions token.");
     const tokenData = await tokenResponse.json();
     if (typeof tokenData.token !== "string") throw new Error("GitHub installation token was missing.");
-
-    // Reserve the cooldown only after GitHub credentials are valid, immediately before dispatch.
-    const admin = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
-    const { data: slot, error: slotError } = await admin.rpc("evo_reserve_public_dispatch_slot", {
-      p_user_id: authData.user.id,
-    });
-    if (slotError) return response({ error: "Dispatch rate limit could not be checked. No job was started." }, 503, origin);
-    if (slot !== true) return response({ error: "Dispatch cooldown active. Allow 30 minutes between jobs." }, 429, origin);
 
     const dispatchResponse = await githubRequest(
       "https://api.github.com/repos/" + REPOSITORY + "/actions/workflows/" + WORKFLOW + "/dispatches",
