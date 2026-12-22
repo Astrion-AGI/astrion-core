@@ -13,10 +13,10 @@ export function isPublicAddress(address) {
   }
 }
 
-export function parsePublicHttpsUrl(raw) {
+export function isReadOnlyRequestMethod(method) {\n  return method === "GET" || method === "HEAD";\n}\n\nexport function parsePublicHttpsUrl(raw) {
   let url;
   try { url = new URL(raw); } catch { throw new Error("Enter a valid URL."); }
-  if (url.protocol !== "https:" || url.username || url.password) {
+  if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) {
     throw new Error("Only public HTTPS URLs without embedded credentials are allowed.");
   }
   const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
