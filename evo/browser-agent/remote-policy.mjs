@@ -46,7 +46,12 @@ export function parsePublicHttpsUrl(raw) {
 export async function resolvePublicAddresses(urlOrRaw, resolver = lookup) {
   const url = urlOrRaw instanceof URL ? urlOrRaw : parsePublicHttpsUrl(urlOrRaw);
   const host = url.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
-  if (isIP(host)) return [host];
+  if (isIP(host)) {
+    if (!isPublicAddress(host)) {
+      throw new Error("The destination resolves to a non-public address.");
+    }
+    return [host];
+  }
   const records = await resolver(host, { all: true, verbatim: true });
   if (!records.length || records.some(record => !isPublicAddress(record.address))) {
     throw new Error("The destination resolves to a non-public or mixed public/private address set.");
