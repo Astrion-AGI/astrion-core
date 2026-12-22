@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isReadOnlyRequestMethod, parsePublicHttpsUrl, resolvePublicAddresses, validateRemoteUrl } from "./remote-policy.mjs";
+import { isReadOnlyRequestMethod, parseMaxTextChars, parsePublicHttpsUrl, resolvePublicAddresses, validateRemoteUrl } from "./remote-policy.mjs";
 
 test("accepts a public HTTPS URL without embedded credentials", () => {
   const url = parsePublicHttpsUrl("https://example.com/path");
@@ -59,4 +59,18 @@ test("allows only GET and HEAD methods in read-only browser mode", () => {
   for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT", "get", ""]) {
     assert.equal(isReadOnlyRequestMethod(method), false, method);
   }
+});
+
+test("enforces bounded integer text extraction limits", () => {
+  assert.equal(parseMaxTextChars(), 8000);
+  assert.equal(parseMaxTextChars(""), 8000);
+  assert.equal(parseMaxTextChars("1000"), 1000);
+  assert.equal(parseMaxTextChars("12000"), 12000);
+  for (const value of ["NaN", "1000.5", "999", "12001", "-1", "1e4", " 8000 "]) {
+    assert.throws(() => parseMaxTextChars(value), /integer/);
+  }
+});
+
+test("rejects URLs over the worker input length limit", () => {
+  assert.throws(() => parsePublicHttpsUrl("https://" + "a".repeat(2048) + ".com"), /2048/);
 });
