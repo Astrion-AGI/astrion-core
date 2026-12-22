@@ -35,6 +35,8 @@ test("YPAI partner API is not confused with contributor API",()=>{
 });
 test("Contra remote MCP support is distinguished from an E.V.O. connection",()=>{
  assert.equal(INTEGRATIONS.contra.remoteMcpOfficiallyAdvertised,true);
+ assert.equal(INTEGRATIONS.contra.evoOAuthBridgeImplemented,true);
+ assert.equal(INTEGRATIONS.contra.evoOAuthConfigured,false);
  assert.equal(INTEGRATIONS.contra.chatgptConnectorConnected,true);
  assert.equal(INTEGRATIONS.contra.evoNativeConnected,false);
  assert.equal(INTEGRATIONS.contra.oauthRequired,true);
