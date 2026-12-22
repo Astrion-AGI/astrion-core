@@ -145,13 +145,15 @@ Deno.serve(async(request)=>{
   let body={};if(request.method==="POST"){try{body=await request.json();}catch{return json({error:"Invalid JSON body."},400,origin);}}
   const tenantId=typeof body.tenant_id==="string"?body.tenant_id:url.searchParams.get("tenant_id")||"";
   if(!await membership(identity.client,identity.user.id,tenantId))return json({error:"Workspace membership is required."},403,origin);
-  const db=admin();
   if(path.endsWith("/status")&&request.method==="GET"){
+    const cfg=config();
+    if(!env("SUPABASE_SERVICE_ROLE_KEY"))return json({connected:false,configured:false,setup_required:[...cfg.missing,...cfg.invalid]},200,origin);
+    const db=admin();
     const {data,error}=await db.from("evo_provider_connections").select("provider,granted_scopes,connected_at,token_expires_at,revoked_at").eq("tenant_id",tenantId).eq("user_id",identity.user.id).eq("provider","contra").is("revoked_at",null).maybeSingle();
     if(error)return json({error:"Could not read connection status."},503,origin);
-    const cfg=config();
     return json({connected:Boolean(data),configured:cfg.ready,setup_required:cfg.ready?[]:[...cfg.missing,...cfg.invalid],connection:data?{connected_at:data.connected_at,token_expires_at:data.token_expires_at,granted_scopes:data.granted_scopes}:null},200,origin);
   }
+  const db=admin();
   if(path.endsWith("/authorize")&&request.method==="POST"){
     const cfg=config();if(!cfg.ready)return json({error:"Contra OAuth is not configured. Provider-issued client details and server secrets are required before authorization can begin.",setup_required:[...cfg.missing,...cfg.invalid]},503,origin);
     const state=b64url(randomBytes(32)),verifier=b64url(randomBytes(32)),challenge=b64url(await sha256(verifier));
