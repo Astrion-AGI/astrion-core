@@ -309,16 +309,9 @@ const server = http.createServer(async (req, res) => {
         process.env.ASTRION_GITHUB_INSTALLATION_ID
       );
       let privateKey = { valid: false, type: null, modulusLength: null, errorCode: null };
-      if (process.env.ASTRION_GITHUB_PRIVATE_KEY) {
+      if (configured) {
         try {
-          const parsedKey = crypto.createPrivateKey(
-            process.env.ASTRION_GITHUB_PRIVATE_KEY
-              .replace(/\\\\r\\\\n/g, "\\n")
-              .replace(/\\\\n/g, "\\n")
-              .replace(/\\\\r/g, "\\n")
-              .replace(/\\r\\n/g, "\\n")
-              .trim()
-          );
+          const parsedKey = crypto.createPrivateKey(getGitHubAppClient().privateKey);
           privateKey = {
             valid: true,
             type: parsedKey.asymmetricKeyType || null,
