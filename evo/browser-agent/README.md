@@ -9,7 +9,7 @@ Open the repository's **Actions** page and run **E.V.O. Browser Agent Tests**. I
 ## Browser execution modes
 
 1. **GitHub Actions:** automated tests and temporary public-web inspection. This is not a persistent interactive browser.
-2. **Remote Codespaces browser:** on-demand headless Playwright browser with supervised bounded actions. Its profile stays inside the Codespace. It is experimental and requires a live end-to-end test before operational use.
+2. **Remote Codespaces browser:** on-demand headless Playwright browser with supervised bounded actions. Its profile stays inside the Codespace. It is experimental; one basic phone-to-Codespaces navigation smoke test has passed, but broader security and action tests remain.
 3. **Local desktop browser:** persistent Playwright Chromium on a supported desktop OS.
 
 ## Local desktop browser
