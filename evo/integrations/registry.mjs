@@ -20,14 +20,15 @@ export const INTEGRATIONS = freeze({
   contra: freeze({
     id:"contra", label:"Contra", url:"https://contra.com/",
     connectionMode:"official_remote_mcp_oauth",
-    evoNativeConnected:false, chatgptConnectorConnected:true, remoteMcpOfficiallyAdvertised:true, oauthRequired:true, automationAllowed:false,
+    evoNativeConnected:false, chatgptConnectorConnected:true, remoteMcpOfficiallyAdvertised:true, oauthRequired:true, evoOAuthBridgeImplemented:true, evoOAuthConfigured:false, automationAllowed:false,
     capabilities:freeze({trackOpportunities:true,trackApplications:true,trackAssignments:true,trackEarnings:false,readViaApprovedApi:false,submitApplications:false,executeClientWork:false}),
     blockers:freeze([
       "The user's Contra account is authenticated in ChatGPT, but that session cannot be transferred into E.V.O.",
-      "Contra officially offers a hosted MCP server for compatible clients; E.V.O. needs its own OAuth authorization and a secure MCP client before it can connect.",
+      "The E.V.O. server-side OAuth/PKCE and read-only MCP bridge is implemented in the draft PR, but is not deployed or configured.",
+      "Contra has not yet supplied the exact hosted endpoint, OAuth client registration, endpoints, redirect approval, or read-only scopes for ASTRION. The connector remains fail-closed until these are verified.",
       "No E.V.O. OAuth connection has been completed; account changes still require explicit user approval."
     ]),
-    nextStep:"Implement a server-side OAuth/MCP client for Contra, then let the user authorize E.V.O. in Contra; begin with read-only opportunities and application status."
+    nextStep:"Obtain Contra-issued OAuth client registration and exact read-only scopes, then configure the server-side secrets and deploy only after explicit approval."
   }),
   ypai: freeze({
     id:"ypai", label:"YPAI", url:"https://freelancer.ypai.ai/",
