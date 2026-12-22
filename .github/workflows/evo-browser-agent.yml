@@ -9,9 +9,11 @@ on:
       - feat/evo-remote-browser-worker
       - feat/evo-browser-agent-mainline
       - feat/evo-supabase-remote-bridge
+      - feat/evo-browser-final-hardening
     paths:
       - "evo/browser-agent/**"
       - ".github/workflows/evo-browser-agent.yml"
+      - ".github/workflows/evo-remote-browser-worker.yml"
       - ".devcontainer/**"
   pull_request:
     paths:
