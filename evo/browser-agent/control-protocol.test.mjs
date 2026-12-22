@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateControlCommand, CONTROL_COMMANDS } from "./control-protocol.mjs";
+import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
   assert.deepEqual([...CONTROL_COMMANDS].sort(), ["execute","inspect","navigate","plan","prepare","start","status","stop"]);
@@ -26,6 +26,24 @@ test("planner accepts bounded goal text", () => {
   assert.equal(validateControlCommand({ command: "plan", payload: { goal: "Inspect the public contact page" } }).goal, "Inspect the public contact page");
   assert.throws(() => validateControlCommand({ command: "plan", payload: { goal: " " } }), /between 1 and 1000/);
   assert.throws(() => validateControlCommand({ command: "plan", payload: { goal: "x".repeat(1001) } }), /between 1 and 1000/);
+});
+
+test("maps each remote browser command to the server's exact API body", () => {
+  const action = { type: "fill", target: "Text input", value: "ASTRION test" };
+  assert.deepEqual(createBrowserApiRequest("navigate", { url: "https://example.com/" }), {
+    path: "/navigate", method: "POST", body: { url: "https://example.com/" }
+  });
+  assert.deepEqual(createBrowserApiRequest("inspect", {}), { path: "/inspect", method: "GET" });
+  assert.deepEqual(createBrowserApiRequest("plan", { goal: "Inspect public page" }), {
+    path: "/plan", method: "POST", body: { goal: "Inspect public page" }
+  });
+  assert.deepEqual(createBrowserApiRequest("prepare", { action }), {
+    path: "/prepare", method: "POST", body: action
+  });
+  assert.deepEqual(createBrowserApiRequest("execute", { approvalId: "a".repeat(36) }), {
+    path: "/execute", method: "POST", body: { approvalId: "a".repeat(36) }
+  });
+  assert.equal(createBrowserApiRequest("status", {}), null);
 });
 
 test("prepare and execute require bounded structured, one-use approvals", () => {
