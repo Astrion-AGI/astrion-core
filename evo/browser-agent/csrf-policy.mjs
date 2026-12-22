@@ -20,5 +20,5 @@ export function isValidCsrfToken(supplied, expected) {
 }
 
 export function isJsonContentType(value) {
-  return typeof value === "string" && /^application\\/json(?:\\s*;|$)/i.test(value.trim());
+  return typeof value === "string" && /^application\/json(?:\s*;|$)/i.test(value.trim());
 }
