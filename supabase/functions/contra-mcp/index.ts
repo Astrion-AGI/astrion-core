@@ -28,7 +28,7 @@ async function authenticate(request: Request) {
   if(error||!data.user)throw new Error("AUTH_INVALID");
   return {client,user:data.user};
 }
-async function membership(client: ReturnType<typeof createClient>, userId: string, tenantId: string): Promise<boolean> {
+async function membership(client: any, userId: string, tenantId: string): Promise<boolean> {
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenantId||""))return false;
   const {data,error}=await client.from("memberships").select("tenant_id").eq("tenant_id",tenantId).eq("user_id",userId).maybeSingle();
   return !error&&Boolean(data);
@@ -84,17 +84,17 @@ async function callContraReadTool(token: string, name: string, args: Record<stri
   await mcpPost(endpoint,token,sessionId,{jsonrpc:"2.0",method:"notifications/initialized"},undefined);
   const listed=await mcpPost(endpoint,token,sessionId,{jsonrpc:"2.0",id:2,method:"tools/list",params:{}},2);
   const tools=Array.isArray(listed.result?.tools)?listed.result.tools:[];
-  const tool=tools.find(item=>item.name===name);
+  const tool=tools.find((item: any)=>item.name===name);
   if(!tool||tool.annotations?.destructiveHint===true||tool.annotations?.readOnlyHint===false)throw new Error("Contra did not advertise the requested tool as safe for this read-only connection.");
   const called=await mcpPost(endpoint,token,sessionId,{jsonrpc:"2.0",id:3,method:"tools/call",params:{name,arguments:args}},3);
   return called.result;
 }
-async function loadConnection(db: ReturnType<typeof createClient>, tenantId: string, userId: string): Promise<any> {
+async function loadConnection(db: any, tenantId: string, userId: string): Promise<any> {
   const {data,error}=await db.from("evo_provider_connections").select("*").eq("tenant_id",tenantId).eq("user_id",userId).eq("provider","contra").is("revoked_at",null).maybeSingle();
   if(error)throw new Error("Could not load the Contra connection.");
   return data;
 }
-async function getAccessToken(db: ReturnType<typeof createClient>, connection: any): Promise<string> {
+async function getAccessToken(db: any, connection: any): Promise<string> {
   const key=env("ASTRION_INTEGRATION_ENCRYPTION_KEY");
   let access=await decryptSecret(connection.access_token_ciphertext,connection.access_token_iv,key);
   if(!connection.token_expires_at||Date.parse(connection.token_expires_at)>Date.now()+60000)return access;
@@ -120,7 +120,7 @@ Deno.serve(async(request: Request)=>{
       readyOrError();
       const code=url.searchParams.get("code"),state=url.searchParams.get("state");
       if(url.searchParams.has("error")||!code||!state)throw new Error("Contra authorization was cancelled or incomplete.");
-      const db=admin(),stateHash=b64url(await sha256(state));
+      const db: any=admin(),stateHash=b64url(await sha256(state));
       const {data:pending,error}=await db.from("evo_oauth_transactions").select("*").eq("provider","contra").eq("state_hash",stateHash).is("consumed_at",null).gt("expires_at",new Date().toISOString()).maybeSingle();
       if(error||!pending)throw new Error("Authorization request expired or was already used.");
       const {data:consumed,error:consumeError}=await db.from("evo_oauth_transactions").update({consumed_at:new Date().toISOString()}).eq("id",pending.id).is("consumed_at",null).select("*").maybeSingle();
@@ -161,7 +161,7 @@ Deno.serve(async(request: Request)=>{
   if(path.endsWith("/status")&&request.method==="GET"){
     const cfg=config();
     if(!env("SUPABASE_SERVICE_ROLE_KEY"))return json({connected:false,configured:false,setup_required:[...cfg.missing,...cfg.invalid]},200,origin);
-    const db=admin();
+    const db: any=admin();
     const {data,error}=await db.from("evo_provider_connections").select("provider,granted_scopes,connected_at,token_expires_at,revoked_at").eq("tenant_id",tenantId).eq("user_id",identity.user.id).eq("provider","contra").is("revoked_at",null).maybeSingle();
     if(error)return json({error:"Could not read connection status."},503,origin);
     return json({connected:Boolean(data),configured:cfg.ready,setup_required:cfg.ready?[]:[...cfg.missing,...cfg.invalid],connection:data?{connected_at:data.connected_at,token_expires_at:data.token_expires_at,granted_scopes:data.granted_scopes}:null},200,origin);
@@ -171,7 +171,7 @@ Deno.serve(async(request: Request)=>{
     const cfg=config();if(!cfg.ready)return json({error:"Contra OAuth is not configured. Provider-issued client details and server secrets are required before authorization can begin.",setup_required:[...cfg.missing,...cfg.invalid]},503,origin);
     const state=b64url(randomBytes(32)),verifier=b64url(randomBytes(32)),challenge=b64url(await sha256(verifier));
     const encryptedVerifier=await encryptSecret(verifier,env("ASTRION_INTEGRATION_ENCRYPTION_KEY"));
-    const dbAdmin=admin();
+    const dbAdmin: any=admin();
     const {error}=await dbAdmin.from("evo_oauth_transactions").insert({provider:"contra",state_hash:b64url(await sha256(state)),user_id:identity.user.id,tenant_id:tenantId,code_verifier_ciphertext:encryptedVerifier.ciphertext,code_verifier_iv:encryptedVerifier.iv,redirect_uri:env("CONTRA_OAUTH_REDIRECT_URI"),expires_at:new Date(Date.now()+10*60*1000).toISOString()});
     if(error)return json({error:"Could not create a secure authorization transaction."},503,origin);
     const authorize=new URL(env("CONTRA_OAUTH_AUTHORIZE_URL"));
