@@ -12,6 +12,7 @@ import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
 import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-policy.mjs";
 import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
 import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
+import { getTinyFishStatus, tinyFishSearch, tinyFishFetch } from "./tinyfish-client.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -38,6 +39,7 @@ const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), "
 const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
 const plannerRequests = [];
+const tinyFishRequests = [];
 let context;
 let page;
 let pinnedProxy;
@@ -302,6 +304,38 @@ const server = http.createServer(async (req, res) => {
   }
   if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the dashboard access key." });
   try {
+    if (req.url === "/integrations/tinyfish/status" && req.method === "GET") {
+      return json(res, 200, getTinyFishStatus());
+    }
+    if (req.url === "/integrations/tinyfish/search" && req.method === "POST") {
+      const now = Date.now();
+      while (tinyFishRequests.length && tinyFishRequests[0] < now - 60_000) tinyFishRequests.shift();
+      if (tinyFishRequests.length >= 20) return json(res, 429, { error: "TinyFish rate limit reached. Wait one minute." });
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          Object.keys(input).some(key => !["query", "page", "location", "language"].includes(key))) {
+        return json(res, 400, { error: "TinyFish search accepts only query, page, location and language." });
+      }
+      tinyFishRequests.push(now);
+      return json(res, 200, await tinyFishSearch(input));
+    }
+    if (req.url === "/integrations/tinyfish/fetch" && req.method === "POST") {
+      const now = Date.now();
+      while (tinyFishRequests.length && tinyFishRequests[0] < now - 60_000) tinyFishRequests.shift();
+      if (tinyFishRequests.length >= 20) return json(res, 429, { error: "TinyFish rate limit reached. Wait one minute." });
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          Object.keys(input).some(key => !["urls", "format"].includes(key)) ||
+          !Array.isArray(input.urls) || input.urls.length < 1 || input.urls.length > 5) {
+        return json(res, 400, { error: "TinyFish fetch accepts 1–5 public HTTPS URLs and an optional format." });
+      }
+      for (const raw of input.urls) {
+        const target = validatePublicUrl(raw);
+        await assertPublicResolution(target.hostname);
+      }
+      tinyFishRequests.push(now);
+      return json(res, 200, await tinyFishFetch(input));
+    }
     if (req.url === "/integrations/github/status" && req.method === "GET") {
       const configured = Boolean(
         process.env.ASTRION_GITHUB_APP_ID &&
