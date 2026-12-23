@@ -49,6 +49,7 @@ test("validates bounded plans and forces owner approval on code-writing steps", 
 test("requires a valid plan before requesting owner approval", () => {
   let task = planningTask();
   task = attachEngineeringPlan(task, plan, { actor: "worker", at });
+  task = attachEngineeringProposal(task, proposal, { actor: "worker", at });
   assert.equal(task.plan[1].requiresApproval, true);
   assert.equal(task.plan[0].requiresApproval, false);
   task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "worker", message: "Plan ready for owner review.", at });
@@ -59,8 +60,9 @@ test("requires a valid plan before requesting owner approval", () => {
 test("only the requesting owner can approve and approvals bind to exact proposal", () => {
   let task = planningTask();
   task = attachEngineeringPlan(task, plan, { actor: "worker", at });
+  task = attachEngineeringProposal(task, proposal, { actor: "worker", at });
   task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "worker", message: "Ready for approval.", at });
-  const hash = "a".repeat(64);
+  const hash = task.proposalHash;
   assert.throws(() => recordEngineeringApproval(task, { approvedBy: "other-user", taskHash: hash, expiresAt: Date.now() + 60_000, at }), /Only the requesting owner/);
   task = recordEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 60_000, at });
   assert.equal(getEngineeringTaskCapabilities(task).canExecuteCode, true);
@@ -73,9 +75,12 @@ test("only the requesting owner can approve and approvals bind to exact proposal
 test("execution transition requires the requesting owner's exact approval", () => {
   let task = planningTask();
   task = attachEngineeringPlan(task, plan, { actor: "worker", at });
+  task = attachEngineeringProposal(task, proposal, { actor: "worker", at });
   task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "worker", message: "Ready.", at });
   assert.throws(() => transitionEngineeringTask(task, { to: "executing", actor: "worker", message: "Execute.", at }), /Only the requesting owner/);
-  task = recordEngineeringApproval(task, { approvedBy: owner, taskHash: "a".repeat(64), expiresAt: Date.now() + 60_000, at });
+  task = recordEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 60_000, at });
+  assert.throws(() => transitionEngineeringTask(task, { to: "executing", actor: owner, message: "Approval must be consumed first.", at }), /consumed/);
+  task = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash });
   task = transitionEngineeringTask(task, { to: "executing", actor: owner, message: "Owner approved execution.", at });
   assert.equal(task.state, "executing");
 });
