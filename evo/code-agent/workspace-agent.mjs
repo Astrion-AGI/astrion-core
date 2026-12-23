@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdir, readFile, rename, rm, stat, lstat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, lstat, writeFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { validateCodeTask, validateCodeBranch, CODE_AGENT_LIMITS } from "./write-policy.mjs";
@@ -39,7 +39,7 @@ function safeRelativePath(value) {
       value.split("/").some(part => !part || part === "." || part === "..")) throw new Error("Workspace file path is unsafe.");
   const allowed = /^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/;
   const blocked = /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i;
-  if (!allowed.test(value) || blocked.test(value)) throw new Error("Workspace path is outside the coding allowlist.");
+  if (!allowed.test(value) || blocked.test(value) || ["package.json","package-lock.json","pnpm-lock.yaml","yarn.lock"].includes(path.basename(value))) throw new Error("Workspace path is outside the coding allowlist.");
   const ext = path.extname(value);
   if (!new Set([".js",".mjs",".cjs",".ts",".tsx",".jsx",".json",".md",".html",".css",".yml",".yaml"]).has(ext)) {
     throw new Error("Workspace file type is not allowed.");
@@ -156,8 +156,7 @@ export async function runWorkspaceTests({ taskId, suite }) {
   const directory = taskDirectory(taskId);
   if (!["code-agent", "browser-agent"].includes(suite)) throw new Error("Only the code-agent and browser-agent test suites are allowed.");
   const testDirectory = path.join(directory, "evo", suite);
-  const names = (await import("node:fs/promises")).readdir;
-  const entries = await names(testDirectory, { withFileTypes: true });
+  const entries = await readdir(testDirectory, { withFileTypes: true });
   const files = entries.filter(entry => entry.isFile() && entry.name.endsWith(".test.mjs"))
     .map(entry => path.join("evo", suite, entry.name)).sort();
   if (!files.length) throw new Error("No approved test files were found for this suite.");
