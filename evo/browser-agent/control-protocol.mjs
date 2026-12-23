@@ -31,7 +31,8 @@ export function validateControlCommand(row) {
     }
     return { ...payload, owner, repo };
   } else if (row.command === "workspace_status") {
-    exact();
+    exact("taskId");
+    if (payload.taskId !== undefined && (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId))) throw new Error("workspace_status taskId is invalid.");
   } else if (row.command === "workspace_read") {
     exact("taskId", "path");
     if (payload.taskId !== undefined && (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId))) throw new Error("workspace_read taskId is invalid.");
@@ -83,7 +84,7 @@ export function validateControlCommand(row) {
 }
 
 export function createBrowserApiRequest(command, payload) {
-  if (command === "workspace_status") return { workspace: "status" };
+  if (command === "workspace_status") return { workspace: "status", payload };
   if (command === "workspace_read") return { workspace: "read", payload };
   if (command === "workspace_apply") return { workspace: "apply", payload };
   if (command === "workspace_test") return { workspace: "test", payload };
