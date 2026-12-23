@@ -210,12 +210,12 @@ test("does not allow synthetic Gemini diagnostics without authentication", async
 
 test("queues authenticated E.V.O. code generation and repair commands", async () => {
   const calls = [];
+  let queued = 0;
   const client = createAuthClient({
     supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
     fetchImpl: mockFetch([
       ["/auth/v1/token?grant_type=password", "POST", { access_token: "owner-token", user: { id: "owner-1" } }],
-      ["/rest/v1/rpc/evo_enqueue_workspace_command", "POST", "command-123"],
-      ["/rest/v1/rpc/evo_enqueue_workspace_command", "POST", "command-456"],
+      ["/rest/v1/rpc/evo_enqueue_workspace_command", "POST", () => (++queued === 1 ? "command-123" : "command-456")],
       ["/rest/v1/rpc/evo_get_workspace_command", "POST", { id: "command-123", command: "code_generate", status: "completed" }],
     ], calls),
   });
