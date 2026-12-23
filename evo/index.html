@@ -211,6 +211,7 @@ let lastWorkspaceCommandId = null;
 let lastEngineeringTaskId = null;
 let lastEngineeringTaskState = null;
 let lastEngineeringTaskObjective = "";
+let lastEngineeringTaskProposalHash = null;
 const lastTestSuitesPassed = new Set();
 let lastWorkspaceTaskId = null;
 let lastWorkspaceHeadSha = null;
@@ -344,6 +345,7 @@ async function attachEngineeringProposal(proposal) {
     { id: "review", kind: "review", description: "Prepare the verified isolated changes for owner review." }
   ];
   const row = await waitWorkspaceCommand("engineering_task_attach", { taskId: lastEngineeringTaskId, plan, proposal });
+  lastEngineeringTaskProposalHash = row.result?.task?.proposalHash || null;
   lastEngineeringTaskState = "awaiting_approval";
   workspaceOutput(row);
 }
@@ -363,7 +365,8 @@ $("workspaceTaskRefresh").onclick = async () => {
     const row = await waitWorkspaceCommand("engineering_task_get", { taskId: lastEngineeringTaskId });
     workspaceOutput(row);
     lastEngineeringTaskState = row.result?.task?.state || lastEngineeringTaskState;
-    lastEngineeringTaskObjective = row.result?.task?.objective || lastEngineeringTaskObjective;\n    status("workspaceTaskStatus", "Saved task loaded · " + lastEngineeringTaskId + " · " + lastEngineeringTaskState + " · revision " + (row.result?.revision ?? "unknown"));
+    lastEngineeringTaskObjective = row.result?.task?.objective || lastEngineeringTaskObjective;
+    lastEngineeringTaskProposalHash = row.result?.task?.proposalHash || lastEngineeringTaskProposalHash;\n    status("workspaceTaskStatus", "Saved task loaded · " + lastEngineeringTaskId + " · " + lastEngineeringTaskState + " · revision " + (row.result?.revision ?? "unknown"));
   } catch (e) { status("workspaceTaskStatus", e.message, true); }
 };
 $("workspaceInspect").onclick = async () => {
@@ -467,6 +470,7 @@ $("workspaceApply").onclick = async () => {
     if (!lastEngineeringTaskId || taskId !== lastEngineeringTaskId || lastEngineeringTaskState !== "awaiting_approval") throw new Error("Generate and save an E.V.O. proposal before approving file changes.");
     const taskHashBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(task)));
     const taskHash = Array.from(new Uint8Array(taskHashBytes), b => b.toString(16).padStart(2, "0")).join("");
+    if (!lastEngineeringTaskProposalHash || taskHash !== lastEngineeringTaskProposalHash) throw new Error("The displayed file changes differ from the saved E.V.O. proposal. Generate and review a fresh proposal before approval.");
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
     const ownerId = auth.currentUser()?.id;
     if (!ownerId) throw new Error("The authenticated workspace owner ID is unavailable.");
