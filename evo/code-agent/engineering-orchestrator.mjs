@@ -5,7 +5,7 @@ const STATES = new Set([
   "queued", "inspecting", "planning", "awaiting_approval", "executing",
   "testing", "repairing", "ready_for_review", "blocked", "failed", "cancelled"
 ]);
-const TERMINAL = new Set(["ready_for_review", "blocked", "failed", "cancelled"]);
+const TERMINAL = new Set(["ready_for_review", "failed", "cancelled"]);
 const TRANSITIONS = Object.freeze({
   queued: new Set(["inspecting", "cancelled"]),
   inspecting: new Set(["planning", "blocked", "failed", "cancelled"]),
