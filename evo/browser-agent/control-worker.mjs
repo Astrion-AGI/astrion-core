@@ -151,7 +151,7 @@ async function execute(row) {
     allowedCommands: CONTROL_COMMANDS };
   const request = createBrowserApiRequest(row.command, payload);
   if (request?.workspace === "status") return getWorkspaceStatus();
-  if (request?.workspace === "read") return readWorkspaceFile(payload);
+  if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
   if (request?.workspace === "apply") return createWorkspaceTask(payload);
   if (request?.workspace === "test") return runWorkspaceTests(payload);
   if (request) return api(request.path, request.method, request.body);
