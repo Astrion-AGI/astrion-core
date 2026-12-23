@@ -10,7 +10,7 @@ test("accepts bounded source and test file changes", () => {
   assert.equal(task.files.length, 2);
 });
 
-test("accepts an update only when an expected blob SHA is supplied", () => {
+test("accepts an update only when an exact Git blob SHA is supplied", () => {
   const task = validateCodeTask({ objective: "Fix helper", files: [
     { path: "evo/core/model-gateway.ts", operation: "update", expectedSha: "a".repeat(40), content: "export {};" },
   ] });
@@ -18,11 +18,14 @@ test("accepts an update only when an expected blob SHA is supplied", () => {
   assert.throws(() => validateCodeTask({ objective: "Fix helper", files: [
     { path: "evo/core/model-gateway.ts", operation: "update", content: "export {};" },
   ] }), /Expected file SHA/);
+  assert.throws(() => validateCodeTask({ objective: "Bad SHA", files: [
+    { path: "evo/core/model-gateway.ts", operation: "update", expectedSha: "abc123", content: "export {};" },
+  ] }), /40-character/);
 });
 
 test("rejects path traversal, hidden configuration, workflows and dependency manifests", () => {
   for (const path of ["../README.md", "evo/../../.env", ".github/workflows/release.yml",
-    "evo/.env.local", "evo/code-agent/package.json", "evo/code-agent/package-lock.json", "evo/code-agent/package.json",
+    "evo/.env.local", "evo/code-agent/package.json", "evo/code-agent/package-lock.json",
     "supabase/migrations/99999999999999_change.sql"]) {
     assert.throws(() => validateCodeTask({ objective: "Unsafe", files: [
       { path, operation: "create", content: "x" },
@@ -32,7 +35,7 @@ test("rejects path traversal, hidden configuration, workflows and dependency man
 
 test("rejects delete operations, duplicate paths, excessive files and oversized content", () => {
   assert.throws(() => validateCodeTask({ objective: "Delete file", files: [
-    { path: "evo/code-agent/old.mjs", operation: "delete", content: "" },
+    { path: "evo/code-agent/old.mjs", operation: "delete", content: "x" },
   ] }), /Only create and update/);
   assert.throws(() => validateCodeTask({ objective: "Duplicate", files: [
     { path: "evo/code-agent/a.mjs", operation: "create", content: "a" },
@@ -46,7 +49,14 @@ test("rejects delete operations, duplicate paths, excessive files and oversized 
   ] }), /200 KB/);
 });
 
-test("rejects aggregate task payloads larger than one megabyte", () => {\n  const files = Array.from({ length: 6 }, (_, i) => ({ path: "evo/code-agent/large" + i + ".mjs", operation: "create", content: "x".repeat(180_000) }));\n  assert.throws(() => validateCodeTask({ objective: "Oversized aggregate", files }), /1 MB aggregate/);\n});\n\ntest("branch names are restricted to isolated E.V.O. task branches", () => {
+test("rejects aggregate task payloads larger than one megabyte", () => {
+  const files = Array.from({ length: 6 }, (_, i) => ({
+    path: "evo/code-agent/large" + i + ".mjs", operation: "create", content: "x".repeat(180_000)
+  }));
+  assert.throws(() => validateCodeTask({ objective: "Oversized aggregate", files }), /1 MB aggregate/);
+});
+
+test("branch names are restricted to isolated E.V.O. task branches", () => {
   assert.equal(validateCodeBranch("evo/task-fix-parser"), "evo/task-fix-parser");
   for (const branch of ["main", "feat/anything", "evo/task-UPPER", "evo/task-x;rm"]) {
     assert.throws(() => validateCodeBranch(branch));
@@ -63,6 +73,6 @@ test("requires explicit, unexpired approval tied to the exact task", () => {
 
 test("publishes conservative default limits", () => {
   assert.equal(CODE_AGENT_LIMITS.maxFiles, 20);
+  assert.equal(CODE_AGENT_LIMITS.maxTaskBytes, 1_000_000);
   assert.ok(CODE_AGENT_LIMITS.forbiddenOperations.includes("merge"));
 });
-\n\ntest.after(async () => {});
