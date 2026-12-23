@@ -1,0 +1,13 @@
+{
+  "name": "astrion-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ASTRION engineering and product validation workspace",
+  "scripts": {
+    "test": "node --test product/*.test.mjs",
+    "check:quote": "node --check product/quote-calculator.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
