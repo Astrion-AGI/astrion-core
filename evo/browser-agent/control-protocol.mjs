@@ -4,7 +4,7 @@ const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","github_status","github_repositories","codespaces_status","codespaces_start","codespaces_stop","codespaces_restart"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
-const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair","engineering_task_create","engineering_task_get","engineering_task_save"]);
+const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get"]);
 const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
@@ -41,11 +41,6 @@ export function validateControlCommand(row) {
   } else if (row.command === "engineering_task_get") {
     exact("taskId");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId)) throw new Error("engineering_task_get requires a valid task ID.");
-  } else if (row.command === "engineering_task_save") {
-    exact("task", "expectedRevision");
-    if (!payload.task || typeof payload.task !== "object" || Array.isArray(payload.task) ||
-        !Number.isInteger(payload.expectedRevision) || payload.expectedRevision < 0 ||
-        JSON.stringify(payload).length > 1_100_000) throw new Error("engineering_task_save requires a bounded task snapshot and expected revision.");
   } else if (row.command === "workspace_status") {
     exact("taskId");
     if (payload.taskId !== undefined && (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId))) throw new Error("workspace_status taskId is invalid.");
@@ -102,7 +97,6 @@ export function validateControlCommand(row) {
 export function createBrowserApiRequest(command, payload) {
   if (command === "engineering_task_create") return { workspace: "engineering-task-create", payload };
   if (command === "engineering_task_get") return { workspace: "engineering-task-get", payload };
-  if (command === "engineering_task_save") return { workspace: "engineering-task-save", payload };
   if (command === "workspace_status") return { workspace: "status", payload };
   if (command === "workspace_read") return { workspace: "read", payload };
   if (command === "workspace_apply") return { workspace: "apply", payload };
