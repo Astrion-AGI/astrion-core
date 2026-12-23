@@ -6,7 +6,7 @@ Turn the existing E.V.O. workspace/code agent into a persistent, supervised engi
 
 ## Current implementation boundary
 
-This branch adds the deterministic task lifecycle, exact proposal approval policy, a Supabase task-store client and migration, owner-scoped task create/read queue commands, and supervised Codespaces lifecycle controls in the Browser Agent and E.V.O. workspace dashboards. Persistent state transitions are not yet connected to every code-generation, approval, test and repair step; that remains the next integration step. The verified browser navigation/planner behavior is preserved.
+This branch adds the deterministic task lifecycle, exact proposal approval policy, a Supabase task-store client and migration, owner-scoped task create/read/transition/attach/approve queue commands, and supervised Codespaces lifecycle controls in both dashboards. The E.V.O. workspace flow now persists task planning, exact proposals, owner approval consumption, test outcomes, bounded repairs and ready-for-review state. The verified browser navigation/planner behavior is preserved.
 
 ## Lifecycle
 
@@ -26,7 +26,7 @@ A test failure may move the task to `repairing → testing`, with at most two re
 
 ## Integration sequence
 
-1. Wire persistent task transitions, approval consumption, test/repair outcomes and recovery into the existing Supabase queue.
+1. Add task discovery/resume UI and durable lease recovery after browser refresh or Codespace interruption.
 2. Wire queue commands to this lifecycle and existing workspace/code-agent functions.
 3. Add dashboard task submission, progress, proposal review, and approval.
 4. Add bounded CI/test result capture and repair retries.
