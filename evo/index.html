@@ -455,7 +455,8 @@ $("workspaceApply").onclick = async () => {
       if (!baseSha || !branch) throw new Error("Could not verify the existing isolated task before repair approval.");
     }
     if (!baseSha) throw new Error("Inspect the Codespace first, then generate and approve a proposal.");
-    const taskId = lastWorkspaceTaskId || ("task-" + crypto.randomUUID());
+    const taskId = lastWorkspaceTaskId || lastEngineeringTaskId || ("task-" + crypto.randomUUID());
+    if (!lastEngineeringTaskId || taskId !== lastEngineeringTaskId || lastEngineeringTaskState !== "awaiting_approval") throw new Error("Generate and save an E.V.O. proposal before approving file changes.");
     const taskHashBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(task)));
     const taskHash = Array.from(new Uint8Array(taskHashBytes), b => b.toString(16).padStart(2, "0")).join("");
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
@@ -463,13 +464,22 @@ $("workspaceApply").onclick = async () => {
     if (!ownerId) throw new Error("The authenticated workspace owner ID is unavailable.");
     const approval = { taskId, branch, baseSha, taskHash, approvedBy: ownerId, expiresAt: Date.now() + 300000, nonce, ...(existingTask ? { existingTask: true } : {}) };
     if (!confirm("Approve these " + files.length + " file change(s) for " + (existingTask ? "the existing isolated task" : "a new isolated Codespace worktree") + " on " + branch + "? Your original Codespace files remain untouched. No commit, merge or deployment will occur.")) return;
-    lastWorkspaceTaskId = taskId;
+    await waitWorkspaceCommand("engineering_task_approve", { taskId, taskHash });
+    lastEngineeringTaskState = "executing";
     const row = await waitWorkspaceCommand("workspace_apply", { taskId, task, approval });
+    lastWorkspaceTaskId = taskId;
+    lastTestSuitesPassed.clear();
+    await persistEngineeringTransition("testing", "Approved code proposal was applied to the isolated worktree; tests may begin.");
     $("workspaceTestCode").disabled = false;
     $("workspaceTestBrowser").disabled = false;
     status("workspaceCommandStatus", existingTask ? "Approved repair applied to the isolated task. Run tests again." : "Approved proposal applied to a new isolated task. Run tests.");
     workspaceOutput(row);
-  } catch (e) { status("workspaceCommandStatus", e.message, true); }
+  } catch (e) {
+    if (lastEngineeringTaskId && lastEngineeringTaskState === "executing") {
+      try { await persistEngineeringTransition("blocked", "Isolated workspace application failed: " + String(e.message || e).slice(0, 500)); } catch {}
+    }
+    status("workspaceCommandStatus", e.message, true);
+  }
 };
 async function runWorkspaceSuite(suite) {
   if (!lastWorkspaceTaskId) return;
