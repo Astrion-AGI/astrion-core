@@ -68,7 +68,8 @@ export async function generateCodeTask({
     provider: provider || env.ASTRION_EVO_PROVIDER || "groq",
     model, apiKey, env, fetchImpl,
     instructions: CODING_INSTRUCTIONS,
-    input: { objective: goal.trim(), repositoryFiles: snapshots }
+    input: { objective: goal.trim(), repositoryFiles: snapshots },
+    maxOutputTokens: 6000
   });
   return parseTask(raw);
 }
@@ -95,7 +96,8 @@ export async function repairCodeTask({
       previousProposal: validateCodeTask(previousTask),
       currentRepositoryFiles: snapshots,
       testFailureOutput: safeOutput
-    }
+    },
+    maxOutputTokens: 6000
   });
   return parseRepair(raw);
 }
