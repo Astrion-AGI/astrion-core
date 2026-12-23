@@ -38,3 +38,8 @@ Only queue a lifecycle command when the owner explicitly requested that operatio
 - The server verifies the returned repository before acting.
 - The GitHub credential is never returned in API responses or logs.
 - The existing read-only GitHub App credential is not reused for lifecycle writes.
+
+
+## Controller availability limitation
+
+The current lifecycle client runs inside the Codespace it controls. It can inspect that Codespace and request stop/restart while the worker is alive, but it cannot wake itself after a full shutdown. Starting a stopped Codespace requires a separate always-on controller (for example, a tightly scoped GitHub Actions or external control plane). That external controller is not part of this implementation yet; the dashboard explicitly discloses this limitation.
