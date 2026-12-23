@@ -30,7 +30,9 @@ export function validateControlCommand(row) {
       throw new Error("GitHub state must be open, closed, or all.");
     }
     return { ...payload, owner, repo };
-  } else if (row.command === "workspace_status") {\n    exact();\n  } else if (row.command === "workspace_read") {
+  } else if (row.command === "workspace_status") {
+    exact();
+  } else if (row.command === "workspace_read") {
     exact("taskId", "path");
     if (payload.taskId !== undefined && (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId))) throw new Error("workspace_read taskId is invalid.");
     if (typeof payload.path !== "string" || !payload.path.trim() || payload.path.length > 300) throw new Error("workspace_read requires one bounded relative path.");
