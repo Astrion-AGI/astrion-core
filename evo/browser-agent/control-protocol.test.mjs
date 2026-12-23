@@ -168,6 +168,6 @@ test("persistent engineering task queue commands validate bounded owner-scoped i
   assert.deepEqual(validateControlCommand({ command: "engineering_task_transition", payload: { taskId: create.taskId, to: "testing", message: "Test progress.", evidence: { passedSuites: ["code-agent"] } } }).evidence, { passedSuites: ["code-agent"] });
   assert.throws(() => validateControlCommand({ command: "engineering_task_attach", payload: { taskId: create.taskId, plan: [], proposal: {}, repairAttempt: 3 } }), /repair count/i);
   assert.throws(() => validateControlCommand({ command: "engineering_task_transition", payload: { taskId: create.taskId, to: "executing", message: "Skip owner approval." } }), /allowed state/i);
-  assert.deepEqual(validateControlCommand({ command: "engineering_task_attach", payload: { taskId: create.taskId, plan: [{ id: "inspect", kind: "inspect", description: "Inspect." }], proposal: { objective: "Test", files: [] } }).taskId, create.taskId);
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_attach", payload: { taskId: create.taskId, plan: [{ id: "inspect", kind: "inspect", description: "Inspect." }], proposal: { objective: "Test", files: [] } } }).taskId, create.taskId);
   assert.deepEqual(validateControlCommand({ command: "engineering_task_approve", payload: { taskId: create.taskId, taskHash: "a".repeat(64) } }).taskHash, "a".repeat(64));
 });
