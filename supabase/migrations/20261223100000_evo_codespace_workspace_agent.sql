@@ -36,7 +36,7 @@ begin
   if caller is null then
     raise exception 'Authentication required.' using errcode = '42501';
   end if;
-  if not exists (select 1 from public.memberships where user_id = caller) then
+  if not exists (select 1 from public.memberships where user_id = caller and role = 'owner') then
     raise exception 'An ASTRION workspace membership is required.' using errcode = '42501';
   end if;
   if p_command <> all(array['workspace_status','workspace_read','workspace_apply','workspace_test']::text[]) then
@@ -71,6 +71,7 @@ begin
   ) into command_row
   from private.evo_control_commands
   where id = p_id and requested_by = caller
+    and exists (select 1 from public.memberships where user_id = caller and role = 'owner')
     and command = any(array['workspace_status','workspace_read','workspace_apply','workspace_test']::text[]);
   return command_row;
 end;
