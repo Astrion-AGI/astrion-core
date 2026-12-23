@@ -10,6 +10,7 @@ This is a bounded, GitHub-hosted alternative to keeping the Supabase queue consu
 - The browser API starts on demand inside the same ephemeral runner when a browser or integration command arrives.
 - Browser process memory, cookies, and approval state do not persist between runner invocations. Keep multi-step browser prepare/execute flows within the same live run.
 - Scheduled starts may be delayed by GitHub; queue pickup can take several minutes.
+- GitHub scheduled workflows run only from the repository's default branch. Because this PR targets the active runtime branch, the five-minute schedule will not become active until the workflow is integrated into the default branch. Do not consider the hosted worker activated merely because this PR is merged into the runtime branch.
 
 ## Required configuration
 
