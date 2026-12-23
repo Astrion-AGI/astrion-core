@@ -1,3 +1,4 @@
+import { validatePublicUrl } from "./network-policy.mjs";
 const SEARCH_ENDPOINT = "https://api.search.tinyfish.ai/";
 const FETCH_ENDPOINT = "https://api.fetch.tinyfish.ai/";
 const MAX_RESPONSE_BYTES = 2_000_000;
@@ -103,12 +104,9 @@ export async function tinyFishFetch(input, options = {}) {
     if (url.protocol !== "https:" || url.username || url.password || url.port) {
       throw new Error("Only public HTTPS URLs on the default port, without embedded credentials, are allowed.");
     }
-    const host = url.hostname.toLowerCase().replace(/\\.$/, "");
-    if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
-        host.endsWith(".internal") || host.endsWith(".test")) {
-      throw new Error("Private and local network destinations are blocked.");
-    }
-    return url.href;
+    const safeUrl = validatePublicUrl(url.href);
+    if (safeUrl.port) throw new Error("Only public HTTPS URLs on the default port are allowed.");
+    return safeUrl.href;
   });
   const format = input.format === undefined ? "markdown" : input.format;
   if (!["markdown", "html", "json"].includes(format)) throw new Error("format must be markdown, html, or json.");
