@@ -154,3 +154,56 @@ $$;
 
 REVOKE ALL ON FUNCTION public.evo_get_engineering_task(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.evo_get_engineering_task(text) TO service_role;
+
+-- Extend the authenticated owner queue with the separately confirmed lifecycle commands.
+ALTER TABLE private.evo_control_commands
+  DROP CONSTRAINT IF EXISTS evo_control_commands_command_check;
+
+ALTER TABLE private.evo_control_commands
+  ADD CONSTRAINT evo_control_commands_command_check
+  CHECK (command = ANY (ARRAY[
+    'start','status','stop','navigate','inspect','plan','prepare','execute',
+    'github_status','github_repositories','github_issues','github_pulls','github_workflows',
+    'workspace_status','workspace_read','workspace_apply','workspace_test',
+    'code_generate','code_repair',
+    'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart'
+  ]::text[]));
+
+CREATE OR REPLACE FUNCTION public.evo_enqueue_workspace_command(p_command text, p_payload jsonb DEFAULT '{}'::jsonb)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, private
+AS $function$
+DECLARE
+  caller uuid := auth.uid();
+  new_id uuid;
+BEGIN
+  IF caller IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.' USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.memberships WHERE user_id = caller AND role = 'owner') THEN
+    RAISE EXCEPTION 'An ASTRION workspace membership is required.' USING ERRCODE = '42501';
+  END IF;
+  IF p_command <> ALL(ARRAY[
+    'workspace_status','workspace_read','workspace_apply','workspace_test',
+    'code_generate','code_repair',
+    'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart'
+  ]::text[]) THEN
+    RAISE EXCEPTION 'Unsupported workspace command.' USING ERRCODE = '22023';
+  END IF;
+  IF p_payload IS NULL OR jsonb_typeof(p_payload) <> 'object' OR octet_length(p_payload::text) > 1100000 THEN
+    RAISE EXCEPTION 'Workspace command payload is invalid or too large.' USING ERRCODE = '22023';
+  END IF;
+  IF p_command IN ('codespaces_status','codespaces_start','codespaces_stop','codespaces_restart') AND p_payload <> '{}'::jsonb THEN
+    RAISE EXCEPTION 'Codespaces lifecycle commands accept no caller-supplied payload.' USING ERRCODE = '22023';
+  END IF;
+  INSERT INTO private.evo_control_commands(command, payload, requested_by)
+  VALUES (p_command, p_payload, caller)
+  RETURNING id INTO new_id;
+  RETURN new_id;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.evo_enqueue_workspace_command(text, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.evo_enqueue_workspace_command(text, jsonb) TO authenticated;
