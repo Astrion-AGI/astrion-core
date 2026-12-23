@@ -215,14 +215,14 @@ test("queues authenticated E.V.O. code generation and repair commands", async ()
     supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
     fetchImpl: mockFetch([
       ["/auth/v1/token?grant_type=password", "POST", { access_token: "owner-token", user: { id: "owner-1" } }],
-      ["/rest/v1/rpc/evo_enqueue_workspace_command", "POST", () => (++queued === 1 ? "command-123" : "command-456")],
-      ["/rest/v1/rpc/evo_get_workspace_command", "POST", { id: "command-123", command: "code_generate", status: "completed" }],
+      ["/rest/v1/rpc/evo_enqueue_workspace_command", "POST", () => (++queued === 1 ? "00000000-0000-4000-8000-000000000123" : "00000000-0000-4000-8000-000000000456")],
+      ["/rest/v1/rpc/evo_get_workspace_command", "POST", { id: "00000000-0000-4000-8000-000000000123", command: "code_generate", status: "completed" }],
     ], calls),
   });
   await client.signIn("owner@example.com", "password");
-  assert.equal(await client.enqueueWorkspaceCommand("code_generate", { goal: "Add a test", files: [] }), "command-123");
-  assert.equal(await client.enqueueWorkspaceCommand("code_repair", { goal: "Repair test", attempt: 1 }), "command-456");
-  assert.equal((await client.getWorkspaceCommand("command-123")).command, "code_generate");
+  assert.equal(await client.enqueueWorkspaceCommand("code_generate", { goal: "Add a test", files: [] }), "00000000-0000-4000-8000-000000000123");
+  assert.equal(await client.enqueueWorkspaceCommand("code_repair", { goal: "Repair test", attempt: 1 }), "00000000-0000-4000-8000-000000000456");
+  assert.equal((await client.getWorkspaceCommand("00000000-0000-4000-8000-000000000123")).command, "code_generate");
   assert.ok(calls.slice(1).every(call => call.options.headers.Authorization === "Bearer owner-token"));
   assert.deepEqual(JSON.parse(calls[1].options.body), { p_command: "code_generate", p_payload: { goal: "Add a test", files: [] } });
   await assert.rejects(client.enqueueWorkspaceCommand("arbitrary_shell", {}), /Unsupported/);
