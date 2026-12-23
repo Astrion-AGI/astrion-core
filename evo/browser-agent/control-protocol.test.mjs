@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_create","engineering_task_get","engineering_task_save","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary","workspace_shell","workspace_exec"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
@@ -153,4 +153,16 @@ test("Codespaces lifecycle commands are allowlisted and require no caller-suppli
   assert.deepEqual(createBrowserApiRequest("codespaces_stop", {}).body, { action: "stop", confirmation: "STOP" });
   assert.deepEqual(createBrowserApiRequest("codespaces_restart", {}).body, { action: "restart", confirmation: "RESTART" });
   assert.throws(() => validateControlCommand({ command: "codespaces_stop", payload: { token: "secret" } }), /unsupported/i);
+});
+
+test("persistent engineering task queue commands validate bounded owner-scoped inputs", () => {
+  const create = { taskId: "task-engineering-001", objective: "Build the next operator milestone.", repository: "Astrion-AGI/astrion-core", baseRef: "feat/evo-workspace-agent-runtime" };
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_create", payload: create }), create);
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_get", payload: { taskId: create.taskId } }), { taskId: create.taskId });
+  assert.throws(() => validateControlCommand({ command: "engineering_task_create", payload: { ...create, baseRef: "../main" } }), /base ref/i);
+  assert.throws(() => validateControlCommand({ command: "engineering_task_get", payload: { taskId: "../bad" } }), /task ID/i);
+  assert.throws(() => validateControlCommand({ command: "engineering_task_save", payload: { task: {}, expectedRevision: -1 } }), /snapshot/i);
+  assert.equal(createBrowserApiRequest("engineering_task_create", { task: create }).workspace, "engineering-task-create");
+  assert.equal(createBrowserApiRequest("engineering_task_get", { taskId: create.taskId }).workspace, "engineering-task-get");
+  assert.equal(createBrowserApiRequest("engineering_task_save", { task: {}, expectedRevision: 0 }).workspace, "engineering-task-save");
 });
