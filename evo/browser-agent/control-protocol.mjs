@@ -86,7 +86,9 @@ export function createBrowserApiRequest(command, payload) {
   if (command === "workspace_status") return { workspace: "status" };
   if (command === "workspace_read") return { workspace: "read", payload };
   if (command === "workspace_apply") return { workspace: "apply", payload };
-  if (command === "workspace_test") return { workspace: "test", payload };\n  if (command === "code_generate") return { workspace: "code-generate", payload };\n  if (command === "code_repair") return { workspace: "code-repair", payload };
+  if (command === "workspace_test") return { workspace: "test", payload };
+  if (command === "code_generate") return { workspace: "code-generate", payload };
+  if (command === "code_repair") return { workspace: "code-repair", payload };
   if (command === "github_status") return { path: "/integrations/github/status", method: "GET" };
   if (command === "github_repositories") return { path: "/integrations/github/repositories", method: "GET" };
   if (command === "github_issues") return { path: "/integrations/github/repos/" + encodeURIComponent(payload.owner) + "/" + encodeURIComponent(payload.repo) + "/issues" + (payload.state ? "?state=" + encodeURIComponent(payload.state) : ""), method: "GET" };
