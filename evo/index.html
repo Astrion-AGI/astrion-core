@@ -228,7 +228,17 @@ $("workspaceRefresh").onclick = async () => {
     const result = await auth.getWorkspaceCommand(lastWorkspaceCommandId);
     if (!result) { status("workspaceCommandStatus", "No command result is available to this account.", true); return; }
     workspaceOutput(result);
-    status("workspaceCommandStatus", "Command " + result.status + (result.error ? ": " + result.error : "") , result.status === "failed" || result.status === "dead_letter");
+    if (result.command === "workspace_status" && result.result?.headSha) {
+      lastWorkspaceHeadSha = result.result.headSha;
+      status("workspaceCommandStatus", "Codespace inspected · commit " + lastWorkspaceHeadSha.slice(0, 12) + " · branch " + result.result.branch);
+    } else {
+      status("workspaceCommandStatus", "Command " + result.status + (result.error ? ": " + result.error : ""), result.status === "failed" || result.status === "dead_letter");
+    }
+    if (result.command === "workspace_apply" && result.status === "completed") {
+      lastWorkspaceTaskId = result.result?.taskId || lastWorkspaceTaskId;
+      $("workspaceTestCode").disabled = !lastWorkspaceTaskId;
+      $("workspaceTestBrowser").disabled = !lastWorkspaceTaskId;
+    }
   } catch (e) { status("workspaceCommandStatus", e.message, true); }
 };
 $("workspaceApply").onclick = async () => {
@@ -264,7 +274,8 @@ $("workspaceTestBrowser").onclick = async () => {
   if (!lastWorkspaceTaskId) return;
   try { await enqueueWorkspace("workspace_test", { taskId: lastWorkspaceTaskId, suite: "browser-agent" }); } catch {}
 };
-\n$("exportData").onclick = () => {
+
+$("exportData").onclick = () => {
  const backup={version:1,exported_at:new Date().toISOString(),tenant_id:activeTenantId,records};
  const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="astrion-evo-backup.json";a.click();URL.revokeObjectURL(url);
