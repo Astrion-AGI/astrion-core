@@ -1,0 +1,64 @@
+name: E.V.O. Hosted Control Worker
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evo-hosted-control-worker
+  cancel-in-progress: false
+
+jobs:
+  control-worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check server-side Supabase configuration
+        id: guard
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
+          SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
+        run: |
+          if [[ "${SUPABASE_URL}" == https://* && -n "${SUPABASE_BACKEND_KEY}" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Hosted worker prerequisites are present."
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Hosted worker inactive: required repository Actions secrets are not configured."
+          fi
+
+      - name: Check out ASTRION
+        if: steps.guard.outputs.ready == 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        if: steps.guard.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install browser worker dependencies
+        if: steps.guard.outputs.ready == 'true'
+        working-directory: evo/browser-agent
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Run bounded queue consumer
+        if: steps.guard.outputs.ready == 'true'
+        working-directory: evo/browser-agent
+        env:
+          ASTRION_SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
+          ASTRION_SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
+          ASTRION_EVO_PROVIDER: groq
+          ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY }}
+          ASTRION_GROQ_MODEL: openai/gpt-oss-20b
+          ASTRION_WORKER_MAX_RUNTIME_MS: "180000"
+        run: node control-worker.mjs
