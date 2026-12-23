@@ -253,7 +253,25 @@ const server = http.createServer(async (req, res) => {
     requestHost: req.headers.host || null,
     forwardedHost: req.headers["x-forwarded-host"] || null
   });
-  if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.6", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
+  if (req.url === "/health" && req.method === "GET") {
+    // Public health is intentionally limited to non-sensitive service and planner
+    // configuration metadata. Browser state, visited URLs, host details and actions
+    // remain behind the normal authenticated diagnostics/API boundary.
+    const planner = getProviderConfiguration();
+    return json(res, 200, {
+      service: "ASTRION E.V.O. Browser Agent",
+      version: "0.3.6",
+      mode: REMOTE_MODE ? "codespaces" : "local",
+      status: "online",
+      authenticated: false,
+      planner: {
+        provider: planner.provider,
+        supported: planner.supported,
+        configured: planner.configured,
+        model: planner.model
+      }
+    });
+  }
   if (req.url === "/diagnostics" && req.method === "GET" && auth(req)) {
     const planner = getProviderConfiguration();
     return json(res, 200, {
