@@ -180,7 +180,7 @@ async function execute(row) {
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
     let next = attachEngineeringPlan(stored.snapshot, payload.plan, { actor: "evo-worker" });
     let saved = await engineeringTaskStore.save(next, stored.revision);
-    next = attachEngineeringProposal(saved?.snapshot || next, payload.proposal, { actor: "evo-worker" });
+    next = attachEngineeringProposal(saved?.snapshot || next, payload.proposal, { actor: "evo-worker", repairAttempt: payload.repairAttempt ?? 0 });
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
     next = transitionEngineeringTask(saved?.snapshot || next, { to: "awaiting_approval", actor: "evo-worker", message: "Validated plan and exact code proposal are ready for owner approval." });
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
