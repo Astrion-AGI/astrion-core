@@ -15,13 +15,26 @@ launch_control_worker() {
     return 0
   fi
   if [[ -f "$WORKER_PIDFILE" ]]; then
-    local worker_pid worker_cmd
+    local worker_pid worker_cmd worker_cwd
     worker_pid="$(cat "$WORKER_PIDFILE" 2>/dev/null || true)"
     if [[ "$worker_pid" =~ ^[0-9]+$ ]] && kill -0 "$worker_pid" 2>/dev/null; then
       worker_cmd="$(tr '\0' ' ' < "/proc/$worker_pid/cmdline" 2>/dev/null || true)"
-      if [[ "$worker_cmd" == *"control-worker.mjs"* ]]; then
-        echo "E.V.O. remote command worker is already running."
-        return 0
+      worker_cwd="$(readlink "/proc/$worker_pid/cwd" 2>/dev/null || true)"
+      if [[ "$worker_cmd" == *"control-worker.mjs"* && "$worker_cwd" == "$APP" ]]; then
+        # Replace the verified worker so a Codespace that was already running
+        # loads the worker code from the current checkout after an update.
+        kill "$worker_pid" 2>/dev/null || true
+        for attempt in $(seq 1 10); do
+          kill -0 "$worker_pid" 2>/dev/null || break
+          sleep 1
+        done
+        if kill -0 "$worker_pid" 2>/dev/null; then
+          echo "E.V.O. control worker did not stop; refusing to launch a duplicate." >&2
+          return 1
+        fi
+      else
+        echo "Worker PID file points to an unverified live process; refusing to signal it or launch a duplicate." >&2
+        return 1
       fi
     fi
     rm -f "$WORKER_PIDFILE"
