@@ -13,7 +13,7 @@ const TRANSITIONS = Object.freeze({
   awaiting_approval: new Set(["executing", "planning", "cancelled"]),
   executing: new Set(["testing", "blocked", "failed", "cancelled"]),
   testing: new Set(["repairing", "ready_for_review", "blocked", "failed", "cancelled"]),
-  repairing: new Set(["testing", "blocked", "failed", "cancelled"]),
+  repairing: new Set(["planning", "testing", "blocked", "failed", "cancelled"]),
   ready_for_review: new Set(),
   blocked: new Set(["inspecting", "planning", "cancelled"]),
   failed: new Set(["inspecting", "cancelled"]),
