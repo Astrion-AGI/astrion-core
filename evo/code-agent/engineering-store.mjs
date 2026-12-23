@@ -1,4 +1,4 @@
-const MAX_BODY_BYTES = 1_100_000;
+const MAX_BODY_BYTES = 2_000_000;
 
 function validateBaseUrl(value) {
   let url;
