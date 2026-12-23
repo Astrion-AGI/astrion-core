@@ -1,20 +1,13 @@
 const MAX_FILE_BYTES = 200_000;
-const SAFE_BRANCH = /^evo\/task-[a-z0-9][a-z0-9-]{0,47}$/;
-const SAFE_PATH = /^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/;
+const MAX_TASK_BYTES = 1_000_000;
+const SAFE_BRANCH = /^evo\\/task-[a-z0-9][a-z0-9-]{0,47}$/;
+const SAFE_PATH = /^(?:agents|evo|product|research|prototype)\\/[A-Za-z0-9._/-]+$/;
 const ALLOWED_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml"]);
-const BLOCKED_PATH = /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i;
-const BLOCKED_FILES = new Set([
-  "package.json",
-  "package-lock.json",
-  "pnpm-lock.yaml",
-  "yarn.lock",
-  "supabase/config.toml",
-]);
+const BLOCKED_PATH = /(?:^|\\/)(?:\\.git|\\.github|\\.devcontainer|node_modules|dist|build|coverage|\\.env(?:\\.|$)|secrets?)(?:\\/|$)/i;
+const BLOCKED_FILES = new Set(["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "supabase/config.toml"]);
 
 function assertString(value, label, max) {
-  if (typeof value !== "string" || !value.trim() || value.length > max) {
-    throw new Error(label + " is missing or invalid.");
-  }
+  if (typeof value !== "string" || !value.trim() || value.length > max) throw new Error(label + " is missing or invalid.");
   return value;
 }
 
@@ -25,10 +18,11 @@ export function validateCodeTask(task) {
     throw new Error("A code task must contain between 1 and 20 proposed file changes.");
   }
   const seen = new Set();
-  const files = task.files.map((file) => {
+  let totalBytes = 0;
+  const files = task.files.map(file => {
     if (!file || typeof file !== "object" || Array.isArray(file)) throw new Error("Each file change must be an object.");
     const path = assertString(file.path, "File path", 300);
-    if (path.startsWith("/") || path.includes("\\") || path.split("/").some((part) => !part || part === "." || part === "..")) {
+    if (path.startsWith("/") || path.includes("\\\\") || path.split("/").some(part => !part || part === "." || part === "..")) {
       throw new Error("File path is unsafe.");
     }
     if (!SAFE_PATH.test(path) || BLOCKED_PATH.test(path) || BLOCKED_FILES.has(path)) {
@@ -41,7 +35,10 @@ export function validateCodeTask(task) {
     const operation = file.operation;
     if (!["create", "update"].includes(operation)) throw new Error("Only create and update operations are allowed.");
     const content = assertString(file.content, "File content", MAX_FILE_BYTES);
-    if (Buffer.byteLength(content, "utf8") > MAX_FILE_BYTES) throw new Error("File content exceeds the 200 KB limit.");
+    const size = Buffer.byteLength(content, "utf8");
+    if (size > MAX_FILE_BYTES) throw new Error("File content exceeds the 200 KB limit.");
+    totalBytes += size;
+    if (totalBytes > MAX_TASK_BYTES) throw new Error("Task content exceeds the 1 MB aggregate limit.");
     if (operation === "update") assertString(file.expectedSha, "Expected file SHA", 100);
     return { path, operation, content, ...(operation === "update" ? { expectedSha: file.expectedSha } : {}) };
   });
@@ -66,7 +63,7 @@ export function assertCodeTaskApproval(approval, taskId, now = Date.now()) {
 export const CODE_AGENT_LIMITS = Object.freeze({
   maxFiles: 20,
   maxFileBytes: MAX_FILE_BYTES,
-  maxTaskBytes: 1_000_000,
+  maxTaskBytes: MAX_TASK_BYTES,
   branchPrefix: "evo/task-",
   allowedOperations: ["create", "update"],
   forbiddenOperations: ["delete", "merge", "deploy", "workflow_dispatch", "secret_write", "permission_change"],
