@@ -11,7 +11,7 @@ const execFile = promisify(execFileCallback);
 const temp = await mkdtemp(path.join(os.tmpdir(), "astrion-evo-workspace-test-"));
 const repo = path.join(temp, "repo");
 process.env.ASTRION_WORKSPACE_ROOT = repo;
-const { createWorkspaceTask, getWorkspaceStatus, readWorkspaceFile } = await import("./workspace-agent.mjs");
+const { createWorkspaceTask, applyWorkspaceTaskChanges, getWorkspaceStatus, readWorkspaceFile } = await import("./workspace-agent.mjs");
 
 async function git(args) {
   return execFile("git", args, { cwd: repo, encoding: "utf8" });
@@ -58,6 +58,18 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   assert.equal(await readFile(dirtyFile, "utf8"), "export const userChange = true;\n");
   const created = await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" });
   assert.match(created.content, /generated = 42/);
+  const repairTask = { objective: "Repair generated helper", files: [
+    { path: "evo/code-agent/generated.mjs", operation: "update", expectedSha: created.sha, content: "export const generated = 43;\\n" }
+  ] };
+  const repairApproval = {
+    taskId, branch: approval.branch, baseSha: result.baseSha,
+    taskHash: createHash("sha256").update(JSON.stringify(repairTask)).digest("hex"),
+    approvedBy: ownerId, expiresAt: Date.now() + 60_000,
+    nonce: randomBytes(16).toString("hex"), existingTask: true
+  };
+  const repaired = await applyWorkspaceTaskChanges({ taskId, task: repairTask, approval: repairApproval, requestedBy: ownerId });
+  assert.equal(repaired.updatedExistingTask, true);
+  assert.match((await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" })).content, /generated = 43/);
   await assert.rejects(() => createWorkspaceTask({ taskId, task, approval, requestedBy: ownerId }), /already exists|already been consumed/i);
   await execFile("git", ["worktree", "remove", "--force", result.workspacePath], { cwd: repo });
   await git(["branch", "-D", approval.branch]);
