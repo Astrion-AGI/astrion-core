@@ -12,9 +12,9 @@ test("accepts bounded source and test file changes", () => {
 
 test("accepts an update only when an expected blob SHA is supplied", () => {
   const task = validateCodeTask({ objective: "Fix helper", files: [
-    { path: "evo/core/model-gateway.ts", operation: "update", expectedSha: "abc123", content: "export {};" },
+    { path: "evo/core/model-gateway.ts", operation: "update", expectedSha: "a".repeat(40), content: "export {};" },
   ] });
-  assert.equal(task.files[0].expectedSha, "abc123");
+  assert.equal(task.files[0].expectedSha, "a".repeat(40));
   assert.throws(() => validateCodeTask({ objective: "Fix helper", files: [
     { path: "evo/core/model-gateway.ts", operation: "update", content: "export {};" },
   ] }), /Expected file SHA/);
@@ -22,7 +22,7 @@ test("accepts an update only when an expected blob SHA is supplied", () => {
 
 test("rejects path traversal, hidden configuration, workflows and dependency manifests", () => {
   for (const path of ["../README.md", "evo/../../.env", ".github/workflows/release.yml",
-    "evo/.env.local", "evo/code-agent/package.json", "evo/code-agent/package-lock.json",
+    "evo/.env.local", "evo/code-agent/package.json", "evo/code-agent/package-lock.json", "evo/code-agent/package.json",
     "supabase/migrations/99999999999999_change.sql"]) {
     assert.throws(() => validateCodeTask({ objective: "Unsafe", files: [
       { path, operation: "create", content: "x" },
