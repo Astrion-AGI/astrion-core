@@ -102,3 +102,18 @@ test("reports missing provider credentials accurately and honors OpenAI fallback
   assert.equal(getProviderConfiguration({ env: { OPENAI_API_KEY: "fallback" } }).credentialVariable, "OPENAI_API_KEY");
   assert.equal(getProviderConfiguration({ env: { ASTRION_EVO_PROVIDER: "unknown" } }).supported, false);
 });
+
+
+test("uses a non-empty OpenAI fallback when the primary credential variable is blank", () => {
+  const request = buildProviderRequest({
+    provider: "openai",
+    instructions: "system",
+    input: "task",
+    env: { ASTRION_OPENAI_API_KEY: "  ", OPENAI_API_KEY: "fallback-key" }
+  });
+  assert.equal(request.options.headers.authorization, "Bearer fallback-key");
+  assert.equal(getProviderConfiguration({ env: {
+    ASTRION_OPENAI_API_KEY: "  ",
+    OPENAI_API_KEY: "fallback-key"
+  }}).credentialVariable, "OPENAI_API_KEY");
+});
