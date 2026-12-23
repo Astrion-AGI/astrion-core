@@ -370,11 +370,8 @@ $("workspaceGenerate").onclick = async () => {
   if (!goal) { status("workspaceCommandStatus", "Describe the coding objective first.", true); return; }
   $("workspaceGenerate").disabled = true;
   try {
-    if (!lastWorkspaceHeadSha) {
-      const inspection = await waitWorkspaceCommand("workspace_status");
-      lastWorkspaceHeadSha = inspection.result?.headSha || null;
-      if (!lastWorkspaceHeadSha) throw new Error("Codespace HEAD could not be verified.");
-    }
+    await ensureEngineeringTask(goal);
+    if (!lastWorkspaceHeadSha) throw new Error("Codespace HEAD could not be verified.");
     lastProposedGoal = goal;
     lastProposedTask = null;
     lastTestOutput = "";
@@ -387,8 +384,9 @@ $("workspaceGenerate").onclick = async () => {
     const proposal = row.result?.proposal;
     if (!proposal?.files?.length) throw new Error("The coding model returned no usable file proposal.");
     lastProposedTask = proposal;
+    await attachEngineeringProposal(proposal);
     $("workspaceFiles").value = JSON.stringify(proposal.files, null, 2);
-    status("workspaceCommandStatus", "Code proposal generated. Review the exact file changes, then approve them below. No files have been written.");
+    status("workspaceCommandStatus", "Code proposal generated and saved to the persistent task. Review the exact file changes, then approve them below. No files have been written.");
   } catch (e) { status("workspaceCommandStatus", e.message, true); }
   finally { $("workspaceGenerate").disabled = false; }
 };
