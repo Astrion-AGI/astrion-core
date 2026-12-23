@@ -67,6 +67,9 @@ test("only the requesting owner can approve and approvals bind to exact proposal
   task = recordEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 60_000, at });
   assert.equal(getEngineeringTaskCapabilities(task).canExecuteCode, true);
   assert.throws(() => consumeEngineeringApproval(task, { approvedBy: owner, taskHash: "b".repeat(64) }), /No valid unconsumed approval/);
+  const changedProposal = { ...task, proposalHash: "b".repeat(64) };
+  assert.throws(() => consumeEngineeringApproval(changedProposal, { approvedBy: owner, taskHash: hash }), /No valid unconsumed approval/);
+  assert.throws(() => transitionEngineeringTask(changedProposal, { to: "executing", actor: owner, message: "Stale approval must not execute." }), /consumed/);
   const consumed = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: hash });
   assert.equal(consumed.approvals[0].consumed, true);
   assert.equal(getEngineeringTaskCapabilities(consumed).canExecuteCode, false);
