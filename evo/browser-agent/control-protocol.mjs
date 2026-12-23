@@ -35,7 +35,12 @@ export function validateControlCommand(row) {
   } else if (row.command === "workspace_read") {
     exact("taskId", "path");
     if (payload.taskId !== undefined && (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId))) throw new Error("workspace_read taskId is invalid.");
-    if (typeof payload.path !== "string" || !payload.path.trim() || payload.path.length > 300) throw new Error("workspace_read requires one bounded relative path.");
+    if (typeof payload.path !== "string" || !/^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/.test(payload.path) ||
+        payload.path.split("/").some(part => !part || part === "." || part === "..") ||
+        payload.path.includes("\\") || /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(payload.path) ||
+        ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(payload.path.split("/").at(-1))) {
+      throw new Error("workspace_read requires one allowlisted relative path.");
+    }
   } else if (row.command === "workspace_apply") {
     exact("taskId", "task", "approval");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
