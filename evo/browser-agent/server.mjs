@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
-import { connectBrowserless, isBrowserlessHostAllowed } from "./browserless-provider.mjs";
+import { connectBrowserless, isBrowserlessHostAllowed, isBrowserlessConnectionAlive, isBrowserContextUsable } from "./browserless-provider.mjs";
 import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs";
 import { validateAction, isBlockedButton, isBlockedLink, isSensitiveInput, assertApprovalPage } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
@@ -96,83 +96,145 @@ function assertProviderDestination(target) {
 }
 let browserlessAllowedDomains = [];
 
+let ensureBrowserPromise;
+async function closeBrowserSession({ closeProxy = false } = {}) {
+  // Clear shared handles before awaiting provider cleanup. A concurrent request
+  // can never reuse a context that is already being closed.
+  const oldContext = context;
+  const oldBrowser = remoteBrowser;
+  const oldProxy = closeProxy ? pinnedProxy : undefined;
+  context = undefined;
+  page = undefined;
+  remoteBrowser = undefined;
+  browserlessAllowedDomains = [];
+  approvals.clear();
+  if (activeBrowserProvider !== "browserless") activeBrowserProvider = "local";
+  const cleanup = [];
+  if (oldContext) cleanup.push(Promise.resolve().then(() => oldContext.close()));
+  if (oldBrowser) cleanup.push(Promise.resolve().then(() => oldBrowser.close()));
+  if (oldProxy) {
+    pinnedProxy = undefined;
+    cleanup.push(new Promise(resolve => oldProxy.close(resolve)));
+  }
+  await Promise.allSettled(cleanup);
+}
+
+function browserSessionIsHealthy() {
+  if (!isBrowserContextUsable(context)) return false;
+  if (activeBrowserProvider === "browserless" && !isBrowserlessConnectionAlive(remoteBrowser)) return false;
+  return true;
+}
+
 async function ensureBrowser() {
-  if (!context) {
-    if (String(process.env.ASTRION_BROWSER_PROVIDER || "local").trim().toLowerCase() === "browserless") {
-      const connected = await connectBrowserless({ chromium });
-      remoteBrowser = connected.browser;
-      browserlessAllowedDomains = connected.config.allowedDomains;
-      activeBrowserProvider = "browserless";
-      try {
-        context = await remoteBrowser.newContext({
-          acceptDownloads: false,
-          serviceWorkers: "block",
-          viewport: { width: 1440, height: 900 }
-        });
-      } catch {
-        await remoteBrowser.close().catch(() => {});
-        remoteBrowser = undefined;
-        activeBrowserProvider = "local";
-        browserlessAllowedDomains = [];
-        throw new Error("Could not create an isolated Browserless browser context.");
-      }
-      context.setDefaultTimeout(8000);
-      // Browserless runs in a third-party network. Intercept every request and
-      // allow only approved HTTPS platform hosts; redirects and subresources
-      // are checked independently rather than trusting the initial URL.
-      await context.route("**/*", async route => {
-        try {
-          const target = validatePublicUrl(route.request().url());
-          if (!isBrowserlessHostAllowed(target.hostname, browserlessAllowedDomains)) {
-            await route.abort("blockedbyclient");
-            return;
-          }
-          await route.continue();
-        } catch {
-          await route.abort("blockedbyclient");
-        }
-      });
-    } else {
-      activeBrowserProvider = "local";
-      if (!pinnedProxy) {
-        pinnedProxy = createPinnedConnectProxy();
-        await new Promise((resolve, reject) => {
-          pinnedProxy.once("error", reject);
-          pinnedProxy.listen(0, "127.0.0.1", resolve);
-        });
-      }
-      context = await chromium.launchPersistentContext(PROFILE, {
-        headless: REMOTE_MODE,
-        ...INTERACTIVE_CONTEXT_POLICY,
-        viewport: { width: 1440, height: 900 },
-        proxy: { server: `http://127.0.0.1:${pinnedProxy.address().port}`, bypass: "<-loopback>" },
-        args: ["--disable-background-networking", "--disable-sync", "--no-first-run", "--disable-webrtc"]
-      });
-      context.setDefaultTimeout(8000);
-      await context.route("**/*", async route => {
-        try {
-          const u = validatePublicUrl(route.request().url());
-          await assertPublicResolution(u.hostname);
-          await route.continue();
-        } catch {
-          await route.abort("blockedbyclient");
-        }
-      });
+  if (ensureBrowserPromise) return ensureBrowserPromise;
+  ensureBrowserPromise = (async () => {
+    if (context && !browserSessionIsHealthy()) {
+      await closeBrowserSession();
     }
-  }
-  page = page && !page.isClosed() ? page : (context.pages()[0] || await context.newPage());
-  const guardPage = activePage => {
-    if (websocketGuardedPages.has(activePage)) return;
-    blockPageWebSockets(activePage);
-    websocketGuardedPages.add(activePage);
-    activePage.on("close", () => { if (page === activePage) page = undefined; });
-  };
-  guardPage(page);
-  if (!guardedContexts.has(context)) {
-    context.on("page", guardPage);
-    guardedContexts.add(context);
-  }
-  stopped = false;
+    if (!context) {
+      if (String(process.env.ASTRION_BROWSER_PROVIDER || "local").trim().toLowerCase() === "browserless") {
+        const connected = await connectBrowserless({ chromium });
+        remoteBrowser = connected.browser;
+        browserlessAllowedDomains = connected.config.allowedDomains;
+        activeBrowserProvider = "browserless";
+        remoteBrowser.on("disconnected", () => {
+          if (remoteBrowser === connected.browser) {
+            // The provider may drop a session without closing the Playwright
+            // context object. Invalidate both handles so the next navigation
+            // establishes a fresh, isolated session.
+            context = undefined;
+            page = undefined;
+            remoteBrowser = undefined;
+            approvals.clear();
+          }
+        });
+        try {
+          context = await remoteBrowser.newContext({
+            acceptDownloads: false,
+            serviceWorkers: "block",
+            viewport: { width: 1440, height: 900 }
+          });
+        } catch {
+          await closeBrowserSession();
+          throw new Error("Could not create an isolated Browserless browser context.");
+        }
+        context.setDefaultTimeout(8000);
+        context.on("close", () => {
+          if (context === activeContext) {
+            context = undefined;
+            page = undefined;
+            approvals.clear();
+          }
+        });
+        const activeContext = context;
+        // Browserless runs in a third-party network. Intercept every request and
+        // allow only approved HTTPS platform hosts; redirects and subresources
+        // are checked independently rather than trusting the initial URL.
+        await context.route("**/*", async route => {
+          try {
+            const target = validatePublicUrl(route.request().url());
+            if (!isBrowserlessHostAllowed(target.hostname, browserlessAllowedDomains)) {
+              await route.abort("blockedbyclient");
+              return;
+            }
+            await route.continue();
+          } catch {
+            await route.abort("blockedbyclient");
+          }
+        });
+      } else {
+        activeBrowserProvider = "local";
+        if (!pinnedProxy) {
+          pinnedProxy = createPinnedConnectProxy();
+          await new Promise((resolve, reject) => {
+            pinnedProxy.once("error", reject);
+            pinnedProxy.listen(0, "127.0.0.1", resolve);
+          });
+        }
+        context = await chromium.launchPersistentContext(PROFILE, {
+          headless: REMOTE_MODE,
+          ...INTERACTIVE_CONTEXT_POLICY,
+          viewport: { width: 1440, height: 900 },
+          proxy: { server: `http://127.0.0.1:${pinnedProxy.address().port}`, bypass: "<-loopback>" },
+          args: ["--disable-background-networking", "--disable-sync", "--no-first-run", "--disable-webrtc"]
+        });
+        context.setDefaultTimeout(8000);
+        await context.route("**/*", async route => {
+          try {
+            const u = validatePublicUrl(route.request().url());
+            await assertPublicResolution(u.hostname);
+            await route.continue();
+          } catch {
+            await route.abort("blockedbyclient");
+          }
+        });
+      }
+    }
+    if (!browserSessionIsHealthy()) {
+      await closeBrowserSession();
+      throw new Error("Browser session closed during initialization. Retry navigation once.");
+    }
+    let pages;
+    try { pages = context.pages(); } catch {
+      await closeBrowserSession();
+      throw new Error("Browser context closed during initialization. Retry navigation once.");
+    }
+    page = page && !page.isClosed() ? page : (pages[0] || await context.newPage());
+    const guardPage = activePage => {
+      if (websocketGuardedPages.has(activePage)) return;
+      blockPageWebSockets(activePage);
+      websocketGuardedPages.add(activePage);
+      activePage.on("close", () => { if (page === activePage) page = undefined; });
+    };
+    guardPage(page);
+    if (!guardedContexts.has(context)) {
+      context.on("page", guardPage);
+      guardedContexts.add(context);
+    }
+    stopped = false;
+  })();
+  try { await ensureBrowserPromise; }
+  finally { ensureBrowserPromise = undefined; }
 }
 async function inspect() {
   const p = pageReady();
@@ -447,13 +509,8 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, await execute(approvalId));
     }
     if (req.url === "/stop" && req.method === "POST") {
-      stopped = true; approvals.clear();
-      if (context) await context.close();
-      context = undefined; page = undefined;
-      if (remoteBrowser) await remoteBrowser.close().catch(() => {});
-      remoteBrowser = undefined; browserlessAllowedDomains = []; activeBrowserProvider = "local";
-      if (pinnedProxy) await new Promise(resolve => pinnedProxy.close(resolve));
-      pinnedProxy = undefined;
+      stopped = true;
+      await closeBrowserSession({ closeProxy: true });
       return json(res, 200, { stopped: true });
     }
     return json(res, 404, { error: "Unknown endpoint." });
@@ -478,13 +535,7 @@ server.listen(PORT, HOST, async () => {
   console.log("No browser opens until you start a navigation task.");
 });
 async function shutdownBrowserResources() {
-  if (context) await context.close().catch(() => {});
-  context = undefined;
-  page = undefined;
-  if (remoteBrowser) await remoteBrowser.close().catch(() => {});
-  remoteBrowser = undefined;
-  if (pinnedProxy) await new Promise(resolve => pinnedProxy.close(resolve));
-  pinnedProxy = undefined;
+  await closeBrowserSession({ closeProxy: true });
 }
 process.on("SIGINT", async () => {
   await shutdownBrowserResources();
