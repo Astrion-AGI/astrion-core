@@ -59,7 +59,7 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   const created = await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" });
   assert.match(created.content, /generated = 42/);
   const repairTask = { objective: "Repair generated helper", files: [
-    { path: "evo/code-agent/generated.mjs", operation: "update", expectedSha: created.sha, content: "export const generated = 43;\\n" }
+    { path: "evo/code-agent/generated.mjs", operation: "update", content: "export const generated = 43;\\n", expectedSha: created.sha }
   ] };
   const repairApproval = {
     taskId, branch: approval.branch, baseSha: result.baseSha,
