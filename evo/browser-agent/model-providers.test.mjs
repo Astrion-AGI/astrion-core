@@ -36,6 +36,8 @@ test("builds DeepSeek, Qwen and Groq OpenAI-compatible requests", () => {
   assert.equal(qwen.url, "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions");
   assert.equal(groq.url, "https://api.groq.com/openai/v1/chat/completions");
   assert.equal(JSON.parse(groq.options.body).model, "openai/gpt-oss-20b");
+  assert.equal(JSON.parse(groq.options.body).max_completion_tokens, 350);
+  assert.equal("max_tokens" in JSON.parse(groq.options.body), false);
   assert.deepEqual(JSON.parse(qwen.options.body).response_format, { type: "json_object" });
 });
 

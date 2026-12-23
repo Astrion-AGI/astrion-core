@@ -4,7 +4,7 @@ const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","github_status","github_repositories"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
-const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test"]);
+const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair"]);
 const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
@@ -47,6 +47,12 @@ export function validateControlCommand(row) {
         !payload.task || typeof payload.task !== "object" || Array.isArray(payload.task) ||
         !payload.approval || typeof payload.approval !== "object" || Array.isArray(payload.approval) ||
         JSON.stringify(payload).length > 1_100_000) throw new Error("workspace_apply requires a bounded task and its exact approval.");
+  } else if (row.command === "code_generate") {
+    exact("goal", "files");
+    if (typeof payload.goal !== "string" || !payload.goal.trim() || payload.goal.length > 1000 || !Array.isArray(payload.files)) throw new Error("code_generate requires a bounded goal and source snapshots.");
+  } else if (row.command === "code_repair") {
+    exact("goal", "previousTask", "files", "testOutput", "attempt");
+    if (typeof payload.goal !== "string" || payload.goal.length > 1000 || !Array.isArray(payload.files) || typeof payload.testOutput !== "string" || payload.testOutput.length > 24000 || !Number.isInteger(payload.attempt) || payload.attempt < 1 || payload.attempt > 2) throw new Error("code_repair requires bounded task, source and test-failure evidence.");
   } else if (row.command === "workspace_test") {
     exact("taskId", "suite");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
@@ -81,6 +87,8 @@ export function createBrowserApiRequest(command, payload) {
   if (command === "workspace_read") return { workspace: "read", payload };
   if (command === "workspace_apply") return { workspace: "apply", payload };
   if (command === "workspace_test") return { workspace: "test", payload };
+  if (command === "code_generate") return { workspace: "code-generate", payload };
+  if (command === "code_repair") return { workspace: "code-repair", payload };
   if (command === "github_status") return { path: "/integrations/github/status", method: "GET" };
   if (command === "github_repositories") return { path: "/integrations/github/repositories", method: "GET" };
   if (command === "github_issues") return { path: "/integrations/github/repos/" + encodeURIComponent(payload.owner) + "/" + encodeURIComponent(payload.repo) + "/issues" + (payload.state ? "?state=" + encodeURIComponent(payload.state) : ""), method: "GET" };
