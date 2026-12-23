@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateCodeTask, repairCodeTask, AUTONOMOUS_CODING_LIMITS } from "./autonomous-agent.mjs";
+
+const sha = "a".repeat(40);
+function response(content, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    async json() {
+      return status >= 200 && status < 300
+        ? { choices: [{ message: { content: JSON.stringify(content) } }] }
+        : {};
+    }
+  };
+}
+function fetchFor(value) {
+  return async (url, options) => {
+    assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+    const body = JSON.parse(options.body);
+    assert.equal(body.model, "openai/gpt-oss-20b");
+    return response({ choices: [{ message: { content: JSON.stringify(value) } }] });
+  };
+}
+const env = {
+  ASTRION_EVO_PROVIDER: "groq",
+  ASTRION_GROQ_API_KEY: "test-key",
+  ASTRION_GROQ_MODEL: "openai/gpt-oss-20b"
+};
+const source = [{ path: "evo/code-agent/example.mjs", sha, content: "export const oldValue = 1;\n" }];
+
+test("generates a bounded code task using exact source snapshots", async () => {
+  const proposal = {
+    objective: "Update example",
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const newValue = 2;\n" }]
+  };
+  const task = await generateCodeTask({
+    goal: "Update the example module",
+    files: source,
+    env,
+    fetchImpl: fetchFor(proposal)
+  });
+  assert.equal(task.objective, proposal.objective);
+  assert.equal(task.files[0].expectedSha, sha);
+  assert.equal(task.files[0].operation, "update");
+});
+
+test("rejects model output that targets a protected manifest", async () => {
+  const proposal = {
+    objective: "Change dependencies",
+    files: [{ path: "evo/code-agent/package.json", operation: "update", expectedSha: sha, content: "{}" }]
+  };
+  await assert.rejects(
+    generateCodeTask({ goal: "Change dependencies", files: source, env, fetchImpl: fetchFor(proposal) }),
+    /outside the E.V.O. coding allowlist/
+  );
+});
+
+test("repairs a failed task using bounded test evidence", async () => {
+  const previousTask = {
+    objective: "Add helper",
+    files: [{ path: "evo/code-agent/example.mjs", operation: "update", expectedSha: sha, content: "export const result = 1;\n" }]
+  };
+  const repair = {
+    objective: "Fix helper assertion",
+    files: [{ path: "evo/code-agent/example.mjs", operation: "update", expectedSha: sha, content: "export const result = 2;\n" }]
+  };
+  const result = await repairCodeTask({
+    goal: "Add helper",
+    previousTask,
+    files: source,
+    testOutput: "AssertionError: expected 2 but got 1",
+    attempt: 1,
+    env,
+    fetchImpl: fetchFor(repair)
+  });
+  assert.equal(result.files[0].content, repair.files[0].content);
+});
+
+test("enforces bounded repair attempts", async () => {
+  assert.equal(AUTONOMOUS_CODING_LIMITS.maxRepairAttempts, 2);
+  await assert.rejects(
+    repairCodeTask({ previousTask: { objective: "x", files: [] }, files: source, testOutput: "failure", attempt: 3, env }),
+    /limit reached/
+  );
+});
