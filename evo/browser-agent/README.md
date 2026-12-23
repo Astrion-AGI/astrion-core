@@ -155,3 +155,18 @@ Automatic retry is deliberately limited to transient failures on idempotent read
 The event table records claims, completions, retry scheduling, lease recovery, failures and dead-letter outcomes. It does not copy command payloads, page content or credentials. The event table is not exposed to anon/authenticated roles.
 
 **Deployment status:** this migration and worker update are proposed code until merged and applied to Supabase. The existing live queue does not gain these fields or behaviors merely because this code is in Git. The worker still runs in Codespaces; a durable Codespaces-independent queue consumer remains a separate release gate.
+
+
+## Optional Browserless cloud provider (staged, not activated)
+
+The supervised server can now select a Browserless CDP session using the server-side setting `ASTRION_BROWSER_PROVIDER=browserless`. The default remains the existing local/Codespaces Playwright provider. Browserless uses a fresh, non-persistent browser context; cookies and login state are discarded when the session closes.
+
+Required server-side environment:
+- `ASTRION_BROWSER_PROVIDER=browserless`
+- `ASTRION_BROWSERLESS_TOKEN`
+- Optional `ASTRION_BROWSERLESS_REGION=sfo|lon|ams`
+- Optional `ASTRION_BROWSER_ALLOWED_HOSTS` for additional verified login or asset domains.
+
+In Browserless mode, E.V.O. intercepts browser requests and allows HTTPS destinations only when their host is the approved platform domain or a subdomain. Redirects and subresources are checked too. The default domains are Contra, Upwork, YPAI, Mindrift and Fiverr. This is an additional browser-layer restriction, not DNS-pinned network isolation inside the third-party provider. Do not add arbitrary or unverified domains. Browserless mode is not production-hardened and must not be used for banking, identity, healthcare, payments, or confidential customer data.
+
+The Browserless provider is not activated by repository code alone. A trusted Codespaces/server secret, a fresh CI pass, independent security review, and a separately approved live test are required. Do not copy the token into GitHub Actions workflow inputs, browser code, source control, or chat.
