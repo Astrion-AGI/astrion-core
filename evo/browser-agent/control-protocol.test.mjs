@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary","workspace_shell","workspace_exec"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
@@ -125,4 +125,14 @@ test("workspace commands expose bounded operations and never arbitrary shell", (
   assert.throws(() => validateControlCommand({ command: "workspace_test", payload: { taskId: "task-workspace-001", suite: "shell" } }), /approved test suite/i);
   assert.throws(() => validateControlCommand({ command: "workspace_apply", payload: { taskId: "task-workspace-001", task: {}, approval: {}, command: "rm -rf" } }), /unsupported/i);
   assert.equal(createBrowserApiRequest("workspace_apply", {}).workspace, "apply");
+});
+
+test("Codespaces lifecycle commands are allowlisted and require no caller-supplied token", () => {
+  for (const command of ["codespaces_status", "codespaces_start", "codespaces_stop", "codespaces_restart"]) {
+    assert.deepEqual(validateControlCommand({ command, payload: {} }), {});
+  }
+  assert.equal(createBrowserApiRequest("codespaces_status", {}).method, "GET");
+  assert.deepEqual(createBrowserApiRequest("codespaces_stop", {}).body, { action: "stop", confirmation: "STOP" });
+  assert.deepEqual(createBrowserApiRequest("codespaces_restart", {}).body, { action: "restart", confirmation: "RESTART" });
+  assert.throws(() => validateControlCommand({ command: "codespaces_stop", payload: { token: "secret" } }), /unsupported/i);
 });
