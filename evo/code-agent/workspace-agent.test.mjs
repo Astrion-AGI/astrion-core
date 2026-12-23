@@ -45,7 +45,7 @@ test.after(async () => { await rm(temp, { recursive: true, force: true }); });\n
     expiresAt: Date.now() + 60_000,
     nonce: randomBytes(16).toString("hex")
   };
-  const result = await createWorkspaceTask({ taskId, task, approval });
+  const result = await createWorkspaceTask({ taskId, task, approval, requestedBy: approval.approvedBy });
   assert.equal(result.existingWorkspacePreserved, true);
   assert.equal(result.commitCreated, false);
   assert.equal(result.branch, approval.branch);
