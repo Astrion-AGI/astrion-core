@@ -42,11 +42,13 @@ test("stop issues only the Codespaces stop endpoint", async () => {
 test("restart stops and starts the exact configured Codespace", async () => {
   const { client, calls } = fixture();
   await client.control("restart");
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 5);
   assert.match(calls[1].url, /\/stop$/);
   assert.match(calls[2].url, /probable-space-goggles-r7v5gv79wpq5c55qw$/);
   assert.equal(calls[2].method, "GET");
   assert.match(calls[3].url, /\/start$/);
+  assert.equal(calls[3].method, "POST");
+  assert.equal(calls[4].method, "GET");
 });
 
 test("rejects missing credentials, unsafe names, and arbitrary actions", async () => {
