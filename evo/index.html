@@ -237,8 +237,8 @@ async function waitWorkspaceCommand(command, payload = {}, timeoutMs = 180000) {
   }
   throw new Error("E.V.O. command is still running. Use Refresh command result to inspect it.");
 }
-async function readCodeSnapshots(taskId = null) {
-  const paths = $("workspaceSourcePaths").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+async function readCodeSnapshots(taskId = null, extraPaths = []) {
+  const paths = [...new Set([...$("workspaceSourcePaths").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean), ...extraPaths])];
   if (!paths.length || paths.length > 20) throw new Error("Enter between 1 and 20 source paths, one per line.");
   const snapshots = [];
   for (const path of paths) {
@@ -260,6 +260,11 @@ $("workspaceGenerate").onclick = async () => {
   if (!goal) { status("workspaceCommandStatus", "Describe the coding objective first.", true); return; }
   $("workspaceGenerate").disabled = true;
   try {
+    if (!lastWorkspaceHeadSha) {
+      const inspection = await waitWorkspaceCommand("workspace_status");
+      lastWorkspaceHeadSha = inspection.result?.headSha || null;
+      if (!lastWorkspaceHeadSha) throw new Error("Codespace HEAD could not be verified.");
+    }
     lastProposedGoal = goal;
     lastProposedTask = null;
     lastTestOutput = "";
@@ -281,7 +286,7 @@ $("workspaceRepair").onclick = async () => {
   if (!lastProposedTask || !lastTestOutput || lastRepairAttempt >= 2 || !lastWorkspaceTaskId) return;
   $("workspaceRepair").disabled = true;
   try {
-    const files = await readCodeSnapshots(lastWorkspaceTaskId);
+    const files = await readCodeSnapshots(lastWorkspaceTaskId, lastProposedTask.files.map(file => file.path));
     const attempt = lastRepairAttempt + 1;
     const row = await waitWorkspaceCommand("code_repair", {
       goal: lastProposedGoal, previousTask: lastProposedTask, files,
