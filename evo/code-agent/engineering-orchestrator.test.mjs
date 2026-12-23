@@ -105,3 +105,12 @@ test("keeps external repository operations unavailable to the autonomous worker"
   assert.equal(capabilities.mayDeploy, false);
   assert.ok(ENGINEERING_ORCHESTRATOR_POLICY.externalOperations.includes("push"));
 });
+
+test("stores bounded repair attempts with the exact proposal and rejects attempts beyond the limit", () => {
+  let task = planningTask();
+  task = attachEngineeringPlan(task, plan, { actor: "worker", at });
+  task = attachEngineeringProposal(task, proposal, { actor: "worker", at, repairAttempt: 2 });
+  assert.equal(task.result.repairAttempt, 2);
+  assert.match(task.proposalHash, /^[a-f0-9]{64}$/);
+  assert.throws(() => attachEngineeringProposal(task, proposal, { actor: "worker", at, repairAttempt: 3 }), /between zero and two/);
+});
