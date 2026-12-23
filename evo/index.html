@@ -496,6 +496,7 @@ $("workspaceApply").onclick = async () => {
 };
 async function runWorkspaceSuite(suite) {
   if (!lastWorkspaceTaskId) return;
+  if (lastEngineeringTaskState !== "testing") { status("workspaceCommandStatus", "Run tests only after an approved proposal has been applied, and repair failures before retesting.", true); return; }
   try {
     const row = await waitWorkspaceCommand("workspace_test", { taskId: lastWorkspaceTaskId, suite }, 210000);
     if (row.result?.passed === false) {
