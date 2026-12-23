@@ -5,6 +5,7 @@ import { isExpectedServerProcess } from "./process-identity.mjs";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
+import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
@@ -154,6 +155,8 @@ async function execute(row) {
   if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
   if (request?.workspace === "apply") return createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
   if (request?.workspace === "test") return runWorkspaceTests(payload);
+  if (request?.workspace === "code-generate") return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." };
+  if (request?.workspace === "code-repair") return { proposal: await repairCodeTask(payload), requiresOwnerApproval: true, message: "Generated repair proposal only. Review it and approve the exact task before any files are written." };
   if (request) return api(request.path, request.method, request.body);
 }
 
