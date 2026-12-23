@@ -8,6 +8,7 @@ import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorksp
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
+import { getWorkerRuntimeMs, shouldStopBeforeClaim } from "./worker-runtime.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
@@ -18,6 +19,8 @@ const WORKER_PIDFILE = "/tmp/astrion-evo-control-worker.pid";
 const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
 const BASE = String(process.env.ASTRION_SUPABASE_URL || "").replace(/\/$/, "");
 const KEY = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
+const MAX_RUNTIME_MS = getWorkerRuntimeMs(process.env.ASTRION_WORKER_MAX_RUNTIME_MS);
+const POLL_INTERVAL_MS = 2000;
 if (!BASE.startsWith("https://") || !KEY) {
   console.error("E.V.O. control bridge disabled: Supabase URL or service-role secret is missing.");
   process.exit(2);
@@ -207,18 +210,32 @@ async function execute(row) {
 
   if (request?.workspace === "code-generate") return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." };
   if (request?.workspace === "code-repair") return { proposal: await repairCodeTask(payload), requiresOwnerApproval: true, message: "Generated repair proposal only. Review it and approve the exact task before any files are written." };
-  if (request) return api(request.path, request.method, request.body);
+  if (request) {
+    // A hosted runner is ephemeral: start its private browser API on demand.
+    // The server inherits provider configuration but never receives the Supabase backend key.
+    const current = await health();
+    if (!current.online) {
+      const started = await start();
+      if (!started.online) throw new Error(started.error || "E.V.O. browser service could not start.");
+    }
+    return api(request.path, request.method, request.body);
+  }
 }
 
-console.log("ASTRION E.V.O. remote control worker is polling Supabase.");
+console.log("ASTRION E.V.O. bounded hosted control worker started.");
+const workerStartedAt = Date.now();
 let shuttingDown = false;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingDown = true; });
 try {
-  while (!shuttingDown) {
+  while (!shuttingDown && !shouldStopBeforeClaim(workerStartedAt, Date.now(), MAX_RUNTIME_MS)) {
     try {
       const claimed = await request("rpc/evo_claim_command", {});
       const row = Array.isArray(claimed) ? claimed[0] : claimed;
-      if (!row) { await sleep(2000); continue; }
+      if (!row) {
+        const remaining = MAX_RUNTIME_MS - (Date.now() - workerStartedAt) - 60_000;
+        if (remaining > 0) await sleep(Math.min(POLL_INTERVAL_MS, remaining));
+        continue;
+      }
       try {
         const result = await execute(row);
         await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
@@ -231,6 +248,7 @@ try {
       await sleep(5000);
     }
   }
+  console.log("ASTRION E.V.O. hosted worker reached its safe stop window; no new command will be claimed.");
 } finally {
   await unlink(WORKER_PIDFILE).catch(() => {});
 }
