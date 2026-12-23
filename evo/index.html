@@ -389,6 +389,20 @@ $("workspaceTaskRefresh").onclick = async () => {
       const inspection = await waitWorkspaceCommand("workspace_status");
       lastWorkspaceHeadSha = inspection.result?.headSha || null;
     }
+    if (task.state === "executing") {
+      try {
+        const workspace = await waitWorkspaceCommand("workspace_status", { taskId: lastEngineeringTaskId });
+        if (workspace.result?.workspace === "isolated-task-worktree") {
+          lastWorkspaceTaskId = lastEngineeringTaskId;
+          try { localStorage.setItem("astrion-evo-last-workspace-task-id", lastWorkspaceTaskId); } catch {}
+          await persistEngineeringTransition("testing", "Recovered an interrupted dashboard session; the approved isolated worktree exists and can be tested.", { passedSuites: [], repairAttempt: lastRepairAttempt });
+        } else {
+          await persistEngineeringTransition("blocked", "Execution was interrupted before the isolated worktree could be verified.");
+        }
+      } catch {
+        await persistEngineeringTransition("blocked", "Execution was interrupted; no verified isolated worktree was found.");
+      }
+    }
     $("workspaceTestCode").disabled = !(lastWorkspaceTaskId && task.state === "testing");
     $("workspaceTestBrowser").disabled = !(lastWorkspaceTaskId && task.state === "testing");
     $("workspaceRepair").disabled = !(task.state === "repairing" && Boolean(lastTestOutput) && lastRepairAttempt < 2);
