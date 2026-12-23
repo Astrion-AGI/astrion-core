@@ -194,7 +194,7 @@ BEGIN
   ]::text[]) THEN
     RAISE EXCEPTION 'Unsupported workspace command.' USING ERRCODE = '22023';
   END IF;
-  IF p_payload IS NULL OR jsonb_typeof(p_payload) <> 'object' OR octet_length(p_payload::text) > 1100000 THEN
+  IF p_payload IS NULL OR jsonb_typeof(p_payload) <> 'object' OR octet_length(p_payload::text) > 2000000 THEN
     RAISE EXCEPTION 'Workspace command payload is invalid or too large.' USING ERRCODE = '22023';
   END IF;
   IF p_command IN ('codespaces_status','codespaces_start','codespaces_stop','codespaces_restart') AND p_payload <> '{}'::jsonb THEN
