@@ -52,6 +52,13 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const healthInfo = await health.json();
     assert.equal(healthInfo.service, "ASTRION E.V.O. Browser Agent");
     assert.equal(healthInfo.version, "0.3.6");
+    assert.deepEqual(healthInfo.planner, {
+      provider: "groq",
+      supported: true,
+      configured: true,
+      model: "openai/gpt-oss-20b"
+    }, "public health should expose only non-sensitive provider readiness metadata");
+    assert.doesNotMatch(JSON.stringify(healthInfo), /test-groq-secret-never-return-this/, "public health must never expose provider secrets");
     assert.equal((await fetch(base + "/diagnostics")).status, 401);
     const internal = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim();
     const diagnosticsResponse = await fetch(base + "/diagnostics", { headers: { authorization: "Bearer " + internal } });
