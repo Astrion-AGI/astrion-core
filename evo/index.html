@@ -386,6 +386,7 @@ $("workspaceTaskRefresh").onclick = async () => {
     if (task.proposal?.files) $("workspaceFiles").value = JSON.stringify(task.proposal.files, null, 2);
     try { localStorage.setItem("astrion-evo-last-task-state", task.state); } catch {}
     if (task.state === "awaiting_approval" && !lastWorkspaceTaskId) {
+      $("workspaceBranch").value = "evo/task-" + lastEngineeringTaskId.slice(5);
       const inspection = await waitWorkspaceCommand("workspace_status");
       lastWorkspaceHeadSha = inspection.result?.headSha || null;
     }
