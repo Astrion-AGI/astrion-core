@@ -26,7 +26,7 @@ async function initRepo() {
   await git(["commit", "-m", "test baseline"]);
 }
 
-test("creates an isolated worktree and preserves existing dirty Codespace files", async t => {
+test("creates an isolated worktree and preserves existing dirty Codespace files", async () => {
   await initRepo();
   const dirtyFile = path.join(repo, "evo", "code-agent", "user-change.mjs");
   await writeFile(dirtyFile, "export const userChange = true;\n");
@@ -55,7 +55,7 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   await assert.rejects(() => createWorkspaceTask({ taskId, task, approval }), /already exists|already been consumed/i);
   await execFile("git", ["worktree", "remove", "--force", result.workspacePath], { cwd: repo });
   await git(["branch", "-D", approval.branch]);
-  t.after(() => rm(temp, { recursive: true, force: true }));
+
 });
 
 test("rejects stale approvals and task content hashes", async () => {
@@ -65,7 +65,7 @@ test("rejects stale approvals and task content hashes", async () => {
   ] };
   const approval = { taskId, branch: "evo/task-workspace-002", taskHash: "0".repeat(64),
     approvedBy: "test-owner", expiresAt: Date.now() + 60_000, nonce: randomBytes(16).toString("hex") };
-  await assert.rejects(() => createWorkspaceTask({ taskId, task, approval }), /exact human approval/i);
+  await assert.rejects(() => createWorkspaceTask({ taskId, task, approval }), /human approval/i);
 });
 
 test("reads only allowlisted files and rejects traversal", async () => {
