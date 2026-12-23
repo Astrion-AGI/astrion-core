@@ -65,6 +65,25 @@ To send a command, an authorized operator inserts one row into `private.evo_cont
 The two queue migrations (`20261221182718_evo_remote_control_queue` and `20261221205612 evo_supervised_browser_commands`) are present in the live Supabase migration history, and the private queue table is present with RLS enabled and a finite command constraint. This is still an experimental control plane, not a production remote-execution service. The Codespaces worker's live connection and the full browser round-trip still require verification; the availability of the required Codespaces secrets has not yet been confirmed.
 
 
+## E.V.O. Codespace workspace agent (supervised)
+
+The E.V.O. dashboard now includes a **Codespace workspace controller**. Authenticated ASTRION workspace owners can enqueue four fixed operations through Supabase:
+
+- `workspace_status`: inspect the original Codespace branch and dirty/clean state.
+- `workspace_read`: read one allowlisted project file (bounded to 200 KB).
+- `workspace_apply`: apply an explicitly approved file-change task in a separate Git worktree.
+- `workspace_test`: run only the repository-owned `code-agent` or `browser-agent` Node test suite.
+
+The worker does not expose a terminal or arbitrary shell. It never executes caller-provided commands, scripts, eval, package installation, or dependency updates. A task is restricted to 20 files, 200 KB per file and 1 MB total; only create/update operations are allowed. File paths and extensions are allowlisted, protected configuration and package manifests are blocked, and updates require the expected Git blob SHA.
+
+For each approved task, the worker creates a detached worktree from the current repository HEAD and a new `evo/task-<slug>` branch. It does not edit, stash, reset or switch the user's original Codespace working tree, so existing uncommitted work is preserved. Approval is bound to the exact normalized task hash, branch, task ID, owner identity, five-minute expiry and one-use nonce. Changes remain uncommitted for review. No commit, push, PR, merge or deployment is performed.
+
+The live Supabase project has migration `20261223115759_evo_codespace_workspace_agent.sql` applied. It adds owner-only authenticated RPCs for enqueueing a workspace command and retrieving its result; the command table remains private and the worker uses its server-only key. The dashboard exposes status, file read, approved task submission and the two fixed test suites.
+
+**Runtime requirement:** the Codespace must be running this branch's updated `control-worker.mjs` and `workspace-agent.mjs`. The existing `.devcontainer/start-evo.sh` starts the worker only when `ASTRION_SUPABASE_URL` and `ASTRION_SUPABASE_BACKEND_KEY` (or the legacy service-role secret) are configured as Codespaces secrets. Restart the Codespace after updating the branch or secrets. Until a compatible worker claims the command, the dashboard will show it as queued. The migration being applied does not itself update an already-running Codespace.
+
+This remains experimental. A live phone-to-Codespace workspace write and test round-trip has not yet been verified. Do not use it for sensitive files or production data.
+
 ## GitHub App connector (read-only first phase)
 
 The connector is an API integration, not browser automation. It signs a short-lived GitHub App JWT on the Codespaces server, exchanges it for an installation token, caches that token until shortly before expiry, and exposes only bounded GET operations for installed repositories, issues, pull requests, workflow runs and small text files. The only POST is GitHub's required installation-token exchange. No issue creation, comments, commits, branch writes, workflow dispatch, PR creation or merges are implemented.
