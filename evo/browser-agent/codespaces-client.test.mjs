@@ -4,6 +4,7 @@ import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 
 function fixture({ state = "Available", repository = "Astrion-AGI/astrion-core" } = {}) {
   const calls = [];
+  let currentState = state;
   const fetchImpl = async (url, options) => {
     calls.push({ url: String(url), method: options.method });
     if (options.method === "GET") return new Response(JSON.stringify({
@@ -11,7 +12,9 @@ function fixture({ state = "Available", repository = "Astrion-AGI/astrion-core" 
       state: currentState, repository: { full_name: repository }, git_status: { ref: "feat/evo-workspace-agent-runtime" },
       web_url: "https://github.com/codespaces/probable-space-goggles-r7v5gv79wpq5c55qw"
     }), { status: 200, headers: { "content-type": "application/json" } });
-    if (String(url).endsWith("/stop")) currentState = "Shutdown";\n    if (String(url).endsWith("/start")) currentState = "Available";\n    return new Response(null, { status: 204 });
+    if (String(url).endsWith("/stop")) currentState = "Shutdown";
+    if (String(url).endsWith("/start")) currentState = "Available";
+    return new Response(null, { status: 204 });
   };
   return { calls, client: new CodespacesLifecycleClient({
     token: "github_pat_test", owner: "Astrion-AGI", repo: "astrion-core",
@@ -39,9 +42,11 @@ test("stop issues only the Codespaces stop endpoint", async () => {
 test("restart stops and starts the exact configured Codespace", async () => {
   const { client, calls } = fixture();
   await client.control("restart");
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
   assert.match(calls[1].url, /\/stop$/);
-  assert.match(calls[2].url, /\/start$/);
+  assert.match(calls[2].url, /probable-space-goggles-r7v5gv79wpq5c55qw$/);
+  assert.equal(calls[2].method, "GET");
+  assert.match(calls[3].url, /\/start$/);
 });
 
 test("rejects missing credentials, unsafe names, and arbitrary actions", async () => {
