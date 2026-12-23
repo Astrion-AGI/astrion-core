@@ -8,10 +8,10 @@ function fixture({ state = "Available", repository = "Astrion-AGI/astrion-core" 
     calls.push({ url: String(url), method: options.method });
     if (options.method === "GET") return new Response(JSON.stringify({
       name: "probable-space-goggles-r7v5gv79wpq5c55qw",
-      state, repository: { full_name: repository }, git_status: { ref: "feat/evo-workspace-agent-runtime" },
+      state: currentState, repository: { full_name: repository }, git_status: { ref: "feat/evo-workspace-agent-runtime" },
       web_url: "https://github.com/codespaces/probable-space-goggles-r7v5gv79wpq5c55qw"
     }), { status: 200, headers: { "content-type": "application/json" } });
-    return new Response(null, { status: 204 });
+    if (String(url).endsWith("/stop")) currentState = "Shutdown";\n    if (String(url).endsWith("/start")) currentState = "Available";\n    return new Response(null, { status: 204 });
   };
   return { calls, client: new CodespacesLifecycleClient({
     token: "github_pat_test", owner: "Astrion-AGI", repo: "astrion-core",
