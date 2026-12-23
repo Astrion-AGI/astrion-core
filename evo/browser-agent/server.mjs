@@ -13,6 +13,7 @@ import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-pol
 import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
 import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { getTinyFishStatus, tinyFishSearch, tinyFishFetch } from "./tinyfish-client.mjs";
+import { getBrowserChildEnvironment } from "./browser-env.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -97,6 +98,7 @@ async function ensureBrowser() {
   context = await chromium.launchPersistentContext(PROFILE, {
     headless: REMOTE_MODE,
     ...INTERACTIVE_CONTEXT_POLICY,
+    env: getBrowserChildEnvironment(process.env),
     viewport: { width: 1440, height: 900 },
     proxy: { server: `http://127.0.0.1:${pinnedProxy.address().port}`, bypass: "<-loopback>" },
     args: ["--disable-background-networking", "--disable-sync", "--no-first-run", "--disable-webrtc"]
