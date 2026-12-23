@@ -25,7 +25,7 @@ export function validateCodeTask(task) {
     if (path.startsWith("/") || path.includes("\\") || path.split("/").some(part => !part || part === "." || part === "..")) {
       throw new Error("File path is unsafe.");
     }
-    if (!SAFE_PATH.test(path) || BLOCKED_PATH.test(path) || BLOCKED_FILES.has(path)) {
+    if (!SAFE_PATH.test(path) || BLOCKED_PATH.test(path) || BLOCKED_FILES.has(path) || BLOCKED_FILES.has(path.split("/").at(-1))) {
       throw new Error("File path is outside the E.V.O. coding allowlist: " + path);
     }
     const extension = path.slice(path.lastIndexOf("."));
@@ -39,7 +39,7 @@ export function validateCodeTask(task) {
     if (size > MAX_FILE_BYTES) throw new Error("File content exceeds the 200 KB limit.");
     totalBytes += size;
     if (totalBytes > MAX_TASK_BYTES) throw new Error("Task content exceeds the 1 MB aggregate limit.");
-    if (operation === "update") assertString(file.expectedSha, "Expected file SHA", 100);
+    if (operation === "update" && (typeof file.expectedSha !== "string" || !/^[a-f0-9]{40}$/i.test(file.expectedSha))) throw new Error("Expected file SHA must be a 40-character Git blob SHA.");
     return { path, operation, content, ...(operation === "update" ? { expectedSha: file.expectedSha } : {}) };
   });
   return { objective, files };
