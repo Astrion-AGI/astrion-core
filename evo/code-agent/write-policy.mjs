@@ -34,7 +34,7 @@ export function validateCodeTask(task) {
     seen.add(path);
     const operation = file.operation;
     if (!["create", "update"].includes(operation)) throw new Error("Only create and update operations are allowed.");
-    const content = assertString(file.content, "File content", MAX_FILE_BYTES);
+    if (typeof file.content !== "string" || !file.content.trim()) throw new Error("File content is missing or invalid.");\n    if (file.content.length > MAX_FILE_BYTES) throw new Error("File content exceeds the 200 KB limit.");\n    const content = file.content;
     const size = Buffer.byteLength(content, "utf8");
     if (size > MAX_FILE_BYTES) throw new Error("File content exceeds the 200 KB limit.");
     totalBytes += size;
