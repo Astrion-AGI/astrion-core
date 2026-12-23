@@ -83,3 +83,15 @@ export async function connectBrowserless({ chromium, env = process.env }) {
 }
 
 export const BROWSERLESS_DEFAULT_ALLOWED_DOMAINS = DEFAULT_ALLOWED_DOMAINS;
+
+/** Return false for missing, disconnected, or throwing Browserless handles. */
+export function isBrowserlessConnectionAlive(browser) {
+  if (!browser || typeof browser.isConnected !== "function") return false;
+  try { return browser.isConnected() === true; } catch { return false; }
+}
+
+/** A closed Playwright context can throw from pages(); treat it as unusable. */
+export function isBrowserContextUsable(context) {
+  if (!context || typeof context.pages !== "function") return false;
+  try { return Array.isArray(context.pages()); } catch { return false; }
+}
