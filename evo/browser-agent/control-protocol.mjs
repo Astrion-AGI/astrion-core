@@ -90,7 +90,7 @@ export function createBrowserApiRequest(command, payload) {
 export const CONTROL_COMMANDS = Object.freeze([...COMMANDS]);
 
 const RETRYABLE_READ_COMMANDS = new Set([
-  "status", "inspect", "workspace_status", "workspace_read", "github_status", "github_repositories",
+  "status", "inspect", "github_status", "github_repositories",
   "github_issues", "github_pulls", "github_workflows"
 ]);
 
