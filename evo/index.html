@@ -352,7 +352,7 @@ async function attachEngineeringProposal(proposal) {
     { id: "review", kind: "review", description: "Prepare the verified isolated changes for owner review." }
   ];
   const exactProposal = { objective: lastEngineeringTaskObjective, files: proposal.files.map(file => ({ path: file.path, operation: file.operation, content: file.content, ...(file.operation === "update" ? { expectedSha: file.expectedSha } : {}) })) };
-  const row = await waitWorkspaceCommand("engineering_task_attach", { taskId: lastEngineeringTaskId, plan, proposal: exactProposal });
+  const row = await waitWorkspaceCommand("engineering_task_attach", { taskId: lastEngineeringTaskId, plan, proposal: exactProposal, repairAttempt: lastRepairAttempt });
   lastEngineeringTaskProposalHash = row.result?.task?.proposalHash || null;
   lastEngineeringTaskState = "awaiting_approval";
   workspaceOutput(row);
