@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createEngineeringTask, validateEngineeringPlan, attachEngineeringPlan,
+  createEngineeringTask, validateEngineeringPlan, attachEngineeringPlan, attachEngineeringProposal,
   transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval,
   getEngineeringTaskCapabilities, ENGINEERING_ORCHESTRATOR_POLICY
 } from "./engineering-orchestrator.mjs";
@@ -14,6 +14,9 @@ const plan = [
   { id: "generate", kind: "code_generate", description: "Generate a bounded implementation proposal." },
   { id: "test", kind: "test", description: "Run the approved test suites." }
 ];
+const proposal = { objective: "Implement a safe operator foundation.", files: [
+  { path: "evo/code-agent/operator-example.mjs", operation: "create", content: "export const operatorReady = true;\\n" }
+] };
 
 function planningTask() {
   let task = createEngineeringTask({ taskId, objective: "Build supervised Codespace engineering orchestration.", requestedBy: owner, repository: "Astrion-AGI/astrion-core", baseRef: "feat/evo-workspace-agent-runtime", createdAt: at });
@@ -59,7 +62,7 @@ test("only the requesting owner can approve and approvals bind to exact proposal
   task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "worker", message: "Ready for approval.", at });
   const hash = "a".repeat(64);
   assert.throws(() => recordEngineeringApproval(task, { approvedBy: "other-user", taskHash: hash, expiresAt: Date.now() + 60_000, at }), /Only the requesting owner/);
-  task = recordEngineeringApproval(task, { approvedBy: owner, taskHash: hash, expiresAt: Date.now() + 60_000, at });
+  task = recordEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 60_000, at });
   assert.equal(getEngineeringTaskCapabilities(task).canExecuteCode, true);
   assert.throws(() => consumeEngineeringApproval(task, { approvedBy: owner, taskHash: "b".repeat(64) }), /No valid unconsumed approval/);
   const consumed = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: hash });
