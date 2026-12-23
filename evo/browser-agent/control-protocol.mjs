@@ -90,7 +90,11 @@ export function createBrowserApiRequest(command, payload) {
   if (command === "workspace_test") return { workspace: "test", payload };
   if (command === "code_generate") return { workspace: "code-generate", payload };
   if (command === "code_repair") return { workspace: "code-repair", payload };
-  if (command === "codespaces_status") return { path: "/integrations/codespaces/status", method: "GET" };\n  if (command === "codespaces_start") return { path: "/integrations/codespaces/control", method: "POST", body: { action: "start", confirmation: "START" } };\n  if (command === "codespaces_stop") return { path: "/integrations/codespaces/control", method: "POST", body: { action: "stop", confirmation: "STOP" } };\n  if (command === "codespaces_restart") return { path: "/integrations/codespaces/control", method: "POST", body: { action: "restart", confirmation: "RESTART" } };\n  if (command === "github_status") return { path: "/integrations/github/status", method: "GET" };
+  if (command === "codespaces_status") return { path: "/integrations/codespaces/status", method: "GET" };
+  if (command === "codespaces_start") return { path: "/integrations/codespaces/control", method: "POST", body: { action: "start", confirmation: "START" } };
+  if (command === "codespaces_stop") return { path: "/integrations/codespaces/control", method: "POST", body: { action: "stop", confirmation: "STOP" } };
+  if (command === "codespaces_restart") return { path: "/integrations/codespaces/control", method: "POST", body: { action: "restart", confirmation: "RESTART" } };
+  if (command === "github_status") return { path: "/integrations/github/status", method: "GET" };
   if (command === "github_repositories") return { path: "/integrations/github/repositories", method: "GET" };
   if (command === "github_issues") return { path: "/integrations/github/repos/" + encodeURIComponent(payload.owner) + "/" + encodeURIComponent(payload.repo) + "/issues" + (payload.state ? "?state=" + encodeURIComponent(payload.state) : ""), method: "GET" };
   if (command === "github_pulls") return { path: "/integrations/github/repos/" + encodeURIComponent(payload.owner) + "/" + encodeURIComponent(payload.repo) + "/pulls" + (payload.state ? "?state=" + encodeURIComponent(payload.state) : ""), method: "GET" };
