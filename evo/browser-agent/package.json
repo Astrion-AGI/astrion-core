@@ -6,7 +6,7 @@
   "description": "ASTRION E.V.O. AI-assisted supervised browser agent with local persistent desktop mode and remote read-only worker",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test"
+    "test": "node --test *.test.mjs ../code-agent/*.test.mjs"
   },
   "engines": {
     "node": ">=20"
