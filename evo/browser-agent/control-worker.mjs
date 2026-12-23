@@ -6,7 +6,7 @@ import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRe
 import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
-import { createEngineeringTask } from "../code-agent/engineering-orchestrator.mjs";
+import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
@@ -167,6 +167,37 @@ async function execute(row) {
     const task = createEngineeringTask({ ...payload, requestedBy: row.requested_by });
     const stored = await engineeringTaskStore.create(task);
     return { task: stored?.snapshot || task, revision: stored?.revision ?? task.revision };
+  }
+  if (request?.workspace === "engineering-task-transition") {
+    const stored = await engineeringTaskStore.get(payload.taskId);
+    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    const next = transitionEngineeringTask(stored.snapshot, { to: payload.to, actor: "evo-worker", message: payload.message });
+    const saved = await engineeringTaskStore.save(next, stored.revision);
+    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
+  }
+  if (request?.workspace === "engineering-task-attach") {
+    const stored = await engineeringTaskStore.get(payload.taskId);
+    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    let next = attachEngineeringPlan(stored.snapshot, payload.plan, { actor: "evo-worker" });
+    let saved = await engineeringTaskStore.save(next, stored.revision);
+    next = attachEngineeringProposal(saved?.snapshot || next, payload.proposal, { actor: "evo-worker" });
+    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
+    next = transitionEngineeringTask(saved?.snapshot || next, { to: "awaiting_approval", actor: "evo-worker", message: "Validated plan and exact code proposal are ready for owner approval." });
+    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
+    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
+  }
+  if (request?.workspace === "engineering-task-approve") {
+    if (!row.requested_by) throw new Error("An authenticated owner is required to approve engineering work.");
+    const stored = await engineeringTaskStore.get(payload.taskId);
+    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    let next = recordEngineeringApproval(stored.snapshot, {
+      approvedBy: row.requested_by, taskHash: payload.taskHash, expiresAt: Date.now() + 5 * 60_000
+    });
+    let saved = await engineeringTaskStore.save(next, stored.revision);
+    next = consumeEngineeringApproval(saved?.snapshot || next, { approvedBy: row.requested_by, taskHash: payload.taskHash });
+    next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal for isolated execution." });
+    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
+    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
   }
   if (request?.workspace === "engineering-task-get") {
     const stored = await engineeringTaskStore.get(payload.taskId);
