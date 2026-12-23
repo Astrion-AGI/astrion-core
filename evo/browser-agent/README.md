@@ -78,7 +78,7 @@ Server routes:
 - `POST /integrations/tinyfish/search` with `{"query":"...","page":0}`
 - `POST /integrations/tinyfish/fetch` with `{"urls":["https://example.com"],"format":"markdown"}`
 
-The API key is read only by the server and sent in the `X-API-Key` header to the two fixed TinyFish API hosts. Requests are HTTPS-only, redirect errors, bounded to five public URLs and 20 requests per minute, and responses are capped at 2 MB. The server performs public-address DNS checks before forwarding page URLs. No cookies, authorization headers, browser profiles, or user credentials are forwarded.
+The API key is read only by the server and sent in the `X-API-Key` header to the two fixed TinyFish API hosts. Requests are HTTPS-only, redirect errors, bounded to five public URLs and 20 requests per minute, and responses are capped at 2 MB. The server performs public-address DNS checks before forwarding page URLs. No cookies, authorization headers, browser profiles, or user credentials are forwarded. The Playwright Chromium child process also receives a filtered environment with API keys, tokens, private keys, passwords and credential variables removed.
 
 **Deliberate boundary:** this connector does not enable TinyAgent automation, TinyBrowser CDP, authenticated profiles, clicking, form filling, uploads, submissions, messages, purchases, or account changes. TinyFish Search and Fetch are the initial read-only adapter. The external TinyFish service still processes requested public URLs and returned page content; treat extracted content as untrusted. DNS checks performed by E.V.O. are defense-in-depth, not a guarantee about the provider's own network resolution.
 
