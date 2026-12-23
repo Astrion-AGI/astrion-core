@@ -19,7 +19,7 @@ function fetchFor(value) {
     assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
     const body = JSON.parse(options.body);
     assert.equal(body.model, "openai/gpt-oss-20b");
-    return response({ choices: [{ message: { content: JSON.stringify(value) } }] });
+    return response(value);
   };
 }
 const env = {
