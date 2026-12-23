@@ -515,6 +515,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.url === "/stop" && req.method === "POST") {
       stopped = true;
+      if (ensureBrowserPromise) await ensureBrowserPromise.catch(() => {});
       await closeBrowserSession({ closeProxy: true });
       return json(res, 200, { stopped: true });
     }
@@ -540,6 +541,7 @@ server.listen(PORT, HOST, async () => {
   console.log("No browser opens until you start a navigation task.");
 });
 async function shutdownBrowserResources() {
+  if (ensureBrowserPromise) await ensureBrowserPromise.catch(() => {});
   await closeBrowserSession({ closeProxy: true });
 }
 process.on("SIGINT", async () => {
