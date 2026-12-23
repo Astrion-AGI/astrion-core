@@ -42,11 +42,12 @@ export function validateControlCommand(row) {
     exact("taskId");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId)) throw new Error("engineering_task_get requires a valid task ID.");
   } else if (row.command === "engineering_task_transition") {
-    exact("taskId", "to", "message");
+    exact("taskId", "to", "message", "evidence");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
         !["inspecting", "planning", "testing", "repairing", "ready_for_review", "blocked", "failed", "cancelled"].includes(payload.to) ||
-        typeof payload.message !== "string" || !payload.message.trim() || payload.message.length > 2000) {
-      throw new Error("engineering_task_transition requires a valid task ID, allowed state and bounded message.");
+        typeof payload.message !== "string" || !payload.message.trim() || payload.message.length > 2000 ||
+        (payload.evidence !== undefined && (!payload.evidence || typeof payload.evidence !== "object" || Array.isArray(payload.evidence) || JSON.stringify(payload.evidence).length > 30000))) {
+      throw new Error("engineering_task_transition requires a valid task ID, allowed state, bounded message and optional bounded evidence object.");
     }
   } else if (row.command === "engineering_task_attach") {
     exact("taskId", "plan", "proposal");
