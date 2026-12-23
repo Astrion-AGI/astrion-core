@@ -28,7 +28,10 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       ASTRION_BROWSER_PORT: String(port),
       CODESPACES: "true",
       CODESPACE_NAME: `astrion-ci-${port}`,
-      GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev"
+      GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev",
+      ASTRION_EVO_PROVIDER: "groq",
+      ASTRION_GROQ_API_KEY: "test-groq-secret-never-return-this",
+      ASTRION_GROQ_MODEL: "openai/gpt-oss-20b"
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -63,6 +66,11 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(diagnostics.forwardingDomainPresent, true);
     assert.equal(diagnostics.dashboardOriginConfigured, true);
     assert.equal(diagnostics.portListening, true);
+    assert.equal(diagnostics.plannerConfigured, true, "Groq credentials must mark the planner as configured");
+    assert.equal(diagnostics.plannerProvider, "groq");
+    assert.equal(diagnostics.plannerProviderSupported, true);
+    assert.equal(diagnostics.plannerModel, "openai/gpt-oss-20b");
+    assert.equal(diagnostics.plannerCredentialVariable, "ASTRION_GROQ_API_KEY");
     let token;
     for (let i = 0; i < 20 && !token; i++) {
       try { token = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim(); } catch {}
@@ -124,6 +132,11 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(cookieStatus.status, 200, "session cookie should authenticate the dashboard API");
     const cookieStatusBody = await cookieStatus.json();
     assert.equal(cookieStatusBody.status, "ready");
+    assert.equal(cookieStatusBody.aiPlannerConfigured, true);
+    assert.equal(cookieStatusBody.aiProvider, "groq");
+    assert.equal(cookieStatusBody.aiProviderSupported, true);
+    assert.equal(cookieStatusBody.aiModel, "openai/gpt-oss-20b");
+    assert.doesNotMatch(JSON.stringify({ diagnostics, cookieStatusBody }), /test-groq-secret-never-return-this/, "provider credentials must never be returned by diagnostics");
 
     const csrfResponse = await fetch(base + "/csrf", { headers: { Cookie: `evo_session=${sessionCookie}` } });
     assert.equal(csrfResponse.status, 200);
