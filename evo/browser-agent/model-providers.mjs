@@ -100,7 +100,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
         { role: "user", content: prompt }
       ],
       response_format: { type: "json_object" },
-      max_tokens: maxOutputTokens,
+      ...(provider === "groq" ? { max_completion_tokens: maxOutputTokens } : { max_tokens: maxOutputTokens }),
       stream: false
     };
   }
