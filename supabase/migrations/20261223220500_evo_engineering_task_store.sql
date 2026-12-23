@@ -167,7 +167,7 @@ ALTER TABLE private.evo_control_commands
     'workspace_status','workspace_read','workspace_apply','workspace_test',
     'code_generate','code_repair',
     'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
-    'engineering_task_create','engineering_task_get'
+    'engineering_task_create','engineering_task_get','engineering_task_transition','engineering_task_attach','engineering_task_approve'
   ]::text[]));
 
 CREATE OR REPLACE FUNCTION public.evo_enqueue_workspace_command(p_command text, p_payload jsonb DEFAULT '{}'::jsonb)
