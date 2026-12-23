@@ -212,14 +212,14 @@ let lastEngineeringTaskId = null;
 let lastEngineeringTaskState = null;
 let lastEngineeringTaskObjective = "";
 let lastEngineeringTaskProposalHash = null;
+let lastWorkspaceTaskId = null;
+let lastWorkspaceHeadSha = null;
 const lastTestSuitesPassed = new Set();
 try {
   lastEngineeringTaskId = localStorage.getItem("astrion-evo-last-task-id") || null;
   lastWorkspaceTaskId = localStorage.getItem("astrion-evo-last-workspace-task-id") || null;
   if (lastEngineeringTaskId) $("workspaceTaskRefresh").disabled = false;
 } catch {}
-let lastWorkspaceTaskId = null;
-let lastWorkspaceHeadSha = null;
 function workspaceOutput(value) {
   $("workspaceCommandOutput").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
@@ -406,6 +406,7 @@ $("workspaceTaskRefresh").onclick = async () => {
     $("workspaceTestCode").disabled = !(lastWorkspaceTaskId && lastEngineeringTaskState === "testing");
     $("workspaceTestBrowser").disabled = !(lastWorkspaceTaskId && lastEngineeringTaskState === "testing");
     $("workspaceRepair").disabled = !(lastEngineeringTaskState === "repairing" && Boolean(lastTestOutput) && lastRepairAttempt < 2);
+    workspaceOutput(row);
     status("workspaceTaskStatus", "Saved task loaded · " + lastEngineeringTaskId + " · " + lastEngineeringTaskState + " · revision " + (row.result?.revision ?? "unknown"));
   } catch (e) { status("workspaceTaskStatus", e.message, true); }
 };
@@ -426,7 +427,6 @@ $("workspaceGenerate").onclick = async () => {
     lastProposedGoal = goal;
     lastProposedTask = null;
     lastTestOutput = "";
-    lastRepairAttempt = 0;
     $("workspaceRepair").disabled = true;
     status("workspaceCommandStatus", "E.V.O. is reading the selected repository files…");
     const files = await readCodeSnapshots();
