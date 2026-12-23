@@ -162,6 +162,8 @@ async function execute(row) {
   if (request?.workspace === "test") return runWorkspaceTests(payload);
   if (request?.workspace === "engineering-task-create") {
     if (!row.requested_by) throw new Error("An authenticated owner is required to create an engineering task.");
+    const allowedRepository = (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core");
+    if (payload.repository !== allowedRepository) throw new Error("Engineering tasks are restricted to the configured ASTRION repository.");
     const task = createEngineeringTask({ ...payload, requestedBy: row.requested_by });
     const stored = await engineeringTaskStore.create(task);
     return { task: stored?.snapshot || task, revision: stored?.revision ?? task.revision };
