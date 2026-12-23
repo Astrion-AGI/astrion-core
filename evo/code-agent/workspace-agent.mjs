@@ -79,6 +79,7 @@ export async function getWorkspaceStatus(taskId) {
     workspace: taskId ? "isolated-task-worktree" : "existing-codespace",
     taskId: taskId || null,
     branch: info.branch,
+    headSha: info.headSha,
     clean: info.clean,
     status: info.status,
     diffStat: info.diffStat,
