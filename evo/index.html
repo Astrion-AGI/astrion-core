@@ -27,7 +27,7 @@
 <div class="actions"><button id="workspaceInspect" class="btn secondary">Inspect Codespace</button><button id="workspaceRefresh" class="btn secondary">Refresh command result</button></div>
 <div class="actions">
 <button id="codespacesStatus" class="btn secondary">Check Codespace status</button>
-<button id="codespacesStart" class="btn primary">Start Codespace</button>
+<button id="codespacesStart" class="btn primary" disabled>Start requires external controller</button>
 <button id="codespacesStop" class="btn secondary">Stop Codespace</button>
 <button id="codespacesRestart" class="btn secondary">Restart Codespace</button>
 </div>
@@ -265,12 +265,7 @@ async function runCodespacesStatus() {
   } catch (e) { status("workspaceCommandStatus", e.message, true); }
 }
 async function runCodespacesStart() {
-  if (!confirm("Start the configured ASTRION Codespace?")) return;
-  try {
-    const row = await waitWorkspaceCommand("codespaces_start", {}, 90000);
-    workspaceOutput(row);
-    status("workspaceCommandStatus", "GitHub accepted the Codespace start request. Check status again to verify it is available.");
-  } catch (e) { status("workspaceCommandStatus", e.message, true); }
+  status("workspaceCommandStatus", "Starting a fully stopped Codespace requires an independent always-on controller. This E.V.O. worker runs inside the target Codespace and cannot wake itself.", true);
 }
 async function runCodespacesStopOrRestart(command) {
   const action = command === "codespaces_stop" ? "stop" : "restart";
