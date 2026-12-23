@@ -41,7 +41,7 @@ function boundFiles(files) {
         typeof file.sha !== "string" || !/^[a-f0-9]{40}$/i.test(file.sha)) {
       throw new Error("Each source snapshot requires a path, content and exact Git blob SHA.");
     }
-    if (seen.has(file.path)) throw new Error("Duplicate source paths are not allowed.");
+    const safePath = /^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/.test(file.path) &&\n      !file.path.startsWith("/") && !file.path.includes("\\\\") &&\n      !file.path.split("/").some(part => !part || part === "." || part === "..") &&\n      !/(?:^|\\/)(?:\\.git|\\.github|\\.devcontainer|node_modules|dist|build|coverage|\\.env(?:\\.|$)|secrets?)(?:\\/|$)/i.test(file.path) &&\n      !["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(file.path.split("/").at(-1));\n    if (!safePath) throw new Error("Repository snapshot path is outside the E.V.O. coding allowlist.");\n    if (seen.has(file.path)) throw new Error("Duplicate source paths are not allowed.");
     seen.add(file.path);
     bytes += Buffer.byteLength(file.content, "utf8");
     if (bytes > MAX_CONTEXT_BYTES) throw new Error("Coding context exceeds 120 KB.");
