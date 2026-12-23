@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { validateCodeTask } from "./write-policy.mjs";
 const TASK_ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const STATES = new Set([
   "queued", "inspecting", "planning", "awaiting_approval", "executing",
@@ -77,6 +79,20 @@ export function validateEngineeringPlan(plan) {
   });
 }
 
+export function attachEngineeringProposal(task, proposal, { actor, at = new Date().toISOString() } = {}) {
+  if (!task || task.state !== "planning") throw new Error("A task must be in planning state before attaching a code proposal.");
+  const validated = validateCodeTask(proposal);
+  const proposalHash = createHash("sha256").update(JSON.stringify(validated)).digest("hex");
+  const next = clone(task);
+  next.proposal = validated;
+  next.proposalHash = proposalHash;
+  next.revision += 1;
+  next.updatedAt = at;
+  next.events.push({ revision: next.revision, from: "planning", to: "planning", actor: text(actor, "Proposal author", 128), message: "Attached exact code proposal " + proposalHash + ".", at });
+  if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  return next;
+}
+
 export function transitionEngineeringTask(task, { to, actor, message, at = new Date().toISOString(), evidence = null }) {
   if (!task || task.schemaVersion !== 1 || !STATES.has(task.state)) throw new Error("A valid E.V.O. engineering task snapshot is required.");
   if (!STATES.has(to) || !TRANSITIONS[task.state].has(to)) {
@@ -88,7 +104,7 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   if (to === "executing" && !task.approvals.some(item => item.scope === "exact-code-task" && item.approvedBy === who)) {
     throw new Error("An exact code-task approval from the requesting owner is required before execution.");
   }
-  if (to === "awaiting_approval" && !Array.isArray(task.plan)) throw new Error("A reviewed plan is required before approval.");
+  if (to === "awaiting_approval" && (!Array.isArray(task.plan) || task.plan.length < 1 || !/^[a-f0-9]{64}$/.test(task.proposalHash || ""))) throw new Error("A reviewed plan and exact code proposal are required before approval.");
   const next = clone(task);
   const from = next.state;
   next.state = to;
@@ -116,7 +132,7 @@ export function recordEngineeringApproval(task, { approvedBy, taskHash, expiresA
   if (!task || task.state !== "awaiting_approval") throw new Error("The task is not awaiting owner approval.");
   const owner = text(approvedBy, "Approving owner", 128);
   if (owner !== task.requestedBy) throw new Error("Only the requesting owner may approve this engineering task.");
-  if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash)) throw new Error("Approval must bind to the exact SHA-256 task proposal.");
+  if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash) || taskHash !== task.proposalHash) throw new Error("Approval must bind to the exact SHA-256 code proposal attached to this task.");
   if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() || expiresAt > Date.now() + 15 * 60_000) {
     throw new Error("Approval must expire within 15 minutes.");
   }
@@ -143,7 +159,7 @@ export function getEngineeringTaskCapabilities(task) {
   return Object.freeze({
     canInspect: ["queued", "inspecting", "blocked", "failed"].includes(state),
     canPlan: ["planning", "blocked"].includes(state),
-    canRequestApproval: state === "planning" && Array.isArray(task.plan) && task.plan.length > 0,
+    canRequestApproval: state === "planning" && Array.isArray(task.plan) && task.plan.length > 0 && /^[a-f0-9]{64}$/.test(task.proposalHash || ""),
     canExecuteCode: state === "awaiting_approval" && task.approvals.some(a => !a.consumed && a.expiresAt > Date.now()),
     canTest: state === "testing",
     canRepair: state === "testing",
