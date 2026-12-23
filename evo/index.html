@@ -394,6 +394,7 @@ $("workspaceRepair").onclick = async () => {
   if (!lastProposedTask || !lastTestOutput || lastRepairAttempt >= 2 || !lastWorkspaceTaskId) return;
   $("workspaceRepair").disabled = true;
   try {
+    if (lastEngineeringTaskState === "repairing") await persistEngineeringTransition("planning", "E.V.O. is planning a bounded repair from the captured test failure.");
     const files = await readCodeSnapshots(lastWorkspaceTaskId, lastProposedTask.files.map(file => file.path));
     const attempt = lastRepairAttempt + 1;
     const row = await waitWorkspaceCommand("code_repair", {
@@ -404,8 +405,9 @@ $("workspaceRepair").onclick = async () => {
     if (!proposal?.files?.length) throw new Error("E.V.O. could not produce a safe repair from the supplied test evidence.");
     lastProposedTask = proposal;
     lastRepairAttempt = attempt;
+    await attachEngineeringProposal(proposal);
     $("workspaceFiles").value = JSON.stringify(proposal.files, null, 2);
-    status("workspaceCommandStatus", "Repair proposal " + attempt + " of 2 is ready. Review and approve it for the same isolated worktree.");
+    status("workspaceCommandStatus", "Repair proposal " + attempt + " of 2 is saved to the persistent task. Review and approve it for the same isolated worktree.");
   } catch (e) { status("workspaceCommandStatus", e.message, true); }
   finally { $("workspaceRepair").disabled = !lastTestOutput || lastRepairAttempt >= 2; }
 };
