@@ -1,9 +1,9 @@
 const MAX_FILE_BYTES = 200_000;
 const MAX_TASK_BYTES = 1_000_000;
-const SAFE_BRANCH = /^evo\\/task-[a-z0-9][a-z0-9-]{0,47}$/;
-const SAFE_PATH = /^(?:agents|evo|product|research|prototype)\\/[A-Za-z0-9._/-]+$/;
+const SAFE_BRANCH = /^evo\/task-[a-z0-9][a-z0-9-]{0,47}$/;
+const SAFE_PATH = /^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/;
 const ALLOWED_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml"]);
-const BLOCKED_PATH = /(?:^|\\/)(?:\\.git|\\.github|\\.devcontainer|node_modules|dist|build|coverage|\\.env(?:\\.|$)|secrets?)(?:\\/|$)/i;
+const BLOCKED_PATH = /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i;
 const BLOCKED_FILES = new Set(["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "supabase/config.toml"]);
 
 function assertString(value, label, max) {
@@ -22,7 +22,7 @@ export function validateCodeTask(task) {
   const files = task.files.map(file => {
     if (!file || typeof file !== "object" || Array.isArray(file)) throw new Error("Each file change must be an object.");
     const path = assertString(file.path, "File path", 300);
-    if (path.startsWith("/") || path.includes("\\\\") || path.split("/").some(part => !part || part === "." || part === "..")) {
+    if (path.startsWith("/") || path.includes("\\") || path.split("/").some(part => !part || part === "." || part === "..")) {
       throw new Error("File path is unsafe.");
     }
     if (!SAFE_PATH.test(path) || BLOCKED_PATH.test(path) || BLOCKED_FILES.has(path)) {
