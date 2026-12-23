@@ -41,10 +41,24 @@ export function listSupportedProviders() {
   return Object.keys(PROVIDERS);
 }
 
-export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, env = process.env } = {}) {
+// Report safe configuration metadata only; never expose credential values.
+export function getProviderConfiguration({ env = process.env } = {}) {
+  const provider = env.ASTRION_EVO_PROVIDER || "openai";
+  const config = PROVIDERS[provider];
+  if (!config) return { provider, supported: false, configured: false, model: null, credentialVariable: null };
+  const primaryKey = typeof env[config.keyEnv] === "string" ? env[config.keyEnv].trim() : "";
+  const fallbackKey = config.fallbackKeyEnv && typeof env[config.fallbackKeyEnv] === "string" ? env[config.fallbackKeyEnv].trim() : "";
+  const credentialVariable = primaryKey ? config.keyEnv : fallbackKey ? config.fallbackKeyEnv : config.keyEnv;
+  const model = (config.modelEnv && env[config.modelEnv]) || env.ASTRION_EVO_MODEL || config.defaultModel;
+  return { provider, supported: true, configured: Boolean(primaryKey || fallbackKey), model, credentialVariable };
+}
+
+export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, maxOutputTokens = 350, env = process.env } = {}) {
   const config = PROVIDERS[provider];
   if (!config) throw new TypeError("Unsupported E.V.O. model provider.");
-  const key = apiKey ?? env[config.keyEnv] ?? (config.fallbackKeyEnv ? env[config.fallbackKeyEnv] : "");
+  const primaryKey = env[config.keyEnv];
+  const fallbackKey = config.fallbackKeyEnv ? env[config.fallbackKeyEnv] : "";
+  const key = apiKey ?? (typeof primaryKey === "string" && primaryKey.trim() ? primaryKey : fallbackKey);
   if (typeof key !== "string" || !key.trim()) {
     const error = new Error(`AI planning is not configured. Add ${config.keyEnv} to the trusted server environment.`);
     error.statusCode = 503;
@@ -63,7 +77,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
       instructions,
       input: prompt,
       text: { format: { type: "json_object" } },
-      max_output_tokens: 350
+      max_output_tokens: maxOutputTokens
     };
   } else if (config.kind === "anthropic") {
     headers = {
@@ -73,7 +87,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
     };
     body = {
       model: selectedModel,
-      max_tokens: 350,
+      max_tokens: maxOutputTokens,
       system: instructions,
       messages: [{ role: "user", content: prompt }]
     };
@@ -86,7 +100,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
         { role: "user", content: prompt }
       ],
       response_format: { type: "json_object" },
-      max_tokens: 350,
+      ...(provider === "groq" ? { max_completion_tokens: maxOutputTokens } : { max_tokens: maxOutputTokens }),
       stream: false
     };
   }
@@ -115,8 +129,8 @@ export function extractProviderText(provider, data) {
   return "";
 }
 
-export async function requestModelPlan({ provider = "openai", apiKey, model, instructions, input, fetchImpl = fetch, signal, env = process.env } = {}) {
-  const request = buildProviderRequest({ provider, apiKey, model, instructions, input, signal, env });
+export async function requestModelPlan({ provider = "openai", apiKey, model, instructions, input, fetchImpl = fetch, signal, maxOutputTokens = 350, env = process.env } = {}) {
+  const request = buildProviderRequest({ provider, apiKey, model, instructions, input, signal, maxOutputTokens, env });
   const response = await fetchImpl(request.url, request.options);
   if (!response.ok) {
     const status = response.status;

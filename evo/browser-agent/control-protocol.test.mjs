@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_create","engineering_task_get","engineering_task_transition","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary","workspace_shell","workspace_exec"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
@@ -118,6 +118,9 @@ test("automatic retries are limited to idempotent read-only commands and transie
 
 test("workspace commands expose bounded operations and never arbitrary shell", () => {
   assert.deepEqual(validateControlCommand({ command: "workspace_status", payload: {} }), {});
+  assert.deepEqual(validateControlCommand({ command: "workspace_status", payload: { taskId: "task-workspace-001" } }), { taskId: "task-workspace-001" });
+  assert.throws(() => validateControlCommand({ command: "workspace_status", payload: { taskId: "../unsafe" } }), /taskId/i);
+  assert.deepEqual(createBrowserApiRequest("workspace_status", { taskId: "task-workspace-001" }), { workspace: "status", payload: { taskId: "task-workspace-001" } });
   assert.deepEqual(validateControlCommand({ command: "workspace_read", payload: { path: "evo/index.html" } }), { path: "evo/index.html" });
   assert.throws(() => validateControlCommand({ command: "workspace_read", payload: { path: "../.env" } }), /relative path/i);
   assert.throws(() => validateControlCommand({ command: "workspace_read", payload: { path: "evo/index.html", command: "cat" } }), /unsupported/i);
@@ -125,4 +128,46 @@ test("workspace commands expose bounded operations and never arbitrary shell", (
   assert.throws(() => validateControlCommand({ command: "workspace_test", payload: { taskId: "task-workspace-001", suite: "shell" } }), /approved test suite/i);
   assert.throws(() => validateControlCommand({ command: "workspace_apply", payload: { taskId: "task-workspace-001", task: {}, approval: {}, command: "rm -rf" } }), /unsupported/i);
   assert.equal(createBrowserApiRequest("workspace_apply", {}).workspace, "apply");
+});
+
+
+test("coding commands accept bounded model inputs and map to proposal-only worker routes", () => {
+  const files = [{ path: "evo/code-agent/example.mjs", sha: "a".repeat(40), content: "export const value = 1;" }];
+  assert.deepEqual(validateControlCommand({ command: "code_generate", payload: { goal: "Add a helper", files } }), { goal: "Add a helper", files });
+  assert.equal(createBrowserApiRequest("code_generate", { goal: "Add a helper", files }).workspace, "code-generate");
+  assert.deepEqual(validateControlCommand({ command: "code_repair", payload: {
+    goal: "Fix helper", previousTask: { objective: "x", files: [] }, files,
+    testOutput: "AssertionError", attempt: 1
+  }}).attempt, 1);
+  assert.equal(createBrowserApiRequest("code_repair", {}).workspace, "code-repair");
+  assert.throws(() => validateControlCommand({ command: "code_repair", payload: {
+    goal: "Fix helper", previousTask: {}, files, testOutput: "x", attempt: 3
+  }}), /repair/i);
+});
+
+test("Codespaces lifecycle commands are allowlisted and require no caller-supplied token", () => {
+  for (const command of ["codespaces_status", "codespaces_start", "codespaces_stop", "codespaces_restart"]) {
+    assert.deepEqual(validateControlCommand({ command, payload: {} }), {});
+  }
+  assert.equal(createBrowserApiRequest("codespaces_status", {}).method, "GET");
+  assert.deepEqual(createBrowserApiRequest("codespaces_stop", {}).body, { action: "stop", confirmation: "STOP" });
+  assert.deepEqual(createBrowserApiRequest("codespaces_restart", {}).body, { action: "restart", confirmation: "RESTART" });
+  assert.throws(() => validateControlCommand({ command: "codespaces_stop", payload: { token: "secret" } }), /unsupported/i);
+});
+
+test("persistent engineering task queue commands validate bounded owner-scoped inputs", () => {
+  const create = { taskId: "task-engineering-001", objective: "Build the next operator milestone.", repository: "Astrion-AGI/astrion-core", baseRef: "feat/evo-workspace-agent-runtime" };
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_create", payload: create }), create);
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_get", payload: { taskId: create.taskId } }), { taskId: create.taskId });
+  assert.throws(() => validateControlCommand({ command: "engineering_task_create", payload: { ...create, baseRef: "../main" } }), /base ref/i);
+  assert.throws(() => validateControlCommand({ command: "engineering_task_get", payload: { taskId: "../bad" } }), /task ID/i);
+  assert.throws(() => validateControlCommand({ command: "engineering_task_approve", payload: { taskId: create.taskId, taskHash: "bad" } }), /proposal hash/i);
+  assert.equal(createBrowserApiRequest("engineering_task_create", { task: create }).workspace, "engineering-task-create");
+  assert.equal(createBrowserApiRequest("engineering_task_get", { taskId: create.taskId }).workspace, "engineering-task-get");
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_transition", payload: { taskId: create.taskId, to: "planning", message: "Plan the task." } }).to, "planning");
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_transition", payload: { taskId: create.taskId, to: "testing", message: "Test progress.", evidence: { passedSuites: ["code-agent"] } } }).evidence, { passedSuites: ["code-agent"] });
+  assert.throws(() => validateControlCommand({ command: "engineering_task_attach", payload: { taskId: create.taskId, plan: [], proposal: {}, repairAttempt: 3 } }), /repair count/i);
+  assert.throws(() => validateControlCommand({ command: "engineering_task_transition", payload: { taskId: create.taskId, to: "executing", message: "Skip owner approval." } }), /allowed state/i);
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_attach", payload: { taskId: create.taskId, plan: [{ id: "inspect", kind: "inspect", description: "Inspect." }], proposal: { objective: "Test", files: [] } } }).taskId, create.taskId);
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_approve", payload: { taskId: create.taskId, taskHash: "a".repeat(64) } }).taskHash, "a".repeat(64));
 });

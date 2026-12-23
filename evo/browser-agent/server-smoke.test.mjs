@@ -28,7 +28,10 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       ASTRION_BROWSER_PORT: String(port),
       CODESPACES: "true",
       CODESPACE_NAME: `astrion-ci-${port}`,
-      GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev"
+      GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev",
+      ASTRION_EVO_PROVIDER: "groq",
+      ASTRION_GROQ_API_KEY: "test-groq-secret-never-return-this",
+      ASTRION_GROQ_MODEL: "openai/gpt-oss-20b"
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -48,7 +51,14 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.ok(health?.ok, "server should start and answer its health endpoint");
     const healthInfo = await health.json();
     assert.equal(healthInfo.service, "ASTRION E.V.O. Browser Agent");
-    assert.equal(healthInfo.version, "0.3.5");
+    assert.equal(healthInfo.version, "0.3.6");
+    assert.deepEqual(healthInfo.planner, {
+      provider: "groq",
+      supported: true,
+      configured: true,
+      model: "openai/gpt-oss-20b"
+    }, "public health should expose only non-sensitive provider readiness metadata");
+    assert.doesNotMatch(JSON.stringify(healthInfo), /test-groq-secret-never-return-this/, "public health must never expose provider secrets");
     assert.equal((await fetch(base + "/diagnostics")).status, 401);
     const internal = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim();
     const diagnosticsResponse = await fetch(base + "/diagnostics", { headers: { authorization: "Bearer " + internal } });
@@ -63,6 +73,11 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(diagnostics.forwardingDomainPresent, true);
     assert.equal(diagnostics.dashboardOriginConfigured, true);
     assert.equal(diagnostics.portListening, true);
+    assert.equal(diagnostics.plannerConfigured, true);
+    assert.equal(diagnostics.plannerProvider, "groq");
+    assert.equal(diagnostics.plannerProviderSupported, true);
+    assert.equal(diagnostics.plannerModel, "openai/gpt-oss-20b");
+    assert.equal(diagnostics.plannerCredentialVariable, "ASTRION_GROQ_API_KEY");
     let token;
     for (let i = 0; i < 20 && !token; i++) {
       try { token = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim(); } catch {}
@@ -124,6 +139,12 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(cookieStatus.status, 200, "session cookie should authenticate the dashboard API");
     const cookieStatusBody = await cookieStatus.json();
     assert.equal(cookieStatusBody.status, "ready");
+    assert.equal(cookieStatusBody.aiPlannerConfigured, true);
+    assert.equal(cookieStatusBody.aiProvider, "groq");
+    assert.equal(cookieStatusBody.aiProviderSupported, true);
+    assert.equal(cookieStatusBody.aiModel, "openai/gpt-oss-20b");
+    assert.equal(cookieStatusBody.aiCredentialVariable, "ASTRION_GROQ_API_KEY");
+    assert.doesNotMatch(JSON.stringify({ diagnostics, cookieStatusBody }), /test-groq-secret-never-return-this/);
 
     const csrfResponse = await fetch(base + "/csrf", { headers: { Cookie: `evo_session=${sessionCookie}` } });
     assert.equal(csrfResponse.status, 200);
@@ -147,8 +168,14 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const navigationText = await navigation.text();
     assert.equal(navigation.status, 200, navigationText);
     const navigationResult = JSON.parse(navigationText);
-    assert.equal(navigationResult.page.url, "https://example.com/");
+    const navigationUrl = new URL(navigationResult.page.url);
+    assert.equal(navigationUrl.origin, "https://example.com");
+    assert.equal(navigationUrl.pathname, "/");
     assert.match(navigationResult.page.title, /Example Domain/);
+    const liveDiagnosticsResponse = await fetch(base + "/diagnostics", { headers: { authorization: "Bearer " + internal } });
+    const liveDiagnostics = await liveDiagnosticsResponse.json();
+    assert.equal(liveDiagnostics.browserOpen, true);
+    assert.equal(liveDiagnostics.currentUrl, navigationResult.page.url);
     const linkPrepare = await fetch(base + "/prepare", {
       method: "POST",
       headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },

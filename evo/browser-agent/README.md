@@ -28,8 +28,8 @@ On Windows, run `setup-windows.ps1` in PowerShell. On macOS/Linux, run `bash set
 
 The service binds only to `127.0.0.1`, generates a random bearer token at startup, and opens a local dashboard. Keep the terminal open. Browser cookies and profile data remain in the local profile directory and are not uploaded.
 
-Local API routes require authentication:
-- `GET /health`, `GET /status`
+The public `GET /health` endpoint exposes only service liveness and non-sensitive planner metadata (selected provider, model, and whether its credential is configured). It never exposes credentials, browser state, visited URLs, host details, or actions. All operational diagnostics and browser APIs remain authenticated:
+- `GET /status`, `GET /diagnostics`
 - `POST /navigate`, `GET /inspect`
 - `POST /prepare`, `POST /execute`
 - `POST /stop`

@@ -4,7 +4,11 @@ import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
+import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
+import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
+import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
+import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
+import { getWorkerRuntimeMs, shouldStopBeforeClaim } from "./worker-runtime.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
@@ -15,11 +19,14 @@ const WORKER_PIDFILE = "/tmp/astrion-evo-control-worker.pid";
 const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
 const BASE = String(process.env.ASTRION_SUPABASE_URL || "").replace(/\/$/, "");
 const KEY = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
-
+const MAX_RUNTIME_MS = getWorkerRuntimeMs(process.env.ASTRION_WORKER_MAX_RUNTIME_MS);
+const POLL_INTERVAL_MS = 2000;
 if (!BASE.startsWith("https://") || !KEY) {
   console.error("E.V.O. control bridge disabled: Supabase URL or service-role secret is missing.");
   process.exit(2);
 }
+
+const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
 
 await writeFile(WORKER_PIDFILE, String(process.pid), { mode: 0o600 });
 
@@ -150,22 +157,85 @@ async function execute(row) {
   if (row.command === "status") return { ...(await health()), worker: "online",
     allowedCommands: CONTROL_COMMANDS };
   const request = createBrowserApiRequest(row.command, payload);
-  if (request?.workspace === "status") return getWorkspaceStatus();
+  if (request?.workspace === "status") return getWorkspaceStatus(payload.taskId);
   if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
-  if (request?.workspace === "apply") return createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
+  if (request?.workspace === "apply") return payload.approval?.existingTask === true
+    ? applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
+    : createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
   if (request?.workspace === "test") return runWorkspaceTests(payload);
-  if (request) return api(request.path, request.method, request.body);
+  if (request?.workspace === "engineering-task-create") {
+    if (!row.requested_by) throw new Error("An authenticated owner is required to create an engineering task.");
+    const allowedRepository = (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core");
+    if (payload.repository !== allowedRepository) throw new Error("Engineering tasks are restricted to the configured ASTRION repository.");
+    const task = createEngineeringTask({ ...payload, requestedBy: row.requested_by });
+    const stored = await engineeringTaskStore.create(task);
+    return { task: stored?.snapshot || task, revision: stored?.revision ?? task.revision };
+  }
+  if (request?.workspace === "engineering-task-transition") {
+    const stored = await engineeringTaskStore.get(payload.taskId);
+    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    const next = transitionEngineeringTask(stored.snapshot, { to: payload.to, actor: "evo-worker", message: payload.message, evidence: payload.evidence ?? null });
+    const saved = await engineeringTaskStore.save(next, stored.revision);
+    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
+  }
+  if (request?.workspace === "engineering-task-attach") {
+    const stored = await engineeringTaskStore.get(payload.taskId);
+    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    let next = attachEngineeringPlan(stored.snapshot, payload.plan, { actor: "evo-worker" });
+    let saved = await engineeringTaskStore.save(next, stored.revision);
+    next = attachEngineeringProposal(saved?.snapshot || next, payload.proposal, { actor: "evo-worker", repairAttempt: payload.repairAttempt ?? 0 });
+    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
+    next = transitionEngineeringTask(saved?.snapshot || next, { to: "awaiting_approval", actor: "evo-worker", message: "Validated plan and exact code proposal are ready for owner approval." });
+    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
+    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
+  }
+  if (request?.workspace === "engineering-task-approve") {
+    if (!row.requested_by) throw new Error("An authenticated owner is required to approve engineering work.");
+    const stored = await engineeringTaskStore.get(payload.taskId);
+    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    let next = recordEngineeringApproval(stored.snapshot, {
+      approvedBy: row.requested_by, taskHash: payload.taskHash, expiresAt: Date.now() + 5 * 60_000
+    });
+    let saved = await engineeringTaskStore.save(next, stored.revision);
+    next = consumeEngineeringApproval(saved?.snapshot || next, { approvedBy: row.requested_by, taskHash: payload.taskHash });
+    next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal for isolated execution." });
+    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
+    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
+  }
+  if (request?.workspace === "engineering-task-get") {
+    const stored = await engineeringTaskStore.get(payload.taskId);
+    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    return { task: stored.snapshot, revision: stored.revision };
+  }
+
+  if (request?.workspace === "code-generate") return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." };
+  if (request?.workspace === "code-repair") return { proposal: await repairCodeTask(payload), requiresOwnerApproval: true, message: "Generated repair proposal only. Review it and approve the exact task before any files are written." };
+  if (request) {
+    // A hosted runner is ephemeral: start its private browser API on demand.
+    // The server inherits provider configuration but never receives the Supabase backend key.
+    const current = await health();
+    if (!current.online) {
+      const started = await start();
+      if (!started.online) throw new Error(started.error || "E.V.O. browser service could not start.");
+    }
+    return api(request.path, request.method, request.body);
+  }
 }
 
-console.log("ASTRION E.V.O. remote control worker is polling Supabase.");
+console.log("ASTRION E.V.O. bounded hosted control worker started.");
+const workerStartedAt = Date.now();
 let shuttingDown = false;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingDown = true; });
 try {
-  while (!shuttingDown) {
+  while (!shuttingDown && !shouldStopBeforeClaim(workerStartedAt, Date.now(), MAX_RUNTIME_MS)) {
     try {
       const claimed = await request("rpc/evo_claim_command", {});
       const row = Array.isArray(claimed) ? claimed[0] : claimed;
-      if (!row) { await sleep(2000); continue; }
+      if (!row) {
+        const remaining = MAX_RUNTIME_MS - (Date.now() - workerStartedAt) - 60_000;
+        if (remaining > 0) await sleep(Math.min(POLL_INTERVAL_MS, remaining));
+        continue;
+      }
       try {
         const result = await execute(row);
         await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
@@ -178,6 +248,7 @@ try {
       await sleep(5000);
     }
   }
+  console.log("ASTRION E.V.O. hosted worker reached its safe stop window; no new command will be claimed.");
 } finally {
   await unlink(WORKER_PIDFILE).catch(() => {});
 }
