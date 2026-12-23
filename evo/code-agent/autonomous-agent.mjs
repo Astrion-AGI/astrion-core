@@ -42,7 +42,7 @@ function boundFiles(files) {
       throw new Error("Each source snapshot requires a path, content and exact Git blob SHA.");
     }
     const safePath = /^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/.test(file.path) &&
-      !file.path.startsWith("/") && !file.path.includes("\\\\") &&
+      !file.path.startsWith("/") && !file.path.includes("\\") &&
       !file.path.split("/").some(part => !part || part === "." || part === "..") &&
       !/(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(file.path) &&
       !["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(file.path.split("/").at(-1));
