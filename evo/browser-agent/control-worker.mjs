@@ -173,13 +173,7 @@ async function execute(row) {
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
     return { task: stored.snapshot, revision: stored.revision };
   }
-  if (request?.workspace === "engineering-task-save") {
-    if (payload.task?.requestedBy !== row.requested_by) throw new Error("Engineering task owner does not match the authenticated queue requester.");
-    const current = await engineeringTaskStore.get(payload.task.taskId);
-    if (!current || current.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    const saved = await engineeringTaskStore.save(payload.task, payload.expectedRevision);
-    return { task: saved?.snapshot || payload.task, revision: saved?.revision ?? payload.task.revision };
-  }
+
   if (request?.workspace === "code-generate") return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." };
   if (request?.workspace === "code-repair") return { proposal: await repairCodeTask(payload), requiresOwnerApproval: true, message: "Generated repair proposal only. Review it and approve the exact task before any files are written." };
   if (request) return api(request.path, request.method, request.body);
