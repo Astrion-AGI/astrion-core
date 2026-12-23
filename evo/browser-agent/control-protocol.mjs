@@ -4,7 +4,8 @@ const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","github_status","github_repositories"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
-const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,"navigate","plan","prepare","execute"]);
+const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test"]);
+const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
   if (!row || typeof row !== "object" || !COMMANDS.has(row.command)) {
@@ -29,6 +30,20 @@ export function validateControlCommand(row) {
       throw new Error("GitHub state must be open, closed, or all.");
     }
     return { ...payload, owner, repo };
+  } else if (row.command === "workspace_read") {
+    exact("taskId", "path");
+    if (payload.taskId !== undefined && (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId))) throw new Error("workspace_read taskId is invalid.");
+    if (typeof payload.path !== "string" || !payload.path.trim() || payload.path.length > 300) throw new Error("workspace_read requires one bounded relative path.");
+  } else if (row.command === "workspace_apply") {
+    exact("taskId", "task", "approval");
+    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+        !payload.task || typeof payload.task !== "object" || Array.isArray(payload.task) ||
+        !payload.approval || typeof payload.approval !== "object" || Array.isArray(payload.approval) ||
+        JSON.stringify(payload).length > 1_100_000) throw new Error("workspace_apply requires a bounded task and its exact approval.");
+  } else if (row.command === "workspace_test") {
+    exact("taskId", "suite");
+    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+        !["code-agent", "browser-agent"].includes(payload.suite)) throw new Error("workspace_test requires a valid task ID and approved test suite.");
   } else if (row.command === "navigate") {
     exact("url");
     if (typeof payload.url !== "string" || !payload.url.trim() || payload.url.length > 2048) {
@@ -55,6 +70,10 @@ export function validateControlCommand(row) {
 }
 
 export function createBrowserApiRequest(command, payload) {
+  if (command === "workspace_status") return { workspace: "status" };
+  if (command === "workspace_read") return { workspace: "read", payload };
+  if (command === "workspace_apply") return { workspace: "apply", payload };
+  if (command === "workspace_test") return { workspace: "test", payload };
   if (command === "github_status") return { path: "/integrations/github/status", method: "GET" };
   if (command === "github_repositories") return { path: "/integrations/github/repositories", method: "GET" };
   if (command === "github_issues") return { path: "/integrations/github/repos/" + encodeURIComponent(payload.owner) + "/" + encodeURIComponent(payload.repo) + "/issues" + (payload.state ? "?state=" + encodeURIComponent(payload.state) : ""), method: "GET" };
@@ -71,7 +90,7 @@ export function createBrowserApiRequest(command, payload) {
 export const CONTROL_COMMANDS = Object.freeze([...COMMANDS]);
 
 const RETRYABLE_READ_COMMANDS = new Set([
-  "status", "inspect", "github_status", "github_repositories",
+  "status", "inspect", "workspace_status", "workspace_read", "workspace_test", "github_status", "github_repositories",
   "github_issues", "github_pulls", "github_workflows"
 ]);
 
