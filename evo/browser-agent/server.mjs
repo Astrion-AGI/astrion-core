@@ -253,18 +253,19 @@ const server = http.createServer(async (req, res) => {
     requestHost: req.headers.host || null,
     forwardedHost: req.headers["x-forwarded-host"] || null
   });
-  if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.5", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
+  if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.6", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
   if (req.url === "/diagnostics" && req.method === "GET" && auth(req)) {
     const planner = getProviderConfiguration();
     return json(res, 200, {
     service: "ASTRION E.V.O. Browser Agent",
-    version: "0.3.5",
+    version: "0.3.6",
     status: stopped ? "stopped" : "online",
     mode: REMOTE_MODE ? "codespaces" : "local",
     host: HOST,
     port: PORT,
     uptimeSeconds: Math.floor(process.uptime()),
     browserOpen: !!(page && !page.isClosed()),
+    currentUrl: page && !page.isClosed() ? page.url() : null,
     plannerConfigured: planner.configured,
     plannerProvider: planner.provider,
     plannerProviderSupported: planner.supported,
