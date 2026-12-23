@@ -303,6 +303,12 @@ async function registerEngineeringTask(objective) {
   const baseRef = inspection.result?.branch;
   if (!baseRef) throw new Error("The active Codespace branch could not be verified.");
   const taskId = "task-" + crypto.randomUUID();
+  lastWorkspaceTaskId = null;
+  lastProposedTask = null;
+  lastTestOutput = "";
+  lastRepairAttempt = 0;
+  lastTestSuitesPassed.clear();
+  $("workspaceBranch").value = "evo/task-" + taskId.slice(5);
   const row = await waitWorkspaceCommand("engineering_task_create", {
     taskId, objective, repository: "Astrion-AGI/astrion-core", baseRef
   });
@@ -321,6 +327,7 @@ async function ensureEngineeringTask(objective) {
   } else if (lastEngineeringTaskObjective !== objective) {
     throw new Error("A different engineering task is already active. Finish or review it before starting a new objective.");
   }
+  if (lastEngineeringTaskState === "blocked") await persistEngineeringTransition("inspecting", "Owner resumed a previously blocked task for re-inspection.");
   if (lastEngineeringTaskState === "inspecting" || lastEngineeringTaskState === "repairing") {
     await persistEngineeringTransition("planning", "E.V.O. is preparing the implementation plan.");
   }
@@ -343,6 +350,7 @@ async function attachEngineeringProposal(proposal) {
 $("workspaceTaskRegister").onclick = async () => {
   const objective = $("workspaceObjective").value.trim();
   if (!objective) { status("workspaceTaskStatus", "Enter a task objective first.", true); return; }
+  if (lastEngineeringTaskId && !["ready_for_review", "failed", "cancelled"].includes(lastEngineeringTaskState)) { status("workspaceTaskStatus", "An engineering task is already active. Finish or review it before registering another.", true); return; }
   $("workspaceTaskRegister").disabled = true;
   try {
     await registerEngineeringTask(objective);
