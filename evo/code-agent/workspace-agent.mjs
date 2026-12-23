@@ -227,3 +227,69 @@ export async function runWorkspaceTests({ taskId, suite }) {
       output: String((error.stdout || "") + (error.stderr || "") + "\n" + (error.message || "")).slice(-MAX_OUTPUT) };
   }
 }
+
+
+export async function applyWorkspaceTaskChanges({ taskId, task, approval, requestedBy }) {
+  const validated = validateCodeTask(task);
+  const branch = validateCodeBranch(approval?.branch);
+  const digest = taskDigest(validated);
+  if (!approval || approval.existingTask !== true || approval.taskId !== taskId ||
+      approval.taskHash !== digest || typeof approval.approvedBy !== "string" ||
+      !/^[0-9a-f-]{36}$/i.test(approval.approvedBy) || approval.approvedBy !== requestedBy ||
+      typeof approval.baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(approval.baseSha) ||
+      typeof approval.expiresAt !== "number" || approval.expiresAt <= Date.now() ||
+      typeof approval.nonce !== "string" || !/^[a-f0-9]{32}$/.test(approval.nonce)) {
+    throw new Error("A valid owner approval for this exact isolated-worktree update is required.");
+  }
+  if (consumedApprovals.has(approval.nonce)) throw new Error("This approval has already been consumed.");
+  const directory = taskDirectory(taskId);
+  const info = await workspaceInfo(directory);
+  if (info.branch !== branch || info.headSha !== approval.baseSha) {
+    throw new Error("The isolated worktree changed since review. Inspect it again and approve a fresh proposal.");
+  }
+
+  const staged = [];
+  const originals = [];
+  for (const file of validated.files) {
+    const relative = safeRelativePath(file.path);
+    await assertNoSymlinkPath(directory, relative, file.operation === "create");
+    const target = path.resolve(directory, relative);
+    if (!target.startsWith(directory + path.sep)) throw new Error("Workspace file path escaped its task worktree.");
+    let current = null;
+    try { current = await readFile(target, "utf8"); }
+    catch (error) { if (error.code !== "ENOENT") throw error; }
+    const currentSha = current === null ? null : blobSha(current);
+    if (file.operation === "create" && currentSha !== null) throw new Error("Create refused because the file already exists: " + relative);
+    if (file.operation === "update" && currentSha !== file.expectedSha) throw new Error("Update refused because the file changed since review: " + relative);
+    originals.push({ target, content: current });
+    await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
+    const temp = target + ".evo-" + approval.nonce + ".tmp";
+    await writeFile(temp, file.content, { encoding: "utf8", flag: "wx", mode: 0o600 });
+    staged.push({ target, temp, content: file.content });
+  }
+
+  const committed = [];
+  try {
+    for (let i = 0; i < staged.length; i++) {
+      await rename(staged[i].temp, staged[i].target);
+      committed.push(i);
+    }
+  } catch (error) {
+    for (const i of committed.reverse()) {
+      const original = originals[i];
+      if (original.content === null) await unlink(original.target).catch(() => {});
+      else await writeFile(original.target, original.content, { encoding: "utf8", mode: 0o600 }).catch(() => {});
+    }
+    for (const item of staged) await unlink(item.temp).catch(() => {});
+    throw error;
+  }
+  consumedApprovals.add(approval.nonce);
+  const after = await workspaceInfo(directory);
+  return {
+    taskId, objective: validated.objective, branch, workspacePath: directory,
+    taskHash: digest, baseSha: approval.baseSha, changedFiles: validated.files.map(file => file.path),
+    diffStat: after.diffStat, status: after.status, existingWorkspacePreserved: true,
+    commitCreated: false, updatedExistingTask: true,
+    message: "Approved repair changes were applied only to the existing isolated task worktree."
+  };
+}
