@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildProviderRequest, extractProviderText, listSupportedProviders, requestModelPlan } from "./model-providers.mjs";
+import { buildProviderRequest, extractProviderText, getProviderConfiguration, listSupportedProviders, requestModelPlan } from "./model-providers.mjs";
 
 test("exposes the four core providers plus optional Groq execution backend", () => {
   assert.deepEqual(listSupportedProviders(), ["openai", "anthropic", "deepseek", "qwen", "groq"]);
@@ -80,4 +80,40 @@ test("maps rate limits without exposing provider response bodies", async () => {
     provider: "qwen", apiKey: "secret", instructions: "s", input: "u", env: {},
     fetchImpl: async () => ({ ok: false, status: 429, text: async () => "sensitive provider payload" })
   }), error => error.statusCode === 429 && !error.message.includes("sensitive"));
+});
+
+
+test("reports the selected provider, model and credential availability without exposing secrets", () => {
+  assert.deepEqual(getProviderConfiguration({ env: {
+    ASTRION_EVO_PROVIDER: "groq",
+    ASTRION_GROQ_API_KEY: "private-test-secret",
+    ASTRION_GROQ_MODEL: "openai/gpt-oss-20b"
+  }}), {
+    provider: "groq",
+    supported: true,
+    configured: true,
+    model: "openai/gpt-oss-20b",
+    credentialVariable: "ASTRION_GROQ_API_KEY"
+  });
+});
+
+test("reports missing provider credentials accurately and honors OpenAI fallback", () => {
+  assert.equal(getProviderConfiguration({ env: { ASTRION_EVO_PROVIDER: "groq" } }).configured, false);
+  assert.equal(getProviderConfiguration({ env: { OPENAI_API_KEY: "fallback" } }).credentialVariable, "OPENAI_API_KEY");
+  assert.equal(getProviderConfiguration({ env: { ASTRION_EVO_PROVIDER: "unknown" } }).supported, false);
+});
+
+
+test("uses a non-empty OpenAI fallback when the primary credential variable is blank", () => {
+  const request = buildProviderRequest({
+    provider: "openai",
+    instructions: "system",
+    input: "task",
+    env: { ASTRION_OPENAI_API_KEY: "  ", OPENAI_API_KEY: "fallback-key" }
+  });
+  assert.equal(request.options.headers.authorization, "Bearer fallback-key");
+  assert.equal(getProviderConfiguration({ env: {
+    ASTRION_OPENAI_API_KEY: "  ",
+    OPENAI_API_KEY: "fallback-key"
+  }}).credentialVariable, "OPENAI_API_KEY");
 });

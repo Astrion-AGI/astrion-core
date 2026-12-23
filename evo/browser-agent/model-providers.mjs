@@ -41,10 +41,40 @@ export function listSupportedProviders() {
   return Object.keys(PROVIDERS);
 }
 
+// Report only safe configuration metadata; never return credential values.
+export function getProviderConfiguration({ env = process.env } = {}) {
+  const provider = env.ASTRION_EVO_PROVIDER || "openai";
+  const config = PROVIDERS[provider];
+  if (!config) {
+    return {
+      provider,
+      supported: false,
+      configured: false,
+      model: null,
+      credentialVariable: null
+    };
+  }
+  const primaryKey = typeof env[config.keyEnv] === "string" ? env[config.keyEnv].trim() : "";
+  const fallbackKey = config.fallbackKeyEnv && typeof env[config.fallbackKeyEnv] === "string"
+    ? env[config.fallbackKeyEnv].trim()
+    : "";
+  const credentialVariable = primaryKey ? config.keyEnv : fallbackKey ? config.fallbackKeyEnv : config.keyEnv;
+  const model = (config.modelEnv && env[config.modelEnv]) || env.ASTRION_EVO_MODEL || config.defaultModel;
+  return {
+    provider,
+    supported: true,
+    configured: Boolean(primaryKey || fallbackKey),
+    model,
+    credentialVariable
+  };
+}
+
 export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, env = process.env } = {}) {
   const config = PROVIDERS[provider];
   if (!config) throw new TypeError("Unsupported E.V.O. model provider.");
-  const key = apiKey ?? env[config.keyEnv] ?? (config.fallbackKeyEnv ? env[config.fallbackKeyEnv] : "");
+  const primaryKey = env[config.keyEnv];
+  const fallbackKey = config.fallbackKeyEnv ? env[config.fallbackKeyEnv] : "";
+  const key = apiKey ?? (typeof primaryKey === "string" && primaryKey.trim() ? primaryKey : fallbackKey);
   if (typeof key !== "string" || !key.trim()) {
     const error = new Error(`AI planning is not configured. Add ${config.keyEnv} to the trusted server environment.`);
     error.statusCode = 503;

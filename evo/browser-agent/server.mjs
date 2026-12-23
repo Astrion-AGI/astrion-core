@@ -8,6 +8,7 @@ import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs"
 import { validateAction, isBlockedButton, isBlockedLink, isSensitiveInput, assertApprovalPage } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 import { generateNextAction } from "./planner.mjs";
+import { getProviderConfiguration } from "./model-providers.mjs";
 import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
 import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-policy.mjs";
 import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
@@ -252,17 +253,24 @@ const server = http.createServer(async (req, res) => {
     requestHost: req.headers.host || null,
     forwardedHost: req.headers["x-forwarded-host"] || null
   });
-  if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.5", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
-  if (req.url === "/diagnostics" && req.method === "GET" && auth(req)) return json(res, 200, {
+  if (req.url === "/health" && req.method === "GET") return json(res, 200, { service: "ASTRION E.V.O. Browser Agent", version: "0.3.6", mode: REMOTE_MODE ? "codespaces" : "local", status: "online", authenticated: false });
+  if (req.url === "/diagnostics" && req.method === "GET" && auth(req)) {
+    const planner = getProviderConfiguration();
+    return json(res, 200, {
     service: "ASTRION E.V.O. Browser Agent",
-    version: "0.3.5",
+    version: "0.3.6",
     status: stopped ? "stopped" : "online",
     mode: REMOTE_MODE ? "codespaces" : "local",
     host: HOST,
     port: PORT,
     uptimeSeconds: Math.floor(process.uptime()),
     browserOpen: !!(page && !page.isClosed()),
-    plannerConfigured: !!(process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY),
+    currentUrl: page && !page.isClosed() ? page.url() : null,
+    plannerConfigured: planner.configured,
+    plannerProvider: planner.provider,
+    plannerProviderSupported: planner.supported,
+    plannerModel: planner.model,
+    plannerCredentialVariable: planner.credentialVariable,
     codespacesEnvironmentDetected: process.env.CODESPACES === "true",
     codespaceNamePresent: !!process.env.CODESPACE_NAME,
     forwardingDomainPresent: !!process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN,
@@ -273,7 +281,8 @@ const server = http.createServer(async (req, res) => {
     dashboardOriginMatchesRequest: origin ? origin === REMOTE_ORIGIN : null,
     dashboardOriginCheck: origin ? (origin === REMOTE_ORIGIN ? "matched" : "mismatch") : "not-provided",
     portListening: !!server.address()
-  });
+    });
+  }
   if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
     const html = (await readFile(UI_FILE, "utf8")).replace("__EVO_LOGIN_CSRF_TOKEN__", LOGIN_CSRF_TOKEN);
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
@@ -353,7 +362,20 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { workflowRuns: await client.listWorkflowRuns(owner, repo) });
     }
     if (req.url === "/csrf" && req.method === "GET") return json(res, 200, { csrfToken: createCsrfToken(TOKEN) });
-    if (req.url === "/status" && req.method === "GET") return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: !!(process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY), aiModel: process.env.ASTRION_EVO_MODEL || "gpt-6.2-sol" });
+    if (req.url === "/status" && req.method === "GET") {
+      const planner = getProviderConfiguration();
+      return json(res, 200, {
+        status: stopped ? "stopped" : "ready",
+        browserOpen: !!(page && !page.isClosed()),
+        currentUrl: page && !page.isClosed() ? page.url() : null,
+        profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local",
+        aiPlannerConfigured: planner.configured,
+        aiProvider: planner.provider,
+        aiProviderSupported: planner.supported,
+        aiModel: planner.model,
+        aiCredentialVariable: planner.credentialVariable
+      });
+    }
     if (req.url === "/navigate" && req.method === "POST") {
       const { url } = await body(req), target = validatePublicUrl(url);
       approvals.clear();
