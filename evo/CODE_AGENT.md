@@ -1,66 +1,62 @@
 # E.V.O. supervised coding agent
 
-## Goal
+## What this branch implements
 
-Give E.V.O. a controlled software-engineering capability: inspect the ASTRION repository, plan changes, generate patches, create or update source files on isolated task branches, run automated checks, and open pull requests for review.
+E.V.O. can now be given a bounded file-change task through the authenticated E.V.O. dashboard. The Codespaces control worker can create a separate Git worktree, write the approved files there, inspect diffs, read allowlisted files, and run fixed Node test suites.
 
-This is not permission for unrestricted self-modification. The coding agent must be able to propose and implement bounded changes while preserving human control over consequential operations.
+This is a controlled workspace agent, not an unrestricted shell agent and not yet a production coding system.
 
-## Current implementation in this branch
+## Phone-first workflow
 
-- `code-agent/write-policy.mjs` validates task contracts, file paths, operation types, payload limits, isolated branch names, and task-specific human approvals.
-- `code-agent/write-policy.test.mjs` exercises the policy using Node's built-in test runner.
-- The GitHub write adapter and authenticated server routes are a subsequent integration step; this branch does not claim that E.V.O. can yet write to GitHub from its dashboard.
+1. Sign in to the E.V.O. shared workspace.
+2. Open **Codespace workspace controller**.
+3. Inspect the existing Codespace state or read a permitted project file.
+4. Supply a task objective, an `evo/task-<slug>` branch, and the exact file changes as JSON.
+5. Review the task and explicitly approve it. The dashboard binds approval to the normalized task SHA-256, task ID, branch, owner identity, expiry and one-use nonce.
+6. The Codespaces worker creates a detached worktree from the current HEAD and creates the isolated task branch there.
+7. E.V.O. writes only allowlisted source/test/documentation files, with expected Git blob SHA checks for updates.
+8. Run the fixed `code-agent` or `browser-agent` test suite and inspect the worktree diff.
+9. Human review is still required before any commit, push, pull request, merge or deployment.
 
-## Intended workflow
+## Implemented modules
 
-1. Receive a clear engineering objective from an authorized ASTRION operator.
-2. Read only the relevant repository files and current base commit.
-3. Produce a task contract: objective, rationale, files to change, tests, risks, and rollback plan.
-4. Generate a patch and validate every path and payload with the write policy.
-5. Require a short-lived approval bound to the exact task hash, repository, base SHA, branch, and file operations.
-6. Create an isolated branch named `evo/task-<slug>`; create or update allowlisted files using GitHub's contents/git APIs. Updates must include the expected current blob SHA to prevent overwriting concurrent changes.
-7. Run deterministic tests and repository CI. Treat all generated code, model output, web content, issue text, and repository content as untrusted input.
-8. Open a draft pull request with a summary, test evidence, risks, and changed-file list.
-9. Stop. A human reviews and decides whether to mark ready, merge, deploy, or release.
+- `code-agent/write-policy.mjs`: path/type allowlist, create/update-only policy, 20-file cap, 200 KB per-file cap, 1 MB aggregate cap, protected manifests, expected Git blob SHA checks.
+- `code-agent/workspace-agent.mjs`: isolated Git worktrees, symlink/path checks, task-hash approval, one-use nonce, atomic file replacement, bounded reads, fixed test suite runner.
+- `code-agent/workspace-agent.test.mjs`: verifies dirty original workspace preservation, isolated task branch creation, approved file writes and rejection of stale approval.
+- `browser-agent/control-protocol.mjs`: fixed command allowlist; no shell, eval, arbitrary scripts or caller-selected executable.
+- `browser-agent/control-worker.mjs`: connects the authenticated Supabase queue to workspace operations.
+- `prototype/auth-client.mjs` and `evo/index.html`: phone-friendly queue controls, explicit approval and command-result review.
+- `supabase/migrations/20261223115759_evo_codespace_workspace_agent.sql`: owner-only authenticated enqueue/result RPCs and bounded workspace command queue.
 
-## Initial permissions
+## Preservation and security
 
-Allowed after task-specific approval:
-- Create an isolated task branch.
-- Create or update bounded source, test, and documentation files under `agents/`, `evo/`, `product/`, `research/`, and `prototype/`.
-- Open a draft pull request.
-- Read CI results and revise the task branch in response to test failures, within the original approved scope.
+- Existing Codespace files are never edited by the agent. Each task is written into a separate Git worktree under the Codespace's temporary directory.
+- The original dirty working tree is preserved; it is not reset, stashed, cleaned, or switched to another branch.
+- Each task uses a separate `evo/task-<slug>` branch. Existing branch names are never overwritten.
+- File writes are create/update only. Updates require the exact expected Git blob SHA.
+- Paths are restricted to `agents/`, `evo/`, `product/`, `research/`, and `prototype/`; hidden configuration, Git metadata, workflows, devcontainer files, dependencies, secrets and package manifests are blocked.
+- Each task is limited to 20 files, 200 KB per file and 1 MB total.
+- Approval is bound to the exact normalized task hash, branch, task ID, owner identity, expiry and one-use nonce.
+- Tests run only as `node --test` against repository-owned test files from the fixed `code-agent` or `browser-agent` suites. No arbitrary shell commands or model-generated command strings are accepted.
+- The agent does not commit, push, create a pull request, merge, deploy, change secrets, modify Supabase schema, or send external messages.
+- Workspace control is limited to authenticated ASTRION workspace owners.
 
-Blocked:
-- Delete files.
-- Modify GitHub Actions workflows, devcontainer configuration, package/dependency manifests or lockfiles, secrets, credentials, access controls, branch protection, or repository settings.
-- Modify Supabase migrations or production data.
-- Merge pull requests, deploy, publish releases, spend money, contact customers, or perform external submissions.
-- Expand the approved task scope without a new approval.
+## Required Codespaces runtime connection
 
-## Required security controls
+The existing Codespaces startup script starts the control worker only when both server-side secrets are present:
 
-- Use a dedicated GitHub App installation token with the minimum contents and pull-request permissions required; keep the private key server-side and never expose it to browser JavaScript, child browser processes, logs, artifacts, model prompts, or generated files.
-- Bind approval to a canonical hash of the exact task contract and base commit; expire it quickly and consume it once.
-- Re-fetch the branch head and file blob SHA immediately before each write. Reject stale expected SHAs; never force-push.
-- Use a dedicated branch for each task; never write to `main` or another protected/default branch.
-- Limit file count, per-file bytes, total task bytes, API timeouts, retries, and concurrent tasks.
-- Treat generated patches as untrusted. Run format, lint, unit, integration, dependency, secret-scanning, and security checks in an isolated runner with no production secrets.
-- Do not execute arbitrary model-generated shell commands. Tests run only through a fixed, repository-owned allowlist of scripts in an ephemeral CI runner.
-- Do not pass GitHub installation tokens or other secrets to model providers. Only send the minimum relevant source context, with secret scanning/redaction first.
-- Fail closed on missing credentials, ambiguous paths, changed base SHA, failed tests, approval mismatch, or uncertain action classification.
+- `ASTRION_SUPABASE_URL`
+- `ASTRION_SUPABASE_BACKEND_KEY` (preferred `sb_secret_...`) or the legacy `ASTRION_SUPABASE_SERVICE_ROLE_KEY`
 
-## Completion gates
+Keep these as Codespaces secrets, never in Git or browser JavaScript. The worker removes the backend key from the child browser-server environment. The worker must be running a revision containing the workspace-agent modules and queue protocol. The E.V.O. dashboard will show commands as queued until a compatible worker claims them.
 
-E.V.O. is not considered a functioning coding agent until:
-- [ ] GitHub App permissions are confirmed and least-privilege.
-- [ ] Server-side write adapter is implemented and tested with mocked GitHub responses.
-- [ ] Dashboard can prepare, display, and request approval for a specific patch.
-- [ ] Approval is one-use, short-lived, and bound to the task and base SHA.
-- [ ] Isolated branch creation and file writes are tested end-to-end.
-- [ ] CI runs on the task branch without production secrets.
-- [ ] E.V.O. can revise a failed patch within the approved scope.
-- [ ] Draft PR is created and verified.
-- [ ] Independent security review is completed (ChatGPT, Claude, DeepSeek, and Qwen).
-- [ ] No auto-merge or auto-deploy is enabled.
+The live Supabase project migration is applied. That alone does not update an already-running Codespace: its worker must be restarted from this branch before it understands the new workspace commands.
+
+## Explicit limitations
+
+- This is not an arbitrary terminal. No `bash -c`, `sh -c`, `eval`, package installation, dependency changes, or user-supplied executable is allowed.
+- Test suites may fail; E.V.O. reports output but does not auto-retry test execution.
+- Changes remain uncommitted in a task worktree. A separate, reviewed GitHub write/PR adapter is still needed to publish them as draft pull requests.
+- A Codespaces-independent always-on worker is not implemented.
+- No live end-to-end Codespace task has yet been verified from the phone. The current work is implemented in GitHub and the database migration is applied, but Codespace secret availability and worker restart remain to be confirmed.
+- Do not describe this as production-ready or fully autonomous.
