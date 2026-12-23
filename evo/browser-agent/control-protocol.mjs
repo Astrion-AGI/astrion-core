@@ -47,7 +47,13 @@ export function validateControlCommand(row) {
         !payload.task || typeof payload.task !== "object" || Array.isArray(payload.task) ||
         !payload.approval || typeof payload.approval !== "object" || Array.isArray(payload.approval) ||
         JSON.stringify(payload).length > 1_100_000) throw new Error("workspace_apply requires a bounded task and its exact approval.");
-  } else if (row.command === "code_generate") {\n    exact("goal", "files");\n    if (typeof payload.goal !== "string" || !payload.goal.trim() || payload.goal.length > 1000 || !Array.isArray(payload.files)) throw new Error("code_generate requires a bounded goal and source snapshots.");\n  } else if (row.command === "code_repair") {\n    exact("goal", "previousTask", "files", "testOutput", "attempt");\n    if (typeof payload.goal !== "string" || payload.goal.length > 1000 || !Array.isArray(payload.files) || typeof payload.testOutput !== "string" || payload.testOutput.length > 24000 || !Number.isInteger(payload.attempt) || payload.attempt < 1 || payload.attempt > 2) throw new Error("code_repair requires bounded task, source and test-failure evidence.");\n  } else if (row.command === "workspace_test") {
+  } else if (row.command === "code_generate") {
+    exact("goal", "files");
+    if (typeof payload.goal !== "string" || !payload.goal.trim() || payload.goal.length > 1000 || !Array.isArray(payload.files)) throw new Error("code_generate requires a bounded goal and source snapshots.");
+  } else if (row.command === "code_repair") {
+    exact("goal", "previousTask", "files", "testOutput", "attempt");
+    if (typeof payload.goal !== "string" || payload.goal.length > 1000 || !Array.isArray(payload.files) || typeof payload.testOutput !== "string" || payload.testOutput.length > 24000 || !Number.isInteger(payload.attempt) || payload.attempt < 1 || payload.attempt > 2) throw new Error("code_repair requires bounded task, source and test-failure evidence.");
+  } else if (row.command === "workspace_test") {
     exact("taskId", "suite");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
         !["code-agent", "browser-agent"].includes(payload.suite)) throw new Error("workspace_test requires a valid task ID and approved test suite.");
