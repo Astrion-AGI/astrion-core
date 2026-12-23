@@ -24,7 +24,7 @@
 </section>
 <section class="card" style="margin-top:13px"><h2>04 · Improvement review queue</h2><p class="muted">Feedback creates a proposal for gateway analysis and human review. Nothing is promoted into shared memory without your approval.</p><div id="improvementList" class="list"><small>No pending proposals.</small></div></section>
 <section class="card" style="margin-top:13px"><h2>05 · Codespace workspace controller</h2><p class="muted">E.V.O. can inspect the connected Codespace, read allowlisted files, create isolated task worktrees, apply explicitly approved file changes and run the approved test suites. It never runs arbitrary shell commands, changes your existing dirty workspace, commits, merges or deploys.</p>
-<div class="actions"><button id="workspaceStatus" class="btn secondary">Inspect Codespace</button><button id="workspaceRefresh" class="btn secondary">Refresh command result</button></div>
+<div class="actions"><button id="workspaceInspect" class="btn secondary">Inspect Codespace</button><button id="workspaceRefresh" class="btn secondary">Refresh command result</button></div>
 <label for="workspaceReadPath">Read a project file</label><div class="actions"><input id="workspaceReadPath" class="field" style="flex:1;min-width:180px" value="evo/index.html"><button id="workspaceRead" class="btn secondary">Read file</button></div>
 <label for="workspaceObjective">Code task objective</label><input id="workspaceObjective" class="field" maxlength="1000" placeholder="Describe the code change">
 <label for="workspaceBranch">Isolated branch</label><input id="workspaceBranch" class="field" maxlength="80" value="evo/task-codespace-change">
@@ -214,7 +214,7 @@ async function enqueueWorkspace(command, payload = {}) {
     throw e;
   }
 }
-$("workspaceStatus").onclick = async () => {
+$("workspaceInspect").onclick = async () => {
   try { await enqueueWorkspace("workspace_status"); } catch {}
 };
 $("workspaceRead").onclick = async () => {
