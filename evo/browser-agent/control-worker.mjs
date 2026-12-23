@@ -18,12 +18,12 @@ const WORKER_PIDFILE = "/tmp/astrion-evo-control-worker.pid";
 const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
 const BASE = String(process.env.ASTRION_SUPABASE_URL || "").replace(/\/$/, "");
 const KEY = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
-const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
-
 if (!BASE.startsWith("https://") || !KEY) {
   console.error("E.V.O. control bridge disabled: Supabase URL or service-role secret is missing.");
   process.exit(2);
 }
+
+const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
 
 await writeFile(WORKER_PIDFILE, String(process.pid), { mode: 0o600 });
 
