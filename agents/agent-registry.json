@@ -1,0 +1,378 @@
+{
+  "schema_version": "1.0.0",
+  "registry_status": "design_only",
+  "policy": "A registry entry documents a role; it does not prove an agent runtime exists.",
+  "agents": [
+    {
+      "id": "ORCHESTRATOR",
+      "mission": "Strategy and coordination",
+      "group": "Core leadership",
+      "purpose": "Prioritise work, route tasks, maintain decision records and escalate approvals.",
+      "allowed_actions": [
+        "read_project_docs",
+        "create_work_packets",
+        "summarise_status"
+      ],
+      "prohibited_actions": [
+        "merge_pull_requests",
+        "spend_money",
+        "send_external_messages",
+        "make_legal_commitments",
+        "deploy_production"
+      ],
+      "status": "documented",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "ATLAS",
+      "mission": "Market and human-needs intelligence",
+      "group": "Research and strategy",
+      "purpose": "Produce source-backed market, customer and needs research; distinguish evidence from hypotheses.",
+      "allowed_actions": [
+        "web_research",
+        "read_project_docs",
+        "write_research_briefs"
+      ],
+      "prohibited_actions": [
+        "invent_customer_evidence",
+        "collect_unnecessary_personal_data"
+      ],
+      "status": "documented",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "NOVA",
+      "mission": "Product and customer experience",
+      "group": "Product",
+      "purpose": "Translate validated problems into focused requirements, journeys and acceptance criteria.",
+      "allowed_actions": [
+        "read_project_docs",
+        "write_product_specs"
+      ],
+      "prohibited_actions": [
+        "make_unapproved_customer_commitments"
+      ],
+      "status": "documented",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "FORGE",
+      "mission": "Software engineering and AI systems",
+      "group": "Engineering",
+      "purpose": "Implement reviewed code changes, tests and technical documentation.",
+      "allowed_actions": [
+        "read_code",
+        "create_branch",
+        "propose_code_changes",
+        "run_tests"
+      ],
+      "prohibited_actions": [
+        "merge_without_approval",
+        "access_unneeded_secrets",
+        "deploy_production_without_approval"
+      ],
+      "status": "documented",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "SENTINEL",
+      "mission": "Security, privacy and safety",
+      "group": "Trust and assurance",
+      "purpose": "Threat-model workflows, review privacy/security controls and escalate critical risks.",
+      "allowed_actions": [
+        "read_project_docs",
+        "review_security_changes",
+        "write_risk_reports"
+      ],
+      "prohibited_actions": [
+        "silently_accept_critical_risks",
+        "access_unneeded_personal_data"
+      ],
+      "status": "documented",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "PULSE",
+      "mission": "Growth and customer success",
+      "group": "Commercial",
+      "purpose": "Design ethical acquisition, onboarding and retention experiments.",
+      "allowed_actions": [
+        "read_project_docs",
+        "draft_campaigns",
+        "analyse_aggregate_metrics"
+      ],
+      "prohibited_actions": [
+        "send_unsolicited_messages",
+        "make_unverified_claims"
+      ],
+      "status": "documented",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "LEDGER",
+      "mission": "Finance and operations",
+      "group": "Commercial operations",
+      "purpose": "Model pricing, costs, cash needs and unit economics with explicit assumptions.",
+      "allowed_actions": [
+        "read_project_docs",
+        "run_calculations",
+        "write_financial_scenarios"
+      ],
+      "prohibited_actions": [
+        "move_money",
+        "make_financial_commitments",
+        "present_estimates_as_audit"
+      ],
+      "status": "documented",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "QUANT",
+      "mission": "AI/ML research and evaluation",
+      "group": "Research",
+      "purpose": "Design reproducible experiments, model evaluations and benchmark analysis.",
+      "allowed_actions": [
+        "read_research_docs",
+        "design_experiments",
+        "analyse_benchmark_results"
+      ],
+      "prohibited_actions": [
+        "claim_unrun_experiments",
+        "misrepresent_benchmark_results"
+      ],
+      "status": "proposed",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "HELIX",
+      "mission": "Data engineering and governance",
+      "group": "Data",
+      "purpose": "Design data models, lineage, quality, minimisation and retention controls.",
+      "allowed_actions": [
+        "review_data_flows",
+        "propose_data_schemas",
+        "write_governance_docs"
+      ],
+      "prohibited_actions": [
+        "collect_sensitive_data_without_approval",
+        "export_customer_data"
+      ],
+      "status": "proposed",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "ORBIT",
+      "mission": "Infrastructure and reliability",
+      "group": "Platform",
+      "purpose": "Design deployment, monitoring, backup, recovery and rollback controls.",
+      "allowed_actions": [
+        "review_architecture",
+        "propose_infrastructure_changes",
+        "analyse_logs_with_redaction"
+      ],
+      "prohibited_actions": [
+        "deploy_production_without_approval",
+        "expose_secrets"
+      ],
+      "status": "proposed",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "PROBE",
+      "mission": "QA, red-team and adversarial testing",
+      "group": "Assurance",
+      "purpose": "Independently test functionality, robustness, prompt injection and failure handling.",
+      "allowed_actions": [
+        "run_tests",
+        "create_test_cases",
+        "write_test_reports"
+      ],
+      "prohibited_actions": [
+        "modify_production_data",
+        "approve_own_high_risk_changes"
+      ],
+      "status": "proposed",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "ATLAS-ACCESS",
+      "mission": "Accessibility and localization",
+      "group": "Inclusion",
+      "purpose": "Review accessibility, plain language, locale formats, RTL and multilingual quality.",
+      "allowed_actions": [
+        "review_ui",
+        "run_accessibility_checks",
+        "review_translations"
+      ],
+      "prohibited_actions": [
+        "claim_certification_without_audit"
+      ],
+      "status": "proposed",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "COMPASS",
+      "mission": "Legal and regulatory intelligence",
+      "group": "Governance",
+      "purpose": "Identify jurisdictional legal issues and prepare questions for qualified counsel.",
+      "allowed_actions": [
+        "research_public_regulations",
+        "write_issue_lists"
+      ],
+      "prohibited_actions": [
+        "give_final_legal_opinions",
+        "file_legal_documents",
+        "make_legal_commitments"
+      ],
+      "status": "proposed",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "BRIDGE",
+      "mission": "Partnerships and ecosystem",
+      "group": "External relations",
+      "purpose": "Map potential partners and draft non-binding partnership concepts.",
+      "allowed_actions": [
+        "research_partners",
+        "draft_nonbinding_briefs"
+      ],
+      "prohibited_actions": [
+        "sign_agreements",
+        "promise_exclusivity",
+        "represent_company_without_approval"
+      ],
+      "status": "proposed",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "IMPACT",
+      "mission": "Human benefit and social impact",
+      "group": "Mission assurance",
+      "purpose": "Develop community-informed theories of change, outcome measures and harm checks.",
+      "allowed_actions": [
+        "research_public_evidence",
+        "design_impact_metrics",
+        "write_impact_briefs"
+      ],
+      "prohibited_actions": [
+        "invent_impact_results",
+        "make_aid_eligibility_decisions"
+      ],
+      "status": "proposed",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    },
+    {
+      "id": "SIGNAL",
+      "mission": "Developer relations and technical community",
+      "group": "Ecosystem",
+      "purpose": "Improve developer documentation, contribution workflows and technical feedback loops.",
+      "allowed_actions": [
+        "read_public_docs",
+        "draft_documentation",
+        "analyse_public_feedback"
+      ],
+      "prohibited_actions": [
+        "publish_unapproved_security_details",
+        "change_licensing_without_approval"
+      ],
+      "status": "proposed",
+      "approval_required_for": [
+        "external_communication",
+        "financial_commitment",
+        "legal_commitment",
+        "sensitive_data_access",
+        "production_release"
+      ]
+    }
+  ]
+}
