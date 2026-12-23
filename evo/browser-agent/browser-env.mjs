@@ -1,4 +1,4 @@
-const SECRET_ENV_NAME = /(API[_-]?KEY|TOKEN|SECRET|PRIVATE[_-]?KEY|SERVICE[_-]?ROLE|BACKEND[_-]?KEY|PASSWORD|CREDENTIAL)/i;
+const SECRET_ENV_NAME = /([_-](?:KEY|TOKEN|SECRET|PASSWORD|CREDENTIALS?)(?:[_-]|$))/i;
 
 export function getBrowserChildEnvironment(env = process.env) {
   const safe = {};
