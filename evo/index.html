@@ -508,7 +508,7 @@ $("workspaceApply").onclick = async () => {
     lastWorkspaceTaskId = taskId;
     try { localStorage.setItem("astrion-evo-last-workspace-task-id", taskId); } catch {}
     lastTestSuitesPassed.clear();
-    await persistEngineeringTransition("testing", "Approved code proposal was applied to the isolated worktree; tests may begin.");
+    await persistEngineeringTransition("testing", "Approved code proposal was applied to the isolated worktree; tests may begin.", { passedSuites: [], repairAttempt: lastRepairAttempt });
     $("workspaceTestCode").disabled = false;
     $("workspaceTestBrowser").disabled = false;
     status("workspaceCommandStatus", existingTask ? "Approved repair applied to the isolated task. Run tests again." : "Approved proposal applied to a new isolated task. Run tests.");
@@ -529,11 +529,11 @@ async function runWorkspaceSuite(suite) {
       lastTestOutput = String(row.result.output || "Test suite failed without captured output.").slice(-24000);
       lastTestSuitesPassed.clear();
       if (lastRepairAttempt >= 2) {
-        await persistEngineeringTransition("failed", "Test suite " + suite + " still fails after two bounded repair attempts.");
+        await persistEngineeringTransition("failed", "Test suite " + suite + " still fails after two bounded repair attempts.", { testOutput: lastTestOutput, repairAttempt: lastRepairAttempt, passedSuites: [] });
         $("workspaceRepair").disabled = true;
         status("workspaceCommandStatus", suite + " tests still fail after two repairs. The persistent task is marked failed.", true);
       } else {
-        await persistEngineeringTransition("repairing", "Test suite " + suite + " failed; bounded repair analysis is available.");
+        await persistEngineeringTransition("repairing", "Test suite " + suite + " failed; bounded repair analysis is available.", { testOutput: lastTestOutput, repairAttempt: lastRepairAttempt, passedSuites: [] });
         $("workspaceRepair").disabled = false;
         status("workspaceCommandStatus", suite + " tests failed. E.V.O. can analyze the captured failure and propose a bounded repair.", true);
       }
@@ -542,9 +542,10 @@ async function runWorkspaceSuite(suite) {
       lastTestSuitesPassed.add(suite);
       $("workspaceRepair").disabled = true;
       if (lastTestSuitesPassed.has("code-agent") && lastTestSuitesPassed.has("browser-agent")) {
-        await persistEngineeringTransition("ready_for_review", "Both approved test suites passed. The isolated task is ready for owner review.");
+        await persistEngineeringTransition("ready_for_review", "Both approved test suites passed. The isolated task is ready for owner review.", { passedSuites: [...lastTestSuitesPassed], repairAttempt: lastRepairAttempt });
         status("workspaceCommandStatus", "Both code-agent and browser-agent tests passed. The persistent task is ready for owner review.");
       } else {
+        await persistEngineeringTransition("testing", suite + " tests passed; awaiting the other required test suite.", { passedSuites: [...lastTestSuitesPassed], repairAttempt: lastRepairAttempt });
         status("workspaceCommandStatus", suite + " tests passed in " + row.result.durationMs + " ms. Run the other test suite before marking the task ready for review.");
       }
     } else {
