@@ -2,9 +2,9 @@ const OWNER_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,98}[A-Za-z0-9])?$/;
 const DEFAULT_GITHUB_OWNER = process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI";
 const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 
-const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","github_status","github_repositories"]);
+const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","github_status","github_repositories","codespaces_status","codespaces_start","codespaces_stop","codespaces_restart"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
-const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair"]);
+const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_approve"]);
 const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
@@ -30,6 +30,37 @@ export function validateControlCommand(row) {
       throw new Error("GitHub state must be open, closed, or all.");
     }
     return { ...payload, owner, repo };
+  } else if (row.command === "engineering_task_create") {
+    exact("taskId", "objective", "repository", "baseRef");
+    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+        typeof payload.objective !== "string" || !payload.objective.trim() || payload.objective.length > 1000 ||
+        typeof payload.repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(payload.repository) ||
+        typeof payload.baseRef !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(payload.baseRef) || payload.baseRef.includes("..")) {
+      throw new Error("engineering_task_create requires a bounded objective, safe repository, base ref and task ID.");
+    }
+  } else if (row.command === "engineering_task_get") {
+    exact("taskId");
+    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId)) throw new Error("engineering_task_get requires a valid task ID.");
+  } else if (row.command === "engineering_task_transition") {
+    exact("taskId", "to", "message", "evidence");
+    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+        !["inspecting", "planning", "testing", "repairing", "ready_for_review", "blocked", "failed", "cancelled"].includes(payload.to) ||
+        typeof payload.message !== "string" || !payload.message.trim() || payload.message.length > 2000 ||
+        (payload.evidence !== undefined && (!payload.evidence || typeof payload.evidence !== "object" || Array.isArray(payload.evidence) || JSON.stringify(payload.evidence).length > 30000))) {
+      throw new Error("engineering_task_transition requires a valid task ID, allowed state, bounded message and optional bounded evidence object.");
+    }
+  } else if (row.command === "engineering_task_attach") {
+    exact("taskId", "plan", "proposal", "repairAttempt");
+    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+        !Array.isArray(payload.plan) || !payload.proposal || typeof payload.proposal !== "object" || Array.isArray(payload.proposal) ||
+        (payload.repairAttempt !== undefined && (!Number.isInteger(payload.repairAttempt) || payload.repairAttempt < 0 || payload.repairAttempt > 2)) ||
+        JSON.stringify(payload).length > 2_000_000) throw new Error("engineering_task_attach requires a bounded plan, code proposal and repair count.");
+  } else if (row.command === "engineering_task_approve") {
+    exact("taskId", "taskHash");
+    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+        typeof payload.taskHash !== "string" || !/^[a-f0-9]{64}$/.test(payload.taskHash)) {
+      throw new Error("engineering_task_approve requires a task ID and exact proposal hash.");
+    }
   } else if (row.command === "workspace_status") {
     exact("taskId");
     if (payload.taskId !== undefined && (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId))) throw new Error("workspace_status taskId is invalid.");
@@ -84,12 +115,21 @@ export function validateControlCommand(row) {
 }
 
 export function createBrowserApiRequest(command, payload) {
+  if (command === "engineering_task_create") return { workspace: "engineering-task-create", payload };
+  if (command === "engineering_task_get") return { workspace: "engineering-task-get", payload };
+  if (command === "engineering_task_transition") return { workspace: "engineering-task-transition", payload };
+  if (command === "engineering_task_attach") return { workspace: "engineering-task-attach", payload };
+  if (command === "engineering_task_approve") return { workspace: "engineering-task-approve", payload };
   if (command === "workspace_status") return { workspace: "status", payload };
   if (command === "workspace_read") return { workspace: "read", payload };
   if (command === "workspace_apply") return { workspace: "apply", payload };
   if (command === "workspace_test") return { workspace: "test", payload };
   if (command === "code_generate") return { workspace: "code-generate", payload };
   if (command === "code_repair") return { workspace: "code-repair", payload };
+  if (command === "codespaces_status") return { path: "/integrations/codespaces/status", method: "GET" };
+  if (command === "codespaces_start") return { path: "/integrations/codespaces/control", method: "POST", body: { action: "start", confirmation: "START" } };
+  if (command === "codespaces_stop") return { path: "/integrations/codespaces/control", method: "POST", body: { action: "stop", confirmation: "STOP" } };
+  if (command === "codespaces_restart") return { path: "/integrations/codespaces/control", method: "POST", body: { action: "restart", confirmation: "RESTART" } };
   if (command === "github_status") return { path: "/integrations/github/status", method: "GET" };
   if (command === "github_repositories") return { path: "/integrations/github/repositories", method: "GET" };
   if (command === "github_issues") return { path: "/integrations/github/repos/" + encodeURIComponent(payload.owner) + "/" + encodeURIComponent(payload.repo) + "/issues" + (payload.state ? "?state=" + encodeURIComponent(payload.state) : ""), method: "GET" };
@@ -106,7 +146,7 @@ export function createBrowserApiRequest(command, payload) {
 export const CONTROL_COMMANDS = Object.freeze([...COMMANDS]);
 
 const RETRYABLE_READ_COMMANDS = new Set([
-  "status", "inspect", "github_status", "github_repositories",
+  "status", "inspect", "github_status", "github_repositories", "codespaces_status",
   "github_issues", "github_pulls", "github_workflows"
 ]);
 

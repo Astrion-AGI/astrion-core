@@ -227,3 +227,35 @@ test("queues authenticated E.V.O. code generation and repair commands", async ()
   assert.deepEqual(JSON.parse(calls[1].options.body), { p_command: "code_generate", p_payload: { goal: "Add a test", files: [] } });
   await assert.rejects(client.enqueueWorkspaceCommand("arbitrary_shell", {}), /Unsupported/);
 });
+
+test("queues authenticated persistent engineering tasks and Codespaces lifecycle commands", async () => {
+  const calls = [];
+  const queuedIds = Array.from({ length: 9 }, (_, i) => "00000000-0000-4000-8000-" + String(i + 500).padStart(12, "0"));
+  let nextQueuedId = 0;
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: mockFetch([
+      ["/auth/v1/token?grant_type=password", "POST", { access_token: "owner-token", user: { id: "owner-1" } }],
+      ["/rest/v1/rpc/evo_enqueue_workspace_command", "POST", () => queuedIds[nextQueuedId++]]
+    ], calls),
+  });
+  await client.signIn("owner@example.com", "password");
+  const commands = [
+    ["engineering_task_create", { taskId: "task-test-0001", objective: "Test persistence", repository: "Astrion-AGI/astrion-core", baseRef: "main" }],
+    ["engineering_task_get", { taskId: "task-test-0001" }],
+    ["engineering_task_transition", { taskId: "task-test-0001", to: "planning", message: "Plan." }],
+    ["engineering_task_attach", { taskId: "task-test-0001", plan: [], proposal: {} }],
+    ["engineering_task_approve", { taskId: "task-test-0001", taskHash: "a".repeat(64) }],
+    ["codespaces_status", {}],
+    ["codespaces_start", {}],
+    ["codespaces_stop", {}],
+    ["codespaces_restart", {}]
+  ];
+  for (let i = 0; i < commands.length; i++) {
+    assert.equal(await client.enqueueWorkspaceCommand(commands[i][0], commands[i][1]), queuedIds[i]);
+  }
+  assert.ok(calls.slice(1).every(call => call.options.headers.Authorization === "Bearer owner-token"));
+  assert.deepEqual(JSON.parse(calls[1].options.body), { p_command: "engineering_task_create", p_payload: commands[0][1] });
+  assert.deepEqual(JSON.parse(calls[6].options.body), { p_command: "codespaces_status", p_payload: {} });
+  await assert.rejects(client.enqueueWorkspaceCommand("workspace_shell", {}), /Unsupported/);
+});

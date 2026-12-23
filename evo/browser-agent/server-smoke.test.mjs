@@ -168,12 +168,14 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const navigationText = await navigation.text();
     assert.equal(navigation.status, 200, navigationText);
     const navigationResult = JSON.parse(navigationText);
-    assert.equal(navigationResult.page.url, "https://example.com/");
+    const navigationUrl = new URL(navigationResult.page.url);
+    assert.equal(navigationUrl.origin, "https://example.com");
+    assert.equal(navigationUrl.pathname, "/");
     assert.match(navigationResult.page.title, /Example Domain/);
     const liveDiagnosticsResponse = await fetch(base + "/diagnostics", { headers: { authorization: "Bearer " + internal } });
     const liveDiagnostics = await liveDiagnosticsResponse.json();
     assert.equal(liveDiagnostics.browserOpen, true);
-    assert.equal(liveDiagnostics.currentUrl, "https://example.com/");
+    assert.equal(liveDiagnostics.currentUrl, navigationResult.page.url);
     const linkPrepare = await fetch(base + "/prepare", {
       method: "POST",
       headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
