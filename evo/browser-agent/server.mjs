@@ -84,7 +84,10 @@ function auth(req) {
   return cookie.length === expectedCookie.length && crypto.timingSafeEqual(cookie, expectedCookie);
 }
 function pageReady() {
-  if (!page || page.isClosed()) throw new Error("Browser is not ready. Restart the E.V.O. browser service.");
+  if (!page || page.isClosed() || !browserSessionIsHealthy()) {
+    page = undefined;
+    throw new Error("Browser session expired. Open the website again to reconnect safely.");
+  }
   return page;
 }
 function assertProviderDestination(target) {
@@ -108,7 +111,7 @@ async function closeBrowserSession({ closeProxy = false } = {}) {
   remoteBrowser = undefined;
   browserlessAllowedDomains = [];
   approvals.clear();
-  if (activeBrowserProvider !== "browserless") activeBrowserProvider = "local";
+  activeBrowserProvider = "local";
   const cleanup = [];
   if (oldContext) cleanup.push(Promise.resolve().then(() => oldContext.close()));
   if (oldBrowser) cleanup.push(Promise.resolve().then(() => oldBrowser.close()));
@@ -378,7 +381,9 @@ const server = http.createServer(async (req, res) => {
     host: HOST,
     port: PORT,
     uptimeSeconds: Math.floor(process.uptime()),
-    browserOpen: !!(page && !page.isClosed()),
+    browserOpen: !!(page && !page.isClosed() && browserSessionIsHealthy()),
+    browserProvider: activeBrowserProvider,
+    browserSessionHealthy: browserSessionIsHealthy(),
     plannerConfigured: !!(process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY),
     codespacesEnvironmentDetected: process.env.CODESPACES === "true",
     codespaceNamePresent: !!process.env.CODESPACE_NAME,
