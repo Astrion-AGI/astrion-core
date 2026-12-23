@@ -250,7 +250,8 @@ export async function applyWorkspaceTaskChanges({ taskId, task, approval, reques
 
   const staged = [];
   const originals = [];
-  for (const file of validated.files) {
+  try {
+    for (const file of validated.files) {
     const relative = safeRelativePath(file.path);
     await assertNoSymlinkPath(directory, relative, file.operation === "create");
     const target = path.resolve(directory, relative);
@@ -266,6 +267,10 @@ export async function applyWorkspaceTaskChanges({ taskId, task, approval, reques
     const temp = target + ".evo-" + approval.nonce + ".tmp";
     await writeFile(temp, file.content, { encoding: "utf8", flag: "wx", mode: 0o600 });
     staged.push({ target, temp, content: file.content });
+    }
+  } catch (error) {
+    for (const item of staged) await unlink(item.temp).catch(() => {});
+    throw error;
   }
 
   const committed = [];
