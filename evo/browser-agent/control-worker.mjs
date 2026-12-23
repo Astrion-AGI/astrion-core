@@ -151,7 +151,7 @@ async function execute(row) {
   if (row.command === "status") return { ...(await health()), worker: "online",
     allowedCommands: CONTROL_COMMANDS };
   const request = createBrowserApiRequest(row.command, payload);
-  if (request?.workspace === "status") return getWorkspaceStatus();
+  if (request?.workspace === "status") return getWorkspaceStatus(payload.taskId);
   if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
   if (request?.workspace === "apply") return createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
   if (request?.workspace === "test") return runWorkspaceTests(payload);
