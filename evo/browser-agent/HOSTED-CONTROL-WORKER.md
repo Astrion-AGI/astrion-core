@@ -4,12 +4,12 @@ This is a bounded, GitHub-hosted alternative to keeping the Supabase queue consu
 
 ## Runtime
 
-- GitHub Actions starts a runner on a five-minute schedule or by manual workflow dispatch.
+- GitHub Actions starts a runner once per hour or by manual workflow dispatch.
 - Each worker process has a three-minute maximum runtime and reserves its final minute for finishing an already claimed command.
 - The worker polls the existing private Supabase queue and retains the current command allowlist, lease/retry behavior, network restrictions, and owner-approval gates.
 - The browser API starts on demand inside the same ephemeral runner when a browser or integration command arrives.
 - Browser process memory, cookies, and approval state do not persist between runner invocations. Keep multi-step browser prepare/execute flows within the same live run.
-- Scheduled starts may be delayed by GitHub; queue pickup can take several minutes.
+- Scheduled starts may be delayed by GitHub; normal queue pickup can take up to about an hour. This deliberately conservative cadence limits free-tier Actions usage before ASTRION has revenue.
 - GitHub scheduled workflows run only from the repository's default branch. Because this PR targets the active runtime branch, the five-minute schedule will not become active until the workflow is integrated into the default branch. Do not consider the hosted worker activated merely because this PR is merged into the runtime branch.
 
 ## Required configuration
