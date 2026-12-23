@@ -53,7 +53,7 @@ export function getProviderConfiguration({ env = process.env } = {}) {
   return { provider, supported: true, configured: Boolean(primaryKey || fallbackKey), model, credentialVariable };
 }
 
-export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, env = process.env } = {}) {
+export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, maxOutputTokens = 350, env = process.env } = {}) {
   const config = PROVIDERS[provider];
   if (!config) throw new TypeError("Unsupported E.V.O. model provider.");
   const primaryKey = env[config.keyEnv];
@@ -77,7 +77,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
       instructions,
       input: prompt,
       text: { format: { type: "json_object" } },
-      max_output_tokens: 350
+      max_output_tokens: maxOutputTokens
     };
   } else if (config.kind === "anthropic") {
     headers = {
@@ -87,7 +87,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
     };
     body = {
       model: selectedModel,
-      max_tokens: 350,
+      max_tokens: maxOutputTokens,
       system: instructions,
       messages: [{ role: "user", content: prompt }]
     };
@@ -100,7 +100,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
         { role: "user", content: prompt }
       ],
       response_format: { type: "json_object" },
-      max_tokens: 350,
+      max_tokens: maxOutputTokens,
       stream: false
     };
   }
@@ -129,8 +129,8 @@ export function extractProviderText(provider, data) {
   return "";
 }
 
-export async function requestModelPlan({ provider = "openai", apiKey, model, instructions, input, fetchImpl = fetch, signal, env = process.env } = {}) {
-  const request = buildProviderRequest({ provider, apiKey, model, instructions, input, signal, env });
+export async function requestModelPlan({ provider = "openai", apiKey, model, instructions, input, fetchImpl = fetch, signal, maxOutputTokens = 350, env = process.env } = {}) {
+  const request = buildProviderRequest({ provider, apiKey, model, instructions, input, signal, maxOutputTokens, env });
   const response = await fetchImpl(request.url, request.options);
   if (!response.ok) {
     const status = response.status;
