@@ -209,6 +209,9 @@ $("saveEvaluation").onclick = async () => {
 
 let lastWorkspaceCommandId = null;
 let lastEngineeringTaskId = null;
+let lastEngineeringTaskState = null;
+let lastEngineeringTaskObjective = "";
+const lastTestSuitesPassed = new Set();
 let lastWorkspaceTaskId = null;
 let lastWorkspaceHeadSha = null;
 function workspaceOutput(value) {
@@ -288,22 +291,61 @@ async function readCodeSnapshots(taskId = null, extraPaths = []) {
   }
   return snapshots;
 }
+async function persistEngineeringTransition(to, message) {
+  if (!lastEngineeringTaskId) throw new Error("Register an engineering task before changing its state.");
+  const row = await waitWorkspaceCommand("engineering_task_transition", { taskId: lastEngineeringTaskId, to, message });
+  lastEngineeringTaskState = to;
+  workspaceOutput(row);
+  return row;
+}
+async function registerEngineeringTask(objective) {
+  const inspection = await waitWorkspaceCommand("workspace_status");
+  const baseRef = inspection.result?.branch;
+  if (!baseRef) throw new Error("The active Codespace branch could not be verified.");
+  const taskId = "task-" + crypto.randomUUID();
+  const row = await waitWorkspaceCommand("engineering_task_create", {
+    taskId, objective, repository: "Astrion-AGI/astrion-core", baseRef
+  });
+  lastEngineeringTaskId = taskId;
+  lastEngineeringTaskObjective = objective;
+  lastEngineeringTaskState = "queued";
+  lastWorkspaceHeadSha = inspection.result?.headSha || null;
+  await persistEngineeringTransition("inspecting", "E.V.O. began repository inspection for this objective.");
+  $("workspaceTaskRefresh").disabled = false;
+  status("workspaceTaskStatus", "Persistent engineering task registered · " + taskId + " · inspecting");
+  return taskId;
+}
+async function ensureEngineeringTask(objective) {
+  if (!lastEngineeringTaskId || ["ready_for_review", "failed", "cancelled"].includes(lastEngineeringTaskState)) {
+    await registerEngineeringTask(objective);
+  } else if (lastEngineeringTaskObjective !== objective) {
+    throw new Error("A different engineering task is already active. Finish or review it before starting a new objective.");
+  }
+  if (lastEngineeringTaskState === "inspecting" || lastEngineeringTaskState === "repairing") {
+    await persistEngineeringTransition("planning", "E.V.O. is preparing the implementation plan.");
+  }
+  if (lastEngineeringTaskState !== "planning") {
+    throw new Error("The persistent engineering task is not ready for a new proposal (current state: " + lastEngineeringTaskState + ").");
+  }
+}
+async function attachEngineeringProposal(proposal) {
+  const plan = [
+    { id: "inspect", kind: "inspect", description: "Inspect the active Codespace branch and selected source files." },
+    { id: "generate", kind: "code_generate", description: "Generate a bounded code proposal from exact source snapshots." },
+    { id: "test", kind: "test", description: "Run the approved code-agent and browser-agent test suites." },
+    { id: "repair", kind: "code_repair", description: "Analyze test failures and propose up to two bounded repairs." },
+    { id: "review", kind: "review", description: "Prepare the verified isolated changes for owner review." }
+  ];
+  const row = await waitWorkspaceCommand("engineering_task_attach", { taskId: lastEngineeringTaskId, plan, proposal });
+  lastEngineeringTaskState = "awaiting_approval";
+  workspaceOutput(row);
+}
 $("workspaceTaskRegister").onclick = async () => {
   const objective = $("workspaceObjective").value.trim();
   if (!objective) { status("workspaceTaskStatus", "Enter a task objective first.", true); return; }
   $("workspaceTaskRegister").disabled = true;
   try {
-    const inspection = await waitWorkspaceCommand("workspace_status");
-    const baseRef = inspection.result?.branch;
-    if (!baseRef) throw new Error("The active Codespace branch could not be verified.");
-    const taskId = "task-" + crypto.randomUUID();
-    const row = await waitWorkspaceCommand("engineering_task_create", {
-      taskId, objective, repository: "Astrion-AGI/astrion-core", baseRef
-    });
-    lastEngineeringTaskId = taskId;
-    $("workspaceTaskRefresh").disabled = false;
-    workspaceOutput(row);
-    status("workspaceTaskStatus", "Persistent engineering task registered · " + taskId + " · " + (row.result?.task?.state || "queued"));
+    await registerEngineeringTask(objective);
   } catch (e) { status("workspaceTaskStatus", e.message, true); }
   finally { $("workspaceTaskRegister").disabled = false; }
 };
@@ -312,7 +354,7 @@ $("workspaceTaskRefresh").onclick = async () => {
   try {
     const row = await waitWorkspaceCommand("engineering_task_get", { taskId: lastEngineeringTaskId });
     workspaceOutput(row);
-    status("workspaceTaskStatus", "Saved task loaded · " + lastEngineeringTaskId + " · revision " + (row.result?.revision ?? "unknown"));
+    lastEngineeringTaskState = row.result?.task?.state || lastEngineeringTaskState;\n    lastEngineeringTaskObjective = row.result?.task?.objective || lastEngineeringTaskObjective;\n    status("workspaceTaskStatus", "Saved task loaded · " + lastEngineeringTaskId + " · " + lastEngineeringTaskState + " · revision " + (row.result?.revision ?? "unknown"));
   } catch (e) { status("workspaceTaskStatus", e.message, true); }
 };
 $("workspaceInspect").onclick = async () => {
