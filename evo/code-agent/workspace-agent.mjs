@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdir, readFile, rename, stat, lstat, writeFile, readdir } from "node:fs/promises";
+import { cp, mkdir, readFile, rename, stat, lstat, writeFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { validateCodeTask, validateCodeBranch, CODE_AGENT_LIMITS } from "./write-policy.mjs";
@@ -157,6 +157,48 @@ export async function createWorkspaceTask({ taskId, task, approval, requestedBy 
   }
 }
 
+async function prepareBrowserAgentDependencies(directory) {
+  const source = path.join(ROOT, "evo", "browser-agent", "node_modules");
+  const destination = path.join(directory, "node_modules");
+  const manifest = JSON.parse(await readFile(path.join(ROOT, "evo", "browser-agent", "package.json"), "utf8"));
+  const requiredPackages = ["ipaddr.js", "playwright"];
+
+  async function verifyPackages(nodeModulesPath) {
+    for (const name of requiredPackages) {
+      const packageDirectory = path.join(nodeModulesPath, name);
+      const packageInfo = await lstat(packageDirectory);
+      if (packageInfo.isSymbolicLink() || !packageInfo.isDirectory()) {
+        throw new Error("The existing " + name + " dependency is not a regular installed package.");
+      }
+      const installed = JSON.parse(await readFile(path.join(packageDirectory, "package.json"), "utf8"));
+      if (installed.version !== manifest.dependencies?.[name]) {
+        throw new Error("The installed " + name + " version does not match the pinned browser-agent manifest.");
+      }
+    }
+  }
+
+  const sourceInfo = await lstat(source);
+  if (sourceInfo.isSymbolicLink() || !sourceInfo.isDirectory()) {
+    throw new Error("The original Codespace browser-agent dependencies are unavailable or unsafe.");
+  }
+  await verifyPackages(source);
+
+  try {
+    const destinationInfo = await lstat(destination);
+    if (destinationInfo.isSymbolicLink() || !destinationInfo.isDirectory()) {
+      throw new Error("The isolated task dependency destination is unsafe.");
+    }
+    await verifyPackages(destination);
+    return { source: "existing-codespace-dependencies", copied: false, packages: requiredPackages };
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+
+  await cp(source, destination, { recursive: true, force: false, errorOnExist: true });
+  await verifyPackages(destination);
+  return { source: "existing-codespace-dependencies", copied: true, packages: requiredPackages };
+}
+
 export async function runWorkspaceTests({ taskId, suite }) {
   const directory = taskDirectory(taskId);
   if (!["code-agent", "browser-agent"].includes(suite)) throw new Error("Only the code-agent and browser-agent test suites are allowed.");
@@ -166,14 +208,20 @@ export async function runWorkspaceTests({ taskId, suite }) {
     .map(entry => path.join("evo", suite, entry.name)).sort();
   if (!files.length) throw new Error("No approved test files were found for this suite.");
   const startedAt = Date.now();
+  let dependencySetup = null;
   try {
+    if (suite === "browser-agent") {
+      dependencySetup = await prepareBrowserAgentDependencies(directory);
+    }
+    const testEnv = { ...process.env };
+    delete testEnv.NODE_TEST_CONTEXT;
     const result = await execFile(process.execPath, ["--test", ...files], {
-      cwd: directory, timeout: suite === "browser-agent" ? 180_000 : 60_000,
+      cwd: directory, env: testEnv, timeout: suite === "browser-agent" ? 180_000 : 60_000,
       maxBuffer: MAX_OUTPUT, encoding: "utf8", windowsHide: true
     });
-    return { taskId, suite, passed: true, durationMs: Date.now() - startedAt, output: (result.stdout + result.stderr).slice(-MAX_OUTPUT) };
+    return { taskId, suite, passed: true, durationMs: Date.now() - startedAt, dependencySetup, output: (result.stdout + result.stderr).slice(-MAX_OUTPUT) };
   } catch (error) {
-    return { taskId, suite, passed: false, durationMs: Date.now() - startedAt,
+    return { taskId, suite, passed: false, durationMs: Date.now() - startedAt, dependencySetup,
       exitCode: Number.isInteger(error.code) ? error.code : null,
       timedOut: error.killed || error.signal === "SIGTERM",
       output: String((error.stdout || "") + (error.stderr || "") + "\n" + (error.message || "")).slice(-MAX_OUTPUT) };
