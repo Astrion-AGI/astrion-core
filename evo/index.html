@@ -31,7 +31,7 @@
 <button id="codespacesStop" class="btn secondary">Stop Codespace</button>
 <button id="codespacesRestart" class="btn secondary">Restart Codespace</button>
 </div>
-<p class="muted">Lifecycle controls target only the Codespace hosting this E.V.O. worker. Start is tracked to completion. Stop and restart intentionally disconnect this session; the command is queued before the Codespace shuts down. Each action requires confirmation.</p>
+<p class="muted">Lifecycle controls target only the configured Codespace. Stop and restart intentionally disconnect this session; the command is queued before shutdown. Each action requires confirmation. Important: because this controller runs inside the target Codespace, it cannot wake itself after a full shutdown. Starting a stopped Codespace requires an independent always-on controller, which is not yet included.</p>
 <label for="workspaceReadPath">Read a project file</label><div class="actions"><input id="workspaceReadPath" class="field" style="flex:1;min-width:180px" value="evo/index.html"><button id="workspaceRead" class="btn secondary">Read file</button></div>
 <label for="workspaceObjective">Code task objective</label><input id="workspaceObjective" class="field" maxlength="1000" placeholder="Describe the code change">
 <div class="actions"><button id="workspaceTaskRegister" class="btn secondary">Register persistent E.V.O. task</button><button id="workspaceTaskRefresh" class="btn secondary" disabled>Refresh saved task</button></div>
