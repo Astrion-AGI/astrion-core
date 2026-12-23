@@ -171,7 +171,7 @@ async function execute(row) {
   if (request?.workspace === "engineering-task-transition") {
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    const next = transitionEngineeringTask(stored.snapshot, { to: payload.to, actor: "evo-worker", message: payload.message });
+    const next = transitionEngineeringTask(stored.snapshot, { to: payload.to, actor: "evo-worker", message: payload.message, evidence: payload.evidence ?? null });
     const saved = await engineeringTaskStore.save(next, stored.revision);
     return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
   }
