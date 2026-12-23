@@ -213,6 +213,11 @@ let lastEngineeringTaskState = null;
 let lastEngineeringTaskObjective = "";
 let lastEngineeringTaskProposalHash = null;
 const lastTestSuitesPassed = new Set();
+try {
+  lastEngineeringTaskId = localStorage.getItem("astrion-evo-last-task-id") || null;
+  lastWorkspaceTaskId = localStorage.getItem("astrion-evo-last-workspace-task-id") || null;
+  if (lastEngineeringTaskId) $("workspaceTaskRefresh").disabled = false;
+} catch {}
 let lastWorkspaceTaskId = null;
 let lastWorkspaceHeadSha = null;
 function workspaceOutput(value) {
@@ -292,10 +297,11 @@ async function readCodeSnapshots(taskId = null, extraPaths = []) {
   }
   return snapshots;
 }
-async function persistEngineeringTransition(to, message) {
+async function persistEngineeringTransition(to, message, evidence = null) {
   if (!lastEngineeringTaskId) throw new Error("Register an engineering task before changing its state.");
-  const row = await waitWorkspaceCommand("engineering_task_transition", { taskId: lastEngineeringTaskId, to, message });
+  const row = await waitWorkspaceCommand("engineering_task_transition", { taskId: lastEngineeringTaskId, to, message, ...(evidence ? { evidence } : {}) });
   lastEngineeringTaskState = to;
+  try { localStorage.setItem("astrion-evo-last-task-state", to); } catch {}
   workspaceOutput(row);
   return row;
 }
@@ -316,6 +322,7 @@ async function registerEngineeringTask(objective) {
   lastEngineeringTaskId = taskId;
   lastEngineeringTaskObjective = objective;
   lastEngineeringTaskState = "queued";
+  try { localStorage.setItem("astrion-evo-last-task-id", taskId); localStorage.removeItem("astrion-evo-last-workspace-task-id"); } catch {}
   lastWorkspaceHeadSha = inspection.result?.headSha || null;
   await persistEngineeringTransition("inspecting", "E.V.O. began repository inspection for this objective.");
   $("workspaceTaskRefresh").disabled = false;
@@ -481,6 +488,7 @@ $("workspaceApply").onclick = async () => {
     lastEngineeringTaskState = "executing";
     const row = await waitWorkspaceCommand("workspace_apply", { taskId, task, approval });
     lastWorkspaceTaskId = taskId;
+    try { localStorage.setItem("astrion-evo-last-workspace-task-id", taskId); } catch {}
     lastTestSuitesPassed.clear();
     await persistEngineeringTransition("testing", "Approved code proposal was applied to the isolated worktree; tests may begin.");
     $("workspaceTestCode").disabled = false;
