@@ -196,7 +196,7 @@ $("saveEvaluation").onclick = async () => {
 };
 
 let lastWorkspaceCommandId = null;
-let lastWorkspaceTaskId = null;
+let lastWorkspaceTaskId = null;\nlet lastWorkspaceHeadSha = null;
 function workspaceOutput(value) {
   $("workspaceCommandOutput").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
@@ -240,11 +240,11 @@ $("workspaceApply").onclick = async () => {
       path: file.path, operation: file.operation, content: file.content,
       ...(file.operation === "update" ? { expectedSha: file.expectedSha } : {})
     })) };
-    const taskId = "task-" + crypto.randomUUID();
+    if (!lastWorkspaceHeadSha) throw new Error("Inspect the Codespace first, then refresh its command result before approving a code task.");\n    const taskId = "task-" + crypto.randomUUID();
     const taskHashBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(task)));
     const taskHash = Array.from(new Uint8Array(taskHashBytes), b => b.toString(16).padStart(2, "0")).join("");
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
-    const approval = { taskId, branch, taskHash, approvedBy: auth.currentUser()?.email || "authenticated-workspace-owner", expiresAt: Date.now() + 300000, nonce };
+    const ownerId = auth.currentUser()?.id;\n    if (!ownerId) throw new Error("The authenticated workspace owner ID is unavailable.");\n    const approval = { taskId, branch, baseSha: lastWorkspaceHeadSha, taskHash, approvedBy: ownerId, expiresAt: Date.now() + 300000, nonce };
     if (!confirm("Approve these " + files.length + " file change(s) for an isolated Codespace worktree on " + branch + "? Your current Codespace files will remain untouched. No commit, merge or deployment will occur.")) return;
     lastWorkspaceTaskId = taskId;
     $("workspaceTestCode").disabled = false;
