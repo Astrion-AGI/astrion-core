@@ -4,7 +4,7 @@ const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","github_status","github_repositories","codespaces_status","codespaces_start","codespaces_stop","codespaces_restart"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
-const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get"]);
+const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_approve"]);
 const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
@@ -41,6 +41,24 @@ export function validateControlCommand(row) {
   } else if (row.command === "engineering_task_get") {
     exact("taskId");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId)) throw new Error("engineering_task_get requires a valid task ID.");
+  } else if (row.command === "engineering_task_transition") {
+    exact("taskId", "to", "message");
+    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+        !["inspecting", "planning", "testing", "repairing", "ready_for_review", "blocked", "failed", "cancelled"].includes(payload.to) ||
+        typeof payload.message !== "string" || !payload.message.trim() || payload.message.length > 2000) {
+      throw new Error("engineering_task_transition requires a valid task ID, allowed state and bounded message.");
+    }
+  } else if (row.command === "engineering_task_attach") {
+    exact("taskId", "plan", "proposal");
+    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+        !Array.isArray(payload.plan) || !payload.proposal || typeof payload.proposal !== "object" || Array.isArray(payload.proposal) ||
+        JSON.stringify(payload).length > 1_100_000) throw new Error("engineering_task_attach requires a bounded plan and code proposal.");
+  } else if (row.command === "engineering_task_approve") {
+    exact("taskId", "taskHash");
+    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+        typeof payload.taskHash !== "string" || !/^[a-f0-9]{64}$/.test(payload.taskHash)) {
+      throw new Error("engineering_task_approve requires a task ID and exact proposal hash.");
+    }
   } else if (row.command === "workspace_status") {
     exact("taskId");
     if (payload.taskId !== undefined && (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId))) throw new Error("workspace_status taskId is invalid.");
@@ -97,6 +115,9 @@ export function validateControlCommand(row) {
 export function createBrowserApiRequest(command, payload) {
   if (command === "engineering_task_create") return { workspace: "engineering-task-create", payload };
   if (command === "engineering_task_get") return { workspace: "engineering-task-get", payload };
+  if (command === "engineering_task_transition") return { workspace: "engineering-task-transition", payload };
+  if (command === "engineering_task_attach") return { workspace: "engineering-task-attach", payload };
+  if (command === "engineering_task_approve") return { workspace: "engineering-task-approve", payload };
   if (command === "workspace_status") return { workspace: "status", payload };
   if (command === "workspace_read") return { workspace: "read", payload };
   if (command === "workspace_apply") return { workspace: "apply", payload };
