@@ -403,10 +403,10 @@ $("workspaceTaskRefresh").onclick = async () => {
         await persistEngineeringTransition("blocked", "Execution was interrupted; no verified isolated worktree was found.");
       }
     }
-    $("workspaceTestCode").disabled = !(lastWorkspaceTaskId && task.state === "testing");
-    $("workspaceTestBrowser").disabled = !(lastWorkspaceTaskId && task.state === "testing");
-    $("workspaceRepair").disabled = !(task.state === "repairing" && Boolean(lastTestOutput) && lastRepairAttempt < 2);
-    status("workspaceTaskStatus", "Saved task loaded · " + lastEngineeringTaskId + " · " + task.state + " · revision " + (row.result?.revision ?? "unknown"));
+    $("workspaceTestCode").disabled = !(lastWorkspaceTaskId && lastEngineeringTaskState === "testing");
+    $("workspaceTestBrowser").disabled = !(lastWorkspaceTaskId && lastEngineeringTaskState === "testing");
+    $("workspaceRepair").disabled = !(lastEngineeringTaskState === "repairing" && Boolean(lastTestOutput) && lastRepairAttempt < 2);
+    status("workspaceTaskStatus", "Saved task loaded · " + lastEngineeringTaskId + " · " + lastEngineeringTaskState + " · revision " + (row.result?.revision ?? "unknown"));
   } catch (e) { status("workspaceTaskStatus", e.message, true); }
 };
 $("workspaceInspect").onclick = async () => {
