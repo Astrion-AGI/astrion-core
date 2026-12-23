@@ -72,7 +72,9 @@ export function getProviderConfiguration({ env = process.env } = {}) {
 export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, env = process.env } = {}) {
   const config = PROVIDERS[provider];
   if (!config) throw new TypeError("Unsupported E.V.O. model provider.");
-  const key = apiKey ?? env[config.keyEnv] ?? (config.fallbackKeyEnv ? env[config.fallbackKeyEnv] : "");
+  const primaryKey = env[config.keyEnv];
+  const fallbackKey = config.fallbackKeyEnv ? env[config.fallbackKeyEnv] : "";
+  const key = apiKey ?? (typeof primaryKey === "string" && primaryKey.trim() ? primaryKey : fallbackKey);
   if (typeof key !== "string" || !key.trim()) {
     const error = new Error(`AI planning is not configured. Add ${config.keyEnv} to the trusted server environment.`);
     error.statusCode = 503;
