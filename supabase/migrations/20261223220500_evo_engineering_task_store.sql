@@ -44,7 +44,7 @@ GRANT SELECT, INSERT, UPDATE ON private.evo_engineering_tasks TO service_role;
 GRANT SELECT, INSERT ON private.evo_engineering_task_events TO service_role;
 GRANT USAGE, SELECT ON SEQUENCE private.evo_engineering_task_events_id_seq TO service_role;
 
-CREATE OR REPLACE FUNCTION private.evo_create_engineering_task(p_snapshot jsonb)
+CREATE OR REPLACE FUNCTION public.evo_create_engineering_task(p_snapshot jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -86,7 +86,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION private.evo_update_engineering_task(p_task_id text, p_expected_revision integer, p_snapshot jsonb)
+CREATE OR REPLACE FUNCTION public.evo_update_engineering_task(p_task_id text, p_expected_revision integer, p_snapshot jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -129,7 +129,28 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION private.evo_create_engineering_task(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION private.evo_update_engineering_task(text, integer, jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION private.evo_create_engineering_task(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION private.evo_update_engineering_task(text, integer, jsonb) TO service_role;
+REVOKE ALL ON FUNCTION public.evo_create_engineering_task(jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.evo_update_engineering_task(text, integer, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.evo_create_engineering_task(jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.evo_update_engineering_task(text, integer, jsonb) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.evo_get_engineering_task(p_task_id text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, private, auth
+AS $$
+DECLARE
+  v_row private.evo_engineering_tasks;
+BEGIN
+  IF coalesce(auth.role(), '') <> 'service_role' THEN
+    RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO v_row FROM private.evo_engineering_tasks WHERE task_id = p_task_id;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  RETURN to_jsonb(v_row);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.evo_get_engineering_task(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.evo_get_engineering_task(text) TO service_role;
