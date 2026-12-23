@@ -13,6 +13,7 @@ import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
 import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-policy.mjs";
 import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
 import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
+import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -45,6 +46,19 @@ let pinnedProxy;
 let stopped = false;
 const websocketGuardedPages = new WeakSet();
 let githubAppClient;
+let codespacesClient;
+function getCodespacesClient() {
+  if (codespacesClient) return codespacesClient;
+  const token = process.env.ASTRION_CODESPACES_TOKEN || "";
+  if (!token || !process.env.CODESPACE_NAME) return null;
+  codespacesClient = new CodespacesLifecycleClient({
+    token,
+    owner: process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI",
+    repo: process.env.ASTRION_GITHUB_REPO || "astrion-core",
+    codespaceName: process.env.CODESPACE_NAME
+  });
+  return codespacesClient;
+}
 function getGitHubAppClient() {
   if (githubAppClient) return githubAppClient;
   const appId = process.env.ASTRION_GITHUB_APP_ID || "";
@@ -329,6 +343,23 @@ const server = http.createServer(async (req, res) => {
   }
   if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the dashboard access key." });
   try {
+    if (req.url === "/integrations/codespaces/status" && req.method === "GET") {
+      const client = getCodespacesClient();
+      if (!client) return json(res, 200, { configured: false, message: "Add ASTRION_CODESPACES_TOKEN with Codespaces lifecycle permission to enable lifecycle management." });
+      try {
+        return json(res, 200, { configured: true, codespace: await client.status() });
+      } catch (error) {
+        return json(res, 502, { configured: true, error: String(error?.message || error).slice(0, 300) });
+      }
+    }
+    if (req.url === "/integrations/codespaces/control" && req.method === "POST") {
+      const { action, confirmation } = await body(req);
+      const expected = { start: "START", stop: "STOP", restart: "RESTART" }[action];
+      if (!expected || confirmation !== expected) return json(res, 400, { error: "Explicit lifecycle confirmation is required." });
+      const client = getCodespacesClient();
+      if (!client) return json(res, 503, { error: "Codespaces lifecycle token is not configured." });
+      return json(res, 202, await client.control(action));
+    }
     if (req.url === "/integrations/github/status" && req.method === "GET") {
       const configured = Boolean(
         process.env.ASTRION_GITHUB_APP_ID &&
