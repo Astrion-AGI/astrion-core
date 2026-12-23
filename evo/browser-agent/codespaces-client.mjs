@@ -68,14 +68,16 @@ export class CodespacesLifecycleClient {
     const before = await this.status();
     if (action === "stop" && before.state === "Shutdown") return { action, alreadyInTargetState: true, before, after: before };
     if (action === "start" && before.state === "Available") return { action, alreadyInTargetState: true, before, after: before };
-    if (action === "restart" && before.state === "Shutdown") {
+    if (action === "restart") {
+      if (before.state !== "Shutdown") {
+        await this.request("/user/codespaces/" + encodeURIComponent(this.codespaceName) + "/stop", "POST");
+        await this.waitForState("Shutdown");
+      }
       await this.request("/user/codespaces/" + encodeURIComponent(this.codespaceName) + "/start", "POST");
-    } else if (action === "restart") {
-      await this.request("/user/codespaces/" + encodeURIComponent(this.codespaceName) + "/stop", "POST");
-      await this.request("/user/codespaces/" + encodeURIComponent(this.codespaceName) + "/start", "POST");
-    } else {
-      await this.request("/user/codespaces/" + encodeURIComponent(this.codespaceName) + "/" + endpoints[action], "POST");
+      const after = await this.waitForState("Available");
+      return { action, accepted: true, before, after };
     }
+    await this.request("/user/codespaces/" + encodeURIComponent(this.codespaceName) + "/" + endpoints[action], "POST");
     return { action, accepted: true, before, message: "GitHub accepted the lifecycle request. Check status again for completion." };
   }
 }
