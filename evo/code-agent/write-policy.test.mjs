@@ -46,7 +46,7 @@ test("rejects delete operations, duplicate paths, excessive files and oversized 
   ] }), /200 KB/);
 });
 
-test("branch names are restricted to isolated E.V.O. task branches", () => {
+test("rejects aggregate task payloads larger than one megabyte", () => {\n  const files = Array.from({ length: 6 }, (_, i) => ({ path: "evo/code-agent/large" + i + ".mjs", operation: "create", content: "x".repeat(180_000) }));\n  assert.throws(() => validateCodeTask({ objective: "Oversized aggregate", files }), /1 MB aggregate/);\n});\n\ntest("branch names are restricted to isolated E.V.O. task branches", () => {
   assert.equal(validateCodeBranch("evo/task-fix-parser"), "evo/task-fix-parser");
   for (const branch of ["main", "feat/anything", "evo/task-UPPER", "evo/task-x;rm"]) {
     assert.throws(() => validateCodeBranch(branch));
@@ -65,3 +65,4 @@ test("publishes conservative default limits", () => {
   assert.equal(CODE_AGENT_LIMITS.maxFiles, 20);
   assert.ok(CODE_AGENT_LIMITS.forbiddenOperations.includes("merge"));
 });
+\n\ntest.after(async () => {});
