@@ -190,7 +190,7 @@ BEGIN
     'workspace_status','workspace_read','workspace_apply','workspace_test',
     'code_generate','code_repair',
     'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
-    'engineering_task_create','engineering_task_get','engineering_task_save'
+    'engineering_task_create','engineering_task_get','engineering_task_transition','engineering_task_attach','engineering_task_approve'
   ]::text[]) THEN
     RAISE EXCEPTION 'Unsupported workspace command.' USING ERRCODE = '22023';
   END IF;
