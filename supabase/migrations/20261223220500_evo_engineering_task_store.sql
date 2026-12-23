@@ -166,7 +166,8 @@ ALTER TABLE private.evo_control_commands
     'github_status','github_repositories','github_issues','github_pulls','github_workflows',
     'workspace_status','workspace_read','workspace_apply','workspace_test',
     'code_generate','code_repair',
-    'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart'
+    'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
+    'engineering_task_create','engineering_task_get','engineering_task_save'
   ]::text[]));
 
 CREATE OR REPLACE FUNCTION public.evo_enqueue_workspace_command(p_command text, p_payload jsonb DEFAULT '{}'::jsonb)
@@ -188,7 +189,8 @@ BEGIN
   IF p_command <> ALL(ARRAY[
     'workspace_status','workspace_read','workspace_apply','workspace_test',
     'code_generate','code_repair',
-    'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart'
+    'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
+    'engineering_task_create','engineering_task_get','engineering_task_save'
   ]::text[]) THEN
     RAISE EXCEPTION 'Unsupported workspace command.' USING ERRCODE = '22023';
   END IF;
