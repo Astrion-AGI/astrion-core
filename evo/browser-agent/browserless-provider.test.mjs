@@ -70,3 +70,18 @@ test("connector sanitizes provider errors that could contain the token URL", asy
     error => error.message.includes("Check the server-side token") && !error.message.includes(token)
   );
 });
+
+import { isBrowserlessConnectionAlive, isBrowserContextUsable } from "./browserless-provider.mjs";
+
+test("session health checks fail closed for missing or disconnected Browserless handles", () => {
+  assert.equal(isBrowserlessConnectionAlive(undefined), false);
+  assert.equal(isBrowserlessConnectionAlive({ isConnected: () => false }), false);
+  assert.equal(isBrowserlessConnectionAlive({ isConnected: () => { throw new Error("closed"); } }), false);
+  assert.equal(isBrowserlessConnectionAlive({ isConnected: () => true }), true);
+});
+
+test("context health checks detect closed contexts without leaking Playwright errors", () => {
+  assert.equal(isBrowserContextUsable(undefined), false);
+  assert.equal(isBrowserContextUsable({ pages: () => { throw new Error("context closed"); } }), false);
+  assert.equal(isBrowserContextUsable({ pages: () => [] }), true);
+});
