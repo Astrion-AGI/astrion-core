@@ -1,0 +1,62 @@
+# E.V.O. supervised coding agent
+
+## What this branch implements
+
+E.V.O. can now be given a bounded file-change task through the authenticated E.V.O. dashboard. The Codespaces control worker can create a separate Git worktree, write the approved files there, inspect diffs, read allowlisted files, and run fixed Node test suites.
+
+This is a controlled workspace agent, not an unrestricted shell agent and not yet a production coding system.
+
+## Phone-first workflow
+
+1. Sign in to the E.V.O. shared workspace.
+2. Open **Codespace workspace controller**.
+3. Inspect the existing Codespace state or read a permitted project file.
+4. Supply a task objective, an `evo/task-<slug>` branch, and the exact file changes as JSON.
+5. Review the task and explicitly approve it. The dashboard binds approval to the normalized task SHA-256, task ID, branch, owner identity, expiry and one-use nonce.
+6. The Codespaces worker creates a detached worktree from the current HEAD and creates the isolated task branch there.
+7. E.V.O. writes only allowlisted source/test/documentation files, with expected Git blob SHA checks for updates.
+8. Run the fixed `code-agent` or `browser-agent` test suite and inspect the worktree diff.
+9. Human review is still required before any commit, push, pull request, merge or deployment.
+
+## Implemented modules
+
+- `code-agent/write-policy.mjs`: path/type allowlist, create/update-only policy, 20-file cap, 200 KB per-file cap, 1 MB aggregate cap, protected manifests, expected Git blob SHA checks.
+- `code-agent/workspace-agent.mjs`: isolated Git worktrees, symlink/path checks, task-hash approval, one-use nonce, atomic file replacement, bounded reads, fixed test suite runner.
+- `code-agent/workspace-agent.test.mjs`: verifies dirty original workspace preservation, isolated task branch creation, approved file writes and rejection of stale approval.
+- `browser-agent/control-protocol.mjs`: fixed command allowlist; no shell, eval, arbitrary scripts or caller-selected executable.
+- `browser-agent/control-worker.mjs`: connects the authenticated Supabase queue to workspace operations.
+- `prototype/auth-client.mjs` and `evo/index.html`: phone-friendly queue controls, explicit approval and command-result review.
+- `supabase/migrations/20261223115759_evo_codespace_workspace_agent.sql`: owner-only authenticated enqueue/result RPCs and bounded workspace command queue.
+
+## Preservation and security
+
+- Existing Codespace files are never edited by the agent. Each task is written into a separate Git worktree under the Codespace's temporary directory.
+- The original dirty working tree is preserved; it is not reset, stashed, cleaned, or switched to another branch.
+- Each task uses a separate `evo/task-<slug>` branch. Existing branch names are never overwritten.
+- File writes are create/update only. Updates require the exact expected Git blob SHA.
+- Paths are restricted to `agents/`, `evo/`, `product/`, `research/`, and `prototype/`; hidden configuration, Git metadata, workflows, devcontainer files, dependencies, secrets and package manifests are blocked.
+- Each task is limited to 20 files, 200 KB per file and 1 MB total.
+- Approval is bound to the exact normalized task hash, branch, task ID, owner identity, expiry and one-use nonce.
+- Tests run only as `node --test` against repository-owned test files from the fixed `code-agent` or `browser-agent` suites. No arbitrary shell commands or model-generated command strings are accepted.
+- The agent does not commit, push, create a pull request, merge, deploy, change secrets, modify Supabase schema, or send external messages.
+- Workspace control is limited to authenticated ASTRION workspace owners.
+
+## Required Codespaces runtime connection
+
+The existing Codespaces startup script starts the control worker only when both server-side secrets are present:
+
+- `ASTRION_SUPABASE_URL`
+- `ASTRION_SUPABASE_BACKEND_KEY` (preferred `sb_secret_...`) or the legacy `ASTRION_SUPABASE_SERVICE_ROLE_KEY`
+
+Keep these as Codespaces secrets, never in Git or browser JavaScript. The worker removes the backend key from the child browser-server environment. The worker must be running a revision containing the workspace-agent modules and queue protocol. The E.V.O. dashboard will show commands as queued until a compatible worker claims them.
+
+The live Supabase project migration is applied. That alone does not update an already-running Codespace: its worker must be restarted from this branch before it understands the new workspace commands.
+
+## Explicit limitations
+
+- This is not an arbitrary terminal. No `bash -c`, `sh -c`, `eval`, package installation, dependency changes, or user-supplied executable is allowed.
+- Test suites may fail; E.V.O. reports output but does not auto-retry test execution.
+- Changes remain uncommitted in a task worktree. A separate, reviewed GitHub write/PR adapter is still needed to publish them as draft pull requests.
+- A Codespaces-independent always-on worker is not implemented.
+- No live end-to-end Codespace task has yet been verified from the phone. The current work is implemented in GitHub and the database migration is applied, but Codespace secret availability and worker restart remain to be confirmed.
+- Do not describe this as production-ready or fully autonomous.

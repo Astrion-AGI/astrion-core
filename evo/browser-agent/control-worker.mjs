@@ -4,6 +4,7 @@ import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
+import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
@@ -149,6 +150,10 @@ async function execute(row) {
   if (row.command === "status") return { ...(await health()), worker: "online",
     allowedCommands: CONTROL_COMMANDS };
   const request = createBrowserApiRequest(row.command, payload);
+  if (request?.workspace === "status") return getWorkspaceStatus();
+  if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
+  if (request?.workspace === "apply") return createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
+  if (request?.workspace === "test") return runWorkspaceTests(payload);
   if (request) return api(request.path, request.method, request.body);
 }
 

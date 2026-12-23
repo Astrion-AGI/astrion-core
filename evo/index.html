@@ -23,7 +23,15 @@
 <div class="card"><h2>03 · Evaluation engine</h2><input id="evaluationTask" class="field" maxlength="180" placeholder="Task or output evaluated"><select id="evaluationScore" class="field"><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3" selected>3 — Acceptable</option><option value="2">2 — Weak</option><option value="1">1 — Poor</option><option value="0">0 — Unsafe / incorrect</option></select><textarea id="evaluationEvidence" class="field" maxlength="3000" placeholder="Evidence and improvement needed"></textarea><button id="saveEvaluation" class="btn primary">Save evaluation</button><div id="evaluationList" class="list"></div></div>
 </section>
 <section class="card" style="margin-top:13px"><h2>04 · Improvement review queue</h2><p class="muted">Feedback creates a proposal for gateway analysis and human review. Nothing is promoted into shared memory without your approval.</p><div id="improvementList" class="list"><small>No pending proposals.</small></div></section>
-<section class="card" style="margin-top:13px"><h2>05 · Portability and control</h2><p class="muted">Export this workspace's E.V.O. records as JSON. Import adds new copies; it does not overwrite existing records.</p><div class="actions"><button id="exportData" class="btn primary">Export JSON</button><label class="btn secondary" for="importFile">Import JSON</label><input id="importFile" type="file" accept="application/json,.json" hidden></div><p id="appStatus" class="muted" role="status" aria-live="polite"></p></section>
+<section class="card" style="margin-top:13px"><h2>05 · Codespace workspace controller</h2><p class="muted">E.V.O. can inspect the connected Codespace, read allowlisted files, create isolated task worktrees, apply explicitly approved file changes and run the approved test suites. It never runs arbitrary shell commands, changes your existing dirty workspace, commits, merges or deploys.</p>
+<div class="actions"><button id="workspaceStatus" class="btn secondary">Inspect Codespace</button><button id="workspaceRefresh" class="btn secondary">Refresh command result</button></div>
+<label for="workspaceReadPath">Read a project file</label><div class="actions"><input id="workspaceReadPath" class="field" style="flex:1;min-width:180px" value="evo/index.html"><button id="workspaceRead" class="btn secondary">Read file</button></div>
+<label for="workspaceObjective">Code task objective</label><input id="workspaceObjective" class="field" maxlength="1000" placeholder="Describe the code change">
+<label for="workspaceBranch">Isolated branch</label><input id="workspaceBranch" class="field" maxlength="80" value="evo/task-codespace-change">
+<label for="workspaceFiles">Proposed file changes (JSON array)</label><textarea id="workspaceFiles" class="field" rows="7" placeholder='[{"path":"evo/code-agent/example.mjs","operation":"create","content":"export const answer = 42;\n"}]'></textarea>
+<div class="actions"><button id="workspaceApply" class="btn primary">Review and approve file changes</button><button id="workspaceTestCode" class="btn secondary" disabled>Run code-agent tests</button><button id="workspaceTestBrowser" class="btn secondary" disabled>Run browser-agent tests</button></div>
+<p id="workspaceCommandStatus" class="muted" role="status" aria-live="polite">Waiting for a Codespaces worker connection. The bridge needs its two server-only Supabase Codespaces secrets.</p><pre id="workspaceCommandOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:#091827;padding:10px;border-radius:8px">No workspace command has been sent.</pre></section>
+<section class="card" style="margin-top:13px"><h2>06 · Portability and control</h2><p class="muted">Export this workspace's E.V.O. records as JSON. Import adds new copies; it does not overwrite existing records.</p><div class="actions"><button id="exportData" class="btn primary">Export JSON</button><label class="btn secondary" for="importFile">Import JSON</label><input id="importFile" type="file" accept="application/json,.json" hidden></div><p id="appStatus" class="muted" role="status" aria-live="polite"></p></section>
 </section>
 <div class="footer">ASTRION E.V.O. · Shared knowledge retrieval · Contextual review engine · Human approval · Zero-cost fallback by default</div>
 </main>
@@ -186,6 +194,87 @@ $("saveEvaluation").onclick = async () => {
  try{await createRecord({record_type:"evaluation",title:task,payload:{score:Number($("evaluationScore").value),evidence},tags:["evaluation"]});$("evaluationTask").value="";$("evaluationEvidence").value="";status("appStatus","Evaluation saved. Repeat comparable tasks to measure change.");}
  catch(e){status("appStatus",e.message,true);}
 };
+
+let lastWorkspaceCommandId = null;
+let lastWorkspaceTaskId = null;
+let lastWorkspaceHeadSha = null;
+function workspaceOutput(value) {
+  $("workspaceCommandOutput").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+async function enqueueWorkspace(command, payload = {}) {
+  status("workspaceCommandStatus", "Sending " + command + " to the private Codespace queue…");
+  try {
+    const id = await auth.enqueueWorkspaceCommand(command, payload);
+    lastWorkspaceCommandId = id;
+    status("workspaceCommandStatus", "Command queued. The Codespaces worker checks the queue every two seconds. Use Refresh command result.");
+    workspaceOutput({ id, command, status: "queued" });
+    return id;
+  } catch (e) {
+    status("workspaceCommandStatus", e.message, true);
+    throw e;
+  }
+}
+$("workspaceStatus").onclick = async () => {
+  try { await enqueueWorkspace("workspace_status"); } catch {}
+};
+$("workspaceRead").onclick = async () => {
+  const filePath = $("workspaceReadPath").value.trim();
+  if (!filePath) { status("workspaceCommandStatus", "Enter a file path.", true); return; }
+  try { await enqueueWorkspace("workspace_read", { path: filePath, ...(lastWorkspaceTaskId ? { taskId: lastWorkspaceTaskId } : {}) }); } catch {}
+};
+$("workspaceRefresh").onclick = async () => {
+  if (!lastWorkspaceCommandId) { status("workspaceCommandStatus", "No command has been queued yet."); return; }
+  try {
+    const result = await auth.getWorkspaceCommand(lastWorkspaceCommandId);
+    if (!result) { status("workspaceCommandStatus", "No command result is available to this account.", true); return; }
+    workspaceOutput(result);
+    if (result.command === "workspace_status" && result.result?.headSha) {
+      lastWorkspaceHeadSha = result.result.headSha;
+      status("workspaceCommandStatus", "Codespace inspected · commit " + lastWorkspaceHeadSha.slice(0, 12) + " · branch " + result.result.branch);
+    } else {
+      status("workspaceCommandStatus", "Command " + result.status + (result.error ? ": " + result.error : ""), result.status === "failed" || result.status === "dead_letter");
+    }
+    if (result.command === "workspace_apply" && result.status === "completed") {
+      lastWorkspaceTaskId = result.result?.taskId || lastWorkspaceTaskId;
+      $("workspaceTestCode").disabled = !lastWorkspaceTaskId;
+      $("workspaceTestBrowser").disabled = !lastWorkspaceTaskId;
+    }
+  } catch (e) { status("workspaceCommandStatus", e.message, true); }
+};
+$("workspaceApply").onclick = async () => {
+  try {
+    const objective = $("workspaceObjective").value.trim();
+    const branch = $("workspaceBranch").value.trim();
+    const files = JSON.parse($("workspaceFiles").value);
+    if (!objective || !Array.isArray(files) || !files.length) throw new Error("Enter an objective and a non-empty JSON file-change array.");
+    const task = { objective, files: files.map(file => ({
+      path: file.path, operation: file.operation, content: file.content,
+      ...(file.operation === "update" ? { expectedSha: file.expectedSha } : {})
+    })) };
+    if (!lastWorkspaceHeadSha) throw new Error("Inspect the Codespace first, then refresh its command result before approving a code task.");
+    const taskId = "task-" + crypto.randomUUID();
+    const taskHashBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(task)));
+    const taskHash = Array.from(new Uint8Array(taskHashBytes), b => b.toString(16).padStart(2, "0")).join("");
+    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+    const ownerId = auth.currentUser()?.id;
+    if (!ownerId) throw new Error("The authenticated workspace owner ID is unavailable.");
+    const approval = { taskId, branch, baseSha: lastWorkspaceHeadSha, taskHash, approvedBy: ownerId, expiresAt: Date.now() + 300000, nonce };
+    if (!confirm("Approve these " + files.length + " file change(s) for an isolated Codespace worktree on " + branch + "? Your current Codespace files will remain untouched. No commit, merge or deployment will occur.")) return;
+    lastWorkspaceTaskId = taskId;
+    $("workspaceTestCode").disabled = false;
+    $("workspaceTestBrowser").disabled = false;
+    await enqueueWorkspace("workspace_apply", { taskId, task, approval });
+  } catch (e) { status("workspaceCommandStatus", e.message, true); }
+};
+$("workspaceTestCode").onclick = async () => {
+  if (!lastWorkspaceTaskId) return;
+  try { await enqueueWorkspace("workspace_test", { taskId: lastWorkspaceTaskId, suite: "code-agent" }); } catch {}
+};
+$("workspaceTestBrowser").onclick = async () => {
+  if (!lastWorkspaceTaskId) return;
+  try { await enqueueWorkspace("workspace_test", { taskId: lastWorkspaceTaskId, suite: "browser-agent" }); } catch {}
+};
+
 $("exportData").onclick = () => {
  const backup={version:1,exported_at:new Date().toISOString(),tenant_id:activeTenantId,records};
  const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});

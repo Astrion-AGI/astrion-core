@@ -168,6 +168,24 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
         method: "DELETE", authenticated: true,
       });
     },
+    async enqueueWorkspaceCommand(command, payload = {}) {
+      if (!session?.access_token) throw new Error("Sign in before controlling the Codespace.");
+      if (!["workspace_status", "workspace_read", "workspace_apply", "workspace_test"].includes(command)) {
+        throw new Error("Unsupported E.V.O. workspace command.");
+      }
+      return request("/rest/v1/rpc/evo_enqueue_workspace_command", {
+        method: "POST", authenticated: true,
+        body: { p_command: command, p_payload: payload },
+      });
+    },
+    async getWorkspaceCommand(commandId) {
+      if (!session?.access_token) throw new Error("Sign in before reading Codespace command results.");
+      if (typeof commandId !== "string" || !/^[0-9a-f-]{36}$/i.test(commandId)) throw new Error("Invalid workspace command ID.");
+      return request("/rest/v1/rpc/evo_get_workspace_command", {
+        method: "POST", authenticated: true,
+        body: { p_id: commandId },
+      });
+    },
     async runGeminiSyntheticTest(tenantId) {
       if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
       return request("/functions/v1/api/evo/synthetic-test", {
