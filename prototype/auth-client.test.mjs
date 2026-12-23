@@ -231,11 +231,12 @@ test("queues authenticated E.V.O. code generation and repair commands", async ()
 test("queues authenticated persistent engineering tasks and Codespaces lifecycle commands", async () => {
   const calls = [];
   const queuedIds = Array.from({ length: 6 }, (_, i) => "00000000-0000-4000-8000-" + String(i + 500).padStart(12, "0"));
+  let nextQueuedId = 0;
   const client = createAuthClient({
     supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
     fetchImpl: mockFetch([
       ["/auth/v1/token?grant_type=password", "POST", { access_token: "owner-token", user: { id: "owner-1" } }],
-      ...queuedIds.map(id => ["/rest/v1/rpc/evo_enqueue_workspace_command", "POST", id])
+      ["/rest/v1/rpc/evo_enqueue_workspace_command", "POST", () => queuedIds[nextQueuedId++]]
     ], calls),
   });
   await client.signIn("owner@example.com", "password");
