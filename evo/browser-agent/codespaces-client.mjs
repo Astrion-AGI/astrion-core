@@ -52,6 +52,16 @@ export class CodespacesLifecycleClient {
     };
   }
 
+  async waitForState(target, timeoutMs = 45000) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const current = await this.status();
+      if (current.state === target) return current;
+      await new Promise(resolve => setTimeout(resolve, 1500));
+    }
+    throw new Error("Codespace did not reach the expected " + target + " state before timeout.");
+  }
+
   async control(action) {
     const endpoints = { start: "start", stop: "stop", restart: "start" };
     if (!Object.hasOwn(endpoints, action)) throw new Error("Unsupported Codespaces lifecycle action.");
