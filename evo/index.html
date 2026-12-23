@@ -27,9 +27,12 @@
 <div class="actions"><button id="workspaceInspect" class="btn secondary">Inspect Codespace</button><button id="workspaceRefresh" class="btn secondary">Refresh command result</button></div>
 <label for="workspaceReadPath">Read a project file</label><div class="actions"><input id="workspaceReadPath" class="field" style="flex:1;min-width:180px" value="evo/index.html"><button id="workspaceRead" class="btn secondary">Read file</button></div>
 <label for="workspaceObjective">Code task objective</label><input id="workspaceObjective" class="field" maxlength="1000" placeholder="Describe the code change">
+<label for="workspaceSourcePaths">Repository files E.V.O. should inspect (one path per line)</label><textarea id="workspaceSourcePaths" class="field" rows="3">evo/code-agent/autonomous-agent.mjs
+evo/code-agent/autonomous-agent.test.mjs</textarea>
+<div class="actions"><button id="workspaceGenerate" class="btn primary">Generate code with E.V.O.</button><button id="workspaceRepair" class="btn secondary" disabled>Repair from test failure</button></div>
 <label for="workspaceBranch">Isolated branch</label><input id="workspaceBranch" class="field" maxlength="80" value="evo/task-codespace-change">
 <label for="workspaceFiles">Proposed file changes (JSON array)</label><textarea id="workspaceFiles" class="field" rows="7" placeholder='[{"path":"evo/code-agent/example.mjs","operation":"create","content":"export const answer = 42;\n"}]'></textarea>
-<div class="actions"><button id="workspaceApply" class="btn primary">Review and approve file changes</button><button id="workspaceTestCode" class="btn secondary" disabled>Run code-agent tests</button><button id="workspaceTestBrowser" class="btn secondary" disabled>Run browser-agent tests</button></div>
+<div class="actions"><button id="workspaceApply" class="btn primary">Review and approve file changes</button><button id="workspaceTestCode" class="btn secondary" disabled>Run code-agent tests</button><button id="workspaceTestBrowser" class="btn secondary" disabled>Run browser-agent tests</button></div><p class="muted">Generated proposals are shown below. Nothing is written until you approve the exact change. Test failures can be sent back for up to two repair proposals.</p>
 <p id="workspaceCommandStatus" class="muted" role="status" aria-live="polite">Waiting for a Codespaces worker connection. The bridge needs its two server-only Supabase Codespaces secrets.</p><pre id="workspaceCommandOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:#091827;padding:10px;border-radius:8px">No workspace command has been sent.</pre></section>
 <section class="card" style="margin-top:13px"><h2>06 · Portability and control</h2><p class="muted">Export this workspace's E.V.O. records as JSON. Import adds new copies; it does not overwrite existing records.</p><div class="actions"><button id="exportData" class="btn primary">Export JSON</button><label class="btn secondary" for="importFile">Import JSON</label><input id="importFile" type="file" accept="application/json,.json" hidden></div><p id="appStatus" class="muted" role="status" aria-live="polite"></p></section>
 </section>
@@ -214,8 +217,89 @@ async function enqueueWorkspace(command, payload = {}) {
     throw e;
   }
 }
+let lastProposedTask = null;
+let lastProposedGoal = "";
+let lastTestOutput = "";
+let lastRepairAttempt = 0;
+
+async function waitWorkspaceCommand(command, payload = {}, timeoutMs = 180000) {
+  const id = await enqueueWorkspace(command, payload);
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    const result = await auth.getWorkspaceCommand(id);
+    if (!result) throw new Error("The queued command is not visible to this signed-in owner.");
+    workspaceOutput(result);
+    if (["completed", "failed", "dead_letter"].includes(result.status)) {
+      if (result.status !== "completed") throw new Error(result.error || ("Command " + result.status));
+      return result;
+    }
+  }
+  throw new Error("E.V.O. command is still running. Use Refresh command result to inspect it.");
+}
+async function readCodeSnapshots(taskId = null, extraPaths = []) {
+  const paths = [...new Set([...$("workspaceSourcePaths").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean), ...extraPaths])];
+  if (!paths.length || paths.length > 20) throw new Error("Enter between 1 and 20 source paths, one per line.");
+  const snapshots = [];
+  for (const path of paths) {
+    const row = await waitWorkspaceCommand("workspace_read", { path, ...(taskId ? { taskId } : {}) });
+    if (!row.result?.content || !row.result?.sha) throw new Error("E.V.O. could not read a complete source snapshot for " + path);
+    snapshots.push({ path: row.result.path, content: row.result.content, sha: row.result.sha });
+  }
+  return snapshots;
+}
 $("workspaceInspect").onclick = async () => {
-  try { await enqueueWorkspace("workspace_status"); } catch {}
+  try {
+    const row = await waitWorkspaceCommand("workspace_status");
+    lastWorkspaceHeadSha = row.result?.headSha || null;
+    status("workspaceCommandStatus", "Codespace inspected · " + (lastWorkspaceHeadSha || "HEAD unavailable") + " · " + (row.result?.branch || ""));
+  } catch (e) { status("workspaceCommandStatus", e.message, true); }
+};
+$("workspaceGenerate").onclick = async () => {
+  const goal = $("workspaceObjective").value.trim();
+  if (!goal) { status("workspaceCommandStatus", "Describe the coding objective first.", true); return; }
+  $("workspaceGenerate").disabled = true;
+  try {
+    if (!lastWorkspaceHeadSha) {
+      const inspection = await waitWorkspaceCommand("workspace_status");
+      lastWorkspaceHeadSha = inspection.result?.headSha || null;
+      if (!lastWorkspaceHeadSha) throw new Error("Codespace HEAD could not be verified.");
+    }
+    lastProposedGoal = goal;
+    lastProposedTask = null;
+    lastTestOutput = "";
+    lastRepairAttempt = 0;
+    $("workspaceRepair").disabled = true;
+    status("workspaceCommandStatus", "E.V.O. is reading the selected repository files…");
+    const files = await readCodeSnapshots();
+    status("workspaceCommandStatus", "Sending bounded source context to the coding model…");
+    const row = await waitWorkspaceCommand("code_generate", { goal, files });
+    const proposal = row.result?.proposal;
+    if (!proposal?.files?.length) throw new Error("The coding model returned no usable file proposal.");
+    lastProposedTask = proposal;
+    $("workspaceFiles").value = JSON.stringify(proposal.files, null, 2);
+    status("workspaceCommandStatus", "Code proposal generated. Review the exact file changes, then approve them below. No files have been written.");
+  } catch (e) { status("workspaceCommandStatus", e.message, true); }
+  finally { $("workspaceGenerate").disabled = false; }
+};
+$("workspaceRepair").onclick = async () => {
+  if (!lastProposedTask || !lastTestOutput || lastRepairAttempt >= 2 || !lastWorkspaceTaskId) return;
+  $("workspaceRepair").disabled = true;
+  try {
+    const files = await readCodeSnapshots(lastWorkspaceTaskId, lastProposedTask.files.map(file => file.path));
+    const attempt = lastRepairAttempt + 1;
+    const row = await waitWorkspaceCommand("code_repair", {
+      goal: lastProposedGoal, previousTask: lastProposedTask, files,
+      testOutput: lastTestOutput.slice(-24000), attempt
+    });
+    const proposal = row.result?.proposal;
+    if (!proposal?.files?.length) throw new Error("E.V.O. could not produce a safe repair from the supplied test evidence.");
+    lastProposedTask = proposal;
+    lastRepairAttempt = attempt;
+    $("workspaceFiles").value = JSON.stringify(proposal.files, null, 2);
+    status("workspaceCommandStatus", "Repair proposal " + attempt + " of 2 is ready. Review and approve it for the same isolated worktree.");
+  } catch (e) { status("workspaceCommandStatus", e.message, true); }
+  finally { $("workspaceRepair").disabled = !lastTestOutput || lastRepairAttempt >= 2; }
 };
 $("workspaceRead").onclick = async () => {
   const filePath = $("workspaceReadPath").value.trim();
@@ -244,36 +328,59 @@ $("workspaceRefresh").onclick = async () => {
 $("workspaceApply").onclick = async () => {
   try {
     const objective = $("workspaceObjective").value.trim();
-    const branch = $("workspaceBranch").value.trim();
+    const branchInput = $("workspaceBranch").value.trim();
     const files = JSON.parse($("workspaceFiles").value);
-    if (!objective || !Array.isArray(files) || !files.length) throw new Error("Enter an objective and a non-empty JSON file-change array.");
+    if (!objective || !Array.isArray(files) || !files.length) throw new Error("Generate a proposal or enter a non-empty JSON file-change array.");
     const task = { objective, files: files.map(file => ({
       path: file.path, operation: file.operation, content: file.content,
       ...(file.operation === "update" ? { expectedSha: file.expectedSha } : {})
     })) };
-    if (!lastWorkspaceHeadSha) throw new Error("Inspect the Codespace first, then refresh its command result before approving a code task.");
-    const taskId = "task-" + crypto.randomUUID();
+    const existingTask = Boolean(lastWorkspaceTaskId);
+    let baseSha = lastWorkspaceHeadSha;
+    let branch = branchInput;
+    if (existingTask) {
+      const current = await waitWorkspaceCommand("workspace_status", { taskId: lastWorkspaceTaskId });
+      baseSha = current.result?.headSha;
+      branch = current.result?.branch;
+      if (!baseSha || !branch) throw new Error("Could not verify the existing isolated task before repair approval.");
+    }
+    if (!baseSha) throw new Error("Inspect the Codespace first, then generate and approve a proposal.");
+    const taskId = lastWorkspaceTaskId || ("task-" + crypto.randomUUID());
     const taskHashBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(task)));
     const taskHash = Array.from(new Uint8Array(taskHashBytes), b => b.toString(16).padStart(2, "0")).join("");
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
     const ownerId = auth.currentUser()?.id;
     if (!ownerId) throw new Error("The authenticated workspace owner ID is unavailable.");
-    const approval = { taskId, branch, baseSha: lastWorkspaceHeadSha, taskHash, approvedBy: ownerId, expiresAt: Date.now() + 300000, nonce };
-    if (!confirm("Approve these " + files.length + " file change(s) for an isolated Codespace worktree on " + branch + "? Your current Codespace files will remain untouched. No commit, merge or deployment will occur.")) return;
+    const approval = { taskId, branch, baseSha, taskHash, approvedBy: ownerId, expiresAt: Date.now() + 300000, nonce, ...(existingTask ? { existingTask: true } : {}) };
+    if (!confirm("Approve these " + files.length + " file change(s) for " + (existingTask ? "the existing isolated task" : "a new isolated Codespace worktree") + " on " + branch + "? Your original Codespace files remain untouched. No commit, merge or deployment will occur.")) return;
     lastWorkspaceTaskId = taskId;
+    const row = await waitWorkspaceCommand("workspace_apply", { taskId, task, approval });
     $("workspaceTestCode").disabled = false;
     $("workspaceTestBrowser").disabled = false;
-    await enqueueWorkspace("workspace_apply", { taskId, task, approval });
+    status("workspaceCommandStatus", existingTask ? "Approved repair applied to the isolated task. Run tests again." : "Approved proposal applied to a new isolated task. Run tests.");
+    workspaceOutput(row);
   } catch (e) { status("workspaceCommandStatus", e.message, true); }
 };
-$("workspaceTestCode").onclick = async () => {
+async function runWorkspaceSuite(suite) {
   if (!lastWorkspaceTaskId) return;
-  try { await enqueueWorkspace("workspace_test", { taskId: lastWorkspaceTaskId, suite: "code-agent" }); } catch {}
-};
-$("workspaceTestBrowser").onclick = async () => {
-  if (!lastWorkspaceTaskId) return;
-  try { await enqueueWorkspace("workspace_test", { taskId: lastWorkspaceTaskId, suite: "browser-agent" }); } catch {}
-};
+  try {
+    const row = await waitWorkspaceCommand("workspace_test", { taskId: lastWorkspaceTaskId, suite }, 210000);
+    if (row.result?.passed === false) {
+      lastTestOutput = String(row.result.output || "Test suite failed without captured output.").slice(-24000);
+      $("workspaceRepair").disabled = lastRepairAttempt >= 2;
+      status("workspaceCommandStatus", suite + " tests failed. E.V.O. can analyze the captured failure and propose a bounded repair.", true);
+    } else if (row.result?.passed === true) {
+      lastTestOutput = "";
+      $("workspaceRepair").disabled = true;
+      status("workspaceCommandStatus", suite + " tests passed in " + row.result.durationMs + " ms.");
+    } else {
+      status("workspaceCommandStatus", "Test command completed, but no pass/fail result was returned.", true);
+    }
+  } catch (e) { status("workspaceCommandStatus", e.message, true); }
+}
+$("workspaceTestCode").onclick = () => runWorkspaceSuite("code-agent");
+$("workspaceTestBrowser").onclick = () => runWorkspaceSuite("browser-agent");
+
 
 $("exportData").onclick = () => {
  const backup={version:1,exported_at:new Date().toISOString(),tenant_id:activeTenantId,records};

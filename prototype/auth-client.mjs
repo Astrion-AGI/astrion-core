@@ -170,7 +170,7 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
     },
     async enqueueWorkspaceCommand(command, payload = {}) {
       if (!session?.access_token) throw new Error("Sign in before controlling the Codespace.");
-      if (!["workspace_status", "workspace_read", "workspace_apply", "workspace_test"].includes(command)) {
+      if (!["workspace_status", "workspace_read", "workspace_apply", "workspace_test", "code_generate", "code_repair"].includes(command)) {
         throw new Error("Unsupported E.V.O. workspace command.");
       }
       return request("/rest/v1/rpc/evo_enqueue_workspace_command", {

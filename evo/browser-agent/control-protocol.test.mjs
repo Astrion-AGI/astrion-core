@@ -118,6 +118,9 @@ test("automatic retries are limited to idempotent read-only commands and transie
 
 test("workspace commands expose bounded operations and never arbitrary shell", () => {
   assert.deepEqual(validateControlCommand({ command: "workspace_status", payload: {} }), {});
+  assert.deepEqual(validateControlCommand({ command: "workspace_status", payload: { taskId: "task-workspace-001" } }), { taskId: "task-workspace-001" });
+  assert.throws(() => validateControlCommand({ command: "workspace_status", payload: { taskId: "../unsafe" } }), /taskId/i);
+  assert.deepEqual(createBrowserApiRequest("workspace_status", { taskId: "task-workspace-001" }), { workspace: "status", payload: { taskId: "task-workspace-001" } });
   assert.deepEqual(validateControlCommand({ command: "workspace_read", payload: { path: "evo/index.html" } }), { path: "evo/index.html" });
   assert.throws(() => validateControlCommand({ command: "workspace_read", payload: { path: "../.env" } }), /relative path/i);
   assert.throws(() => validateControlCommand({ command: "workspace_read", payload: { path: "evo/index.html", command: "cat" } }), /unsupported/i);
