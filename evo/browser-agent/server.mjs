@@ -167,6 +167,12 @@ async function ensureBrowser() {
             context = undefined;
             page = undefined;
             approvals.clear();
+            // A context can close while its CDP browser remains connected.
+            // Close that orphaned provider session instead of leaking it when
+            // the next navigation creates a replacement connection.
+            const closedContextBrowser = remoteBrowser;
+            remoteBrowser = undefined;
+            if (closedContextBrowser) void closedContextBrowser.close().catch(() => {});
           }
         });
         const activeContext = context;
