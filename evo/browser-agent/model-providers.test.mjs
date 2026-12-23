@@ -81,3 +81,24 @@ test("maps rate limits without exposing provider response bodies", async () => {
     fetchImpl: async () => ({ ok: false, status: 429, text: async () => "sensitive provider payload" })
   }), error => error.statusCode === 429 && !error.message.includes("sensitive"));
 });
+
+
+test("reports the selected provider, model and credential availability without exposing secrets", () => {
+  assert.deepEqual(getProviderConfiguration({ env: {
+    ASTRION_EVO_PROVIDER: "groq",
+    ASTRION_GROQ_API_KEY: "private-test-secret",
+    ASTRION_GROQ_MODEL: "openai/gpt-oss-20b"
+  }}), {
+    provider: "groq",
+    supported: true,
+    configured: true,
+    model: "openai/gpt-oss-20b",
+    credentialVariable: "ASTRION_GROQ_API_KEY"
+  });
+});
+
+test("reports missing provider credentials accurately and honors OpenAI fallback", () => {
+  assert.equal(getProviderConfiguration({ env: { ASTRION_EVO_PROVIDER: "groq" } }).configured, false);
+  assert.equal(getProviderConfiguration({ env: { OPENAI_API_KEY: "fallback" } }).credentialVariable, "OPENAI_API_KEY");
+  assert.equal(getProviderConfiguration({ env: { ASTRION_EVO_PROVIDER: "unknown" } }).supported, false);
+});
