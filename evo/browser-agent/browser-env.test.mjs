@@ -12,6 +12,8 @@ test("browser child environment strips API keys, tokens, passwords and signing s
     ASTRION_SUPABASE_BACKEND_KEY: "supabase-secret",
     SESSION_TOKEN: "session-secret",
     DB_PASSWORD: "password-secret",
+    ASTRION_ACCESS_KEY_FILE: "/tmp/access-key",
+    SUPABASE_KEY: "legacy-key",
     NORMAL_SETTING: "kept"
   });
   assert.deepEqual(safe, {
