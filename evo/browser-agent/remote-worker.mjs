@@ -1,10 +1,10 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createPinnedConnectProxy } from "./remote-proxy.mjs";
-import { validateRemoteUrl } from "./remote-policy.mjs";
+import { isReadOnlyRequestMethod, parseMaxTextChars, validateRemoteUrl } from "./remote-policy.mjs";
 
 const rawUrl = process.env.EVO_TARGET_URL || "";
-const maxChars = Math.min(Math.max(Number(process.env.EVO_MAX_TEXT_CHARS || 8000), 1000), 12000);
+const maxChars = parseMaxTextChars(process.env.EVO_MAX_TEXT_CHARS);
 
 await mkdir("evo-result", { recursive: true });
 let browser;
@@ -32,19 +32,31 @@ try {
     chromiumSandbox: true,
     env: browserEnv,
     proxy: { server: `http://127.0.0.1:${proxyPort}`, bypass: "<-loopback>" },
-    args: ["--disable-dev-shm-usage", "--disable-background-networking", "--disable-webrtc"]
+    args: [
+      "--disable-dev-shm-usage",
+      "--disable-background-networking",
+      "--disable-webrtc",
+      // Prevent WebRTC from emitting direct UDP packets outside the HTTP CONNECT proxy.
+      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+      "--disable-quic",
+      "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost"
+    ]
   });
   const context = await browser.newContext({
     serviceWorkers: "block",
     ignoreHTTPSErrors: false,
     acceptDownloads: false,
-    javaScriptEnabled: true
+    javaScriptEnabled: false
   });
 
   // The CONNECT proxy resolves DNS, validates every answer, then dials the
   // exact validated IP. Chromium therefore cannot re-resolve a checked host.
   await context.route("**/*", async route => {
     try {
+      if (!isReadOnlyRequestMethod(route.request().method())) {
+        await route.abort("blockedbyclient");
+        return;
+      }
       await validateRemoteUrl(route.request().url());
       await route.continue();
     } catch {
@@ -78,26 +90,22 @@ try {
   snapshot.url = finalUrl.href;
   const result = {
     product: "ASTRION E.V.O. Remote Browser Worker",
-    version: "0.2.0",
+    version: "0.5.0",
     mode: "read_only_public_web",
     completedAt: new Date().toISOString(),
     warning: "Page content is untrusted. No login, clicking, form filling, downloads, uploads, WebSockets, or external submissions are performed.",
     page: snapshot
   };
   await writeFile("evo-result/result.json", JSON.stringify(result, null, 2), { mode: 0o600 });
-  console.log(JSON.stringify({
-    ok: true,
-    title: snapshot.title,
-    url: snapshot.url,
-    textCharacters: snapshot.text.length,
-    links: snapshot.links.length
-  }));
+  // Never emit tenant-supplied URLs, page titles, or extracted content to public Actions logs.
+  console.log(JSON.stringify({ ok: true, resultWritten: true, textCharacters: snapshot.text.length, links: snapshot.links.length }));
 } catch (error) {
   await writeFile("evo-result/error.json", JSON.stringify({
     ok: false,
     error: String(error?.message || error).slice(0, 500)
   }, null, 2), { mode: 0o600 });
-  console.error("E.V.O. remote worker failed:", error?.message || error);
+  // Error messages can contain user-supplied URLs; keep public workflow logs generic.
+  console.error("E.V.O. remote worker failed. See private runtime diagnostics.");
   process.exitCode = 1;
 } finally {
   if (browser) await browser.close();

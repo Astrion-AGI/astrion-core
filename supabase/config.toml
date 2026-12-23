@@ -2,3 +2,6 @@ project_id = "astrion-business-assistant"
 
 [functions.api]
 verify_jwt = false # API validates user JWTs internally; health route is public.
+
+[functions.evo-public-research-dispatch]
+verify_jwt = true
