@@ -26,7 +26,9 @@ async function initRepo() {
   await git(["commit", "-m", "test baseline"]);
 }
 
-test.after(async () => { await rm(temp, { recursive: true, force: true }); });\n\ntest("creates an isolated worktree and preserves existing dirty Codespace files", async () => {
+test.after(async () => { await rm(temp, { recursive: true, force: true }); });
+
+test("creates an isolated worktree and preserves existing dirty Codespace files", async () => {
   await initRepo();
   const dirtyFile = path.join(repo, "evo", "code-agent", "user-change.mjs");
   await writeFile(dirtyFile, "export const userChange = true;\n");
