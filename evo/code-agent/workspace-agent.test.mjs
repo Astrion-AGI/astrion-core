@@ -34,30 +34,33 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   await writeFile(dirtyFile, "export const userChange = true;\n");
   const before = await getWorkspaceStatus();
   assert.equal(before.clean, false);
+  assert.match(before.headSha, /^[a-f0-9]{40}$/);
   const taskId = "task-workspace-001";
   const task = { objective: "Add a small generated helper", files: [
     { path: "evo/code-agent/generated.mjs", operation: "create", content: "export const generated = 42;\n" }
   ] };
   const normalized = { objective: task.objective, files: task.files };
+  const ownerId = "00000000-0000-4000-8000-000000000001";
   const approval = {
     taskId,
     branch: "evo/task-workspace-001",
+    baseSha: before.headSha,
     taskHash: createHash("sha256").update(JSON.stringify(normalized)).digest("hex"),
-    approvedBy: "test-owner",
+    approvedBy: ownerId,
     expiresAt: Date.now() + 60_000,
     nonce: randomBytes(16).toString("hex")
   };
-  const result = await createWorkspaceTask({ taskId, task, approval, requestedBy: approval.approvedBy });
+  const result = await createWorkspaceTask({ taskId, task, approval, requestedBy: ownerId });
   assert.equal(result.existingWorkspacePreserved, true);
   assert.equal(result.commitCreated, false);
   assert.equal(result.branch, approval.branch);
+  assert.equal(result.baseSha, before.headSha);
   assert.equal(await readFile(dirtyFile, "utf8"), "export const userChange = true;\n");
   const created = await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" });
   assert.match(created.content, /generated = 42/);
-  await assert.rejects(() => createWorkspaceTask({ taskId, task, approval }), /already exists|already been consumed/i);
+  await assert.rejects(() => createWorkspaceTask({ taskId, task, approval, requestedBy: ownerId }), /already exists|already been consumed/i);
   await execFile("git", ["worktree", "remove", "--force", result.workspacePath], { cwd: repo });
   await git(["branch", "-D", approval.branch]);
-
 });
 
 test("rejects stale approvals and task content hashes", async () => {
@@ -66,8 +69,9 @@ test("rejects stale approvals and task content hashes", async () => {
     { path: "evo/code-agent/never.mjs", operation: "create", content: "export {};\n" }
   ] };
   const approval = { taskId, branch: "evo/task-workspace-002", taskHash: "0".repeat(64),
-    approvedBy: "test-owner", expiresAt: Date.now() + 60_000, nonce: randomBytes(16).toString("hex") };
-  await assert.rejects(() => createWorkspaceTask({ taskId, task, approval }), /human approval/i);
+    approvedBy: "00000000-0000-4000-8000-000000000001", expiresAt: Date.now() + 60_000,
+    baseSha: "a".repeat(40), nonce: randomBytes(16).toString("hex") };
+  await assert.rejects(() => createWorkspaceTask({ taskId, task, approval, requestedBy: approval.approvedBy }), /human approval/i);
 });
 
 test("reads only allowlisted files and rejects traversal", async () => {
