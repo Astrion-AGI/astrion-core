@@ -64,10 +64,10 @@ async function assertNoSymlinkPath(root, relative, allowMissingLeaf = false) {
 }
 
 async function workspaceInfo(directory) {
-  const branch = await git(directory, ["branch", "--show-current"]);
+  const branch = await git(directory, ["branch", "--show-current"]);\n  const headSha = await git(directory, ["rev-parse", "HEAD"]);
   const status = await git(directory, ["status", "--short"]);
   const diff = await git(directory, ["diff", "--stat"]);
-  return { branch, clean: status.length === 0, status: status.slice(0, 12_000), diffStat: diff.slice(0, 12_000) };
+  return { branch, headSha, clean: status.length === 0, status: status.slice(0, 12_000), diffStat: diff.slice(0, 12_000) };
 }
 
 export async function getWorkspaceStatus(taskId) {
@@ -97,14 +97,14 @@ export async function readWorkspaceFile({ taskId, filePath }) {
   return { path: relative, sizeBytes: info.size, sha: blobSha(content), content };
 }
 
-export async function createWorkspaceTask({ taskId, task, approval }) {
+export async function createWorkspaceTask({ taskId, task, approval, requestedBy }) {
   const validated = validateCodeTask(task);
   const totalBytes = validated.files.reduce((sum, file) => sum + Buffer.byteLength(file.content, "utf8"), 0);
   if (totalBytes > CODE_AGENT_LIMITS.maxTaskBytes) throw new Error("Task exceeds the 1 MB aggregate content limit.");
   const branch = validateCodeBranch(approval?.branch);
   const digest = taskDigest(validated);
   if (!approval || approval.taskId !== taskId || approval.taskHash !== digest ||
-      typeof approval.approvedBy !== "string" || !approval.approvedBy.trim() ||
+      typeof approval.approvedBy !== "string" || !/^[0-9a-f-]{36}$/i.test(approval.approvedBy) || approval.approvedBy !== requestedBy ||\n      typeof approval.baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(approval.baseSha) ||
       typeof approval.expiresAt !== "number" || approval.expiresAt <= Date.now() ||
       typeof approval.nonce !== "string" || !/^[a-f0-9]{32}$/.test(approval.nonce)) {
     throw new Error("A valid, unexpired human approval bound to this exact task, branch and content is required.");
@@ -117,7 +117,7 @@ export async function createWorkspaceTask({ taskId, task, approval }) {
 
   const repoRoot = await git(ROOT, ["rev-parse", "--show-toplevel"]);
   if (path.resolve(repoRoot) !== ROOT) throw new Error("Configured workspace root is not the Git repository root.");
-  await git(ROOT, ["worktree", "add", "--detach", directory, "HEAD"], 30_000);
+  const currentHead = await git(ROOT, ["rev-parse", "HEAD"]);\n  if (currentHead !== approval.baseSha) throw new Error("Codespace HEAD changed since approval. Inspect the workspace again and approve a fresh task.");\n  await git(ROOT, ["worktree", "add", "--detach", directory, approval.baseSha], 30_000);
   try {
     await git(directory, ["switch", "-c", branch], 15_000);
     for (const file of validated.files) {
@@ -141,7 +141,7 @@ export async function createWorkspaceTask({ taskId, task, approval }) {
     const info = await workspaceInfo(directory);
     return {
       taskId, objective: validated.objective, branch, workspacePath: directory,
-      taskHash: digest, changedFiles: validated.files.map(file => file.path),
+      taskHash: digest, baseSha: approval.baseSha, changedFiles: validated.files.map(file => file.path),
       totalBytes, status: info.status, diffStat: info.diffStat,
       existingWorkspacePreserved: true, commitCreated: false,
       message: "Approved changes were written to an isolated Git worktree. The original Codespace files were not modified."
