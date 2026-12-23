@@ -487,12 +487,26 @@ async function runWorkspaceSuite(suite) {
     const row = await waitWorkspaceCommand("workspace_test", { taskId: lastWorkspaceTaskId, suite }, 210000);
     if (row.result?.passed === false) {
       lastTestOutput = String(row.result.output || "Test suite failed without captured output.").slice(-24000);
-      $("workspaceRepair").disabled = lastRepairAttempt >= 2;
-      status("workspaceCommandStatus", suite + " tests failed. E.V.O. can analyze the captured failure and propose a bounded repair.", true);
+      lastTestSuitesPassed.clear();
+      if (lastRepairAttempt >= 2) {
+        await persistEngineeringTransition("failed", "Test suite " + suite + " still fails after two bounded repair attempts.");
+        $("workspaceRepair").disabled = true;
+        status("workspaceCommandStatus", suite + " tests still fail after two repairs. The persistent task is marked failed.", true);
+      } else {
+        await persistEngineeringTransition("repairing", "Test suite " + suite + " failed; bounded repair analysis is available.");
+        $("workspaceRepair").disabled = false;
+        status("workspaceCommandStatus", suite + " tests failed. E.V.O. can analyze the captured failure and propose a bounded repair.", true);
+      }
     } else if (row.result?.passed === true) {
       lastTestOutput = "";
+      lastTestSuitesPassed.add(suite);
       $("workspaceRepair").disabled = true;
-      status("workspaceCommandStatus", suite + " tests passed in " + row.result.durationMs + " ms.");
+      if (lastTestSuitesPassed.has("code-agent") && lastTestSuitesPassed.has("browser-agent")) {
+        await persistEngineeringTransition("ready_for_review", "Both approved test suites passed. The isolated task is ready for owner review.");
+        status("workspaceCommandStatus", "Both code-agent and browser-agent tests passed. The persistent task is ready for owner review.");
+      } else {
+        status("workspaceCommandStatus", suite + " tests passed in " + row.result.durationMs + " ms. Run the other test suite before marking the task ready for review.");
+      }
     } else {
       status("workspaceCommandStatus", "Test command completed, but no pass/fail result was returned.", true);
     }
