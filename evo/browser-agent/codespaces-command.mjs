@@ -26,8 +26,9 @@ export function createCodespacesCommandHandler({
     });
     return client;
   }
-  return async function handleCodespacesCommand(command) {
+  return async function handleCodespacesCommand(command, requestedBy) {
     if (!COMMANDS.has(command)) return null;
+    if (!requestedBy) throw new Error("An authenticated owner is required for Codespaces lifecycle commands.");
     const api = getClient();
     if (command === "codespaces_status") return api.status();
     return api.control(ACTIONS[command]);
