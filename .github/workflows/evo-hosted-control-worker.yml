@@ -72,5 +72,5 @@ jobs:
           ASTRION_WORKER_MAX_RUNTIME_MS: "180000"
           ASTRION_WORKER_KIND: hosted_controller
           ASTRION_CODESPACES_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
-          CODESPACE_NAME: ${{ vars.ASTRION_CODESPACE_NAME }}
+          CODESPACE_NAME: probable-space-goggles-r7v5gv79wpq5c55qw
         run: node control-worker.mjs
