@@ -39,7 +39,7 @@ async function receiptBaseline(baseSha, file) {
   let bytes;
   try {
     const result = await execFile("git", ["show", baseSha + ":" + relative], {
-      cwd: ROOT, encoding: "buffer", timeout: 15_000, maxBuffer: CODE_AGENT_LIMITS.maxFileBytes + 1024
+      cwd: ROOT, encoding: null, timeout: 15_000, maxBuffer: CODE_AGENT_LIMITS.maxFileBytes + 1024
     });
     bytes = result.stdout;
   } catch (error) {
@@ -322,6 +322,7 @@ export async function applyWorkspaceTaskChanges({ taskId, task, approval, reques
     }
   } catch (error) {
     for (const item of staged) await unlink(item.temp).catch(() => {});
+    await updateWorkspaceReceiptState(ROOT, taskId, approval.nonce, "failed").catch(() => {});
     throw error;
   }
 
