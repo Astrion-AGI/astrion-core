@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - '.devcontainer/devcontainer.json'
+      - '.github/workflows/evo-codespace-rebuild.yml'
   workflow_dispatch:
 jobs:
   rebuild:
