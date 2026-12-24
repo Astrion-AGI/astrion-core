@@ -112,10 +112,12 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
     );
     if (!approval || !grant || grant.taskId !== task.taskId ||
         grant.approvedBy !== who || grant.taskHash !== task.proposalHash ||
-        grant.nonce !== task.executionGrant?.nonce ||
+        typeof grant.nonce !== "string" || !/^[a-f0-9]{32}$/.test(grant.nonce) ||
+        typeof grant.baseSha !== "string" || !/^[a-f0-9]{40}$/.test(grant.baseSha) ||
         grant.baseSha !== task.executionBaseSha ||
-        grant.branch !== task.executionBranch ||
-        grant.expiresAt !== approval.expiresAt) {
+        grant.branch !== "evo/task-" + task.taskId || grant.branch !== task.executionBranch ||
+        grant.expiresAt !== approval.expiresAt || grant.expiresAt <= Date.now() ||
+        grant.consumedAt !== approval.consumedAt) {
       throw new Error("A consumed owner approval and its persisted task-bound execution grant are required before execution.");
     }
   }
