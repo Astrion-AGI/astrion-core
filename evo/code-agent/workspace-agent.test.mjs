@@ -44,7 +44,7 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   const ownerId = "00000000-0000-4000-8000-000000000001";
   const approval = {
     taskId,
-    branch: "evo/task-workspace-001",
+    branch: "evo/task-task-workspace-001",
     baseSha: before.headSha,
     taskHash: createHash("sha256").update(JSON.stringify(normalized)).digest("hex"),
     approvedBy: ownerId,
