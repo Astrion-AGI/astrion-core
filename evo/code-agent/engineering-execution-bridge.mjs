@@ -18,7 +18,7 @@ export function createApprovedExecutionGrant(task, {
   if (!task || task.schemaVersion !== 1 || task.state !== "executing") {
     throw new Error("An owner-approved engineering task in executing state is required.");
   }
-  if (!TASK_ID.test(task.taskId || "") || !UUID.test(approvedBy || "") || approvedBy !== task.requestedBy) {
+  if (!TASK_ID.test(task.taskId || "") || task.taskId.length > 48 || !UUID.test(approvedBy || "") || approvedBy !== task.requestedBy) {
     throw new Error("Execution grant must be bound to the requesting owner and exact task.");
   }
   if (!equalHash(task.proposalHash, task.approvals?.findLast(item =>
