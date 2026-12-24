@@ -28,8 +28,8 @@ The founder assigned the assistant an ongoing responsibility to help protect AST
 - PR #114 passed nine CI jobs against its final head. Sensitive workflows now require explicit manual confirmation inputs. These inputs are operator acknowledgements, not independent reviewer approval.
 - The Guardian source-preservation workflow successfully generated and verified a Git bundle archive; it is a temporary source-only artifact, not a complete disaster-recovery copy.
 - Supabase organization `Astrion-AGI` is on the Free plan. The project is healthy, but automatic daily backups are not assumed on this plan. Current Supabase documentation recommends regular CLI database exports and off-site backups for Free projects.
-- Live metadata review found four public and four private application tables, RLS enabled on all eight, zero Storage buckets and zero Storage object metadata rows. No full database export or alternate database restore has been completed.
-- A database export path is blocked by lack of an available dump/download operation in the connected tools and lack of a verified database connection string in the execution environment. No secret was retrieved or exposed.
+- Live metadata review found four public and four private application tables, RLS enabled on all eight, zero Storage buckets and zero Storage object metadata rows. No full database export or alternate database restore has been completed. CLI dumps exclude managed Auth/Storage schemas, so they cannot be treated as complete Supabase account backups.
+- A database export path is blocked by lack of an available dump/download operation in the connected tools and lack of a verified database connection string in the execution environment. No secret was retrieved or exposed. Supabase CLI dumps also exclude managed Auth/Storage schemas; separate recovery procedures are required for those services.
 - Independent Git hosting, durable off-provider archive, alternate database restore and alternate E.V.O. scheduler remain unverified.
 
 ## Immediate next engineering sequence
