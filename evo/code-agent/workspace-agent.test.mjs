@@ -55,7 +55,10 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   assert.equal(result.existingWorkspacePreserved, true);
   assert.equal(result.commitCreated, false);
   assert.equal(result.branch, approval.branch);
-  assert.equal(result.baseSha, before.headSha);\n  const receipt = await readWorkspaceReceipt(repo, taskId, approval.nonce);\n  assert.equal(receipt.state, "applied");\n  assert.equal((await reconcileWorkspaceReceipt({ root: repo, worktree: result.workspacePath, receipt })).outcome, "applied");
+  assert.equal(result.baseSha, before.headSha);
+  const receipt = await readWorkspaceReceipt(repo, taskId, approval.nonce);
+  assert.equal(receipt.state, "applied");
+  assert.equal((await reconcileWorkspaceReceipt({ root: repo, worktree: result.workspacePath, receipt })).outcome, "applied");
   assert.equal(await readFile(dirtyFile, "utf8"), "export const userChange = true;\n");
   const created = await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" });
   assert.match(created.content, /generated = 42/);
@@ -69,7 +72,9 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
     nonce: randomBytes(16).toString("hex"), existingTask: true
   };
   const repaired = await applyWorkspaceTaskChanges({ taskId, task: repairTask, approval: repairApproval, requestedBy: ownerId });
-  assert.equal(repaired.updatedExistingTask, true);\n  const repairReceipt = await readWorkspaceReceipt(repo, taskId, repairApproval.nonce);\n  assert.equal(repairReceipt.state, "applied");
+  assert.equal(repaired.updatedExistingTask, true);
+  const repairReceipt = await readWorkspaceReceipt(repo, taskId, repairApproval.nonce);
+  assert.equal(repairReceipt.state, "applied");
   assert.match((await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" })).content, /generated = 43/);
   await assert.rejects(() => createWorkspaceTask({ taskId, task, approval, requestedBy: ownerId }), /already exists|already been consumed/i);
   await execFile("git", ["worktree", "remove", "--force", result.workspacePath], { cwd: repo });
