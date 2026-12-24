@@ -16,6 +16,8 @@
 
 ## 2. Preconditions — do not bypass
 
+**Migration-ledger warning:** read-only reconciliation found 16 live migration records but 17 repository migration files. Eight names have version-prefix mismatches; `202612210001_evo_created_by_index.sql` is an extra local migration not recorded as applied, and its target index is absent in the live catalog. Do not run `supabase db push`, migration repair, or reapply migrations until the mapping and pending change are reviewed against a verified backup in an isolated target.
+
 **Migration-ledger warning:** a read-only comparison found eight of the 16 live migration versions have timestamp prefixes that differ from the matching repository migration filenames. See the Asset Register for the exact mapping. This does not prove schema drift, but it can confuse CLI migration status and cause replay attempts. Do not run `supabase db push`, migration repair, or reapply migrations until the version mapping is reconciled and tested against a backup in an isolated target.
 
 Before exporting:
@@ -39,9 +41,9 @@ supabase db dump --remote="$SUPABASE_DB_URL" -f schema.sql
 supabase db dump --remote="$SUPABASE_DB_URL" -f data.sql --use-copy --data-only -x storage.buckets_vectors -x storage.vector_indexes -x storage.buckets_analytics
 ```
 
-The schema dump is for custom project schemas and definitions; the CLI excludes Supabase-managed schemas and extension schemas by default. The data dump is highly sensitive: it may contain Auth password hashes, MFA factor secrets and active refresh tokens. Store it encrypted, restrict access and do not commit any dump to Git.
+The schema dump is for custom project schemas and definitions; the CLI excludes Supabase-managed schemas and extension schemas by default. Important scope limit: the Supabase CLI explicitly excludes managed schemas including `auth`, `storage`, and extension schemas. Therefore these CLI dumps do **not** back up Auth users, password hashes, MFA factors, identities or refresh tokens, and they do not back up Storage object bytes. The custom application data dump may still contain personal or customer information; classify and protect it accordingly. This is a database-schema/custom-data backup, not a complete Supabase project backup.
 
-If custom policies or triggers were added to managed Auth/Storage schemas, separately inspect the supported Supabase procedure for extracting only those custom definitions. Do not dump/restore Supabase-managed schema definitions wholesale. Storage object bytes require a separate Storage export; the current inventory has no buckets or objects, but recheck immediately before any real backup.
+Auth recovery must be designed separately using supported Supabase Auth/admin export or user re-invitation/recovery procedures; do not attempt to dump and restore managed `auth` schema internals wholesale. Password hashes, MFA secrets and refresh-token state are not included in this CLI dump. Recreate Auth provider configuration and project-specific secrets separately. Storage object bytes require a separate Storage export; the current inventory has no buckets or objects, but recheck immediately before any real backup.
 
 ## 4. Integrity and encryption
 
@@ -85,7 +87,7 @@ Never solve a missing credential by retrieving, printing or exposing a stored se
 | Control | State |
 |---|---|
 | Free-plan backup requirement researched | Verified |
-| Live schema/migration metadata inventory | Partial; metadata only; 8/16 version-prefix mismatches identified |
+| Live schema/migration metadata inventory | Partial; metadata only; 8 version-prefix mismatches and 1 extra unapplied migration file identified |
 | Database connection method available to automation | Not verified |
 | Logical database export | Not performed |
 | Encryption recipient and offline key recovery | Not configured |
