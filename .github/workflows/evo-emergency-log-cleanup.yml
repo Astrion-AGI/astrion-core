@@ -1,25 +1,49 @@
 name: E.V.O. Emergency Diagnostic Log Cleanup
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/evo-emergency-log-cleanup.yml'
   workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Exact workflow run ID to delete after evidence has been preserved."
+        type: string
+        required: true
+      reason:
+        description: "Incident/ticket reference and reason for deletion."
+        type: string
+        required: true
+      confirm_delete:
+        description: "Confirm permanent deletion of the specified run and its logs."
+        type: boolean
+        required: true
+        default: false
 
+# Manual dispatch only. Deletion is irreversible and can destroy forensic evidence.
+# Preserve/export evidence first. This confirmation is not independent reviewer approval.
 permissions:
   actions: write
   contents: read
 
 jobs:
   delete-exposed-run:
+    if: inputs.confirm_delete == true
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - name: Delete the diagnostic run containing environment output
+      - name: Validate target run and delete only the explicitly selected run
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          REASON: ${{ inputs.reason }}
         run: |
           set -euo pipefail
-          gh api --method DELETE "/repos/Astrion-AGI/astrion-core/actions/runs/51608600838"
-          echo "Deleted the diagnostic run and its logs."
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          test -n "$REASON"
+          repo="Astrion-AGI/astrion-core"
+          owner="$(gh api "/repos/$repo/actions/runs/$RUN_ID" --jq '.repository.full_name')"
+          if [ "$owner" != "$repo" ]; then
+            echo "::error::The selected run does not belong to $repo."
+            exit 1
+          fi
+          echo "Deleting run $RUN_ID from $repo. Reason: $REASON"
+          gh api --method DELETE "/repos/$repo/actions/runs/$RUN_ID"
+          echo "Deleted the explicitly selected diagnostic run and its logs."
