@@ -66,3 +66,19 @@ test("denies malformed providers and empty content", () => {
   assert.equal(evaluateAiProposal({ provider: "bad provider", action: "draft", content: "x" }).reason, "invalid_provider");
   assert.equal(evaluateAiProposal({ action: "draft", content: "  " }).reason, "missing_content");
 });
+
+
+test("rejects common OpenAI, Groq, Google, bearer and JWT credential formats", () => {
+  const samples = [
+    "OpenAI: sk-proj-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdef",
+    "Groq: gsk_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdef",
+    "Google: AIzaABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdef",
+    "Bearer: Bearer abcdefghijklmnopqrstuvwxyz0123456789",
+    "JWT: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0In0.signaturepayload0123456789"
+  ];
+  for (const content of samples) {
+    const result = evaluateAiProposal({ action: "summarize", content });
+    assert.equal(result.decision, "deny", content.slice(0, 12));
+    assert.equal(result.reason, "possible_credential_material");
+  }
+});
