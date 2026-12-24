@@ -1,0 +1,13 @@
+name: E.V.O. Codespace Rebuild
+on:
+  workflow_dispatch:
+jobs:
+  rebuild:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Rebuild browser-agent Codespace
+        env:
+          GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
+          CODESPACE: probable-space-goggles-r7v5gv79wpq5c55qw
+        run: gh codespace rebuild --codespace "$CODESPACE" --force
