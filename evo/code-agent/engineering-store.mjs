@@ -60,7 +60,7 @@ export class EngineeringTaskStore {
 
   async save(task, expectedRevision) {
     if (!task || task.schemaVersion !== 1 || typeof task.taskId !== "string" ||
-        !Number.isInteger(expectedRevision) || task.revision !== expectedRevision + 1) {
+        !Number.isInteger(expectedRevision) || task.revision !== expectedRevision + 2) {
       throw new Error("E.V.O. task update requires the next exact revision.");
     }
     return this.rpc("evo_update_engineering_task", {
