@@ -93,7 +93,7 @@ Evidence gathered through connected GitHub and Supabase read-only operations:
 - Current read-only metadata query: 4 public tables, 4 private tables, 0 public/private application tables with RLS disabled, 0 Storage buckets and 0 Storage object metadata rows.
 - Supabase's current Database Backups documentation says automatic daily backups are for Pro, Team and Enterprise plans; Free projects should regularly export with Supabase CLI `db dump` and keep off-site copies. Thus no automatic daily backup is assumed for this project.
 - Supabase CLI export requires a database connection string and a client environment with the CLI/container runtime. The connected Supabase tools expose SQL and metadata operations but no database dump/download operation. No database password or connection string was retrieved.
-- A full dump may include Auth user records and credential-related material. It must be encrypted before durable remote storage, excluded from Git, and access-restricted. No live DB dump was created or transferred.
+- Supabase CLI `db dump` excludes managed Auth and Storage schemas, so it does not include Auth user records, password hashes, MFA factors, refresh tokens or Storage object bytes. Custom application data may still be sensitive; encrypt it before remote storage, exclude it from Git, and restrict access. No live DB dump was created or transferred.
 - Supabase Storage currently has no buckets or objects according to the read-only metadata query; continue rechecking if the application begins using Storage.
 - Current status: database backup **not verified**; independent database restore **not tested**; RPO/RTO **unknown**.
 
