@@ -50,7 +50,7 @@ Severity is a triage label, not proof of exploitation. Findings require follow-u
 **Evidence:** some workflows lack a top-level or job-level `permissions` block.  
 **Risk:** effective token permissions depend on repository/org defaults and may expand unexpectedly.  
 **Mitigation:** declare minimum permissions in every workflow and job; use `permissions: {}` where no token access is needed.  
-**Status:** open.
+**Status:** remediated for explicit declarations in all 13 workflow files as of 2026-12-24. Five Codespaces workflows use `permissions: {}`; workflows requiring repository reads declare `contents: read`, and the emergency cleanup workflow retains only its required `actions: write` plus `contents: read`. PR #121 separately proposes removing the unnecessary `actions: write` permission from the preservation workflow; it is not merged.
 
 ### SNT-006 — Supabase SECURITY DEFINER RPCs
 **Severity:** Medium; intentionality review  
@@ -174,3 +174,8 @@ Severity is a triage label, not proof of exploitation. Findings require follow-u
 - The Supabase security check completed and returned two authenticated SECURITY DEFINER warnings plus the leaked-password warning. The private E.V.O. tables remain RLS-enabled without policies and service-role-only grants in the earlier metadata review; this is an intentional private-schema boundary, not an observed public exposure.
 - This source review is not a penetration test, credential scan of live secret values, Codespaces host forensic review, or independent account-security review.
 - No secret values, GitHub token scopes, Codespaces sessions, external messages, deployments, database rows or schema were changed.
+
+
+### Workflow permission inventory verification — 2026-12-24
+
+A fresh read-only scan of all 13 workflow files on main found an explicit top-level permissions declaration in every workflow. Five Codespaces workflows declare permissions: {} and therefore grant no default GITHUB_TOKEN permissions. The other workflows declare only the permissions needed for repository read/test or the specific emergency run-deletion action. The preservation workflow still declares actions: write on main; PR #121 proposes removing it and has passing quality CI, but is not merged. This inventory does not establish the scope of separate PATs stored as Actions secrets, nor does it establish branch-protection or environment-review configuration.
