@@ -8,8 +8,8 @@ Add one repository Actions secret named `ASTRION_CODESPACES_TOKEN` in `Astrion-A
 
 Use a fine-grained personal access token restricted to this repository and grant only:
 
-- **Repository permissions → Codespaces lifecycle admin: Read and write**
-- **Repository permissions → Codespaces metadata: Read-only** (for status inspection)
+- **Repository permissions → Codespaces: Read-only** (for `GET /user/codespaces/{name}` status inspection)
+- **Repository permissions → Codespaces lifecycle admin: Read and write** (for start/stop operations)
 
 GitHub documents the lifecycle permission for the start/stop endpoints: https://docs.github.com/en/rest/codespaces/codespaces
 
