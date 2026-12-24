@@ -105,3 +105,10 @@ Evidence gathered through connected GitHub and Supabase read-only operations:
 - Archive snapshot predates subsequent workflow-trigger cleanup and PR #114 merge. Current main has advanced beyond the archived snapshot; generate a fresh archive after this documentation change is merged.
 - GitHub artifact retention was 7 days. The ChatGPT session archive is not an independently durable backup. Dropbox transfer was not completed.
 
+
+### Migration ledger reconciliation finding — 2026-12-24
+
+- A read-only comparison of the 16 live Supabase migration records with the 16 files in `supabase/migrations/` found eight matching migration names whose timestamp prefixes differ between the live ledger and repository filenames.
+- Mismatches: `initial_tenant_core` (live `20261216170945`, file `202612160001`); `security_hardening` (live `20261216171021`, file `202612160002`); `evo_shared_core` (live `20261219212637`, file `202612190001`); `evo_supervised_browser_commands` (live `20261221205612`, file `20261221210000`); `evo_github_readonly_commands` (live `20261222170659`, file `20261222153000`); `evo_engineering_task_store` (live `20261223224328`, file `20261223220500`); `evo_hosted_agent_command_lane` (live `20261224120810`, file `20261224120000`); `evo_persistent_browser_command_lane` (live `20261224123652`, file `20261224133000`).
+- This is a migration-history/version-prefix discrepancy, not proof that live schema differs from source. It can cause local/remote migration status confusion and possible attempted reapplication if future deployment is run without reconciliation.
+- No migration repair, schema change, or reapplication was performed. Treat future `db push` and migration repair as gated until a backup exists and the owner-approved reconciliation is tested in an isolated branch.
