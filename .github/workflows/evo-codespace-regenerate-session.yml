@@ -42,7 +42,7 @@ jobs:
             exit 1
           fi
 
-          # Send the credentials only over the encrypted Codespaces SSH channel.
+          # Re-verify after mainline sync; send credentials only over encrypted Codespaces SSH.
           # The generated script is piped directly to the remote shell; values
           # are never printed in Actions logs or written to persistent files.
           python - <<'PY' | gh codespace ssh -c "$TARGET_CODESPACE" -- 'bash -s'
