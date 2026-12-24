@@ -1,0 +1,78 @@
+name: E.V.O. Groq Planner Backup Smoke Test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/evo-groq-backup-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  planner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check backup Codespace without waking or modifying it
+        env:
+          GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
+          CODESPACE: probable-space-goggles-r7v5gv79wpq5c55qw
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          state="$(gh api "/user/codespaces/$CODESPACE" --jq '.state')"
+          echo "Backup Codespace state: $state"
+          if [[ "$state" != "Available" ]]; then
+            echo "SKIPPED: backup is not already running; no start, wake, stop, or rebuild attempted."
+            exit 0
+          fi
+          gh codespace ssh --codespace "$CODESPACE" -- bash -s <<'REMOTE'
+          set -euo pipefail
+          cd /workspaces/astrion-core
+          echo "Backup branch: $(git branch --show-current)"
+          node --input-type=module <<'NODE'
+          import { getProviderConfiguration } from "./evo/browser-agent/model-providers.mjs";
+          import { generateNextAction } from "./evo/browser-agent/planner.mjs";
+
+          const env = {
+            ...process.env,
+            ASTRION_EVO_PROVIDER: "groq",
+            ASTRION_GROQ_MODEL: process.env.ASTRION_GROQ_MODEL || "openai/gpt-oss-20b"
+          };
+          const config = getProviderConfiguration({ env });
+          console.log(JSON.stringify({
+            test: "real-groq-planner",
+            provider: config.provider,
+            model: config.model,
+            credentialConfigured: config.configured
+          }));
+          if (!config.configured) {
+            console.log("SKIPPED: Groq credential is not configured in the backup Codespace; no API request was sent.");
+            process.exit(0);
+          }
+          const page = {
+            title: "Example Domain",
+            url: "https://example.com/",
+            text: "Example Domain. Learn more.",
+            buttons: [],
+            links: [{ text: "Learn more", href: "https://iana.org/help/example-domains" }],
+            fields: []
+          };
+          const plan = await generateNextAction({
+            goal: "Open the visible Learn more link.",
+            page,
+            provider: "groq",
+            env
+          });
+          console.log(JSON.stringify({
+            test: "real-groq-planner",
+            provider: config.provider,
+            model: config.model,
+            result: plan,
+            validated: true,
+            browserActionExecuted: false
+          }));
+          NODE
+          REMOTE
