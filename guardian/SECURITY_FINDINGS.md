@@ -131,3 +131,15 @@ The Supabase project security/performance/health checks completed and returned t
 - The only listed active Edge Function was `api`, version 34.
 - No backup retention or restore guarantee was established by these checks. Supabase project health is not backup evidence.
 
+
+
+## Guardian remediation proposal — manual-only privileged workflows
+
+**Review date:** 2026-12-24  
+**Status:** implemented on a review branch; not merged or deployed.
+
+A proposed change in guardian/manual-approval-sensitive-workflows removes automatic push triggers from SNT-002, SNT-003, SNT-004 and SNT-005 workflows. Each now requires a typed boolean confirmation that defaults to false. The diagnostic cleanup workflow additionally requires an explicit numeric run ID and reason, and verifies repository ownership before deletion.
+
+These confirmations are operator acknowledgements, not independent reviewer approvals. Protected GitHub Environment reviewers and branch protection remain unverified and are not claimed as implemented. No secrets, Codespaces, or workflow runs were modified during preparation.
+
+See guardian/WORKFLOW_APPROVAL_POLICY.md for the policy and remaining validation requirements.
