@@ -148,3 +148,33 @@ A live metadata inspection and comparison of repository migration source found a
 **Impact:** the owner-facing command enqueue path can accept engineering-task operations, but the current owner-facing result RPC does not expose their completion result, and there is no authenticated owner task-read RPC. The hosted worker may persist the task successfully while the UI has no supported owner-scoped read path to retrieve the result/task snapshot.
 
 **Required remediation:** prepare a new, forward-only migration with a narrowly scoped authenticated owner task-read RPC and a corrected owner-bound command-result allowlist. Both must derive identity from `auth.uid()`, require owner membership, bind every row to `requested_by = auth.uid()`, return only the caller's own task/result, and preserve service-role-only table access. Add SQL tests for unauthenticated denial, non-owner denial, cross-owner denial, valid owner reads, and command-result visibility. Do not edit or replay the already-applied migration, do not repair the migration ledger in place, and do not apply the new migration to the live project until a complete database backup and isolated restore/test are verified.
+
+
+## 13. Owner result-read repair is staged separately
+
+A live comparison of the owner enqueue RPC and owner result RPC found that the enqueue allowlist contains 15 commands, while the current result RPC returns only six legacy workspace/code commands. Engineering-task command results are therefore not readable through the supported owner RPC. The private task table is service-role-only and the existing task getter is also service-role-only.
+
+A separate forward-only migration and PostgreSQL negative/positive tests are staged in PR #124:
+- Restore the exact 15-command result allowlist, with owner membership and `requested_by = auth.uid()` checks.
+- Add an owner-scoped task snapshot RPC without exposing the private task table.
+- Test own-task access, cross-owner denial, non-owner denial, unauthenticated denial and ACL boundaries.
+
+The PR's nine CI jobs passed on 2026-12-24. It remains unmerged and its migration has not been applied to the live project. It requires explicit merge approval and a separately verified full backup plus isolated restore before production application. This owner-read repair is a prerequisite for reliable owner-visible task execution, but it does not itself close the approval-to-worktree-apply integration gap.
+
+## 14. Approval-to-apply integration must be a single audited state transition
+
+Current source inspection confirms:
+- `engineering_task_approve` records and consumes the owner approval and transitions the task to `executing`.
+- It does not call `createWorkspaceTask` or `applyWorkspaceTaskChanges`, does not create/verify the isolated worktree, and does not run tests.
+- `workspace_apply` is a separate command with a distinct approval envelope (task ID, proposal digest, owner, base SHA, branch, expiry and nonce). The two approval records are not currently bridged.
+- Workspace writes are limited to allowlisted paths/file types and an isolated worktree. The original workspace is preserved; no commit is created. These safeguards should remain.
+
+Required design for a later implementation:
+1. When the task is created/inspected, persist the immutable repository base commit SHA and a deterministic task branch identity. A moving branch name alone is insufficient.
+2. At owner approval, require the proposal hash and recorded base SHA to match the reviewed snapshot. Any changed base or proposal returns the task to planning for fresh review.
+3. In one trusted worker operation, atomically reserve/consume the owner approval with a server-generated nonce and a short expiry; create the isolated worktree at the recorded base SHA; apply only the exact validated proposal; persist the resulting workspace identity and digest. If worktree creation or application fails, record a terminal/blocked result and never silently reuse the consumed approval.
+4. Run only the allowlisted test suites against that exact worktree and persist test output/digest. A passing test can transition to `ready_for_review`; a failure can request at most the existing bounded repair attempts and must generate a new proposal hash and a new owner approval.
+5. Keep commit, push, PR creation, merge and deployment disabled. A successful task means “tested in isolated worktree and ready for human review,” not “merged” or “deployed.”
+6. Test crashes between each side effect, duplicate queue delivery, lease expiry, concurrent approval, replay, stale base SHA, changed file content, path traversal, cross-owner access and worktree cleanup. A consumed approval must not lead to a second application after worker restart.
+
+Do not implement the bridge by simply calling `workspace_apply` with a fabricated approval object or by changing `executing` to imply successful writes. The integration must be atomic/idempotent across the durable task store and the isolated worktree, or explicitly recoverable from every intermediate state.
