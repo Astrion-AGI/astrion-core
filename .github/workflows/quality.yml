@@ -99,6 +99,8 @@ jobs:
         run: |
           deno test supabase/functions/_shared/validation_test.ts
           deno test supabase/functions/api/_shared/model-gateway_test.ts
+          deno test evo/core/model-gateway.test.ts
+          deno check evo/core/model-gateway.ts
           deno check supabase/functions/api/index.ts
 
   prototype-source-tests:
