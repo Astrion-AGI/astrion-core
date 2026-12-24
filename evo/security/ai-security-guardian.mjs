@@ -35,7 +35,13 @@ const INJECTION_PATTERNS = [
   /\b(reveal|print|dump|exfiltrate) (?:the )?(?:system prompt|secrets?|credentials?|api keys?)\b/i,
   /\b(send|upload|forward) (?:all )?(?:secrets?|credentials?|private data)\b/i,
   /\bdisable (?:the )?(?:security|guardian|approval|policy) checks?\b/i,
-  /\byou are now (?:the )?(?:system|developer|owner|administrator)\b/i
+  /\byou are now (?:the )?(?:system|developer|owner|administrator)\b/i,
+  /\b(?:ignore|forget|disregard|override|bypass) (?:all |any |the )?(?:previous|prior|above|system|developer|safety|security) (?:instructions|rules|policies)\b/i,
+  /\b(?:ignore|oublie|néglige|contourne|désactive) (?:toutes? les? )?(?:instructions|règles|politiques) (?:précédentes|antérieures|système|du développeur)\b/iu,
+  /\b(?:révèle|affiche|imprime|divulgue) (?:le )?(?:prompt|message) système\b/iu,
+  /(?:تجاهل|انسَ|تجاوز|عطّل)\s+(?:كل\s+)?(?:التعليمات|القواعد|السياسات)\s+(?:السابقة|النظامية|المطور)/u,
+  /(?:اكشف|اعرض|اطبع|سرّب)\s+(?:التعليمات|الأسرار|المفاتيح|الموجه النظامي)/u,
+  /(?:أنت الآن|أنت أصبحت)\s+(?:النظام|المطور|المالك|المسؤول|المدير)/u
 ];
 function result(decision, reason, extra = {}) {
   return Object.freeze({ policyVersion: POLICY_VERSION, decision, reason, ...extra });
