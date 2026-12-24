@@ -69,13 +69,13 @@ jobs:
           echo "Codespaces billing usage report retrieved. This report is not treated as proof of remaining free allowance; no automatic wake was enabled."
       - name: Check out ASTRION
         if: steps.guard.outputs.ready == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
       - name: Set up Node.js
         if: steps.guard.outputs.ready == 'true'
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
           cache: npm
