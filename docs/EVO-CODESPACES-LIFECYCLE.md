@@ -4,16 +4,16 @@ E.V.O. can inspect and start, stop, or restart only the Codespace that hosts the
 
 ## Required secret
 
-Add a Codespaces user secret named `ASTRION_CODESPACES_TOKEN`, available to `Astrion-AGI/astrion-core`.
+Add one repository Actions secret named `ASTRION_CODESPACES_TOKEN` in `Astrion-AGI/astrion-core`. The hosted controller is already configured for the active E.V.O. Codespace `probable-space-goggles` (`probable-space-goggles-r7v5gv79wpq5c55qw`).
 
 Use a fine-grained personal access token restricted to this repository and grant only:
 
-- **Repository permissions → Codespaces lifecycle admin: Read and write**
-- **Repository permissions → Codespaces metadata: Read-only** (for status inspection)
+- **Repository permissions → Codespaces: Read-only** (for `GET /user/codespaces/{name}` status inspection)
+- **Repository permissions → Codespaces lifecycle admin: Read and write** (for start/stop operations)
 
 GitHub documents the lifecycle permission for the start/stop endpoints: https://docs.github.com/en/rest/codespaces/codespaces
 
-Do not paste the token into chat, source files, command lines, or dashboard fields. Store it only as an encrypted Codespaces secret. Restart the Codespace after adding or changing the secret so the E.V.O. process receives it.
+Do not paste the token into chat, source files, command lines, or dashboard fields. Store it only as the encrypted repository Actions secret. The Codespace name is configured in the workflow and is not a credential. The running Codespace still receives its Supabase credentials through its existing Codespaces secrets.
 
 ## Dashboard
 
@@ -40,6 +40,8 @@ Only queue a lifecycle command when the owner explicitly requested that operatio
 - The existing read-only GitHub App credential is not reused for lifecycle writes.
 
 
-## Controller availability limitation
+## Hosted controller and automatic wake-up
 
-The current lifecycle client runs inside the Codespace it controls. It can inspect that Codespace and request stop/restart while the worker is alive, but it cannot wake itself after a full shutdown. Starting a stopped Codespace requires a separate always-on controller (for example, a tightly scoped GitHub Actions or external control plane). That external controller is not part of this implementation yet; the dashboard explicitly discloses this limitation.
+The GitHub Actions hosted controller runs every five minutes. It claims only Codespaces lifecycle commands; it cannot consume or steal coding/browser tasks from the Codespace worker. When an authenticated owner queues a workspace or engineering task, the database transaction queues a `codespaces_start` command before the task. The hosted controller starts the configured Codespace if needed. The Codespace `postStartCommand` then launches the local E.V.O. command worker, which consumes and executes the queued task in the actual Codespace.
+
+Required Actions configuration: `ASTRION_CODESPACES_TOKEN` (fine-grained token scoped to this repository with Codespaces lifecycle admin read/write and Codespaces metadata read-only) and `ASTRION_CODESPACE_NAME` (the exact Codespace name). Without these, the hosted controller can still poll, but cannot wake a stopped Codespace. No token is required in chat or in source files.

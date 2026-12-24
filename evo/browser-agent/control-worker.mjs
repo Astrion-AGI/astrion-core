@@ -8,7 +8,7 @@ import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorksp
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
-import { getWorkerRuntimeMs, shouldStopBeforeClaim } from "./worker-runtime.mjs";
+import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
@@ -21,6 +21,7 @@ const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
 const BASE = normalizeSupabaseRestBase(process.env.ASTRION_SUPABASE_URL);
 const KEY = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
 const MAX_RUNTIME_MS = getWorkerRuntimeMs(process.env.ASTRION_WORKER_MAX_RUNTIME_MS);
+const CLAIM_RPC = getWorkerClaimRpc(process.env.ASTRION_WORKER_KIND || "codespace");
 const POLL_INTERVAL_MS = 2000;
 if (!BASE.startsWith("https://") || !KEY) {
   console.error("E.V.O. control bridge disabled: Supabase URL or service-role secret is missing.");
@@ -234,7 +235,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingD
 try {
   while (!shuttingDown && !shouldStopBeforeClaim(workerStartedAt, Date.now(), MAX_RUNTIME_MS)) {
     try {
-      const claimed = await request("rpc/evo_claim_command", {});
+      const claimed = await request(CLAIM_RPC, {});
       const row = Array.isArray(claimed) ? claimed[0] : claimed;
       if (!row) {
         const remaining = MAX_RUNTIME_MS - (Date.now() - workerStartedAt) - 60_000;

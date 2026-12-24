@@ -22,3 +22,11 @@ test("worker stops claiming before the final command-completion reserve", () => 
   assert.equal(shouldStopBeforeClaim(startedAt, startedAt + 120000, runtime, 30000), false);
   assert.equal(WORKER_COMMAND_RESERVE_MS, 60000);
 });
+
+test("hosted controller and Codespace agent claim separate command queues", async () => {
+  const { getWorkerClaimRpc } = await import("./worker-runtime.mjs");
+  assert.equal(getWorkerClaimRpc(), "rpc/evo_claim_command");
+  assert.equal(getWorkerClaimRpc("codespace"), "rpc/evo_claim_command");
+  assert.equal(getWorkerClaimRpc("hosted_controller"), "rpc/evo_claim_controller_command");
+  assert.equal(getWorkerClaimRpc("unknown"), "rpc/evo_claim_command");
+});

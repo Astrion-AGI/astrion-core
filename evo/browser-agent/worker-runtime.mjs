@@ -12,3 +12,9 @@ export function getWorkerRuntimeMs(value) {
 export function shouldStopBeforeClaim(startedAt, now, maxRuntimeMs, reserveMs = WORKER_COMMAND_RESERVE_MS) {
   return now - startedAt >= maxRuntimeMs - reserveMs;
 }
+
+// The hosted controller must never consume Codespace coding/browser tasks.
+// The default worker runs inside the Codespace and owns all non-lifecycle work.
+export function getWorkerClaimRpc(kind = "codespace") {
+  return kind === "hosted_controller" ? "rpc/evo_claim_controller_command" : "rpc/evo_claim_command";
+}
