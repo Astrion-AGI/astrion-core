@@ -37,7 +37,7 @@ test("create/get/save and approved apply use only the four allowlisted RPC opera
   const owner = "00000000-0000-4000-8000-000000000001";
   const hash = "a".repeat(64);
   const approvedTask = {
-    schemaVersion: 1, taskId: "task-store-0003", requestedBy: owner, state: "executing", revision: 1,
+    schemaVersion: 1, taskId: "task-store-0003", requestedBy: owner, state: "executing", revision: 2,
     proposalHash: hash, proposal: { objective: "Apply exact proposal", files: [{ path: "evo/example.mjs", operation: "create", content: "export const ok = true;" }] },
     approvals: [], executionBaseSha: "b".repeat(40), executionBranch: "evo/task-task-store-0003"
   };
