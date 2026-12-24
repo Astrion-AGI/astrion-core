@@ -20,7 +20,7 @@ The Guardian is a policy boundary, not a second AI judge. It uses deterministic 
 
 ## Implemented deterministic boundary
 
-The module at evo/security/ai-security-guardian.mjs exposes evaluateAiProposal. The current Deno ModelGateway calls it before sending untrusted input to a provider and again before returning provider output to an API route. The browser planner screens user goals and web-page snapshots before provider calls, then screens model output before parsing an action. Independent browser reviewers apply the same checks to their context and decisions. The autonomous coding agent screens objectives, repository snapshots, repair evidence, and generated proposals.
+The module at evo/security/ai-security-guardian.mjs exposes evaluateAiProposal. The current Deno ModelGateway calls it before sending untrusted input to a provider and again before returning provider output to an API route. The shared browser provider adapter now screens every provider request and response as a final common boundary. The browser planner additionally screens user goals and web-page snapshots before provider calls. Independent browser reviewers screen their context and decisions. The autonomous coding agent screens objectives, repository snapshots, repair evidence, and generated proposals. E.V.O. core's separate model gateway and the Supabase API model gateway are also guarded on input and output.
 
 It:
 1. Rejects malformed envelopes, unknown fields, invalid provider/source labels, oversized content, and non-allowlisted actions.
@@ -36,7 +36,7 @@ The module deliberately does not return quarantined content in its decision obje
 
 - Prompt injection detection is heuristic. An attacker can phrase an injection differently; a non-match is not proof that content is safe.
 - Secret-pattern detection is incomplete and does not replace secret isolation, output scanning, or credential rotation.
-- This module is not yet a universal runtime enforcement point. The current guarded paths are the Deno ModelGateway, browser planner, independent browser reviewer, and autonomous coding proposal/repair agent. Other model-output and external-content adapters must be checked individually; each tool adapter must enforce its own authorization independently.
+- This module is not yet a universal runtime enforcement point. The current guarded paths are the shared browser provider adapter, browser planner, independent browser reviewer, autonomous coding proposal/repair agent, E.V.O. core ModelGateway, and Supabase API ModelGateway. Other model-output and external-content adapters must be checked individually; each tool adapter must enforce its own authorization independently.
 - The module does not inspect model reasoning, guarantee factual correctness, or prevent a model from hallucinating.
 - No live credential, Supabase project, deployment, workflow secret, or account permission is changed by this change.
 
@@ -64,7 +64,7 @@ The module deliberately does not return quarantined content in its decision obje
 
 ## Acceptance criteria for runtime activation
 
-- All AI provider ingress paths, including browser planning/review and autonomous coding, call the Guardian.
+- All AI provider ingress paths, including browser planning/review, autonomous coding, E.V.O. core, and the Supabase API, call the Guardian.
 - All external content ingress paths preserve provenance and are treated as untrusted.
 - No model output can create identity, approval, tool permissions, or security-policy changes.
 - Tool adapters independently reject unauthorized or unbound actions.
