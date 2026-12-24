@@ -2,7 +2,7 @@ name: E.V.O. Hosted Control Worker
 
 on:
   schedule:
-    - cron: "0 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -43,12 +43,21 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: evo/browser-agent/package-lock.json
+
+      - name: Cache Playwright browser binaries
+        if: steps.guard.outputs.ready == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-1.57.0-${{ hashFiles('evo/browser-agent/package-lock.json') }}
 
       - name: Install browser worker dependencies
         if: steps.guard.outputs.ready == 'true'
         working-directory: evo/browser-agent
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
 
       - name: Run bounded queue consumer
