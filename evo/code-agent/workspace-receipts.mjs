@@ -22,6 +22,8 @@ function validateReceipt(receipt) {
       typeof receipt.taskHash !== "string" || !HASH.test(receipt.taskHash) ||
       typeof receipt.baseSha !== "string" || !SHA.test(receipt.baseSha) ||
       typeof receipt.branch !== "string" || receipt.branch !== "evo/task-" + receipt.taskId ||
+      !["prepared", "applying", "applied", "failed"].includes(receipt.state) ||
+      !Number.isFinite(receipt.createdAt) || !Number.isFinite(receipt.updatedAt) ||
       !Array.isArray(receipt.files) || receipt.files.length < 1 || receipt.files.length > 100) {
     throw new Error("Workspace receipt is malformed or not bound to a valid approved task.");
   }
@@ -70,6 +72,15 @@ export async function writeWorkspaceReceipt(root, receipt) {
   const directoryHandle = await open(directory, "r");
   try { await directoryHandle.sync(); } finally { await directoryHandle.close(); }
   return { file, digest: sha256(JSON.stringify(receipt)) };
+}
+
+export async function updateWorkspaceReceiptState(root, taskId, nonce, state) {
+  if (!["prepared", "applying", "applied", "failed"].includes(state)) throw new Error("Workspace receipt state is invalid.");
+  const receipt = await readWorkspaceReceipt(root, taskId, nonce);
+  receipt.state = state;
+  receipt.updatedAt = Date.now();
+  await writeWorkspaceReceipt(root, receipt);
+  return receipt;
 }
 
 export async function readWorkspaceReceipt(root, taskId, nonce) {
