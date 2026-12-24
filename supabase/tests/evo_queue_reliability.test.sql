@@ -57,9 +57,9 @@ begin
   values ('execute', '{"approvalId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'::jsonb)
   returning id into v_id;
 
-  v_claim := public.evo_claim_controller_command();
+  v_claim := public.evo_claim_command();
   if v_claim is null or (v_claim->>'id')::uuid <> v_id then
-    raise exception 'Execute command was not claimed for fail-closed test.';
+    raise exception 'Codespace worker did not claim execute command for fail-closed test.';
   end if;
 
   perform public.evo_complete_command(v_id, null, 'temporary transport error', true);
@@ -107,9 +107,9 @@ begin
   values ('execute', '{"approvalId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}'::jsonb)
   returning id into v_id;
 
-  v_claim := public.evo_claim_controller_command();
+  v_claim := public.evo_claim_command();
   if (v_claim->>'id')::uuid <> v_id then
-    raise exception 'Expired execute test command was not claimed.';
+    raise exception 'Expired Codespace execute test command was not claimed.';
   end if;
 
   update private.evo_control_commands
@@ -117,10 +117,10 @@ begin
       lease_expires_at = now() - interval '3 minutes'
   where id = v_id;
 
-  perform public.evo_claim_controller_command();
+  perform public.evo_claim_command();
   select status into v_status from private.evo_control_commands where id = v_id;
   if v_status <> 'failed' then
-    raise exception 'Expired execute command was incorrectly requeued.';
+    raise exception 'Expired Codespace execute command was incorrectly requeued.';
   end if;
 
   -- Exhausting the bounded attempt budget dead-letters an expired hosted read command.
