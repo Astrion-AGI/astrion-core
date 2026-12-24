@@ -107,3 +107,11 @@ No spending, subscription, top-up, external registration/message, account creati
 - 2026-12-24: Founder clarified independence must cover GitHub, ChatGPT/OpenAI, Supabase, model providers and all other single-provider dependencies.
 - 2026-12-24: Adopt provider-diverse preservation, portable execution, independent identity/recovery and tested exit paths.
 - 2026-12-24: Prioritise preservation and restore evidence before migrating working compute solely because of an assumed Actions allowance limit.
+
+## Execution progress — 2026-12-24
+
+- Created a manual-only Guardian source-preservation workflow at `.github/workflows/guardian-preservation-package.yml` on this feature branch.
+- It checks out full Git history, scans all reachable refs with pinned Gitleaks v8.30.1 and redacts findings, fails closed on any scanner finding/error, creates a Git bundle, verifies it, writes refs/metadata/SHA-256 checksums and a restore guide, then uploads a seven-day temporary artifact.
+- The workflow requests no repository secrets and has no schedule or deployment trigger. It uses GitHub Actions only as a temporary packaging bridge; the artifact is not an independent long-term backup until downloaded and placed in separately controlled storage.
+- This workflow has not run yet because it is on the review branch, not the default branch. It must be reviewed and merged before GitHub exposes its manual dispatch on the default branch. No artifact or independent backup is claimed to exist.
+- The local execution container could not resolve github.com, so a local full mirror/bundle could not be created in this session. Connected GitHub API operations remain available for repository changes.
