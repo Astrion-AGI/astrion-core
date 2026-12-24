@@ -1,0 +1,25 @@
+name: E.V.O. Emergency Diagnostic Log Cleanup
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/evo-emergency-log-cleanup.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  delete-exposed-run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Delete the diagnostic run containing environment output
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --method DELETE "/repos/Astrion-AGI/astrion-core/actions/runs/51608600838"
+          echo "Deleted the diagnostic run and its logs."
