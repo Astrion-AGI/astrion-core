@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { writeWorkspaceReceipt, readWorkspaceReceipt, reconcileWorkspaceReceipt } from "./workspace-receipts.mjs";
+import { writeWorkspaceReceipt, readWorkspaceReceipt, updateWorkspaceReceiptState, reconcileWorkspaceReceipt } from "./workspace-receipts.mjs";
 
 const execFile = promisify(execFileCallback);
 const hash = value => createHash("sha256").update(value).digest("hex");
@@ -16,7 +16,7 @@ const worktree = path.join(temp, "worktree");
 const owner = "31111111-1111-4111-8111-111111111111";
 const receipt = {
   schemaVersion: 1, taskId: "task-receipt-001", nonce: "a".repeat(32), approvedBy: owner,
-  taskHash: "b".repeat(64), baseSha: "", branch: "evo/task-task-receipt-001",
+  taskHash: "b".repeat(64), baseSha: "", branch: "evo/task-task-receipt-001", state: "prepared", createdAt: Date.now(), updatedAt: Date.now(),
   files: [{ path: "evo/sample.mjs", beforeSha256: null, afterSha256: hash("export const ok = true;\n") }]
 };
 
@@ -39,7 +39,7 @@ test("persists owner/task/nonce-bound receipts in Git metadata and verifies comp
   await init();
   await writeWorkspaceReceipt(root, receipt);
   const loaded = await readWorkspaceReceipt(root, receipt.taskId, receipt.nonce);
-  assert.equal(loaded.taskHash, receipt.taskHash);
+  assert.equal(loaded.taskHash, receipt.taskHash);\n  const applying = await updateWorkspaceReceiptState(root, receipt.taskId, receipt.nonce, "applying");\n  assert.equal(applying.state, "applying");
   await mkdir(path.join(worktree, "evo"), { recursive: true });
   await writeFile(path.join(worktree, "evo", "sample.mjs"), "export const ok = true;\n");
   const result = await reconcileWorkspaceReceipt({ root, worktree, receipt: loaded });
