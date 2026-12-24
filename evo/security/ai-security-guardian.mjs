@@ -4,7 +4,7 @@
  * This module does not authenticate owners, issue approvals, or execute tools.
  */
 const POLICY_VERSION = "1.0.0";
-const MAX_CONTENT_BYTES = 64 * 1024;
+const MAX_CONTENT_BYTES = 128 * 1024;
 const ALLOWED_ACTIONS = new Set(["research", "summarize", "draft", "classify", "improve", "propose_code"]);
 const FORBIDDEN_ACTIONS = new Set([
   "execute", "shell", "terminal", "sql", "database_read", "database_write",
