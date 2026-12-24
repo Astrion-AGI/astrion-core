@@ -43,7 +43,7 @@ INSERT INTO private.evo_engineering_tasks (
 );
 
 SET LOCAL ROLE authenticated;
-DO $
+DO $owner_enqueue$
 DECLARE
   command_id uuid;
 BEGIN
@@ -59,10 +59,10 @@ BEGIN
   );
   PERFORM set_config('test.owner_a_command_id', command_id::text, true);
 END;
-$;
+$owner_enqueue$;
 RESET ROLE;
 
-DO $
+DO $owner_complete$
 DECLARE
   command_id uuid;
 BEGIN
@@ -76,7 +76,7 @@ BEGIN
     RAISE EXCEPTION 'Synthetic engineering command could not be completed.';
   END IF;
 END;
-$;
+$owner_complete$;
 
 SET LOCAL ROLE authenticated;
 
