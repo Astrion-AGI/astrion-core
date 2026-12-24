@@ -1,5 +1,8 @@
 name: E.V.O. Codespace Rebuild
 on:
+  push:
+    paths:
+      - '.devcontainer/devcontainer.json'
   workflow_dispatch:
 jobs:
   rebuild:
