@@ -12,7 +12,7 @@ test("E.V.O. exposes a usable mainline Codespace start control", () => {
 test("start action requires cost-aware confirmation and uses the authenticated queue", () => {
   const startHandler = html.match(/async function runCodespacesStart\(\) \{([\s\S]*?)\n\}/)?.[1] || "";
   assert.match(startHandler, /confirm\(/);
-  assert.match(startHandler, /included quota has not been verified/i);
+  assert.match(startHandler, /current remaining allowance has not been verified/i);
   assert.match(startHandler, /await enqueueWorkspace\("codespaces_start"\)/);
   assert.match(startHandler, /backup Codespace will not be touched/i);
   assert.doesNotMatch(startHandler, /fetch\(|\/rest\/v1|service.role|ASTRION_SUPABASE/);
