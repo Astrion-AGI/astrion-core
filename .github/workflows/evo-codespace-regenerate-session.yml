@@ -38,7 +38,6 @@ jobs:
                 echo "ssh-shell $variable=missing"
               fi
             done
-            bash -lc 'for variable in ASTRION_SUPABASE_URL ASTRION_SUPABASE_BACKEND_KEY; do if printenv "$variable" >/dev/null 2>&1; then echo "login-shell $variable=set"; else echo "login-shell $variable=missing"; fi; done'
             bash .devcontainer/start-evo.sh
             WORKER_PIDFILE=/tmp/astrion-evo-control-worker.pid
             worker_ok=0
