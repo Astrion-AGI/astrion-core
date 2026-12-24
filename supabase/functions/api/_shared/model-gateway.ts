@@ -46,7 +46,7 @@ export class ModelGateway {
       source: "user",
       content: request.untrustedInput,
     });
-    if (guardedInput.decision !== "allow_untrusted_data") {
+    if (guardedInput.decision !== "allow_untrusted_data" || !("content" in guardedInput) || typeof guardedInput.content !== "string") {
       throw new Error("AI Security Guardian blocked untrusted model input: " + guardedInput.reason + ".");
     }
     const result = await this.adapter.generate({ ...request, untrustedInput: guardedInput.content });
@@ -57,7 +57,7 @@ export class ModelGateway {
       source: "model",
       content: result.text,
     });
-    if (guarded.decision !== "allow_untrusted_data") {
+    if (guarded.decision !== "allow_untrusted_data" || !("content" in guarded) || typeof guarded.content !== "string") {
       throw new Error("AI Security Guardian blocked model output: " + guarded.reason + ".");
     }
     return { ...result, text: guarded.content };
