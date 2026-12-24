@@ -40,7 +40,16 @@ export class ModelGateway {
     if (request.systemInstruction.length + request.untrustedInput.length > this.policy.maxInputCharacters) throw new Error("Model input exceeds the configured character limit.");
     if (!Number.isInteger(request.maxOutputTokens) || request.maxOutputTokens < 1 || request.maxOutputTokens > this.policy.maxOutputTokens) throw new Error("Requested output limit exceeds gateway policy.");
     if (!Number.isFinite(request.estimatedMaxCostUsd) || request.estimatedMaxCostUsd < 0 || request.estimatedMaxCostUsd > this.policy.maxEstimatedCostUsd) throw new Error("Estimated cost exceeds gateway policy.");
-    const result = await this.adapter.generate(request);
+    const guardedInput = evaluateAiProposal({
+      provider: "untrusted-input",
+      action: request.purpose,
+      source: "user",
+      content: request.untrustedInput,
+    });
+    if (guardedInput.decision !== "allow_untrusted_data") {
+      throw new Error("AI Security Guardian blocked untrusted model input: " + guardedInput.reason + ".");
+    }
+    const result = await this.adapter.generate({ ...request, untrustedInput: guardedInput.content });
     if (!result || typeof result.text !== "string" || result.text.length === 0 || result.text.length > 12_000) throw new Error("Model adapter returned an invalid result.");
     const guarded = evaluateAiProposal({
       provider: result.provider,
