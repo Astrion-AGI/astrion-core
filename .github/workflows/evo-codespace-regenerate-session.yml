@@ -2,16 +2,21 @@ name: E.V.O. Codespace Remote Bootstrap
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/evo-codespace-regenerate-session.yml'
+    inputs:
+      confirm_bootstrap:
+        description: "Confirm starting the remote E.V.O. worker and providing its backend credentials."
+        type: boolean
+        required: true
+        default: false
+
+# Manual dispatch only. Explicit operator acknowledgement; not independent reviewer approval.
 
 permissions:
   contents: read
 
 jobs:
   bootstrap:
+    if: inputs.confirm_bootstrap == true
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
