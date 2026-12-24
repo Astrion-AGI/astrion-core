@@ -153,7 +153,8 @@ export function validateWorkspaceReceiptBinding({ receipt, taskRecord }) {
     item.approvedBy === owner &&
     item.taskHash === receipt.taskHash &&
     item.consumed === true &&
-    item.expiresAt === grant.expiresAt
+    item.expiresAt === grant.expiresAt &&
+    item.consumedAt === grant.consumedAt
   );
   if (!approval) throw new Error("Receipt has no matching consumed owner approval in the task snapshot.");
   return Object.freeze({
