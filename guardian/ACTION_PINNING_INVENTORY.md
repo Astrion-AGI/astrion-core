@@ -1,18 +1,18 @@
 # Guardian — Immutable GitHub Action Pin Inventory
 
-**Reviewed:** 2026-12-24  
+**Reviewed:** 2026-12-24 (Node.js 24 runtime refresh)  
 **Repository:** `Astrion-AGI/astrion-core`  
 **Scope:** every external `uses:` reference in `.github/workflows/*.yml`.
 
-All external action references are pinned to full 40-character commit SHAs. The SHAs below were resolved from the named upstream Git tag/reference and the corresponding GitHub commit API response reported a valid verified signature before this change.
+All external action references are pinned to full 40-character commit SHAs. The five JavaScript-based GitHub Actions use releases whose action metadata declares the Node.js 24 runtime; `denoland/setup-deno` already uses Node.js 24. The SHAs below were resolved from the named upstream Git tag/reference and the corresponding GitHub commit API response reported a valid verified signature before this change.
 
 | Action | Original reference | Pinned commit SHA | Signature |
 |---|---|---|---|
-| `actions/checkout` | `v4` | `11d5960a326750d5838078e36cf38b85af677262` | Verified |
-| `actions/setup-node` | `v4` | `49933ea5288caeca8642d1e84afbd3f7d6820020` | Verified |
-| `actions/setup-python` | `v5` | `a26af69be951a213d495a4c3e4e4022e16d87065` | Verified |
-| `actions/upload-artifact` | `v4` | `ea165f8d65b6e75b540449e92b4886f43607fa02` | Verified |
-| `actions/setup-go` | `v5` | `40f1582b2485089dde7abd97c1529aa768e1baff` | Verified |
+| `actions/checkout` | `v7.0.1` | `3d3c42e5aac5ba805825da76410c181273ba90b1` | Verified |
+| `actions/setup-node` | `v7.2.0` | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` | Verified |
+| `actions/setup-python` | `v7.1.0` | `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` | Verified |
+| `actions/upload-artifact` | `v7.0.2` | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | Verified |
+| `actions/setup-go` | `v7.1.0` | `d8cbb8045d7f43706b9177cceb36c1f91a6644d5` | Verified |
 | `denoland/setup-deno` | `v2.0.5` | `22d081ff2d3a40755e97629de92e3bcbfa7cf2ed` | Verified |
 
 ## Maintenance rule
