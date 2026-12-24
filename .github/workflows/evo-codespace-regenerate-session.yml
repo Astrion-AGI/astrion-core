@@ -11,8 +11,7 @@ on:
 
 # Manual dispatch only. Explicit operator acknowledgement; not independent reviewer approval.
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   bootstrap:
