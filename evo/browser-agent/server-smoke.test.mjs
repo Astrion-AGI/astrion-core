@@ -244,6 +244,32 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       method: "POST", headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" }, body: "{}"
     });
     assert.equal(internalStop.status, 200, "private bearer-authenticated control-worker requests must remain supported");
+
+    // A healthy HTTP process must recover its browser after the underlying context
+    // has been closed, rather than returning "Browser is not ready" indefinitely.
+    const recoveredInspect = await fetch(base + "/inspect", { headers: { authorization: "Bearer " + internal } });
+    const recoveredInspectText = await recoveredInspect.text();
+    assert.equal(recoveredInspect.status, 200, recoveredInspectText);
+    assert.equal(JSON.parse(recoveredInspectText).page.url, "about:blank");
+    const recoveredDiagnostics = await fetch(base + "/diagnostics", { headers: { authorization: "Bearer " + internal } });
+    assert.equal((await recoveredDiagnostics.json()).browserOpen, true);
+
+    // Every endpoint that consumes the current page must run browser recovery first.
+    const recoveredPrepare = await fetch(base + "/prepare", {
+      method: "POST",
+      headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
+      body: JSON.stringify({ action: { type: "fill", target: "Missing recovery test field", value: "safe test" } })
+    });
+    assert.equal(recoveredPrepare.status, 400);
+    assert.match((await recoveredPrepare.json()).error, /Could not identify exactly one visible element/);
+
+    const recoveredExecute = await fetch(base + "/execute", {
+      method: "POST",
+      headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
+      body: JSON.stringify({ approvalId: "invalid-recovery-test-approval" })
+    });
+    assert.equal(recoveredExecute.status, 400);
+    assert.match((await recoveredExecute.json()).error, /Approval is missing or expired/);
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));

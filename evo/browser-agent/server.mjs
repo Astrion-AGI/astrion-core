@@ -44,6 +44,7 @@ let context;
 let page;
 let pinnedProxy;
 let stopped = false;
+let browserInitialization;
 const websocketGuardedPages = new WeakSet();
 let githubAppClient;
 let codespacesClient;
@@ -99,40 +100,65 @@ function pageReady() {
   return page;
 }
 async function ensureBrowser() {
-  if (!context) {
-  if (!pinnedProxy) {
-    pinnedProxy = createPinnedConnectProxy();
-    await new Promise((resolve, reject) => {
-      pinnedProxy.once("error", reject);
-      pinnedProxy.listen(0, "127.0.0.1", resolve);
-    });
-  }
-  context = await chromium.launchPersistentContext(PROFILE, {
-    headless: REMOTE_MODE,
-    ...INTERACTIVE_CONTEXT_POLICY,
-    viewport: { width: 1440, height: 900 },
-    proxy: { server: `http://127.0.0.1:${pinnedProxy.address().port}`, bypass: "<-loopback>" },
-    args: ["--disable-background-networking", "--disable-sync", "--no-first-run", "--disable-webrtc"]
-  });
-  context.setDefaultTimeout(8000);
-  await context.route("**/*", async route => {
-    try {
-      const u = validatePublicUrl(route.request().url());
-      await assertPublicResolution(u.hostname);
-      await route.continue();
-    } catch {
-      await route.abort("blockedbyclient");
+  if (browserInitialization) return browserInitialization;
+  browserInitialization = (async () => {
+    // A context can become disconnected while the HTTP server remains healthy.
+    // Probe it before reusing it; a closed context cannot create a replacement page.
+    if (context) {
+      try {
+        context.pages();
+      } catch {
+        context = undefined;
+        page = undefined;
+      }
     }
-  });
+    if (!context) {
+      if (!pinnedProxy) {
+        pinnedProxy = createPinnedConnectProxy();
+        await new Promise((resolve, reject) => {
+          pinnedProxy.once("error", reject);
+          pinnedProxy.listen(0, "127.0.0.1", resolve);
+        });
+      }
+      context = await chromium.launchPersistentContext(PROFILE, {
+        headless: REMOTE_MODE,
+        ...INTERACTIVE_CONTEXT_POLICY,
+        viewport: { width: 1440, height: 900 },
+        proxy: { server: `http://127.0.0.1:${pinnedProxy.address().port}`, bypass: "<-loopback>" },
+        args: ["--disable-background-networking", "--disable-sync", "--no-first-run", "--disable-webrtc"]
+      });
+      const activeContext = context;
+      activeContext.once("close", () => {
+        if (context === activeContext) {
+          context = undefined;
+          page = undefined;
+        }
+      });
+      context.setDefaultTimeout(8000);
+      await context.route("**/*", async route => {
+        try {
+          const u = validatePublicUrl(route.request().url());
+          await assertPublicResolution(u.hostname);
+          await route.continue();
+        } catch {
+          await route.abort("blockedbyclient");
+        }
+      });
+    }
+    page = page && !page.isClosed() ? page : (context.pages()[0] || await context.newPage());
+    if (!websocketGuardedPages.has(page)) {
+      blockPageWebSockets(page);
+      websocketGuardedPages.add(page);
+      const activePage = page;
+      activePage.on("close", () => { if (page === activePage) page = undefined; });
+    }
+    stopped = false;
+  })();
+  try {
+    await browserInitialization;
+  } finally {
+    browserInitialization = undefined;
   }
-  page = page && !page.isClosed() ? page : (context.pages()[0] || await context.newPage());
-  if (!websocketGuardedPages.has(page)) {
-    blockPageWebSockets(page);
-    websocketGuardedPages.add(page);
-    const activePage = page;
-    activePage.on("close", () => { if (page === activePage) page = undefined; });
-  }
-  stopped = false;
 }
 async function inspect() {
   const p = pageReady();
@@ -434,6 +460,7 @@ const server = http.createServer(async (req, res) => {
       }
       plannerRequests.push(now);
       const { goal } = await body(req);
+      await ensureBrowser();
       const plan = await generateNextAction({ goal, page: await inspect() });
       return json(res, 200, plan);
     }
@@ -444,10 +471,12 @@ const server = http.createServer(async (req, res) => {
       const actionInput = input && typeof input === "object" && !Array.isArray(input) &&
         input.action && typeof input.action === "object" && !Array.isArray(input.action)
         ? input.action : input;
+      await ensureBrowser();
       return json(res, 200, await prepare(actionInput));
     }
     if (req.url === "/execute" && req.method === "POST") {
       const { approvalId } = await body(req);
+      await ensureBrowser();
       return json(res, 200, await execute(approvalId));
     }
     if (req.url === "/stop" && req.method === "POST") {
