@@ -80,3 +80,13 @@ Evidence gathered through connected GitHub and Supabase read-only operations:
 4. The current Supabase inventory is metadata-only; no secret values, customer payloads or production exports were retrieved.
 5. RLS being enabled is not a complete security audit. Policies, grants, functions, storage, auth recovery and secret exposure still require separate review.
 
+### Supabase security/health checks — 2026-12-24
+
+- Project `astrion-business-assistant` is `ACTIVE_HEALTHY`, region `eu-west-1`, PostgreSQL 17.12.
+- Supabase advisor reports leaked-password protection disabled (warning).
+- Advisor flags two authenticated SECURITY DEFINER RPCs: `evo_enqueue_workspace_command` and `evo_get_workspace_command`. Read-only privilege checks confirm `anon` cannot execute them; `authenticated` can. Source review found owner-membership, caller/requester and command allowlist checks, plus fixed search paths. Regression tests remain required.
+- Four private E.V.O. tables have RLS enabled and no policies; inspected table grants list only `service_role` for these tables. Preserve the private schema boundary and add negative access tests.
+- Active Edge Function `api` is version 34 with platform `verify_jwt=false`; source performs explicit `auth.getUser(accessToken)` validation before non-health routes. Health route is public and should remain non-sensitive. Regression tests required for every route.
+- Advisor also reports two unindexed foreign keys and three unused indexes; no index changes were made.
+- These checks do not prove a database backup exists or can be restored. Backup retention and restore status remain unknown.
+
