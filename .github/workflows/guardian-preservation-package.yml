@@ -43,11 +43,36 @@ jobs:
           "$(go env GOPATH)/bin/actionlint" .github/workflows/guardian-preservation-package.yml
 
       - name: Scan all reachable Git history before packaging
+        id: secret_scan
         shell: bash
         run: |
           set -euo pipefail
-          # Scan all refs and redact findings. Any finding or scanner error blocks packaging.
-          gitleaks git --log-opts="--all" --redact --no-banner --exit-code 1
+          report="$RUNNER_TEMP/gitleaks-redacted.json"
+          set +e
+          gitleaks git --log-opts="--all" --redact --report-format json --report-path "$report" --no-banner --exit-code 1
+          scan_status=$?
+          set -e
+          if [ -s "$report" ]; then
+            {
+              echo "## Redacted secret-scan findings"
+              echo
+              jq -r '.[] | "- Rule: \(.RuleID); file: \(.File); commit: \(.Commit); line: \(.StartLine); description: \(.Description)"' "$report" >> "$GITHUB_STEP_SUMMARY"
+            }
+            echo "finding_count=$(jq 'length' "$report")" >> "$GITHUB_OUTPUT"
+          else
+            echo "finding_count=0" >> "$GITHUB_OUTPUT"
+          fi
+          # Any finding or scanner error blocks source packaging.
+          exit "$scan_status"
+
+      - name: Preserve redacted scan report for owner review
+        if: always() && steps.secret_scan.outputs.finding_count != '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: guardian-redacted-secret-scan
+          path: ${{ runner.temp }}/gitleaks-redacted.json
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Create and verify full Git bundle
         id: package
