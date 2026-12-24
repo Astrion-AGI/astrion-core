@@ -13,11 +13,12 @@ permissions:
 jobs:
   discover:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - name: Discover Codespaces and safe connection details
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
+          TARGET_CODESPACE: fictional-robot-vp7jv7p4ww6ghwr69
         shell: bash
         run: |
           set -euo pipefail
@@ -56,3 +57,12 @@ jobs:
             }'
             echo "$detail" | jq -r '"- **\(.name)** — \(.state); \(.repository.full_name); branch: \(.git_status.ref // "unknown"); URL: \(.web_url // "not supplied")"' >> "$GITHUB_STEP_SUMMARY"
           done < <(jq -r '.[].name' codespaces-discovery.json)
+
+          target_state="$(gh api "/user/codespaces/$TARGET_CODESPACE" --jq '.state')"
+          if [ "$target_state" != "Available" ]; then
+            echo "Remote health check skipped: target Codespace state is $target_state."
+            exit 0
+          fi
+          echo "## Remote E.V.O. health check" >> "$GITHUB_STEP_SUMMARY"
+          gh codespace ssh -c "$TARGET_CODESPACE" -- "bash -lc 'echo "Codespace shell connected"; curl --silent --show-error --fail http://127.0.0.1:41739/health; echo; ps -eo pid,args | grep -E "[n]ode (server|control-worker)\\.mjs" || true'" | tee remote-health.txt
+          cat remote-health.txt >> "$GITHUB_STEP_SUMMARY"
