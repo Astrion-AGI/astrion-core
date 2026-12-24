@@ -1,4 +1,6 @@
 name: E.V.O. Create Fresh Browser Agent Codespace
+permissions: {}
+
 on:
   workflow_dispatch:
     inputs:
