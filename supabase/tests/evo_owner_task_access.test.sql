@@ -189,7 +189,6 @@ END;
 $owner_apply_denial$;
 RESET ROLE;
 
-SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claim.role','service_role',true);
 DO $service_apply_handoff$
 DECLARE
@@ -233,7 +232,6 @@ BEGIN
   END IF;
 END;
 $service_apply_handoff$;
-RESET ROLE;
 
 DO $bridge_acl$
 BEGIN
