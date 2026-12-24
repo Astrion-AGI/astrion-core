@@ -160,6 +160,12 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       body: JSON.stringify({ url: "https://example.com/" })
     });
     assert.equal(wrongMutationCsrf.status, 403, "authenticated mutations must reject forged CSRF proof");
+    const firstInspect = await fetch(base + "/inspect", { headers: { authorization: "Bearer " + internal } });
+    const firstInspectText = await firstInspect.text();
+    assert.equal(firstInspect.status, 200, firstInspectText);
+    const firstInspectResult = JSON.parse(firstInspectText);
+    assert.equal(firstInspectResult.page.url, "about:blank", "a first inspect should initialize and inspect a fresh browser page");
+
     const navigation = await fetch(base + "/navigate", {
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },

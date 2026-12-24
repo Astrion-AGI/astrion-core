@@ -423,7 +423,7 @@ const server = http.createServer(async (req, res) => {
       await page.goto(target.href, { waitUntil: "domcontentloaded", timeout: 30_000 });
       return json(res, 200, { page: await inspect() });
     }
-    if (req.url === "/inspect" && req.method === "GET") return json(res, 200, { page: await inspect() });
+    if (req.url === "/inspect" && req.method === "GET") { await ensureBrowser(); return json(res, 200, { page: await inspect() }); }
     if (req.url === "/plan" && req.method === "POST") {
       const now = Date.now();
       while (plannerRequests.length && plannerRequests[0] < now - 60_000) plannerRequests.shift();
