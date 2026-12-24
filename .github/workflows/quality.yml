@@ -2,7 +2,7 @@ name: ASTRION quality checks
 
 on:
   push:
-    branches: [main, feat/evo-supervised-code-agent]
+    branches: [main, feat/evo-supervised-code-agent, evo/durable-workspace-receipts]
   pull_request:
     branches: [main, evo/approved-engineering-apply-bridge-validated]
 
