@@ -72,7 +72,7 @@ jobs:
           ASTRION_SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
           ASTRION_SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
           ASTRION_CODESPACES_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
-          CODESPACE_NAME: probable-space-goggles-r7v5gv79wpq5c55qw
+          ASTRION_CODESPACE_NAME: probable-space-goggles-r7v5gv79wpq5c55qw
           ASTRION_EVO_PROVIDER: groq
           ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY }}
           ASTRION_GROQ_MODEL: openai/gpt-oss-20b
