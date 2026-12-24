@@ -1,4 +1,4 @@
-name: E.V.O. Codespace Metadata Diagnostic
+name: E.V.O. Codespaces Discovery
 
 on:
   push:
@@ -11,28 +11,36 @@ permissions:
   contents: read
 
 jobs:
-  report:
+  discover:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Report safe Codespace configuration metadata
+      - name: List Codespaces without exposing secrets
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
-          CODESPACE: probable-space-goggles-r7v5gv79wpq5c55qw
         shell: bash
         run: |
           set -euo pipefail
-          metadata="$(gh api "/user/codespaces/$CODESPACE")"
-          echo "$metadata" | jq '{
-            name,
-            state,
-            repository: .repository.full_name,
-            devcontainer_path,
-            git_status: {
-              ref: .git_status.ref,
-              sha: .git_status.sha,
-              has_uncommitted_changes: .git_status.has_uncommitted_changes
-            },
-            machine: .machine.name,
-            last_used_at
-          }'
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::error::ASTRION_CODESPACES_TOKEN is not configured"
+            exit 1
+          fi
+          gh api --paginate '/user/codespaces?per_page=100' | jq -s '
+            [ .[] | .codespaces[]? | {
+                name,
+                state,
+                repository: .repository.full_name,
+                devcontainer_path,
+                git_status: {
+                  ref: .git_status.ref,
+                  sha: .git_status.sha,
+                  has_uncommitted_changes: .git_status.has_uncommitted_changes
+                },
+                machine: .machine.name,
+                last_used_at
+              } ]
+          ' | tee codespaces-discovery.json
+          count="$(jq 'length' codespaces-discovery.json)"
+          echo "Discovered $count Codespace(s)."
+          echo "## E.V.O. Codespaces discovery" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.[] | "- **\(.name)** — \(.state); \(.repository); branch: \(.git_status.ref // "unknown"); machine: \(.machine // "unknown")"' codespaces-discovery.json >> "$GITHUB_STEP_SUMMARY"
