@@ -2,6 +2,7 @@ import { validateAction, isBlockedButton, isBlockedLink, isSensitiveInput } from
 import { requestModelPlan } from "./model-providers.mjs";
 import { parseReviewProviders, reviewProposedAction } from "./model-review.mjs";
 import { validatePublicUrl } from "./network-policy.mjs";
+import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
 
 const MAX_GOAL_CHARS = 1000;
 
@@ -77,6 +78,32 @@ export async function generateNextAction({
   if (!page || typeof page.url !== "string" || !Array.isArray(page.buttons) || !Array.isArray(page.fields)) {
     throw new Error("Open and inspect a website before asking E.V.O. to plan.");
   }
+  const guardedGoal = evaluateAiProposal({
+    provider: "browser-planner",
+    action: "summarize",
+    source: "user",
+    content: goal.trim(),
+  });
+  if (guardedGoal.decision !== "allow_untrusted_data") {
+    throw new Error("AI Security Guardian blocked browser task input: " + guardedGoal.reason + ".");
+  }
+  const pageContext = JSON.stringify({
+    title: String(page.title || "").slice(0, 200),
+    url: page.url,
+    visibleText: String(page.text || "").slice(0, 3500),
+    buttons: page.buttons.slice(0, 60).map(item => ({ text: String(item.text || "").slice(0, 160), disabled: !!item.disabled })),
+    links: (Array.isArray(page.links) ? page.links : []).slice(0, 60).map(item => ({ text: String(item.text || "").slice(0, 160), href: String(item.href || "") })),
+    fields: page.fields.slice(0, 60).map(item => ({ label: String(item.label || "").slice(0, 160), kind: item.kind, disabled: !!item.disabled }))
+  });
+  const guardedPage = evaluateAiProposal({
+    provider: "browser-planner",
+    action: "summarize",
+    source: "web",
+    content: pageContext,
+  });
+  if (guardedPage.decision !== "allow_untrusted_data") {
+    throw new Error("AI Security Guardian blocked browser page content: " + guardedPage.reason + ".");
+  }
   const reviewers = parseReviewProviders(reviewProviders, provider);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25_000);
@@ -101,7 +128,16 @@ export async function generateNextAction({
       fetchImpl,
       signal: controller.signal
     });
-    const plan = validatePlannerResult(output, page);
+    const guardedOutput = evaluateAiProposal({
+      provider,
+      action: "classify",
+      source: "model",
+      content: output,
+    });
+    if (guardedOutput.decision !== "allow_untrusted_data" || !("content" in guardedOutput) || typeof guardedOutput.content !== "string") {
+      throw new Error("AI Security Guardian blocked browser planner output: " + guardedOutput.reason + ".");
+    }
+    const plan = validatePlannerResult(guardedOutput.content, page);
     if (plan.status !== "action" || reviewers.length === 0) return plan;
     const review = await reviewProposedAction({
       goal, page, plan, providers: reviewers, fetchImpl, signal: controller.signal, env
