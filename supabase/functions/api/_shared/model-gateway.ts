@@ -1,4 +1,5 @@
 // Provider-neutral model gateway for independent E.V.O.
+import { evaluateAiProposal } from "../../../../evo/security/ai-security-guardian.mjs";
 // Server-side adapters may call explicitly configured providers; browser code never receives provider credentials.
 export type ModelPurpose = "summarize" | "classify" | "research" | "draft" | "improve";
 export interface ModelRequest {
@@ -41,7 +42,16 @@ export class ModelGateway {
     if (!Number.isFinite(request.estimatedMaxCostUsd) || request.estimatedMaxCostUsd < 0 || request.estimatedMaxCostUsd > this.policy.maxEstimatedCostUsd) throw new Error("Estimated cost exceeds gateway policy.");
     const result = await this.adapter.generate(request);
     if (!result || typeof result.text !== "string" || result.text.length === 0 || result.text.length > 12_000) throw new Error("Model adapter returned an invalid result.");
-    return result;
+    const guarded = evaluateAiProposal({
+      provider: result.provider,
+      action: request.purpose,
+      source: "model",
+      content: result.text,
+    });
+    if (guarded.decision !== "allow_untrusted_data") {
+      throw new Error("AI Security Guardian blocked model output: " + guarded.reason + ".");
+    }
+    return { ...result, text: guarded.content };
   }
 }
 // Deterministic development/test adapter. It is not an AI model.
