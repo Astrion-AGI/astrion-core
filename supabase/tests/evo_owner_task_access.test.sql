@@ -1,0 +1,158 @@
+-- Owner-scoped E.V.O. engineering-task and command-result read tests.
+-- Synthetic identities only. Run after all repository migrations in isolated PostgreSQL.
+BEGIN;
+
+INSERT INTO auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) VALUES
+  ('31111111-1111-4111-8111-111111111111', 'authenticated', 'authenticated',
+   'evo-owner-a@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('32222222-2222-4222-8222-222222222222', 'authenticated', 'authenticated',
+   'evo-owner-b@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('33333333-3333-4333-8333-333333333333', 'authenticated', 'authenticated',
+   'evo-non-owner@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now())
+ON CONFLICT (id) DO NOTHING;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '31111111-1111-4111-8111-111111111111', true);
+SELECT public.create_tenant('E.V.O. Owner Access A', 'en');
+SELECT set_config('request.jwt.claim.sub', '32222222-2222-4222-8222-222222222222', true);
+SELECT public.create_tenant('E.V.O. Owner Access B', 'en');
+RESET ROLE;
+
+-- Seed one owner-A task and a completed owner-A engineering command as postgres.
+INSERT INTO private.evo_engineering_tasks (
+  task_id, requested_by, repository, base_ref, state, revision, snapshot
+) VALUES (
+  'task-owner-read-001',
+  '31111111-1111-4111-8111-111111111111',
+  'Astrion-AGI/astrion-core',
+  'main',
+  'queued',
+  0,
+  jsonb_build_object(
+    'taskId', 'task-owner-read-001',
+    'requestedBy', '31111111-1111-4111-8111-111111111111',
+    'repository', 'Astrion-AGI/astrion-core',
+    'baseRef', 'main',
+    'state', 'queued',
+    'revision', 0,
+    'events', jsonb_build_array(jsonb_build_object('revision', 0, 'to', 'queued'))
+  )
+);
+
+SET LOCAL ROLE authenticated;
+DO $owner_enqueue$
+DECLARE
+  command_id uuid;
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', '31111111-1111-4111-8111-111111111111', true);
+  command_id := public.evo_enqueue_workspace_command(
+    'engineering_task_create',
+    jsonb_build_object(
+      'taskId', 'task-owner-read-002',
+      'objective', 'Synthetic owner-scoped result test',
+      'repository', 'Astrion-AGI/astrion-core',
+      'baseRef', 'main'
+    )
+  );
+  PERFORM set_config('test.owner_a_command_id', command_id::text, true);
+END;
+$owner_enqueue$;
+RESET ROLE;
+
+DO $owner_complete$
+DECLARE
+  command_id uuid;
+BEGIN
+  command_id := current_setting('test.owner_a_command_id')::uuid;
+  UPDATE private.evo_control_commands
+  SET status = 'completed',
+      completed_at = now(),
+      result = jsonb_build_object('taskId', 'task-owner-read-002', 'revision', 0)
+  WHERE id = command_id AND requested_by = '31111111-1111-4111-8111-111111111111';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Synthetic engineering command could not be completed.';
+  END IF;
+END;
+$owner_complete$;
+
+SET LOCAL ROLE authenticated;
+
+DO $$
+DECLARE
+  task_result jsonb;
+  command_result jsonb;
+  command_id uuid;
+  rejected boolean := false;
+BEGIN
+  -- Owner A can read their own task and command result.
+  PERFORM set_config('request.jwt.claim.sub', '31111111-1111-4111-8111-111111111111', true);
+  task_result := public.evo_get_owner_engineering_task('task-owner-read-001');
+  IF task_result->>'taskId' <> 'task-owner-read-001'
+     OR task_result->>'requestedBy' <> '31111111-1111-4111-8111-111111111111' THEN
+    RAISE EXCEPTION 'Owner A could not read their own engineering task.';
+  END IF;
+  command_id := current_setting('test.owner_a_command_id')::uuid;
+  command_result := public.evo_get_workspace_command(command_id);
+  IF command_result->>'status' <> 'completed'
+     OR command_result->'result'->>'taskId' <> 'task-owner-read-002' THEN
+    RAISE EXCEPTION 'Owner A could not read their own engineering command result.';
+  END IF;
+
+  -- Owner B cannot read owner A's task or command, even knowing their IDs.
+  PERFORM set_config('request.jwt.claim.sub', '32222222-2222-4222-8222-222222222222', true);
+  IF public.evo_get_owner_engineering_task('task-owner-read-001') IS NOT NULL THEN
+    RAISE EXCEPTION 'Cross-owner engineering task read was not denied.';
+  END IF;
+  IF public.evo_get_workspace_command(command_id) IS NOT NULL THEN
+    RAISE EXCEPTION 'Cross-owner engineering command result read was not denied.';
+  END IF;
+
+  -- A signed-in user without an owner membership cannot call owner task reads.
+  PERFORM set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
+  BEGIN
+    PERFORM public.evo_get_owner_engineering_task('task-owner-read-001');
+  EXCEPTION WHEN insufficient_privilege THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'A non-owner was allowed to use the owner task-read RPC.';
+  END IF;
+
+  -- Unauthenticated calls fail closed.
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  rejected := false;
+  BEGIN
+    PERFORM public.evo_get_owner_engineering_task('task-owner-read-001');
+  EXCEPTION WHEN insufficient_privilege THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Unauthenticated task read was not rejected.';
+  END IF;
+END;
+$$;
+
+RESET ROLE;
+
+-- The private task table stays inaccessible to client roles.
+DO $$
+BEGIN
+  IF has_table_privilege('anon', 'private.evo_engineering_tasks', 'SELECT')
+     OR has_table_privilege('authenticated', 'private.evo_engineering_tasks', 'SELECT') THEN
+    RAISE EXCEPTION 'Private engineering task table was exposed to client roles.';
+  END IF;
+  IF has_function_privilege('anon', 'public.evo_get_owner_engineering_task(text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.evo_get_owner_engineering_task(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Owner task-read RPC privileges are not correctly scoped.';
+  END IF;
+  IF has_function_privilege('anon', 'public.evo_get_workspace_command(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.evo_get_workspace_command(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Owner command-result RPC privileges are not correctly scoped.';
+  END IF;
+END;
+$$;
+
+ROLLBACK;
