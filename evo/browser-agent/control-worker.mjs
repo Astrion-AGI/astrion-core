@@ -41,7 +41,11 @@ async function request(pathname, body) {
     method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10000)
   });
   if (!response.ok) {
-    const error = new Error("Supabase bridge request failed with HTTP " + response.status);
+    // PostgREST includes a structured error body (for example PGRST202 when
+    // an RPC is missing from the schema cache). Keep a short, sanitized
+    // excerpt so hosted logs distinguish routing, schema-cache, and auth errors.
+    const detail = (await response.text().catch(() => "")).replace(/\\s+/g, " ").slice(0, 500);
+    const error = new Error("Supabase bridge request failed with HTTP " + response.status + (detail ? ": " + detail : ""));
     error.statusCode = response.status;
     throw error;
   }
