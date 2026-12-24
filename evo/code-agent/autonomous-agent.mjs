@@ -1,5 +1,6 @@
 import { requestModelPlan } from "../browser-agent/model-providers.mjs";
 import { validateCodeTask } from "./write-policy.mjs";
+import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
 
 const MAX_CONTEXT_BYTES = 120_000;
 const MAX_TEST_OUTPUT = 24_000;
@@ -70,6 +71,10 @@ export async function generateCodeTask({
     throw new Error("Enter a coding objective between 1 and 1000 characters.");
   }
   const snapshots = boundFiles(files);
+  const guardedGoal = evaluateAiProposal({ provider: "code-agent", action: "propose_code", source: "user", content: goal.trim() });
+  if (guardedGoal.decision !== "allow_untrusted_data") throw new Error("AI Security Guardian blocked coding objective: " + guardedGoal.reason + ".");
+  const guardedSources = evaluateAiProposal({ provider: "code-agent", action: "propose_code", source: "repository", content: JSON.stringify(snapshots) });
+  if (guardedSources.decision !== "allow_untrusted_data") throw new Error("AI Security Guardian blocked repository context: " + guardedSources.reason + ".");
   const raw = await requestModelPlan({
     provider: provider || env.ASTRION_EVO_PROVIDER || "groq",
     model, apiKey, env, fetchImpl,
@@ -77,7 +82,11 @@ export async function generateCodeTask({
     input: { objective: goal.trim(), repositoryFiles: snapshots },
     maxOutputTokens: 6000
   });
-  return parseTask(raw);
+  const guardedOutput = evaluateAiProposal({ provider: provider || env.ASTRION_EVO_PROVIDER || "groq", action: "propose_code", source: "model", content: raw });
+  if (guardedOutput.decision !== "allow_untrusted_data" || !("content" in guardedOutput) || typeof guardedOutput.content !== "string") {
+    throw new Error("AI Security Guardian blocked code proposal: " + guardedOutput.reason + ".");
+  }
+  return parseTask(guardedOutput.content);
 }
 
 export async function repairCodeTask({
@@ -92,6 +101,10 @@ export async function repairCodeTask({
   }
   const snapshots = boundFiles(files);
   const safeOutput = testOutput.slice(-MAX_TEST_OUTPUT);
+  const guardedGoal = evaluateAiProposal({ provider: "code-agent", action: "propose_code", source: "user", content: String(goal || "").slice(0, 1000) || "Repair the supplied task." });
+  if (guardedGoal.decision !== "allow_untrusted_data") throw new Error("AI Security Guardian blocked repair objective: " + guardedGoal.reason + ".");
+  const guardedSources = evaluateAiProposal({ provider: "code-agent", action: "propose_code", source: "repository", content: JSON.stringify({ previousTask, snapshots, testOutput: safeOutput }) });
+  if (guardedSources.decision !== "allow_untrusted_data") throw new Error("AI Security Guardian blocked repair context: " + guardedSources.reason + ".");
   const raw = await requestModelPlan({
     provider: provider || env.ASTRION_EVO_PROVIDER || "groq",
     model, apiKey, env, fetchImpl,
@@ -105,7 +118,11 @@ export async function repairCodeTask({
     },
     maxOutputTokens: 6000
   });
-  return parseRepair(raw);
+  const guardedOutput = evaluateAiProposal({ provider: provider || env.ASTRION_EVO_PROVIDER || "groq", action: "propose_code", source: "model", content: raw });
+  if (guardedOutput.decision !== "allow_untrusted_data" || !("content" in guardedOutput) || typeof guardedOutput.content !== "string") {
+    throw new Error("AI Security Guardian blocked repair proposal: " + guardedOutput.reason + ".");
+  }
+  return parseRepair(guardedOutput.content);
 }
 
 export const AUTONOMOUS_CODING_LIMITS = Object.freeze({
