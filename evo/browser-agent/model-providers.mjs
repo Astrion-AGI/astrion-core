@@ -132,7 +132,16 @@ export function extractProviderText(provider, data) {
 }
 
 export async function requestModelPlan({ provider = "openai", apiKey, model, instructions, input, fetchImpl = fetch, signal, maxOutputTokens = 350, env = process.env } = {}) {
-  const rawInput = typeof input === "string" ? input : JSON.stringify(input);
+  if (typeof instructions !== "string" || !instructions.trim()) {
+    throw new TypeError("Trusted model instructions are required.");
+  }
+  let rawInput;
+  try {
+    rawInput = typeof input === "string" ? input : JSON.stringify(input);
+  } catch {
+    throw new TypeError("Model input must be serializable.");
+  }
+  if (typeof rawInput !== "string") throw new TypeError("Model input must be serializable.");
   const guardedInput = evaluateAiProposal({
     provider,
     action: "summarize",
