@@ -1,6 +1,6 @@
 # ASTRION AI Security Guardian
 
-**Status:** deterministic policy module and adversarial unit tests staged for review; not yet wired into every AI provider, browser, or tool-execution adapter.  
+**Status:** deterministic policy module, adversarial tests, and enforcement at the current Deno ModelGateway input/output boundary staged for review; browser/external-content ingress and tool adapters still require separate integration.  
 **Scope:** GPT/OpenAI and every other model provider are treated equally as untrusted proposal sources.
 
 ## Security objective
@@ -20,7 +20,7 @@ The Guardian is a policy boundary, not a second AI judge. It uses deterministic 
 
 ## Implemented deterministic boundary
 
-The module at evo/security/ai-security-guardian.mjs exposes evaluateAiProposal.
+The module at evo/security/ai-security-guardian.mjs exposes evaluateAiProposal. The current Deno ModelGateway calls it before sending untrusted input to a provider and again before returning provider output to an API route.
 
 It:
 1. Rejects malformed envelopes, unknown fields, invalid provider/source labels, oversized content, and non-allowlisted actions.
@@ -46,7 +46,7 @@ The module deliberately does not return quarantined content in its decision obje
 2. Route browser, email, document, repository, and connector content through the same untrusted-data boundary; keep source labels and provenance.
 3. Ensure quarantined content cannot trigger tool calls or memory promotion. Require a human review path for suspicious content.
 4. Independently enforce the operation allowlist and task-bound approval in every execution adapter. Never rely on a previous model-side decision as authorization.
-5. Add integration tests proving prompt-injected browser/email content cannot invoke tools, mutate memory, access secrets, or change task state.
+5. Integrate browser/email/repository connector ingress and prove prompt-injected content cannot invoke tools, mutate memory, access secrets, or change task state. The current Deno ModelGateway boundary covers its own untrusted-input and model-output path only.
 6. Add output DLP scanning and secret canary tests without placing real credentials in test fixtures.
 7. Run provider outage/fallback tests and prove that provider switching does not broaden permissions.
 
