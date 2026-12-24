@@ -30,15 +30,29 @@ BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
   END IF;
-  IF coalesce(p_task_id, '') !~ '^[a-z0-9][a-z0-9-]{7,47}$'
-     OR p_expected_revision IS NULL OR p_expected_revision < 0
-     OR coalesce(jsonb_typeof(p_snapshot), '') <> 'object'
-     OR coalesce(jsonb_typeof(p_grant), '') <> 'object'
-     OR coalesce(jsonb_typeof(p_snapshot->'proposal'), '') <> 'object'
+  IF coalesce(p_task_id, '') !~ '^[a-z0-9][a-z0-9-]{7,47}$' THEN
+    RAISE EXCEPTION 'invalid engineering task ID for execution branch' USING ERRCODE = '22023';
+  END IF;
+  IF p_expected_revision IS NULL OR p_expected_revision < 0 THEN
+    RAISE EXCEPTION 'invalid expected engineering task revision' USING ERRCODE = '22023';
+  END IF;
+  IF coalesce(jsonb_typeof(p_snapshot), '') <> 'object' THEN
+    RAISE EXCEPTION 'invalid engineering task snapshot object' USING ERRCODE = '22023';
+  END IF;
+  IF coalesce(jsonb_typeof(p_grant), '') <> 'object' THEN
+    RAISE EXCEPTION 'invalid execution grant object' USING ERRCODE = '22023';
+  END IF;
+  IF coalesce(jsonb_typeof(p_snapshot->'proposal'), '') <> 'object'
      OR coalesce(jsonb_typeof(p_snapshot->'approvals'), '') <> 'array'
      OR coalesce(jsonb_typeof(p_snapshot->'events'), '') <> 'array'
      OR coalesce(jsonb_array_length(p_snapshot->'events'), 0) < 2 THEN
-    RAISE EXCEPTION 'invalid approved engineering task handoff' USING ERRCODE = '22023';
+    RAISE EXCEPTION 'invalid approved engineering task snapshot structure: %',
+      jsonb_build_object(
+        'proposal_type', jsonb_typeof(p_snapshot->'proposal'),
+        'approvals_type', jsonb_typeof(p_snapshot->'approvals'),
+        'events_type', jsonb_typeof(p_snapshot->'events'),
+        'event_count', CASE WHEN jsonb_typeof(p_snapshot->'events') = 'array' THEN jsonb_array_length(p_snapshot->'events') ELSE 0 END
+      ) USING ERRCODE = '22023';
   END IF;
 
   SELECT * INTO v_task
