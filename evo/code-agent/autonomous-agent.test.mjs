@@ -107,7 +107,7 @@ test("coding agent quarantines prompt-injected model proposals before parsing", 
     files: source,
     env,
     fetchImpl: fetchFor(malicious)
-  }), /Guardian blocked code proposal: possible_prompt_injection/);
+  }), /Guardian blocked provider output: possible_prompt_injection/);
 });
 
 test("repair agent blocks prompt-injected test evidence before provider invocation", async () => {
