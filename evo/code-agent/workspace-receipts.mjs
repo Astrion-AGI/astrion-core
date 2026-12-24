@@ -29,6 +29,8 @@ function validateReceipt(receipt) {
   }
   for (const file of receipt.files) {
     if (!file || typeof file.path !== "string" || !/^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/.test(file.path) ||
+        file.path.split("/").some(part => !part || part === "." || part === "..") ||
+        /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(file.path) ||
         typeof file.afterSha256 !== "string" || !HASH.test(file.afterSha256) ||
         !(file.beforeSha256 === null || (typeof file.beforeSha256 === "string" && HASH.test(file.beforeSha256)))) {
       throw new Error("Workspace receipt contains an invalid file digest.");
