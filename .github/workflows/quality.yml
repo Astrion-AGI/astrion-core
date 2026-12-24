@@ -202,7 +202,7 @@ jobs:
           node --check prototype/auth-client.mjs
           python3 -c 'import re; s=open("evo/index.html").read(); m=re.findall(r"<script type=\"module\">(.*?)</script>", s, re.S); assert m; print(m[-1])' | node --check --input-type=module
       - name: Run E.V.O. coding and Codespace protocol tests
-        run: node --test evo/code-agent/*.test.mjs evo/browser-agent/control-protocol.test.mjs evo/browser-agent/evo-codespaces-start-ui.test.mjs
+        run: node --test evo/security/*.test.mjs evo/code-agent/*.test.mjs evo/browser-agent/control-protocol.test.mjs evo/browser-agent/evo-codespaces-start-ui.test.mjs
 
   evo-repository-health-tests:
     name: E.V.O. repository health reporter tests
