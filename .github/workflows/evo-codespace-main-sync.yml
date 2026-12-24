@@ -28,33 +28,25 @@ jobs:
           test -n "$GH_TOKEN"
           gh auth status
 
-      - name: Rebuild the Codespace container to apply its SSH server feature
+      - name: Confirm active Codespace is available
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
-          CODESPACE: probable-space-goggles-r7v5gv79wpq5c55qw
+          CODESPACE: fictional-robot-vp7jv7p4ww6ghwr69
         shell: bash
         run: |
           set -euo pipefail
-          gh codespace rebuild --full --codespace "$CODESPACE"
-          state=""
-          for attempt in $(seq 1 90); do
-            metadata="$(gh api "/user/codespaces/$CODESPACE")"
-            state="$(echo "$metadata" | jq -r '.state')"
-            echo "Codespace state: $state"
-            if [[ "$state" == "Available" ]]; then
-              break
-            fi
-            sleep 10
-          done
+          metadata="$(gh api "/user/codespaces/$CODESPACE")"
+          state="$(echo "$metadata" | jq -r '.state')"
+          echo "Active Codespace state: $state"
           if [[ "$state" != "Available" ]]; then
-            echo "Codespace did not return to Available after rebuild." >&2
+            echo "The active Codespace is not running; refusing to start or rebuild it automatically." >&2
             exit 1
           fi
 
       - name: Wait for Codespaces SSH service
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
-          CODESPACE: probable-space-goggles-r7v5gv79wpq5c55qw
+          CODESPACE: fictional-robot-vp7jv7p4ww6ghwr69
         shell: bash
         run: |
           set -euo pipefail
@@ -75,7 +67,7 @@ jobs:
       - name: Safely align the persistent Codespace with main
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
-          CODESPACE: probable-space-goggles-r7v5gv79wpq5c55qw
+          CODESPACE: fictional-robot-vp7jv7p4ww6ghwr69
         shell: bash
         run: |
           set -euo pipefail
