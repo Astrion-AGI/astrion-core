@@ -15,7 +15,7 @@ begin
   values ('github_issues', '{}'::jsonb)
   returning id into v_id;
 
-  v_claim := public.evo_claim_controller_command();
+  v_claim := public.evo_claim_command();
   if v_claim is not null then
     raise exception 'Codespace worker claimed a hosted-agent command.';
   end if;
@@ -117,7 +117,7 @@ begin
       lease_expires_at = now() - interval '3 minutes'
   where id = v_id;
 
-  perform public.evo_claim_command();
+  perform public.evo_claim_controller_command();
   select status into v_status from private.evo_control_commands where id = v_id;
   if v_status <> 'failed' then
     raise exception 'Expired execute command was incorrectly requeued.';
