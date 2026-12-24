@@ -1,11 +1,17 @@
 name: E.V.O. Create Fresh Browser Agent Codespace
 on:
-  push:
-    paths:
-      - '.github/workflows/evo-create-browser-codespace.yml'
   workflow_dispatch:
+    inputs:
+      confirm_create:
+        description: "Confirm creating a new Codespace, which consumes the account's included usage."
+        type: boolean
+        required: true
+        default: false
+
+# Manual dispatch only; the confirmation is an operator acknowledgement, not reviewer approval.
 jobs:
   create-and-verify:
+    if: inputs.confirm_create == true
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
