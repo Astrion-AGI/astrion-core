@@ -10,6 +10,7 @@ import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
+import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
@@ -29,6 +30,7 @@ if (!BASE.startsWith("https://") || !KEY) {
 }
 
 const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
+const handleCodespacesCommand = createCodespacesCommandHandler();
 
 await writeFile(WORKER_PIDFILE, String(process.pid), { mode: 0o600 });
 
@@ -158,6 +160,8 @@ async function stop() {
 
 async function execute(row) {
   const payload = validateControlCommand(row);
+  const codespacesResult = await handleCodespacesCommand(row.command, row.requested_by);
+  if (codespacesResult !== null) return codespacesResult;
   if (row.command === "start") return start();
   if (row.command === "stop") return stop();
   if (row.command === "status") return { ...(await health()), worker: "online",

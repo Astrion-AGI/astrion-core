@@ -4,7 +4,7 @@ The hosted controller runs on GitHub Actions independently of an active Codespac
 
 ## Command lanes
 
-- The hosted controller claims browser navigation, planning, supervised prepare/execute, read-only GitHub queries, code proposal generation/repair, engineering-task records, and Codespaces lifecycle commands.
+- The hosted controller claims browser navigation, planning, supervised prepare/execute, read-only GitHub queries, Codespaces lifecycle commands, code proposal generation/repair, and engineering-task records.
 - The Codespace worker alone claims workspace filesystem reads/writes and test commands. Those commands need the persistent Codespace checkout and cannot be performed by the ephemeral hosted runner.
 - Queue claim functions are service-role-only and use separate command allowlists. A command is claimed by one lane only.
 - Hosted execution never turns a generated code proposal into a file write. Exact proposal approval remains required before applying code changes.
@@ -14,6 +14,7 @@ The hosted controller runs on GitHub Actions independently of an active Codespac
 
 - Each invocation runs for at most three minutes and stops claiming new commands during its final minute.
 - Browser tasks start an ephemeral local browser API inside the hosted runner when required.
+- Codespaces lifecycle commands are executed directly by the hosted runner against the GitHub Codespaces API. They do not call the browser service inside the Codespace, so a stopped Codespace can be started.
 - GitHub scheduled starts may be delayed. This is not a continuously running process or a 24/7 guarantee.
 - Browser memory, cookies, and approval state do not persist between invocations.
 
@@ -21,14 +22,15 @@ The hosted controller runs on GitHub Actions independently of an active Codespac
 
 - `ASTRION_SUPABASE_URL`: HTTPS Supabase project URL.
 - `ASTRION_SUPABASE_BACKEND_KEY`: server-only Supabase secret key or legacy service-role key.
+- `ASTRION_CODESPACES_TOKEN`: fine-grained token with Codespaces read access and Codespaces lifecycle admin read/write, scoped to the ASTRION repository.
 - `ASTRION_GROQ_API_KEY`: optional; required for Groq-backed planning and proposal generation, not basic queue processing.
 
-The hosted controller does not require a Codespaces token, Browserless, TinyFish, Steel, or a permanent server for its own command lane. Codespace workspace tasks still require a running Codespace worker; this workflow does not provide a persistent workspace or wake a stopped Codespace.
+The Codespaces token is consumed only by the hosted GitHub Actions runner. It is not copied into the Codespace environment. The workflow also sets `ASTRION_CODESPACE_NAME` to the exact Codespace to manage. The lifecycle client verifies that the Codespace belongs to the configured ASTRION repository before acting.
 
 ## Safety
 
-The worker retains the existing command allowlist, retry/lease handling, network restrictions, and owner-approval gates. It adds no arbitrary shell or arbitrary GitHub write operation. External commitments and destructive actions remain subject to explicit approval. Non-idempotent commands are failed rather than automatically replayed after a lease expires.
+The worker retains the existing command allowlist, retry/lease handling, network restrictions, and owner-approval gates. Lifecycle operations are limited to status, start, stop, and restart for the one configured Codespace. It adds no arbitrary shell or arbitrary GitHub write operation. External commitments and destructive actions remain subject to explicit approval. Non-idempotent commands are failed rather than automatically replayed after a lease expires.
 
 ## Activation verification
 
-After merge to the default branch, inspect the workflow logs and Supabase audit events. Confirm that the hosted controller claims and completes a harmless read-only command, that a workspace command remains assigned to the Codespace lane, and that both workers preserve their lease/retry boundaries.
+After merge to the default branch, inspect the workflow logs and Supabase audit events. Confirm that the hosted controller claims and completes a harmless read-only Codespaces status command, that a lifecycle start request reaches GitHub directly, that a workspace command remains assigned to the Codespace lane, and that both workers preserve their lease/retry boundaries.
