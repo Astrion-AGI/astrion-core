@@ -28,6 +28,7 @@ jobs:
             echo "::error::Target Codespace is not Available (state: $state)."
             exit 1
           fi
+          gh api "/repos/Astrion-AGI/astrion-core/codespaces/secrets" --jq '.secrets[] | select(.name == "ASTRION_SUPABASE_URL" or .name == "ASTRION_SUPABASE_BACKEND_KEY") | "\(.name) visibility=\(.visibility // "unknown") updated=\(.updated_at // "unknown")"'
           gh codespace ssh -c "$TARGET_CODESPACE" -- 'set -eu
             cd /workspaces/astrion-core
             APP="$PWD/evo/browser-agent"
