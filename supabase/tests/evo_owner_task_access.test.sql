@@ -209,8 +209,8 @@ BEGIN
   v_snapshot := jsonb_set(v_snapshot,'{revision}','4'::jsonb);
   v_snapshot := jsonb_set(v_snapshot,'{executionGrant}',v_grant);
   v_snapshot := jsonb_set(v_snapshot,'{events}',(v_snapshot->'events')||jsonb_build_array(
-    jsonb_build_object('revision',3,'from','awaiting_approval','to','awaiting_approval'),
-    jsonb_build_object('revision',4,'from','awaiting_approval','to','executing')));
+    jsonb_build_object('revision',3,'from','awaiting_approval','to','awaiting_approval','actor','31111111-1111-4111-8111-111111111111'),
+    jsonb_build_object('revision',4,'from','awaiting_approval','to','executing','actor','31111111-1111-4111-8111-111111111111')));
   v_result := public.evo_enqueue_approved_engineering_apply('task-bridge-0001',2,v_snapshot,v_grant);
   v_command_id := (v_result->>'command_id')::uuid;
   IF v_result->>'state'<>'executing' OR (v_result->>'revision')::integer<>4 THEN
