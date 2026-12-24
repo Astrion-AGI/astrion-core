@@ -10,6 +10,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
+      - name: Provision Supabase bridge as Codespaces secrets
+        env:
+          GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
+          ASTRION_SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
+          ASTRION_SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ASTRION_SUPABASE_URL"
+          test -n "$ASTRION_SUPABASE_BACKEND_KEY"
+          printf '%s' "$ASTRION_SUPABASE_URL" | gh secret set ASTRION_SUPABASE_URL --app codespaces --repo Astrion-AGI/astrion-core
+          printf '%s' "$ASTRION_SUPABASE_BACKEND_KEY" | gh secret set ASTRION_SUPABASE_BACKEND_KEY --app codespaces --repo Astrion-AGI/astrion-core
+          echo "Supabase bridge secrets provisioned for Codespaces (values withheld)."
       - name: Full rebuild browser-agent Codespace
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
