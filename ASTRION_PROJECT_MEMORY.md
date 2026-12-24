@@ -81,3 +81,14 @@ Maintenance: append dated decisions and mark superseded decisions instead of sil
 - Independent Track B model gateway interface added at evo/core/model-gateway.ts with strict input/output/cost policy and a deterministic mock adapter. It makes no network calls and is not a real AI model. Deno unit tests added but have not yet been confirmed running in CI.
 - Supabase security advisor currently reports one warning: leaked-password protection is disabled. Enable it in Auth settings before public onboarding.
 - Important: E.V.O. still uses the development Supabase project and synthetic data only. Do not use it for real customer personal data or commercial records until release review, backups, privacy and security controls are completed.
+
+## Founder working rule — autonomous continuity (24 December 2026)
+- ASTRION/E.V.O. must never stop while useful work can continue through available tools, compute, internet access, repositories, and existing authorized connections.
+- Do not wait for the founder to say “continue” or ask “why did you stop?” Continue independent research, engineering, diagnosis, tests, and verification.
+- Pause only when one specific real founder-side action is unavoidable: granting a missing permission, supplying a credential, connecting an account, performing an unavoidable device/UI action, or approving a financial/external/customer-facing/live-production action.
+- If blocked, state the exact blocker briefly and request only the one necessary action. Never ask the founder to paste commands.
+- After a failed attempt, diagnose and switch to a materially different approach; do not repeat failed steps blindly. Continue other independent workstreams while a dependency is blocked.
+- Provide concise updates only for verified progress, important decisions, or genuine blockers. No status-only updates and no unnecessary requests to continue.
+- Never claim completion without direct verification. Respect the $0–20/month limit and all existing approval/safety gates.
+- Default rule: **CONTINUE UNTIL VERIFIED OR TRULY BLOCKED.** The founder must not need to prompt ASTRION to resume.
+
