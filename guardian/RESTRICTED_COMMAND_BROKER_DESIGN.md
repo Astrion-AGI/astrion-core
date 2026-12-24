@@ -1,0 +1,136 @@
+# E.V.O. Restricted Command Broker — Design Proposal
+
+**Status:** proposal only; not implemented or deployed  
+**Review date:** 2026-12-24
+
+## 1. Objective
+
+Remove broad Supabase backend/service-role credentials from persistent Codespaces. The current `evo/browser-agent/control-worker.mjs` reads `ASTRION_SUPABASE_BACKEND_KEY` (or the legacy service-role alias), uses it for PostgREST calls, and constructs an `EngineeringTaskStore` with it. The browser child process has those variables removed before launch, but the controller itself retains the credential. Moving that same broad key to another long-lived process is not an adequate solution.
+
+This proposal defines a narrow, authenticated, auditable command interface. It does not change code execution, secrets, Supabase configuration, workflows, database schema, Codespaces, or deployed services.
+
+## 2. Required invariants
+
+1. Codespaces never receive a Supabase service-role/backend key, broker signing key, GitHub PAT, or reusable owner refresh token.
+2. No arbitrary SQL, PostgREST path, RPC name, table, HTTP method, URL, header, or filesystem path is accepted from a Codespace.
+3. Every operation is bound server-side to authenticated owner, tenant/workspace, task, repository, operation allowlist, expiry, and a unique grant.
+4. Grant creation and consumption are atomic; grants are short-lived, revocable, replay-resistant, and one-task scoped.
+5. The broker rechecks task state and tenant membership at execution time. Caller-supplied `requested_by`, `tenant_id`, or `repository` values are not identity proof.
+6. Fail closed on missing identity, invalid/expired/revoked grant, unknown operation, stale state, rate limit, or broker outage.
+7. Logs record actor subject, tenant/task IDs, operation, decision, timestamp, correlation ID and bounded result code; never tokens, private keys, backend credentials, full headers, or unnecessary personal data.
+8. Broker responses are not owner approvals. Exact patch/hash approval remains required for code application; merge, deployment, secret changes, spending and destructive actions remain separate approval boundaries.
+
+## 3. Proposed topology
+
+```text
+Owner-authenticated E.V.O. control plane
+       | creates a task-scoped grant after owner/tenant checks
+       v
+Restricted Broker API (separate trust boundary)
+       | validates grant, expiry, nonce, revocation,
+       | task state, tenant membership, operation schema
+       v
+Fixed command handlers / private database adapter
+       |
+       v
+Supabase private schema and explicitly allowed APIs
+
+Persistent Codespace -- short-lived scoped request --> Broker
+       (no Supabase backend key; no signing key)
+```
+
+A Supabase Edge Function could host the broker if it keeps credentials server-side and exposes only fixed handlers. A separate hosted worker is an alternative but adds cost, availability and operational dependencies. Choose only after verifying free-tier limits, cold starts, egress, logging, key isolation and the $0–20/month budget. The broker must not be another process in the same Codespace.
+
+## 4. Grant protocol
+
+Preferred first implementation: opaque random one-time grant stored server-side (hash at rest), rather than a custom signed-token scheme.
+
+- The owner authenticates through the existing Supabase Auth session.
+- Trusted control-plane code verifies owner identity, tenant membership, task ownership/state, allowed repository and requested operation.
+- It creates a cryptographically random grant ID/token, stores only a hash, and binds the grant to one task, one tenant, a fixed operation set, server-issued expiry (initial target five minutes), nonce and idempotency key.
+- The Codespace receives only the opaque grant needed for that task. It never receives the storage credential or grant-generation secret.
+- The broker atomically consumes the nonce/idempotency key, rechecks task and tenant authorization, executes one fixed handler, and stores the terminal result before acknowledging success.
+- Repeated requests return the original result; they do not repeat side effects. Revocation, expiry, task completion or policy-relevant state change invalidates the grant.
+
+If signed capabilities are later chosen, signing must occur only in the trusted control plane; the Codespace receives a constrained signed capability, never the signing key. Do not accept unsigned claims or let the broker sign arbitrary caller-supplied payloads.
+
+## 5. Operation allowlist and exclusions
+
+Candidate v1 operations, each with strict JSON schema, bounded size and response-field allowlist:
+
+- Read status of the grant-bound task.
+- Append bounded task progress events.
+- Submit proposed artifact metadata (repository/path allowlist, digest, byte count).
+- Request a read-only workspace snapshot from explicitly allowed paths, excluding secrets and environment files.
+
+Excluded from v1:
+
+- Creating or mutating owner engineering tasks (keep in owner-authenticated control plane).
+- Approving/consuming code-application approvals.
+- Applying code, commit/push, opening or merging PRs, deploying.
+- Arbitrary database reads/writes, SQL, generic RPC proxying.
+- Reading/writing secrets, changing permissions, account ownership or spending money.
+
+Map every existing direct backend-key use before migration. Keep operations in the trusted hosted controller where moving them adds no meaningful security benefit.
+
+## 6. Data, concurrency and abuse controls
+
+- Unique constraints for grant ID, nonce and idempotency key; atomic grant consumption.
+- Server clock for expiry; no client-supplied time.
+- Optimistic version checks for task transitions and bounded leases.
+- Per-owner, per-tenant, per-task and per-IP rate limits.
+- Reject unknown JSON properties, oversized bodies, path traversal, cross-tenant references and stale task versions.
+- Idempotent handlers; persist result before returning success.
+- Generic client errors; detailed protected logs with secret redaction.
+- Broker/auth outage pauses privileged work. No fallback to service-role credentials.
+- Revoke compromised grant material through a documented runbook while preserving audit evidence.
+
+## 7. Phased migration
+
+**Phase 0 — read-only inventory:** enumerate all backend-key uses in controller, engineering store, task orchestration, RPCs and workflows. Classify each as broker-eligible, owner-authenticated, or trusted-control-plane-only. Identify key type without revealing value. Confirm Codespaces secret scope/expiry through account settings (currently inaccessible to the connected integration). Add adversarial tests.
+
+**Phase 1 — isolated synthetic prototype:** implement fixed handlers in a non-production environment. Prefer dedicated restricted DB roles or narrowly scoped functions; do not default to service-role access. Test grant issuance/consumption, replay, expiry, revocation, tenant crossover, arbitrary-operation attempts, size limits and audit redaction.
+
+**Phase 2 — shadow mode:** compare broker decisions against existing owner control-plane decisions using synthetic commands only; no production side effects.
+
+**Phase 3 — controlled cutover:** requires explicit owner approval of exact code diff, migration, workflow changes, credential replacement/rotation plan and rollback. Verify the Codespace has no backend key in environment, files, process trees, logs or artifacts before revoking the old credential. Test rollback first.
+
+**Phase 4 — retire legacy path:** monitor denied operations, replay, cross-tenant probes and abnormal rates; periodically test revocation, restore and fail-closed behavior.
+
+## 8. Decisions before implementation
+
+1. Hosting choice: Supabase Edge Function versus separate broker, based on measured cost and key isolation.
+2. Data role: whether dedicated Postgres roles or narrow SECURITY DEFINER functions can safely serve the fixed handlers.
+3. Operation mapping: which existing controller calls truly need to cross the Codespace boundary.
+4. Grant lifetime: begin at five minutes; tune only using measured task latency and never exceed task scope.
+5. Rotation/rollback order: define and test before any secret mutation.
+
+## 9. Acceptance criteria
+
+No production cutover until: Codespaces contain no broad backend credential or signing key; every operation is task/tenant/owner bound; arbitrary SQL/URLs/RPCs/paths are rejected; replay/expiry/revocation/idempotency/concurrency and cross-tenant negative tests pass; logs/artifacts contain no credentials; broker/auth outage fails closed; rollback and independent recovery are tested; cost is within budget; and the exact production diff, migration, workflow and credential plan are explicitly approved.
+
+## 10. Current state and limitations
+
+Design only. No broker code, database role, migration, Edge Function, secret, workflow, Codespace or deployment has changed. The current controller still uses its configured backend credential. This proposal does not claim credential exposure has been eliminated.
+
+## 11. Existing E.V.O. command lane — verified implementation boundary
+
+A read-only source inspection on 2026-12-24 confirms the following current behavior:
+
+- `public.evo_enqueue_workspace_command` is an authenticated-owner RPC. It derives the requester from `auth.uid()`, requires an owner membership, validates the command allowlist, and records `requested_by`. The connected Supabase administration tool does not provide the owner's Supabase Auth session; it must not be used to impersonate the owner or fabricate this queue identity.
+- The private control queue and engineering-task tables are RLS-enabled and service-role-only. `public.evo_create_engineering_task` is service-role-only and persists the `requestedBy` identity passed by the trusted worker. Never call it with a guessed or fabricated owner UUID.
+- The hosted controller claims a distinct controller queue RPC, runs on a five-minute GitHub Actions schedule, and is bounded to a short worker runtime. It is not a continuously running agent. The Codespace worker uses a separate claim RPC.
+- The controller process itself still loads the Supabase backend credential for queue polling and task storage. It removes that credential from the browser-server child environment, but this does not remove the credential from the controller or its runner environment.
+- The engineering-task command path can create/read tasks, transition state, attach a plan and code proposal, and record/consume a one-time exact-proposal-hash approval. The current approval handler sets a five-minute expiry (within the orchestrator's 15-minute maximum) and transitions the task to `executing`.
+- **Important integration gap:** the inspected `engineering_task_approve` handler stops after persisting the `executing` state. It does not itself invoke `workspace_apply`, execute the approved proposal, run tests, or automatically create a PR. `workspace_apply` is a separate command path with its own task/hash/branch/base-SHA/nonce approval envelope. No verified bridge was found that atomically connects the engineering-task approval record to that isolated-worktree apply path. Therefore `executing` must not be represented to the owner as “code applied” or “engineering task completed.”
+- The engineering orchestrator explicitly reports `mayCommit`, `mayPush`, `mayCreatePullRequest`, `mayMerge`, and `mayDeploy` as false. These remain separate operations and approval boundaries.
+
+These observations are source-level findings, not proof that a live queue command is currently being consumed or that the Codespace is online. The broker implementation should preserve the existing owner-authenticated enqueue path while introducing a narrow capability for the worker, and should close the approval-to-apply integration gap with a separately tested state machine. Do not widen the command allowlist or add a generic proxy to make the gap disappear.
+
+## 12. Revised implementation priority
+
+1. First define and test an explicit state machine connecting an owner-approved exact proposal to an isolated worktree apply operation. The transition must bind the same owner, task ID, proposal digest, base commit, branch and one-time nonce, and must be atomic/replay-safe.
+2. Make the task state distinguish `approved`, `applying`, `applied`, `tested`, and `ready_for_review`; do not overload `executing` as proof of a successful write.
+3. Keep commit, push, PR creation, merge and deployment outside this first integration. Preserve the existing prohibition on those actions.
+4. Only after synthetic integration tests pass should the restricted broker replace direct controller database access. The broker is not a substitute for completing the task state machine.
+5. Any live migration, workflow/secret change, Codespace mutation or deployment remains behind explicit owner approval of the exact diff and rollback plan.
