@@ -57,3 +57,26 @@
 4. Separate synthetic and real data; do not export real personal data without a reviewed lawful basis and explicit approval.
 5. Mark each unknown clearly; do not infer that a service's presence means its data is backed up.
 6. Reconcile this register after every material architecture, account, provider or ownership change.
+
+## Verified read-only inventory — 2026-12-24
+
+Evidence gathered through connected GitHub and Supabase read-only operations:
+
+- Main repository: `Astrion-AGI/astrion-core`; default branch `main`; the Guardian work is isolated on `feat/evo-guardian-foundation`.
+- Main repository has 12 workflow definitions at the time of inspection. The E.V.O. hosted control worker workflow is `.github/workflows/evo-hosted-control-worker.yml`; it uses a five-minute GitHub Actions schedule and a bounded worker. This is still a GitHub dependency.
+- Guardian review PR: #113, head branch `feat/evo-guardian-foundation`; open and not merged at time of this inventory.
+- Supabase project ref: `jrkcehrkgqxueveklpsw`. Read-only table inventory found four public application tables (`tenants`, `memberships`, `enquiries`, `evo_records`) and four private E.V.O. control/task tables (`evo_control_commands`, `evo_control_command_events`, `evo_engineering_tasks`, `evo_engineering_task_events`). RLS was reported enabled on all eight inspected tables.
+- The inspected public tables contained 1 tenant, 1 membership, 5 enquiries and 3 E.V.O. records. Enquiries are marked synthetic in the project baseline; do not assume that all future data is synthetic.
+- Supabase migration inventory returned 16 applied migrations through `20261224123652 evo_persistent_browser_command_lane`.
+- E.V.O. control queue contained 199 historical commands: 160 completed and 39 failed; no queued or running status appeared in the status grouping. One engineering task existed: `evo-readiness-audit-2026-12`, blocked at revision 3. Its note records that a previous PR was complete but merge/runtime activation and Actions-secret decisions remained gated. This blocked task was not modified.
+- No independent Git mirror, off-GitHub archive, alternate database restore or alternate E.V.O. scheduler was verified.
+- A local full Git mirror attempt failed because the execution container could not resolve `github.com`; no local bundle was created.
+
+### Immediate implications
+
+1. The existing E.V.O. worker is a bounded GitHub Actions consumer, not a provider-independent execution service.
+2. The private control queue is historical/audited but currently shows no pending work; the single engineering task is blocked. Do not claim an active autonomous engineering task is currently running.
+3. The available owner-facing enqueue function requires an authenticated owner identity. Do not bypass it by inserting a forged `requested_by` value or impersonating the owner through service-role SQL.
+4. The current Supabase inventory is metadata-only; no secret values, customer payloads or production exports were retrieved.
+5. RLS being enabled is not a complete security audit. Policies, grants, functions, storage, auth recovery and secret exposure still require separate review.
+
