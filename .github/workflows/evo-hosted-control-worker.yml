@@ -64,7 +64,7 @@ jobs:
         if: steps.guard.outputs.ready == 'true'
         working-directory: evo/browser-agent
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
 
       - name: Run bounded queue consumer
