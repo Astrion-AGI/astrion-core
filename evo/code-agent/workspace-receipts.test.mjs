@@ -33,7 +33,7 @@ async function init() {
   await execFile("git", ["worktree", "add", "-b", receipt.branch, worktree, receipt.baseSha], { cwd: root });
 }
 
-test.after(async () => { await rm(temp, { recursive: true, force: true }); });
+await init();\ntest.after(async () => { await rm(temp, { recursive: true, force: true }); });
 
 test("persists owner/task/nonce-bound receipts in Git metadata and verifies completed writes", async () => {
   await init();
@@ -53,7 +53,7 @@ test("distinguishes untouched and partially applied worktrees without changing t
   await writeWorkspaceReceipt(root, untouched);
   const notApplied = await reconcileWorkspaceReceipt({ root, worktree, receipt: untouched });
   assert.equal(notApplied.outcome, "not_applied");
-  const partial = { ...receipt, taskId: "task-receipt-003", branch: receipt.branch, nonce: "d".repeat(32),
+  const partial = { ...receipt, taskId: "task-receipt-001", branch: receipt.branch, nonce: "d".repeat(32),
     files: [
       { path: "evo/sample.mjs", beforeSha256: hash("old"), afterSha256: hash("new") },
       { path: "evo/missing.mjs", beforeSha256: null, afterSha256: hash("created") }
