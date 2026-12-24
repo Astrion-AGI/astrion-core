@@ -64,5 +64,5 @@ jobs:
             exit 0
           fi
           echo "## Remote E.V.O. health check" >> "$GITHUB_STEP_SUMMARY"
-          gh codespace ssh -c "$TARGET_CODESPACE" -- "bash -lc 'echo "Codespace shell connected"; curl --silent --show-error --fail http://127.0.0.1:41739/health; echo; ps -eo pid,args | grep -E "[n]ode (server|control-worker)\\.mjs" || true'" | tee remote-health.txt
+          gh codespace ssh -c "$TARGET_CODESPACE" -- bash -lc 'echo "Codespace shell connected"; curl --silent --show-error --fail http://127.0.0.1:41739/health; echo; pgrep -af "server.mjs|control-worker.mjs" || true' | tee remote-health.txt
           cat remote-health.txt >> "$GITHUB_STEP_SUMMARY"
