@@ -134,3 +134,17 @@ These observations are source-level findings, not proof that a live queue comman
 3. Keep commit, push, PR creation, merge and deployment outside this first integration. Preserve the existing prohibition on those actions.
 4. Only after synthetic integration tests pass should the restricted broker replace direct controller database access. The broker is not a substitute for completing the task state machine.
 5. Any live migration, workflow/secret change, Codespace mutation or deployment remains behind explicit owner approval of the exact diff and rollback plan.
+
+
+### Additional verified integration gap — owner cannot retrieve engineering-task command results
+
+A live metadata inspection and comparison of repository migration source found a second mismatch:
+
+- The current live definition of `public.evo_get_workspace_command(uuid)` returns results only for `workspace_status`, `workspace_read`, `workspace_apply`, `workspace_test`, `code_generate`, and `code_repair`.
+- It therefore excludes `engineering_task_create`, `engineering_task_get`, `engineering_task_transition`, `engineering_task_attach`, and `engineering_task_approve`, even though the owner enqueue RPC accepts these commands.
+- The only live `public.evo_get_engineering_task(text)` function is executable by `service_role` and the database owner, not by `authenticated`. The private engineering task table is also service-role-only.
+- The repository copy of `20261223220500_evo_engineering_task_store.sql` contains an expanded owner result allowlist, but the live migration ledger records the same migration name under version `20261223224328`. The live function definition does not match that repository copy. This is consistent with the already documented migration-prefix/content drift; it is not safe to assume the repository file was applied exactly as currently written.
+
+**Impact:** the owner-facing command enqueue path can accept engineering-task operations, but the current owner-facing result RPC does not expose their completion result, and there is no authenticated owner task-read RPC. The hosted worker may persist the task successfully while the UI has no supported owner-scoped read path to retrieve the result/task snapshot.
+
+**Required remediation:** prepare a new, forward-only migration with a narrowly scoped authenticated owner task-read RPC and a corrected owner-bound command-result allowlist. Both must derive identity from `auth.uid()`, require owner membership, bind every row to `requested_by = auth.uid()`, return only the caller's own task/result, and preserve service-role-only table access. Add SQL tests for unauthenticated denial, non-owner denial, cross-owner denial, valid owner reads, and command-result visibility. Do not edit or replay the already-applied migration, do not repair the migration ledger in place, and do not apply the new migration to the live project until a complete database backup and isolated restore/test are verified.
