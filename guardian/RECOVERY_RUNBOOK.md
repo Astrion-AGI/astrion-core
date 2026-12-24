@@ -1,6 +1,6 @@
 # E.V.O. Guardian — Incident and Recovery Runbook
 
-**Status:** operational draft; rehearse before relying on it.
+**Status:** operational draft; rehearse before relying on it.  
 **Rule:** preserve evidence, do not destroy the last known-good copy, and do not switch production traffic until validation passes.
 
 ## 0. Incident declaration
@@ -32,6 +32,8 @@ Do not put credentials, recovery codes, personal identity documents or customer 
 8. Only after validation, establish a new remote on an independently controlled Git host and push restored refs.
 9. Record measured RPO/RTO and any missing refs.
 
+**Current evidence:** one source-only Git bundle archive passed checksum, bundle verification, clone and fsck tests. It is available as a session file but its durable off-provider storage is not confirmed. The archive predates the latest main-branch changes, so create a fresh archive after the current Guardian documentation update merges.
+
 **If no independent bundle/mirror exists:** report that recovery is not proven. Use any still-accessible exported files as salvage, preserve the original account state, and do not claim full history recovery.
 
 ## 2. ChatGPT/OpenAI unavailable
@@ -53,6 +55,8 @@ Do not put credentials, recovery codes, personal identity documents or customer 
 6. Validate schema, grants, RLS, functions, triggers and integration tests.
 7. Restore approved data only after privacy, retention and integrity checks.
 8. Keep production cutover separate and require explicit owner approval.
+
+**Current evidence:** Supabase Free plan; automatic daily backups are not assumed. No logical database export or alternate database restore has been completed. See `guardian/DATABASE_BACKUP_RUNBOOK.md` for the approved preparation and export procedure. Do not claim database recovery is ready.
 
 ## 4. Model API unavailable or restricted
 
@@ -100,4 +104,4 @@ An incident is not closed until:
 
 ## 9. Current known limitation
 
-At the time this runbook was drafted, ASTRION has no verified off-GitHub full-history mirror, no verified encrypted offline archive, no alternate database restore, and no alternate E.V.O. scheduler. The manual GitHub artifact workflow is only a temporary handoff mechanism after it is reviewed, merged and successfully run. Do not treat these planned paths as operational until tested.
+ASTRION has a verified source-only Git bundle snapshot, but no verified independent durable copy outside GitHub/this ChatGPT session. It has no verified Supabase database export, alternate database restore, or alternate E.V.O. scheduler. The source-preservation workflow is manual-only and stores a temporary GitHub Actions artifact; it is not a durable off-provider backup. The Supabase Free plan has no assumed automatic daily backup; a protected CLI export and isolated restore drill remain outstanding. Do not treat any of these recovery paths as operational until tested.
