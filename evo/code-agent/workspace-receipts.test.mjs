@@ -33,10 +33,10 @@ async function init() {
   await execFile("git", ["worktree", "add", "-b", receipt.branch, worktree, receipt.baseSha], { cwd: root });
 }
 
-await init();\ntest.after(async () => { await rm(temp, { recursive: true, force: true }); });
+await init();
+test.after(async () => { await rm(temp, { recursive: true, force: true }); });
 
 test("persists owner/task/nonce-bound receipts in Git metadata and verifies completed writes", async () => {
-  await init();
   await writeWorkspaceReceipt(root, receipt);
   const loaded = await readWorkspaceReceipt(root, receipt.taskId, receipt.nonce);
   assert.equal(loaded.taskHash, receipt.taskHash);
@@ -68,7 +68,6 @@ test("distinguishes untouched and partially applied worktrees without changing t
 });
 
 test("rejects malformed receipt identities and arbitrary paths", async () => {
-  await init();
   await assert.rejects(() => writeWorkspaceReceipt(root, { ...receipt, nonce: "bad" }), /malformed|identity/i);
   await assert.rejects(() => writeWorkspaceReceipt(root, { ...receipt, files: [{ path: "../secret", beforeSha256: null, afterSha256: hash("x") }] }), /invalid file digest/i);
 });
