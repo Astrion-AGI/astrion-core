@@ -16,6 +16,8 @@
 
 ## 2. Preconditions — do not bypass
 
+**Migration-ledger warning:** a read-only comparison found eight of the 16 live migration versions have timestamp prefixes that differ from the matching repository migration filenames. See the Asset Register for the exact mapping. This does not prove schema drift, but it can confuse CLI migration status and cause replay attempts. Do not run `supabase db push`, migration repair, or reapply migrations until the version mapping is reconciled and tested against a backup in an isolated target.
+
 Before exporting:
 
 1. Confirm that the data remains synthetic/development-only. If any real personal or customer data has been introduced, complete privacy, lawful-basis, retention and access review first.
@@ -83,7 +85,7 @@ Never solve a missing credential by retrieving, printing or exposing a stored se
 | Control | State |
 |---|---|
 | Free-plan backup requirement researched | Verified |
-| Live schema/migration metadata inventory | Partial; metadata only |
+| Live schema/migration metadata inventory | Partial; metadata only; 8/16 version-prefix mismatches identified |
 | Database connection method available to automation | Not verified |
 | Logical database export | Not performed |
 | Encryption recipient and offline key recovery | Not configured |
