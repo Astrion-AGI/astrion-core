@@ -38,7 +38,7 @@ jobs:
                 echo "ssh-shell $variable=missing"
               fi
             done
-            bash .devcontainer/start-evo.sh
+            bash -ic "if printenv ASTRION_SUPABASE_URL >/dev/null 2>&1; then echo interactive-shell ASTRION_SUPABASE_URL=set; else echo interactive-shell ASTRION_SUPABASE_URL=missing; fi; if printenv ASTRION_SUPABASE_BACKEND_KEY >/dev/null 2>&1; then echo interactive-shell ASTRION_SUPABASE_BACKEND_KEY=set; else echo interactive-shell ASTRION_SUPABASE_BACKEND_KEY=missing; fi; bash .devcontainer/start-evo.sh"
             WORKER_PIDFILE=/tmp/astrion-evo-control-worker.pid
             worker_ok=0
             for attempt in $(seq 1 15); do
