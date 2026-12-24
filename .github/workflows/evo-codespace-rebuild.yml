@@ -2,20 +2,20 @@ name: E.V.O. Codespace Rebuild
 on:
   push:
     paths:
-      - '.devcontainer/devcontainer.json'
+      - '.devcontainer/**'
       - '.github/workflows/evo-codespace-rebuild.yml'
   workflow_dispatch:
 jobs:
   rebuild:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Full rebuild browser-agent Codespace
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
           CODESPACE: probable-space-goggles-r7v5gv79wpq5c55qw
         run: gh codespace rebuild --codespace "$CODESPACE" --full
-      - name: Wait and inspect Codespace metadata
+      - name: Wait for Codespace and SSH startup
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
           CODESPACE: probable-space-goggles-r7v5gv79wpq5c55qw
@@ -37,6 +37,19 @@ jobs:
             echo "Codespace did not return to Available within 15 minutes." >&2
             exit 1
           fi
-          timeout 90s gh codespace ssh --codespace "$CODESPACE" -- bash -lc 'command -v sshd || true; test -f /etc/ssh/sshd_config && echo ssh_config_present || echo ssh_config_missing; cd /workspaces/astrion-core && git branch --show-current && grep -A3 -B1 "devcontainers/features/sshd" .devcontainer/devcontainer.json'
 
-# Apply Dockerfile-based image after prior rebuild completed.
+          # Codespaces reports Available before postStartCommand necessarily
+          # finishes. Retry SSH while the devcontainer starts sshd.
+          connected=false
+          for attempt in $(seq 1 30); do
+            echo "SSH readiness attempt $attempt/30"
+            if timeout 45s gh codespace ssh --codespace "$CODESPACE" -- bash -lc 'set -e; command -v sshd; test -f /etc/ssh/sshd_config; cd /workspaces/astrion-core; git branch --show-current; curl --silent --fail http://127.0.0.1:41739/health'; then
+              connected=true
+              break
+            fi
+            sleep 10
+          done
+          if [ "$connected" != true ]; then
+            echo "Codespace SSH/E.V.O. health check did not become ready within five minutes." >&2
+            exit 1
+          fi
