@@ -99,18 +99,26 @@ test("binds receipts to the persisted owner, consumed approval and one-time exec
         taskHash: boundReceipt.taskHash,
         baseSha: boundReceipt.baseSha,
         branch: boundReceipt.branch,
-        expiresAt: grantExpiry
+        expiresAt: grantExpiry,
+        consumedAt: consumedAt
       },
       approvals: [{
         scope: "exact-code-task",
         approvedBy: owner,
         taskHash: boundReceipt.taskHash,
         consumed: true,
-        expiresAt: grantExpiry
+        expiresAt: grantExpiry,
+        consumedAt: consumedAt
       }]
     }
   };
   assert.equal(validateWorkspaceReceiptBinding({ receipt: boundReceipt, taskRecord }).valid, true);
+  assert.throws(() => validateWorkspaceReceiptBinding({
+    receipt: boundReceipt,
+    taskRecord: { ...taskRecord, snapshot: { ...taskRecord.snapshot,
+      approvals: [{ ...taskRecord.snapshot.approvals[0], consumedAt: "2026-12-24T00:00:00.000Z" }]
+    } }
+  }), /consumed owner approval/i);
   assert.throws(() => validateWorkspaceReceiptBinding({
     receipt: boundReceipt, taskRecord: { ...taskRecord, requested_by: "41111111-1111-4111-8111-111111111111" }
   }), /owner-owned task/i);
