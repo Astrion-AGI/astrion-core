@@ -19,7 +19,7 @@ export class EngineeringTaskStore {
   }
 
   async rpc(name, payload) {
-    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_engineering_task"].includes(name)) {
+    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_engineering_task", "evo_enqueue_approved_engineering_apply"].includes(name)) {
       throw new Error("Unsupported E.V.O. task storage operation.");
     }
     const body = JSON.stringify(payload);
@@ -65,6 +65,21 @@ export class EngineeringTaskStore {
       p_task_id: task.taskId,
       p_expected_revision: expectedRevision,
       p_snapshot: task
+    });
+  }
+
+  async enqueueApprovedApply(task, expectedRevision, grant) {
+    if (!task || task.schemaVersion !== 1 || task.state !== "executing" ||
+        typeof task.taskId !== "string" || !Number.isInteger(expectedRevision) ||
+        task.revision !== expectedRevision + 1 || !grant || grant.taskId !== task.taskId ||
+        grant.taskHash !== task.proposalHash || grant.approvedBy !== task.requestedBy) {
+      throw new Error("Approved E.V.O. apply requires the next exact owner-approved task revision and grant.");
+    }
+    return this.rpc("evo_enqueue_approved_engineering_apply", {
+      p_task_id: task.taskId,
+      p_expected_revision: expectedRevision,
+      p_snapshot: task,
+      p_grant: grant
     });
   }
 }
