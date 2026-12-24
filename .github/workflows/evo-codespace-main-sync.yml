@@ -17,7 +17,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - name: Verify Codespaces control credentials
         env:
@@ -26,6 +26,51 @@ jobs:
           set -euo pipefail
           test -n "$GH_TOKEN"
           gh auth status
+
+      - name: Rebuild the Codespace container to apply its SSH server feature
+        env:
+          GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
+          CODESPACE: probable-space-goggles-r7v5gv79wpq5c55qw
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh codespace rebuild --full --codespace "$CODESPACE"
+          state=""
+          for attempt in $(seq 1 90); do
+            metadata="$(gh api "/user/codespaces/$CODESPACE")"
+            state="$(echo "$metadata" | jq -r '.state')"
+            echo "Codespace state: $state"
+            if [[ "$state" == "Available" ]]; then
+              break
+            fi
+            sleep 10
+          done
+          if [[ "$state" != "Available" ]]; then
+            echo "Codespace did not return to Available after rebuild." >&2
+            exit 1
+          fi
+
+      - name: Wait for Codespaces SSH service
+        env:
+          GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
+          CODESPACE: probable-space-goggles-r7v5gv79wpq5c55qw
+        shell: bash
+        run: |
+          set -euo pipefail
+          ready=false
+          for attempt in $(seq 1 30); do
+            echo "SSH readiness attempt $attempt/30"
+            if timeout 45s gh codespace ssh --codespace "$CODESPACE" -- bash -lc 'command -v sshd >/dev/null && pgrep -x sshd >/dev/null'; then
+              ready=true
+              break
+            fi
+            sleep 10
+          done
+          if [[ "$ready" != true ]]; then
+            echo "Codespaces SSH did not become available after the full rebuild." >&2
+            exit 1
+          fi
+
       - name: Safely align the persistent Codespace with main
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
@@ -39,23 +84,39 @@ jobs:
           cd "$ROOT"
           test "$(git rev-parse --show-toplevel)" = "$ROOT"
 
-          # Never discard or overwrite uncommitted Codespace work.
+          # The only known local edit is package-lock.json. Preserve it in a
+          # Git stash, but stop if any additional file has changed.
+          STATUS="$(git status --porcelain)"
+          if [[ -n "$STATUS" ]]; then
+            while IFS= read -r line; do
+              [[ -z "$line" ]] && continue
+              path="${line:3}"
+              if [[ "$path" != "evo/browser-agent/package-lock.json" ]]; then
+                echo "STOP: unexpected local change; no checkout changes made:" >&2
+                git status --short
+                exit 20
+              fi
+            done <<< "$STATUS"
+            git stash push -m "ASTRION pre-main-sync package-lock preservation" -- evo/browser-agent/package-lock.json
+          fi
           if [[ -n "$(git status --porcelain)" ]]; then
-            echo "STOP: Codespace working tree is not clean; no checkout changes made." >&2
+            echo "STOP: working tree could not be made clean safely." >&2
             git status --short
-            exit 20
+            exit 21
           fi
 
           OLD_HEAD="$(git rev-parse HEAD)"
           OLD_BRANCH="$(git branch --show-current)"
           echo "Current branch: $OLD_BRANCH"
           echo "Current commit: $OLD_HEAD"
-
-          # Fetch before making any local branch changes.
           git fetch origin main
+
           BACKUP="backup/pre-main-sync-$(date -u +%Y%m%dT%H%M%SZ)"
           git branch "$BACKUP" "$OLD_HEAD"
           echo "Recovery branch created: $BACKUP"
+          if git stash list -1 | grep -q 'ASTRION pre-main-sync package-lock preservation'; then
+            echo "Local package-lock edit preserved in Git stash."
+          fi
 
           SWITCHED=0
           rollback() {
@@ -77,7 +138,6 @@ jobs:
           npm test
 
           cd "$ROOT"
-          # Stop only the recorded E.V.O. server after verifying its identity.
           if [[ -f /tmp/astrion-evo.pid ]]; then
             PID="$(cat /tmp/astrion-evo.pid 2>/dev/null || true)"
             if [[ "$PID" =~ ^[0-9]+$ ]] && kill -0 "$PID" 2>/dev/null; then
@@ -85,7 +145,7 @@ jobs:
               CWD="$(readlink "/proc/$PID/cwd" 2>/dev/null || true)"
               if [[ "$CWD" != "$ROOT/evo/browser-agent" || "$CMD" != *"server.mjs"* ]]; then
                 echo "STOP: recorded browser PID does not match the expected E.V.O. server." >&2
-                exit 21
+                exit 22
               fi
               kill "$PID"
               for attempt in $(seq 1 20); do
@@ -94,7 +154,7 @@ jobs:
               done
               if kill -0 "$PID" 2>/dev/null; then
                 echo "E.V.O. server did not stop cleanly." >&2
-                exit 22
+                exit 23
               fi
             fi
           fi
@@ -102,7 +162,8 @@ jobs:
           bash .devcontainer/start-evo.sh
           curl --silent --show-error --fail --max-time 10 http://127.0.0.1:41739/health
           echo
-          echo "SUCCESS: persistent Codespace is on main; tests passed and E.V.O. restarted."
+          echo "SUCCESS: Codespace is on main; tests passed and E.V.O. restarted."
           echo "Recovery branch retained locally: $BACKUP"
+          echo "Any prior package-lock edit remains preserved in the local Git stash."
           trap - EXIT
           REMOTE
