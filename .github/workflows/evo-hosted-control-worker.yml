@@ -23,13 +23,15 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
           SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
+          CODESPACES_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
+          CODESPACE_NAME: probable-space-goggles-r7v5gv79wpq5c55qw
         run: |
-          if [[ "${SUPABASE_URL}" == https://* && -n "${SUPABASE_BACKEND_KEY}" ]]; then
+          if [[ "${SUPABASE_URL}" == https://* && -n "${SUPABASE_BACKEND_KEY}" && -n "${CODESPACES_TOKEN}" && -n "${CODESPACE_NAME}" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
             echo "Hosted worker prerequisites are present."
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Hosted worker inactive: required repository Actions secrets are not configured."
+            echo "Hosted controller inactive: Supabase configuration, ASTRION_CODESPACES_TOKEN, and the configured Codespace name are required. Queued commands are left untouched."
           fi
 
       - name: Check out ASTRION
