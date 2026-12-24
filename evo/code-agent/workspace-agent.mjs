@@ -43,7 +43,7 @@ async function receiptBaseline(baseSha, file) {
     });
     bytes = result.stdout;
   } catch (error) {
-    if (error.code !== 1 || file.operation !== "create") throw error;
+    if (error.code !== 128 || file.operation !== "create") throw error;
     bytes = null;
   }
   if (file.operation === "create" && bytes !== null) throw new Error("Create refused because the file already exists at the pinned base: " + relative);
