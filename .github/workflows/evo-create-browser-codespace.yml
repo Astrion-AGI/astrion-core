@@ -1,0 +1,69 @@
+name: E.V.O. Create Fresh Browser Agent Codespace
+on:
+  push:
+    paths:
+      - '.github/workflows/evo-create-browser-codespace.yml'
+  workflow_dispatch:
+jobs:
+  create-and-verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Create Codespace from the updated feature branch configuration
+        id: create
+        env:
+          GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo_id=$(gh api /repos/Astrion-AGI/astrion-core --jq '.id')
+          created=$(gh api -X POST /user/codespaces \
+            -F repository_id="$repo_id" \
+            -f ref="feat/evo-workspace-agent-runtime" \
+            -f display_name="ASTRION E.V.O. Browser Agent v2" \
+            -f devcontainer_path=".devcontainer/devcontainer.json")
+          name=$(printf '%s' "$created" | jq -r '.name')
+          if [ -z "$name" ] || [ "$name" = "null" ]; then
+            echo "GitHub did not return a new Codespace name." >&2
+            exit 1
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "Created new Codespace: $name"
+      - name: Wait for startup and verify SSH and E.V.O. worker
+        env:
+          GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
+          CODESPACE: ${{ steps.create.outputs.name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          state=""
+          for attempt in $(seq 1 120); do
+            state=$(gh api "/user/codespaces/$CODESPACE" --jq '.state')
+            echo "Codespace state: $state"
+            if [ "$state" = "Available" ]; then break; fi
+            if [ "$state" = "Failed" ] || [ "$state" = "Deleted" ]; then
+              echo "New Codespace entered terminal state: $state" >&2
+              exit 1
+            fi
+            sleep 10
+          done
+          if [ "$state" != "Available" ]; then
+            echo "New Codespace did not become Available within 20 minutes." >&2
+            exit 1
+          fi
+          sleep 20
+          remote_script=$(cat <<'REMOTE'
+          set +e
+          cd /workspaces/astrion-core 2>/dev/null || cd "$HOME"
+          printf "branch="; git branch --show-current 2>/dev/null || echo unknown
+          printf "supabase_url_present="; test -n "${ASTRION_SUPABASE_URL:-}" && echo yes || echo no
+          printf "supabase_backend_key_present="; test -n "${ASTRION_SUPABASE_BACKEND_KEY:-}" && echo yes || echo no
+          for f in /tmp/astrion-evo-control-worker.pid /tmp/astrion-evo.pid; do
+            if test -f "$f"; then p=$(cat "$f" 2>/dev/null); if test -n "$p" && kill -0 "$p" 2>/dev/null; then echo "$(basename "$f")=alive"; else echo "$(basename "$f")=stale"; fi
+            else echo "$(basename "$f")=missing"; fi
+          done
+          grep -E "remote command worker launched|remote command worker is polling|control poll failed|bridge is disabled|browser is healthy|already healthy" /tmp/astrion-evo.log 2>/dev/null | tail -n 25 || true
+          REMOTE
+          )
+          encoded=$(printf '%s' "$remote_script" | base64 -w0)
+          timeout 90s gh codespace ssh --codespace "$CODESPACE" -- bash -lc "echo $encoded | base64 -d | bash"
