@@ -39,7 +39,9 @@ test("persists owner/task/nonce-bound receipts in Git metadata and verifies comp
   await init();
   await writeWorkspaceReceipt(root, receipt);
   const loaded = await readWorkspaceReceipt(root, receipt.taskId, receipt.nonce);
-  assert.equal(loaded.taskHash, receipt.taskHash);\n  const applying = await updateWorkspaceReceiptState(root, receipt.taskId, receipt.nonce, "applying");\n  assert.equal(applying.state, "applying");
+  assert.equal(loaded.taskHash, receipt.taskHash);
+  const applying = await updateWorkspaceReceiptState(root, receipt.taskId, receipt.nonce, "applying");
+  assert.equal(applying.state, "applying");
   await mkdir(path.join(worktree, "evo"), { recursive: true });
   await writeFile(path.join(worktree, "evo", "sample.mjs"), "export const ok = true;\n");
   const result = await reconcileWorkspaceReceipt({ root, worktree, receipt: loaded });
