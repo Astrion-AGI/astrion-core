@@ -50,7 +50,7 @@ test("persists owner/task/nonce-bound receipts in Git metadata and verifies comp
 });
 
 test("distinguishes untouched and partially applied worktrees without changing them", async () => {
-  const untouched = { ...receipt, taskId: "task-receipt-002", branch: "evo/task-task-receipt-002", nonce: "c".repeat(32),
+  const untouched = { ...receipt, taskId: "task-receipt-001", branch: "evo/task-task-receipt-001", nonce: "c".repeat(32),
     files: [{ path: "evo/untouched.mjs", beforeSha256: null, afterSha256: hash("new") }] };
   await writeWorkspaceReceipt(root, untouched);
   const notApplied = await reconcileWorkspaceReceipt({ root, worktree, receipt: untouched });
