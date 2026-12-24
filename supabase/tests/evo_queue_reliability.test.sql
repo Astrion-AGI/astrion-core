@@ -38,7 +38,7 @@ begin
   set available_at = now() - interval '1 second'
   where id = v_id;
 
-  v_claim := public.evo_claim_command();
+  v_claim := public.evo_claim_controller_command();
   if v_claim is null or (v_claim->>'id')::uuid <> v_id or (v_claim->>'attempt_count')::integer <> 2 then
     raise exception 'Read-only retry did not increment attempt count.';
   end if;
@@ -57,7 +57,7 @@ begin
   values ('execute', '{"approvalId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'::jsonb)
   returning id into v_id;
 
-  v_claim := public.evo_claim_command();
+  v_claim := public.evo_claim_controller_command();
   if v_claim is null or (v_claim->>'id')::uuid <> v_id then
     raise exception 'Execute command was not claimed for fail-closed test.';
   end if;
@@ -73,7 +73,7 @@ begin
   values ('github_status', '{}'::jsonb)
   returning id into v_id;
 
-  v_claim := public.evo_claim_command();
+  v_claim := public.evo_claim_controller_command();
   if (v_claim->>'id')::uuid <> v_id then
     raise exception 'Read-only lease test command was not claimed.';
   end if;
@@ -107,7 +107,7 @@ begin
   values ('execute', '{"approvalId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}'::jsonb)
   returning id into v_id;
 
-  v_claim := public.evo_claim_command();
+  v_claim := public.evo_claim_controller_command();
   if (v_claim->>'id')::uuid <> v_id then
     raise exception 'Expired execute test command was not claimed.';
   end if;
@@ -128,7 +128,7 @@ begin
   values ('github_repositories', '{}'::jsonb, 2)
   returning id into v_id;
 
-  v_claim := public.evo_claim_command();
+  v_claim := public.evo_claim_controller_command();
   if v_claim is null or (v_claim->>'id')::uuid <> v_id or (v_claim->>'attempt_count')::integer <> 3 then
     raise exception 'Final permitted attempt was not claimed.';
   end if;
@@ -138,7 +138,7 @@ begin
       lease_expires_at = now() - interval '3 minutes'
   where id = v_id;
 
-  perform public.evo_claim_command();
+  perform public.evo_claim_controller_command();
   select status into v_status from private.evo_control_commands where id = v_id;
   if v_status <> 'dead_letter' then
     raise exception 'Exhausted command was not moved to dead_letter.';
