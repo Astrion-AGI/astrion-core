@@ -1,4 +1,4 @@
-name: E.V.O. Regenerate Codespace Session
+name: E.V.O. Codespace Remote Bootstrap
 
 on:
   workflow_dispatch:
@@ -11,64 +11,103 @@ permissions:
   contents: read
 
 jobs:
-  regenerate:
+  bootstrap:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
-      - name: Verify Codespaces secrets and E.V.O. remote worker
+      - name: Open active Codespace and securely start E.V.O. command worker
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
           TARGET_CODESPACE: fictional-robot-vp7jv7p4ww6ghwr69
+          SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
+          SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
         shell: bash
         run: |
           set -euo pipefail
           test -n "${GH_TOKEN:-}"
+          test -n "${SUPABASE_URL:-}"
+          test -n "${SUPABASE_BACKEND_KEY:-}"
           state="$(gh api "/user/codespaces/$TARGET_CODESPACE" --jq '.state')"
+          echo "Active E.V.O. Codespace state: $state"
+          if [ "$state" = "Shutdown" ]; then
+            gh api --method POST "/user/codespaces/$TARGET_CODESPACE/start" >/dev/null
+            for attempt in $(seq 1 60); do
+              state="$(gh api "/user/codespaces/$TARGET_CODESPACE" --jq '.state')"
+              if [ "$state" = "Available" ]; then break; fi
+              sleep 5
+            done
+          fi
           if [ "$state" != "Available" ]; then
-            echo "::error::Target Codespace is not Available (state: $state)."
+            echo "::error::The active Codespace did not become Available."
             exit 1
           fi
-          gh api "/repos/Astrion-AGI/astrion-core/codespaces/secrets" --jq '.secrets[] | select(.name == "ASTRION_SUPABASE_URL" or .name == "ASTRION_SUPABASE_BACKEND_KEY") | "\(.name) visibility=\(.visibility // "unknown") updated=\(.updated_at // "unknown")"'
-          gh codespace ssh -c "$TARGET_CODESPACE" -- 'set -eu
-            cd /workspaces/astrion-core
-            APP="$PWD/evo/browser-agent"
-            for variable in ASTRION_SUPABASE_URL ASTRION_SUPABASE_BACKEND_KEY; do
-              if printenv "$variable" >/dev/null 2>&1; then
-                echo "ssh-shell $variable=set"
-              else
-                echo "ssh-shell $variable=missing"
-              fi
-            done
-            bash -ic "if printenv ASTRION_SUPABASE_URL >/dev/null 2>&1; then echo interactive-shell ASTRION_SUPABASE_URL=set; else echo interactive-shell ASTRION_SUPABASE_URL=missing; fi; if printenv ASTRION_SUPABASE_BACKEND_KEY >/dev/null 2>&1; then echo interactive-shell ASTRION_SUPABASE_BACKEND_KEY=set; else echo interactive-shell ASTRION_SUPABASE_BACKEND_KEY=missing; fi; bash .devcontainer/start-evo.sh"
-            WORKER_PIDFILE=/tmp/astrion-evo-control-worker.pid
-            worker_ok=0
-            for attempt in $(seq 1 15); do
-              if [ -f "$WORKER_PIDFILE" ]; then
-                worker_pid="$(cat "$WORKER_PIDFILE")"
-                if [[ "$worker_pid" =~ ^[0-9]+$ ]] && kill -0 "$worker_pid" 2>/dev/null; then
-                  worker_cmd="$(tr "\\0" " " < "/proc/$worker_pid/cmdline" 2>/dev/null || true)"
-                  worker_cwd="$(readlink "/proc/$worker_pid/cwd" 2>/dev/null || true)"
-                  if [[ "$worker_cmd" == *"control-worker.mjs"* && "$worker_cwd" == "$APP" ]]; then
-                    for variable in ASTRION_SUPABASE_URL ASTRION_SUPABASE_BACKEND_KEY; do
-                      if tr "\\0" "\\n" < "/proc/$worker_pid/environ" | grep -q "^$variable="; then
-                        echo "worker $variable=set"
-                      else
-                        echo "worker $variable=missing"
-                      fi
-                    done
-                    worker_ok=1
-                    break
-                  fi
-                fi
-              fi
-              sleep 1
-            done
-            if [ "$worker_ok" -ne 1 ]; then
-              echo "E.V.O. remote command worker is not running as the expected process." >&2
-              exit 1
-            fi
-            curl --silent --show-error --fail --max-time 10 http://127.0.0.1:41739/health |
-              jq -e "{service,version,mode,status,planner:{provider:.planner.provider,configured:.planner.configured,model:.planner.model}}"
-            echo "E.V.O. remote command worker: running and process identity verified."
-          '
-          echo "Codespaces secret presence and E.V.O. worker verification completed without printing secret values."
+
+          # Send the credentials only over the encrypted Codespaces SSH channel.
+          # The generated script is piped directly to the remote shell; values
+          # are never printed in Actions logs or written to persistent files.
+          python - <<'PY' | gh codespace ssh -c "$TARGET_CODESPACE" -- 'bash -s'
+          import base64, json, os
+          payload = base64.b64encode(json.dumps({
+              "url": os.environ["SUPABASE_URL"],
+              "key": os.environ["SUPABASE_BACKEND_KEY"],
+          }).encode()).decode()
+          print("set -euo pipefail")
+          print("export ASTRION_EVO_PAYLOAD_B64='" + payload + "'")
+          print("cd /workspaces/astrion-core")
+          print("node --input-type=module <<'NODE'")
+          print(r"""
+          import { spawn } from "node:child_process";
+          import { open, readFile, readlink } from "node:fs/promises";
+          import { once } from "node:events";
+          import { setTimeout as sleep } from "node:timers/promises";
+
+          const payload = JSON.parse(Buffer.from(process.env.ASTRION_EVO_PAYLOAD_B64, "base64").toString("utf8"));
+          delete process.env.ASTRION_EVO_PAYLOAD_B64;
+          if (!payload.url || !payload.key) throw new Error("Required backend credentials were not supplied.");
+          const root = "/workspaces/astrion-core";
+          const app = root + "/evo/browser-agent";
+          const log = await open("/tmp/astrion-evo.log", "a", 0o600);
+          const child = spawn("bash", [".devcontainer/start-evo.sh"], {
+            cwd: root,
+            env: { ...process.env, ASTRION_SUPABASE_URL: payload.url, ASTRION_SUPABASE_BACKEND_KEY: payload.key },
+            detached: true,
+            stdio: ["ignore", log.fd, log.fd]
+          });
+          await once(child, "spawn");
+          child.unref();
+          await log.close();
+
+          let verified = false;
+          for (let attempt = 0; attempt < 25; attempt++) {
+            try {
+              const pid = Number((await readFile("/tmp/astrion-evo-control-worker.pid", "utf8")).trim());
+              if (!Number.isSafeInteger(pid) || pid <= 1) throw new Error("Invalid worker PID.");
+              const cmdline = await readFile("/proc/" + pid + "/cmdline", "utf8");
+              const cwd = await readlink("/proc/" + pid + "/cwd");
+              const environment = await readFile("/proc/" + pid + "/environ", "utf8");
+              const urlSet = environment.includes("ASTRION_SUPABASE_URL=");
+              const keySet = environment.includes("ASTRION_SUPABASE_BACKEND_KEY=");
+              if (cmdline.includes("control-worker.mjs") && cwd === app && urlSet && keySet) {
+                const response = await fetch("http://127.0.0.1:41739/health", { signal: AbortSignal.timeout(5000) });
+                if (!response.ok) throw new Error("E.V.O. health endpoint returned HTTP " + response.status);
+                const health = await response.json();
+                console.log(JSON.stringify({
+                  service: health.service,
+                  version: health.version,
+                  mode: health.mode,
+                  status: health.status,
+                  worker: "running",
+                  backendUrlPresent: urlSet,
+                  backendKeyPresent: keySet
+                }));
+                verified = true;
+                break;
+              }
+            } catch {}
+            await sleep(1000);
+          }
+          if (!verified) throw new Error("E.V.O. worker did not start with the expected process identity and backend environment.");
+          """)
+          print("NODE")
+          PY
+          echo "E.V.O. remote worker bootstrap and verification succeeded."
