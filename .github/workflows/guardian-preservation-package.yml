@@ -96,10 +96,12 @@ jobs:
             sha256sum astrion-core.bundle refs.txt metadata.json RESTORE.md > SHA256SUMS
             sha256sum --check SHA256SUMS
           )
-          echo "path=$out" >> "$GITHUB_OUTPUT"
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-          echo "commits=$commits" >> "$GITHUB_OUTPUT"
-          echo "refs=$refs" >> "$GITHUB_OUTPUT"
+          {
+            echo "path=$out"
+            echo "commit=$commit"
+            echo "commits=$commits"
+            echo "refs=$refs"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Create compressed preservation archive
         shell: bash
