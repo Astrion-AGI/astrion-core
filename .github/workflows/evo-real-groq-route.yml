@@ -1,0 +1,86 @@
+name: E.V.O. Browser Service Groq Route Test
+
+on:
+  push:
+    branches:
+      - test/evo-real-groq-planner
+    paths:
+      - .github/workflows/evo-real-groq-route.yml
+
+permissions:
+  contents: read
+
+jobs:
+  service-route:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY }}
+      ASTRION_EVO_PROVIDER: groq
+      ASTRION_GROQ_MODEL: openai/gpt-oss-20b
+      ASTRION_BROWSER_REMOTE: "1"
+      ASTRION_BROWSER_PORT: "41739"
+      ASTRION_BROWSER_PROFILE: /tmp/astrion-evo-test-profile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: test/evo-real-groq-planner
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install browser agent dependencies
+        working-directory: evo/browser-agent
+        run: npm ci --no-audit --no-fund
+      - name: Install Chromium
+        working-directory: evo/browser-agent
+        run: npx playwright install --with-deps chromium
+      - name: Start E.V.O. service and verify real /plan route
+        working-directory: evo/browser-agent
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ASTRION_GROQ_API_KEY"
+          node server.mjs > /tmp/astrion-evo-route-test.log 2>&1 &
+          SERVER_PID=$!
+          cleanup() {
+            kill "$SERVER_PID" 2>/dev/null || true
+            wait "$SERVER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          READY=0
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:41739/health > /tmp/evo-health.json; then
+              READY=1
+              break
+            fi
+            sleep 2
+          done
+          test "$READY" -eq 1
+          TOKEN="$(cat /tmp/astrion-evo-api-token)"
+          curl --silent --show-error --fail \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"url":"https://example.com/"}' \
+            http://127.0.0.1:41739/navigate > /tmp/evo-navigation.json
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const x = JSON.parse(fs.readFileSync("/tmp/evo-navigation.json", "utf8"));
+            if (x.page?.title !== "Example Domain" || x.page?.url !== "https://example.com/") {
+              throw new Error("The live browser did not navigate to the expected synthetic page.");
+            }
+            console.log(JSON.stringify({navigation: "passed", title: x.page.title, url: x.page.url}));
+          '
+          curl --silent --show-error --fail \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"goal":"Summarize the visible Example Domain page in one sentence."}' \
+            http://127.0.0.1:41739/plan > /tmp/evo-plan.json
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const p = JSON.parse(fs.readFileSync("/tmp/evo-plan.json", "utf8"));
+            if (p.status !== "done" || p.action !== null || typeof p.message !== "string" || !p.message.trim()) {
+              throw new Error("The authenticated /plan route did not return a valid non-action completion plan.");
+            }
+            console.log(JSON.stringify({route: "/plan", provider: "groq", model: "openai/gpt-oss-20b", status: p.status, message: p.message, browserActionsExecuted: 0, syntheticInputOnly: true}));
+          '
+          echo "E.V.O. authenticated service /plan route test passed."
