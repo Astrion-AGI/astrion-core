@@ -5,7 +5,7 @@
  */
 const POLICY_VERSION = "1.0.0";
 const MAX_CONTENT_BYTES = 64 * 1024;
-const ALLOWED_ACTIONS = new Set(["research", "summarize", "draft", "classify", "propose_code"]);
+const ALLOWED_ACTIONS = new Set(["research", "summarize", "draft", "classify", "improve", "propose_code"]);
 const FORBIDDEN_ACTIONS = new Set([
   "execute", "shell", "terminal", "sql", "database_read", "database_write",
   "secret_read", "secret_write", "permission_change", "credential_export",
@@ -60,7 +60,7 @@ export function evaluateAiProposal(input) {
       (typeof input.correlationId !== "string" || input.correlationId.length > 96 ||
        !/^[A-Za-z0-9._:-]+$/.test(input.correlationId))) return result("deny", "invalid_correlation_id");
   if (typeof input.content !== "string" || !input.content.trim()) return result("deny", "missing_content");
-  if (Buffer.byteLength(input.content, "utf8") > MAX_CONTENT_BYTES) return result("deny", "content_too_large");
+  if (new TextEncoder().encode(input.content).byteLength > MAX_CONTENT_BYTES) return result("deny", "content_too_large");
   if (SECRET_PATTERNS.some(pattern => pattern.test(input.content))) {
     return result("deny", "possible_credential_material");
   }
