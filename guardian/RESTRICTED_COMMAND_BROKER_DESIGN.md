@@ -178,3 +178,25 @@ Required design for a later implementation:
 6. Test crashes between each side effect, duplicate queue delivery, lease expiry, concurrent approval, replay, stale base SHA, changed file content, path traversal, cross-owner access and worktree cleanup. A consumed approval must not lead to a second application after worker restart.
 
 Do not implement the bridge by simply calling `workspace_apply` with a fabricated approval object or by changing `executing` to imply successful writes. The integration must be atomic/idempotent across the durable task store and the isolated worktree, or explicitly recoverable from every intermediate state.
+
+
+## 15. Queue-lane topology verified against live SQL
+
+The live claim RPC definitions confirm the intended split:
+
+- `public.evo_claim_controller_command()` claims only the hosted controller allowlist: Codespaces lifecycle/status, read-only GitHub queries, proposal generation/repair and `engineering_task_*` records.
+- `public.evo_claim_command()` claims the Codespace lane and explicitly excludes the hosted-controller allowlist. It handles workspace status/read/apply/test and other browser commands.
+- Both claim functions are service-role-only and use row locking with `FOR UPDATE SKIP LOCKED`, a two-minute lease and worker-specific audit events.
+- Non-idempotent commands are failed rather than replayed after an expired lease. Safe read-only commands have bounded exponential retry.
+- The hosted workflow is an ephemeral GitHub Actions runner, not the persistent Codespace. Its checked-out workspace disappears when the run ends. The Codespace worker owns the persistent checkout and is the only lane allowed to claim workspace apply/test commands.
+
+This means the missing approval bridge must cross the durable Supabase queue, not call the workspace apply function directly in the hosted runner.
+
+Recommended bridge:
+1. Hosted controller verifies the persisted owner approval and exact task proposal, then atomically changes the task into a state such as `apply_queued`.
+2. A narrowly scoped service-role-only RPC validates the task owner, current proposal hash, consumed approval, pinned base SHA, deterministic task branch and one-time execution nonce. It inserts exactly one `workspace_apply` command with `requested_by` copied from the task row—not caller input—and a unique task/revision idempotency key.
+3. The Codespace claim lane picks up that one command and revalidates task ownership, task state, proposal digest, base SHA, branch and expiry before writing. The worker must not accept an arbitrary `workspace_apply` payload merely because the queue row is service-role-created.
+4. The Codespace persists a result event against the same task and nonce. The hosted controller/owner UI then reads the result through the owner-scoped RPC from PR #124.
+5. Only a verified applied result can move the task to `testing`; test results are persisted and only a passing test run can move it to `ready_for_review`.
+
+Do not add `workspace_apply` to the hosted-controller allowlist. Do not allow an owner-facing generic enqueue RPC to manufacture an approval envelope. The new bridge RPC must be a fixed, task-bound operation, not a generic command proxy. Duplicate requests must return the same existing queued/running/completed command instead of creating a second write.
