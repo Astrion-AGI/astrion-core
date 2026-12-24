@@ -1,16 +1,16 @@
 # E.V.O. Hosted Control Worker
 
-This is a bounded, GitHub-hosted alternative to keeping the Supabase queue consumer inside an active Codespace. It is independent of Codespaces, but it is **not** an always-on service and does not provide instant dispatch.
+This is a bounded, GitHub-hosted queue consumer that operates independently of an active Codespace. It improves availability without requiring a permanent server, but it is **not** a continuously running process and does not guarantee instant dispatch.
 
 ## Runtime
 
-- GitHub Actions starts a runner once per hour or by manual workflow dispatch.
-- Each worker process has a three-minute maximum runtime and reserves its final minute for finishing an already claimed command.
+- GitHub Actions schedules a worker every five minutes and also supports manual dispatch.
+- Each worker process runs for at most three minutes and stops claiming new commands during its final minute, leaving time to finish an already claimed command.
 - The worker polls the existing private Supabase queue and retains the current command allowlist, lease/retry behavior, network restrictions, and owner-approval gates.
 - The browser API starts on demand inside the same ephemeral runner when a browser or integration command arrives.
 - Browser process memory, cookies, and approval state do not persist between runner invocations. Keep multi-step browser prepare/execute flows within the same live run.
-- Scheduled starts may be delayed by GitHub; normal queue pickup can take up to about an hour. This deliberately conservative cadence limits free-tier Actions usage before ASTRION has revenue.
-- GitHub scheduled workflows run only from the repository's default branch. Because this PR targets the active runtime branch, the five-minute schedule will not become active until the workflow is integrated into the default branch. Do not consider the hosted worker activated merely because this PR is merged into the runtime branch.
+- GitHub may delay scheduled starts. The intended queue pickup interval is about five minutes, but this is best-effort scheduling, not a real-time or 24/7 guarantee.
+- This workflow must be present on the repository's default branch for scheduled execution. A copy on a feature branch is not active on a schedule.
 
 ## Required configuration
 
@@ -29,7 +29,7 @@ No secrets are created or changed by this implementation. Until the required Sup
 
 ## Permissions and cost
 
-The workflow requests only `contents: read`. It does not require Browserless, TinyFish, Steel, a personal access token, or a permanent server. GitHub Actions usage remains subject to applicable account limits; no paid usage is intentionally enabled.
+The workflow requests only `contents: read`. It does not require Browserless, TinyFish, Steel, a personal access token, or a permanent server. The repository is public, so GitHub-hosted standard runners are available without standard-runner minute charges under GitHub's public-repository policy; GitHub may change its policies and other services remain subject to their own limits. No paid usage is intentionally enabled.
 
 ## Safety and limitations
 
@@ -42,6 +42,6 @@ The workflow requests only `contents: read`. It does not require Browserless, Ti
 
 ## Activation checklist
 
-After code review and merge, an administrator must separately approve adding the required repository Actions secrets, then manually run the workflow once and inspect its logs. Only after a successful connection test should scheduled processing be relied upon.
+After code review and merge into the repository's default branch, an administrator must verify that the required repository Actions secrets exist, manually run the workflow once, and inspect its logs. Only after a successful queue claim-and-complete test should scheduled processing be relied upon.
 
 This implementation does not create or modify secrets, dispatch the workflow, enable deployments, or apply database migrations.
