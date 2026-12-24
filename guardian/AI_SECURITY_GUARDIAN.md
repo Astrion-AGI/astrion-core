@@ -35,7 +35,7 @@ The module deliberately does not return quarantined content in its decision obje
 ## Important limitations
 
 - Prompt injection detection is heuristic, including the English, French and Arabic phrase patterns. An attacker can phrase or encode an injection differently; a non-match is not proof that content is safe.
-- Secret-pattern detection is incomplete and can produce false positives; it does not replace secret isolation, output scanning, or credential rotation.
+- Credential and personal-data detection is incomplete and can produce false positives; it does not replace secret isolation, comprehensive DLP, output scanning, or credential rotation. Address, local phone, and other jurisdiction-specific identifiers may not be detected.
 - This module is not yet a universal runtime enforcement point. The current guarded paths are the shared browser provider adapter, browser planner, independent browser reviewer, autonomous coding proposal/repair agent, E.V.O. core ModelGateway, and Supabase API ModelGateway. Other model-output and external-content adapters must be checked individually; each tool adapter must enforce its own authorization independently.
 - The module does not inspect model reasoning, guarantee factual correctness, or prevent a model from hallucinating.
 - No live credential, Supabase project, deployment, workflow secret, or account permission is changed by this change.
