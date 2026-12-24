@@ -39,4 +39,4 @@ jobs:
           fi
           timeout 90s gh codespace ssh --codespace "$CODESPACE" -- bash -lc 'command -v sshd || true; test -f /etc/ssh/sshd_config && echo ssh_config_present || echo ssh_config_missing; cd /workspaces/astrion-core && git branch --show-current && grep -A3 -B1 "devcontainers/features/sshd" .devcontainer/devcontainer.json'
 
-# Re-run after adding the SSH package to postCreateCommand.
+# Re-run after adding SSH package and startup service.
