@@ -60,9 +60,22 @@ jobs:
 
           target_state="$(gh api "/user/codespaces/$TARGET_CODESPACE" --jq '.state')"
           if [ "$target_state" != "Available" ]; then
-            echo "Remote health check skipped: target Codespace state is $target_state."
+            echo "Remote diagnostics skipped: target Codespace state is $target_state."
             exit 0
           fi
-          echo "## Remote E.V.O. health check" >> "$GITHUB_STEP_SUMMARY"
-          gh codespace ssh -c "$TARGET_CODESPACE" -- bash -lc 'echo "Codespace shell connected"; curl --silent --show-error --fail http://127.0.0.1:41739/health; echo; pgrep -af "server.mjs|control-worker.mjs" || true' | tee remote-health.txt
+          echo "## Remote E.V.O. startup diagnostics" >> "$GITHUB_STEP_SUMMARY"
+          gh codespace ssh -c "$TARGET_CODESPACE" -- bash -lc 'set +e
+          echo "Codespace shell connected"
+          for variable in ASTRION_SUPABASE_URL ASTRION_SUPABASE_BACKEND_KEY ASTRION_SUPABASE_SERVICE_ROLE_KEY; do
+            if printenv "$variable" >/dev/null 2>&1; then echo "$variable=set"; else echo "$variable=missing"; fi
+          done
+          echo "--- startup files ---"
+          ls -l /tmp/astrion-evo* 2>&1
+          echo "--- process list ---"
+          ps -eo pid,args | grep -E "node.*(server|control-worker)\.mjs" || true
+          echo "--- startup log ---"
+          tail -n 80 /tmp/astrion-evo.log 2>/dev/null || true
+          echo "--- required tools ---"
+          command -v flock; command -v curl; node --version
+          ' | tee remote-health.txt
           cat remote-health.txt >> "$GITHUB_STEP_SUMMARY"
