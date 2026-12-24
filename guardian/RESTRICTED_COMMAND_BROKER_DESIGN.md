@@ -112,3 +112,25 @@ No production cutover until: Codespaces contain no broad backend credential or s
 ## 10. Current state and limitations
 
 Design only. No broker code, database role, migration, Edge Function, secret, workflow, Codespace or deployment has changed. The current controller still uses its configured backend credential. This proposal does not claim credential exposure has been eliminated.
+
+## 11. Existing E.V.O. command lane — verified implementation boundary
+
+A read-only source inspection on 2026-12-24 confirms the following current behavior:
+
+- `public.evo_enqueue_workspace_command` is an authenticated-owner RPC. It derives the requester from `auth.uid()`, requires an owner membership, validates the command allowlist, and records `requested_by`. The connected Supabase administration tool does not provide the owner's Supabase Auth session; it must not be used to impersonate the owner or fabricate this queue identity.
+- The private control queue and engineering-task tables are RLS-enabled and service-role-only. `public.evo_create_engineering_task` is service-role-only and persists the `requestedBy` identity passed by the trusted worker. Never call it with a guessed or fabricated owner UUID.
+- The hosted controller claims a distinct controller queue RPC, runs on a five-minute GitHub Actions schedule, and is bounded to a short worker runtime. It is not a continuously running agent. The Codespace worker uses a separate claim RPC.
+- The controller process itself still loads the Supabase backend credential for queue polling and task storage. It removes that credential from the browser-server child environment, but this does not remove the credential from the controller or its runner environment.
+- The engineering-task command path can create/read tasks, transition state, attach a plan and code proposal, and record/consume a one-time exact-proposal-hash approval. The current approval handler sets a five-minute expiry (within the orchestrator's 15-minute maximum) and transitions the task to `executing`.
+- **Important integration gap:** the inspected `engineering_task_approve` handler stops after persisting the `executing` state. It does not itself invoke `workspace_apply`, execute the approved proposal, run tests, or automatically create a PR. `workspace_apply` is a separate command path with its own task/hash/branch/base-SHA/nonce approval envelope. No verified bridge was found that atomically connects the engineering-task approval record to that isolated-worktree apply path. Therefore `executing` must not be represented to the owner as “code applied” or “engineering task completed.”
+- The engineering orchestrator explicitly reports `mayCommit`, `mayPush`, `mayCreatePullRequest`, `mayMerge`, and `mayDeploy` as false. These remain separate operations and approval boundaries.
+
+These observations are source-level findings, not proof that a live queue command is currently being consumed or that the Codespace is online. The broker implementation should preserve the existing owner-authenticated enqueue path while introducing a narrow capability for the worker, and should close the approval-to-apply integration gap with a separately tested state machine. Do not widen the command allowlist or add a generic proxy to make the gap disappear.
+
+## 12. Revised implementation priority
+
+1. First define and test an explicit state machine connecting an owner-approved exact proposal to an isolated worktree apply operation. The transition must bind the same owner, task ID, proposal digest, base commit, branch and one-time nonce, and must be atomic/replay-safe.
+2. Make the task state distinguish `approved`, `applying`, `applied`, `tested`, and `ready_for_review`; do not overload `executing` as proof of a successful write.
+3. Keep commit, push, PR creation, merge and deployment outside this first integration. Preserve the existing prohibition on those actions.
+4. Only after synthetic integration tests pass should the restricted broker replace direct controller database access. The broker is not a substitute for completing the task state machine.
+5. Any live migration, workflow/secret change, Codespace mutation or deployment remains behind explicit owner approval of the exact diff and rollback plan.
