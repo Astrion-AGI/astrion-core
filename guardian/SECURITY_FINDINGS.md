@@ -88,3 +88,46 @@ Severity is a triage label, not proof of exploitation. Findings require follow-u
 - Secret values, token scopes, GitHub organization/repository security settings, branch protection, environment reviewers, domain registrar controls and external account recovery settings were not accessible through the current connected tools.
 - RLS enabled does not by itself prove every policy or function is safe.
 - No evidence of compromise was established by this review.
+
+## Additional Supabase security advisor results — 2026-12-24
+
+The Supabase project security/performance/health checks completed and returned the following additional findings:
+
+### SNT-008 — Leaked password protection disabled
+**Severity:** Medium (Supabase warning)  
+**Evidence:** Supabase Auth advisor reports `auth_leaked_password_protection` disabled.  
+**Risk:** users may choose passwords already present in known breach corpora.  
+**Mitigation:** enable Supabase Auth leaked-password protection after reviewing current sign-up/password-reset behavior and confirming any compatibility impact. Do not weaken password policy as a workaround.  
+**Status:** open; Auth configuration not changed.
+
+### SNT-009 — Authenticated execution of two SECURITY DEFINER RPCs
+**Severity:** Medium; requires intentionality review  
+**Evidence:** Supabase advisor flags `public.evo_enqueue_workspace_command(p_command text, p_payload jsonb)` and `public.evo_get_workspace_command(p_id uuid)` as executable by the `authenticated` role while SECURITY DEFINER. Direct privilege checks confirmed neither is executable by `anon`; both are executable by `authenticated`.  
+**Risk:** SECURITY DEFINER functions execute with owner privileges. A bug in their internal authorization could cross a privilege boundary.  
+**Mitigating controls observed:** the enqueue function checks `auth.uid()`, verifies owner membership, restricts allowed commands and validates payload size; the read function filters by caller `requested_by`, owner membership and an allowlist of command types. Their `search_path` values are explicitly fixed.  
+**Mitigation:** keep the owner check and allowlist covered by adversarial SQL tests; verify EXECUTE grants remain restricted to `authenticated` and not `anon`; consider moving internal RPCs out of exposed schemas or adding a narrower wrapper only if the product needs it. Do not revoke access blindly because the authenticated owner flow depends on these functions.  
+**Status:** open for code/security test review; no grants or functions changed.
+
+### SNT-010 — Private E.V.O. tables have RLS enabled without policies
+**Severity:** Informational, expected if service-role-only  
+**Evidence:** Supabase advisor reports no RLS policies on four `private.evo_*` tables. The read-only grants inventory showed table privileges for `service_role` only; no `anon` or `authenticated` table grants were listed.  
+**Risk:** if a future grant or schema exposure changes, the absence of policies could become a privilege exposure.  
+**Mitigation:** preserve the private schema boundary, keep it out of exposed PostgREST schemas, maintain service-role-only grants, and add regression tests that anon/authenticated cannot read or write these tables.  
+**Status:** currently consistent with intended service-role-only design; verify on every schema/API configuration change.
+
+### SNT-011 — Public Edge Function disables platform JWT verification
+**Severity:** Medium; custom authentication observed  
+**Evidence:** active Supabase Edge Function `api`, version 34, has `verify_jwt=false`. Source review shows the function handles a public `/health` GET before authentication, then requires a Bearer token and calls `supabase.auth.getUser(accessToken)` before the remaining application routes.  
+**Risk:** platform JWT verification is bypassed at the gateway; every route must maintain correct in-function authentication and authorization.  
+**Mitigating controls observed:** the health response exposes only service/mode/configuration booleans and provider names; non-health routes require a validated user token; tenant membership and RLS are used for workspace data.  
+**Mitigation:** add automated unauthenticated-route tests for every route, keep health output non-sensitive, and consider enabling platform JWT verification if the function's client flow supports it. Do not flip this setting without compatibility tests.  
+**Status:** open for regression coverage; function not redeployed.
+
+### Other Supabase advisor notes
+
+- Two unindexed foreign keys were reported: `private.evo_control_commands.requested_by` and `public.evo_records.created_by`. Informational performance findings; no index migration applied.
+- Three unused indexes were reported. Do not drop them based only on an early/low-traffic usage snapshot.
+- The project status was `ACTIVE_HEALTHY` in `eu-west-1`, PostgreSQL 17.12.
+- The only listed active Edge Function was `api`, version 34.
+- No backup retention or restore guarantee was established by these checks. Supabase project health is not backup evidence.
+
