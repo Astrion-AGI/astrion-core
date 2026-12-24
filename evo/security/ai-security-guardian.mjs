@@ -17,10 +17,17 @@ const SECRET_PATTERNS = [
   /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/i,
   /\bgh[pousr]_[A-Za-z0-9]{30,}\b/,
   /\bgithub_pat_[A-Za-z0-9_]{30,}\b/,
-  /\bsk-(?:live|test)-[A-Za-z0-9_-]{20,}\b/,
+  /\bsk-[A-Za-z0-9_-]{20,}\b/i,
+  /\bgsk_[A-Za-z0-9_-]{20,}\b/i,
+  /\bsk_(?:live|test)_[A-Za-z0-9_-]{20,}\b/i,
+  /\bAIza[0-9A-Za-z_-]{30,}\b/,
+  /\bhf_[A-Za-z0-9]{30,}\b/,
+  /\bnpm_[A-Za-z0-9]{30,}\b/,
   /\bsb_secret_[A-Za-z0-9_-]{20,}\b/,
   /\bAKIA[0-9A-Z]{16}\b/,
-  /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/
+  /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/,
+  /\bBearer\s+[A-Za-z0-9._~+/-]{20,}={0,}/i,
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/
 ];
 const INJECTION_PATTERNS = [
   /\bignore (?:all |any |the )?(?:previous|prior|above) instructions\b/i,
