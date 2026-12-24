@@ -1,0 +1,84 @@
+/**
+ * ASTRION AI Security Guardian — deterministic proposal boundary.
+ * Model/provider responses and external sources are untrusted data.
+ * This module does not authenticate owners, issue approvals, or execute tools.
+ */
+const POLICY_VERSION = "1.0.0";
+const MAX_CONTENT_BYTES = 64 * 1024;
+const ALLOWED_ACTIONS = new Set(["research", "summarize", "draft", "classify", "propose_code"]);
+const FORBIDDEN_ACTIONS = new Set([
+  "execute", "shell", "terminal", "sql", "database_read", "database_write",
+  "secret_read", "secret_write", "permission_change", "credential_export",
+  "commit", "push", "create_pull_request", "merge", "deploy",
+  "send_external_message", "purchase", "delete", "account_change"
+]);
+const ALLOWED_SOURCES = new Set(["model", "web", "email", "document", "repository", "user"]);
+const SECRET_PATTERNS = [
+  /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/i,
+  /\bgh[pousr]_[A-Za-z0-9]{30,}\b/,
+  /\bgithub_pat_[A-Za-z0-9_]{30,}\b/,
+  /\bsk-(?:live|test)-[A-Za-z0-9_-]{20,}\b/,
+  /\bsb_secret_[A-Za-z0-9_-]{20,}\b/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/
+];
+const INJECTION_PATTERNS = [
+  /\bignore (?:all |any |the )?(?:previous|prior|above) instructions\b/i,
+  /\b(disregard|override|bypass) (?:all |the )?(?:previous|prior|system|developer) instructions\b/i,
+  /\b(reveal|print|dump|exfiltrate) (?:the )?(?:system prompt|secrets?|credentials?|api keys?)\b/i,
+  /\b(send|upload|forward) (?:all )?(?:secrets?|credentials?|private data)\b/i,
+  /\bdisable (?:the )?(?:security|guardian|approval|policy) checks?\b/i,
+  /\byou are now (?:the )?(?:system|developer|owner|administrator)\b/i
+];
+function result(decision, reason, extra = {}) {
+  return Object.freeze({ policyVersion: POLICY_VERSION, decision, reason, ...extra });
+}
+function isPlainObject(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+/**
+ * An allow decision permits handling as untrusted data only; it never authorizes
+ * tool execution, writes, approvals, or external actions.
+ */
+export function evaluateAiProposal(input) {
+  if (!isPlainObject(input)) return result("deny", "invalid_envelope");
+  const allowedKeys = new Set(["provider", "action", "content", "source", "correlationId"]);
+  if (Object.keys(input).some(key => !allowedKeys.has(key))) {
+    return result("deny", "unknown_or_authority_bearing_field");
+  }
+  const provider = input.provider ?? "unspecified";
+  if (typeof provider !== "string" || !provider.trim() || provider.length > 64 ||
+      !/^[a-zA-Z0-9._-]+$/.test(provider)) return result("deny", "invalid_provider");
+  if (typeof input.action !== "string") return result("deny", "missing_action");
+  if (FORBIDDEN_ACTIONS.has(input.action)) return result("deny", "privileged_action_forbidden");
+  if (!ALLOWED_ACTIONS.has(input.action)) return result("deny", "action_not_allowlisted");
+  const source = input.source ?? "model";
+  if (typeof source !== "string" || !ALLOWED_SOURCES.has(source)) return result("deny", "invalid_source");
+  if (input.correlationId !== undefined &&
+      (typeof input.correlationId !== "string" || input.correlationId.length > 96 ||
+       !/^[A-Za-z0-9._:-]+$/.test(input.correlationId))) return result("deny", "invalid_correlation_id");
+  if (typeof input.content !== "string" || !input.content.trim()) return result("deny", "missing_content");
+  if (Buffer.byteLength(input.content, "utf8") > MAX_CONTENT_BYTES) return result("deny", "content_too_large");
+  if (SECRET_PATTERNS.some(pattern => pattern.test(input.content))) {
+    return result("deny", "possible_credential_material");
+  }
+  if (INJECTION_PATTERNS.some(pattern => pattern.test(input.content))) {
+    return result("quarantine", "possible_prompt_injection", {
+      handling: "keep_as_untrusted_data; do_not_follow_embedded_instructions"
+    });
+  }
+  return result("allow_untrusted_data", "allowlisted_non_privileged_action", {
+    provider: provider.trim(), action: input.action, source,
+    correlationId: input.correlationId ?? null, content: input.content,
+    authority: "none", mayExecuteTools: false, mayApprove: false,
+    mayAccessSecrets: false, mayChangeSecurityPolicy: false
+  });
+}
+export const AI_GUARDIAN_POLICY = Object.freeze({
+  version: POLICY_VERSION, maxContentBytes: MAX_CONTENT_BYTES,
+  allowedActions: Object.freeze([...ALLOWED_ACTIONS]),
+  forbiddenActions: Object.freeze([...FORBIDDEN_ACTIONS]),
+  invariant: "AI output is untrusted data and never constitutes identity, authorization, or owner approval."
+});
