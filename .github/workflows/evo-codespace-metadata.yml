@@ -6,8 +6,7 @@ on:
 # Read-only discovery still uses a Codespaces-capable token. Keep it manual-only:
 # changing this workflow must never automatically execute code with that token.
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   discover:
