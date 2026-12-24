@@ -71,3 +71,58 @@ test("rejects malformed receipt identities and arbitrary paths", async () => {
   await assert.rejects(() => writeWorkspaceReceipt(root, { ...receipt, nonce: "bad" }), /malformed|identity/i);
   await assert.rejects(() => writeWorkspaceReceipt(root, { ...receipt, files: [{ path: "../secret", beforeSha256: null, afterSha256: hash("x") }] }), /invalid file digest/i);
 });
+
+
+test("binds receipts to the persisted owner, consumed approval and one-time execution grant", async () => {
+  const { validateWorkspaceReceiptBinding } = await import("./workspace-receipts.mjs");
+  const grantExpiry = Date.now() + 60_000;
+  const boundReceipt = {
+    ...receipt,
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+  const taskRecord = {
+    task_id: boundReceipt.taskId,
+    requested_by: owner,
+    revision: 4,
+    snapshot: {
+      taskId: boundReceipt.taskId,
+      requestedBy: owner,
+      state: "executing",
+      proposalHash: boundReceipt.taskHash,
+      executionBaseSha: boundReceipt.baseSha,
+      executionBranch: boundReceipt.branch,
+      executionGrant: {
+        taskId: boundReceipt.taskId,
+        approvedBy: owner,
+        nonce: boundReceipt.nonce,
+        taskHash: boundReceipt.taskHash,
+        baseSha: boundReceipt.baseSha,
+        branch: boundReceipt.branch,
+        expiresAt: grantExpiry
+      },
+      approvals: [{
+        scope: "exact-code-task",
+        approvedBy: owner,
+        taskHash: boundReceipt.taskHash,
+        consumed: true,
+        expiresAt: grantExpiry
+      }]
+    }
+  };
+  assert.equal(validateWorkspaceReceiptBinding({ receipt: boundReceipt, taskRecord }).valid, true);
+  assert.throws(() => validateWorkspaceReceiptBinding({
+    receipt: boundReceipt, taskRecord: { ...taskRecord, requested_by: "41111111-1111-4111-8111-111111111111" }
+  }), /owner-owned task/i);
+  assert.throws(() => validateWorkspaceReceiptBinding({
+    receipt: { ...boundReceipt, nonce: "f".repeat(32) }, taskRecord
+  }), /execution grant/i);
+  assert.throws(() => validateWorkspaceReceiptBinding({
+    receipt: boundReceipt,
+    taskRecord: { ...taskRecord, snapshot: { ...taskRecord.snapshot, approvals: [] } }
+  }), /consumed owner approval/i);
+  assert.throws(() => validateWorkspaceReceiptBinding({
+    receipt: boundReceipt,
+    taskRecord: { ...taskRecord, snapshot: { ...taskRecord.snapshot, proposalHash: "c".repeat(64) } }
+  }), /execution grant/i);
+});
