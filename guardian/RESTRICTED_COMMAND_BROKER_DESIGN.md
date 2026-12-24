@@ -204,7 +204,7 @@ Do not add `workspace_apply` to the hosted-controller allowlist. Do not allow an
 
 ## 16. Approved apply bridge implementation staged for review
 
-PR #127 stages the first implementation of the cross-lane bridge:
+PR #128 stages the first implementation of the cross-lane bridge (superseding duplicate draft PR #127). Its latest validated commit passed all 11 CI jobs:
 - New engineering tasks pin the hosted controller's checked-out `GITHUB_SHA` and deterministic `evo/task-<taskId>` branch before owner approval.
 - The owner approval remains bound to the exact proposal hash. The hosted controller consumes it once and creates a short-lived grant with owner UUID, base SHA, branch, expiry and a random 128-bit nonce.
 - A service-role-only SQL function locks the task row, validates the two expected task revisions (approval record + execution transition), inserts exactly one `workspace_apply` row, and persists both audit events in the same database transaction.
