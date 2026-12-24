@@ -1,6 +1,6 @@
 {
   "name": "ASTRION E.V.O. Browser Agent",
-  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "build": { "dockerfile": "Dockerfile" },
   "features": {
     "ghcr.io/devcontainers/features/sshd:1": {
       "version": "latest"
