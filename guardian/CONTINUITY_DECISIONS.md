@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-24  
 **Project:** ASTRION / E.V.O. Guardian  
-**Status:** Recorded in the Guardian foundation branch; not merged or deployed.
+**Status:** Guardian foundation and privileged-workflow safeguards are merged to `main`; independent data recovery remains incomplete.
 
 ## Founder direction
 
@@ -18,23 +18,29 @@ The founder assigned the assistant an ongoing responsibility to help protect AST
 6. The first resilience priority is independent preservation and tested restoration. Do not migrate a functioning service merely to react to a misunderstood quota warning.
 7. All alternative providers must be checked for current access, terms, security, cost and actual restore/execution capability before being treated as a fallback.
 8. No spending, external outreach, credential changes, ownership changes, destructive action, production deployment or approval-gate bypass is authorised by this general mandate.
+9. Database exports containing Auth or user/session material require encryption, access restriction, retention policy and explicit data-handling approval before they are created or uploaded to a third-party destination.
 
 ## Current implementation state
 
-- Existing Guardian foundation documents are on branch `feat/evo-guardian-foundation`.
-- The architecture document now includes an AI/platform independence constitution, provider-loss response matrix, mandatory independence tests and operating mandate.
-- The foundation is isolated from `main` on `feat/evo-guardian-foundation`; draft PR #113 was opened and marked ready for review. It remains unmerged; no production deployment occurred.
-- Independent mirror, alternate scheduler, off-provider backup and restore drills remain unimplemented/unverified.
-- The first read-only inventory and SENTINEL workflow/Supabase metadata review are recorded in `guardian/ASSET_REGISTER.md` and `guardian/SECURITY_FINDINGS.md`.
+- Guardian architecture, asset register, recovery scorecard, recovery runbook, independence plan and security findings are merged to `main`.
+- PR #113 (Guardian foundation) was merged earlier.
+- PR #114, `security(guardian): gate privileged workflows behind manual confirmation`, was merged by squash on 2026-12-24. Merge commit: `af1671019c426709086da597cb24e743e2126e03`.
+- PR #114 passed nine CI jobs against its final head. Sensitive workflows now require explicit manual confirmation inputs. These inputs are operator acknowledgements, not independent reviewer approval.
+- The Guardian source-preservation workflow successfully generated and verified a Git bundle archive; it is a temporary source-only artifact, not a complete disaster-recovery copy.
+- Supabase organization `Astrion-AGI` is on the Free plan. The project is healthy, but automatic daily backups are not assumed on this plan. Current Supabase documentation recommends regular CLI database exports and off-site backups for Free projects.
+- Live metadata review found four public and four private application tables, RLS enabled on all eight, zero Storage buckets and zero Storage object metadata rows. No full database export or alternate database restore has been completed.
+- A database export path is blocked by lack of an available dump/download operation in the connected tools and lack of a verified database connection string in the execution environment. No secret was retrieved or exposed.
+- Independent Git hosting, durable off-provider archive, alternate database restore and alternate E.V.O. scheduler remain unverified.
 
 ## Immediate next engineering sequence
 
-1. Finish read-only inventory of repositories, workflows, Supabase schema/migrations and critical dependencies.
-2. Produce a portable source preservation package and SHA-256 manifest.
-3. Identify an independently controlled backup destination and confirm its access, encryption, retention and cost before writing to it.
-4. Design a portable E.V.O. worker contract and test an alternate scheduler with a harmless idempotent health check.
-5. Conduct isolated Git and database restore drills; record measured recovery objectives.
-6. Complete SENTINEL security review before any production rollout.
+1. Add a reviewed database backup runbook that separates schema, roles, data and Storage, encrypts sensitive dumps and requires checksum/restore validation.
+2. Obtain an approved secure database connection method without exposing credentials in chat, source control or logs.
+3. Create an encrypted, off-provider database export and verify its integrity; keep it out of GitHub source archives.
+4. Restore schema and synthetic fixtures in an isolated compatible database; validate RLS, grants, functions, triggers and application tests.
+5. Complete a full fresh Git source archive after the latest main-branch changes and move it to separately controlled durable storage.
+6. Design and test a portable E.V.O. worker contract and alternate scheduler using a harmless idempotent health check.
+7. Complete SENTINEL security review before any production rollout.
 
 ## Verification rule
 
