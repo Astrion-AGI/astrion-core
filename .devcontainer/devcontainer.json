@@ -17,7 +17,7 @@
     }
   },
   "postCreateCommand": "sudo apt-get update && sudo apt-get install -y openssh-server && cd evo/browser-agent && npm install --no-audit --no-fund && npx playwright install --with-deps chromium",
-  "postStartCommand": "bash .devcontainer/start-evo.sh",
+  "postStartCommand": "sudo apt-get update && sudo apt-get install -y openssh-server && sudo service ssh start && bash .devcontainer/start-evo.sh",
   "shutdownAction": "stopContainer",
   "postAttachCommand": "bash .devcontainer/start-evo.sh"
 }
