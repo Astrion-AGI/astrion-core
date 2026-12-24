@@ -30,7 +30,7 @@ BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
   END IF;
-  IF coalesce(p_task_id, '') !~ '^[a-z0-9][a-z0-9-]{7,47}
+  IF coalesce(p_task_id, '') !~ '^[a-z0-9][a-z0-9-]{7,47}$'
      OR p_expected_revision IS NULL OR p_expected_revision < 0
      OR coalesce(jsonb_typeof(p_snapshot), '') <> 'object'
      OR coalesce(jsonb_typeof(p_grant), '') <> 'object'
