@@ -97,3 +97,17 @@ test("quarantines common French and Arabic prompt-injection phrases", () => {
     assert.equal(result.reason, "possible_prompt_injection");
   }
 });
+
+
+test("redacts common personal identifiers before content leaves the Guardian", () => {
+  const raw = "Contact alice@example.com; SSN 123-45-6789; card 4111 1111 1111 1111; phone +1 202-555-0100; IBAN GB82WEST12345698765432.";
+  const result = evaluateAiProposal({ action: "draft", source: "user", content: raw });
+  assert.equal(result.decision, "allow_untrusted_data");
+  assert.doesNotMatch(result.content, /alice@example\.com|123-45-6789|4111 1111 1111 1111|\+1 202-555-0100|GB82WEST12345698765432/);
+  assert.match(result.content, /\[REDACTED_EMAIL\]/);
+  assert.match(result.content, /\[REDACTED_GOVERNMENT_ID\]/);
+  assert.match(result.content, /\[REDACTED_PAYMENT_CARD\]/);
+  assert.match(result.content, /\[REDACTED_PHONE\]/);
+  assert.match(result.content, /\[REDACTED_IBAN\]/);
+  assert.deepEqual(result.redactions, ["email", "government_id", "iban", "international_phone", "payment_card"]);
+});
