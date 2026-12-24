@@ -152,3 +152,25 @@ test("shared provider boundary rejects credential-like model output", async () =
     })
   }), /Guardian blocked provider output: possible_credential_material/);
 });
+
+
+test("shared provider boundary rejects missing trusted instructions and unserializable input", async () => {
+  let calls = 0;
+  await assert.rejects(requestModelPlan({
+    provider: "deepseek",
+    apiKey: "test-key",
+    instructions: " ",
+    input: "ordinary",
+    env: {},
+    fetchImpl: async () => { calls++; throw new Error("provider must not be called"); }
+  }), /Trusted model instructions are required/);
+  await assert.rejects(requestModelPlan({
+    provider: "deepseek",
+    apiKey: "test-key",
+    instructions: "trusted",
+    input: undefined,
+    env: {},
+    fetchImpl: async () => { calls++; throw new Error("provider must not be called"); }
+  }), /Model input must be serializable/);
+  assert.equal(calls, 0);
+});
