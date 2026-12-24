@@ -105,6 +105,7 @@ Simulate GitHub, ChatGPT, Supabase, primary account, archive and model-provider 
 - Supabase organization `Astrion-AGI` is Free plan. Current docs say Free projects should use regular CLI `db dump` exports and off-site backups; automatic daily backup is not assumed.
 - Connected Supabase tools provide read-only SQL/metadata and migration operations but no database dump/download. No verified DB connection string is available to this execution environment.
 - Live metadata query found 0 Storage buckets and 0 Storage object metadata rows at the latest check; recheck if Storage is adopted.
+- Read-only comparison found eight of 16 live migration ledger versions have timestamp prefixes different from the corresponding repository migration filenames. No repair was attempted. Future CLI migration push/repair is gated until the mapping is reconciled and tested against a backup.
 - A full database dump may contain Auth user/session data and credential-related material; encryption, access control, retention and explicit data handling approval are prerequisites.
 - Therefore, independent mirroring, durable off-provider backups and external execution cannot honestly be claimed as complete. Safe preparation can continue without them.
 
