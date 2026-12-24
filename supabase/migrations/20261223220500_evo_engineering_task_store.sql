@@ -209,3 +209,45 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.evo_enqueue_workspace_command(text, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.evo_enqueue_workspace_command(text, jsonb) TO authenticated;
+
+-- Keep authenticated command polling aligned with the complete owner queue.
+-- The earlier proposal migration only exposed the six original workspace commands,
+-- which made newer engineering and Codespaces commands enqueue successfully but
+-- prevented their owners from reading completion results.
+CREATE OR REPLACE FUNCTION public.evo_get_workspace_command(p_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, private, public
+AS $function$
+DECLARE
+  caller uuid := auth.uid();
+  command_row jsonb;
+BEGIN
+  IF caller IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.' USING ERRCODE = '42501';
+  END IF;
+  SELECT jsonb_build_object(
+    'id', id, 'command', command, 'status', status, 'result', result,
+    'error', error, 'created_at', created_at, 'completed_at', completed_at
+  ) INTO command_row
+  FROM private.evo_control_commands
+  WHERE id = p_id
+    AND requested_by = caller
+    AND EXISTS (
+      SELECT 1 FROM public.memberships
+      WHERE user_id = caller AND role = 'owner'
+    )
+    AND command = ANY(ARRAY[
+      'workspace_status','workspace_read','workspace_apply','workspace_test',
+      'code_generate','code_repair',
+      'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
+      'engineering_task_create','engineering_task_get','engineering_task_transition',
+      'engineering_task_attach','engineering_task_approve'
+    ]::text[]);
+  RETURN command_row;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.evo_get_workspace_command(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.evo_get_workspace_command(uuid) TO authenticated;
