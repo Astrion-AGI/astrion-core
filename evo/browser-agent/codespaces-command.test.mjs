@@ -37,7 +37,12 @@ test("Codespaces lifecycle commands fail closed when hosted credentials are miss
   await assert.rejects(() => noName("codespaces_status", "owner-uuid"), /ASTRION_CODESPACE_NAME is not configured/);
 });
 
-test("lifecycle commands require an authenticated owner", async () => {\n  const handler = createCodespacesCommandHandler({ env });\n  await assert.rejects(() => handler("codespaces_start", null), /authenticated owner is required/);\n});\n\ntest("unrelated commands are not intercepted", async () => {
+test("lifecycle commands require an authenticated owner", async () => {
+  const handler = createCodespacesCommandHandler({ env });
+  await assert.rejects(() => handler("codespaces_start", null), /authenticated owner is required/);
+});
+
+test("unrelated commands are not intercepted", async () => {
   const handler = createCodespacesCommandHandler({ env: {} });
   assert.equal(await handler("navigate"), null);
 });
