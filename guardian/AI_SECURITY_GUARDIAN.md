@@ -25,7 +25,7 @@ The module at evo/security/ai-security-guardian.mjs exposes evaluateAiProposal. 
 It:
 1. Rejects malformed envelopes, unknown fields, invalid provider/source labels, oversized content, and non-allowlisted actions.
 2. Rejects privileged action requests including execution, shell, SQL, database writes, secret access, permission changes, commits, pushes, merges, deployment, external messages, purchases, and deletion.
-3. Rejects content matching selected high-confidence private-key/token patterns.
+3. Rejects content matching selected high-confidence private-key and credential patterns, including common OpenAI/Groq/Google key forms, bearer tokens and JWTs.
 4. Quarantines common prompt-injection phrases for review rather than following them.
 5. Allows only research, summarize, draft, classify, improve, and propose-code content as **untrusted data**.
 6. Explicitly returns no authority, no tool-execution permission, no approval capability, and no secret access.
@@ -35,7 +35,7 @@ The module deliberately does not return quarantined content in its decision obje
 ## Important limitations
 
 - Prompt injection detection is heuristic. An attacker can phrase an injection differently; a non-match is not proof that content is safe.
-- Secret-pattern detection is incomplete and does not replace secret isolation, output scanning, or credential rotation.
+- Secret-pattern detection is incomplete and can produce false positives; it does not replace secret isolation, output scanning, or credential rotation.
 - This module is not yet a universal runtime enforcement point. The current guarded paths are the shared browser provider adapter, browser planner, independent browser reviewer, autonomous coding proposal/repair agent, E.V.O. core ModelGateway, and Supabase API ModelGateway. Other model-output and external-content adapters must be checked individually; each tool adapter must enforce its own authorization independently.
 - The module does not inspect model reasoning, guarantee factual correctness, or prevent a model from hallucinating.
 - No live credential, Supabase project, deployment, workflow secret, or account permission is changed by this change.
