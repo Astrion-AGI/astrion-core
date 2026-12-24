@@ -37,6 +37,7 @@ jobs:
           if [ "$state" = "Shutdown" ]; then
             gh api --method POST "/user/codespaces/$TARGET_CODESPACE/start" >/dev/null
             for attempt in $(seq 1 60); do
+              : "$attempt"
               state="$(gh api "/user/codespaces/$TARGET_CODESPACE" --jq '.state')"
               if [ "$state" = "Available" ]; then break; fi
               sleep 5
