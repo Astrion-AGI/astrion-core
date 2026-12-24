@@ -23,8 +23,9 @@ The founder assigned the assistant an ongoing responsibility to help protect AST
 
 - Existing Guardian foundation documents are on branch `feat/evo-guardian-foundation`.
 - The architecture document now includes an AI/platform independence constitution, provider-loss response matrix, mandatory independence tests and operating mandate.
-- The branch is reviewable and separate from `main`; no pull request, merge or deployment was performed by this record.
+- The foundation is isolated from `main` on `feat/evo-guardian-foundation`; draft PR #113 was opened and marked ready for review. It remains unmerged; no production deployment occurred.
 - Independent mirror, alternate scheduler, off-provider backup and restore drills remain unimplemented/unverified.
+- The first read-only inventory and SENTINEL workflow/Supabase metadata review are recorded in `guardian/ASSET_REGISTER.md` and `guardian/SECURITY_FINDINGS.md`.
 
 ## Immediate next engineering sequence
 
