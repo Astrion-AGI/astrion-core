@@ -1,0 +1,123 @@
+name: Guardian Preservation Package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: guardian-preservation-package
+  cancel-in-progress: false
+
+jobs:
+  preserve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out complete repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Go for pinned secret scanner
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.0"
+          cache: false
+
+      - name: Install pinned Gitleaks release
+        shell: bash
+        run: |
+          set -euo pipefail
+          go install github.com/gitleaks/gitleaks/v8@v8.30.1
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          "$(go env GOPATH)/bin/gitleaks" version
+          "$(go env GOPATH)/bin/actionlint" .github/workflows/guardian-preservation-package.yml
+
+      - name: Scan all reachable Git history before packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Scan all refs and redact findings. Any finding or scanner error blocks packaging.
+          gitleaks git --log-opts="--all" --redact --no-banner --exit-code 1
+
+      - name: Create and verify full Git bundle
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/astrion-guardian-preservation"
+          mkdir -p "$out"
+          git bundle create "$out/astrion-core.bundle" --all
+          git bundle verify "$out/astrion-core.bundle"
+          git bundle list-heads "$out/astrion-core.bundle" > "$out/refs.txt"
+          test -s "$out/refs.txt"
+          commit="$(git rev-parse HEAD)"
+          commits="$(git rev-list --all --count)"
+          refs="$(wc -l < "$out/refs.txt" | tr -d ' ')"
+          cat > "$out/RESTORE.md" <<'EOF'
+          # ASTRION source recovery
+
+          This package contains a complete Git bundle of the refs fetched by the
+          workflow, a ref inventory, metadata and SHA-256 checksums.
+
+          1. Verify the archive checksum before extraction.
+          2. Verify the bundle with: git bundle verify astrion-core.bundle
+          3. Restore with: git clone astrion-core.bundle astrion-core
+          4. Inspect branches/tags with: git -C astrion-core branch -a and git -C astrion-core tag
+          5. Follow the repository README and Guardian runbooks to rebuild.
+          
+          This is a source-history backup only. It does not contain GitHub secrets,
+          Supabase data, account recovery material, domains, DNS or provider credentials.
+          The workflow artifact is temporary and expires after seven days. Download it
+          and move it to founder-controlled encrypted storage; it is not an independent
+          long-term backup while it remains on GitHub.
+          EOF
+          jq -n \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg ref "$GITHUB_REF" \
+            --arg commit "$commit" \
+            --arg generated_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg scanner "gitleaks v8.30.1; all reachable refs; no findings" \
+            --argjson commits "$commits" \
+            --argjson refs "$refs" \
+            '{repository:$repository, workflow_ref:$ref, head_commit:$commit, generated_at_utc:$generated_at, reachable_commit_count:$commits, ref_count:$refs, secret_scan:$scanner, scope:"Git source history only; no secrets or service data"}' \
+            > "$out/metadata.json"
+          (
+            cd "$out"
+            sha256sum astrion-core.bundle refs.txt metadata.json RESTORE.md > SHA256SUMS
+            sha256sum --check SHA256SUMS
+          )
+          echo "path=$out" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "commits=$commits" >> "$GITHUB_OUTPUT"
+          echo "refs=$refs" >> "$GITHUB_OUTPUT"
+
+      - name: Create compressed preservation archive
+        shell: bash
+        env:
+          PACKAGE_DIR: ${{ steps.package.outputs.path }}
+        run: |
+          set -euo pipefail
+          tar -C "$PACKAGE_DIR" -czf "$RUNNER_TEMP/astrion-core-preservation.tar.gz" .
+
+      - name: Upload temporary handoff artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrion-core-preservation-${{ github.run_id }}
+          path: ${{ runner.temp }}/astrion-core-preservation.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Report package scope
+        shell: bash
+        run: |
+          echo "A source-only preservation archive was created and uploaded."
+          echo "Commit: ${{ steps.package.outputs.commit }}"
+          echo "Reachable commits: ${{ steps.package.outputs.commits }}"
+          echo "Refs: ${{ steps.package.outputs.refs }}"
+          echo "This artifact is temporary and remains hosted by GitHub until downloaded."
