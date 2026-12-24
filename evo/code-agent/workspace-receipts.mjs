@@ -120,3 +120,50 @@ export async function reconcileWorkspaceReceipt({ root, worktree, receipt }) {
   if (unchanged === receipt.files.length) return { outcome: "not_applied", taskId: receipt.taskId, nonce: receipt.nonce, verifiedFiles: unchanged, branch, headSha };
   return { outcome: "partial", taskId: receipt.taskId, nonce: receipt.nonce, appliedFiles: applied, unchangedFiles: unchanged, branch, headSha };
 }
+
+
+/**
+ * Verify a durable filesystem receipt against the authoritative owner-bound
+ * engineering-task snapshot. This is deliberately read-only: it never changes
+ * task state, consumes/replays grants, or writes workspace files.
+ */
+export function validateWorkspaceReceiptBinding({ receipt, taskRecord }) {
+  validateReceipt(receipt);
+  const snapshot = taskRecord?.snapshot;
+  const grant = snapshot?.executionGrant;
+  const owner = taskRecord?.requested_by;
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot) ||
+      taskRecord.task_id !== receipt.taskId || snapshot.taskId !== receipt.taskId ||
+      typeof owner !== "string" || owner !== receipt.approvedBy ||
+      snapshot.requestedBy !== owner ||
+      !["executing", "testing", "blocked", "ready_for_review"].includes(snapshot.state)) {
+    throw new Error("Receipt is not bound to the authoritative owner-owned task in a recoverable state.");
+  }
+  if (!grant || typeof grant !== "object" || Array.isArray(grant) ||
+      grant.taskId !== receipt.taskId ||
+      grant.approvedBy !== owner || grant.nonce !== receipt.nonce ||
+      grant.taskHash !== receipt.taskHash || snapshot.proposalHash !== receipt.taskHash ||
+      grant.baseSha !== receipt.baseSha || snapshot.executionBaseSha !== receipt.baseSha ||
+      grant.branch !== receipt.branch || snapshot.executionBranch !== receipt.branch ||
+      !Number.isFinite(grant.expiresAt) || receipt.createdAt > grant.expiresAt) {
+    throw new Error("Receipt does not match the task's persisted one-time execution grant.");
+  }
+  const approval = Array.isArray(snapshot.approvals) && snapshot.approvals.findLast(item =>
+    item?.scope === "exact-code-task" &&
+    item.approvedBy === owner &&
+    item.taskHash === receipt.taskHash &&
+    item.consumed === true &&
+    item.expiresAt === grant.expiresAt
+  );
+  if (!approval) throw new Error("Receipt has no matching consumed owner approval in the task snapshot.");
+  return Object.freeze({
+    valid: true,
+    taskId: receipt.taskId,
+    owner,
+    nonce: receipt.nonce,
+    taskHash: receipt.taskHash,
+    baseSha: receipt.baseSha,
+    branch: receipt.branch,
+    taskState: snapshot.state
+  });
+}
