@@ -3,7 +3,7 @@
 **Status:** procedure designed; no database export has been performed.  
 **Project:** `astrion-business-assistant` (`jrkcehrkgqxueveklpsw`), PostgreSQL 17.12, `eu-west-1`.  
 **Plan:** Supabase Free.  
-**Security classification:** database dumps are sensitive. The data dump can include Auth password hashes, MFA secrets and active refresh tokens.
+**Security classification:** custom application data dumps may contain personal/customer information and must be protected. Supabase CLI dumps exclude managed Auth and Storage schemas; they do not include Auth password hashes, MFA secrets or active refresh tokens.
 
 ## 1. Current verified position
 
@@ -18,7 +18,6 @@
 
 **Migration-ledger warning:** read-only reconciliation found 16 live migration records but 17 repository migration files. Eight names have version-prefix mismatches; `202612210001_evo_created_by_index.sql` is an extra local migration not recorded as applied, and its target index is absent in the live catalog. Do not run `supabase db push`, migration repair, or reapply migrations until the mapping and pending change are reviewed against a verified backup in an isolated target.
 
-**Migration-ledger warning:** a read-only comparison found eight of the 16 live migration versions have timestamp prefixes that differ from the matching repository migration filenames. See the Asset Register for the exact mapping. This does not prove schema drift, but it can confuse CLI migration status and cause replay attempts. Do not run `supabase db push`, migration repair, or reapply migrations until the version mapping is reconciled and tested against a backup in an isolated target.
 
 Before exporting:
 
