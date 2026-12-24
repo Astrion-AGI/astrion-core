@@ -42,7 +42,8 @@ INSERT INTO private.evo_engineering_tasks (
   )
 );
 
-DO $$
+SET LOCAL ROLE authenticated;
+DO $
 DECLARE
   command_id uuid;
 BEGIN
@@ -56,6 +57,16 @@ BEGIN
       'baseRef', 'main'
     )
   );
+  PERFORM set_config('test.owner_a_command_id', command_id::text, true);
+END;
+$;
+RESET ROLE;
+
+DO $
+DECLARE
+  command_id uuid;
+BEGIN
+  command_id := current_setting('test.owner_a_command_id')::uuid;
   UPDATE private.evo_control_commands
   SET status = 'completed',
       completed_at = now(),
@@ -64,9 +75,8 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Synthetic engineering command could not be completed.';
   END IF;
-  PERFORM set_config('test.owner_a_command_id', command_id::text, true);
 END;
-$$;
+$;
 
 SET LOCAL ROLE authenticated;
 
