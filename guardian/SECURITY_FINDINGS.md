@@ -22,7 +22,7 @@ Severity is a triage label, not proof of exploitation. Findings require follow-u
 **Evidence:** workflow files use mutable tags such as `actions/checkout@v4`, `actions/setup-node@v4`, `actions/upload-artifact@v4`, `actions/setup-python@v5` and `denoland/setup-deno@v2`.  
 **Risk:** tags can move to different code, including in workflows that handle secrets.  
 **Mitigation:** pin third-party actions to reviewed full commit SHAs and automate reviewed updates.  
-**Status:** open; no action references changed.
+**Status:** remediated in PR #118: all external actions in the workflow inventory are pinned to full commit SHAs with verified GitHub commit signatures. A CI policy check now rejects non-SHA action references. Future updates must review and pin a verified full SHA.
 
 ### SNT-002 — Codespaces secret bridge and remote bootstrap
 **Severity:** High  
@@ -78,7 +78,7 @@ Severity is a triage label, not proof of exploitation. Findings require follow-u
 **Evidence:** `.github/workflows/evo-codespace-metadata.yml` had a `push` trigger scoped to changes to that workflow file and used `ASTRION_CODESPACES_TOKEN` to enumerate account Codespaces and read their metadata. Although the workflow did not intentionally mutate Codespaces, the token may carry write-capable scopes, which are not inspectable through the connected tools.  
 **Risk:** merging a workflow edit automatically executes the edited workflow with a potentially powerful token. Read-only intended behavior does not neutralize the risk of workflow-code execution under a privileged credential.  
 **Mitigation:** remove the push trigger; retain manual dispatch only; verify token scopes/expiry and consider a read-only token for discovery.  
-**Status:** proposed in PR #117; no token values or Codespace state accessed or changed.
+**Status:** remediated in merged PR #117: automatic push trigger removed; manual dispatch retained. No token values or Codespace state were accessed or changed.
 
 ## Supabase and recovery observations
 
@@ -100,3 +100,10 @@ Severity is a triage label, not proof of exploitation. Findings require follow-u
 3. Pin third-party actions to reviewed full SHAs.
 4. Declare explicit least-privilege permissions in every workflow.
 5. Complete encrypted database export and isolated restore.
+
+
+## Follow-up verification — 2026-12-24
+
+- PR #117 merged as `45f21c5decd009ea85d449bcb4e894afc461d2df`; Codespaces discovery is manual-only.
+- PR #118 pins all external GitHub Actions references to full commit SHAs and adds a repository-wide CI check to prevent mutable action references from returning.
+- Each pinned upstream commit was retrieved from its repository's Git reference and its GitHub commit signature verification reported `verified: true` before use. Exact references are recorded in `guardian/ACTION_PINNING_INVENTORY.md`.
