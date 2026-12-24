@@ -10,6 +10,27 @@ permissions:
   contents: read
 
 jobs:
+  privileged-workflow-lint:
+    name: Privileged workflow syntax and policy lint
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.x"
+      - name: Install pinned actionlint
+        run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Lint all four changed privileged workflows
+        run: |
+          "$(go env GOPATH)/bin/actionlint" \
+            .github/workflows/evo-codespaces-secret-bridge.yml \
+            .github/workflows/evo-codespace-regenerate-session.yml \
+            .github/workflows/evo-emergency-log-cleanup.yml \
+            .github/workflows/evo-create-browser-codespace.yml
   supabase-api-smoke-test:
     name: Supabase API smoke test
     runs-on: ubuntu-latest
