@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/evo-codespace-main-sync.yml'
+      - '.devcontainer/**'
   workflow_dispatch:
 
 permissions:
@@ -83,9 +84,6 @@ jobs:
           ROOT="/workspaces/astrion-core"
           cd "$ROOT"
           test "$(git rev-parse --show-toplevel)" = "$ROOT"
-
-          # The only known local edit is package-lock.json. Preserve it in a
-          # Git stash, but stop if any additional file has changed.
           STATUS="$(git status --porcelain)"
           if [[ -n "$STATUS" ]]; then
             while IFS= read -r line; do
@@ -104,20 +102,17 @@ jobs:
             git status --short
             exit 21
           fi
-
           OLD_HEAD="$(git rev-parse HEAD)"
           OLD_BRANCH="$(git branch --show-current)"
           echo "Current branch: $OLD_BRANCH"
           echo "Current commit: $OLD_HEAD"
           git fetch origin main
-
           BACKUP="backup/pre-main-sync-$(date -u +%Y%m%dT%H%M%SZ)"
           git branch "$BACKUP" "$OLD_HEAD"
           echo "Recovery branch created: $BACKUP"
           if git stash list -1 | grep -q 'ASTRION pre-main-sync package-lock preservation'; then
             echo "Local package-lock edit preserved in Git stash."
           fi
-
           SWITCHED=0
           rollback() {
             status=$?
@@ -129,14 +124,11 @@ jobs:
             exit "$status"
           }
           trap rollback EXIT
-
           git switch -C main origin/main
           SWITCHED=1
-
           cd "$ROOT/evo/browser-agent"
           npm ci --no-audit --no-fund
           npm test
-
           cd "$ROOT"
           if [[ -f /tmp/astrion-evo.pid ]]; then
             PID="$(cat /tmp/astrion-evo.pid 2>/dev/null || true)"
@@ -158,7 +150,6 @@ jobs:
               fi
             fi
           fi
-
           bash .devcontainer/start-evo.sh
           curl --silent --show-error --fail --max-time 10 http://127.0.0.1:41739/health
           echo
