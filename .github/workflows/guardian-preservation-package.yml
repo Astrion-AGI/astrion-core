@@ -2,11 +2,6 @@ name: Guardian Preservation Package
 
 on:
   workflow_dispatch:
-  # Temporary bootstrap trigger: workflow/config changes on main run preservation; remove after success.
-  push:
-    paths:
-      - .github/workflows/guardian-preservation-package.yml
-      - .gitleaks.toml
 
 permissions:
   contents: read
