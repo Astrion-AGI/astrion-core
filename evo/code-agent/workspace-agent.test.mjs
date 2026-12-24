@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
-import { createHash, randomBytes } from "node:crypto";\nimport { readWorkspaceReceipt, reconcileWorkspaceReceipt } from "./workspace-receipts.mjs";
+import { createHash, randomBytes } from "node:crypto";
+import { readWorkspaceReceipt, reconcileWorkspaceReceipt } from "./workspace-receipts.mjs";
 
 const execFile = promisify(execFileCallback);
 const temp = await mkdtemp(path.join(os.tmpdir(), "astrion-evo-workspace-test-"));
