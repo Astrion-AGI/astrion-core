@@ -2,6 +2,11 @@
 -- The authenticated owner never supplies a workspace_apply envelope. A service-role
 -- controller may enqueue only after the exact task approval has been consumed.
 
+-- Enforce one-time grant uniqueness even across different task rows.
+CREATE UNIQUE INDEX IF NOT EXISTS evo_control_commands_workspace_apply_nonce_idx
+  ON private.evo_control_commands ((payload->'approval'->>'nonce'))
+  WHERE command = 'workspace_apply';
+
 CREATE OR REPLACE FUNCTION public.evo_enqueue_approved_engineering_apply(
   p_task_id text,
   p_expected_revision integer,
