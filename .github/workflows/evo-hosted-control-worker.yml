@@ -38,6 +38,35 @@ jobs:
             echo "Hosted worker inactive: required repository Actions secrets are not configured."
           fi
 
+      - name: Probe existing GitHub Codespaces usage visibility (fail closed)
+        if: steps.guard.outputs.ready == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo "Codespaces usage visibility: unavailable (no existing GitHub token)."
+            exit 0
+          fi
+          username="$(gh api /user --jq '.login' 2>/dev/null || true)"
+          if [[ -z "$username" ]]; then
+            echo "Codespaces usage visibility: unavailable (could not identify token account)."
+            exit 0
+          fi
+          body="$(mktemp)"
+          trap 'rm -f "$body"' EXIT
+          status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "X-GitHub-Api-Version: 2026-03-10" \
+            "https://api.github.com/users/$username/settings/billing/usage/summary?year=$(date -u +%Y)&month=$(date -u +%-m)")"
+          if [[ "$status" != "200" ]]; then
+            echo "Codespaces usage visibility: unavailable (HTTP $status); automatic wake remains disabled."
+            exit 0
+          fi
+          jq -c '[.usageItems[]? | select((.product // "" | ascii_downcase) == "codespaces") | {product,sku,unitType,grossQuantity,discountQuantity,netQuantity}]' "$body"
+          echo "Codespaces billing usage report retrieved. This report is not treated as proof of remaining free allowance; no automatic wake was enabled."
       - name: Check out ASTRION
         if: steps.guard.outputs.ready == 'true'
         uses: actions/checkout@v4
