@@ -148,9 +148,21 @@ export function recordEngineeringApproval(task, { approvedBy, taskHash, expiresA
 }
 
 export function consumeEngineeringApproval(task, { approvedBy, taskHash, now = Date.now() }) {
+  if (!task || task.state !== "awaiting_approval") throw new Error("The task must be awaiting approval before an approval can be consumed.");
+  if (approvedBy !== task.requestedBy) throw new Error("Only the requesting owner may consume this engineering approval.");
+  if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash) || taskHash !== task.proposalHash) {
+    throw new Error("Approval consumption must match the exact current proposal hash.");
+  }
   const next = clone(task);
-  const approval = next.approvals.findLast(item => item.scope === "exact-code-task" && item.approvedBy === approvedBy && item.taskHash === taskHash && item.taskHash === task.proposalHash && !item.consumed);
-  if (!approval || approval.expiresAt <= now) throw new Error("No valid unconsumed approval exists for this exact proposal.");
+  const approval = next.approvals.findLast(item =>
+    item.scope === "exact-code-task" &&
+    item.approvedBy === task.requestedBy &&
+    item.taskHash === task.proposalHash &&
+    !item.consumed &&
+    Number.isFinite(item.expiresAt) &&
+    item.expiresAt > now
+  );
+  if (!approval) throw new Error("No valid unconsumed approval exists for this exact proposal.");
   approval.consumed = true;
   approval.consumedAt = new Date(now).toISOString();
   return next;
@@ -162,7 +174,14 @@ export function getEngineeringTaskCapabilities(task) {
     canInspect: ["queued", "inspecting", "blocked", "failed"].includes(state),
     canPlan: ["planning", "blocked"].includes(state),
     canRequestApproval: state === "planning" && Array.isArray(task.plan) && task.plan.length > 0 && /^[a-f0-9]{64}$/.test(task.proposalHash || ""),
-    canExecuteCode: state === "awaiting_approval" && task.approvals.some(a => !a.consumed && a.expiresAt > Date.now()),
+    canExecuteCode: state === "awaiting_approval" && Array.isArray(task.approvals) && task.approvals.some(a =>
+      a.scope === "exact-code-task" &&
+      a.approvedBy === task.requestedBy &&
+      a.taskHash === task.proposalHash &&
+      !a.consumed &&
+      Number.isFinite(a.expiresAt) &&
+      a.expiresAt > Date.now()
+    ),
     canTest: state === "testing",
     canRepair: state === "testing",
     canDeliverForReview: state === "ready_for_review",
