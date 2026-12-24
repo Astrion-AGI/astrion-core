@@ -1,6 +1,8 @@
 {
   "name": "ASTRION E.V.O. Browser Agent",
-  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
   "features": {
     "ghcr.io/devcontainers/features/sshd:1": {
       "version": "latest"
@@ -17,7 +19,7 @@
     }
   },
   "postCreateCommand": "cd evo/browser-agent && npm install --no-audit --no-fund && npx playwright install --with-deps chromium",
-  "postStartCommand": "bash .devcontainer/start-evo.sh",
+  "postStartCommand": "sudo mkdir -p /run/sshd && sudo service ssh start && bash .devcontainer/start-evo.sh",
   "shutdownAction": "stopContainer",
   "postAttachCommand": "bash .devcontainer/start-evo.sh"
 }
