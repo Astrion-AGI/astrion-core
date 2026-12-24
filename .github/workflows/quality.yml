@@ -195,6 +195,7 @@ jobs:
         run: |
           node --check evo/code-agent/write-policy.mjs
           node --check evo/code-agent/workspace-agent.mjs
+          node --check evo/code-agent/workspace-receipts.mjs
           node --check evo/browser-agent/control-protocol.mjs
           node --check evo/browser-agent/control-worker.mjs
           bash -n .devcontainer/start-evo.sh
