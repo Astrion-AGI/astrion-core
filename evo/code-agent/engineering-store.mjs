@@ -1,3 +1,5 @@
+import { buildApprovedWorkspaceApplyCommand } from "./engineering-execution-bridge.mjs";
+
 const MAX_BODY_BYTES = 2_000_000;
 
 function validateBaseUrl(value) {
@@ -75,6 +77,8 @@ export class EngineeringTaskStore {
         grant.taskHash !== task.proposalHash || grant.approvedBy !== task.requestedBy) {
       throw new Error("Approved E.V.O. apply requires the next exact owner-approved task revision and grant.");
     }
+    // Validate the same finite command envelope the SQL bridge will persist.
+    buildApprovedWorkspaceApplyCommand(task, grant);
     return this.rpc("evo_enqueue_approved_engineering_apply", {
       p_task_id: task.taskId,
       p_expected_revision: expectedRevision,
