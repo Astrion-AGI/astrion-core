@@ -42,9 +42,6 @@ jobs:
             exit 1
           fi
 
-          # Refresh the existing checkout without overwriting uncommitted Codespace work.
-          git -C /workspaces/astrion-core pull --ff-only origin main
-
           # Send the credentials only over the encrypted Codespaces SSH channel.
           # The generated script is piped directly to the remote shell; values
           # are never printed in Actions logs or written to persistent files.
@@ -57,6 +54,7 @@ jobs:
           print("set -euo pipefail")
           print("export ASTRION_EVO_PAYLOAD_B64='" + payload + "'")
           print("cd /workspaces/astrion-core")
+          print("git pull --ff-only origin main")
           print("node --input-type=module <<'NODE'")
           print(r"""
           import { spawn } from "node:child_process";
