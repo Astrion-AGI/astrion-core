@@ -33,11 +33,12 @@ jobs:
             APP="$PWD/evo/browser-agent"
             for variable in ASTRION_SUPABASE_URL ASTRION_SUPABASE_BACKEND_KEY; do
               if printenv "$variable" >/dev/null 2>&1; then
-                echo "$variable=set"
+                echo "ssh-shell $variable=set"
               else
-                echo "$variable=missing"
+                echo "ssh-shell $variable=missing"
               fi
             done
+            bash -lc 'for variable in ASTRION_SUPABASE_URL ASTRION_SUPABASE_BACKEND_KEY; do if printenv "$variable" >/dev/null 2>&1; then echo "login-shell $variable=set"; else echo "login-shell $variable=missing"; fi; done'
             bash .devcontainer/start-evo.sh
             WORKER_PIDFILE=/tmp/astrion-evo-control-worker.pid
             worker_ok=0
@@ -48,6 +49,13 @@ jobs:
                   worker_cmd="$(tr "\\0" " " < "/proc/$worker_pid/cmdline" 2>/dev/null || true)"
                   worker_cwd="$(readlink "/proc/$worker_pid/cwd" 2>/dev/null || true)"
                   if [[ "$worker_cmd" == *"control-worker.mjs"* && "$worker_cwd" == "$APP" ]]; then
+                    for variable in ASTRION_SUPABASE_URL ASTRION_SUPABASE_BACKEND_KEY; do
+                      if tr "\\0" "\\n" < "/proc/$worker_pid/environ" | grep -q "^$variable="; then
+                        echo "worker $variable=set"
+                      else
+                        echo "worker $variable=missing"
+                      fi
+                    done
                     worker_ok=1
                     break
                   fi
