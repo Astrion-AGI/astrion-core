@@ -60,7 +60,7 @@ export class EngineeringTaskStore {
 
   async save(task, expectedRevision) {
     if (!task || task.schemaVersion !== 1 || typeof task.taskId !== "string" ||
-        !Number.isInteger(expectedRevision) || task.revision !== expectedRevision + 2) {
+        !Number.isInteger(expectedRevision) || task.revision !== expectedRevision + 1) {
       throw new Error("E.V.O. task update requires the next exact revision.");
     }
     return this.rpc("evo_update_engineering_task", {
@@ -73,7 +73,7 @@ export class EngineeringTaskStore {
   async enqueueApprovedApply(task, expectedRevision, grant) {
     if (!task || task.schemaVersion !== 1 || task.state !== "executing" ||
         typeof task.taskId !== "string" || !Number.isInteger(expectedRevision) ||
-        task.revision !== expectedRevision + 1 || !grant || grant.taskId !== task.taskId ||
+        task.revision !== expectedRevision + 2 || !grant || grant.taskId !== task.taskId ||
         grant.taskHash !== task.proposalHash || grant.approvedBy !== task.requestedBy) {
       throw new Error("Approved E.V.O. apply requires the next exact owner-approved task revision and grant.");
     }
