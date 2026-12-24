@@ -10,14 +10,18 @@ declare
   v_attempts integer;
   v_event_count integer;
 begin
-  -- A transient read-only failure is delayed and retried, then can complete.
+  -- Hosted read-only commands are isolated from the Codespace workspace lane.
   insert into private.evo_control_commands(command, payload)
   values ('github_issues', '{}'::jsonb)
   returning id into v_id;
 
-  v_claim := public.evo_claim_command();
+  v_claim := public.evo_claim_controller_command();
+  if v_claim is not null then
+    raise exception 'Codespace worker claimed a hosted-agent command.';
+  end if;
+  v_claim := public.evo_claim_controller_command();
   if v_claim is null or (v_claim->>'id')::uuid <> v_id or (v_claim->>'attempt_count')::integer <> 1 then
-    raise exception 'Read-only command was not claimed with attempt 1.';
+    raise exception 'Hosted read-only command was not claimed with attempt 1.';
   end if;
 
   if not public.evo_complete_command(v_id, null, 'HTTP 503', true) then
@@ -79,7 +83,7 @@ begin
       lease_expires_at = now() - interval '3 minutes'
   where id = v_id;
 
-  perform public.evo_claim_command();
+  perform public.evo_claim_controller_command();
   select status, attempt_count into v_status, v_attempts
   from private.evo_control_commands where id = v_id;
   if v_status <> 'queued' or v_attempts <> 1 then
@@ -119,7 +123,7 @@ begin
     raise exception 'Expired execute command was incorrectly requeued.';
   end if;
 
-  -- Exhausting the bounded attempt budget dead-letters an expired read command.
+  -- Exhausting the bounded attempt budget dead-letters an expired hosted read command.
   insert into private.evo_control_commands(command, payload, attempt_count)
   values ('github_repositories', '{}'::jsonb, 2)
   returning id into v_id;
@@ -142,7 +146,10 @@ begin
 
   if has_function_privilege('anon', 'public.evo_claim_command()', 'EXECUTE')
      or has_function_privilege('authenticated', 'public.evo_claim_command()', 'EXECUTE')
-     or not has_function_privilege('service_role', 'public.evo_claim_command()', 'EXECUTE') then
+     or not has_function_privilege('service_role', 'public.evo_claim_command()', 'EXECUTE')
+     or has_function_privilege('anon', 'public.evo_claim_controller_command()', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.evo_claim_controller_command()', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.evo_claim_controller_command()', 'EXECUTE') then
     raise exception 'Queue claim function ACL is not service-role-only.';
   end if;
 
