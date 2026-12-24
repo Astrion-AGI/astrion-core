@@ -193,6 +193,7 @@ jobs:
           node-version: 22
       - name: Check E.V.O. workspace agent syntax
         run: |
+          node --check evo/security/ai-security-guardian.mjs
           node --check evo/code-agent/write-policy.mjs
           node --check evo/code-agent/workspace-agent.mjs
           node --check evo/browser-agent/control-protocol.mjs
