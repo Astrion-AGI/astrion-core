@@ -198,6 +198,7 @@ jobs:
           node --check evo/security/ai-security-guardian.mjs
           node --check evo/browser-agent/planner.mjs
           node --check evo/browser-agent/model-review.mjs
+          node --check evo/browser-agent/model-providers.mjs
           node --check evo/code-agent/autonomous-agent.mjs
           node --check evo/code-agent/write-policy.mjs
           node --check evo/code-agent/workspace-agent.mjs
@@ -207,7 +208,7 @@ jobs:
           node --check prototype/auth-client.mjs
           python3 -c 'import re; s=open("evo/index.html").read(); m=re.findall(r"<script type=\"module\">(.*?)</script>", s, re.S); assert m; print(m[-1])' | node --check --input-type=module
       - name: Run E.V.O. coding and Codespace protocol tests
-        run: node --test evo/security/*.test.mjs evo/code-agent/*.test.mjs evo/browser-agent/control-protocol.test.mjs evo/browser-agent/evo-codespaces-start-ui.test.mjs evo/browser-agent/model-review.test.mjs evo/browser-agent/browser-guard.test.mjs
+        run: node --test evo/security/*.test.mjs evo/code-agent/*.test.mjs evo/browser-agent/control-protocol.test.mjs evo/browser-agent/evo-codespaces-start-ui.test.mjs evo/browser-agent/model-review.test.mjs evo/browser-agent/model-providers.test.mjs evo/browser-agent/browser-guard.test.mjs
 
   evo-repository-health-tests:
     name: E.V.O. repository health reporter tests
