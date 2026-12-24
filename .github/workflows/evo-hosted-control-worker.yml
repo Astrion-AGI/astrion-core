@@ -81,19 +81,11 @@ jobs:
           cache: npm
           cache-dependency-path: evo/browser-agent/package-lock.json
 
-      - name: Cache Playwright browser binaries
-        if: steps.guard.outputs.ready == 'true'
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-1.57.0-${{ hashFiles('evo/browser-agent/package-lock.json') }}
-
       - name: Install browser worker dependencies
         if: steps.guard.outputs.ready == 'true'
         working-directory: evo/browser-agent
         run: |
           npm ci --no-audit --no-fund
-          npx playwright install --with-deps chromium
 
       - name: Run bounded queue consumer
         if: steps.guard.outputs.ready == 'true'
