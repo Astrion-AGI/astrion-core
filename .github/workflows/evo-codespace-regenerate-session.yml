@@ -15,8 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
-      - name: Locate the E.V.O. checkout safely
-        id: locate
+      - name: Restart E.V.O. and verify fresh session
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
           TARGET_CODESPACE: fictional-robot-vp7jv7p4ww6ghwr69
@@ -25,5 +24,37 @@ jobs:
           set -euo pipefail
           test -n "${GH_TOKEN:-}"
           state="$(gh api "/user/codespaces/$TARGET_CODESPACE" --jq '.state')"
-          test "$state" = "Available"
-          gh codespace ssh -c "$TARGET_CODESPACE" -- 'set -eu; printf "HOME=%s\n" "$HOME"; printf "PWD=%s\n" "$PWD"; find /workspaces -maxdepth 5 -type f -path "*/evo/browser-agent/server.mjs" -print 2>/dev/null'
+          if [ "$state" != "Available" ]; then
+            echo "::error::Target Codespace is not Available (state: $state)."
+            exit 1
+          fi
+          gh codespace ssh -c "$TARGET_CODESPACE" -- 'set -eu
+            cd /workspaces/astrion-core
+            APP="$PWD/evo/browser-agent"
+            PIDFILE=/tmp/astrion-evo.pid
+            if [ -f "$PIDFILE" ]; then
+              pid="$(cat "$PIDFILE")"
+              if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+                cmd="$(tr "\0" " " < "/proc/$pid/cmdline" 2>/dev/null || true)"
+                cwd="$(readlink "/proc/$pid/cwd" 2>/dev/null || true)"
+                if [[ "$cmd" == *"server.mjs"* && "$cwd" == "$APP" ]]; then
+                  kill "$pid"
+                  for attempt in $(seq 1 15); do
+                    kill -0 "$pid" 2>/dev/null || break
+                    sleep 1
+                  done
+                  if kill -0 "$pid" 2>/dev/null; then
+                    echo "E.V.O. server did not stop cleanly." >&2
+                    exit 1
+                  fi
+                else
+                  echo "PID file did not identify the expected E.V.O. server; refusing to signal it." >&2
+                  exit 1
+                fi
+              fi
+            fi
+            bash .devcontainer/start-evo.sh
+            curl --silent --show-error --fail --max-time 10 http://127.0.0.1:41739/health |
+              jq -e "{service,version,mode,status,planner:{provider:.planner.provider,configured:.planner.configured,model:.planner.model}}"
+          '
+          echo "E.V.O. restarted and its transient pairing/session credentials were regenerated."
