@@ -15,6 +15,22 @@ launch_control_worker() {
     echo "E.V.O. browser is available locally; remote command bridge is disabled until its two Codespaces secrets are configured."
     return 0
   fi
+  local supervisor_pidfile="/tmp/astrion-evo-control-supervisor.pid"
+  if [[ -f "$supervisor_pidfile" ]]; then
+    local supervisor_pid supervisor_cmd supervisor_cwd
+    supervisor_pid="$(cat "$supervisor_pidfile" 2>/dev/null || true)"
+    if [[ "$supervisor_pid" =~ ^[0-9]+$ ]] && kill -0 "$supervisor_pid" 2>/dev/null; then
+      supervisor_cmd="$(tr '\0' ' ' < "/proc/$supervisor_pid/cmdline" 2>/dev/null || true)"
+      supervisor_cwd="$(readlink "/proc/$supervisor_pid/cwd" 2>/dev/null || true)"
+      if [[ "$supervisor_cmd" == *"worker-supervisor.mjs"* && "$supervisor_cwd" == "$APP" ]]; then
+        echo "E.V.O. command worker supervisor is already running (PID $supervisor_pid)."
+        return 0
+      fi
+      echo "Supervisor PID file points to an unverified live process; refusing to signal it or launch a duplicate." >&2
+      return 1
+    fi
+    rm -f "$supervisor_pidfile"
+  fi
   if [[ -f "$WORKER_PIDFILE" ]]; then
     local worker_pid worker_cmd worker_cwd
     worker_pid="$(cat "$WORKER_PIDFILE" 2>/dev/null || true)"
@@ -22,8 +38,6 @@ launch_control_worker() {
       worker_cmd="$(tr '\0' ' ' < "/proc/$worker_pid/cmdline" 2>/dev/null || true)"
       worker_cwd="$(readlink "/proc/$worker_pid/cwd" 2>/dev/null || true)"
       if [[ "$worker_cmd" == *"control-worker.mjs"* && "$worker_cwd" == "$APP" ]]; then
-        # Replace the verified worker so a Codespace that was already running
-        # loads the worker code from the current checkout after an update.
         kill "$worker_pid" 2>/dev/null || true
         for attempt in $(seq 1 10); do
           kill -0 "$worker_pid" 2>/dev/null || break
@@ -40,8 +54,8 @@ launch_control_worker() {
     fi
     rm -f "$WORKER_PIDFILE"
   fi
-  nohup node control-worker.mjs >>"$LOG" 2>&1 </dev/null 9>&- &
-  echo "E.V.O. remote command worker launched (PID $!)."
+  nohup node worker-supervisor.mjs >>"$LOG" 2>&1 </dev/null 9>&- &
+  echo "E.V.O. remote command supervisor launched (PID $!)."
 }
 
 # Codespaces may invoke postStartCommand and postAttachCommand close together.
