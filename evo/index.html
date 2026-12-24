@@ -27,11 +27,11 @@
 <div class="actions"><button id="workspaceInspect" class="btn secondary">Inspect Codespace</button><button id="workspaceRefresh" class="btn secondary">Refresh command result</button></div>
 <div class="actions">
 <button id="codespacesStatus" class="btn secondary">Check Codespace status</button>
-<button id="codespacesStart" class="btn primary" disabled>Start requires external controller</button>
+<button id="codespacesStart" class="btn primary">Start mainline Codespace</button>
 <button id="codespacesStop" class="btn secondary">Stop Codespace</button>
 <button id="codespacesRestart" class="btn secondary">Restart Codespace</button>
 </div>
-<p class="muted">Lifecycle controls target only the configured Codespace. Stop and restart intentionally disconnect this session; the command is queued before shutdown. Each action requires confirmation. Important: because this controller runs inside the target Codespace, it cannot wake itself after a full shutdown. Starting a stopped Codespace requires an independent always-on controller, which is not yet included.</p>
+<p class="muted">Lifecycle controls target only the configured mainline Codespace. Each action requires confirmation. Start is sent through the independent hosted controller; it may take several minutes to be picked up. GitHub usage may incur charges if included quota is exhausted. The backup Codespace is not targeted.</p>
 <label for="workspaceReadPath">Read a project file</label><div class="actions"><input id="workspaceReadPath" class="field" style="flex:1;min-width:180px" value="evo/index.html"><button id="workspaceRead" class="btn secondary">Read file</button></div>
 <label for="workspaceObjective">Code task objective</label><input id="workspaceObjective" class="field" maxlength="1000" placeholder="Describe the code change">
 <div class="actions"><button id="workspaceTaskRegister" class="btn secondary">Register persistent E.V.O. task</button><button id="workspaceTaskRefresh" class="btn secondary" disabled>Refresh saved task</button></div>
@@ -265,7 +265,17 @@ async function runCodespacesStatus() {
   } catch (e) { status("workspaceCommandStatus", e.message, true); }
 }
 async function runCodespacesStart() {
-  status("workspaceCommandStatus", "Starting a fully stopped Codespace requires an independent always-on controller. This E.V.O. worker runs inside the target Codespace and cannot wake itself.", true);
+  if (!confirm("Queue a start request for the configured mainline Codespace? GitHub Codespaces usage may incur charges if included quota is exhausted; current remaining allowance has not been verified. The backup Codespace will not be touched.")) return;
+  try {
+    const id = await enqueueWorkspace("codespaces_start");
+    workspaceOutput({
+      id,
+      command: "codespaces_start",
+      status: "queued",
+      note: "The independent hosted controller checks the queue on its schedule. Starting may take several minutes. Refresh command result to inspect completion."
+    });
+    status("workspaceCommandStatus", "Mainline Codespace start request queued. The hosted controller will process it; no backup Codespace was targeted.");
+  } catch (e) { status("workspaceCommandStatus", e.message, true); }
 }
 async function runCodespacesStopOrRestart(command) {
   const action = command === "codespaces_stop" ? "stop" : "restart";
