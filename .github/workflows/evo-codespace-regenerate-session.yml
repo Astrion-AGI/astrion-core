@@ -42,6 +42,9 @@ jobs:
             exit 1
           fi
 
+          # Refresh the existing checkout without overwriting uncommitted Codespace work.
+          git -C /workspaces/astrion-core pull --ff-only origin main
+
           # Send the credentials only over the encrypted Codespaces SSH channel.
           # The generated script is piped directly to the remote shell; values
           # are never printed in Actions logs or written to persistent files.
@@ -80,6 +83,11 @@ jobs:
           let verified = false;
           for (let attempt = 0; attempt < 25; attempt++) {
             try {
+              const supervisorPid = Number((await readFile("/tmp/astrion-evo-control-supervisor.pid", "utf8")).trim());
+              if (!Number.isSafeInteger(supervisorPid) || supervisorPid <= 1) throw new Error("Invalid supervisor PID.");
+              const supervisorCmd = await readFile("/proc/" + supervisorPid + "/cmdline", "utf8");
+              const supervisorCwd = await readlink("/proc/" + supervisorPid + "/cwd");
+              if (!supervisorCmd.includes("worker-supervisor.mjs") || supervisorCwd !== app) throw new Error("Supervisor process identity check failed.");
               const pid = Number((await readFile("/tmp/astrion-evo-control-worker.pid", "utf8")).trim());
               if (!Number.isSafeInteger(pid) || pid <= 1) throw new Error("Invalid worker PID.");
               const cmdline = await readFile("/proc/" + pid + "/cmdline", "utf8");
@@ -97,6 +105,7 @@ jobs:
                   mode: health.mode,
                   status: health.status,
                   worker: "running",
+                  supervisor: "running",
                   backendUrlPresent: urlSet,
                   backendKeyPresent: keySet
                 }));
