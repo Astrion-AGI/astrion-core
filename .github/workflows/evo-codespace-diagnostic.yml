@@ -1,12 +1,13 @@
 name: E.V.O. Codespace Diagnostic
 on:
-  schedule:
-    - cron: "*/5 * * * *"
+  push:
+    paths:
+      - '.github/workflows/evo-codespace-diagnostic.yml'
   workflow_dispatch:
 jobs:
   inspect:
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - name: Read-only Codespace runtime check
         env:
@@ -15,7 +16,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          command -v gh
           remote_script=$(cat <<'REMOTE'
           set +e
           cd /workspaces/astrion-core 2>/dev/null || cd "$HOME"
