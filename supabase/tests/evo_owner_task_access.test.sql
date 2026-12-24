@@ -206,13 +206,14 @@ BEGIN
     'approvedBy','31111111-1111-4111-8111-111111111111','baseSha',repeat('b',40),
     'branch','evo/task-task-bridge-0001','expiresAt',v_expiry,'nonce',repeat('c',32));
   v_snapshot := jsonb_set(v_snapshot,'{state}','"executing"'::jsonb);
-  v_snapshot := jsonb_set(v_snapshot,'{revision}','3'::jsonb);
+  v_snapshot := jsonb_set(v_snapshot,'{revision}','4'::jsonb);
   v_snapshot := jsonb_set(v_snapshot,'{executionGrant}',v_grant);
   v_snapshot := jsonb_set(v_snapshot,'{events}',(v_snapshot->'events')||jsonb_build_array(
-    jsonb_build_object('revision',3,'from','awaiting_approval','to','executing')));
+    jsonb_build_object('revision',3,'from','awaiting_approval','to','awaiting_approval'),
+    jsonb_build_object('revision',4,'from','awaiting_approval','to','executing')));
   v_result := public.evo_enqueue_approved_engineering_apply('task-bridge-0001',2,v_snapshot,v_grant);
   v_command_id := (v_result->>'command_id')::uuid;
-  IF v_result->>'state'<>'executing' OR (v_result->>'revision')::integer<>3 THEN
+  IF v_result->>'state'<>'executing' OR (v_result->>'revision')::integer<>4 THEN
     RAISE EXCEPTION 'Approved task and queue handoff did not transition atomically.';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM private.evo_control_commands WHERE id=v_command_id
