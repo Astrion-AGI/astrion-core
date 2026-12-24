@@ -76,6 +76,7 @@ test("rejects malformed receipt identities and arbitrary paths", async () => {
 test("binds receipts to the persisted owner, consumed approval and one-time execution grant", async () => {
   const { validateWorkspaceReceiptBinding } = await import("./workspace-receipts.mjs");
   const grantExpiry = Date.now() + 60_000;
+  const consumedAt = new Date().toISOString();
   const boundReceipt = {
     ...receipt,
     createdAt: Date.now(),
