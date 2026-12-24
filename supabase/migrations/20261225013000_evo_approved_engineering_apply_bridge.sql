@@ -21,6 +21,7 @@ AS $function$
 DECLARE
   v_task private.evo_engineering_tasks;
   v_event jsonb;
+  v_approval_event jsonb;
   v_command_id uuid;
   v_owner uuid;
   v_revision integer;
@@ -44,6 +45,7 @@ BEGIN
   v_owner := v_task.requested_by;
   v_revision := coalesce((p_snapshot->>'revision')::integer, -1);
   v_event := p_snapshot->'events'->(jsonb_array_length(p_snapshot->'events') - 1);
+  v_approval_event := p_snapshot->'events'->(jsonb_array_length(p_snapshot->'events') - 2);
   v_expiry := (p_grant->>'expiresAt')::bigint;
 
   IF v_task.state <> 'awaiting_approval'
@@ -51,8 +53,12 @@ BEGIN
      OR p_snapshot->>'taskId' IS DISTINCT FROM p_task_id
      OR p_snapshot->>'requestedBy' IS DISTINCT FROM v_owner::text
      OR p_snapshot->>'state' IS DISTINCT FROM 'executing'
-     OR v_revision IS DISTINCT FROM p_expected_revision + 1
+     OR v_revision IS DISTINCT FROM p_expected_revision + 2
+     OR (v_approval_event->>'revision')::integer IS DISTINCT FROM p_expected_revision + 1
+     OR v_approval_event->>'from' IS DISTINCT FROM 'awaiting_approval'
+     OR v_approval_event->>'to' IS DISTINCT FROM 'awaiting_approval'
      OR (v_event->>'revision')::integer IS DISTINCT FROM v_revision
+     OR v_event->>'from' IS DISTINCT FROM 'awaiting_approval'
      OR v_event->>'to' IS DISTINCT FROM 'executing'
      OR p_snapshot->>'proposalHash' IS DISTINCT FROM v_task.snapshot->>'proposalHash'
      OR p_snapshot->'proposal' IS DISTINCT FROM v_task.snapshot->'proposal'
@@ -100,7 +106,8 @@ BEGIN
    WHERE task_id = p_task_id AND revision = p_expected_revision;
 
   INSERT INTO private.evo_engineering_task_events(task_id, revision, event)
-  VALUES (p_task_id, v_revision, v_event);
+  VALUES (p_task_id, p_expected_revision + 1, v_approval_event),
+         (p_task_id, v_revision, v_event);
 
   RETURN jsonb_build_object(
     'taskId', p_task_id,
@@ -674,7 +681,7 @@ GRANT EXECUTE ON FUNCTION public.evo_claim_command() TO service_role;
      OR coalesce(jsonb_typeof(p_snapshot->'proposal'), '') <> 'object'
      OR coalesce(jsonb_typeof(p_snapshot->'approvals'), '') <> 'array'
      OR coalesce(jsonb_typeof(p_snapshot->'events'), '') <> 'array'
-     OR coalesce(jsonb_array_length(p_snapshot->'events'), 0) < 1 THEN
+     OR coalesce(jsonb_array_length(p_snapshot->'events'), 0) < 2 THEN
     RAISE EXCEPTION 'invalid approved engineering task handoff' USING ERRCODE = '22023';
   END IF;
 
