@@ -4,7 +4,7 @@ E.V.O. can inspect and start, stop, or restart only the Codespace that hosts the
 
 ## Required secret
 
-Add a repository Actions secret named `ASTRION_CODESPACES_TOKEN` and a repository Actions variable named `ASTRION_CODESPACE_NAME` in `Astrion-AGI/astrion-core`. The hosted controller uses these to wake the Codespace when an owner queues work.
+Add one repository Actions secret named `ASTRION_CODESPACES_TOKEN` in `Astrion-AGI/astrion-core`. The hosted controller is already configured for the active E.V.O. Codespace `probable-space-goggles` (`probable-space-goggles-r7v5gv79wpq5c55qw`).
 
 Use a fine-grained personal access token restricted to this repository and grant only:
 
@@ -13,7 +13,7 @@ Use a fine-grained personal access token restricted to this repository and grant
 
 GitHub documents the lifecycle permission for the start/stop endpoints: https://docs.github.com/en/rest/codespaces/codespaces
 
-Do not paste the token into chat, source files, command lines, or dashboard fields. Store it only as the encrypted repository Actions secret. The Codespace name is not a credential and belongs in the repository Actions variable. The running Codespace still receives its Supabase credentials through its existing Codespaces secrets.
+Do not paste the token into chat, source files, command lines, or dashboard fields. Store it only as the encrypted repository Actions secret. The Codespace name is configured in the workflow and is not a credential. The running Codespace still receives its Supabase credentials through its existing Codespaces secrets.
 
 ## Dashboard
 
