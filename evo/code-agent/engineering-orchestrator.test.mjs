@@ -68,7 +68,13 @@ test("only the requesting owner can approve and approvals bind to exact proposal
   assert.equal(getEngineeringTaskCapabilities(task).canExecuteCode, true);
   assert.throws(() => consumeEngineeringApproval(task, { approvedBy: owner, taskHash: "b".repeat(64) }), /No valid unconsumed approval/);
   const changedProposal = { ...task, proposalHash: "b".repeat(64) };
-  assert.throws(() => consumeEngineeringApproval(changedProposal, { approvedBy: owner, taskHash: hash }), /No valid unconsumed approval/);
+  assert.throws(() => consumeEngineeringApproval(changedProposal, { approvedBy: owner, taskHash: hash }), /exact current proposal hash/);
+  assert.equal(getEngineeringTaskCapabilities(changedProposal).canExecuteCode, false);
+  assert.throws(() => consumeEngineeringApproval(task, { approvedBy: "other-owner", taskHash: hash }), /Only the requesting owner/);
+  assert.throws(() => consumeEngineeringApproval({ ...task, state: "planning" }, { approvedBy: owner, taskHash: hash }), /awaiting approval/);
+  const expired = { ...task, approvals: task.approvals.map(item => ({ ...item, expiresAt: Date.now() - 1 })) };
+  assert.equal(getEngineeringTaskCapabilities(expired).canExecuteCode, false);
+  assert.throws(() => consumeEngineeringApproval(expired, { approvedBy: owner, taskHash: hash }), /No valid unconsumed approval/);
   assert.throws(() => transitionEngineeringTask(changedProposal, { to: "executing", actor: owner, message: "Stale approval must not execute." }), /consumed/);
   const consumed = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: hash });
   assert.equal(consumed.approvals[0].consumed, true);
