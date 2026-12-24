@@ -58,3 +58,5 @@ jobs:
               jq -e "{service,version,mode,status,planner:{provider:.planner.provider,configured:.planner.configured,model:.planner.model}}"
           '
           echo "E.V.O. restarted; transient pairing/session credentials regenerated."
+
+# Session regeneration workflow maintained by ASTRION E.V.O.
