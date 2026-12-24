@@ -1,0 +1,86 @@
+name: E.V.O. Real Groq Planner Test
+
+on:
+  push:
+    branches:
+      - test/evo-real-groq-planner
+    paths:
+      - '.github/workflows/evo-real-groq-planner.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  planner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out isolated test branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: evo/browser-agent/package-lock.json
+
+      - name: Install E.V.O. planner dependencies
+        working-directory: evo/browser-agent
+        run: npm ci --no-audit --no-fund
+
+      - name: Make exactly one real Groq planner request using synthetic page data
+        working-directory: evo/browser-agent
+        env:
+          ASTRION_EVO_PROVIDER: groq
+          ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY }}
+          ASTRION_GROQ_MODEL: openai/gpt-oss-20b
+          ASTRION_EVO_REVIEW_PROVIDERS: ""
+        run: |
+          set -euo pipefail
+          if [[ -z "${ASTRION_GROQ_API_KEY:-}" ]]; then
+            echo "::error::The existing ASTRION_GROQ_API_KEY Actions secret is not available to this test branch."
+            exit 1
+          fi
+          node --input-type=module <<'NODE'
+          import { getProviderConfiguration } from "./model-providers.mjs";
+          import { generateNextAction } from "./planner.mjs";
+
+          const config = getProviderConfiguration();
+          if (!config.configured || config.provider !== "groq") {
+            throw new Error("Groq provider configuration check failed.");
+          }
+
+          const syntheticPage = {
+            title: "Example Domain",
+            url: "https://example.com/",
+            text: "Example Domain. This domain is for use in illustrative examples in documents. Learn more.",
+            buttons: [],
+            links: [{ text: "Learn more", href: "https://iana.org/help/example-domains" }],
+            fields: []
+          };
+
+          const plan = await generateNextAction({
+            goal: "Summarize the visible page in one short sentence.",
+            page: syntheticPage,
+            provider: "groq",
+            env: process.env
+          });
+
+          if (!plan || !["action", "ask", "done"].includes(plan.status) || typeof plan.message !== "string") {
+            throw new Error("Groq returned a response that did not pass E.V.O. planner validation.");
+          }
+
+          console.log(JSON.stringify({
+            test: "real-groq-planner",
+            provider: config.provider,
+            model: config.model,
+            responseStatus: plan.status,
+            responseMessage: plan.message,
+            plannerValidation: "passed",
+            browserActionsExecuted: 0,
+            syntheticInputOnly: true
+          }, null, 2));
+          NODE
