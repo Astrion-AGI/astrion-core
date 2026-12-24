@@ -1,11 +1,10 @@
 name: E.V.O. Codespaces Discovery
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/evo-codespace-metadata.yml'
   workflow_dispatch:
+
+# Read-only discovery still uses a Codespaces-capable token. Keep it manual-only:
+# changing this workflow must never automatically execute code with that token.
 
 permissions:
   contents: read
@@ -18,7 +17,6 @@ jobs:
       - name: Discover Codespaces and safe connection details
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
-          TARGET_CODESPACE: fictional-robot-vp7jv7p4ww6ghwr69
         shell: bash
         run: |
           set -euo pipefail
