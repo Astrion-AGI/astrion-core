@@ -177,3 +177,55 @@ Guardian is not production-ready until all are true:
 - 2026-12-24: Establish E.V.O. Guardian as ASTRION's preservation, security, verification, audit and recovery subsystem.
 - 2026-12-24: Choose recoverable continuity over an impossible promise of literal eternality.
 - 2026-12-24: Begin with read-only inventory and reviewable artifacts; preserve human approval for production, destructive, financial, external and ownership actions.
+
+
+## 12. AI and platform independence constitution
+
+**Constitutional rule:** No external AI provider, model, connector, Git host, cloud platform, database, or automation service may own or become indispensable to ASTRION's identity, canonical knowledge, intellectual assets, decision history, permissions, or operational continuity. Every external provider is replaceable. ASTRION's portable core and lawful founder control remain primary.
+
+This rule is an engineering objective, not a claim that ASTRION can ignore another provider's terms, policies, law, or technical limits. A replacement provider must be used lawfully and within its own rules.
+
+### Independence layers
+
+1. **Identity and governance:** keep ASTRION's mission, ownership evidence, asset register, decisions and agent charters in portable, founder-controlled formats. Hosting does not itself establish legal ownership.
+2. **Knowledge:** canonical Markdown/JSON/CSV exports with stable identifiers, timestamps, provenance and hashes. ChatGPT conversation history is useful collaboration context, not the sole system of record.
+3. **Source:** preserve full Git history, tags, branches, release artifacts and build instructions in a second independently controlled Git host or offline encrypted bundle. A second repository under the same GitHub account is not independent.
+4. **Execution:** separate E.V.O.'s task logic from GitHub Actions. Define a portable worker contract, provider-neutral adapters, reproducible runtime and a scheduler/runner exit plan. Do not deploy a new provider until account access, free-tier limits, credentials, security and cost are verified.
+5. **Data:** export schema, migrations, policies, functions and approved synthetic fixtures in portable formats. Data exports require privacy review; no secret values in exports.
+6. **Credentials and recovery:** recovery material must be controlled independently of the primary service and stored outside source control. Never put recovery codes or raw credentials in this repository or AI prompts.
+7. **AI capability:** keep model adapters replaceable; preserve prompts, evaluation cases, task schemas and deterministic fallbacks. A model is an interchangeable capability, not ASTRION's memory or authority.
+
+### Provider-loss response matrix
+
+| Failure | Required continuity response | Evidence required before declaring recovered |
+|---|---|---|
+| ChatGPT/OpenAI unavailable or access restricted | Use canonical project exports, documented runbooks and an independently operated permitted model/tool path; manual operation remains possible | Restore project context from export; run evaluation cases; confirm permissions and provenance |
+| GitHub unavailable, suspended or inaccessible | Restore from an independently controlled Git mirror or verified offline Git bundle to another host | Compare commit/object counts and hashes; inspect refs/tags; run build and tests |
+| GitHub Actions quota/policy/service unavailable | First distinguish public-repository standard runner policy from Codespaces allowance; use documented alternate scheduler/worker only if required | A scheduled test completes outside the failed execution path, with logs and no duplicate task effects |
+| Supabase unavailable or terminated | Recreate schema from versioned migrations in an isolated alternate PostgreSQL-compatible environment; restore only approved data exports | Schema/policy checks, synthetic integration tests and data integrity report |
+| Model provider shutdown/paywall/quota/rate-limit | Switch only to an approved adapter within budget and provider rules; otherwise deterministic/manual fallback | Provider conformance tests, safety/evaluation suite, cost-limit test |
+| Connector or API access removed/changed | Use documented direct API/export route where authorised; otherwise switch to manual runbook | End-to-end least-privilege test and audit evidence |
+| Founder device/account recovery failure | Use separately held recovery route and offline recovery kit; preserve account ownership and audit trail | Owner regains access without disabling all other controls |
+
+### Mandatory independence tests
+
+- **AI exit test:** complete a defined maintenance task using exported ASTRION context without relying on ChatGPT memory.
+- **Git exit test:** restore a full repository from a copy not controlled by the GitHub account.
+- **Scheduler exit test:** execute one harmless, idempotent health-check task through an alternate runner.
+- **Database exit test:** recreate the development schema from migrations in an isolated environment.
+- **Credential recovery test:** verify the founder-controlled recovery procedure without exposing recovery secrets to agents.
+- **Cost/policy test:** confirm that every fallback remains within the approved budget and the fallback provider's current terms.
+
+Each test must record date, operator, source copy, target environment, hashes, result, failures, measured recovery time and corrective action. Untested alternatives are plans, not resilience.
+
+### Current execution decision
+
+GitHub Actions on the public repository is currently the primary scheduled execution path. Do not migrate merely because a GitHub Actions included-minutes balance appears low: public standard GitHub-hosted runners are currently documented as free, while Codespaces has a separate allowance. Recheck current official policy before any architecture or cost decision. GitHub remains a provider dependency even when its runner cost is zero.
+
+The first priority is independent preservation and restore evidence, not unnecessary compute migration. Keep the existing worker in place while designing a tested exit path. No second-host account, alternate worker, or independent restore is considered operational until it has been provisioned safely and successfully tested.
+
+## 13. Guardian operating mandate
+
+The founder's standing direction is that ASTRION protection, security and independence are a highest-priority continuing objective. Guardian should proactively identify failure modes, reduce single points of failure, preserve portable knowledge and assets, and verify recovery. This mandate does not grant permission to spend money, expose or rotate credentials, change ownership/access, contact third parties, deploy to production, delete data, or bypass approval gates.
+
+When a task is blocked, report the precise missing capability or approval and preserve all safe progress. Do not ask the founder to paste commands or perform routine engineering steps that available connected tools can perform.
