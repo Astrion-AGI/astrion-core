@@ -9,6 +9,7 @@ import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim } from "./worker-runtime.mjs";
+import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
@@ -17,7 +18,7 @@ const LOGFILE = "/tmp/astrion-evo.log";
 const TOKENFILE = "/tmp/astrion-evo-api-token";
 const WORKER_PIDFILE = "/tmp/astrion-evo-control-worker.pid";
 const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
-const BASE = String(process.env.ASTRION_SUPABASE_URL || "").replace(/\/+$/, "").replace(/\/rest\/v1$/i, "");
+const BASE = normalizeSupabaseRestBase(process.env.ASTRION_SUPABASE_URL);
 const KEY = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
 const MAX_RUNTIME_MS = getWorkerRuntimeMs(process.env.ASTRION_WORKER_MAX_RUNTIME_MS);
 const POLL_INTERVAL_MS = 2000;
