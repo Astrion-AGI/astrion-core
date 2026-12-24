@@ -160,7 +160,7 @@ async function stop() {
 
 async function execute(row) {
   const payload = validateControlCommand(row);
-  const codespacesResult = await handleCodespacesCommand(row.command);
+  const codespacesResult = await handleCodespacesCommand(row.command, row.requested_by);
   if (codespacesResult !== null) return codespacesResult;
   if (row.command === "start") return start();
   if (row.command === "stop") return stop();
