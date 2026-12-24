@@ -1,7 +1,7 @@
 # ASTRION Independence Implementation Plan
 
-**Status:** safe preparation only; no independent provider has been provisioned or tested.
-**Owner:** ASTRION founder. **Guardian:** coordinate, preserve evidence and verify recovery.
+**Status:** safe preparation only; no independent provider has been provisioned or tested.  
+**Owner:** ASTRION founder. **Guardian:** coordinate, preserve evidence and verify recovery.  
 **Budget:** USD 0–20/month maximum; no new spend without explicit approval.
 
 ## Objective
@@ -24,9 +24,11 @@ A second GitHub repository, a ChatGPT memory summary, or an untested cloud accou
 ## Target architecture
 
 ### Portable core
+
 Keep source, full Git history, architecture, decisions, agent charters, task/evaluation schemas, SQL migrations, API contracts, tests, lockfiles, build instructions and provenance in documented, exportable formats: Markdown, JSON, CSV, SQL and Git bundles. Provider-specific adapters stay at the edges.
 
 ### Independent preservation
+
 Target three copies of critical assets:
 1. Primary working repository/service.
 2. Secondary copy under a separately controlled provider and account.
@@ -35,15 +37,19 @@ Target three copies of critical assets:
 A mirror under the same provider account is not independent. Offline/immutable means protected against ordinary account compromise and accidental overwrite.
 
 ### Independent execution
+
 E.V.O. task logic must be portable and separated from GitHub Actions-specific orchestration. It needs documented input/output contracts, idempotency keys, duplicate-execution protection, bounded runtime/retries/cost, least-privilege credentials, replaceable scheduler adapters, durable task state and audit logs. If no permitted/affordable model is available, deterministic and human-reviewed operation must remain possible.
 
 ### Independent AI and knowledge
+
 ChatGPT is a collaborator, not the system of record. Preserve canonical project memory, decisions, prompts, task schemas, evaluation cases, safety rules and provenance outside ChatGPT. A replacement model must pass quality, safety, privacy and budget evaluations; it is not automatically equivalent. If all models are unavailable, core preservation and recovery operations must still function without AI.
 
 ### Independent data
+
 Version schema, migrations, policies, functions, triggers, extensions, synthetic fixtures and approved data exports. Test restoration in an isolated database outside the primary provider. Never export secrets or real customer/personal data without privacy review and explicit approval.
 
 ### Independent identity and control
+
 Keep founder-controlled recovery routes outside primary services: separate recovery channels, MFA/passkeys, offline recovery material, ownership evidence, and a credential inventory containing names and owners only. Never put recovery codes, private keys, tokens, passwords or identity documents in Git or agent prompts.
 
 ## Provider threat coverage
@@ -96,7 +102,11 @@ Simulate GitHub, ChatGPT, Supabase, primary account, archive and model-provider 
 - Supabase is the current development data/control service; alternate database restore is unproven.
 - E.V.O.'s scheduled worker uses GitHub Actions; no alternate scheduler has been deployed and tested.
 - No authenticated independent Git host, offline archive destination, alternate database or alternate worker account is confirmed in available connected tools.
-- Therefore, independent mirroring, offline preservation and external execution cannot honestly be claimed as complete. Safe preparation can continue without them.
+- Supabase organization `Astrion-AGI` is Free plan. Current docs say Free projects should use regular CLI `db dump` exports and off-site backups; automatic daily backup is not assumed.
+- Connected Supabase tools provide read-only SQL/metadata and migration operations but no database dump/download. No verified DB connection string is available to this execution environment.
+- Live metadata query found 0 Storage buckets and 0 Storage object metadata rows at the latest check; recheck if Storage is adopted.
+- A full database dump may contain Auth user/session data and credential-related material; encryption, access control, retention and explicit data handling approval are prerequisites.
+- Therefore, independent mirroring, durable off-provider backups and external execution cannot honestly be claimed as complete. Safe preparation can continue without them.
 
 ## Safety rules
 
@@ -107,11 +117,12 @@ No spending, subscription, top-up, external registration/message, account creati
 - 2026-12-24: Founder clarified independence must cover GitHub, ChatGPT/OpenAI, Supabase, model providers and all other single-provider dependencies.
 - 2026-12-24: Adopt provider-diverse preservation, portable execution, independent identity/recovery and tested exit paths.
 - 2026-12-24: Prioritise preservation and restore evidence before migrating working compute solely because of an assumed Actions allowance limit.
+- 2026-12-24: Supabase Free-plan backup gap verified against current Supabase docs; no automatic daily backup assumed for ASTRION's project.
 
 ## Execution progress — 2026-12-24
 
-- Created a manual-only Guardian source-preservation workflow at `.github/workflows/guardian-preservation-package.yml` on this feature branch.
-- It checks out full Git history, scans all reachable refs with pinned Gitleaks v8.30.1 and redacts findings, fails closed on any scanner finding/error, creates a Git bundle, verifies it, writes refs/metadata/SHA-256 checksums and a restore guide, then uploads a seven-day temporary artifact.
-- The workflow requests no repository secrets and has no schedule or deployment trigger. It uses GitHub Actions only as a temporary packaging bridge; the artifact is not an independent long-term backup until downloaded and placed in separately controlled storage.
-- This workflow has not run yet because it is on the review branch, not the default branch. It must be reviewed and merged before GitHub exposes its manual dispatch on the default branch. No artifact or independent backup is claimed to exist.
-- The local execution container could not resolve github.com, so a local full mirror/bundle could not be created in this session. Connected GitHub API operations remain available for repository changes.
+- Guardian source-preservation workflow generated a verified full-history Git bundle, ran Gitleaks, wrote checksums and restore instructions, and uploaded a temporary seven-day artifact. The artifact was source-only and did not contain Supabase data or secrets.
+- Archive checks passed: 112 refs, 1,457 commits at the snapshot; checksum validation, `git bundle verify`, clone and `git fsck --full --no-reflogs`.
+- PR #114 merged to main as `af1671019c426709086da597cb24e743e2126e03`; nine CI jobs passed on the final PR head. Privileged workflow confirmations are operator acknowledgements, not independent reviewer approvals.
+- The archive predates the latest main changes and is not a current full snapshot. A fresh source archive is required after this documentation update merges.
+- No database export, off-provider database archive, alternate database restore, independent Git host or alternate scheduler has been completed.
