@@ -159,7 +159,7 @@ test("persistent engineering task queue commands validate bounded owner-scoped i
   const create = { taskId: "task-engineering-001", objective: "Build the next operator milestone.", repository: "Astrion-AGI/astrion-core", baseRef: "feat/evo-workspace-agent-runtime" };
   assert.deepEqual(validateControlCommand({ command: "engineering_task_create", payload: create }), create);
   assert.deepEqual(validateControlCommand({ command: "engineering_task_get", payload: { taskId: create.taskId } }), { taskId: create.taskId });
-  assert.throws(() => validateControlCommand({ command: "engineering_task_create", payload: { ...create, baseRef: "../main" } }), /base ref/i);
+  assert.throws(() => validateControlCommand({ command: "engineering_task_create", payload: { ...create, baseRef: "../main" } }), /base ref/i);\n  assert.throws(() => validateControlCommand({ command: "engineering_task_create", payload: { ...create, taskId: "a".repeat(49) } }), /task ID/i);
   assert.throws(() => validateControlCommand({ command: "engineering_task_get", payload: { taskId: "../bad" } }), /task ID/i);
   assert.throws(() => validateControlCommand({ command: "engineering_task_approve", payload: { taskId: create.taskId, taskHash: "bad" } }), /proposal hash/i);
   assert.equal(createBrowserApiRequest("engineering_task_create", { task: create }).workspace, "engineering-task-create");
