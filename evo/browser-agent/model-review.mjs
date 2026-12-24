@@ -1,4 +1,5 @@
 import { requestModelPlan, listSupportedProviders } from "./model-providers.mjs";
+import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
 
 const REVIEW_INSTRUCTIONS = `You are an independent safety and quality reviewer for E.V.O.
 Review a proposed single browser action against the user's goal, the supplied page snapshot, and the proposed action.
@@ -24,6 +25,27 @@ export function parseReviewProviders(value, primaryProvider = "openai") {
 export async function reviewProposedAction({ goal, page, plan, providers, fetchImpl = fetch, signal, env = process.env } = {}) {
   if (!Array.isArray(providers) || providers.length === 0) return { approved: true, reviews: [] };
   const reviews = [];
+  const reviewContext = JSON.stringify({
+    goal: String(goal).slice(0, 1000),
+    proposedAction: plan,
+    page: {
+      title: String(page?.title || "").slice(0, 200),
+      url: String(page?.url || "").slice(0, 2000),
+      visibleText: String(page?.text || "").slice(0, 2500),
+      buttons: (page?.buttons || []).slice(0, 40),
+      links: (page?.links || []).slice(0, 40),
+      fields: (page?.fields || []).slice(0, 40)
+    }
+  });
+  const guardedContext = evaluateAiProposal({
+    provider: "browser-review",
+    action: "summarize",
+    source: "web",
+    content: reviewContext,
+  });
+  if (guardedContext.decision !== "allow_untrusted_data" || !("content" in guardedContext) || typeof guardedContext.content !== "string") {
+    throw new Error("AI Security Guardian blocked independent review context: " + guardedContext.reason + ".");
+  }
   for (const provider of providers) {
     const output = await requestModelPlan({
       provider,
@@ -44,8 +66,17 @@ export async function reviewProposedAction({ goal, page, plan, providers, fetchI
       signal,
       env
     });
+    const guardedOutput = evaluateAiProposal({
+      provider,
+      action: "classify",
+      source: "model",
+      content: output,
+    });
+    if (guardedOutput.decision !== "allow_untrusted_data" || !("content" in guardedOutput) || typeof guardedOutput.content !== "string") {
+      throw new Error("AI Security Guardian blocked independent reviewer output: " + guardedOutput.reason + ".");
+    }
     let result;
-    try { result = JSON.parse(output); }
+    try { result = JSON.parse(guardedOutput.content); }
     catch { throw new Error(`The ${provider} reviewer returned invalid JSON; the browser action was not approved.`); }
     if (!result || typeof result.approved !== "boolean" || typeof result.concerns !== "string" || result.concerns.length > 500) {
       throw new Error(`The ${provider} reviewer returned an invalid decision; the browser action was not approved.`);
