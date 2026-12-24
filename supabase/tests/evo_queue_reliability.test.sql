@@ -144,6 +144,21 @@ begin
     raise exception 'Exhausted command was not moved to dead_letter.';
   end if;
 
+  -- Workspace filesystem commands remain exclusive to the Codespace worker.
+  insert into private.evo_control_commands(command, payload)
+  values ('workspace_status', '{}'::jsonb)
+  returning id into v_id;
+
+  v_claim := public.evo_claim_controller_command();
+  if v_claim is not null then
+    raise exception 'Hosted controller claimed a Codespace workspace command.';
+  end if;
+  v_claim := public.evo_claim_command();
+  if v_claim is null or (v_claim->>'id')::uuid <> v_id then
+    raise exception 'Codespace worker did not claim its workspace command.';
+  end if;
+  perform public.evo_complete_command(v_id, '{"clean":true}'::jsonb, null, false);
+
   if has_function_privilege('anon', 'public.evo_claim_command()', 'EXECUTE')
      or has_function_privilege('authenticated', 'public.evo_claim_command()', 'EXECUTE')
      or not has_function_privilege('service_role', 'public.evo_claim_command()', 'EXECUTE')
