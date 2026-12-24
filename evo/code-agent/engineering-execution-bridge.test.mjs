@@ -16,7 +16,7 @@ const task = {
     scope: "exact-code-task",
     approvedBy: owner,
     taskHash: "a".repeat(64),
-    expiresAt: 1_900_000_000_000,
+    expiresAt: 1_800_000_300_000,
     consumed: true
   }]
 };
@@ -28,7 +28,7 @@ test("creates a task-bound grant only from consumed, unexpired owner approval", 
   assert.deepEqual(grant, {
     taskId: task.taskId, taskHash: task.proposalHash, approvedBy: owner,
     baseSha: task.executionBaseSha, branch: task.executionBranch,
-    expiresAt: 1_900_000_000_000, nonce
+    expiresAt: 1_800_000_300_000, nonce
   });
 });
 
