@@ -47,7 +47,7 @@ test("create/get/save and approved apply use only the four allowlisted RPC opera
     expiresAt: Date.now() + 60_000, nonce: "c".repeat(32)
   };
   await store.enqueueApprovedApply(approvedTask, 0, grant);
-  assert.match(calls[3].url, /rpc\\/evo_enqueue_approved_engineering_apply$/);
+  assert.ok(calls[3].url.endsWith("/rpc/evo_enqueue_approved_engineering_apply"));
   assert.equal(calls[3].options.method, "POST");
   assert.equal(JSON.parse(calls[3].options.body).p_grant.nonce, grant.nonce);
 });
