@@ -3,14 +3,22 @@ title = "ASTRION Gitleaks configuration"
 [extend]
 useDefault = true
 
-# Narrow, commit-specific exceptions only. The reviewed matches are:
-# - A deterministic dummy token in a Browserless unit test.
-# - The literal invalid-test-token in an authentication negative test.
-# - A Supabase publishable browser key (not a service_role/secret key).
-# Fingerprints are tied to exact commit, path, rule and line. Any changed
-# occurrence is scanned normally and must be reviewed again.
+# Narrow, commit- and path-bound exceptions for reviewed non-secret matches.
+# condition=AND means both the exact historical commit and exact file path
+# must match; the fingerprint further narrows the occurrence.
 [[allowlists]]
 description = "Reviewed non-secret test fixtures and public publishable key"
+condition = "AND"
+commits = [
+  "92b86ecca7bc409c72f4d78212505cfec9457676",
+  "5a9477c4d30e40fd05fdb3a12a9b05044ce4d30b",
+  "c2310c6f56ee682504938346b95249e097d67bbb"
+]
+paths = [
+  "^evo/browser-agent/browserless-provider\\.test\\.mjs$",
+  "^\\.github/workflows/quality\\.yml$",
+  "^prototype/backend-config\\.js$"
+]
 fingerprints = [
   "92b86ecca7bc409c72f4d78212505cfec9457676:evo/browser-agent/browserless-provider.test.mjs:generic-api-key:8",
   "5a9477c4d30e40fd05fdb3a12a9b05044ce4d30b:.github/workflows/quality.yml:curl-auth-header:34",
