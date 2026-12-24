@@ -204,5 +204,5 @@ test("browser planner quarantines prompt-injected model output before parsing an
         action: null
       }) })
     })
-  }), /Guardian blocked browser planner output: possible_prompt_injection/);
+  }), /Guardian blocked provider output: possible_prompt_injection/);
 });
