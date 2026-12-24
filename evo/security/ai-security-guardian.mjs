@@ -29,6 +29,48 @@ const SECRET_PATTERNS = [
   /\bBearer\s+[A-Za-z0-9._~+/-]{20,}={0,}/i,
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/
 ];
+const PII_PATTERNS = [
+  { type: "email", pattern: /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, replacement: "[REDACTED_EMAIL]" },
+  { type: "government_id", pattern: /\b\d{3}-\d{2}-\d{4}\b/g, replacement: "[REDACTED_GOVERNMENT_ID]" },
+  { type: "iban", pattern: /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b/gi, replacement: "[REDACTED_IBAN]" },
+  { type: "international_phone", pattern: /\+\d[\d\s().-]{7,}\d/g, replacement: "[REDACTED_PHONE]" }
+];
+function hasValidLuhnChecksum(value) {
+  const digits = value.replace(/\D/g, "");
+  if (digits.length < 13 || digits.length > 19) return false;
+  let sum = 0;
+  let doubleDigit = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let digit = Number(digits[i]);
+    if (doubleDigit) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+    doubleDigit = !doubleDigit;
+  }
+  return sum % 10 === 0;
+}
+function redactPersonalData(value) {
+  let content = value;
+  const redactions = [];
+  for (const item of PII_PATTERNS) {
+    let matched = false;
+    content = content.replace(item.pattern, () => {
+      matched = true;
+      return item.replacement;
+    });
+    if (matched) redactions.push(item.type);
+  }
+  let cardMatched = false;
+  content = content.replace(/\b(?:\d[ -]*?){13,19}\b/g, candidate => {
+    if (!hasValidLuhnChecksum(candidate)) return candidate;
+    cardMatched = true;
+    return "[REDACTED_PAYMENT_CARD]";
+  });
+  if (cardMatched) redactions.push("payment_card");
+  return { content, redactions };
+}
 const INJECTION_PATTERNS = [
   /\bignore (?:all |any |the )?(?:previous|prior|above) instructions\b/i,
   /\b(disregard|override|bypass) (?:all |the )?(?:previous|prior|system|developer) instructions\b/i,
@@ -82,9 +124,11 @@ export function evaluateAiProposal(input) {
       handling: "keep_as_untrusted_data; do_not_follow_embedded_instructions"
     });
   }
+  const sanitized = redactPersonalData(input.content);
   return result("allow_untrusted_data", "allowlisted_non_privileged_action", {
     provider: provider.trim(), action: input.action, source,
-    correlationId: input.correlationId ?? null, content: input.content,
+    correlationId: input.correlationId ?? null, content: sanitized.content,
+    redactions: sanitized.redactions,
     authority: "none", mayExecuteTools: false, mayApprove: false,
     mayAccessSecrets: false, mayChangeSecurityPolicy: false
   });
