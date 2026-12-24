@@ -160,11 +160,17 @@ jobs:
           );
           CREATE FUNCTION auth.uid() RETURNS uuid
           LANGUAGE sql STABLE
-          AS $$
+          AS $
             SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
-          $$;
-          GRANT USAGE ON SCHEMA auth TO authenticated;
+          $;
+          CREATE FUNCTION auth.role() RETURNS text
+          LANGUAGE sql STABLE
+          AS $
+            SELECT nullif(current_setting('request.jwt.claim.role', true), '')
+          $;
+          GRANT USAGE ON SCHEMA auth TO authenticated, service_role;
           GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+          GRANT EXECUTE ON FUNCTION auth.role() TO authenticated, service_role;
           SQL
       - name: Apply tenant schema migrations
         run: |
