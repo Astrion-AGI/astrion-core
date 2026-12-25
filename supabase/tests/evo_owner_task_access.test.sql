@@ -90,7 +90,7 @@ BEGIN
   candidate := jsonb_set(candidate, '{state}', '"inspecting"'::jsonb);
   candidate := jsonb_set(candidate, '{events}',
     (original->'events') || jsonb_build_array(
-      jsonb_build_object('revision', 1, 'to', 'inspecting')));
+      jsonb_build_object('revision', 1, 'from', 'queued', 'to', 'inspecting')));
 
   rejected := false;
   BEGIN
@@ -165,6 +165,37 @@ BEGIN
   END;
   IF NOT rejected THEN
     RAISE EXCEPTION 'Task event history rewrite was accepted.';
+  END IF;
+
+  -- The database independently rejects skipped workflow states and forged event sources.
+  candidate := jsonb_set(original, '{revision}', '1'::jsonb);
+  candidate := jsonb_set(candidate, '{state}', '"ready_for_review"'::jsonb);
+  candidate := jsonb_set(candidate, '{events}',
+    (original->'events') || jsonb_build_array(
+      jsonb_build_object('revision', 1, 'from', 'queued', 'to', 'ready_for_review')));
+  rejected := false;
+  BEGIN
+    PERFORM public.evo_update_engineering_task('task-owner-read-001', 0, candidate);
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Database accepted a skipped transition directly to owner review.';
+  END IF;
+
+  candidate := jsonb_set(original, '{revision}', '1'::jsonb);
+  candidate := jsonb_set(candidate, '{state}', '"inspecting"'::jsonb);
+  candidate := jsonb_set(candidate, '{events}',
+    (original->'events') || jsonb_build_array(
+      jsonb_build_object('revision', 1, 'from', 'planning', 'to', 'inspecting')));
+  rejected := false;
+  BEGIN
+    PERFORM public.evo_update_engineering_task('task-owner-read-001', 0, candidate);
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Database accepted an event with a forged source state.';
   END IF;
 
   -- The same transition succeeds when all immutable identity fields are preserved.
