@@ -176,6 +176,24 @@ BEGIN
     RAISE EXCEPTION 'Valid task snapshot update did not preserve immutable identity.';
   END IF;
 
+  original := result->'snapshot';
+  candidate := jsonb_set(original, '{revision}', '2'::jsonb);
+  candidate := jsonb_set(candidate, '{state}', '"planning"'::jsonb);
+  candidate := jsonb_set(candidate, '{events}',
+    (original->'events') || jsonb_build_array(
+      jsonb_build_object('revision', 2, 'from', 'inspecting', 'to', 'planning')));
+  result := public.evo_update_engineering_task('task-owner-read-001', 1, candidate);
+
+  original := result->'snapshot';
+  candidate := jsonb_set(original, '{proposal}', '{"objective":"synthetic approval proposal","files":[]}'::jsonb);
+  candidate := jsonb_set(candidate, '{proposalHash}', to_jsonb(repeat('c', 64)));
+  candidate := jsonb_set(candidate, '{revision}', '3'::jsonb);
+  candidate := jsonb_set(candidate, '{state}', '"awaiting_approval"'::jsonb);
+  candidate := jsonb_set(candidate, '{events}',
+    (original->'events') || jsonb_build_array(
+      jsonb_build_object('revision', 3, 'from', 'planning', 'to', 'awaiting_approval')));
+  result := public.evo_update_engineering_task('task-owner-read-001', 2, candidate);
+
   -- Approval consumption and execution claim must be committed in one atomic revision.
   original := result->'snapshot';
   candidate := jsonb_set(original, '{approvals}',
