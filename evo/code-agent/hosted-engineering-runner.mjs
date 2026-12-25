@@ -132,7 +132,7 @@ export function createHostedLifecycleAdapter({
           cwd, timeout: 15_000, maxBuffer: 1_000_000, encoding: "utf8",
           windowsHide: true, ...(signal ? { signal } : {})
         });
-        const paths = selectRelevantPaths(String(tree.stdout || "").split("\\n").filter(Boolean), task.objective);
+        const paths = selectRelevantPaths(String(tree.stdout || "").split("\n").filter(Boolean), task.objective);
         return {
           baseSha: task.baseSha,
           summary: "Inspected " + paths.length + " allowlisted source and documentation paths at the exact registered base commit.",
