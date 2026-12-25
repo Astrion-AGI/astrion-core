@@ -265,6 +265,45 @@ test("reports a refused lease release instead of claiming it succeeded", async (
   assert.deepEqual(h.calls.warnings[0], ["task_lease_release_refused", taskId]);
 });
 
+test("blocks a pre-write task when the complete lease history is unavailable", async () => {
+  const h = harness({ leaseHistoryComplete: false });
+  let executed = 0;
+  const result = await processOneLeasedEngineeringTask({
+    store: h.store, workerId, workspace, runTests,
+    resolveBaseSha: async () => baseSha,
+    startHeartbeat: h.startHeartbeat,
+    executeTask: async () => { executed++; return { status: "ready_for_review" }; },
+    onWarning: h.onWarning, onResult: h.onResult
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.recovery.reason, "lease_history_incomplete");
+  assert.equal(executed, 0);
+  assert.equal(h.calls.release.length, 1);
+});
+
+test("blocks an ambiguous write interruption without invoking the executor", async () => {
+  const snapshot = transitionEngineeringTask(task(), {
+    to: "testing",
+    actor: "worker",
+    message: "Write boundary started but no test evidence was saved.",
+    at: "2026-12-25T12:00:08.000Z",
+    evidence: { hostedExecution: { status: "execution_started" } }
+  });
+  const h = harness({ snapshot });
+  let executed = 0;
+  const result = await processOneLeasedEngineeringTask({
+    store: h.store, workerId, workspace, runTests,
+    resolveBaseSha: async () => baseSha,
+    startHeartbeat: h.startHeartbeat,
+    executeTask: async () => { executed++; return { status: "ready_for_review" }; },
+    onWarning: h.onWarning, onResult: h.onResult
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.recovery.reason, "ambiguous_write_boundary");
+  assert.equal(executed, 0);
+  assert.equal(result.snapshot.result.recovery.automaticWriteReplay, undefined);
+});
+
 test("publishes a one-task, Codespaces-independent worker contract", () => {
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.maxTasksPerInvocation, 1);
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.usesCodespaces, false);
