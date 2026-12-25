@@ -75,7 +75,13 @@ function runSandboxCommand(args, { cwd, timeoutMs, maxBuffer, signal }) {
 
     const terminateGroup = () => {
       if (!Number.isInteger(child.pid)) return;
-      try { process.kill(-child.pid, "SIGKILL"); } catch {}
+      // The original sudo/unshare process may run as root, so the runner user
+      // cannot reliably signal its process group directly. Ask sudo to kill
+      // the detached process group, then signal the direct child as fallback.
+      execFileCallback("sudo", ["-n", "kill", "-KILL", "--", "-" + child.pid], {
+        timeout: 5_000, maxBuffer: 2_000, encoding: "utf8", windowsHide: true
+      }, () => {});
+      try { child.kill("SIGKILL"); } catch {}
     };
     const abort = () => terminateGroup();
     if (signal) {
