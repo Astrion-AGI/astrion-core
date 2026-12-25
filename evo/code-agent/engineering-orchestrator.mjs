@@ -103,8 +103,16 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   const who = text(actor, "Transition actor", 128);
   const note = text(message, "Transition message");
   if (to === "executing" && who !== task.requestedBy) throw new Error("Only the requesting owner may authorize the execution transition.");
-  if (to === "executing" && !task.approvals.some(item => item.scope === "exact-code-task" && item.approvedBy === who && item.taskHash === task.proposalHash && item.consumed === true && item.expiresAt > Date.now())) {
-    throw new Error("A consumed, unexpired exact code-task approval from the requesting owner is required before execution.");
+  if (to === "executing" && !task.approvals.some(item =>
+    item.scope === "exact-code-task" &&
+    item.approvedBy === who &&
+    item.taskHash === task.proposalHash &&
+    item.consumed === true &&
+    Number.isFinite(item.expiresAt) &&
+    Number.isFinite(Date.parse(item.consumedAt)) &&
+    Date.parse(item.consumedAt) <= item.expiresAt
+  )) {
+    throw new Error("A consumed exact code-task approval from the requesting owner is required before execution.");
   }
   if (to === "awaiting_approval" && (!Array.isArray(task.plan) || task.plan.length < 1 || !/^[a-f0-9]{64}$/.test(task.proposalHash || ""))) throw new Error("A reviewed plan and exact code proposal are required before approval.");
   const next = clone(task);
