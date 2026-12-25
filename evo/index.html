@@ -365,7 +365,7 @@ async function registerEngineeringTask(objective) {
   return taskId;
 }
 async function ensureEngineeringTask(objective) {
-  if (!lastEngineeringTaskId || ["ready_for_review", "failed", "cancelled"].includes(lastEngineeringTaskState)) {
+  if (!lastEngineeringTaskId || ["ready_for_review", "failed", "cancelled", "blocked"].includes(lastEngineeringTaskState)) {
     await registerEngineeringTask(objective);
   } else if (lastEngineeringTaskObjective !== objective) {
     throw new Error("A different engineering task is already active. Finish or review it before starting a new objective.");
@@ -380,7 +380,7 @@ async function ensureEngineeringTask(objective) {
 }
 async function attachEngineeringProposal(proposal) {
   const plan = [
-    { id: "inspect", kind: "inspect", description: "Inspect the active Codespace branch and selected source files." },
+    { id: "inspect", kind: "inspect", description: "Inspect the pinned GitHub base commit and selected allowlisted source files." },
     { id: "generate", kind: "code_generate", description: "Generate a bounded code proposal from exact source snapshots." },
     { id: "test", kind: "test", description: "Run the approved code-agent and browser-agent test suites." },
     { id: "repair", kind: "code_repair", description: "Analyze test failures and propose up to two bounded repairs." },
@@ -453,12 +453,12 @@ $("workspaceGenerate").onclick = async () => {
   $("workspaceGenerate").disabled = true;
   try {
     await ensureEngineeringTask(goal);
-    if (!lastWorkspaceHeadSha) throw new Error("Codespace HEAD could not be verified.");
+    if (!lastEngineeringTaskBaseSha) throw new Error("The engineering task does not have a verified pinned GitHub base commit.");
     lastProposedGoal = goal;
     lastProposedTask = null;
     lastTestOutput = "";
     $("workspaceRepair").disabled = true;
-    status("workspaceCommandStatus", "E.V.O. is reading the selected repository files…");
+    status("workspaceCommandStatus", "E.V.O. is reading the selected files from the pinned GitHub commit…");
     const files = await readCodeSnapshots();
     status("workspaceCommandStatus", "Sending bounded source context to the coding model…");
     const row = await waitWorkspaceCommand("code_generate", { goal, files });
