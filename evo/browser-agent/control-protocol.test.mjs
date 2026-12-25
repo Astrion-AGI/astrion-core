@@ -103,7 +103,7 @@ test("GitHub read commands still reject malformed explicit repository overrides"
 
 
 test("automatic retries are limited to idempotent read-only commands and transient failures", () => {
-  for (const command of ["status", "inspect", "github_status", "github_repositories", "github_issues", "github_pulls", "github_workflows", "codespaces_status"]) {
+  for (const command of ["status", "inspect", "github_status", "github_repositories", "github_issues", "github_pulls", "github_workflows", "codespaces_status", "engineering_task_list"]) {
     assert.equal(isRetryableControlFailure(command, Object.assign(new Error("temporary"), { statusCode: 503 })), true);
     assert.equal(isRetryableControlFailure(command, Object.assign(new Error("rate limited"), { statusCode: 429 })), true);
     assert.equal(isRetryableControlFailure(command, Object.assign(new Error("bad request"), { statusCode: 400 })), false);
