@@ -272,7 +272,7 @@ test("hosted lifecycle adapter passes verified source snapshots as an array to p
   task = transitionEngineeringTask(task, { to: "planning", actor: "fixture", message: "Plan.", at: "2026-12-25T12:00:02.000Z" });
   task = attachEngineeringPlan(task, [{ id: "proposal", kind: "code_generate", description: "Prepare a source-bound proposal." }], { actor: "fixture", at: "2026-12-25T12:00:03.000Z" });
   task = { ...task, result: { inspection: { baseSha, summary: "Reviewed one source file.", relevantFiles: ["evo/code-agent/lifecycle-fixture.mjs"] } } };
-  const sourceContent = "export const ready = false;\\n";
+  const sourceContent = "export const ready = false;\n";
   let receivedFiles = null;
   const readStore = { get: async () => ({ snapshot: task, requested_by: "owner-123", revision: task.revision }) };
   const adapter = createHostedLifecycleAdapter({
@@ -295,7 +295,7 @@ test("hosted lifecycle adapter passes verified source snapshots as an array to p
           path: files[0].path,
           operation: "update",
           expectedSha: files[0].sha,
-          content: "export const ready = true;\\n"
+          content: "export const ready = true;\n"
         }]
       };
     }
