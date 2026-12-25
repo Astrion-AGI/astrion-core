@@ -93,6 +93,10 @@ export function createEngineeringTaskCommandHandler({
       throw new Error("Autonomous preparation requires a queued, inspecting, or planning task.");
     }
 
+    const provider = String(env.ASTRION_EVO_PROVIDER || "groq").toLowerCase();
+    if (!["groq", "gemini"].includes(provider)) {
+      throw new Error("Autonomous preparation is restricted to the approved free Groq or Gemini provider options.");
+    }
     const token = getGitHubToken();
     if (!token) throw new Error("A GitHub token with repository Contents read permission is required for autonomous inspection.");
     const inspect = inspectorFactory({ token });
@@ -106,6 +110,7 @@ export function createEngineeringTaskCommandHandler({
       repository: task.repository,
       baseRef: task.baseRef,
       repositoryContext: inspection.repositoryContext,
+      provider,
       env
     });
     const proposal = await proposalFactory({
@@ -114,6 +119,7 @@ export function createEngineeringTaskCommandHandler({
       repository: task.repository,
       baseRef: task.baseRef,
       repositoryFiles: inspection.files,
+      provider,
       env
     });
 
