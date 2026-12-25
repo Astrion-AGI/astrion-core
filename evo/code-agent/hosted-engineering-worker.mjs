@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { executeApprovedEngineeringTask } from "./hosted-engineering-executor.mjs";
 import { transitionEngineeringTask } from "./engineering-orchestrator.mjs";
+import { startEngineeringTaskHeartbeat } from "./engineering-lease.mjs";
 
 const REPOSITORY = "Astrion-AGI/astrion-core";
 const EXECUTOR_ACTOR = "evo-hosted-worker";
@@ -22,7 +23,7 @@ export async function processOneLeasedEngineeringTask({
   workspace,
   runTests,
   resolveBaseSha,
-  startHeartbeat = () => noop,
+  startHeartbeat = startEngineeringTaskHeartbeat,
   executeTask = executeApprovedEngineeringTask,
   nonceFactory = () => randomBytes(16).toString("hex"),
   onResult = noop,
@@ -44,12 +45,14 @@ export async function processOneLeasedEngineeringTask({
   const taskId = claim.task_id;
   const stored = { snapshot: claim.snapshot, revision: claim.revision };
   if (typeof taskId !== "string" || stored.snapshot?.taskId !== taskId ||
-      claim.lease_owner !== workerId || stored.snapshot.revision !== stored.revision) {
+      claim.lease_owner !== workerId || stored.snapshot.revision !== stored.revision ||
+      typeof claim.lease_token !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(claim.lease_token)) {
     throw new Error("Hosted engineering task lease returned an inconsistent snapshot.");
   }
 
   const leasedStore = {
-    save: (snapshot, expectedRevision) => store.save(snapshot, expectedRevision, { workerId })
+    save: (snapshot, expectedRevision) => store.save(snapshot, expectedRevision, { workerId, leaseToken: claim.lease_token })
   };
   const leaseController = new AbortController();
   const leaseLost = reason => {
@@ -61,6 +64,7 @@ export async function processOneLeasedEngineeringTask({
   let stopHeartbeat = noop;
   let result;
   let leaseReleased = false;
+  let processingError = null;
   try {
     if (stored.snapshot.repository !== REPOSITORY || !validSha(stored.snapshot.baseSha)) {
       const blocked = transitionEngineeringTask(stored.snapshot, {
@@ -78,12 +82,12 @@ export async function processOneLeasedEngineeringTask({
       };
       onResult(taskId, "blocked");
     } else {
-      stopHeartbeat = startHeartbeat(taskId, leaseLost) || noop;
+      stopHeartbeat = startHeartbeat({ store, taskId, workerId, leaseToken: claim.lease_token, onLeaseLost: leaseLost }) || noop;
       if (leaseController.signal.aborted) throw leaseController.signal.reason;
       let baseSha = stored.snapshot.result?.hostedExecution?.baseSha || "";
       if (stored.snapshot.state === "executing") {
         try {
-          baseSha = await resolveBaseSha(stored.snapshot.baseRef);
+          baseSha = await resolveBaseSha(stored.snapshot.baseRef, { signal: leaseController.signal });
         } catch (error) {
           onWarning("base_ref_resolution_failed", taskId, String(error?.message || error).slice(0, 200));
         }
@@ -97,7 +101,10 @@ export async function processOneLeasedEngineeringTask({
           return created;
         },
         async removeWorkspaceTask(args) {
-          return workspace.removeWorkspaceTask(args);
+          if (leaseController.signal.aborted) throw leaseController.signal.reason;
+          const removed = await workspace.removeWorkspaceTask({ ...args, signal: leaseController.signal });
+          if (leaseController.signal.aborted) throw leaseController.signal.reason;
+          return removed;
         }
       };
       const guardedRunTests = async args => {
@@ -123,11 +130,19 @@ export async function processOneLeasedEngineeringTask({
       };
       onResult(taskId, execution.status);
     }
+  } catch (error) {
+    processingError = error;
+    throw error;
   } finally {
     stopHeartbeat();
-    const released = await store.release(taskId, workerId);
-    leaseReleased = released === true;
-    if (!leaseReleased) onWarning("task_lease_release_refused", taskId);
+    try {
+      const released = await store.release(taskId, workerId, claim.lease_token);
+      leaseReleased = released === true;
+      if (!leaseReleased) onWarning("task_lease_release_refused", taskId);
+    } catch (error) {
+      onWarning("task_lease_release_failed", taskId, String(error?.message || error).slice(0, 200));
+      if (!processingError) leaseReleased = false;
+    }
   }
 
   return { ...result, leaseReleased };
@@ -136,6 +151,7 @@ export async function processOneLeasedEngineeringTask({
 export const HOSTED_ENGINEERING_WORKER_POLICY = Object.freeze({
   maxTasksPerInvocation: 1,
   requiresExactWorkerLease: true,
+  requiresPerClaimLeaseToken: true,
   requiresPinnedBaseSha: true,
   usesCodespaces: false,
   startsBrowser: false,

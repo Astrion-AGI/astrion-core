@@ -57,6 +57,10 @@ jobs:
         run: |
           node --check evo/code-agent/autonomy-kernel.mjs
           node --check evo/code-agent/autonomy-kernel.test.mjs
+          node --check evo/code-agent/engineering-lease.mjs
+          node --check evo/code-agent/engineering-lease.test.mjs
+          node --check evo/code-agent/hosted-engineering-worker.mjs
+          node --check evo/code-agent/hosted-engineering-worker.test.mjs
           if [ -f evo/code-agent/hosted-engineering-executor.mjs ]; then node --check evo/code-agent/hosted-engineering-executor.mjs; fi
           if [ -f evo/code-agent/hosted-engineering-executor.test.mjs ]; then node --check evo/code-agent/hosted-engineering-executor.test.mjs; fi
           node --check evo/browser-agent/control-worker.mjs

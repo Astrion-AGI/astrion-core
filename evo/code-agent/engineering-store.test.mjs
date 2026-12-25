@@ -23,18 +23,20 @@ test("task store accepts only HTTPS Supabase origins and a server credential", (
 
 test("create/get/save use only the allowlisted task snapshot RPC operations", async () => {
   const { store, calls } = fixture();
+  const leaseToken = "11111111-1111-4111-8111-111111111111";
   const task = createEngineeringTask({ taskId: "task-store-0001", objective: "Persist task.", requestedBy: "00000000-0000-4000-8000-000000000001", repository: "Astrion-AGI/astrion-core", baseRef: "main" });
   await store.create(task);
   await store.get(task.taskId);
   const next = transitionEngineeringTask(task, { to: "inspecting", actor: "worker", message: "Inspection started." });
-  await store.save(next, 0, { workerId: "hosted-worker-01" });
+  await store.save(next, 0, { workerId: "hosted-worker-01", leaseToken });
   assert.match(calls[0].url, /rpc\/evo_create_engineering_task$/);
   assert.match(calls[1].url, /rpc\/evo_get_engineering_task$/);
-  assert.match(calls[2].url, /rpc\/evo_update_leased_engineering_task$/);
+  assert.match(calls[2].url, /rpc\/evo_update_fenced_engineering_task$/);
   assert.equal(calls[2].options.method, "POST");
   assert.equal(calls[2].options.headers.apikey, "test-service-key");
   const payload = JSON.parse(calls[2].options.body);
   assert.equal(payload.p_worker, "hosted-worker-01");
+  assert.equal(payload.p_lease_token, leaseToken);
   assert.equal(payload.p_expected_revision, 0);
 
   await store.save(next, 0, { ownerId: task.requestedBy });
@@ -46,14 +48,17 @@ test("create/get/save use only the allowlisted task snapshot RPC operations", as
 test("claims, heartbeats and releases only validated durable task leases", async () => {
   const { store, calls } = fixture();
   await store.claimNext("hosted-worker-1");
-  await store.heartbeat("task-store-0001", "hosted-worker-1");
-  await store.release("task-store-0001", "hosted-worker-1");
+  const token = "11111111-1111-4111-8111-111111111111";
+  await store.heartbeat("task-store-0001", "hosted-worker-1", token);
+  await store.release("task-store-0001", "hosted-worker-1", token);
   assert.match(calls[0].url, /rpc\/evo_claim_engineering_task$/);
   assert.match(calls[1].url, /rpc\/evo_heartbeat_engineering_task$/);
   assert.match(calls[2].url, /rpc\/evo_release_engineering_task$/);
   await assert.rejects(() => store.claimNext("../worker"), /worker identity/);
-  await assert.rejects(() => store.heartbeat("../task", "hosted-worker-1"), /task and worker identity/);
-  await assert.rejects(() => store.release("task-store-0001", "../worker"), /task and worker identity/);
+  await assert.rejects(() => store.heartbeat("../task", "hosted-worker-1", token), /task, worker identity and lease token/);
+  await assert.rejects(() => store.heartbeat("task-store-0001", "hosted-worker-1"), /lease token/);
+  await assert.rejects(() => store.release("task-store-0001", "../worker", token), /task, worker identity and lease token/);
+  await assert.rejects(() => store.release("task-store-0001", "hosted-worker-1"), /lease token/);
 });
 
 test("rejects stale revisions, malformed task IDs and unsupported states", async () => {

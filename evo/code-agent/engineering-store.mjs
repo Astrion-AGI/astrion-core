@@ -19,7 +19,7 @@ export class EngineeringTaskStore {
   }
 
   async rpc(name, payload) {
-    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_leased_engineering_task", "evo_update_owner_engineering_task", "evo_claim_engineering_task", "evo_heartbeat_engineering_task", "evo_release_engineering_task"].includes(name)) {
+    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_fenced_engineering_task", "evo_update_owner_engineering_task", "evo_claim_engineering_task", "evo_heartbeat_engineering_task", "evo_release_engineering_task"].includes(name)) {
       throw new Error("Unsupported E.V.O. task storage operation.");
     }
     const body = JSON.stringify(payload);
@@ -63,20 +63,22 @@ export class EngineeringTaskStore {
     return this.rpc("evo_claim_engineering_task", { p_worker: workerId });
   }
 
-  async heartbeat(taskId, workerId) {
+  async heartbeat(taskId, workerId, leaseToken) {
     if (typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId) ||
-        typeof workerId !== "string" || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(workerId)) {
-      throw new Error("A valid E.V.O. task and worker identity are required.");
+        typeof workerId !== "string" || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(workerId) ||
+        typeof leaseToken !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(leaseToken)) {
+      throw new Error("A valid E.V.O. task, worker identity and lease token are required.");
     }
-    return this.rpc("evo_heartbeat_engineering_task", { p_task_id: taskId, p_worker: workerId });
+    return this.rpc("evo_heartbeat_engineering_task", { p_task_id: taskId, p_worker: workerId, p_lease_token: leaseToken });
   }
 
-  async release(taskId, workerId) {
+  async release(taskId, workerId, leaseToken) {
     if (typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId) ||
-        typeof workerId !== "string" || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(workerId)) {
-      throw new Error("A valid E.V.O. task and worker identity are required.");
+        typeof workerId !== "string" || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(workerId) ||
+        typeof leaseToken !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(leaseToken)) {
+      throw new Error("A valid E.V.O. task, worker identity and lease token are required.");
     }
-    return this.rpc("evo_release_engineering_task", { p_task_id: taskId, p_worker: workerId });
+    return this.rpc("evo_release_engineering_task", { p_task_id: taskId, p_worker: workerId, p_lease_token: leaseToken });
   }
 
   async save(task, expectedRevision, actor = {}) {
@@ -85,10 +87,13 @@ export class EngineeringTaskStore {
       throw new Error("E.V.O. task update requires the next exact revision.");
     }
     if (actor && typeof actor.workerId === "string" &&
-        /^[a-z0-9][a-z0-9._-]{2,63}$/.test(actor.workerId)) {
-      return this.rpc("evo_update_leased_engineering_task", {
+        /^[a-z0-9][a-z0-9._-]{2,63}$/.test(actor.workerId) &&
+        typeof actor.leaseToken === "string" &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actor.leaseToken)) {
+      return this.rpc("evo_update_fenced_engineering_task", {
         p_task_id: task.taskId,
         p_worker: actor.workerId,
+        p_lease_token: actor.leaseToken,
         p_expected_revision: expectedRevision,
         p_snapshot: task
       });
@@ -111,6 +116,7 @@ export const ENGINEERING_TASK_STORE_LIMITS = Object.freeze({
   maxSnapshotBytes: MAX_BODY_BYTES,
   operations: ["create", "get", "save", "claimNext", "heartbeat", "release"],
   taskUpdatesRequireVerifiedActor: true,
+  leasedWorkerUpdatesRequirePerClaimToken: true,
   leasedWorkerUpdatesRequireActiveLease: true,
   ownerUpdatesRequireOwnershipAndNoActiveLease: true,
   concurrency: "optimistic-revision"

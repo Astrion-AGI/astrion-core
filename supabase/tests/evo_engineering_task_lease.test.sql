@@ -9,6 +9,8 @@ DECLARE
   v_claim_again jsonb;
   v_heartbeat boolean;
   v_released boolean;
+  v_token_a uuid;
+  v_token_b uuid;
   v_claimed_events integer;
   v_heartbeat_events integer;
   v_released_events integer;
@@ -42,21 +44,24 @@ BEGIN
     RAISE EXCEPTION 'First hosted worker did not atomically claim the executing task.';
   END IF;
 
+  v_token_a := (v_claim->>'lease_token')::uuid;
+  IF v_token_a IS NULL THEN RAISE EXCEPTION 'First claim did not return a fencing token.'; END IF;
+
   v_claim_again := public.evo_claim_engineering_task('worker-b');
   IF v_claim_again IS NOT NULL THEN
     RAISE EXCEPTION 'A second worker claimed a task with an active lease.';
   END IF;
 
-  v_heartbeat := public.evo_heartbeat_engineering_task(v_task_id, 'worker-a');
+  v_heartbeat := public.evo_heartbeat_engineering_task(v_task_id, 'worker-a', v_token_a);
   IF v_heartbeat IS NOT TRUE THEN
     RAISE EXCEPTION 'Current worker could not extend its active engineering task lease.';
   END IF;
 
-  IF public.evo_heartbeat_engineering_task(v_task_id, 'worker-b') IS NOT FALSE THEN
+  IF public.evo_heartbeat_engineering_task(v_task_id, 'worker-b', v_token_a) IS NOT FALSE THEN
     RAISE EXCEPTION 'A different worker extended another worker lease.';
   END IF;
 
-  IF public.evo_release_engineering_task(v_task_id, 'worker-b') IS NOT FALSE THEN
+  IF public.evo_release_engineering_task(v_task_id, 'worker-b', v_token_a) IS NOT FALSE THEN
     RAISE EXCEPTION 'A different worker released another worker lease.';
   END IF;
 
@@ -69,11 +74,14 @@ BEGIN
     RAISE EXCEPTION 'A new worker could not recover a task after its lease expired.';
   END IF;
 
-  IF public.evo_heartbeat_engineering_task(v_task_id, 'worker-a') IS NOT FALSE THEN
+  v_token_b := (v_claim_again->>'lease_token')::uuid;
+  IF v_token_b IS NULL OR v_token_b = v_token_a THEN RAISE EXCEPTION 'Recovery did not issue a fresh fencing token.'; END IF;
+
+  IF public.evo_heartbeat_engineering_task(v_task_id, 'worker-a', v_token_a) IS NOT FALSE THEN
     RAISE EXCEPTION 'The former worker retained lease authority after recovery.';
   END IF;
 
-  v_released := public.evo_release_engineering_task(v_task_id, 'worker-b');
+  v_released := public.evo_release_engineering_task(v_task_id, 'worker-b', v_token_b);
   IF v_released IS NOT TRUE THEN
     RAISE EXCEPTION 'Current worker could not release its engineering task lease.';
   END IF;
@@ -111,6 +119,8 @@ DECLARE
   v_snapshot jsonb;
   v_result jsonb;
   v_rejected boolean := false;
+  v_token_a uuid;
+  v_token_b uuid;
 BEGIN
   PERFORM set_config('request.jwt.claim.role', 'service_role', true);
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
@@ -145,6 +155,9 @@ BEGIN
     RAISE EXCEPTION 'Worker A could not claim the task before the lease-bound update test.';
   END IF;
 
+  v_token_a := (v_claim->>'lease_token')::uuid;
+  IF v_token_a IS NULL THEN RAISE EXCEPTION 'Worker A claim did not return a fencing token.'; END IF;
+
   v_snapshot := jsonb_build_object(
     'taskId', v_task_id,
     'state', 'testing',
@@ -154,7 +167,7 @@ BEGIN
       jsonb_build_object('revision', 2, 'from', 'executing', 'to', 'testing')
     )
   );
-  v_result := public.evo_update_leased_engineering_task(v_task_id, 'worker-a', 1, v_snapshot);
+  v_result := public.evo_update_fenced_engineering_task(v_task_id, 'worker-a', v_token_a, 1, v_snapshot);
   IF v_result->>'lease_owner' <> 'worker-a' OR (v_result->>'revision')::integer <> 2 THEN
     RAISE EXCEPTION 'The current lease owner could not save its next task revision.';
   END IF;
@@ -162,7 +175,7 @@ BEGIN
   v_snapshot := jsonb_set(v_snapshot, '{revision}', '3'::jsonb);
   v_snapshot := jsonb_set(v_snapshot, '{events,1,revision}', '3'::jsonb);
   BEGIN
-    PERFORM public.evo_update_leased_engineering_task(v_task_id, 'worker-b', 2, v_snapshot);
+    PERFORM public.evo_update_fenced_engineering_task(v_task_id, 'worker-b', v_token_a, 2, v_snapshot);
   EXCEPTION WHEN serialization_failure THEN
     v_rejected := true;
   END;
@@ -173,14 +186,24 @@ BEGIN
   UPDATE private.evo_engineering_tasks
   SET lease_expires_at = now() - interval '1 second'
   WHERE task_id = v_task_id;
-  v_claim := public.evo_claim_engineering_task('worker-b');
-  IF v_claim IS NULL OR v_claim->>'task_id' <> v_task_id OR v_claim->>'lease_owner' <> 'worker-b' THEN
-    RAISE EXCEPTION 'Worker B could not claim the task after worker A lease expiry.';
+  v_claim := public.evo_claim_engineering_task('worker-a');
+  IF v_claim IS NULL OR v_claim->>'task_id' <> v_task_id OR v_claim->>'lease_owner' <> 'worker-a' THEN
+    RAISE EXCEPTION 'The same worker identity could not reclaim its task after lease expiry.';
+  END IF;
+  v_token_b := (v_claim->>'lease_token')::uuid;
+  IF v_token_b IS NULL OR v_token_b = v_token_a THEN
+    RAISE EXCEPTION 'A reused worker identity did not receive a fresh fencing token.';
+  END IF;
+  IF public.evo_heartbeat_engineering_task(v_task_id, 'worker-a', v_token_a) IS NOT FALSE THEN
+    RAISE EXCEPTION 'A stale token renewed a lease after the same worker identity reclaimed it.';
+  END IF;
+  IF public.evo_release_engineering_task(v_task_id, 'worker-a', v_token_a) IS NOT FALSE THEN
+    RAISE EXCEPTION 'A stale token released a lease after the same worker identity reclaimed it.';
   END IF;
 
   v_rejected := false;
   BEGIN
-    PERFORM public.evo_update_leased_engineering_task(v_task_id, 'worker-a', 2, v_snapshot);
+    PERFORM public.evo_update_fenced_engineering_task(v_task_id, 'worker-a', v_token_a, 2, v_snapshot);
   EXCEPTION WHEN serialization_failure THEN
     v_rejected := true;
   END;
@@ -198,16 +221,17 @@ BEGIN
       jsonb_build_object('revision', 3, 'from', 'testing', 'to', 'ready_for_review')
     )
   );
-  v_result := public.evo_update_leased_engineering_task(v_task_id, 'worker-b', 2, v_snapshot);
-  IF v_result->>'lease_owner' <> 'worker-b' OR (v_result->>'state') <> 'ready_for_review' THEN
+  v_result := public.evo_update_fenced_engineering_task(v_task_id, 'worker-a', v_token_b, 2, v_snapshot);
+  IF v_result->>'lease_owner' <> 'worker-a' OR (v_result->>'state') <> 'ready_for_review' THEN
     RAISE EXCEPTION 'The recovered lease owner could not save the task result.';
   END IF;
 
   v_rejected := false;
   BEGIN
-    PERFORM public.evo_update_leased_engineering_task(
+    PERFORM public.evo_update_fenced_engineering_task(
       v_task_id,
-      'worker-b',
+      'worker-a',
+      v_token_b,
       3,
       jsonb_build_object('taskId', v_task_id, 'state', 'ready_for_review', 'revision', 4)
     );
@@ -220,6 +244,13 @@ BEGIN
 
   IF (SELECT revision FROM private.evo_engineering_tasks WHERE task_id = v_task_id) <> 3 THEN
     RAISE EXCEPTION 'A rejected malformed snapshot changed the persisted task revision.';
+  END IF;
+
+  IF public.evo_heartbeat_engineering_task(v_task_id, 'worker-a', v_token_b) IS NOT TRUE THEN
+    RAISE EXCEPTION 'The current worker lease could not remain valid during terminal-state cleanup.';
+  END IF;
+  IF public.evo_release_engineering_task(v_task_id, 'worker-a', v_token_b) IS NOT TRUE THEN
+    RAISE EXCEPTION 'The current worker could not release its terminal task lease.';
   END IF;
 END;
 $evo_lease_write$;
@@ -341,19 +372,22 @@ BEGIN
   IF has_function_privilege('anon', 'public.evo_update_owner_engineering_task(text,uuid,integer,jsonb)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.evo_update_owner_engineering_task(text,uuid,integer,jsonb)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.evo_update_owner_engineering_task(text,uuid,integer,jsonb)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
-     OR NOT has_function_privilege('service_role', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.evo_update_fenced_engineering_task(text,text,uuid,integer,jsonb)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.evo_update_fenced_engineering_task(text,text,uuid,integer,jsonb)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.evo_update_fenced_engineering_task(text,text,uuid,integer,jsonb)', 'EXECUTE')
      OR has_function_privilege('service_role', 'public.evo_update_engineering_task(text,integer,jsonb)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.evo_claim_engineering_task(text)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.evo_claim_engineering_task(text)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.evo_claim_engineering_task(text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.evo_heartbeat_engineering_task(text,text)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.evo_heartbeat_engineering_task(text,text)', 'EXECUTE')
-     OR NOT has_function_privilege('service_role', 'public.evo_heartbeat_engineering_task(text,text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.evo_release_engineering_task(text,text)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.evo_release_engineering_task(text,text)', 'EXECUTE')
-     OR NOT has_function_privilege('service_role', 'public.evo_release_engineering_task(text,text)', 'EXECUTE') THEN
+     OR has_function_privilege('anon', 'public.evo_heartbeat_engineering_task(text,text,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.evo_heartbeat_engineering_task(text,text,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.evo_heartbeat_engineering_task(text,text,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.evo_release_engineering_task(text,text,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.evo_release_engineering_task(text,text,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.evo_release_engineering_task(text,text,uuid)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'public.evo_heartbeat_engineering_task(text,text)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'public.evo_release_engineering_task(text,text)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Engineering task lease RPC ACL is not service-role-only.';
   END IF;
 
