@@ -77,6 +77,7 @@ export function assessEngineeringRecovery({
 
   const replay = replayEngineeringTaskEvents(task);
   if (!replay.valid) return invalid("task_event_history_invalid:" + replay.reason);
+  if (replay.truncated === true) return invalid("task_event_history_truncated");
 
   const history = summarizeLeaseHistory(leaseEvents);
   const activeLease = record(lease) &&
