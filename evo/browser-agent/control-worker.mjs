@@ -397,20 +397,22 @@ try {
       }
       const lease = createCommandLeaseGuard({
         row,
-        heartbeat: () => request("rpc/evo_heartbeat_command", { p_id: row.id }),
+        heartbeat: () => request("rpc/evo_heartbeat_command", { p_id: row.id, p_lease_token: row.lease_token }),
         onLeaseLost: error => console.error("E.V.O. command lease lost; aborting execution and leaving recovery to the queue:", String(error?.message || error).slice(0, 200))
       });
       try {
         try {
           const result = await execute(row, lease.signal);
           lease.assertActive();
-          await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
+          const completed = await request("rpc/evo_complete_command", { p_id: row.id, p_lease_token: row.lease_token, p_result: result, p_error: null, p_retryable: false });
+          if (completed !== true) console.error("E.V.O. command completion was rejected by the database lease fence:", row.id);
         } catch (error) {
           if (lease.lost) {
             console.error("E.V.O. command was not completed because its lease was lost:", row.id);
           } else {
             const message = String(error?.message || error).slice(0, 500);
-            await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
+            const completed = await request("rpc/evo_complete_command", { p_id: row.id, p_lease_token: row.lease_token, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
+            if (completed !== true) console.error("E.V.O. command failure update was rejected by the database lease fence:", row.id);
           }
         }
       } finally {
