@@ -194,6 +194,12 @@ BEGIN
   IF v_token_b IS NULL OR v_token_b = v_token_a THEN
     RAISE EXCEPTION 'A reused worker identity did not receive a fresh fencing token.';
   END IF;
+  IF public.evo_heartbeat_engineering_task(v_task_id, 'worker-a', v_token_a) IS NOT FALSE THEN
+    RAISE EXCEPTION 'A stale token renewed a lease after the same worker identity reclaimed it.';
+  END IF;
+  IF public.evo_release_engineering_task(v_task_id, 'worker-a', v_token_a) IS NOT FALSE THEN
+    RAISE EXCEPTION 'A stale token released a lease after the same worker identity reclaimed it.';
+  END IF;
 
   v_rejected := false;
   BEGIN
@@ -222,7 +228,7 @@ BEGIN
 
   v_rejected := false;
   BEGIN
-    PERFORM public.evo_update_leased_engineering_task(
+    PERFORM public.evo_update_fenced_engineering_task(
       v_task_id,
       'worker-a',
       v_token_b,
@@ -359,9 +365,9 @@ BEGIN
   IF has_function_privilege('anon', 'public.evo_update_owner_engineering_task(text,uuid,integer,jsonb)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.evo_update_owner_engineering_task(text,uuid,integer,jsonb)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.evo_update_owner_engineering_task(text,uuid,integer,jsonb)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
-     OR NOT has_function_privilege('service_role', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.evo_update_fenced_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.evo_update_fenced_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.evo_update_fenced_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
      OR has_function_privilege('service_role', 'public.evo_update_engineering_task(text,integer,jsonb)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.evo_claim_engineering_task(text)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.evo_claim_engineering_task(text)', 'EXECUTE')
@@ -374,7 +380,7 @@ BEGIN
      OR NOT has_function_privilege('service_role', 'public.evo_release_engineering_task(text,text,uuid)', 'EXECUTE')
      OR has_function_privilege('service_role', 'public.evo_heartbeat_engineering_task(text,text)', 'EXECUTE')
      OR has_function_privilege('service_role', 'public.evo_release_engineering_task(text,text)', 'EXECUTE')
-     OR has_function_privilege('service_role', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE') THEN
+     OR has_function_privilege('service_role', 'public.evo_update_fenced_engineering_task(text,text,integer,jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Engineering task lease RPC ACL is not service-role-only.';
   END IF;
 
