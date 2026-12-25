@@ -86,7 +86,7 @@ static func step(state: Dictionary, controls: Dictionary, parameters: Dictionary
 
 	var speed_ratio: float = clampf(absf(longitudinal_speed) / max_speed, 0.0, 1.0)
 	var steering_scale: float = lerpf(1.0, parameters["high_speed_steering_scale"], speed_ratio)
-	var steering_angle := steer * parameters["max_steering_angle"] * steering_scale
+	var steering_angle: float = steer * parameters["max_steering_angle"] * steering_scale
 	var tire_forces: Dictionary = calculate_tire_forces(state, steering_angle, parameters, drift)
 	var front_force: float = tire_forces["front_force"]
 	var rear_force: float = tire_forces["rear_force"]
