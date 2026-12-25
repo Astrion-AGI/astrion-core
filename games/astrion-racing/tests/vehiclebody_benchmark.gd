@@ -27,6 +27,7 @@ var vehicle_steering_yaw_rate := 0.0
 
 func _ready() -> void:
 	print("ASTRION shared physics A/B benchmark ready.")
+	bicycle_parameters["max_engine_force"] = 7200.0
 	Engine.physics_ticks_per_second = PHYSICS_FRAMES
 	_build_test_world()
 
@@ -105,7 +106,7 @@ func _physics_process(_delta: float) -> void:
 		var steering_scale := lerpf(1.0, float(bicycle_parameters["high_speed_steering_scale"]), speed_ratio)
 		var normalized_steer := 0.28 / maxf(float(bicycle_parameters["max_steering_angle"]) * steering_scale, 0.01)
 		bicycle_controls = {"throttle": 0.25, "steer": clampf(normalized_steer, -1.0, 1.0)}
-		vehicle.engine_force = 4500.0
+		vehicle.engine_force = 1125.0
 		vehicle.brake = 0.0
 		vehicle.steering = 0.28
 
