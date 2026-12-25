@@ -93,7 +93,7 @@ export async function runUntrustedTestsInSandbox({
       timeout: 30_000, maxBuffer: 20_000, encoding: "utf8", windowsHide: true
     });
     const env = buildIsolatedTestEnvironment({ home, tmp, playwrightBrowsersPath });
-    const sandboxShell = "ip link set lo up && exec sudo -n -u '#65534' -g '#65534' -- sh -c 'echo ASTRION_EVO_TEST_SANDBOX_READY; exec \\"$@\\"' sandbox-test \\"$@\\"";
+    const sandboxShell = `ip link set lo up && exec sudo -n -u '#65534' -g '#65534' -- sh -c 'echo ASTRION_EVO_TEST_SANDBOX_READY; exec "$@"' sandbox-test "$@"`;
     const args = [
       "-n", "unshare", "--net", "--",
       "sh", "-c", sandboxShell, "astrion-evo-test-sandbox",
