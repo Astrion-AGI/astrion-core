@@ -38,6 +38,7 @@
 <div class="actions"><button id="workspaceTaskRegister" class="btn secondary">Register persistent E.V.O. task</button><button id="workspaceTaskRefresh" class="btn secondary" disabled>Refresh saved task</button></div>
 <p id="workspaceTaskStatus" class="muted" role="status">Engineering task history is saved separately from the temporary browser session.</p>
 <div class="item"><b>Task activity</b><div id="workspaceTaskActivity" class="muted" aria-live="polite">Register or refresh a task to load its persisted activity.</div></div>
+<div class="item" id="workspaceTaskRecovery" hidden><b>Recovery review</b><div id="workspaceTaskRecoveryContent" class="muted" aria-live="polite"></div></div>
 <label for="workspaceSourcePaths">Repository files E.V.O. should inspect (one path per line)</label><textarea id="workspaceSourcePaths" class="field" rows="3">evo/code-agent/autonomous-agent.mjs
 evo/code-agent/autonomous-agent.test.mjs</textarea>
 <div class="actions"><button id="workspaceGenerate" class="btn primary">Generate code with E.V.O.</button><button id="workspaceRepair" class="btn secondary" disabled>Repair from test failure</button></div>
@@ -365,6 +366,39 @@ function renderEngineeringActivity(task) {
     host.append(item);
   }
 }
+function renderEngineeringRecovery(task) {
+  const panel = $("workspaceTaskRecovery");
+  const host = $("workspaceTaskRecoveryContent");
+  if (!panel || !host) return;
+  host.replaceChildren();
+  const recovery = task?.result?.recovery;
+  if (!recovery || typeof recovery !== "object" || Array.isArray(recovery)) {
+    panel.hidden = true;
+    return;
+  }
+  panel.hidden = false;
+  const heading = document.createElement("b");
+  heading.textContent = "Recovery stopped · " + (typeof recovery.reason === "string" ? recovery.reason.slice(0, 120) : "owner_review");
+  const message = document.createElement("p");
+  message.textContent = typeof recovery.ownerMessage === "string"
+    ? recovery.ownerMessage.slice(0, 600)
+    : "E.V.O. stopped safely and requires review.";
+  const next = document.createElement("p");
+  next.textContent = "Next step: " + (typeof recovery.nextStep === "string"
+    ? recovery.nextStep.slice(0, 400)
+    : "Inspect the persisted task evidence before proceeding.");
+  host.append(heading, message, next);
+  const history = recovery.attemptHistory;
+  if (history && typeof history === "object") {
+    const meta = document.createElement("small");
+    meta.textContent = "Lease claims: " + (Number.isInteger(history.claimCount) ? history.claimCount : "unknown") +
+      " · Audit events: " + (Number.isInteger(history.eventCount) ? history.eventCount : "unknown") +
+      (history.latestClaimAt && Number.isFinite(Date.parse(history.latestClaimAt))
+        ? " · Latest claim: " + new Date(history.latestClaimAt).toLocaleString()
+        : "");
+    host.append(meta);
+  }
+}
 async function readCodeSnapshots(taskId = lastEngineeringTaskId, extraPaths = []) {
   if (!taskId) throw new Error("Register a persistent engineering task before reading source snapshots.");
   const paths = [...new Set([...$("workspaceSourcePaths").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean), ...extraPaths])];
@@ -459,6 +493,7 @@ $("workspaceTaskRefresh").onclick = async () => {
     const task = row.result?.task;
     if (!task) throw new Error("The persistent task snapshot was not returned.");
     renderEngineeringActivity(task);
+    renderEngineeringRecovery(task);
     lastEngineeringTaskState = task.state;
     lastEngineeringTaskObjective = task.objective;
     lastEngineeringTaskProposalHash = task.proposalHash || null;
