@@ -37,8 +37,8 @@ function harness({ snapshot = task(), claim = true, release = true } = {}) {
       assert.equal(id, workerId);
       return claim ? { task_id: snapshot.taskId, snapshot, revision: snapshot.revision, lease_owner: workerId } : null;
     },
-    async save(next, expectedRevision, leaseOwner) {
-      calls.save.push({ next, expectedRevision, leaseOwner });
+    async save(next, expectedRevision, actor) {
+      calls.save.push({ next, expectedRevision, actor });
       return { snapshot: next, revision: next.revision };
     },
     async release(id, owner) {
@@ -83,7 +83,7 @@ test("processes one pinned task, records result and releases its lease", async (
       assert.equal(args.baseSha, baseSha);
       assert.notEqual(args.store, h.store);
       await args.store.save({ revision: 5 }, 4);
-      assert.equal(h.calls.save[0].leaseOwner, workerId);
+      assert.equal(h.calls.save[0].actor.workerId, workerId);
       assert.equal(args.workspace.createWorkspaceTask instanceof Function, true);
       assert.notEqual(args.runTests, runTests);
       const testResult = await args.runTests({ taskId, suite: "code-agent" });
