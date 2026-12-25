@@ -110,21 +110,22 @@ export async function publishEngineeringPullRequest({
 
   const headQuery = encodeURIComponent(OWNER + ":" + branch);
   const existingPulls = await api("/pulls?head=" + headQuery + "&state=all&per_page=100");
-  const existingPullRequest = Array.isArray(existingPulls)
-    ? existingPulls.find(item => item.head?.ref === branch && item.base?.ref === baseRef &&
-        String(item.body || "").includes("ASTRION_EVO_TASK=" + task.taskId) &&
-        String(item.body || "").includes("ASTRION_EVO_PROPOSAL=" + task.proposalHash))
+  const branchPullRequest = Array.isArray(existingPulls)
+    ? existingPulls.find(item => item.head?.ref === branch && item.base?.ref === baseRef)
     : null;
-  if (existingPullRequest) {
+  if (branchPullRequest) {
+    const matchesTask = String(branchPullRequest.body || "").includes("ASTRION_EVO_TASK=" + task.taskId) &&
+      String(branchPullRequest.body || "").includes("ASTRION_EVO_PROPOSAL=" + task.proposalHash);
+    if (!matchesTask) throw new Error("A pull request already exists for the deterministic E.V.O. branch but does not match this task.");
     return {
-      number: existingPullRequest.number,
-      url: existingPullRequest.html_url,
+      number: branchPullRequest.number,
+      url: branchPullRequest.html_url,
       branch,
-      commitSha: existingPullRequest.head?.sha,
+      commitSha: branchPullRequest.head?.sha,
       baseRef,
       baseSha: task.baseSha,
       proposalHash: task.proposalHash,
-      draft: Boolean(existingPullRequest.draft),
+      draft: Boolean(branchPullRequest.draft),
       alreadyPublished: true
     };
   }
