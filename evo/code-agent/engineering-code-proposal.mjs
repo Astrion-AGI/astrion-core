@@ -50,7 +50,7 @@ function normalizeRepositoryFiles(files) {
     if (seen.has(path)) throw new Error("Repository context contains a duplicate path.");
     seen.add(path);
     const size = Buffer.byteLength(file.content, "utf8");
-    const actualSha = createHash("sha1").update("blob " + size + "\\0").update(file.content, "utf8").digest("hex");
+    const actualSha = createHash("sha1").update("blob " + size + "\0").update(file.content, "utf8").digest("hex");
     if (actualSha !== file.sha.toLowerCase()) throw new Error("Inspected file content does not match its Git blob SHA: " + path);
     if (size > MAX_FILE_CONTEXT_BYTES) throw new Error("An inspected repository file exceeds 12 KB.");
     total += size;
