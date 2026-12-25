@@ -284,6 +284,11 @@ async function execute(row, signal) {
     const saved = await engineeringTaskStore.save(next, stored.revision, { ownerId: row.requested_by });
     return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
   }
+  if (request?.workspace === "engineering-task-requeue") {
+    if (!row.requested_by) throw new Error("An authenticated owner is required to requeue a lifecycle task.");
+    const task = await engineeringTaskStore.requeueBlocked(payload.taskId, row.requested_by, payload.reason);
+    return { task, revision: task.revision, status: task.state };
+  }
   if (request?.workspace === "engineering-task-attach") {
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
