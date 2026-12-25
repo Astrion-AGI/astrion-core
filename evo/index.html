@@ -37,6 +37,7 @@
 <label for="workspaceObjective">Code task objective</label><input id="workspaceObjective" class="field" maxlength="1000" placeholder="Describe the code change">
 <div class="actions"><button id="workspaceTaskRegister" class="btn secondary">Register persistent E.V.O. task</button><button id="workspaceTaskRefresh" class="btn secondary" disabled>Refresh saved task</button></div>
 <p id="workspaceTaskStatus" class="muted" role="status">Engineering task history is saved separately from the temporary browser session.</p>
+<div class="item"><div class="actions" style="align-items:center;justify-content:space-between"><b>Owner task queue</b><button id="workspaceTaskQueueRefresh" class="btn secondary">Refresh task queue</button></div><div id="workspaceTaskQueue" class="muted" aria-live="polite">Load your latest persisted engineering tasks.</div></div>
 <div class="item"><b>Task activity</b><div id="workspaceTaskActivity" class="muted" aria-live="polite">Register or refresh a task to load its persisted activity.</div></div>
 <div class="item" id="workspaceTaskRecovery" hidden><b>Recovery review</b><div id="workspaceTaskRecoveryContent" class="muted" aria-live="polite"></div></div>
 <label for="workspaceSourcePaths">Repository files E.V.O. should inspect (one path per line)</label><textarea id="workspaceSourcePaths" class="field" rows="3">evo/code-agent/autonomous-agent.mjs
@@ -334,6 +335,77 @@ $("browserHealth").onclick = runBrowserHealth;
 $("codespacesStart").onclick = runCodespacesStart;
 $("codespacesStop").onclick = () => runCodespacesStopOrRestart("codespaces_stop");
 $("codespacesRestart").onclick = () => runCodespacesStopOrRestart("codespaces_restart");
+
+function renderEngineeringTaskQueue(tasks) {
+  const host = $("workspaceTaskQueue");
+  if (!host) return;
+  host.replaceChildren();
+  if (!Array.isArray(tasks) || tasks.length === 0) {
+    const empty = document.createElement("p");
+    empty.textContent = "No persisted engineering tasks were found for this owner.";
+    host.append(empty);
+    return;
+  }
+  const counts = tasks.reduce((summary, task) => {
+    const state = typeof task.state === "string" ? task.state : "unknown";
+    summary[state] = (summary[state] || 0) + 1;
+    return summary;
+  }, {});
+  const summary = document.createElement("p");
+  summary.textContent = tasks.length + " recent task(s) · " +
+    Object.entries(counts).map(([state, count]) => state + ": " + count).join(" · ");
+  host.append(summary);
+  for (const task of tasks) {
+    const item = document.createElement("div");
+    item.className = "item";
+    const heading = document.createElement("b");
+    heading.textContent = (typeof task.objective === "string" ? task.objective : "Engineering task").slice(0, 180);
+    const meta = document.createElement("small");
+    const updated = typeof task.updatedAt === "string" && Number.isFinite(Date.parse(task.updatedAt))
+      ? new Date(task.updatedAt).toLocaleString()
+      : "time unavailable";
+    meta.textContent = (task.state || "unknown") + " · revision " +
+      (Number.isInteger(task.revision) ? task.revision : "?") + " · updated " + updated;
+    item.append(heading, meta);
+    if (typeof task.progressMessage === "string" && task.progressMessage) {
+      const progress = document.createElement("div");
+      progress.textContent = task.progressMessage.slice(0, 300);
+      item.append(progress);
+    }
+    if (typeof task.blockedReason === "string" && task.blockedReason) {
+      const blocked = document.createElement("div");
+      blocked.className = "error";
+      blocked.textContent = "Needs attention: " + task.blockedReason.slice(0, 240);
+      item.append(blocked);
+    }
+    const open = document.createElement("button");
+    open.className = "btn secondary";
+    open.textContent = "Open task";
+    open.onclick = () => {
+      if (typeof task.taskId !== "string") return;
+      lastEngineeringTaskId = task.taskId;
+      try { localStorage.setItem("astrion-evo-last-task-id", task.taskId); } catch {}
+      $("workspaceTaskRefresh").disabled = false;
+      $("workspaceTaskRefresh").click();
+    };
+    item.append(open);
+    host.append(item);
+  }
+}
+async function refreshEngineeringTaskQueue() {
+  const button = $("workspaceTaskQueueRefresh");
+  button.disabled = true;
+  try {
+    const tasks = await auth.listOwnerEngineeringTasks(20);
+    renderEngineeringTaskQueue(tasks);
+    status("workspaceTaskStatus", "Loaded " + tasks.length + " owner-scoped engineering task(s).");
+  } catch (error) {
+    status("workspaceTaskStatus", error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+$("workspaceTaskQueueRefresh").onclick = refreshEngineeringTaskQueue;
 
 function renderEngineeringActivity(task) {
   const host = $("workspaceTaskActivity");
