@@ -74,6 +74,16 @@ function safeSlug(value) {
   return typeof value === "string" && /^[a-z0-9][a-z0-9-]{7,63}$/.test(value);
 }
 
+function isPlainRecord(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  try {
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === Object.prototype || prototype === null;
+  } catch {
+    return false;
+  }
+}
+
 export function createAutonomyMission(input = {}) {
   const missionId = nonEmpty(input.missionId, "Mission ID", 64);
   if (!safeSlug(missionId)) throw new Error("Mission ID must be a lowercase slug of 8–64 characters.");
@@ -138,9 +148,13 @@ export function evaluateAutonomyAction({
   estimatedCostUsd = 0,
   now = Date.now()
 } = {}) {
-  if (!mission || mission.schemaVersion !== 1 || mission.repository !== "Astrion-AGI/astrion-core" ||
-      !Array.isArray(mission.allowedRoots) || mission.allowedRoots.join("|") !== "agents/|evo/|product/|research/|prototype/" ||
-      !TASK_STATES.has(task?.state)) {
+  if (!isPlainRecord(mission) || !isPlainRecord(task) ||
+      (approval !== null && !isPlainRecord(approval)) ||
+      mission.schemaVersion !== 1 || mission.repository !== "Astrion-AGI/astrion-core" ||
+      task.repository !== mission.repository || task.baseRef !== mission.baseRef ||
+      !Array.isArray(mission.allowedRoots) || Object.getPrototypeOf(mission.allowedRoots) !== Array.prototype ||
+      mission.allowedRoots.join("|") !== "agents/|evo/|product/|research/|prototype/" ||
+      !TASK_STATES.has(task.state)) {
     return { decision: "deny", reason: "invalid_mission_or_task" };
   }
   const policy = ACTIONS[action];
@@ -205,7 +219,7 @@ export function evaluateAutonomyAction({
 }
 
 export function nextAutonomyStep(task) {
-  if (!task || !TASK_STATES.has(task.state)) return { step: "stop", reason: "invalid_task_state", requiresOwner: true };
+  if (!isPlainRecord(task) || !TASK_STATES.has(task.state)) return { step: "stop", reason: "invalid_task_state", requiresOwner: true };
   const steps = {
     queued: ["inspect_repository", false],
     inspecting: ["generate_plan", false],
