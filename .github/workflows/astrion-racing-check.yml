@@ -107,16 +107,14 @@ jobs:
         run: |
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "platforms;android-35" "build-tools;35.0.0" "cmdline-tools;latest"
 
-      - name: Create temporary debug signing key
+      - name: Restore stable development signing identity
         run: |
           mkdir -p "$(dirname "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH")"
-          keytool -genkeypair -v \
-            -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" \
+          base64 --decode games/astrion-racing/.ci/astrion-debug.keystore.b64 > "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
+          chmod 600 "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
+          keytool -list -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" \
             -storepass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
-            -alias "$GODOT_ANDROID_KEYSTORE_DEBUG_USER" \
-            -keypass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=ASTRION Racing Debug,O=ASTRION,C=TN"
+            -alias "$GODOT_ANDROID_KEYSTORE_DEBUG_USER" >/dev/null
 
       - name: Set up Godot 4.4.1 and Android export templates
         uses: chickensoft-games/setup-godot@v2.4.3
