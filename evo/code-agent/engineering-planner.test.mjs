@@ -43,6 +43,16 @@ test("creates a bounded plan with inspection, test, review and approval gates", 
   assert.equal(plan.externalOperationsAllowed, false);
 });
 
+test("supports an objective-only plan without repository context", async () => {
+  const plan = await createEngineeringPlan({
+    objective: "Prepare a bounded engineering plan.",
+    env,
+    fetchImpl: fetchFor(valid)
+  });
+  assert.equal(plan.steps.length, 4);
+  assert.equal(plan.repositoryContext, undefined);
+});
+
 test("rejects plans missing inspection, tests, or final review", async () => {
   for (const steps of [
     valid.steps.slice(1),
