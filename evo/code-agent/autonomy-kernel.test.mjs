@@ -37,7 +37,8 @@ test("allows bounded read, planning, test and local branch actions without human
 
 test("allows model proposals only with an explicitly confirmed zero-cost provider", () => {
   assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "groq" }).decision, "wait_for_owner");
-  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "groq", freeProviderConfirmed: true, estimatedCostUsd: 0 }).decision, "allow");\n  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "unknown", freeProviderConfirmed: true, estimatedCostUsd: 0 }).decision, "wait_for_owner");
+  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "groq", freeProviderConfirmed: true, estimatedCostUsd: 0 }).decision, "allow");
+  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "unknown", freeProviderConfirmed: true, estimatedCostUsd: 0 }).decision, "wait_for_owner");
   assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "groq", freeProviderConfirmed: true, estimatedCostUsd: 0.001 }).decision, "wait_for_owner");
   assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "mock" }).decision, "allow");
 });
