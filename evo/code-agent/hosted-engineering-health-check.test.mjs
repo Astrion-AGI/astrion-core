@@ -131,7 +131,7 @@ test("queries the exact current workflow ref, including slash-separated branch n
     }
   });
   assert.equal(result.status, "healthy");
-  assert.match(requestedUrl, /\\?branch=feat%2Fastrion-racing-foundation&per_page=1$/);
+  assert.match(requestedUrl, /\?branch=feat%2Fastrion-racing-foundation&per_page=1$/);
 });
 
 test("rejects unsafe refs without making a GitHub API request", async () => {
