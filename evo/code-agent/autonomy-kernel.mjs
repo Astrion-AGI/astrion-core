@@ -112,8 +112,12 @@ function validApproval(approval, { scope, taskHash, requestedBy, now }) {
     typeof taskHash === "string" && /^[a-f0-9]{64}$/.test(taskHash) &&
     approval.approvedBy === requestedBy &&
     typeof requestedBy === "string" && requestedBy.length > 0 &&
-    Number.isFinite(approval.expiresAt) && approval.expiresAt > now &&
-    approval.consumed === true
+    Number.isFinite(approval.expiresAt) &&
+    approval.consumed === true &&
+    typeof approval.consumedAt === "string" &&
+    Number.isFinite(Date.parse(approval.consumedAt)) &&
+    Date.parse(approval.consumedAt) <= now &&
+    Date.parse(approval.consumedAt) < approval.expiresAt
   );
 }
 
