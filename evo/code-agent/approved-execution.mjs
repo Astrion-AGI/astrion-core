@@ -32,6 +32,7 @@ export async function applyApprovedEngineeringProposal({
   if (!task || task.schemaVersion !== 1 || task.state !== "executing") {
     throw new Error("Only a task with a durable execution claim can enter the code executor.");
   }
+  if (approvedBy !== task.requestedBy) throw new Error("Only the requesting owner can execute this task.");
   const claim = task.result?.executionClaim;
   if (!claim || typeof claim.id !== "string" || !claim.id ||
       !Number.isFinite(claim.leaseExpiresAt) || claim.leaseExpiresAt <= now) {
@@ -46,7 +47,6 @@ export async function applyApprovedEngineeringProposal({
     Number.isFinite(Date.parse(item.consumedAt)) &&
     Date.parse(item.consumedAt) <= item.expiresAt
   )) throw new Error("The exact owner approval must already be consumed before execution.");
-  if (approvedBy !== task.requestedBy) throw new Error("Only the requesting owner can execute this task.");
   if (!task.proposal || !/^[a-f0-9]{64}$/.test(task.proposalHash || "")) {
     throw new Error("An exact hashed code proposal is required.");
   }
