@@ -241,7 +241,7 @@ export async function runWorkspaceTests({ taskId, suite }) {
       taskId, suite, passed: result.passed, durationMs: Date.now() - startedAt, dependencySetup,
       exitCode: result.exitCode, timedOut: result.timedOut,
       sandboxed: result.sandboxed, testIdentity: result.identity,
-      output: (result.stdout + result.stderr + (result.error ? "\\n" + result.error : "")).slice(-MAX_OUTPUT)
+      output: (result.stdout + result.stderr + (result.error ? "\n" + result.error : "")).slice(-MAX_OUTPUT)
     };
   } catch (error) {
     return { taskId, suite, passed: false, durationMs: Date.now() - startedAt, dependencySetup,
