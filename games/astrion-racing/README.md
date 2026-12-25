@@ -13,12 +13,12 @@ An original Android-first 3D arcade racing game, with a higher-fidelity PC targe
 - Device strategy: the game renders on the target Android device. The current Galaxy A07 is a test target, not the maximum graphics target.
 
 ## Current milestone: touch-playable prototype
-The project now contains a generated oval circuit with road edges, barriers, center markings and a start/finish stripe; a placeholder car follows the circuit and the HUD counts laps. Keyboard and on-screen hold controls, pause/restart, and an initial graphics preset selector are included. The vehicle is still a primitive placeholder; there is no physics-based handling, collision damage, race AI, audio, or Android export validation yet.
+The project now contains a generated oval circuit with barriers, center markings and a start/finish stripe; a procedural stylized car follows the circuit, and instanced low-poly trees dress the track. Keyboard and on-screen hold controls, pause/restart, lap count and an initial graphics preset selector are included. Handling remains arcade-style rather than physics-based; there is no collision damage, race AI, audio, or Android export validation yet.
 
 ## Milestones
 1. **Foundation:** isolated Godot project, procedural scene, basic keyboard driving and CI smoke test. Complete.
 2. **Touch-playable prototype:** on-screen driving controls, pause/restart, initial graphics presets, procedural oval circuit and lap progression. Implemented; headless Godot CI passed. Real-device validation remains open.
-3. **Playable vertical slice:** reliable vehicle handling, one complete test circuit, lap/restart flow, collision boundaries.
+3. **Playable vertical slice:** physics-based vehicle handling, lap timing, collision response, opponent/race logic and refined circuit boundaries.
 4. **Visual production:** original vehicle model, track art direction, materials, lighting, particles, post-processing.
 5. **Adaptive performance:** device profiling, frame-time monitoring, dynamic quality and resolution scaling.
 6. **Release engineering:** reproducible Android export, APK validation, device testing, PC build.
