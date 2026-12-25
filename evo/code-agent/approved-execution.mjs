@@ -111,7 +111,13 @@ export async function applyApprovedEngineeringProposal({
     }
   } catch (createError) {
     const existing = await adapter.resolveRef(task.repository, branchName).catch(() => null);
-    if (!existing || assertSha(existing.treeSha, "Existing task branch tree SHA") !== treeSha) {
+    const existingParents = Array.isArray(existing?.parentShas)
+      ? existing.parentShas.map(parent => assertSha(parent, "Existing task branch parent SHA"))
+      : [];
+    if (!existing ||
+        assertSha(existing.treeSha, "Existing task branch tree SHA") !== treeSha ||
+        existingParents.length !== 1 ||
+        existingParents[0] !== expectedBaseSha) {
       throw createError;
     }
     branchCommitSha = assertSha(existing.sha, "Existing task branch commit SHA");
