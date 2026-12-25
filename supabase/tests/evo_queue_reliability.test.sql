@@ -157,6 +157,21 @@ begin
   if v_claim is null or (v_claim->>'id')::uuid <> v_id then
     raise exception 'Hosted controller did not claim the engineering finalization command.';
   end if;
+  if not public.evo_complete_command(v_id, null, 'CI still running', true) then
+    raise exception 'Pending CI finalization was not scheduled for a bounded retry.';
+  end if;
+  select status, attempt_count into v_status, v_attempts
+  from private.evo_control_commands where id = v_id;
+  if v_status <> 'queued' or v_attempts <> 1 then
+    raise exception 'Pending CI finalization was not safely requeued.';
+  end if;
+  update private.evo_control_commands
+  set available_at = now() - interval '1 second'
+  where id = v_id;
+  v_claim := public.evo_claim_controller_command();
+  if v_claim is null or (v_claim->>'id')::uuid <> v_id or (v_claim->>'attempt_count')::integer <> 2 then
+    raise exception 'Pending CI finalization did not retry on the hosted controller.';
+  end if;
   if not public.evo_complete_command(v_id, '{"readyForOwnerReview":true}'::jsonb, null, false) then
     raise exception 'Engineering finalization command could not complete.';
   end if;
