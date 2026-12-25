@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import {
   createEngineeringCodeProposal,
   ENGINEERING_CODE_PROPOSAL_LIMITS
@@ -89,7 +90,7 @@ test("rejects an update absent from the inspected snapshot and mismatched SHAs",
   }), /does not match/);
 });
 
-test("rejects plans without an explicit code-proposal step before provider use", async () => {
+test("rejects a snapshot whose content does not match its Git blob SHA", async () => {\n  await assert.rejects(createEngineeringCodeProposal({\n    objective: "Update the helper safely.", plan,\n    repositoryFiles: [{ ...existing, content: "tampered content" }],\n    env, fetchImpl: fetchFor(updateProposal)\n  }), /does not match its Git blob SHA/);\n});\n\ntest("rejects a model proposal that changes the approved objective", async () => {\n  await assert.rejects(createEngineeringCodeProposal({\n    objective: "Update the helper safely.", plan, repositoryFiles: [existing], env,\n    fetchImpl: fetchFor({ ...updateProposal, objective: "Do a different task." })\n  }), /exactly match the approved engineering objective/);\n});\n\ntest("rejects plans without an explicit code-proposal step before provider use", async () => {
   let calls = 0;
   await assert.rejects(createEngineeringCodeProposal({
     objective: "No write plan.", plan: [
