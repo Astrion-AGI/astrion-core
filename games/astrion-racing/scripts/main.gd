@@ -1,7 +1,7 @@
 extends Node3D
 
 ## First playable foundation: procedural track, placeholder car and chase camera.
-## Art assets and final vehicle physics are intentionally deferred to later milestones.
+## The scene intentionally uses primitives until original art assets are ready.
 
 const ROAD_LENGTH := 420.0
 const ROAD_WIDTH := 18.0
@@ -15,26 +15,36 @@ var steering := 0.0
 var car: Node3D
 var camera: Camera3D
 var speed_label: Label
+var world_environment: Environment
+var sun: DirectionalLight3D
+var pause_button: Button
+var paused := false
+var touch_accelerate := false
+var touch_brake := false
+var touch_left := false
+var touch_right := false
+var selected_quality := 0
 
 func _ready() -> void:
 	_build_world()
 	_build_track()
 	_build_car()
 	_build_hud()
+	_apply_quality(_resolve_auto_quality())
 
 func _build_world() -> void:
 	var world := WorldEnvironment.new()
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_SKY
-	environment.sky = Sky.new()
-	environment.sky.sky_material = ProceduralSkyMaterial.new()
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.55, 0.64, 0.78)
-	environment.ambient_light_energy = 0.65
-	world.environment = environment
+	world_environment = Environment.new()
+	world_environment.background_mode = Environment.BG_SKY
+	world_environment.sky = Sky.new()
+	world_environment.sky.sky_material = ProceduralSkyMaterial.new()
+	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	world_environment.ambient_light_color = Color(0.55, 0.64, 0.78)
+	world_environment.ambient_light_energy = 0.65
+	world.environment = world_environment
 	add_child(world)
 
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
 	sun.light_energy = 1.15
 	sun.shadow_enabled = true
@@ -118,18 +128,125 @@ func _build_car() -> void:
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var panel := PanelContainer.new()
-	panel.position = Vector2(24.0, 24.0)
-	layer.add_child(panel)
+
+	var hud := Control.new()
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(hud)
+
+	var info_panel := PanelContainer.new()
+	info_panel.position = Vector2(24.0, 24.0)
+	info_panel.custom_minimum_size = Vector2(300.0, 52.0)
+	hud.add_child(info_panel)
+
+	var info_column := VBoxContainer.new()
+	info_panel.add_child(info_column)
 	speed_label = Label.new()
 	speed_label.text = "ASTRION RACING  |  0 km/h"
 	speed_label.add_theme_font_size_override("font_size", 22)
-	panel.add_child(speed_label)
+	info_column.add_child(speed_label)
+
+	var top_bar := HBoxContainer.new()
+	top_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	top_bar.position = Vector2(-390.0, 24.0)
+	top_bar.size = Vector2(366.0, 48.0)
+	hud.add_child(top_bar)
+
+	var quality_selector := OptionButton.new()
+	quality_selector.custom_minimum_size = Vector2(150.0, 44.0)
+	quality_selector.add_item("Auto quality", 0)
+	quality_selector.add_item("Performance", 1)
+	quality_selector.add_item("Balanced", 2)
+	quality_selector.add_item("Ultra", 3)
+	quality_selector.selected = 0
+	quality_selector.item_selected.connect(_on_quality_selected)
+	top_bar.add_child(quality_selector)
+
+	pause_button = Button.new()
+	pause_button.text = "Pause"
+	pause_button.custom_minimum_size = Vector2(92.0, 44.0)
+	pause_button.pressed.connect(_toggle_pause)
+	top_bar.add_child(pause_button)
+
+	var restart_button := Button.new()
+	restart_button.text = "Restart"
+	restart_button.custom_minimum_size = Vector2(92.0, 44.0)
+	restart_button.pressed.connect(_restart_race)
+	top_bar.add_child(restart_button)
+
+	var steering_group := HBoxContainer.new()
+	steering_group.anchor_top = 1.0
+	steering_group.anchor_bottom = 1.0
+	steering_group.offset_left = 24.0
+	steering_group.offset_top = -112.0
+	steering_group.offset_right = 224.0
+	steering_group.offset_bottom = -20.0
+	hud.add_child(steering_group)
+	_add_hold_button(steering_group, "◀", _set_touch_left)
+	_add_hold_button(steering_group, "▶", _set_touch_right)
+
+	var pedal_group := HBoxContainer.new()
+	pedal_group.anchor_left = 1.0
+	pedal_group.anchor_top = 1.0
+	pedal_group.anchor_right = 1.0
+	pedal_group.anchor_bottom = 1.0
+	pedal_group.offset_left = -224.0
+	pedal_group.offset_top = -112.0
+	pedal_group.offset_right = -24.0
+	pedal_group.offset_bottom = -20.0
+	hud.add_child(pedal_group)
+	_add_hold_button(pedal_group, "Brake", _set_touch_brake)
+	_add_hold_button(pedal_group, "GO", _set_touch_accelerate)
+
+func _add_hold_button(parent: HBoxContainer, caption: String, callback: Callable) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(92.0, 76.0)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", 22)
+	button.button_down.connect(callback.bind(true))
+	button.button_up.connect(callback.bind(false))
+	parent.add_child(button)
+
+func _set_touch_left(value: bool) -> void:
+	touch_left = value
+
+func _set_touch_right(value: bool) -> void:
+	touch_right = value
+
+func _set_touch_brake(value: bool) -> void:
+	touch_brake = value
+
+func _set_touch_accelerate(value: bool) -> void:
+	touch_accelerate = value
+
+func _on_quality_selected(index: int) -> void:
+	selected_quality = index
+	_apply_quality(_resolve_auto_quality() if index == 0 else index)
+
+func _resolve_auto_quality() -> int:
+	# Conservative mobile default; the current A07 is a test device, not a graphics ceiling.
+	return 1 if OS.get_name() == "Android" else 2
+
+func _apply_quality(profile: int) -> void:
+	# Performance avoids real-time directional shadows; higher profiles enable them.
+	sun.shadow_enabled = profile >= 2
+	world_environment.ambient_light_energy = 0.8 if profile == 1 else 0.65 if profile == 2 else 0.72
+
+func _toggle_pause() -> void:
+	paused = not paused
+	pause_button.text = "Resume" if paused else "Pause"
+
+func _restart_race() -> void:
+	get_tree().reload_current_scene()
 
 func _process(delta: float) -> void:
-	var throttle := Input.get_action_strength("accelerate")
-	var brake_input := Input.get_action_strength("brake")
+	if paused:
+		return
+
+	var throttle := maxf(Input.get_action_strength("accelerate"), 1.0 if touch_accelerate else 0.0)
+	var brake_input := maxf(Input.get_action_strength("brake"), 1.0 if touch_brake else 0.0)
 	var steer_input := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
+	steer_input = clampf(steer_input + (1.0 if touch_right else 0.0) - (1.0 if touch_left else 0.0), -1.0, 1.0)
 
 	if throttle > 0.0:
 		speed = minf(speed + ACCELERATION * throttle * delta, MAX_SPEED)
@@ -138,7 +255,7 @@ func _process(delta: float) -> void:
 	else:
 		speed = move_toward(speed, 0.0, 10.0 * delta)
 
-	steering = move_toward(steering, steer_input, 4.0 * delta)
+	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
 	car.position.z -= speed * delta * 0.22
 	car.position.x = clampf(car.position.x + steering * (0.8 + absf(speed) / MAX_SPEED) * delta * 8.0, -6.5, 6.5)
 	car.rotation.y = lerpf(car.rotation.y, -steering * 0.16, 5.0 * delta)
