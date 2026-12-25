@@ -25,6 +25,8 @@ var physics_parameters: Dictionary = BicycleDynamics.default_parameters()
 var physics_state: Dictionary = BicycleDynamics.default_state()
 var physics_accumulator := 0.0
 var lateral_velocity := 0.0
+var nitro_charge := 100.0
+var damage := 0.0
 var car: Node3D
 var camera: Camera3D
 var speed_label: Label
@@ -42,11 +44,14 @@ var touch_brake := false
 var touch_left := false
 var touch_right := false
 var touch_drift := false
+var touch_nitro := false
 var opponent_cars: Array[Node3D] = []
 var opponent_angles: Array[float] = []
 var opponent_speeds: Array[float] = [48.0, 52.0, 56.0]
 var opponent_offsets: Array[float] = [-3.4, 0.0, 3.4]
 var race_position_label: Label
+var nitro_label: Label
+var damage_label: Label
 var race_finished := false
 var finish_panel: PanelContainer
 var finish_label: Label
@@ -551,7 +556,7 @@ func _build_hud() -> void:
 
 	var info_panel := PanelContainer.new()
 	info_panel.position = Vector2(24.0, 24.0)
-	info_panel.custom_minimum_size = Vector2(400.0, 100.0)
+	info_panel.custom_minimum_size = Vector2(400.0, 142.0)
 	hud.add_child(info_panel)
 
 	var info_column := VBoxContainer.new()
@@ -568,6 +573,14 @@ func _build_hud() -> void:
 	race_position_label.text = "POSITION 4/4"
 	race_position_label.add_theme_font_size_override("font_size", 16)
 	info_column.add_child(race_position_label)
+	nitro_label = Label.new()
+	nitro_label.text = "NITRO 100%"
+	nitro_label.add_theme_font_size_override("font_size", 16)
+	info_column.add_child(nitro_label)
+	damage_label = Label.new()
+	damage_label.text = "DAMAGE 0%"
+	damage_label.add_theme_font_size_override("font_size", 16)
+	info_column.add_child(damage_label)
 
 	var top_bar := HBoxContainer.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -613,11 +626,12 @@ func _build_hud() -> void:
 	pedal_group.anchor_top = 1.0
 	pedal_group.anchor_right = 1.0
 	pedal_group.anchor_bottom = 1.0
-	pedal_group.offset_left = -320.0
+	pedal_group.offset_left = -416.0
 	pedal_group.offset_top = -112.0
 	pedal_group.offset_right = -24.0
 	pedal_group.offset_bottom = -20.0
 	hud.add_child(pedal_group)
+	_add_hold_button(pedal_group, "NITRO", _set_touch_nitro)
 	_add_hold_button(pedal_group, "DRIFT", _set_touch_drift)
 	_add_hold_button(pedal_group, "Brake", _set_touch_brake)
 	_add_hold_button(pedal_group, "GO", _set_touch_accelerate)
@@ -666,6 +680,9 @@ func _set_touch_accelerate(value: bool) -> void:
 func _set_touch_drift(value: bool) -> void:
 	touch_drift = value
 
+func _set_touch_nitro(value: bool) -> void:
+	touch_nitro = value
+
 func _on_quality_selected(index: int) -> void:
 	_apply_quality(_resolve_auto_quality() if index == 0 else index)
 
@@ -692,6 +709,8 @@ func _finish_race() -> void:
 	touch_left = false
 	touch_right = false
 	touch_drift = false
+	touch_nitro = false
+	lateral_velocity = 0.0
 	physics_state["longitudinal_speed"] = 0.0
 	physics_state["lateral_speed"] = 0.0
 	physics_state["yaw_rate"] = 0.0
@@ -704,7 +723,7 @@ func _finish_race() -> void:
 func _restart_race() -> void:
 	get_tree().reload_current_scene()
 
-func _step_player_physics(throttle: float, brake_input: float, steer_input: float, drift: bool, delta: float) -> void:
+func _step_player_physics(throttle: float, brake_input: float, steer_input: float, drift: bool, nitro: bool, delta: float) -> void:
 	physics_accumulator += minf(delta, 0.1)
 	while physics_accumulator + 0.0000001 >= PHYSICS_STEP:
 		var angle := track_angle - PI * 0.5
@@ -737,6 +756,7 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		if not is_equal_approx(lateral_offset, clamped_offset):
 			lateral_offset = clamped_offset
 			lateral_velocity = -lateral_velocity * 0.15
+			damage = minf(damage + 18.0 * PHYSICS_STEP, 100.0)
 			physics_state["longitudinal_speed"] = move_toward(
 				float(physics_state["longitudinal_speed"]), 0.0, 30.0 * PHYSICS_STEP
 			)
@@ -764,9 +784,18 @@ func _process(delta: float) -> void:
 		touch_right
 	)
 
+	var nitro_requested := touch_nitro or Input.is_key_pressed(KEY_SPACE)
+	var nitro_active := nitro_requested and throttle > 0.0 and nitro_charge > 0.0
+	if nitro_active:
+		nitro_charge = maxf(nitro_charge - 28.0 * delta, 0.0)
+	else:
+		nitro_charge = minf(nitro_charge + 10.0 * delta, 100.0)
+	physics_parameters["max_speed"] = MAX_SPEED * (1.2 if nitro_active else 1.0)
+	physics_parameters["max_engine_force"] = 8500.0 * (1.75 if nitro_active else 1.0) * (1.0 - damage * 0.002)
+
 	race_elapsed += delta
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
-	_step_player_physics(throttle, brake_input, steering, touch_drift or Input.is_key_pressed(KEY_SHIFT), delta)
+	_step_player_physics(throttle, brake_input, steering, touch_drift or Input.is_key_pressed(KEY_SHIFT), nitro_active, delta)
 	_update_car_pose(delta)
 	_update_opponent_poses(delta)
 	var crossed_lap := int(floor(maxf(track_angle, 0.0) / TAU))
@@ -782,6 +811,8 @@ func _process(delta: float) -> void:
 	speed_label.text = "ASTRION RACING  |  %d km/h" % int(absf(speed) * 3.6)
 	lap_label.text = "LAP %02d  |  TIME %s  |  BEST %s" % [lap_number, _format_race_time(current_lap_time), "--:--.--" if best_lap_time < 0.0 else _format_race_time(best_lap_time)]
 	race_position_label.text = "POSITION %d/%d" % [_get_race_position(), opponent_cars.size() + 1]
+	nitro_label.text = "NITRO %d%%" % int(round(nitro_charge))
+	damage_label.text = "DAMAGE %d%%" % int(round(damage))
 	if completed_laps >= RACE_LAPS:
 		_finish_race()
 
