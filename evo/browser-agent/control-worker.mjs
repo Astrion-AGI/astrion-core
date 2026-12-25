@@ -246,7 +246,10 @@ async function execute(row) {
     if (!row.requested_by) throw new Error("An authenticated owner is required to approve engineering work.");
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    if (payload.phase === "finalize") return finalizeStoredEngineeringTask(stored);
+    if (payload.phase === "finalize") {
+      if (payload.taskHash !== stored.snapshot.proposalHash) throw new Error("CI finalization phase must match the task's exact approved proposal hash.");
+      return finalizeStoredEngineeringTask(stored);
+    }
     if (stored.snapshot.state === "executing") {
       const checkpoint = stored.snapshot.result;
       if (!checkpoint || typeof checkpoint.branch !== "string" ||
