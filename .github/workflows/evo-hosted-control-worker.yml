@@ -176,6 +176,7 @@ jobs:
           ASTRION_EVO_PROVIDER: groq
           ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "false"
           ASTRION_EVO_HOSTED_ENGINEERING_ENABLED: "false"
+          ASTRION_EVO_PUBLISH_ENABLED: "false"
           ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY }}
           ASTRION_GROQ_MODEL: openai/gpt-oss-20b
           ASTRION_WORKER_MAX_RUNTIME_MS: "180000"
