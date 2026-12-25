@@ -181,8 +181,8 @@ export async function executeApprovedEngineeringTask({
 
   // A crash after test evidence was saved must not force a second write.
   if (task.state === "testing") {
-    const evidence = task.result?.hostedExecution;
-    const interrupted = !evidence || evidence.status === "execution_started";
+    const persistedEvidence = task.result?.hostedExecution;
+    const interrupted = !persistedEvidence || persistedEvidence.status === "execution_started";
     const checkpoint = interrupted ? { valid: false, reason: "execution_interrupted" } : validatePersistedHostedCheckpoint(task);
     if (!checkpoint.valid) {
       const repairAttempt = Number.isInteger(task.result?.repairAttempt) && task.result.repairAttempt >= 0 && task.result.repairAttempt <= 2
@@ -211,16 +211,16 @@ export async function executeApprovedEngineeringTask({
       return { status: "blocked", ...blocked, checkpoint };
     }
     const repairAttempt = checkpoint.repairAttempt;
-    const evidence = checkpoint.evidence;
-    const outcome = evidence.testsPassed ? "ready_for_review" : (repairAttempt < 2 ? "repairing" : "blocked");
+    const verifiedEvidence = checkpoint.evidence;
+    const outcome = verifiedEvidence.testsPassed ? "ready_for_review" : (repairAttempt < 2 ? "repairing" : "blocked");
     const finalized = await saveTransition(
       store, task, outcome,
-      evidence.testsPassed
+      verifiedEvidence.testsPassed
         ? "Hosted execution recovered from persisted passing test evidence."
         : (repairAttempt < 2 ? "Hosted execution recovered; a bounded repair proposal may now be prepared." : "Hosted execution recovered from failing evidence after the repair limit was reached."),
       task.result, stored.revision, new Date(now).toISOString()
     );
-    return { status: outcome, ...finalized, evidence };
+    return { status: outcome, ...finalized, evidence: verifiedEvidence };
   }
 
   if (task.state !== "executing") {
