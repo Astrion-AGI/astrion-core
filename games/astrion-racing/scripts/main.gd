@@ -54,6 +54,8 @@ var race_position_label: Label
 var nitro_label: Label
 var damage_label: Label
 var nitro_flames: Array[MeshInstance3D] = []
+var player_wheel_meshes: Array[MeshInstance3D] = []
+var opponent_wheel_meshes: Array[Array] = []
 var race_finished := false
 var finish_panel: PanelContainer
 var finish_label: Label
@@ -444,6 +446,7 @@ func _build_car() -> void:
 			tire.position = Vector3(x, -0.12, z)
 			tire.material_override = tire_material
 			car.add_child(tire)
+			player_wheel_meshes.append(tire)
 
 			var rim := MeshInstance3D.new()
 			var rim_mesh := CylinderMesh.new()
@@ -456,6 +459,7 @@ func _build_car() -> void:
 			rim.position = Vector3(x * 1.01, -0.12, z)
 			rim.material_override = rim_material
 			car.add_child(rim)
+			player_wheel_meshes.append(rim)
 
 
 	# Twin reactive nitro plumes: emissive cones are cheap enough for mobile and
@@ -490,6 +494,7 @@ func _build_opponents() -> void:
 	]
 	var start_angles: Array[float] = [0.55, 1.1, 1.65]
 	for index in range(colors.size()):
+		var opponent_wheels: Array[MeshInstance3D] = []
 		var opponent := Node3D.new()
 		_add_box_part(opponent, Vector3(1.92, 0.48, 4.15), Vector3(0.0, 0.12, 0.0), colors[index], 0.3, 0.48)
 		_add_box_part(opponent, Vector3(1.48, 0.55, 1.85), Vector3(0.0, 0.62, 0.12), Color(0.025, 0.045, 0.07), 0.16, 0.28)
@@ -510,6 +515,7 @@ func _build_opponents() -> void:
 				tire.position = Vector3(x, -0.12, z)
 				tire.material_override = tire_material
 				opponent.add_child(tire)
+				opponent_wheels.append(tire)
 
 				var rim := MeshInstance3D.new()
 				var rim_mesh := CylinderMesh.new()
@@ -522,8 +528,10 @@ func _build_opponents() -> void:
 				rim.position = Vector3(x * 1.01, -0.12, z)
 				rim.material_override = rim_material
 				opponent.add_child(rim)
+				opponent_wheels.append(rim)
 		add_child(opponent)
 		opponent_cars.append(opponent)
+		opponent_wheel_meshes.append(opponent_wheels)
 		opponent_angles.append(start_angles[index])
 		_update_opponent_pose(index)
 
@@ -541,6 +549,9 @@ func _update_opponent_poses(delta: float) -> void:
 		var derivative := Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle))
 		var local_radius := maxf(derivative.length(), 1.0)
 		opponent_angles[index] += opponent_speeds[index] * delta / local_radius
+		var wheel_step := opponent_speeds[index] * delta / 0.36
+		for wheel in opponent_wheel_meshes[index]:
+			wheel.rotation.x += wheel_step
 		_update_opponent_pose(index)
 
 func _get_race_position() -> int:
@@ -848,6 +859,10 @@ func _process(delta: float) -> void:
 	camera.fov = lerpf(camera.fov, target_fov, minf(delta * 4.0, 1.0))
 	for flame in nitro_flames:
 		flame.visible = nitro_active
+	# Rotate the wheel meshes from travelled distance; no animation nodes or physics bodies needed.
+	var player_wheel_step := speed * delta / 0.39
+	for wheel in player_wheel_meshes:
+		wheel.rotation.x += player_wheel_step
 	_update_opponent_poses(delta)
 	_resolve_vehicle_collisions(delta)
 	var crossed_lap := int(floor(maxf(track_angle, 0.0) / TAU))
