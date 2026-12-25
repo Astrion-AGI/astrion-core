@@ -1,3 +1,4 @@
+import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -80,6 +81,15 @@ export function evaluateHostedEngineeringHealth({
     runId: Number.isSafeInteger(latest.id) ? latest.id : null, ageMs,
     message: "Latest hosted engineering invocation has an unrecognized status."
   };
+}
+
+export function formatHostedEngineeringHealthSummary(result) {
+  const status = ["disabled", "healthy", "running", "never_ran", "failed", "stale", "unknown"].includes(result?.status)
+    ? result.status
+    : "unknown";
+  const message = typeof result?.message === "string" ? result.message.slice(0, 300) : "Health status unavailable.";
+  const runLine = Number.isSafeInteger(result?.runId) ? "\\n\\nWorker run: " + result.runId : "";
+  return "## E.V.O. Hosted Engineering Health\\n\\nStatus: **" + status + "**\\n\\n" + message + runLine + "\\n";
 }
 
 export async function fetchHostedEngineeringHealth({
