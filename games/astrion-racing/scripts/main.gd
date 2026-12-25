@@ -161,7 +161,7 @@ func _make_finish_line_mesh() -> ArrayMesh:
 		center - side - tangent
 	])
 	var normals := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
-	var indices := PackedInt32Array([0, 1, 2, 1, 3, 2])
+	var indices := PackedInt32Array([0, 2, 1, 1, 2, 3])
 	return _array_mesh(vertices, normals, indices)
 
 func _array_mesh(vertices: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array) -> ArrayMesh:
