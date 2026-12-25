@@ -84,7 +84,7 @@ function createAdapterState() {
     async resolveRef(_repository, ref) {
       if (ref === "main") return { sha: baseSha, treeSha: baseTreeSha };
       if (ref === "evo/task-" + taskId && state.branchExists) {
-        return { sha: state.branchCommitSha, treeSha };
+        return { sha: state.branchCommitSha, treeSha, parentShas: [baseSha] };
       }
       throw Object.assign(new Error("ref not found"), { status: 404 });
     },
