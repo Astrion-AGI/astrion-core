@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { executeApprovedEngineeringTask } from "./hosted-engineering-executor.mjs";
 import { transitionEngineeringTask } from "./engineering-orchestrator.mjs";
 import { startEngineeringTaskHeartbeat } from "./engineering-lease.mjs";
+import { assessEngineeringRecovery } from "./recovery-supervisor.mjs";
 
 const REPOSITORY = "Astrion-AGI/astrion-core";
 const EXECUTOR_ACTOR = "evo-hosted-worker";
@@ -84,6 +85,44 @@ export async function processOneLeasedEngineeringTask({
     } else {
       stopHeartbeat = startHeartbeat({ store, taskId, workerId, leaseToken: claim.lease_token, onLeaseLost: leaseLost }) || noop;
       if (leaseController.signal.aborted) throw leaseController.signal.reason;
+
+      const recovery = assessEngineeringRecovery({
+        task: stored.snapshot,
+        // A successful atomic claim proves the previous lease was absent or
+        // expired before this invocation acquired its new fenced lease.
+        lease: null,
+        leaseEvents: claim.lease_history,
+        leaseHistoryComplete: claim.lease_history_complete === true,
+        now: Date.now()
+      });
+      if (!["resume_prewrite_execution", "finalize_verified_checkpoint"].includes(recovery.decision)) {
+        const blocked = transitionEngineeringTask(stored.snapshot, {
+          to: "blocked",
+          actor: EXECUTOR_ACTOR,
+          message: "E.V.O. recovery supervisor stopped the task: " + String(recovery.reason || recovery.decision).slice(0, 200) + ".",
+          evidence: {
+            ...(stored.snapshot.result && typeof stored.snapshot.result === "object" ? stored.snapshot.result : {}),
+            recovery: {
+              decision: recovery.decision,
+              reason: recovery.reason,
+              ownerMessage: recovery.ownerMessage,
+              nextStep: recovery.nextStep,
+              attemptHistory: recovery.attemptHistory || null,
+              checkpointReason: recovery.checkpointReason || null
+            }
+          }
+        });
+        const saved = await leasedStore.save(blocked, stored.revision);
+        result = {
+          processed: true,
+          taskId,
+          status: "blocked",
+          snapshot: saved?.snapshot || blocked,
+          revision: saved?.revision ?? blocked.revision,
+          recovery
+        };
+        onResult(taskId, "blocked");
+      } else {
       let baseSha = stored.snapshot.result?.hostedExecution?.baseSha || "";
       if (stored.snapshot.state === "executing") {
         try {
@@ -129,6 +168,7 @@ export async function processOneLeasedEngineeringTask({
         execution
       };
       onResult(taskId, execution.status);
+      }
     }
   } catch (error) {
     processingError = error;
