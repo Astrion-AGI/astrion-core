@@ -233,7 +233,7 @@ export async function executeApprovedEngineeringTask({
 
   const testsPassed = tests.length > 0 && tests.every(item => item.passed);
   const repairAttempt = Number.isInteger(task.result?.repairAttempt) ? task.result.repairAttempt : 0;
-  const testOutput = tests.filter(item => !item.passed).map(item => "[" + item.suite + "]\\n" + item.output).join("\\n\\n").slice(-24_000);
+  const testOutput = tests.filter(item => !item.passed).map(item => "[" + item.suite + "]\\n" + item.output).join("\n\n").slice(-24_000);
   const passedSuites = tests.filter(item => item.passed).map(item => item.suite);
   const evidence = {
     repairAttempt,
