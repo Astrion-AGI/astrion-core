@@ -166,7 +166,7 @@ test("refuses paid or unapproved providers before repository inspection", async 
     },
     inspectorFactory: () => async () => { inspectionCalls += 1; throw new Error("must not inspect"); }
   });
-  await assert.rejects(handle("engineering-task-attach", { taskId, autoGenerate: true }, owner), /approved free Groq or Gemini/);
+  await assert.rejects(handle("engineering-task-attach", { taskId, autoGenerate: true }, owner), /only the configured Groq provider/);
   assert.equal(inspectionCalls, 0);
   assert.equal(store.current().state, "queued");
 });
