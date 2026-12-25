@@ -96,8 +96,12 @@ BEGIN
          OR jsonb_typeof(v_new_approval->'consumed') IS DISTINCT FROM 'boolean'
          OR (v_new_approval->>'consumed')::boolean IS DISTINCT FROM false
          OR jsonb_typeof(v_new_approval->'expiresAt') IS DISTINCT FROM 'number'
+         OR v_new_approval->>'at' IS NULL
+         OR (v_new_approval->>'at')::timestamptz > now()
+         OR (v_new_approval->>'expiresAt')::numeric <= extract(epoch FROM (v_new_approval->>'at')::timestamptz) * 1000
+         OR (v_new_approval->>'expiresAt')::numeric > extract(epoch FROM (v_new_approval->>'at')::timestamptz) * 1000 + 900000
          OR (v_new_approval->>'expiresAt')::numeric <= extract(epoch FROM now()) * 1000
-         OR (v_new_approval->>'expiresAt')::numeric > extract(epoch FROM now()) * 1000 + 900000 THEN
+         OR v_event->>'actor' IS DISTINCT FROM v_row.requested_by::text THEN
         RAISE EXCEPTION 'new approval must be owner-bound, exact-hash, unconsumed, and expire within 15 minutes' USING ERRCODE = '22023';
       END IF;
     ELSIF jsonb_array_length(v_new_approvals) = jsonb_array_length(v_old_approvals) THEN
