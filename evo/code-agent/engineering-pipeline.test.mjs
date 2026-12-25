@@ -1,0 +1,105 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { createEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval } from "./engineering-orchestrator.mjs";
+import { beginApprovedEngineeringExecution, finalizeEngineeringTaskWithCiEvidence } from "./engineering-pipeline.mjs";
+import { REQUIRED_ASTRION_CI_JOBS } from "./ci-evidence.mjs";
+
+const now = Date.now();
+const owner = "astrion-owner";
+const baseSha = "1".repeat(40);
+const treeSha = "2".repeat(40);
+const content = "export const value = 1;\n";
+const blobSha = createHash("sha1").update("blob " + Buffer.byteLength(content, "utf8") + "\0").update(content, "utf8").digest("hex");
+const proposal = { objective: "Update the pipeline fixture.", files: [
+  { path: "evo/pipeline-fixture.mjs", operation: "update", expectedSha: blobSha, content: "export const value = 2;\n" }
+] };
+
+function taskWithApproval() {
+  let task = createEngineeringTask({
+    taskId: "pipeline-123456", objective: proposal.objective, requestedBy: owner,
+    repository: "Astrion-AGI/astrion-core", baseRef: "main"
+  });
+  task.state = "planning";
+  task = attachEngineeringPlan(task, [
+    { id: "inspect", kind: "inspect", description: "Inspect." },
+    { id: "implement", kind: "code_generate", description: "Propose." },
+    { id: "test", kind: "test", description: "Run CI." },
+    { id: "review", kind: "review", description: "Review." }
+  ], { actor: owner });
+  task = attachEngineeringProposal(task, proposal, { actor: owner });
+  task.state = "awaiting_approval";
+  return recordEngineeringApproval(task, {
+    approvedBy: owner, taskHash: task.proposalHash, expiresAt: now + 60_000
+  });
+}
+
+function adapter() {
+  return {
+    resolveRef: async () => ({ sha: baseSha, treeSha }),
+    readFile: async () => ({ sha: blobSha, content }),
+    createTree: async () => ({ sha: "3".repeat(40) }),
+    createCommit: async () => ({ sha: "4".repeat(40) }),
+    createBranch: async () => ({ branch: "evo/task-pipeline-123456" })
+  };
+}
+function successfulRun(commitSha) {
+  return {
+    id: 54321, name: "ASTRION quality checks", event: "pull_request",
+    status: "completed", conclusion: "success", head_sha: commitSha
+  };
+}
+function successfulJobs() {
+  return REQUIRED_ASTRION_CI_JOBS.map((name, i) => ({
+    id: i + 1, name, status: "completed", conclusion: "success"
+  }));
+}
+
+test("moves exact approved code through execution and CI to owner review", async () => {
+  const started = await beginApprovedEngineeringExecution({
+    task: taskWithApproval(), approvedBy: owner, baseCommitSha: baseSha, baseTreeSha: treeSha,
+    adapter: adapter(), now
+  });
+  assert.equal(started.task.state, "testing");
+  assert.equal(started.task.result.commitSha, "4".repeat(40));
+  const completed = finalizeEngineeringTaskWithCiEvidence({
+    task: started.task, run: successfulRun("4".repeat(40)), jobs: successfulJobs()
+  });
+  assert.equal(completed.task.state, "ready_for_review");
+  assert.equal(completed.readyForOwnerReview, true);
+  assert.equal(completed.task.result.ci.requiredJobCount, 9);
+  assert.equal(completed.pullRequestCreated, false);
+  assert.equal(completed.merged, false);
+});
+
+test("does not finalize on CI evidence from another commit", async () => {
+  const started = await beginApprovedEngineeringExecution({
+    task: taskWithApproval(), approvedBy: owner, baseCommitSha: baseSha, baseTreeSha: treeSha,
+    adapter: adapter(), now
+  });
+  assert.throws(() => finalizeEngineeringTaskWithCiEvidence({
+    task: started.task, run: successfulRun("5".repeat(40)), jobs: successfulJobs()
+  }), /different commit/);
+  assert.equal(started.task.state, "testing");
+});
+
+test("does not finalize with pending or incomplete CI", async () => {
+  const started = await beginApprovedEngineeringExecution({
+    task: taskWithApproval(), approvedBy: owner, baseCommitSha: baseSha, baseTreeSha: treeSha,
+    adapter: adapter(), now
+  });
+  assert.throws(() => finalizeEngineeringTaskWithCiEvidence({
+    task: started.task, run: { ...successfulRun("4".repeat(40)), conclusion: null, status: "in_progress" },
+    jobs: successfulJobs()
+  }), /not completed successfully/);
+  assert.throws(() => finalizeEngineeringTaskWithCiEvidence({
+    task: started.task, run: successfulRun("4".repeat(40)), jobs: successfulJobs().slice(1)
+  }), /missing required jobs/);
+});
+
+test("refuses CI finalization from an unrelated task state", () => {
+  const task = taskWithApproval();
+  assert.throws(() => finalizeEngineeringTaskWithCiEvidence({
+    task, run: successfulRun("4".repeat(40)), jobs: successfulJobs()
+  }), /testing state/);
+});
