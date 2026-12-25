@@ -561,7 +561,6 @@ BEGIN
 END;
 $seed_claim_fencing$;
 
-SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
 DO $claim_fencing$
 DECLARE
