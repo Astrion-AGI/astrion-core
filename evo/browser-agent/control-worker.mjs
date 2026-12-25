@@ -103,30 +103,6 @@ async function resolveHostedBaseSha(baseRef) {
   return sha;
 }
 
-function startCommandLeaseHeartbeat(row) {
-  let stopped = false;
-  let pending = false;
-  const timer = setInterval(async () => {
-    if (stopped || pending) return;
-    pending = true;
-    try {
-      const extended = await request("rpc/evo_heartbeat_command", { p_id: row.id });
-      if (extended !== true) {
-        console.error("E.V.O. command lease heartbeat was refused; task-store revisions remain the final duplicate-work guard.");
-      }
-    } catch (error) {
-      console.error("E.V.O. command lease heartbeat failed:", String(error?.message || error).slice(0, 200));
-    } finally {
-      pending = false;
-    }
-  }, 30_000);
-  timer.unref?.();
-  return () => {
-    stopped = true;
-    clearInterval(timer);
-  };
-}
-
 function startEngineeringTaskHeartbeat(taskId, onLeaseLost = () => {}) {
   let stopped = false;
   let pending = false;
