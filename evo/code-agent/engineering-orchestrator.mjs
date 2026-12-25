@@ -106,7 +106,7 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   if (to === "executing" && task.state === "executing" && who !== "evo-worker") throw new Error("Only the E.V.O. worker may recover an expired execution claim.");
   if (to === "executing" && !task.approvals.some(item =>
     item.scope === "exact-code-task" &&
-    item.approvedBy === who &&
+    item.approvedBy === task.requestedBy &&
     item.taskHash === task.proposalHash &&
     item.consumed === true &&
     Number.isFinite(item.expiresAt) &&
