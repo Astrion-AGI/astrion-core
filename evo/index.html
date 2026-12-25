@@ -213,6 +213,8 @@ let lastEngineeringTaskId = null;
 let lastEngineeringTaskState = null;
 let lastEngineeringTaskObjective = "";
 let lastEngineeringTaskProposalHash = null;
+let lastEngineeringTaskBaseRef = null;
+let lastEngineeringTaskBaseSha = null;
 let lastWorkspaceTaskId = null;
 let lastWorkspaceHeadSha = null;
 const lastTestSuitesPassed = new Set();
@@ -225,11 +227,11 @@ function workspaceOutput(value) {
   $("workspaceCommandOutput").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
 async function enqueueWorkspace(command, payload = {}) {
-  status("workspaceCommandStatus", "Sending " + command + " to the private Codespace queue…");
+  status("workspaceCommandStatus", "Sending " + command + " to the E.V.O. control queue…");
   try {
     const id = await auth.enqueueWorkspaceCommand(command, payload);
     lastWorkspaceCommandId = id;
-    status("workspaceCommandStatus", "Command queued. The Codespaces worker checks the queue every two seconds. Use Refresh command result.");
+    status("workspaceCommandStatus", "Command queued. The appropriate hosted or Codespaces worker will process it. Use Refresh command result.");
     workspaceOutput({ id, command, status: "queued" });
     return id;
   } catch (e) {
