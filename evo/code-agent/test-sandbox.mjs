@@ -125,6 +125,7 @@ export async function runUntrustedTestsInSandbox({
   if (process.platform !== "linux") {
     throw new Error("E.V.O. refuses to run proposed tests without the Linux unprivileged-user sandbox.");
   }
+  if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error("Engineering task lease was lost.");
   if (typeof sourceDirectory !== "string" || !path.isAbsolute(sourceDirectory) ||
       typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId) ||
       !Number.isInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > RESOURCE_LIMITS.maxTimeoutMs ||
