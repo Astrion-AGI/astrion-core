@@ -76,8 +76,8 @@ The free-provider confirmation must come from trusted server-side configuration 
 - [x] Define the allowed action matrix and separate approval scopes.
 - [x] Add unit tests for state transitions, zero-cost provider gating, approvals, forbidden actions and bounded retries.
 - [x] Integrate the kernel into hosted code-proposal and repair provider gates.
-- [ ] Integrate the kernel into every remaining Codespaces worker path.
-- [ ] Add adversarial tests proving untrusted task/page/model content cannot override the policy.
+- [x] Remove legacy Codespace write/test commands; the remaining Codespace lane is read-only and has no autonomous engineering write path.
+- [x] Add adversarial tests proving untrusted task, repository, browser-page, model-output and test-evidence content cannot override the policy.
 - [x] Run proposed tests in a temporary copy as an unprivileged user with no worker credentials in its environment.
 - [x] Disable external network access from the test sandbox; retain loopback-only access for local server tests.
 
