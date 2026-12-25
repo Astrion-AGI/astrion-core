@@ -13,9 +13,10 @@ const REPOSITORY = "astrion-core";
 const API_ROOT = "https://api.github.com/repos/Astrion-AGI/astrion-core";
 
 function assertBaseRef(value) {
+  const forbidden = [" ", "\t", "\n", "~", "^", ":", "?", "*", "[", "]", "\\"];
   if (typeof value !== "string" || value.length < 1 || value.length > 100 ||
       value.startsWith("/") || value.endsWith("/") || value.includes("..") ||
-      /[\s~^:?*[\]\\]/.test(value) || value.endsWith(".lock")) {
+      forbidden.some(character => value.includes(character)) || value.endsWith(".lock")) {
     throw new Error("The task base ref is not a safe Git branch name.");
   }
   return value;
