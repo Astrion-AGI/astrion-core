@@ -95,6 +95,18 @@ func _run_simulation() -> void:
 	_assert(race.speed < 40.0, "Barrier contact must cost speed.")
 	_assert(race.damage > damage_before_barrier, "Barrier contact must increase the vehicle damage meter.")
 
+	# Force a player/opponent overlap and verify impact response.
+	var saved_opponent_position: Vector3 = race.opponent_cars[0].position
+	race.opponent_cars[0].position = race.car.position
+	race.collision_cooldown = 0.0
+	race.speed = 40.0
+	race.physics_state["longitudinal_speed"] = 40.0
+	var damage_before_opponent: float = race.damage
+	race._resolve_vehicle_collisions(STEP)
+	_assert(race.speed < 40.0, "Opponent impact must reduce player speed.")
+	_assert(race.damage > damage_before_opponent, "Opponent impact must increase vehicle damage.")
+	race.opponent_cars[0].position = saved_opponent_position
+
 	# Validate a complete three-lap race from a fresh start, including the finish overlay.
 	race.queue_free()
 	var finish_race: Variant = load("res://scenes/main.tscn").instantiate()
