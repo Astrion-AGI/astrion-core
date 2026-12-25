@@ -21,8 +21,12 @@ func _run_simulation() -> void:
 	_assert(race.camera != null and race.camera.current, "A live chase camera must be active.")
 	_assert(race.opponent_cars.size() == 3, "The baseline race must contain three opponents.")
 	_assert(race.player_wheel_meshes.size() == 8, "The player car must build four tires and four rims for rolling animation.")
+	var sculpted_body := race.find_child("PlayerSculptedBody", true, false) as MeshInstance3D
+	_assert(sculpted_body != null and sculpted_body.mesh is SphereMesh, "The player car must use a rounded sculpted body shell.")
+	_assert(race.player_wheel_meshes[1].mesh is TorusMesh, "The player car must use ring-shaped alloy wheel faces.")
 	_assert(race.opponent_wheel_meshes.size() == 3, "Each opponent must have an animated wheel set.")
 	_assert(race.opponent_wheel_meshes[0].size() == 8, "Opponent wheel sets must include four tires and four rims.")
+	_assert(race.opponent_cars[0].find_child("OpponentSculptedBody", true, false) is MeshInstance3D, "AI cars must use rounded sports-car body geometry.")
 	_assert(race.speed_label != null and race.lap_label != null, "Race HUD must be constructed.")
 	_assert(race.world_environment != null and race.sun != null, "World lighting must be constructed.")
 	var mountains := race.find_child("DistantMountainRing", true, false) as MultiMeshInstance3D
