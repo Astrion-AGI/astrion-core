@@ -21,7 +21,7 @@ The repository already contains:
 - A hosted GitHub Actions controller and a separate Codespaces browser/workspace worker.
 - A Codespaces-independent hosted engineering executor with disposable worktrees, fixed test suites, durable task leases and crash recovery.
 
-The remaining gap is controlled operational activation and full end-to-end validation. A disabled-by-default GitHub Actions runner now provides a fresh five-minute invocation opportunity and processes at most one already-approved task per run. It is not activated: the feature flag remains off and its database migrations are not deployed to live Supabase. The runner uses a hosted Linux environment and does not require a running Codespace or a model/provider call for approved execution.
+The remaining gap is controlled operational activation, live database health verification and full end-to-end staging validation. A read-only GitHub Actions health monitor now detects missing, failed, stuck or stale worker invocations without touching task data. A disabled-by-default GitHub Actions runner now provides a fresh five-minute invocation opportunity and processes at most one already-approved task per run. It is not activated: the feature flag remains off and its database migrations are not deployed to live Supabase. The runner uses a hosted Linux environment and does not require a running Codespace or a model/provider call for approved execution.
 
 ## Autonomy kernel
 
