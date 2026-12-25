@@ -46,6 +46,11 @@ BEGIN
 
   v_token_a := (v_claim->>'lease_token')::uuid;
   IF v_token_a IS NULL THEN RAISE EXCEPTION 'First claim did not return a fencing token.'; END IF;
+  IF jsonb_array_length(v_claim->'lease_history') <> 1
+     OR (v_claim->>'lease_history_complete')::boolean IS DISTINCT FROM true
+     OR (v_claim->>'lease_history_count')::integer <> 1 THEN
+    RAISE EXCEPTION 'The first claim did not return a complete bounded lease history.';
+  END IF;
 
   v_claim_again := public.evo_claim_engineering_task('worker-b');
   IF v_claim_again IS NOT NULL THEN
@@ -76,6 +81,11 @@ BEGIN
 
   v_token_b := (v_claim_again->>'lease_token')::uuid;
   IF v_token_b IS NULL OR v_token_b = v_token_a THEN RAISE EXCEPTION 'Recovery did not issue a fresh fencing token.'; END IF;
+  IF jsonb_array_length(v_claim_again->'lease_history') <> 3
+     OR (v_claim_again->>'lease_history_complete')::boolean IS DISTINCT FROM true
+     OR (v_claim_again->>'lease_history_count')::integer <> 3 THEN
+    RAISE EXCEPTION 'The recovered claim did not include the complete prior lease-attempt history.';
+  END IF;
 
   IF public.evo_heartbeat_engineering_task(v_task_id, 'worker-a', v_token_a) IS NOT FALSE THEN
     RAISE EXCEPTION 'The former worker retained lease authority after recovery.';

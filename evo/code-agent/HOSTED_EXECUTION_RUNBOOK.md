@@ -63,3 +63,12 @@ Everything else in the bounded engineering cycle should be automated once the ow
 - Release transport errors are reported without masking the original execution error. Read-only base-ref resolution receives the lease abort signal.
 - PostgreSQL regression tests simulate the same worker identity reclaiming its own expired task, then verify that the old token cannot heartbeat, release, or update, while the new token can proceed.
 - New migration: `20261225161000_evo_engineering_task_lease_fencing.sql`. It is committed on the feature branch only; it has not been applied to live Supabase.
+
+## Durable recovery supervisor (25 December 2026)
+
+- Every successful engineering-task claim returns the latest bounded lease-event history (up to 100 entries), its total count, and an explicit completeness flag. The response omits worker IDs and task payloads from the history summary.
+- The hosted worker runs the deterministic recovery supervisor after acquiring its new per-claim fencing token and starting the heartbeat.
+- A pre-write `executing` task may resume only when the complete lease history is available, the claim count is below the three-claim ceiling, the task event chain is valid, and the exact consumed owner approval still binds to the same proposal and base commit.
+- A `testing` task may finalize only when the hosted executor's full persisted-checkpoint integrity verifier accepts all test suites, sandbox evidence, branch/file bindings and timestamps.
+- Missing/truncated lease history, corrupt task events, exhausted claims, missing approval, invalid checkpoints and ambiguous interruption after the write boundary are saved as `blocked` with a structured recovery reason. The worker never repeats an ambiguous write.
+- The claim response extension and worker integration are committed on the feature branch only. The associated migration remains unapplied to live Supabase; hosted engineering remains disabled.

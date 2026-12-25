@@ -1,9 +1,11 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import {
   processOneLeasedEngineeringTask,
   HOSTED_ENGINEERING_WORKER_POLICY
 } from "./hosted-engineering-worker.mjs";
+import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "./engineering-orchestrator.mjs";
 
 const workerId = "hosted-worker-01";
 const taskId = "task-worker-0001";
@@ -16,27 +18,70 @@ const workspace = {
 const runTests = async () => ({ passed: true });
 
 function task(overrides = {}) {
-  return {
-    schemaVersion: 1,
+  let snapshot = createEngineeringTask({
     taskId,
+    objective: "Run a bounded hosted worker regression fixture.",
+    requestedBy: "owner-123",
     repository: "Astrion-AGI/astrion-core",
     baseRef: "feat/astrion-racing-foundation",
     baseSha,
-    state: "executing",
-    revision: 4,
-    result: null,
-    events: [],
-    ...overrides
-  };
+    createdAt: "2026-12-25T12:00:00.000Z"
+  });
+  snapshot = transitionEngineeringTask(snapshot, { to: "inspecting", actor: "worker", message: "Inspect.", at: "2026-12-25T12:00:01.000Z" });
+  snapshot = transitionEngineeringTask(snapshot, { to: "planning", actor: "worker", message: "Plan.", at: "2026-12-25T12:00:02.000Z" });
+  snapshot = attachEngineeringPlan(snapshot, [
+    { id: "inspect", kind: "inspect", description: "Inspect the worker fixture." }
+  ], { actor: "worker", at: "2026-12-25T12:00:03.000Z" });
+  snapshot = attachEngineeringProposal(snapshot, {
+    objective: "Create a harmless worker fixture.",
+    files: [{ path: "evo/worker-fixture.mjs", operation: "create", content: "export const fixture = true;\\n" }]
+  }, { actor: "worker", at: "2026-12-25T12:00:04.000Z" });
+  snapshot = transitionEngineeringTask(snapshot, { to: "awaiting_approval", actor: "worker", message: "Ready for approval.", at: "2026-12-25T12:00:05.000Z" });
+  snapshot = recordEngineeringApproval(snapshot, {
+    approvedBy: "owner-123", taskHash: snapshot.proposalHash,
+    expiresAt: Date.now() + 600_000, at: "2026-12-25T12:00:06.000Z"
+  });
+  snapshot = consumeEngineeringApproval(snapshot, { approvedBy: "owner-123", taskHash: snapshot.proposalHash });
+  snapshot = transitionEngineeringTask(snapshot, { to: "executing", actor: "owner-123", message: "Approved exact proposal.", at: "2026-12-25T12:00:07.000Z" });
+  return { ...snapshot, ...overrides };
 }
 
-function harness({ snapshot = task(), claim = true, release = true } = {}) {
+function testingTask() {
+  const snapshot = task();
+  const branch = "evo/task-" + createHash("sha256").update(taskId).digest("hex").slice(0, 20);
+  const suites = ["code-agent", "browser-agent"];
+  const tests = suites.map(suite => ({
+    suite, passed: true, sandboxVerified: true, sandboxed: true,
+    testIdentity: "uid:65534", network: "loopback-only", output: ""
+  }));
+  return transitionEngineeringTask(snapshot, {
+    to: "testing",
+    actor: "worker",
+    message: "Persist verified test checkpoint.",
+    at: "2026-12-25T12:00:08.000Z",
+    evidence: {
+      repairAttempt: 0,
+      testOutput: "",
+      passedSuites: suites,
+      hostedExecution: {
+        status: "verified", testsPassed: true, sandboxVerified: true,
+        baseRef: snapshot.baseRef, baseSha: snapshot.baseSha, branch,
+        changedFiles: snapshot.proposal.files.map(file => file.path),
+        tests, startedAt: "2026-12-25T12:00:08.000Z",
+        completedAt: "2026-12-25T12:00:09.000Z",
+        commitCreated: false, pullRequestCreated: false
+      }
+    }
+  });
+}
+
+function harness({ snapshot = task(), claim = true, release = true, leaseHistoryComplete = true } = {}) {
   const calls = { claim: 0, save: [], release: [], heartbeat: 0, heartbeatStop: 0, warnings: [], results: [] };
   const store = {
     async claimNext(id) {
       calls.claim++;
       assert.equal(id, workerId);
-      return claim ? { task_id: snapshot.taskId, snapshot, revision: snapshot.revision, lease_owner: workerId, lease_token: leaseToken } : null;
+      return claim ? { task_id: snapshot.taskId, snapshot, revision: snapshot.revision, lease_owner: workerId, lease_token: leaseToken, lease_history: [{ event_type: "claimed", created_at: new Date().toISOString() }], lease_history_complete: leaseHistoryComplete, lease_history_count: 1 } : null;
     },
     async save(next, expectedRevision, actor) {
       calls.save.push({ next, expectedRevision, actor });
@@ -85,7 +130,7 @@ test("processes one pinned task, records result and releases its lease", async (
       assert.equal(args.stored.snapshot.taskId, taskId);
       assert.equal(args.baseSha, baseSha);
       assert.notEqual(args.store, h.store);
-      await args.store.save({ revision: 5 }, 4);
+      await args.store.save({ revision: args.stored.revision + 1 }, args.stored.revision);
       assert.equal(h.calls.save[0].actor.workerId, workerId);
       assert.equal(h.calls.save[0].actor.leaseToken, leaseToken);
       assert.equal(args.workspace.createWorkspaceTask instanceof Function, true);
@@ -132,10 +177,7 @@ test("stops before resolving the base ref when the lease heartbeat is refused", 
 });
 
 test("recovers a testing task from persisted base evidence without fetching a branch", async () => {
-  const snapshot = task({
-    state: "testing",
-    result: { hostedExecution: { baseSha, testsPassed: true, tests: [{ suite: "code-agent", passed: true }] } }
-  });
+  const snapshot = testingTask();
   const h = harness({ snapshot });
   let resolveCalls = 0;
   let executeBase = "";
@@ -221,6 +263,45 @@ test("reports a refused lease release instead of claiming it succeeded", async (
   });
   assert.equal(result.leaseReleased, false);
   assert.deepEqual(h.calls.warnings[0], ["task_lease_release_refused", taskId]);
+});
+
+test("blocks a pre-write task when the complete lease history is unavailable", async () => {
+  const h = harness({ leaseHistoryComplete: false });
+  let executed = 0;
+  const result = await processOneLeasedEngineeringTask({
+    store: h.store, workerId, workspace, runTests,
+    resolveBaseSha: async () => baseSha,
+    startHeartbeat: h.startHeartbeat,
+    executeTask: async () => { executed++; return { status: "ready_for_review" }; },
+    onWarning: h.onWarning, onResult: h.onResult
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.recovery.reason, "lease_history_incomplete");
+  assert.equal(executed, 0);
+  assert.equal(h.calls.release.length, 1);
+});
+
+test("blocks an ambiguous write interruption without invoking the executor", async () => {
+  const snapshot = transitionEngineeringTask(task(), {
+    to: "testing",
+    actor: "worker",
+    message: "Write boundary started but no test evidence was saved.",
+    at: "2026-12-25T12:00:08.000Z",
+    evidence: { hostedExecution: { status: "execution_started" } }
+  });
+  const h = harness({ snapshot });
+  let executed = 0;
+  const result = await processOneLeasedEngineeringTask({
+    store: h.store, workerId, workspace, runTests,
+    resolveBaseSha: async () => baseSha,
+    startHeartbeat: h.startHeartbeat,
+    executeTask: async () => { executed++; return { status: "ready_for_review" }; },
+    onWarning: h.onWarning, onResult: h.onResult
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.recovery.reason, "ambiguous_write_boundary");
+  assert.equal(executed, 0);
+  assert.equal(result.recovery.automaticWriteReplay, false);
 });
 
 test("publishes a one-task, Codespaces-independent worker contract", () => {
