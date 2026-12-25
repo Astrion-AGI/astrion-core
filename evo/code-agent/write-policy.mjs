@@ -54,7 +54,7 @@ export function validateCodeReadPaths(paths) {
   const seen = new Set();
   return paths.map(value => {
     const path = assertString(value, "File path", 300);
-    if (path.startsWith("/") || path.includes("\\\\") || path.split("/").some(part => !part || part === "." || part === "..") ||
+    if (path.startsWith("/") || path.includes("\\") || path.split("/").some(part => !part || part === "." || part === "..") ||
         !SAFE_PATH.test(path) || BLOCKED_PATH.test(path) ||
         BLOCKED_FILES.has(path) || BLOCKED_FILES.has(path.split("/").at(-1))) {
       throw new Error("File path is outside the E.V.O. read allowlist: " + path);
