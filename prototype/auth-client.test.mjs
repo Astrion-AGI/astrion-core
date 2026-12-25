@@ -259,3 +259,18 @@ test("queues authenticated persistent engineering tasks and Codespaces lifecycle
   assert.deepEqual(JSON.parse(calls[6].options.body), { p_command: "codespaces_status", p_payload: {} });
   await assert.rejects(client.enqueueWorkspaceCommand("workspace_shell", {}), /Unsupported/);
 });
+
+
+test("sends a signed-in owner command ID to the hosted wake endpoint", async () => {
+  const calls = [];
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: mockFetch([
+      ["/auth/v1/token?grant_type=password", "POST", { access_token: "access-secret", user: { id: "u1" } }],
+      ["/functions/v1/api/evo/wake-hosted-worker", "POST", { status: "queued", wake: "dispatched" }, 202],
+    ], calls),
+  });
+  await client.signIn("founder@example.com", "password");
+  await client.wakeHostedWorker("6c5f9a24-8e6c-4d39-8db6-7a2c91e5c04f");
+  assert.equal(calls[1].options.headers.Authorization, "Bearer access-secret");
+});
