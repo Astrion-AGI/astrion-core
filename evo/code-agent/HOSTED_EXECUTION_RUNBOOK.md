@@ -14,11 +14,12 @@
 
 Before the worker can attempt a task claim, it calls the service-role-only, read-only `evo_check_engineering_schema_compatibility` RPC. The worker fails closed if the RPC is unavailable, the migration registry cannot be read, the evidence is malformed, or any required version is missing.
 
-The probe requires all four fenced-write migrations:
+The worker compatibility preflight requires these four fenced-write migrations plus the durable task-event-history migration:
 - `20261225153000_evo_lease_bound_task_updates.sql`
 - `20261225154000_evo_owner_task_updates.sql`
 - `20261225155000_evo_command_lease_token_fencing.sql`
 - `20261225161000_evo_engineering_task_lease_fencing.sql`
+- `20261225170000_evo_durable_task_event_history.sql`
 
 The probe migration is `20261225163000_evo_engineering_schema_compatibility.sql`. It is code on the feature branch only and has not been applied to live Supabase. The probe reports registry evidence; it does not apply migrations or change database state.
 
@@ -33,6 +34,7 @@ The probe migration is `20261225163000_evo_engineering_schema_compatibility.sql`
    - `20261225155000_evo_command_lease_token_fencing.sql`
    - `20261225161000_evo_engineering_task_lease_fencing.sql`
    - `20261225163000_evo_engineering_schema_compatibility.sql`.
+   - `20261225170000_evo_durable_task_event_history.sql`.
    The earlier hosted task-store/read migrations are already part of the documented production baseline; confirm the target project's migration registry before applying anything.
 4. Verify service-role-only RPC permissions, the hosted source-read lane, and the lease integration tests on a non-production Supabase project first.
 5. Verify the GitHub Actions workflow has the required Supabase service-role secret and that no token is printed or placed in artifacts.
@@ -86,7 +88,7 @@ Everything else in the bounded engineering cycle should be automated once the ow
 - A pre-write `executing` task may resume only when the complete lease history is available, the claim count is below the three-claim ceiling, the task event chain is valid, and the exact consumed owner approval still binds to the same proposal and base commit.
 - A `testing` task may finalize only when the hosted executor's full persisted-checkpoint integrity verifier accepts all test suites, sandbox evidence, branch/file bindings and timestamps.
 - Missing/truncated lease history, corrupt task events, exhausted claims, missing approval, invalid checkpoints and ambiguous interruption after the write boundary are saved as `blocked` with a structured recovery reason. The worker never repeats an ambiguous write.
-- The claim response extension and worker integration are committed on the feature branch only. The associated migration remains unapplied to live Supabase; hosted engineering remains disabled.
+- The claim response extension and worker integration are committed on the feature branch only. The associated migration `20261225170000_evo_durable_task_event_history.sql` remains unapplied to live Supabase; hosted engineering remains disabled.
 
 ## Scheduled hosted engineering runner (25 December 2026)
 
@@ -100,7 +102,7 @@ Everything else in the bounded engineering cycle should be automated once the ow
 ## Read-only hosted-worker health monitor (25 December 2026)
 
 - `.github/workflows/evo-hosted-engineering-health.yml` runs every 15 minutes and can also be dispatched manually.
-- It has read-only GitHub Actions permissions and inspects only the latest worker workflow run on `main`; it never connects to Supabase, claims a task, changes task state, or calls a model/provider.
+- It has read-only GitHub Actions permissions and inspects only the latest worker workflow run on the same Git ref that launched the monitor; slash-separated branch names are URL-encoded and unsafe refs are rejected. It never connects to Supabase, claims a task, changes task state, or calls a model/provider.
 - When hosted engineering is disabled, it reports `disabled` without querying the GitHub API or raising an alert.
 - If enabled, it reports recent success, a currently active invocation, missing history, failed/cancelled runs, invalid timestamps, stuck invocations, or stale success. Unhealthy states fail the monitor job so GitHub Actions notifications can surface the issue.
 - A completed success is considered fresh for 25 minutes; an active invocation is considered stuck after 12 minutes. The worker itself has a 10-minute job timeout and a five-minute schedule.
@@ -125,6 +127,8 @@ The live migration registry currently ends at `20261225150511`. It contains the 
 2. `20261225154000_evo_owner_task_updates.sql`
 3. `20261225155000_evo_command_lease_token_fencing.sql`
 4. `20261225161000_evo_engineering_task_lease_fencing.sql`
+5. `20261225163000_evo_engineering_schema_compatibility.sql`
+6. `20261225170000_evo_durable_task_event_history.sql`
 
 A read-only catalog inspection confirms that production still has the older worker-ID-only RPC signatures:
 - `evo_heartbeat_engineering_task(text,text)`
@@ -132,7 +136,7 @@ A read-only catalog inspection confirms that production still has the older work
 - `evo_heartbeat_command(uuid)`
 - `evo_complete_command(uuid,jsonb,text)` and `evo_complete_command(uuid,jsonb,text,boolean)`
 
-The production catalog does not yet contain the new per-claim fencing columns or the corresponding fenced engineering/command RPC signatures. Therefore, the feature-branch hosted worker must remain disabled against this production database. The four migrations above are a required, ordered deployment set before any future activation; apply them only after staging validation and a separate owner approval.
+The production catalog does not yet contain the new per-claim fencing columns or the corresponding fenced engineering/command RPC signatures. Therefore, the feature-branch hosted worker must remain disabled against this production database. The four fencing migrations above are required before any future activation. The schema-compatibility probe (`20261225163000`) and durable event-history migration (`20261225170000`) are additional worker prerequisites. Apply the complete ordered set only after staging validation and a separate owner approval.
 
 ### Current Supabase advisor findings
 
@@ -142,7 +146,7 @@ The production catalog does not yet contain the new per-claim fencing columns or
 
 ### Safe next steps without spending
 
-1. Keep hosted engineering disabled and keep the four pending migrations unapplied.
+1. Keep hosted engineering disabled and keep all six pending worker migrations unapplied.
 2. Continue using the existing GitHub CI PostgreSQL reliability workflow to test the full migration chain and fenced RPC invariants.
 3. Before any production migration, obtain a separate staging environment with a confirmed zero-cost option or explicit owner approval of the quoted hourly charge.
 4. Re-run this baseline audit immediately before a future staging/production change; never rely on this dated snapshot as current state.
