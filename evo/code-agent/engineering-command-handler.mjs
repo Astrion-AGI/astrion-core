@@ -272,9 +272,9 @@ export function createEngineeringTaskCommandHandler({
         ...(renewed.result || {}),
         executionClaim: { id: claimIdFactory(), leaseExpiresAt: now() + 15 * 60_000 }
       };
-      const savedClaim = await store.save(renewed, stored.revision);
-      const claimed = savedClaim?.snapshot || renewed;
-      const claimedRevision = savedClaim?.revision ?? renewed.revision;
+      const claimSaved = await store.save(renewed, stored.revision);
+      const claimed = claimSaved?.snapshot || renewed;
+      const claimedRevision = claimSaved?.revision ?? renewed.revision;
       const token = getGitHubToken();
       if (!token) throw new Error("A GitHub token with repository contents-write permission is required for approved code execution.");
       const adapter = adapterFactory({ token });
