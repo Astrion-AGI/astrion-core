@@ -23,11 +23,20 @@ launch_control_worker() {
       supervisor_cmd="$(tr '\0' ' ' < "/proc/$supervisor_pid/cmdline" 2>/dev/null || true)"
       supervisor_cwd="$(readlink "/proc/$supervisor_pid/cwd" 2>/dev/null || true)"
       if [[ "$supervisor_cmd" == *"worker-supervisor.mjs"* && "$supervisor_cwd" == "$APP" ]]; then
-        echo "E.V.O. command worker supervisor is already running (PID $supervisor_pid)."
-        return 0
+        kill -TERM "$supervisor_pid" 2>/dev/null || true
+        for attempt in $(seq 1 15); do
+          kill -0 "$supervisor_pid" 2>/dev/null || break
+          sleep 1
+        done
+        if kill -0 "$supervisor_pid" 2>/dev/null; then
+          echo "E.V.O. command worker supervisor did not stop; refusing to launch a duplicate." >&2
+          return 1
+        fi
+        echo "Stopped verified E.V.O. command worker supervisor (PID $supervisor_pid) for code refresh."
+      else
+        echo "Supervisor PID file points to an unverified live process; refusing to signal it or launch a duplicate." >&2
+        return 1
       fi
-      echo "Supervisor PID file points to an unverified live process; refusing to signal it or launch a duplicate." >&2
-      return 1
     fi
     rm -f "$supervisor_pidfile"
   fi
@@ -38,7 +47,7 @@ launch_control_worker() {
       worker_cmd="$(tr '\0' ' ' < "/proc/$worker_pid/cmdline" 2>/dev/null || true)"
       worker_cwd="$(readlink "/proc/$worker_pid/cwd" 2>/dev/null || true)"
       if [[ "$worker_cmd" == *"control-worker.mjs"* && "$worker_cwd" == "$APP" ]]; then
-        kill "$worker_pid" 2>/dev/null || true
+        kill -TERM "$worker_pid" 2>/dev/null || true
         for attempt in $(seq 1 10); do
           kill -0 "$worker_pid" 2>/dev/null || break
           sleep 1
@@ -70,6 +79,24 @@ if ! flock -w 60 9; then
   echo "Timed out waiting for another E.V.O. startup check to finish." >&2
   exit 1
 fi
+
+# Refresh only a clean main checkout. Never overwrite or stash user changes.
+if ! git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  echo "E.V.O. startup cannot verify the repository checkout." >&2
+  exit 1
+fi
+BRANCH="$(git -C "$ROOT" branch --show-current)"
+if [[ "$BRANCH" != "main" ]]; then
+  echo "E.V.O. startup expected branch main; found '$BRANCH'. Refusing automatic update." >&2
+  exit 1
+fi
+if [[ -n "$(git -C "$ROOT" status --porcelain --untracked-files=normal)" ]]; then
+  echo "E.V.O. startup found local changes; preserving them and refusing to run potentially stale code." >&2
+  exit 1
+fi
+git -C "$ROOT" fetch --quiet origin main
+git -C "$ROOT" merge --ff-only --quiet origin/main
+echo "E.V.O. checkout synchronized to origin/main at $(git -C "$ROOT" rev-parse --short HEAD)."
 
 health_is_evo() {
   local response
