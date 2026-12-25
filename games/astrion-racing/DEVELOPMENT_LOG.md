@@ -18,3 +18,12 @@
 - Kept the car constrained to the track surface with a basic lateral steering offset; this is still arcade movement, not a vehicle physics simulation.
 - Added a visibility-safe barrier material and corrected the finish-line surface winding.
 - CI passed the Godot 4.4.1 headless import and scene smoke test for the oval circuit, barrier visibility fix and finish-line winding correction (workflow run #11).
+
+## 2026-12-25 — Procedural vehicle and trackside scenery
+- Replaced the simple box car with an original procedural low-poly sports-car blockout: shaped body sections, dark glazing, headlights, taillights, mirrors, rear wing, tires and metallic rims.
+- Added low-poly trees through two MultiMesh instances (trunks and crowns) to keep repeated scenery draw calls low.
+- CI run #17 exposed GDScript type-inference parse errors for vector expressions involving Variant loop values; the initial green status was misleading because the workflow does not fail on Godot's parser diagnostics.
+- Added explicit Vector3 annotations and removed an unused material variable.
+- CI run #18 completed; inspected raw job logs and found no SCRIPT ERROR, Parse Error, ERROR or WARNING lines.
+- The current workflow still needs stronger failure detection. Editing its file under `.github/workflows/` is outside the currently approved write scope, so no workflow change was made.
+- Android visual, touch, performance and APK export testing remain outstanding.
