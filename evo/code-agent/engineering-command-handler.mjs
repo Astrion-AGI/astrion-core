@@ -413,11 +413,16 @@ export function createEngineeringTaskCommandHandler({
     }
     if (workspace === "engineering-task-transition") {
       const stored = await getOwnedTask(payload.taskId, ownerId);
+      // Public queue transitions are deliberately limited to safe stop/recovery
+      // states. Execution, testing and owner-review readiness have dedicated
+      // handlers that verify approval, durable checkpoints and GitHub CI.
+      if (!["blocked", "failed", "cancelled"].includes(payload.to)) {
+        throw new Error("This task transition requires its dedicated verified workflow; generic transitions cannot execute, test, or finalize work.");
+      }
       const next = transitionEngineeringTask(stored.snapshot, {
         to: payload.to,
         actor: "evo-worker",
-        message: payload.message,
-        evidence: payload.evidence ?? null
+        message: payload.message
       });
       const saved = await store.save(next, stored.revision);
       return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
