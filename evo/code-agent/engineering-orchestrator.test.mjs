@@ -94,6 +94,24 @@ test("execution transition requires the requesting owner's exact approval", () =
   assert.equal(task.state, "executing");
 });
 
+test("allows execution to finish after approval expires when it was consumed before expiry", () => {
+  let task = planningTask();
+  task = attachEngineeringPlan(task, plan, { actor: "worker", at });
+  task = attachEngineeringProposal(task, proposal, { actor: "worker", at });
+  task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "worker", message: "Ready.", at });
+  task = recordEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 60_000, at });
+  task.approvals[0].expiresAt = 2_000;
+  const consumed = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash, now: 1_999 });
+  const executing = transitionEngineeringTask(consumed, { to: "executing", actor: owner, message: "Execution begins after valid consumption." });
+  const checkpoint = transitionEngineeringTask(executing, {
+    to: "executing", actor: owner, message: "Durable branch checkpoint recorded.",
+    evidence: { branch: "evo/task-task-operator-0001", commitSha: "a".repeat(40), treeSha: "b".repeat(40) }
+  });
+  assert.equal(checkpoint.state, "executing");
+  assert.equal(checkpoint.result.commitSha, "a".repeat(40));
+  assert.equal(checkpoint.revision, executing.revision + 1);
+});
+
 test("prevents illegal state changes and protects terminal tasks", () => {
   const task = createEngineeringTask({ taskId, objective: "x", requestedBy: owner, repository: "a/b", baseRef: "main", createdAt: at });
   assert.throws(() => transitionEngineeringTask(task, { to: "executing", actor: owner, message: "Skip safety." }), /Illegal/);
