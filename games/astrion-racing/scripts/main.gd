@@ -446,30 +446,30 @@ func _build_start_arch() -> void:
 	for x in [-11.0, 11.0]:
 		var pillar := MeshInstance3D.new()
 		var pillar_mesh := BoxMesh.new()
-		pillar_mesh.size = Vector3(0.9, 8.0, 1.0)
+		pillar_mesh.size = Vector3(1.0, 8.0, 0.9)
 		pillar.mesh = pillar_mesh
-		pillar.position = Vector3(x, 4.0, 0.0)
+		pillar.position = Vector3(0.0, 4.0, x)
 		pillar.material_override = pillar_material
 		arch.add_child(pillar)
 		var accent := MeshInstance3D.new()
 		var accent_mesh := BoxMesh.new()
-		accent_mesh.size = Vector3(0.12, 7.4, 1.08)
+		accent_mesh.size = Vector3(1.08, 7.4, 0.12)
 		accent.mesh = accent_mesh
-		accent.position = Vector3(x - signf(x) * 0.48, 4.0, 0.0)
+		accent.position = Vector3(0.0, 4.0, x - signf(x) * 0.48)
 		accent.material_override = accent_material
 		arch.add_child(accent)
 	var beam := MeshInstance3D.new()
 	var beam_mesh := BoxMesh.new()
-	beam_mesh.size = Vector3(23.0, 1.0, 1.2)
+	beam_mesh.size = Vector3(1.2, 1.0, 23.0)
 	beam.mesh = beam_mesh
 	beam.position = Vector3(0.0, 8.0, 0.0)
 	beam.material_override = pillar_material
 	arch.add_child(beam)
 	var sign := MeshInstance3D.new()
 	var sign_mesh := BoxMesh.new()
-	sign_mesh.size = Vector3(11.0, 0.58, 0.12)
+	sign_mesh.size = Vector3(0.12, 0.58, 11.0)
 	sign.mesh = sign_mesh
-	sign.position = Vector3(0.0, 8.0, -0.68)
+	sign.position = Vector3(-0.68, 8.0, 0.0)
 	sign.material_override = accent_material
 	arch.add_child(sign)
 
