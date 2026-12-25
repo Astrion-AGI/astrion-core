@@ -51,7 +51,7 @@ export async function createEngineeringPlan({
   if (typeof baseRef !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(baseRef) || baseRef.includes("..") || baseRef.startsWith("-")) {
     throw new Error("The base ref is invalid.");
   }
-  if (typeof repositoryContext !== "string" || repositoryContext.length > MAX_REPOSITORY_CONTEXT) {
+  if (typeof repositoryContext !== "string" || Buffer.byteLength(repositoryContext, "utf8") > MAX_REPOSITORY_CONTEXT) {
     throw new Error("Repository planning context exceeds 12 KB.");
   }
   const guardedObjective = evaluateAiProposal({
