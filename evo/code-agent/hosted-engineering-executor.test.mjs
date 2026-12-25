@@ -238,6 +238,41 @@ test("recovers persisted failing test evidence into a bounded repair state", asy
   assert.deepEqual(store.saves, ["repairing"]);
 });
 
+test("blocks an interrupted execution-start marker without replaying workspace writes", async () => {
+  const task = executingTask({
+    state: "testing",
+    revision: 8,
+    result: {
+      repairAttempt: 0,
+      hostedExecution: {
+        status: "execution_started",
+        testsPassed: false,
+        tests: [],
+        baseSha: "a".repeat(40)
+      }
+    }
+  });
+  const store = createStore(task);
+  let workspaceCalls = 0;
+  let testCalls = 0;
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision },
+    store,
+    workspace: {
+      async createWorkspaceTask() { workspaceCalls++; },
+      async removeWorkspaceTask() { return { removed: true }; }
+    },
+    runTests: async () => { testCalls++; return { passed: true }; },
+    baseSha: "a".repeat(40),
+    now
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.snapshot.result.hostedExecution.status, "interrupted");
+  assert.equal(workspaceCalls, 0);
+  assert.equal(testCalls, 0);
+  assert.deepEqual(store.saves, ["blocked"]);
+});
+
 test("blocks if persisted testing state has no recoverable evidence", async () => {
   const task = executingTask({ state: "testing", revision: 8, result: null });
   const store = createStore(task);
