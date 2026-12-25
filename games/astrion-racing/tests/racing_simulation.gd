@@ -11,7 +11,7 @@ func _initialize() -> void:
 	call_deferred("_run_simulation")
 
 func _run_simulation() -> void:
-	var race := load("res://scenes/main.tscn").instantiate()
+	var race: Variant = load("res://scenes/main.tscn").instantiate()
 	root.add_child(race)
 	race.set_process(false)
 
@@ -22,7 +22,7 @@ func _run_simulation() -> void:
 	_assert(race.world_environment != null and race.sun != null, "World lighting must be constructed.")
 
 	var start_position: Vector3 = race.car.position
-	var start_opponents: Array[float] = race.opponent_angles.duplicate()
+	var start_opponents: Array = race.opponent_angles.duplicate()
 
 	# Run a full deterministic throttle segment at 60 fixed steps per simulated second.
 	race.touch_accelerate = true
