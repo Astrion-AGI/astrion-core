@@ -237,3 +237,18 @@ test("blocks when the hosted runner cannot establish an exact base commit", asyn
   assert.equal(result.status, "blocked");
   assert.equal(workspaceCalls, 0);
 });
+
+test("blocks when the current remote base differs from the owner-approved SHA", async () => {
+  const task = executingTask();
+  const store = createStore(task);
+  let workspaceCalls = 0;
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision }, store,
+    workspace: { async createWorkspaceTask() { workspaceCalls++; }, async removeWorkspaceTask(args) { return workspace.removeWorkspaceTask(args); } },
+    runTests: async () => ({ passed: true }),
+    baseSha: "b".repeat(40), now
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.snapshot.result.hostedExecution.reason, "base_commit_mismatch");
+  assert.equal(workspaceCalls, 0);
+});
