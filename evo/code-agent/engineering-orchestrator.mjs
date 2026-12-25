@@ -20,6 +20,7 @@ const TRANSITIONS = Object.freeze({
   cancelled: new Set()
 });
 const MAX_EVENTS = 200;
+const MAX_REPLAY_EVENTS = 1000;
 const MAX_MESSAGE = 2000;
 
 function text(value, label, max = MAX_MESSAGE) {
@@ -134,7 +135,7 @@ export function replayEngineeringTaskEvents(task) {
         task.schemaVersion !== 1 || !Number.isInteger(task.revision) ||
         !STATES.has(task.state) || !Array.isArray(task.events) ||
         Object.getPrototypeOf(task.events) !== Array.prototype ||
-        task.events.length < 1 || task.events.length > MAX_EVENTS) {
+        task.events.length < 1 || task.events.length > MAX_REPLAY_EVENTS) {
       return invalid("invalid_task_snapshot_or_event_window");
     }
 
@@ -283,6 +284,7 @@ export function getEngineeringTaskCapabilities(task) {
 export const ENGINEERING_ORCHESTRATOR_POLICY = Object.freeze({
   maxPlanSteps: 20,
   maxEvents: MAX_EVENTS,
+  maxReplayEvents: MAX_REPLAY_EVENTS,
   approvalTtlMaxMs: 15 * 60_000,
   repairAttemptsMax: 2,
   requiresOwnerApprovalForCodeWrites: true,
