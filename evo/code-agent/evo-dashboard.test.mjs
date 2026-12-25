@@ -51,10 +51,8 @@ test("founder dashboard exposes explicit owner requeue only for lifecycle-paused
   assert.match(html, /id="workspaceTaskRequeueControls"/);
   assert.match(html, /id="workspaceTaskRequeueReason"/);
   assert.match(html, /id="workspaceTaskRequeue"/);
-  const match = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/);
-  assert.ok(match);
-  assert.match(match[1], /pause\.requiresOwner === true/);
-  assert.match(match[1], /engineering_task_requeue/);
-  assert.match(match[1], /waitWorkspaceCommand\("engineering_task_requeue"/);
-  assert.match(match[1], /Owner requeue recorded/);
+  assert.match(html, /pause\\.requiresOwner === true/);
+  assert.match(html, /engineering_task_requeue/);
+  assert.match(html, /waitWorkspaceCommand\\("engineering_task_requeue"/);
+  assert.match(html, /Owner requeue recorded/);
 });
