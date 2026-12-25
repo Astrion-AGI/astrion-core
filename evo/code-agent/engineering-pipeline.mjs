@@ -25,7 +25,7 @@ export function finalizeEngineeringTaskWithCiEvidence({ task, run, jobs } = {}) 
   if (!task || task.state !== "testing") throw new Error("Only a task in testing state can accept CI evidence.");
   const expectedCommitSha = task.result?.commitSha;
   if (typeof expectedCommitSha !== "string") throw new Error("The testing task has no recorded execution commit.");
-  const ci = verifyAstrionCiEvidence({ run, jobs, expectedCommitSha });
+  const ci = verifyAstrionCiEvidence({ run, jobs, expectedCommitSha, expectedRepository: task.repository });
   const completed = transitionEngineeringTask(task, {
     to: "ready_for_review",
     actor: "evo-ci-verifier",
