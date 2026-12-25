@@ -1,22 +1,23 @@
 # ASTRION Racing
 
-An original Android-first 3D arcade racing game, with a PC graphics target. The visual ambition is Asphalt 8-inspired quality, without copying its branding, vehicles, tracks, artwork, audio, or code.
+An original Android-first 3D arcade racing game, with a higher-fidelity PC target. The visual ambition is Asphalt 8-inspired quality, without copying its branding, vehicles, tracks, artwork, audio, or code.
 
 ## Project decisions
 - Engine: Godot 4 (MIT-licensed).
 - 3D asset pipeline: Blender (GPL-licensed; exported game assets retain their own applicable licences).
 - Platforms: Android first; PC as a higher-fidelity target.
 - Initial budget: $0. No paid assets, subscriptions, APIs, or cloud services without explicit approval.
-- Graphics profiles: Performance, Balanced, Ultra, with automatic recommendations and manual override.
+- Graphics presets: Performance, Balanced, Ultra, with automatic recommendation and manual override. This is an initial lighting preset scaffold, not yet a full adaptive quality system.
+- Rendering: Forward+ desktop default; GL Compatibility mobile override for broader low-end device support.
 - Development support: E.V.O. for research and browser-assisted workflows; GitHub for source and durable milestones; free CI/cloud quotas only where available.
 - Device strategy: the game renders on the target Android device. The current Galaxy A07 is a test target, not the maximum graphics target.
 
-## Current milestone: foundation → touch-playable prototype
-The project contains a procedural 3D driving scene, keyboard controls, on-screen hold controls, pause/restart, and a first graphics-profile selector. The car and road are still primitive placeholders; there is no complete circuit, collision model, race AI, audio, or Android export validation yet.
+## Current milestone: touch-playable prototype
+The project contains a procedural 3D driving scene, keyboard controls, on-screen hold controls, pause/restart, and an initial graphics preset selector. The car and road are still primitive placeholders; there is no complete circuit, collision model, race AI, audio, or Android export validation yet.
 
 ## Milestones
 1. **Foundation:** isolated Godot project, procedural scene, basic keyboard driving and CI smoke test. Complete.
-2. **Touch-playable prototype:** on-screen driving controls, pause/restart, selectable graphics profiles. Implemented; pending CI validation and real-device test.
+2. **Touch-playable prototype:** on-screen driving controls, pause/restart, initial graphics presets. Implemented; headless Godot CI passed. Real-device validation remains open.
 3. **Playable vertical slice:** reliable vehicle handling, one complete test circuit, lap/restart flow, collision boundaries.
 4. **Visual production:** original vehicle model, track art direction, materials, lighting, particles, post-processing.
 5. **Adaptive performance:** device profiling, frame-time monitoring, dynamic quality and resolution scaling.
@@ -34,6 +35,9 @@ The project contains a procedural 3D driving scene, keyboard controls, on-screen
 - Touch: hold the left/right arrows to steer; hold GO to accelerate; hold Brake to brake/reverse.
 - Pause and Restart are available in the top-right HUD.
 - Graphics selector: Auto, Performance, Balanced, Ultra. Auto chooses Performance on Android and Balanced on other platforms; this is a conservative starting heuristic, not device benchmarking.
+
+## Free asset research
+See [ASSET_RESEARCH.md](ASSET_RESEARCH.md) for CC0 candidate sources, renderer strategy and the asset-intake checklist. No third-party asset has been imported yet.
 
 ## First run
 Open this folder in Godot 4. The project currently uses procedural primitives, so no external assets are required. Android touch UI is part of the prototype, but Android export and on-device layout/performance still require validation.
