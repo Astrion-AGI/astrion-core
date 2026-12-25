@@ -1,6 +1,6 @@
 # E.V.O. Autonomous Engineering Agent
 
-**Status: foundational policy kernel implemented; hosted execution is not yet enabled.**
+**Status: policy kernel and Codespaces-independent hosted executor implemented; live activation is intentionally disabled.**
 
 ## Mission
 
@@ -15,10 +15,11 @@ The repository already contains:
 - A private command queue with atomic worker claims, leases, bounded retries and audit events.
 - Provider-neutral model adapters and a bounded code proposal/repair generator.
 - A file allowlist, exact Git blob SHA checks, isolated Git worktrees and fixed test-suite runners.
-- A one-use owner approval bound to the exact code proposal hash.
+- A one-use owner approval bound to the exact code proposal hash, base ref and base commit.
 - A hosted GitHub Actions controller and a separate Codespaces browser/workspace worker.
+- A Codespaces-independent hosted engineering executor with disposable worktrees, fixed test suites, durable task leases and crash recovery.
 
-The major gap is the complete hosted engineering execution lifecycle. Planning and proposal generation can run on a hosted controller, but approved file execution still relies on the Codespaces workspace agent. A stopped Codespace is deliberately not woken automatically. Therefore the existing system is not yet a Codespaces-independent autonomous engineering agent.
+The remaining gap is operational activation and full end-to-end validation. The hosted executor is implemented, but its feature flag is off and its database migrations are not yet deployed. A stopped Codespace is not required for hosted engineering execution.
 
 ## Autonomy kernel
 
@@ -69,15 +70,16 @@ The free-provider confirmation must come from trusted server-side configuration 
 - [x] Add a deterministic autonomy policy kernel.
 - [x] Define the allowed action matrix and separate approval scopes.
 - [x] Add unit tests for state transitions, zero-cost provider gating, approvals, forbidden actions and bounded retries.
-- [ ] Integrate the kernel into every hosted and Codespaces worker path.
+- [x] Integrate the kernel into hosted code-proposal and repair provider gates.
+- [ ] Integrate the kernel into every remaining Codespaces worker path.
 - [ ] Add adversarial tests proving untrusted task/page/model content cannot override the policy.
 
 ### Phase 2 — Codespaces-independent execution
-- [ ] Implement a hosted temporary-worktree executor using the GitHub Actions workspace.
-- [ ] Bind execution to the exact approved proposal, base commit, branch and owner.
-- [ ] Run fixed tests in the ephemeral runner and persist only bounded results/patch evidence.
-- [ ] Add idempotency, lease heartbeat, cancellation and crash recovery tests.
-- [ ] Keep branch publication behind a separate owner approval.
+- [x] Implement a hosted temporary-worktree executor using the GitHub Actions workspace.
+- [x] Bind execution to the exact approved proposal, base ref, base commit, branch and owner.
+- [x] Run fixed repository-owned test suites in the ephemeral runner and persist bounded evidence.
+- [x] Add durable task leases, heartbeat, stale-lease recovery and crash-resume tests.
+- [x] Keep branch publication behind a separate owner approval.
 
 ### Phase 3 — durable low-cost orchestration
 - [ ] Select and verify an event-triggered wake path; avoid frequent idle polling.
@@ -99,4 +101,14 @@ The free-provider confirmation must come from trusted server-side configuration 
 
 ## Current release status
 
-The policy kernel is source-controlled on `feat/evo-autonomous-engineering-kernel` and is awaiting CI validation. This is a first engineering milestone, not a claim that E.V.O. is already fully autonomous or always-on.
+The policy kernel and hosted execution engine are implemented on `feat/evo-hosted-engineering-executor`. The hosted worker now has a path to:
+- Claim one persisted `executing` or `testing` task using a three-minute database lease.
+- Heartbeat the lease while it works and allow another scheduled run to recover an expired lease.
+- Fetch and verify the exact task base ref and SHA.
+- Create a disposable isolated Git worktree, apply only the owner-approved proposal, run fixed tests concurrently, persist bounded evidence, and clean up the worktree.
+- Resume safely if the worker stops after test evidence is saved.
+- Stop at `ready_for_review`; it does not commit, push, create a pull request, merge or deploy.
+
+The hosted execution feature flag `ASTRION_EVO_HOSTED_ENGINEERING_ENABLED` is intentionally not set, and the new Supabase migrations have not been applied to the live project. Model proposals and repairs also require the separate `ASTRION_EVO_FREE_PROVIDER_CONFIRMED=true` flag. Therefore this branch contains the implementation but has **not** activated unattended live execution, made model API calls, or changed the live database. Activation requires successful CI, a review of the deployment prerequisites, and explicit founder approval.
+
+This is an engineering milestone, not a claim that E.V.O. is already permanently running or fully autonomous.

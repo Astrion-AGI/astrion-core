@@ -1,0 +1,278 @@
+import { createHash, randomBytes } from "node:crypto";
+import { validateCodeTask, validateCodeBranch } from "./write-policy.mjs";
+import { transitionEngineeringTask } from "./engineering-orchestrator.mjs";
+import { createAutonomyMission, evaluateAutonomyAction } from "./autonomy-kernel.mjs";
+
+const MAX_TEST_OUTPUT_BYTES = 24_000;
+const MAX_TEST_SUITES = 4;
+const EXECUTOR_ACTOR = "evo-hosted-engineering-runner";
+
+function shortOutput(value) {
+  if (typeof value !== "string") return "";
+  let output = value;
+  while (Buffer.byteLength(output, "utf8") > MAX_TEST_OUTPUT_BYTES) {
+    output = output.slice(Math.ceil(output.length / 8));
+  }
+  return output;
+}
+
+function approvalFor(task) {
+  if (!Array.isArray(task.approvals)) return null;
+  return task.approvals.findLast(item =>
+    item?.scope === "exact-code-task" &&
+    item.approvedBy === task.requestedBy &&
+    item.taskHash === task.proposalHash &&
+    item.baseRef === task.baseRef &&
+    item.baseSha === task.baseSha &&
+    item.consumed === true
+  ) || null;
+}
+
+function taskMission(task) {
+  const suffix = createHash("sha256").update(task.taskId).digest("hex").slice(0, 16);
+  return createAutonomyMission({
+    missionId: "evo-exec-" + suffix,
+    repository: task.repository,
+    baseRef: task.baseRef,
+    objective: task.objective
+  });
+}
+
+export function selectHostedTestSuites(proposal) {
+  const validated = validateCodeTask(proposal);
+  const paths = validated.files.map(file => file.path);
+  const suites = new Set(["code-agent"]);
+  if (paths.some(path => path.startsWith("evo/") || path.startsWith("agents/") || path.startsWith("research/"))) {
+    suites.add("browser-agent");
+  }
+  if (paths.some(path => path.startsWith("product/"))) suites.add("product");
+  if (paths.some(path => path.startsWith("prototype/"))) suites.add("prototype");
+  const result = [...suites];
+  if (result.length > MAX_TEST_SUITES) throw new Error("Hosted test-suite limit exceeded.");
+  return result;
+}
+
+function validateStoredTask(stored) {
+  if (!stored || !stored.snapshot || !Number.isInteger(stored.revision) ||
+      stored.snapshot.schemaVersion !== 1 || stored.snapshot.revision !== stored.revision ||
+      typeof stored.snapshot.taskId !== "string") {
+    throw new Error("A consistent persisted E.V.O. task snapshot is required.");
+  }
+  return stored.snapshot;
+}
+
+async function saveTransition(store, task, to, message, evidence, revision, at) {
+  const next = transitionEngineeringTask(task, {
+    to, actor: EXECUTOR_ACTOR, message, evidence, at
+  });
+  const saved = await store.save(next, revision);
+  return {
+    snapshot: saved?.snapshot || next,
+    revision: saved?.revision ?? next.revision
+  };
+}
+
+/**
+ * Executes only a persisted, already-consumed exact owner-approved proposal.
+ * It never commits, pushes, opens a PR, merges, deploys or calls a model.
+ *
+ * The runner must check out task.baseRef before calling this function so
+ * createWorkspaceTask can verify that its HEAD equals the supplied baseSha.
+ */
+export async function executeApprovedEngineeringTask({
+  stored,
+  store,
+  workspace,
+  runTests,
+  baseSha,
+  now = Date.now(),
+  nonceFactory = () => randomBytes(16).toString("hex"),
+  actor = EXECUTOR_ACTOR
+} = {}) {
+  if (!store || typeof store.save !== "function" ||
+      !workspace || typeof workspace.createWorkspaceTask !== "function" || typeof workspace.removeWorkspaceTask !== "function" ||
+      typeof runTests !== "function") {
+    throw new Error("The hosted executor requires task storage, isolated workspace and fixed test adapters.");
+  }
+
+  let task = validateStoredTask(stored);
+
+  // A crash after test evidence was saved must not force a second write.
+  if (task.state === "testing") {
+    const evidence = task.result?.hostedExecution;
+    if (!evidence || typeof evidence.testsPassed !== "boolean" || !Array.isArray(evidence.tests)) {
+      const blocked = await saveTransition(
+        store, task, "blocked",
+        "Hosted execution was interrupted before verifiable test evidence was persisted.",
+        { hostedExecution: { status: "interrupted", testsPassed: false, tests: [] } },
+        stored.revision, new Date(now).toISOString()
+      );
+      return { status: "blocked", ...blocked };
+    }
+    const outcome = evidence.testsPassed ? "ready_for_review" : "blocked";
+    const finalized = await saveTransition(
+      store, task, outcome,
+      evidence.testsPassed
+        ? "Hosted execution recovered from persisted passing test evidence."
+        : "Hosted execution recovered from persisted failing test evidence.",
+      task.result, stored.revision, new Date(now).toISOString()
+    );
+    return { status: outcome, ...finalized, evidence };
+  }
+
+  if (task.state !== "executing") {
+    throw new Error("Only an owner-approved task in executing state can enter hosted execution.");
+  }
+
+  const proposal = validateCodeTask(task.proposal);
+  const approval = approvalFor(task);
+  const mission = taskMission(task);
+  const authorization = evaluateAutonomyAction({
+    action: "write_isolated_worktree",
+    mission,
+    task,
+    approval,
+    now
+  });
+  if (authorization.decision !== "allow") {
+    const blocked = await saveTransition(
+      store, task, "blocked",
+      "Hosted execution denied by E.V.O. autonomy policy: " + authorization.reason + ".",
+      { hostedExecution: { status: "denied", reason: authorization.reason, testsPassed: false, tests: [] } },
+      stored.revision, new Date(now).toISOString()
+    );
+    return { status: "blocked", ...blocked, authorization };
+  }
+
+  if (typeof baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(baseSha) ||
+      baseSha !== task.baseSha || approval.baseRef !== task.baseRef || approval.baseSha !== task.baseSha) {
+    const blocked = await saveTransition(
+      store, task, "blocked",
+      "The hosted runner base commit no longer matches the exact owner-approved task base.",
+      { hostedExecution: { status: "blocked", reason: "base_commit_mismatch", testsPassed: false, tests: [] } },
+      stored.revision, new Date(now).toISOString()
+    );
+    return { status: "blocked", ...blocked };
+  }
+
+  const branch = validateCodeBranch("evo/task-" + createHash("sha256").update(task.taskId).digest("hex").slice(0, 20));
+  const nonce = nonceFactory();
+  if (typeof nonce !== "string" || !/^[a-f0-9]{32}$/.test(nonce)) {
+    throw new Error("Hosted workspace nonce generation failed.");
+  }
+
+  const executionStartedAt = new Date(now).toISOString();
+  let writeResult;
+  const tests = [];
+  try {
+    writeResult = await workspace.createWorkspaceTask({
+      taskId: task.taskId,
+      task: proposal,
+      requestedBy: task.requestedBy,
+      allowFetchedBase: true,
+      baseRef: task.baseRef,
+      approval: {
+        taskId: task.taskId,
+        branch,
+        baseSha,
+        taskHash: task.proposalHash,
+        approvedBy: task.requestedBy,
+        expiresAt: now + 120_000,
+        nonce
+      }
+    });
+
+    const suites = selectHostedTestSuites(proposal);
+    const testResults = await Promise.all(suites.map(async suite => {
+      let result;
+      try {
+        result = await runTests({ taskId: task.taskId, suite });
+      } catch (error) {
+        result = {
+          taskId: task.taskId,
+          suite,
+          passed: false,
+          output: String(error?.message || error)
+        };
+      }
+      if (!result || typeof result.passed !== "boolean") {
+        result = { taskId: task.taskId, suite, passed: false, output: "Test adapter returned an invalid result." };
+      }
+      return {
+        suite,
+        passed: result.passed,
+        durationMs: Number.isFinite(result.durationMs) ? Math.max(0, Math.floor(result.durationMs)) : null,
+        output: shortOutput(result.output || "")
+      };
+    }));
+    tests.push(...testResults);
+    await workspace.removeWorkspaceTask({ taskId: task.taskId });
+  } catch (error) {
+    const evidence = {
+      hostedExecution: {
+        status: "execution_failed",
+        testsPassed: false,
+        baseRef: task.baseRef,
+        baseSha,
+        branch,
+        changedFiles: proposal.files.map(file => file.path),
+        tests,
+        error: String(error?.message || error).slice(0, 500),
+        startedAt: executionStartedAt,
+        completedAt: new Date().toISOString()
+      }
+    };
+    const blocked = await saveTransition(
+      store, task, "blocked",
+      "Hosted isolated execution failed: " + evidence.hostedExecution.error,
+      evidence, stored.revision, new Date(now).toISOString()
+    );
+    return { status: "blocked", ...blocked, evidence: evidence.hostedExecution };
+  }
+
+  const testsPassed = tests.length > 0 && tests.every(item => item.passed);
+  const evidence = {
+    hostedExecution: {
+      status: testsPassed ? "verified" : "tests_failed",
+      testsPassed,
+      baseRef: task.baseRef,
+      baseSha,
+      branch,
+      changedFiles: Array.isArray(writeResult.changedFiles)
+        ? writeResult.changedFiles.slice(0, 20)
+        : proposal.files.map(file => file.path),
+      diffStat: typeof writeResult.diffStat === "string" ? writeResult.diffStat.slice(0, 4000) : "",
+      tests,
+      startedAt: executionStartedAt,
+      completedAt: new Date().toISOString(),
+      commitCreated: false,
+      pullRequestCreated: false
+    }
+  };
+
+  const testing = await saveTransition(
+    store, task, "testing",
+    "Approved proposal was applied only in an isolated hosted worktree; fixed tests completed.",
+    evidence, stored.revision, new Date(now).toISOString()
+  );
+  const outcome = testsPassed ? "ready_for_review" : "blocked";
+  const finalized = await saveTransition(
+    store, testing.snapshot, outcome,
+    testsPassed
+      ? "All required hosted test suites passed. Changes are ready for owner review; no commit or pull request was published."
+      : "One or more required hosted test suites failed. Evidence is saved; no commit or pull request was published.",
+    evidence, testing.revision, new Date(now).toISOString()
+  );
+  return { status: outcome, ...finalized, evidence: evidence.hostedExecution };
+}
+
+export const HOSTED_ENGINEERING_EXECUTOR_LIMITS = Object.freeze({
+  maxTestOutputBytes: MAX_TEST_OUTPUT_BYTES,
+  maxTestSuites: MAX_TEST_SUITES,
+  maxWorkspaceApprovalMs: 120_000,
+  createsCommit: false,
+  pushesBranch: false,
+  createsPullRequest: false,
+  merges: false,
+  deploys: false
+});

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
-import { cp, mkdir, readFile, rename, stat, lstat, writeFile, readdir } from "node:fs/promises";
+import { cp, mkdir, readFile, rename, stat, lstat, writeFile, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { validateCodeTask, validateCodeBranch, CODE_AGENT_LIMITS } from "./write-policy.mjs";
@@ -99,7 +99,7 @@ export async function readWorkspaceFile({ taskId, filePath }) {
   return { path: relative, sizeBytes: info.size, sha: blobSha(content), content };
 }
 
-export async function createWorkspaceTask({ taskId, task, approval, requestedBy }) {
+export async function createWorkspaceTask({ taskId, task, approval, requestedBy, allowFetchedBase = false, baseRef = null }) {
   const validated = validateCodeTask(task);
   const totalBytes = validated.files.reduce((sum, file) => sum + Buffer.byteLength(file.content, "utf8"), 0);
   if (totalBytes > CODE_AGENT_LIMITS.maxTaskBytes) throw new Error("Task exceeds the 1 MB aggregate content limit.");
@@ -121,7 +121,16 @@ export async function createWorkspaceTask({ taskId, task, approval, requestedBy 
   const repoRoot = await git(ROOT, ["rev-parse", "--show-toplevel"]);
   if (path.resolve(repoRoot) !== ROOT) throw new Error("Configured workspace root is not the Git repository root.");
   const currentHead = await git(ROOT, ["rev-parse", "HEAD"]);
-  if (currentHead !== approval.baseSha) throw new Error("Codespace HEAD changed since approval. Inspect the workspace again and approve a fresh task.");
+  if (currentHead !== approval.baseSha) {
+    if (allowFetchedBase !== true || typeof baseRef !== "string" ||
+        !/^[A-Za-z0-9._/-]+$/.test(baseRef) || baseRef.includes("..") || baseRef.startsWith("-")) {
+      throw new Error("Codespace HEAD changed since approval. Inspect the workspace again and approve a fresh task.");
+    }
+    const fetchedBase = await git(ROOT, ["rev-parse", "--verify", "refs/remotes/origin/" + baseRef]);
+    if (fetchedBase !== approval.baseSha) {
+      throw new Error("Hosted base commit does not match the exact fetched origin ref.");
+    }
+  }
   await git(ROOT, ["worktree", "add", "--detach", directory, approval.baseSha], 30_000);
   try {
     await git(directory, ["switch", "-c", branch], 15_000);
@@ -201,16 +210,23 @@ async function prepareBrowserAgentDependencies(directory) {
 
 export async function runWorkspaceTests({ taskId, suite }) {
   const directory = taskDirectory(taskId);
-  if (!["code-agent", "browser-agent"].includes(suite)) throw new Error("Only the code-agent and browser-agent test suites are allowed.");
-  const testDirectory = path.join(directory, "evo", suite);
+  const suites = {
+    "code-agent": { relative: "evo/code-agent", dependencies: false },
+    "browser-agent": { relative: "evo/browser-agent", dependencies: true },
+    product: { relative: "product", dependencies: false },
+    prototype: { relative: "prototype", dependencies: false }
+  };
+  const selected = suites[suite];
+  if (!selected) throw new Error("Only fixed code-agent, browser-agent, product and prototype test suites are allowed.");
+  const testDirectory = path.join(directory, selected.relative);
   const entries = await readdir(testDirectory, { withFileTypes: true });
   const files = entries.filter(entry => entry.isFile() && entry.name.endsWith(".test.mjs"))
-    .map(entry => path.join("evo", suite, entry.name)).sort();
+    .map(entry => path.join(selected.relative, entry.name)).sort();
   if (!files.length) throw new Error("No approved test files were found for this suite.");
   const startedAt = Date.now();
   let dependencySetup = null;
   try {
-    if (suite === "browser-agent") {
+    if (selected.dependencies) {
       dependencySetup = await prepareBrowserAgentDependencies(directory);
     }
     const testEnv = { ...process.env };
@@ -228,6 +244,26 @@ export async function runWorkspaceTests({ taskId, suite }) {
   }
 }
 
+
+export async function removeWorkspaceTask({ taskId }) {
+  const directory = taskDirectory(taskId);
+  let info;
+  try { info = await lstat(directory); }
+  catch (error) {
+    if (error.code === "ENOENT") return { removed: false, taskId };
+    throw error;
+  }
+  if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("Refusing to remove an unsafe E.V.O. workspace path.");
+  const branch = await git(directory, ["branch", "--show-current"]);
+  if (branch && !/^evo\/task-[a-z0-9][a-z0-9-]{0,47}$/.test(branch)) {
+    throw new Error("Refusing to remove a worktree outside the E.V.O. task-branch namespace.");
+  }
+  await git(ROOT, ["worktree", "remove", "--force", directory], 30_000);
+  await git(ROOT, ["worktree", "prune"]);
+  if (branch) await git(ROOT, ["branch", "-D", branch]);
+  await rm(directory, { recursive: true, force: true });
+  return { removed: true, taskId, branch: branch || null };
+}
 
 export async function applyWorkspaceTaskChanges({ taskId, task, approval, requestedBy }) {
   const validated = validateCodeTask(task);

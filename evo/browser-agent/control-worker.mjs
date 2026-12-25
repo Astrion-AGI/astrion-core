@@ -1,10 +1,14 @@
-import { spawn } from "node:child_process";
+import { spawn, execFile as execFileCallback } from "node:child_process";
+import { promisify } from "node:util";
+import { randomBytes } from "node:crypto";
 import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
+import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests, removeWorkspaceTask } from "../code-agent/workspace-agent.mjs";
+import { executeApprovedEngineeringTask } from "../code-agent/hosted-engineering-executor.mjs";
+import { createAutonomyMission, evaluateAutonomyAction } from "../code-agent/autonomy-kernel.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
@@ -13,6 +17,8 @@ import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
+const REPOSITORY_ROOT = path.resolve(APP, "../..");
+const execFile = promisify(execFileCallback);
 const SERVER = path.join(APP, "server.mjs");
 const PIDFILE = "/tmp/astrion-evo.pid";
 const LOGFILE = "/tmp/astrion-evo.log";
@@ -23,6 +29,7 @@ const BASE = normalizeSupabaseRestBase(process.env.ASTRION_SUPABASE_URL);
 const KEY = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
 const MAX_RUNTIME_MS = getWorkerRuntimeMs(process.env.ASTRION_WORKER_MAX_RUNTIME_MS);
 const CLAIM_RPC = getWorkerClaimRpc(process.env.ASTRION_WORKER_KIND || "codespace");
+const WORKER_ID = "hosted-controller-" + process.pid;
 const POLL_INTERVAL_MS = 2000;
 if (!BASE.startsWith("https://") || !KEY) {
   console.error("E.V.O. control bridge disabled: Supabase URL or service-role secret is missing.");
@@ -54,6 +61,126 @@ async function request(pathname, body) {
     throw error;
   }
   return response.json();
+}
+
+function assertZeroCostModelPermission(action, state) {
+  const mission = createAutonomyMission({
+    missionId: "evo-provider-gate-001",
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "feat/astrion-racing-foundation",
+    objective: "Enforce zero-cost provider policy for autonomous engineering."
+  });
+  const decision = evaluateAutonomyAction({
+    action,
+    mission,
+    task: { taskId: "task-provider-gate-001", state, requestedBy: "evo-hosted-worker" },
+    provider: process.env.ASTRION_EVO_PROVIDER || null,
+    freeProviderConfirmed: process.env.ASTRION_EVO_FREE_PROVIDER_CONFIRMED === "true",
+    estimatedCostUsd: 0
+  });
+  if (decision.decision !== "allow") {
+    throw new Error("E.V.O. model call blocked by zero-cost policy: " + decision.reason + ".");
+  }
+}
+
+async function resolveHostedBaseSha(baseRef) {
+  if (typeof baseRef !== "string" || !/^[A-Za-z0-9._/-]+$/.test(baseRef) ||
+      baseRef.includes("..") || baseRef.startsWith("-")) {
+    throw new Error("Engineering task base ref is unsafe.");
+  }
+  const remoteRef = "refs/remotes/origin/" + baseRef;
+  const refspec = "refs/heads/" + baseRef + ":" + remoteRef;
+  await execFile("git", ["fetch", "--no-tags", "origin", refspec], {
+    cwd: REPOSITORY_ROOT, timeout: 45_000, maxBuffer: 2_000_000, encoding: "utf8", windowsHide: true
+  });
+  const resolved = await execFile("git", ["rev-parse", "--verify", remoteRef], {
+    cwd: REPOSITORY_ROOT, timeout: 10_000, maxBuffer: 100_000, encoding: "utf8", windowsHide: true
+  });
+  const sha = String(resolved.stdout || "").trim();
+  if (!/^[a-f0-9]{40}$/i.test(sha)) throw new Error("Hosted runner could not resolve an exact base commit.");
+  return sha;
+}
+
+function startCommandLeaseHeartbeat(row) {
+  let stopped = false;
+  let pending = false;
+  const timer = setInterval(async () => {
+    if (stopped || pending) return;
+    pending = true;
+    try {
+      const extended = await request("rpc/evo_heartbeat_command", { p_id: row.id });
+      if (extended !== true) {
+        console.error("E.V.O. command lease heartbeat was refused; task-store revisions remain the final duplicate-work guard.");
+      }
+    } catch (error) {
+      console.error("E.V.O. command lease heartbeat failed:", String(error?.message || error).slice(0, 200));
+    } finally {
+      pending = false;
+    }
+  }, 30_000);
+  timer.unref?.();
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+  };
+}
+
+function startEngineeringTaskHeartbeat(taskId) {
+  let stopped = false;
+  let pending = false;
+  const timer = setInterval(async () => {
+    if (stopped || pending) return;
+    pending = true;
+    try {
+      const extended = await engineeringTaskStore.heartbeat(taskId, WORKER_ID);
+      if (extended !== true) console.error("E.V.O. engineering task lease heartbeat was refused.");
+    } catch (error) {
+      console.error("E.V.O. engineering task heartbeat failed:", String(error?.message || error).slice(0, 200));
+    } finally {
+      pending = false;
+    }
+  }, 30_000);
+  timer.unref?.();
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+  };
+}
+
+async function processOneLeasedEngineeringTask() {
+  const claim = await engineeringTaskStore.claimNext(WORKER_ID);
+  if (!claim) return false;
+  const taskId = claim.task_id;
+  const stored = { snapshot: claim.snapshot, revision: claim.revision };
+  if (typeof taskId !== "string" || stored.snapshot?.taskId !== taskId ||
+      claim.lease_owner !== WORKER_ID || stored.snapshot.revision !== stored.revision) {
+    throw new Error("Hosted engineering task lease returned an inconsistent snapshot.");
+  }
+
+  const stopHeartbeat = startEngineeringTaskHeartbeat(taskId);
+  try {
+    let baseSha = stored.snapshot.result?.hostedExecution?.baseSha || "";
+    if (stored.snapshot.state === "executing") {
+      try { baseSha = await resolveHostedBaseSha(stored.snapshot.baseRef); }
+      catch (error) {
+        console.error("E.V.O. hosted task base ref could not be fetched:", String(error?.message || error).slice(0, 200));
+      }
+    }
+    const execution = await executeApprovedEngineeringTask({
+      stored,
+      store: engineeringTaskStore,
+      workspace: { createWorkspaceTask, removeWorkspaceTask },
+      runTests: runWorkspaceTests,
+      baseSha,
+      nonceFactory: () => randomBytes(16).toString("hex")
+    });
+    console.log("E.V.O. hosted engineering task:", taskId, execution.status);
+  } finally {
+    stopHeartbeat();
+    const released = await engineeringTaskStore.release(taskId, WORKER_ID);
+    if (released !== true) console.error("E.V.O. engineering task lease release was refused:", taskId);
+  }
+  return true;
 }
 
 async function api(pathname, method = "GET", payload) {
@@ -181,7 +308,8 @@ async function execute(row) {
     if (!row.requested_by) throw new Error("An authenticated owner is required to create an engineering task.");
     const allowedRepository = (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core");
     if (payload.repository !== allowedRepository) throw new Error("Engineering tasks are restricted to the configured ASTRION repository.");
-    const task = createEngineeringTask({ ...payload, requestedBy: row.requested_by });
+    const baseSha = await resolveHostedBaseSha(payload.baseRef);
+    const task = createEngineeringTask({ ...payload, baseSha, requestedBy: row.requested_by });
     const stored = await engineeringTaskStore.create(task);
     return { task: stored?.snapshot || task, revision: stored?.revision ?? task.revision };
   }
@@ -204,6 +332,9 @@ async function execute(row) {
     return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
   }
   if (request?.workspace === "engineering-task-approve") {
+    if (process.env.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED !== "true") {
+      throw new Error("Hosted engineering execution is not enabled. No approval was consumed; activation requires the database lease migration and explicit owner approval.");
+    }
     if (!row.requested_by) throw new Error("An authenticated owner is required to approve engineering work.");
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
@@ -212,9 +343,9 @@ async function execute(row) {
     });
     let saved = await engineeringTaskStore.save(next, stored.revision);
     next = consumeEngineeringApproval(saved?.snapshot || next, { approvedBy: row.requested_by, taskHash: payload.taskHash });
-    next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal for isolated execution." });
+    next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal; durable hosted execution is queued." });
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
-    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
+    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision, status: "executing" };
   }
   if (request?.workspace === "engineering-task-get") {
     const stored = await engineeringTaskStore.get(payload.taskId);
@@ -222,8 +353,8 @@ async function execute(row) {
     return { task: stored.snapshot, revision: stored.revision };
   }
 
-  if (request?.workspace === "code-generate") return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." };
-  if (request?.workspace === "code-repair") return { proposal: await repairCodeTask(payload), requiresOwnerApproval: true, message: "Generated repair proposal only. Review it and approve the exact task before any files are written." };
+  if (request?.workspace === "code-generate") { assertZeroCostModelPermission("generate_code_proposal", "planning"); return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." }; }
+  if (request?.workspace === "code-repair") { assertZeroCostModelPermission("generate_repair_proposal", "repairing"); return { proposal: await repairCodeTask(payload), requiresOwnerApproval: true, message: "Generated repair proposal only. Review it and approve the exact task before any files are written." }; }
   if (request) {
     // A hosted runner is ephemeral: start its private browser API on demand.
     // The server inherits provider configuration but never receives the Supabase backend key.
@@ -243,6 +374,15 @@ for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingD
 try {
   while (!shuttingDown && !shouldStopBeforeClaim(workerStartedAt, Date.now(), MAX_RUNTIME_MS)) {
     try {
+      if (process.env.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED === "true") {
+        try {
+          if (await processOneLeasedEngineeringTask()) continue;
+        } catch (error) {
+          console.error("E.V.O. hosted engineering task poll failed:", String(error?.message || error).slice(0, 250));
+          await sleep(5000);
+          continue;
+        }
+      }
       const claimed = await request(CLAIM_RPC, {});
       const row = Array.isArray(claimed) ? claimed[0] : claimed;
       if (!row) {
@@ -250,12 +390,15 @@ try {
         if (remaining > 0) await sleep(Math.min(POLL_INTERVAL_MS, remaining));
         continue;
       }
+      const stopHeartbeat = startCommandLeaseHeartbeat(row);
       try {
         const result = await execute(row);
         await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
       } catch (error) {
         const message = String(error?.message || error).slice(0, 500);
         await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
+      } finally {
+        stopHeartbeat();
       }
     } catch (error) {
       console.error("E.V.O. control poll failed:", String(error?.message || error).slice(0, 200));

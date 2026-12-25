@@ -21,7 +21,7 @@ test("task store accepts only HTTPS Supabase origins and a server credential", (
   assert.throws(() => new EngineeringTaskStore({ supabaseUrl: "https://example.supabase.co", serviceKey: "" }), /credential/);
 });
 
-test("create/get/save use only the three allowlisted RPC operations", async () => {
+test("create/get/save use only the allowlisted task snapshot RPC operations", async () => {
   const { store, calls } = fixture();
   const task = createEngineeringTask({ taskId: "task-store-0001", objective: "Persist task.", requestedBy: "00000000-0000-4000-8000-000000000001", repository: "Astrion-AGI/astrion-core", baseRef: "main" });
   await store.create(task);
@@ -33,6 +33,19 @@ test("create/get/save use only the three allowlisted RPC operations", async () =
   assert.match(calls[2].url, /rpc\/evo_update_engineering_task$/);
   assert.equal(calls[2].options.method, "POST");
   assert.equal(calls[2].options.headers.apikey, "test-service-key");
+});
+
+test("claims, heartbeats and releases only validated durable task leases", async () => {
+  const { store, calls } = fixture();
+  await store.claimNext("hosted-worker-1");
+  await store.heartbeat("task-store-0001", "hosted-worker-1");
+  await store.release("task-store-0001", "hosted-worker-1");
+  assert.match(calls[0].url, /rpc\/evo_claim_engineering_task$/);
+  assert.match(calls[1].url, /rpc\/evo_heartbeat_engineering_task$/);
+  assert.match(calls[2].url, /rpc\/evo_release_engineering_task$/);
+  await assert.rejects(() => store.claimNext("../worker"), /worker identity/);
+  await assert.rejects(() => store.heartbeat("../task", "hosted-worker-1"), /task and worker identity/);
+  await assert.rejects(() => store.release("task-store-0001", "../worker"), /task and worker identity/);
 });
 
 test("rejects stale revisions, malformed task IDs and unsupported states", async () => {

@@ -33,12 +33,13 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-export function createEngineeringTask({ taskId, objective, requestedBy, repository, baseRef, createdAt = new Date().toISOString() }) {
+export function createEngineeringTask({ taskId, objective, requestedBy, repository, baseRef, baseSha = null, createdAt = new Date().toISOString() }) {
   if (typeof taskId !== "string" || !TASK_ID.test(taskId)) throw new Error("A valid E.V.O. task ID is required.");
   const repo = text(repository, "Repository", 200);
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error("Repository must use owner/name form.");
   const ref = text(baseRef, "Base ref", 120);
   if (!/^[A-Za-z0-9._/-]+$/.test(ref) || ref.includes("..") || ref.startsWith("-")) throw new Error("Base ref is unsafe.");
+  if (baseSha !== null && (typeof baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(baseSha))) throw new Error("Base commit SHA is invalid.");
   return {
     schemaVersion: 1,
     taskId,
@@ -46,6 +47,7 @@ export function createEngineeringTask({ taskId, objective, requestedBy, reposito
     requestedBy: text(requestedBy, "Requesting owner", 128),
     repository: repo,
     baseRef: ref,
+    baseSha,
     state: "queued",
     revision: 0,
     createdAt,
@@ -103,7 +105,7 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   const who = text(actor, "Transition actor", 128);
   const note = text(message, "Transition message");
   if (to === "executing" && who !== task.requestedBy) throw new Error("Only the requesting owner may authorize the execution transition.");
-  if (to === "executing" && !task.approvals.some(item => item.scope === "exact-code-task" && item.approvedBy === who && item.taskHash === task.proposalHash && item.consumed === true && item.expiresAt > Date.now())) {
+  if (to === "executing" && !task.approvals.some(item => item.scope === "exact-code-task" && item.approvedBy === who && item.taskHash === task.proposalHash && item.baseRef === task.baseRef && item.baseSha === (task.baseSha ?? null) && item.consumed === true && item.expiresAt > Date.now())) {
     throw new Error("A consumed, unexpired exact code-task approval from the requesting owner is required before execution.");
   }
   if (to === "awaiting_approval" && (!Array.isArray(task.plan) || task.plan.length < 1 || !/^[a-f0-9]{64}$/.test(task.proposalHash || ""))) throw new Error("A reviewed plan and exact code proposal are required before approval.");
@@ -139,7 +141,7 @@ export function recordEngineeringApproval(task, { approvedBy, taskHash, expiresA
     throw new Error("Approval must expire within 15 minutes.");
   }
   const next = clone(task);
-  next.approvals.push({ scope: "exact-code-task", approvedBy: owner, taskHash, expiresAt, at, consumed: false });
+  next.approvals.push({ scope: "exact-code-task", approvedBy: owner, taskHash, baseRef: task.baseRef, baseSha: task.baseSha ?? null, expiresAt, at, consumed: false });
   next.revision += 1;
   next.updatedAt = at;
   next.events.push({ revision: next.revision, from: "awaiting_approval", to: "awaiting_approval", actor: owner, message: "Owner approved the exact code proposal; approval is one-time and expiring.", at });
@@ -158,6 +160,8 @@ export function consumeEngineeringApproval(task, { approvedBy, taskHash, now = D
     item.scope === "exact-code-task" &&
     item.approvedBy === task.requestedBy &&
     item.taskHash === task.proposalHash &&
+    item.baseRef === task.baseRef &&
+    item.baseSha === (task.baseSha ?? null) &&
     !item.consumed &&
     Number.isFinite(item.expiresAt) &&
     item.expiresAt > now
@@ -178,6 +182,8 @@ export function getEngineeringTaskCapabilities(task) {
       a.scope === "exact-code-task" &&
       a.approvedBy === task.requestedBy &&
       a.taskHash === task.proposalHash &&
+      a.baseRef === task.baseRef &&
+      a.baseSha === (task.baseSha ?? null) &&
       !a.consumed &&
       Number.isFinite(a.expiresAt) &&
       a.expiresAt > Date.now()

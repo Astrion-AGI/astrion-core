@@ -174,6 +174,8 @@ jobs:
           ASTRION_CODESPACES_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
           ASTRION_CODESPACE_NAME: fictional-robot-vp7jv7p4ww6ghwr69
           ASTRION_EVO_PROVIDER: groq
+          ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "false"
+          ASTRION_EVO_HOSTED_ENGINEERING_ENABLED: "false"
           ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY }}
           ASTRION_GROQ_MODEL: openai/gpt-oss-20b
           ASTRION_WORKER_MAX_RUNTIME_MS: "180000"
