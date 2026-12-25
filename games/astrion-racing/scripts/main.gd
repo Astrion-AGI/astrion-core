@@ -47,10 +47,11 @@ static func resolve_steering_input(left_action: float, right_action: float, left
 	return clampf(input_value, -1.0, 1.0)
 
 static func calculate_speed(current_speed: float, throttle: float, brake_input: float, delta: float) -> float:
-	if throttle > 0.0:
-		return minf(current_speed + ACCELERATION * throttle * delta, MAX_SPEED)
+	# Brake takes priority if both pedals are held.
 	if brake_input > 0.0:
 		return move_toward(current_speed, 0.0, BRAKE_POWER * brake_input * delta)
+	if throttle > 0.0:
+		return minf(current_speed + ACCELERATION * throttle * delta, MAX_SPEED)
 	return move_toward(current_speed, 0.0, COAST_DECELERATION * delta)
 
 func _ready() -> void:
