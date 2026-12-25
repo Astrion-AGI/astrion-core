@@ -1,6 +1,6 @@
 # E.V.O. Autonomous Engineering Agent
 
-**Status: foundational policy kernel implemented; hosted execution is not yet enabled.**
+**Status: policy kernel and Codespaces-independent hosted executor implemented; live activation is intentionally disabled.**
 
 ## Mission
 
@@ -15,10 +15,11 @@ The repository already contains:
 - A private command queue with atomic worker claims, leases, bounded retries and audit events.
 - Provider-neutral model adapters and a bounded code proposal/repair generator.
 - A file allowlist, exact Git blob SHA checks, isolated Git worktrees and fixed test-suite runners.
-- A one-use owner approval bound to the exact code proposal hash.
+- A one-use owner approval bound to the exact code proposal hash, base ref and base commit.
 - A hosted GitHub Actions controller and a separate Codespaces browser/workspace worker.
+- A Codespaces-independent hosted engineering executor with disposable worktrees, fixed test suites, durable task leases and crash recovery.
 
-The major gap is the complete hosted engineering execution lifecycle. Planning and proposal generation can run on a hosted controller, but approved file execution still relies on the Codespaces workspace agent. A stopped Codespace is deliberately not woken automatically. Therefore the existing system is not yet a Codespaces-independent autonomous engineering agent.
+The remaining gap is operational activation and full end-to-end validation. The hosted executor is implemented, but its feature flag is off and its database migrations are not yet deployed. A stopped Codespace is not required for hosted engineering execution.
 
 ## Autonomy kernel
 
