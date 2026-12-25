@@ -157,6 +157,14 @@ const RETRYABLE_READ_COMMANDS = new Set([
 ]);
 
 export function isRetryableControlFailure(command, error) {
+  if (command === "engineering_task_finalize") {
+    if (error?.code === "ASTRION_CI_PENDING") return true;
+    const status = Number(error?.statusCode ?? error?.status);
+    if ([408, 425, 429].includes(status) || (status >= 500 && status <= 599)) return true;
+    if (error?.name === "AbortError" || error?.name === "TimeoutError") return true;
+    if (error instanceof TypeError) return /fetch|network|socket|connect|econn|enotfound|timed out/i.test(String(error.message || ""));
+    return false;
+  }
   if (!RETRYABLE_READ_COMMANDS.has(command)) return false;
   const status = Number(error?.statusCode);
   if ([408, 425, 429].includes(status) || (status >= 500 && status <= 599)) return true;
