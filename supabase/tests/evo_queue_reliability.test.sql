@@ -159,6 +159,48 @@ begin
   end if;
   perform public.evo_complete_command(v_id, '{"clean":true}'::jsonb, null, false);
 
+  -- A live hosted lease can be extended, but an expired lease cannot be resurrected.
+  insert into private.evo_control_commands(command, payload)
+  values ('github_status', '{}'::jsonb)
+  returning id into v_id;
+
+  v_claim := public.evo_claim_controller_command();
+  if v_claim is null or (v_claim->>'id')::uuid <> v_id then
+    raise exception 'Hosted heartbeat test command was not claimed.';
+  end if;
+
+  update private.evo_control_commands
+  set lease_expires_at = now() + interval '30 seconds'
+  where id = v_id;
+
+  if not public.evo_heartbeat_command(v_id) then
+    raise exception 'A live hosted command lease could not be extended.';
+  end if;
+
+  if (select lease_expires_at <= now() + interval '100 seconds'
+      from private.evo_control_commands where id = v_id) then
+    raise exception 'Heartbeat did not extend the lease by the required safety window.';
+  end if;
+
+  select count(*) into v_event_count
+  from private.evo_control_command_events
+  where command_id = v_id and event_type = 'lease_heartbeat';
+  if v_event_count <> 1 then
+    raise exception 'Lease heartbeat audit event is missing.';
+  end if;
+
+  update private.evo_control_commands
+  set lease_expires_at = now() - interval '1 second'
+  where id = v_id;
+
+  if public.evo_heartbeat_command(v_id) then
+    raise exception 'An expired lease was incorrectly resurrected.';
+  end if;
+
+  update private.evo_control_commands
+  set status = 'completed', completed_at = now(), lease_expires_at = null
+  where id = v_id;
+
   if has_function_privilege('anon', 'public.evo_claim_command()', 'EXECUTE')
      or has_function_privilege('authenticated', 'public.evo_claim_command()', 'EXECUTE')
      or not has_function_privilege('service_role', 'public.evo_claim_command()', 'EXECUTE')
