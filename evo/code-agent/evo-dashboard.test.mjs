@@ -48,11 +48,13 @@ test("founder dashboard shows safe owner-readable recovery decisions and attempt
 
 test("founder dashboard exposes explicit owner requeue only for lifecycle-paused tasks", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /id="workspaceTaskRequeueControls"/);
-  assert.match(html, /id="workspaceTaskRequeueReason"/);
-  assert.match(html, /id="workspaceTaskRequeue"/);
-  assert.match(html, /pause\\.requiresOwner === true/);
-  assert.match(html, /engineering_task_requeue/);
-  assert.match(html, /waitWorkspaceCommand\\("engineering_task_requeue"/);
-  assert.match(html, /Owner requeue recorded/);
+  for (const marker of [
+    'id="workspaceTaskRequeueControls"',
+    'id="workspaceTaskRequeueReason"',
+    'id="workspaceTaskRequeue"',
+    "pause.requiresOwner === true",
+    "engineering_task_requeue",
+    'waitWorkspaceCommand("engineering_task_requeue"',
+    "Owner requeue recorded"
+  ]) assert.ok(html.includes(marker), "Missing owner requeue dashboard contract: " + marker);
 });
