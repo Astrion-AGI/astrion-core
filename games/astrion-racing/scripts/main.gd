@@ -33,12 +33,18 @@ var touch_accelerate := false
 var touch_brake := false
 var touch_left := false
 var touch_right := false
+var opponent_cars: Array[Node3D] = []
+var opponent_angles: Array[float] = []
+var opponent_speeds: Array[float] = [72.0, 78.0, 84.0]
+var opponent_offsets: Array[float] = [-3.4, 0.0, 3.4]
+var race_position_label: Label
 
 func _ready() -> void:
 	_build_world()
 	_build_track()
 	_build_scenery()
 	_build_car()
+	_build_opponents()
 	_build_hud()
 	_update_car_pose(0.0)
 	_apply_quality(_resolve_auto_quality())
@@ -313,6 +319,76 @@ func _build_car() -> void:
 			rim.material_override = rim_material
 			car.add_child(rim)
 
+
+func _build_opponents() -> void:
+	# Three lightweight original AI cars keep the first race readable on mobile.
+	var colors: Array[Color] = [
+		Color(0.82, 0.08, 0.07),
+		Color(0.96, 0.62, 0.04),
+		Color(0.08, 0.62, 0.36)
+	]
+	var start_angles: Array[float] = [0.55, 1.1, 1.65]
+	for index in range(colors.size()):
+		var opponent := Node3D.new()
+		_add_box_part(opponent, Vector3(1.92, 0.48, 4.15), Vector3(0.0, 0.12, 0.0), colors[index], 0.3, 0.48)
+		_add_box_part(opponent, Vector3(1.48, 0.55, 1.85), Vector3(0.0, 0.62, 0.12), Color(0.025, 0.045, 0.07), 0.16, 0.28)
+		_add_box_part(opponent, Vector3(1.72, 0.12, 0.42), Vector3(0.0, 0.43, -1.62), colors[index].lightened(0.18), 0.28, 0.35)
+		var tire_material := _material(Color(0.018, 0.02, 0.025), 0.96)
+		var rim_material := _material(Color(0.48, 0.54, 0.62), 0.26)
+		rim_material.metallic = 0.82
+		for x in [-0.96, 0.96]:
+			for z in [-1.28, 1.28]:
+				var tire := MeshInstance3D.new()
+				var tire_mesh := CylinderMesh.new()
+				tire_mesh.top_radius = 0.36
+				tire_mesh.bottom_radius = 0.36
+				tire_mesh.height = 0.26
+				tire_mesh.radial_segments = 10
+				tire.mesh = tire_mesh
+				tire.rotation_degrees.z = 90.0
+				tire.position = Vector3(x, -0.12, z)
+				tire.material_override = tire_material
+				opponent.add_child(tire)
+
+				var rim := MeshInstance3D.new()
+				var rim_mesh := CylinderMesh.new()
+				rim_mesh.top_radius = 0.19
+				rim_mesh.bottom_radius = 0.19
+				rim_mesh.height = 0.28
+				rim_mesh.radial_segments = 10
+				rim.mesh = rim_mesh
+				rim.rotation_degrees.z = 90.0
+				rim.position = Vector3(x * 1.01, -0.12, z)
+				rim.material_override = rim_material
+				opponent.add_child(rim)
+		add_child(opponent)
+		opponent_cars.append(opponent)
+		opponent_angles.append(start_angles[index])
+		_update_opponent_pose(index)
+
+func _update_opponent_pose(index: int) -> void:
+	var angle := opponent_angles[index] - PI * 0.5
+	var tangent := _oval_tangent(angle)
+	var center := _oval_point(angle)
+	var side := _oval_side(angle)
+	opponent_cars[index].position = center + side * opponent_offsets[index] + Vector3.UP * 0.65
+	opponent_cars[index].rotation.y = atan2(-tangent.x, -tangent.z)
+
+func _update_opponent_poses(delta: float) -> void:
+	for index in range(opponent_cars.size()):
+		var angle := opponent_angles[index] - PI * 0.5
+		var derivative := Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle))
+		var local_radius := maxf(derivative.length(), 1.0)
+		opponent_angles[index] += opponent_speeds[index] * delta / local_radius
+		_update_opponent_pose(index)
+
+func _get_race_position() -> int:
+	var opponents_ahead := 0
+	for opponent_angle in opponent_angles:
+		if opponent_angle > track_angle:
+			opponents_ahead += 1
+	return opponents_ahead + 1
+
 func _add_box_part(parent: Node3D, size: Vector3, position: Vector3, color: Color, roughness: float, metallic: float = 0.0, rotation_degrees: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -336,7 +412,7 @@ func _build_hud() -> void:
 
 	var info_panel := PanelContainer.new()
 	info_panel.position = Vector2(24.0, 24.0)
-	info_panel.custom_minimum_size = Vector2(400.0, 76.0)
+	info_panel.custom_minimum_size = Vector2(400.0, 100.0)
 	hud.add_child(info_panel)
 
 	var info_column := VBoxContainer.new()
@@ -349,6 +425,10 @@ func _build_hud() -> void:
 	lap_label.text = "LAP 01  |  TIME 00:00.00  |  BEST --:--.--"
 	lap_label.add_theme_font_size_override("font_size", 16)
 	info_column.add_child(lap_label)
+	race_position_label = Label.new()
+	race_position_label.text = "POSITION 4/4"
+	race_position_label.add_theme_font_size_override("font_size", 16)
+	info_column.add_child(race_position_label)
 
 	var top_bar := HBoxContainer.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -482,6 +562,7 @@ func _process(delta: float) -> void:
 		speed = move_toward(speed, 0.0, 30.0 * delta)
 		steering = move_toward(steering, 0.0, 2.5 * delta)
 	_update_car_pose(delta)
+	_update_opponent_poses(delta)
 
 	var crossed_lap := int(floor(maxf(track_angle, 0.0) / TAU))
 	if crossed_lap > completed_laps:
@@ -495,6 +576,7 @@ func _process(delta: float) -> void:
 	var current_lap_time := race_elapsed - lap_started_at
 	speed_label.text = "ASTRION RACING  |  %d km/h" % int(absf(speed) * 3.6)
 	lap_label.text = "LAP %02d  |  TIME %s  |  BEST %s" % [lap_number, _format_race_time(current_lap_time), "--:--.--" if best_lap_time < 0.0 else _format_race_time(best_lap_time)]
+	race_position_label.text = "POSITION %d/%d" % [_get_race_position(), opponent_cars.size() + 1]
 
 func _format_race_time(seconds: float) -> String:
 	var centiseconds := int(floor(seconds * 100.0))
