@@ -172,8 +172,103 @@ export function consumeEngineeringApproval(task, { approvedBy, taskHash, now = D
   return next;
 }
 
+export function recordPullRequestApproval(task, { approvedBy, taskHash, expiresAt, at = new Date().toISOString() }) {
+  if (!task || task.state !== "ready_for_review") throw new Error("Only a fully tested task can be approved for pull-request publication.");
+  if (task.result?.hostedExecution?.testsPassed !== true) throw new Error("Pull-request publication requires passing hosted test evidence.");
+  const owner = text(approvedBy, "Approving owner", 128);
+  if (owner !== task.requestedBy) throw new Error("Only the requesting owner may approve pull-request publication.");
+  if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash) || taskHash !== task.proposalHash) {
+    throw new Error("Publication approval must bind to the exact SHA-256 code proposal.");
+  }
+  if (typeof task.baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(task.baseSha)) throw new Error("Publication approval requires the exact pinned base commit.");
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() || expiresAt > Date.now() + 5 * 60_000) {
+    throw new Error("Publication approval must expire within five minutes.");
+  }
+  if (task.result?.pullRequest?.url) throw new Error("A pull request has already been published for this task.");
+  const next = clone(task);
+  next.approvals.push({
+    scope: "publish-pull-request", approvedBy: owner, taskHash,
+    baseRef: task.baseRef, baseSha: task.baseSha, expiresAt, at, consumed: false
+  });
+  next.revision += 1;
+  next.updatedAt = at;
+  next.events.push({ revision: next.revision, from: "ready_for_review", to: "ready_for_review", actor: owner, message: "Owner approved one-time publication of the tested proposal as a GitHub pull request.", at });
+  if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  return next;
+}
+
+export function consumePullRequestApproval(task, { approvedBy, taskHash, now = Date.now() }) {
+  if (!task || task.state !== "ready_for_review") throw new Error("The task must be ready for review before publication approval can be consumed.");
+  if (approvedBy !== task.requestedBy) throw new Error("Only the requesting owner may consume publication approval.");
+  if (task.result?.hostedExecution?.testsPassed !== true || task.result?.pullRequest?.url) {
+    throw new Error("Publication requires passing tests and no existing pull request.");
+  }
+  if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash) || taskHash !== task.proposalHash) {
+    throw new Error("Publication approval consumption must match the exact current proposal hash.");
+  }
+  const next = clone(task);
+  const approval = next.approvals.findLast(item =>
+    item.scope === "publish-pull-request" &&
+    item.approvedBy === task.requestedBy &&
+    item.taskHash === task.proposalHash &&
+    item.baseRef === task.baseRef &&
+    item.baseSha === task.baseSha &&
+    !item.consumed &&
+    Number.isFinite(item.expiresAt) &&
+    item.expiresAt > now
+  );
+  if (!approval) throw new Error("No valid unconsumed pull-request publication approval exists.");
+  approval.consumed = true;
+  approval.consumedAt = new Date(now).toISOString();
+  next.revision += 1;
+  next.updatedAt = new Date(now).toISOString();
+  next.events.push({ revision: next.revision, from: "ready_for_review", to: "ready_for_review", actor: approvedBy, message: "One-time pull-request publication approval consumed for the exact tested proposal and base commit.", at: next.updatedAt });
+  if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  return next;
+}
+
+export function attachPublishedPullRequest(task, { publication, at = new Date().toISOString() }) {
+  if (!task || task.state !== "ready_for_review") throw new Error("Only a tested task ready for review can receive a pull request.");
+  if (task.result?.hostedExecution?.testsPassed !== true) throw new Error("Pull-request publication requires passing hosted test evidence.");
+  if (!publication || publication.proposalHash !== task.proposalHash ||
+      publication.baseRef !== task.baseRef || publication.baseSha !== task.baseSha ||
+      typeof publication.number !== "number" || !Number.isInteger(publication.number) || publication.number < 1 ||
+      typeof publication.url !== "string" || !/^https:\/\/github\.com\/Astrion-AGI\/astrion-core\/pull\/[1-9][0-9]*$/.test(publication.url) ||
+      typeof publication.branch !== "string" || !/^evo\/task-[a-z0-9-]{8,64}$/.test(publication.branch) ||
+      typeof publication.commitSha !== "string" || !/^[a-f0-9]{40}$/i.test(publication.commitSha)) {
+    throw new Error("Published pull-request evidence is invalid or does not match the approved task.");
+  }
+  if (task.result?.pullRequest?.url) {
+    if (task.result.pullRequest.url === publication.url && task.result.pullRequest.proposalHash === task.proposalHash) return clone(task);
+    throw new Error("A different pull request is already recorded for this task.");
+  }
+  const next = clone(task);
+  next.result = { ...(next.result || {}), pullRequest: { ...publication, publishedAt: at } };
+  next.revision += 1;
+  next.updatedAt = at;
+  next.events.push({ revision: next.revision, from: "ready_for_review", to: "ready_for_review", actor: "evo-hosted-worker", message: "Published the owner-approved tested proposal as a pull request; merge remains a separate owner action.", at });
+  if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  return next;
+}
+
 export function getEngineeringTaskCapabilities(task) {
   const state = task?.state;
+  const canRequestPullRequestPublication = state === "ready_for_review" &&
+    task.result?.hostedExecution?.testsPassed === true &&
+    !task.result?.pullRequest?.url &&
+    /^[a-f0-9]{64}$/.test(task.proposalHash || "") &&
+    typeof task.baseSha === "string" && /^[a-f0-9]{40}$/i.test(task.baseSha);
+  const canPublishPullRequest = canRequestPullRequestPublication &&
+    Array.isArray(task.approvals) && task.approvals.some(a =>
+      a.scope === "publish-pull-request" &&
+      a.approvedBy === task.requestedBy &&
+      a.taskHash === task.proposalHash &&
+      a.baseRef === task.baseRef &&
+      a.baseSha === task.baseSha &&
+      !a.consumed &&
+      Number.isFinite(a.expiresAt) &&
+      a.expiresAt > Date.now()
+    );
   return Object.freeze({
     canInspect: ["queued", "inspecting", "blocked", "failed"].includes(state),
     canPlan: ["planning", "blocked"].includes(state),
@@ -189,12 +284,14 @@ export function getEngineeringTaskCapabilities(task) {
       a.expiresAt > Date.now()
     ),
     canTest: state === "testing",
-    canRepair: state === "testing",
+    canRepair: state === "repairing",
     canDeliverForReview: state === "ready_for_review",
+    canRequestPullRequestPublication,
+    canPublishPullRequest,
     terminal: TERMINAL.has(state),
-    mayCommit: false,
-    mayPush: false,
-    mayCreatePullRequest: false,
+    mayCommit: canPublishPullRequest,
+    mayPush: canPublishPullRequest,
+    mayCreatePullRequest: canPublishPullRequest,
     mayMerge: false,
     mayDeploy: false
   });
