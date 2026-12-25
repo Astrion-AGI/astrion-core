@@ -40,9 +40,9 @@ test("claims, heartbeats and releases only validated durable task leases", async
   await store.claimNext("hosted-worker-1");
   await store.heartbeat("task-store-0001", "hosted-worker-1");
   await store.release("task-store-0001", "hosted-worker-1");
-  assert.match(calls[0].url, /rpc\\/evo_claim_engineering_task$/);
-  assert.match(calls[1].url, /rpc\\/evo_heartbeat_engineering_task$/);
-  assert.match(calls[2].url, /rpc\\/evo_release_engineering_task$/);
+  assert.match(calls[0].url, /rpc\/evo_claim_engineering_task$/);
+  assert.match(calls[1].url, /rpc\/evo_heartbeat_engineering_task$/);
+  assert.match(calls[2].url, /rpc\/evo_release_engineering_task$/);
   await assert.rejects(() => store.claimNext("../worker"), /worker identity/);
   await assert.rejects(() => store.heartbeat("../task", "hosted-worker-1"), /task and worker identity/);
   await assert.rejects(() => store.release("task-store-0001", "../worker"), /task and worker identity/);
