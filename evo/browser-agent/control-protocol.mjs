@@ -4,7 +4,7 @@ const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","browser_health","github_status","github_repositories","codespaces_status","codespaces_start","codespaces_stop","codespaces_restart"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
-const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_approve","engineering_task_finalize"]);
+const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_approve"]);
 const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
@@ -55,13 +55,9 @@ export function validateControlCommand(row) {
         !Array.isArray(payload.plan) || !payload.proposal || typeof payload.proposal !== "object" || Array.isArray(payload.proposal) ||
         (payload.repairAttempt !== undefined && (!Number.isInteger(payload.repairAttempt) || payload.repairAttempt < 0 || payload.repairAttempt > 2)) ||
         JSON.stringify(payload).length > 2_000_000) throw new Error("engineering_task_attach requires a bounded plan, code proposal and repair count.");
-  } else if (row.command === "engineering_task_finalize") {
-    exact("taskId");
-    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId)) {
-      throw new Error("engineering_task_finalize requires a valid task ID.");
-    }
   } else if (row.command === "engineering_task_approve") {
-    exact("taskId", "taskHash");
+    exact("taskId", "taskHash", "phase");
+    if (payload.phase !== undefined && payload.phase !== "finalize") throw new Error("engineering_task_approve phase is invalid.");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
         typeof payload.taskHash !== "string" || !/^[a-f0-9]{64}$/.test(payload.taskHash)) {
       throw new Error("engineering_task_approve requires a task ID and exact proposal hash.");
@@ -125,7 +121,6 @@ export function createBrowserApiRequest(command, payload) {
   if (command === "engineering_task_transition") return { workspace: "engineering-task-transition", payload };
   if (command === "engineering_task_attach") return { workspace: "engineering-task-attach", payload };
   if (command === "engineering_task_approve") return { workspace: "engineering-task-approve", payload };
-  if (command === "engineering_task_finalize") return { workspace: "engineering-task-finalize", payload };
   if (command === "workspace_status") return { workspace: "status", payload };
   if (command === "workspace_read") return { workspace: "read", payload };
   if (command === "workspace_apply") return { workspace: "apply", payload };
@@ -157,8 +152,7 @@ const RETRYABLE_READ_COMMANDS = new Set([
 ]);
 
 export function isRetryableControlFailure(command, error) {
-  if (command === "engineering_task_finalize" && error?.code === "ASTRION_CI_PENDING") return true;
-  if (command === "engineering_task_finalize" || command === "engineering_task_approve") {
+  if (command === "engineering_task_approve") {
     const status = Number(error?.statusCode ?? error?.status);
     if ([408, 425, 429].includes(status) || (status >= 500 && status <= 599)) return true;
     if (error?.name === "AbortError" || error?.name === "TimeoutError") return true;
