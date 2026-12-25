@@ -391,3 +391,118 @@ test("repeated finalization after owner-review readiness is idempotent", async (
   assert.equal(second.alreadyFinalized, true);
   assert.equal(store.saveCalls, savesAfterSuccess);
 });
+
+
+function planningTask() {
+  let task = createEngineeringTask({
+    taskId, objective: "Prepare a bounded engineering proposal.",
+    requestedBy: owner, repository: "Astrion-AGI/astrion-core", baseRef: "main"
+  });
+  task = transitionEngineeringTask(task, { to: "inspecting", actor: "worker", message: "Inspect." });
+  return transitionEngineeringTask(task, { to: "planning", actor: "worker", message: "Plan." });
+}
+
+const planSteps = [
+  { id: "inspect", kind: "inspect", description: "Inspect the target files." },
+  { id: "implement", kind: "code_generate", description: "Prepare the bounded proposal." },
+  { id: "test", kind: "test", description: "Verify the change." },
+  { id: "review", kind: "review", description: "Prepare owner review." }
+];
+
+function preparationDependencies(counters = {}) {
+  const source = { path: "evo/handler-fixture.mjs", sha: fileSha, content: fileContent };
+  return {
+    env: {
+      ASTRION_EVO_AUTOPREPARE_ENABLED: "true",
+      ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "true",
+      ASTRION_EVO_PROVIDER: "groq"
+    },
+    inspectorFactory: () => async () => {
+      counters.inspect = (counters.inspect || 0) + 1;
+      return {
+        repositoryContext: "ASTRION engineering test fixture.",
+        files: [source], commitSha: baseSha, treeSha: baseTreeSha,
+        inspectedFileCount: 1, inspectedBytes: Buffer.byteLength(fileContent)
+      };
+    },
+    planFactory: async () => {
+      counters.plan = (counters.plan || 0) + 1;
+      return { steps: planSteps };
+    },
+    proposalFactory: async () => {
+      counters.proposal = (counters.proposal || 0) + 1;
+      return proposal;
+    }
+  };
+}
+
+test("autonomous preparation is explicitly gated and stops at owner approval", async () => {
+  const store = createStore(planningTask());
+  const counters = {};
+  const dependencies = preparationDependencies(counters);
+  const handle = createEngineeringTaskCommandHandler({
+    store, getGitHubToken: () => "read-only-test-token", ...dependencies
+  });
+  const result = await handle("engineering-task-attach", { taskId, autoGenerate: true }, owner);
+  assert.equal(result.task.state, "awaiting_approval");
+  assert.equal(result.requiresOwnerApproval, true);
+  assert.equal(result.writesPerformed, false);
+  assert.equal(result.externalOperationsAllowed, false);
+  assert.equal(result.planStepCount, 4);
+  assert.match(result.proposalHash, /^[a-f0-9]{64}$/);
+  assert.deepEqual(counters, { inspect: 1, plan: 1, proposal: 1 });
+});
+
+test("autonomous preparation reuses a persisted plan after proposal-generation failure", async () => {
+  const store = createStore(planningTask());
+  const counters = {};
+  const dependencies = preparationDependencies(counters);
+  let failProposal = true;
+  const handle = createEngineeringTaskCommandHandler({
+    store, getGitHubToken: () => "read-only-test-token",
+    ...dependencies,
+    proposalFactory: async input => {
+      counters.proposal = (counters.proposal || 0) + 1;
+      if (failProposal) { failProposal = false; throw new Error("simulated provider interruption"); }
+      return proposal;
+    }
+  });
+  await assert.rejects(handle("engineering-task-attach", { taskId, autoGenerate: true }, owner), /provider interruption/);
+  assert.equal(store.current().state, "planning");
+  assert.equal(store.current().plan.length, 4);
+
+  const recovered = await handle("engineering-task-attach", { taskId, autoGenerate: true }, owner);
+  assert.equal(recovered.task.state, "awaiting_approval");
+  assert.equal(counters.plan, 1);
+  assert.equal(counters.proposal, 2);
+});
+
+test("autonomous preparation reuses both persisted checkpoints after final state-write failure", async () => {
+  const store = createStore(planningTask(), { failSaveAt: 3 });
+  const counters = {};
+  const handle = createEngineeringTaskCommandHandler({
+    store, getGitHubToken: () => "read-only-test-token",
+    ...preparationDependencies(counters)
+  });
+  await assert.rejects(handle("engineering-task-attach", { taskId, autoGenerate: true }, owner), /durable-store interruption/);
+  assert.equal(store.current().state, "planning");
+  assert.ok(store.current().proposal);
+  const recovered = await handle("engineering-task-attach", { taskId, autoGenerate: true }, owner);
+  assert.equal(recovered.task.state, "awaiting_approval");
+  assert.deepEqual(counters, { inspect: 1, plan: 1, proposal: 1 });
+  assert.equal(recovered.inspection, null);
+});
+
+test("autonomous preparation remains disabled without both explicit environment gates", async () => {
+  const store = createStore(planningTask());
+  const handle = createEngineeringTaskCommandHandler({
+    store, getGitHubToken: () => "read-only-test-token",
+    env: { ASTRION_EVO_AUTOPREPARE_ENABLED: "true" }
+  });
+  await assert.rejects(
+    handle("engineering-task-attach", { taskId, autoGenerate: true }, owner),
+    /Autonomous planning is disabled/
+  );
+  assert.equal(store.saveCalls, 0);
+  assert.equal(store.current().state, "planning");
+});
