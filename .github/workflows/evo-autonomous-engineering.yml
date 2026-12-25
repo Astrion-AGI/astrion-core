@@ -153,4 +153,5 @@ jobs:
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/tenant_isolation.test.sql
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_security_definer_contract.test.sql
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_engineering_schema_compatibility.test.sql
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_durable_task_event_history.test.sql
           bash supabase/tests/evo_engineering_task_claim_concurrency.sh "$POSTGRES_CONTAINER"

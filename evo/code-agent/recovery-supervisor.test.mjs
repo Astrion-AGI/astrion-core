@@ -164,6 +164,42 @@ test("stops recovery when the execution transition was not authorized by the req
   assert.equal(result.automaticWriteReplay, false);
 });
 
+test("accepts a complete durable event ledger beyond the compact snapshot window", () => {
+  let snapshot = taskIn("testing");
+  const ledger = [...snapshot.events];
+  for (let index = 0; index < 220; index++) {
+    snapshot = transitionEngineeringTask(snapshot, {
+      to: "testing", actor: "worker", message: "Persisted test observation " + index, at
+    });
+    ledger.push(snapshot.events.at(-1));
+  }
+  assert.equal(snapshot.events.length, 200);
+  assert.equal(ledger.length, snapshot.revision + 1);
+  const result = assessEngineeringRecovery({
+    task: { ...snapshot, events: ledger },
+    lease: expiredLease,
+    leaseEvents: claims(1),
+    leaseHistoryComplete: true,
+    taskEventHistoryComplete: true,
+    now
+  });
+  assert.equal(result.decision, "owner_review");
+  assert.equal(result.reason, "ambiguous_write_boundary");
+});
+
+test("stops when the append-only event ledger cannot be proven complete", () => {
+  const result = assessEngineeringRecovery({
+    task: taskIn("executing"),
+    lease: expiredLease,
+    leaseEvents: claims(1),
+    leaseHistoryComplete: true,
+    taskEventHistoryComplete: false,
+    now
+  });
+  assert.equal(result.decision, "stop");
+  assert.equal(result.reason, "task_event_history_incomplete");
+});
+
 test("stops recovery when the persisted task event window is truncated", () => {
   const snapshot = taskIn("executing");
   snapshot.events = snapshot.events.slice(1);

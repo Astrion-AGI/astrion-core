@@ -75,13 +75,21 @@ function testingTask() {
   });
 }
 
-function harness({ snapshot = task(), claim = true, release = true, leaseHistoryComplete = true } = {}) {
+function harness({ snapshot = task(), claim = true, release = true, leaseHistoryComplete = true, taskEventHistoryComplete = true, taskEventHistory = snapshot.events } = {}) {
   const calls = { claim: 0, save: [], release: [], heartbeat: 0, heartbeatStop: 0, warnings: [], results: [] };
   const store = {
     async claimNext(id) {
       calls.claim++;
       assert.equal(id, workerId);
       return claim ? { task_id: snapshot.taskId, snapshot, revision: snapshot.revision, lease_owner: workerId, lease_token: leaseToken, lease_history: [{ event_type: "claimed", created_at: new Date().toISOString() }], lease_history_complete: leaseHistoryComplete, lease_history_count: 1 } : null;
+    },
+    async get(id) {
+      assert.equal(id, snapshot.taskId);
+      return {
+        task_event_history: taskEventHistory,
+        task_event_history_complete: taskEventHistoryComplete,
+        task_event_history_count: snapshot.revision + 1
+      };
     },
     async save(next, expectedRevision, actor) {
       calls.save.push({ next, expectedRevision, actor });
@@ -277,6 +285,23 @@ test("blocks a pre-write task when the complete lease history is unavailable", a
   });
   assert.equal(result.status, "blocked");
   assert.equal(result.recovery.reason, "lease_history_incomplete");
+  assert.equal(executed, 0);
+  assert.equal(h.calls.release.length, 1);
+});
+
+
+test("blocks recovery when the append-only task event ledger is incomplete", async () => {
+  const h = harness({ taskEventHistoryComplete: false });
+  let executed = 0;
+  const result = await processOneLeasedEngineeringTask({
+    store: h.store, workerId, workspace, runTests,
+    resolveBaseSha: async () => baseSha,
+    startHeartbeat: h.startHeartbeat,
+    executeTask: async () => { executed++; return { status: "ready_for_review" }; },
+    onWarning: h.onWarning, onResult: h.onResult
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.recovery.reason, "task_event_history_incomplete");
   assert.equal(executed, 0);
   assert.equal(h.calls.release.length, 1);
 });

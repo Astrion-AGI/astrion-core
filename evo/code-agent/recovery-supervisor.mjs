@@ -56,6 +56,7 @@ export function assessEngineeringRecovery({
   lease = null,
   leaseEvents = [],
   leaseHistoryComplete = false,
+  taskEventHistoryComplete = true,
   now = Date.now(),
   maxClaims = DEFAULT_MAX_CLAIMS
 } = {}) {
@@ -70,11 +71,13 @@ export function assessEngineeringRecovery({
   if (!record(task) || !Number.isSafeInteger(now) ||
       !Number.isInteger(maxClaims) || maxClaims < 1 || maxClaims > 10 ||
       typeof leaseHistoryComplete !== "boolean" ||
+      typeof taskEventHistoryComplete !== "boolean" ||
       !Array.isArray(leaseEvents) || leaseEvents.length > MAX_LEASE_EVENTS ||
       leaseEvents.some(event => !record(event) || typeof event.event_type !== "string")) {
     return invalid("invalid_recovery_input");
   }
 
+  if (taskEventHistoryComplete !== true) return invalid("task_event_history_incomplete");
   const replay = replayEngineeringTaskEvents(task);
   if (!replay.valid) return invalid("task_event_history_invalid:" + replay.reason);
   if (replay.truncated === true) return invalid("task_event_history_truncated");
@@ -221,6 +224,7 @@ export const ENGINEERING_RECOVERY_POLICY = Object.freeze({
   maxLeaseEvents: MAX_LEASE_EVENTS,
   autoReplayWrites: false,
   requiresValidTaskEventChain: true,
+  requiresCompleteDurableTaskEventHistory: true,
   requiresIndependentCheckpointValidation: true,
   checkpointVerifier: "hosted-engineering-executor",
   terminalStates: Object.freeze([...TERMINAL_STATES]),
