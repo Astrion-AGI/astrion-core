@@ -201,4 +201,4 @@ The production catalog does not yet contain the new per-claim fencing columns or
 - The control does not approve a proposal or enable the provider. For provider-related pauses, the owner must first verify the free provider and its zero-cost configuration, then explicitly requeue the task to planning.
 
 
-The authenticated owner-requeue control command is enabled by migration 20261225182000_evo_owner_requeue_command.sql. It is separate from the engineering worker schema-preflight migrations and must be included in the control-plane migration rollout before the dashboard requeue button can be used. It is not applied to live Supabase.
+The authenticated owner-requeue control command is enabled by migration 20261225183000_evo_owner_requeue_command.sql. It is separate from the engineering worker schema-preflight migrations and must be included in the control-plane migration rollout before the dashboard requeue button can be used. It is not applied to live Supabase.
