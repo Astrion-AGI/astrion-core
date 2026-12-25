@@ -26,7 +26,8 @@ export async function applyApprovedEngineeringProposal({
   baseCommitSha,
   baseTreeSha,
   adapter,
-  now = Date.now()
+  now = Date.now(),
+  assertExecutionClaim = async () => true
 } = {}) {
   assertAdapter(adapter);
   if (typeof assertExecutionClaim !== "function") throw new Error("An execution-claim verifier must be a function.");
