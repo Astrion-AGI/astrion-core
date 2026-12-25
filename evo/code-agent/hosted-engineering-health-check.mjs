@@ -4,7 +4,13 @@ import { pathToFileURL } from "node:url";
 
 const DEFAULT_MAX_AGE_MS = 25 * 60 * 1000;
 const MAX_ACTIVE_AGE_MS = 12 * 60 * 1000;
-const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const REPO = /^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/;
+const REF = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
+
+function validRef(value) {
+  return typeof value === "string" && REF.test(value) &&
+    !value.includes("..") && !value.includes("//") && !value.endsWith("/");
+}
 
 function timestamp(value) {
   const parsed = typeof value === "string" ? Date.parse(value) : NaN;
@@ -88,25 +94,27 @@ export function formatHostedEngineeringHealthSummary(result) {
     ? result.status
     : "unknown";
   const message = typeof result?.message === "string" ? result.message.slice(0, 300) : "Health status unavailable.";
-  const runLine = Number.isSafeInteger(result?.runId) ? "\n\nWorker run: " + result.runId : "";
-  return "## E.V.O. Hosted Engineering Health\n\nStatus: **" + status + "**\n\n" + message + runLine + "\n";
+  const runLine = Number.isSafeInteger(result?.runId) ? "\\n\\nWorker run: " + result.runId : "";
+  return "## E.V.O. Hosted Engineering Health\\n\\nStatus: **" + status + "**\\n\\n" + message + runLine + "\\n";
 }
 
 export async function fetchHostedEngineeringHealth({
   repository,
   token,
   enabled,
+  ref = "main",
   fetchImpl = fetch,
   now = Date.now()
 } = {}) {
   if (enabled !== true) return evaluateHostedEngineeringHealth({ enabled: false, now });
   if (typeof repository !== "string" || !REPO.test(repository) ||
       typeof token !== "string" || !token.trim() ||
-      typeof fetchImpl !== "function") {
+      !validRef(ref) || typeof fetchImpl !== "function") {
     return evaluateHostedEngineeringHealth({ enabled: true, runs: null, now });
   }
   const url = "https://api.github.com/repos/" + repository +
-    "/actions/workflows/evo-hosted-engineering-worker.yml/runs?branch=main&per_page=1";
+    "/actions/workflows/evo-hosted-engineering-worker.yml/runs?branch=" +
+    encodeURIComponent(ref) + "&per_page=1";
   let response;
   try {
     response = await fetchImpl(url, {
@@ -145,12 +153,13 @@ if (isMain) {
   const result = await fetchHostedEngineeringHealth({
     repository: process.env.GITHUB_REPOSITORY,
     token: process.env.GITHUB_TOKEN,
-    enabled
+    enabled,
+    ref: process.env.GITHUB_REF_NAME || "main"
   });
-  process.stdout.write(JSON.stringify(result) + "\n");
+  process.stdout.write(JSON.stringify(result) + "\\n");
   if (process.env.GITHUB_STEP_SUMMARY) {
     try { appendFileSync(process.env.GITHUB_STEP_SUMMARY, formatHostedEngineeringHealthSummary(result), { encoding: "utf8" }); }
-    catch { process.stderr.write("E.V.O. health summary could not be written.\n"); }
+    catch { process.stderr.write("E.V.O. health summary could not be written.\\n"); }
   }
   if (!result.healthy) process.exitCode = 1;
 }
