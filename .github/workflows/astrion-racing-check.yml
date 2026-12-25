@@ -107,10 +107,25 @@ jobs:
         run: |
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "platforms;android-35" "build-tools;35.0.0" "cmdline-tools;latest"
 
-      - name: Restore stable development signing identity
+      - name: Restore cached development signing identity
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.GODOT_ANDROID_KEYSTORE_DEBUG_PATH }}
+          key: astrion-racing-debug-signing-v1
+
+      - name: Create signing identity only on first build
         run: |
           mkdir -p "$(dirname "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH")"
-          base64 --decode games/astrion-racing/.ci/astrion-debug.keystore.b64 > "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
+          if [[ ! -s "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" ]]; then
+            echo "No cached development key found; creating the first debug-only signing identity."
+            keytool -genkeypair -v \
+              -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" \
+              -storepass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
+              -alias "$GODOT_ANDROID_KEYSTORE_DEBUG_USER" \
+              -keypass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=ASTRION Racing Debug,O=ASTRION,C=TN"
+          fi
           chmod 600 "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
           keytool -list -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" \
             -storepass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
