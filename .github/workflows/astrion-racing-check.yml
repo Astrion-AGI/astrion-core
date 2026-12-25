@@ -127,11 +127,11 @@ jobs:
             echo "::error::VehicleBody3D benchmark exited with status $godot_status"
             exit "$godot_status"
           fi
-          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:|VehicleBody3D benchmark failed' /tmp/godot-vehiclebody.log; then
+          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:|shared A/B benchmark failed' /tmp/godot-vehiclebody.log; then
             echo "::error::Godot reported a VehicleBody3D benchmark failure"
             exit 1
           fi
-          grep -F "ASTRION VehicleBody3D benchmark passed" /tmp/godot-vehiclebody.log
+          grep -F "ASTRION shared physics A/B benchmark passed" /tmp/godot-vehiclebody.log
 
       - name: Capture a real rendered frame with software OpenGL
         shell: bash

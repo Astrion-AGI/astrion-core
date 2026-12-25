@@ -1,22 +1,33 @@
 extends Node3D
 
-## Isolated Godot VehicleBody3D baseline. This never touches the production car.
+## Apples-to-apples A/B test: Godot VehicleBody3D versus ASTRION's bicycle model.
+## Both receive the same phase schedule and 60 Hz fixed-step input sequence.
+const Model = preload("res://scripts/lab/bicycle_dynamics.gd")
 const PHYSICS_FRAMES := 60
 const TEST_MASS := 1350.0
 const SETTLE_FRAMES := 90
 const ACCEL_FRAMES := 180
 const BRAKE_FRAMES := 120
 const STEER_FRAMES := 120
+const TOTAL_TEST_FRAMES := SETTLE_FRAMES + ACCEL_FRAMES + BRAKE_FRAMES + STEER_FRAMES
 
 var vehicle: VehicleBody3D
-var frame_count := 0
-var acceleration_speed := 0.0
-var braking_speed := 0.0
-var steering_yaw_rate := 0.0
 var benchmark_wheels: Array[VehicleWheel3D] = []
+var frame_count := 0
+
+var bicycle_parameters: Dictionary = Model.default_parameters()
+var bicycle_state: Dictionary = Model.default_state()
+var bicycle_acceleration_speed := 0.0
+var bicycle_braking_speed := 0.0
+var bicycle_steering_yaw_rate := 0.0
+
+var vehicle_acceleration_speed := 0.0
+var vehicle_braking_speed := 0.0
+var vehicle_steering_yaw_rate := 0.0
 
 func _ready() -> void:
-	print("ASTRION VehicleBody3D benchmark scene ready.")
+	print("ASTRION shared physics A/B benchmark ready.")
+	bicycle_parameters["max_engine_force"] = 7200.0
 	Engine.physics_ticks_per_second = PHYSICS_FRAMES
 	_build_test_world()
 
@@ -59,58 +70,77 @@ func _build_test_world() -> void:
 
 func _physics_process(_delta: float) -> void:
 	frame_count += 1
-	if frame_count == SETTLE_FRAMES + 1:
-		print("ASTRION VehicleBody3D benchmark: acceleration phase.")
+
+	# Capture both systems at identical phase boundaries before changing inputs.
 	if frame_count == SETTLE_FRAMES + ACCEL_FRAMES + 1:
-		print("ASTRION VehicleBody3D benchmark: braking phase.")
+		bicycle_acceleration_speed = bicycle_state["longitudinal_speed"]
+		vehicle_acceleration_speed = vehicle.linear_velocity.length()
+		print("ASTRION shared A/B: acceleration phase complete.")
 	if frame_count == SETTLE_FRAMES + ACCEL_FRAMES + BRAKE_FRAMES + 1:
-		print("ASTRION VehicleBody3D benchmark: steering phase.")
-	if frame_count <= SETTLE_FRAMES:
+		bicycle_braking_speed = bicycle_state["longitudinal_speed"]
+		vehicle_braking_speed = vehicle.linear_velocity.length()
+		print("ASTRION shared A/B: braking phase complete.")
+	if frame_count > TOTAL_TEST_FRAMES:
+		bicycle_steering_yaw_rate = absf(bicycle_state["yaw_rate"])
+		vehicle_steering_yaw_rate = absf(vehicle.angular_velocity.y)
+		_finish_benchmark()
 		return
-	if frame_count <= SETTLE_FRAMES + ACCEL_FRAMES:
+
+	var bicycle_controls: Dictionary = {}
+	if frame_count <= SETTLE_FRAMES:
+		vehicle.engine_force = 0.0
+		vehicle.brake = 0.0
+		vehicle.steering = 0.0
+	elif frame_count <= SETTLE_FRAMES + ACCEL_FRAMES:
+		bicycle_controls = {"throttle": 1.0}
 		vehicle.engine_force = 4500.0
 		vehicle.brake = 0.0
 		vehicle.steering = 0.0
-		return
-	if frame_count == SETTLE_FRAMES + ACCEL_FRAMES + 1:
-		acceleration_speed = vehicle.linear_velocity.length()
-	vehicle.engine_force = 0.0
-	if frame_count <= SETTLE_FRAMES + ACCEL_FRAMES + BRAKE_FRAMES:
+	elif frame_count <= SETTLE_FRAMES + ACCEL_FRAMES + BRAKE_FRAMES:
+		bicycle_controls = {"brake": 1.0}
+		vehicle.engine_force = 0.0
 		vehicle.brake = 6000.0
-		return
-	if frame_count == SETTLE_FRAMES + ACCEL_FRAMES + BRAKE_FRAMES + 1:
-		braking_speed = vehicle.linear_velocity.length()
-	vehicle.brake = 0.0
-	vehicle.engine_force = 4500.0
-	vehicle.steering = 0.28
-	if frame_count <= SETTLE_FRAMES + ACCEL_FRAMES + BRAKE_FRAMES + STEER_FRAMES:
-		return
-	steering_yaw_rate = absf(vehicle.angular_velocity.y)
-	_finish_benchmark()
+		vehicle.steering = 0.0
+	else:
+		var speed_ratio := clampf(absf(bicycle_state["longitudinal_speed"]) / float(bicycle_parameters["max_speed"]), 0.0, 1.0)
+		var steering_scale := lerpf(1.0, float(bicycle_parameters["high_speed_steering_scale"]), speed_ratio)
+		var normalized_steer := 0.28 / maxf(float(bicycle_parameters["max_steering_angle"]) * steering_scale, 0.01)
+		bicycle_controls = {"throttle": 0.25, "steer": clampf(normalized_steer, -1.0, 1.0)}
+		vehicle.engine_force = 1125.0
+		vehicle.brake = 0.0
+		vehicle.steering = 0.28
+
+	bicycle_state = Model.step(bicycle_state, bicycle_controls, bicycle_parameters, 1.0 / float(PHYSICS_FRAMES))
 
 func _finish_benchmark() -> void:
 	var wheel_contacts := 0
 	for wheel in benchmark_wheels:
 		if wheel.is_in_contact():
 			wheel_contacts += 1
-	print("ASTRION VehicleBody3D baseline: accel_speed=%.3f m/s brake_speed=%.3f m/s yaw_rate=%.4f rad/s wheel_contacts=%d/4" % [
-		acceleration_speed, braking_speed, steering_yaw_rate, wheel_contacts
+
+	print("ASTRION PHYSICS A/B | Bicycle: accel=%.3f m/s brake=%.3f m/s yaw=%.4f rad/s" % [
+		bicycle_acceleration_speed, bicycle_braking_speed, bicycle_steering_yaw_rate
 	])
+	print("ASTRION PHYSICS A/B | VehicleBody3D: accel=%.3f m/s brake=%.3f m/s yaw=%.4f rad/s contacts=%d/4" % [
+		vehicle_acceleration_speed, vehicle_braking_speed, vehicle_steering_yaw_rate, wheel_contacts
+	])
+
 	if wheel_contacts < 2:
-		push_error("ASTRION VehicleBody3D benchmark failed: fewer than two wheels contacted the ground.")
+		push_error("ASTRION shared A/B benchmark failed: VehicleBody3D did not maintain wheel contact.")
 		get_tree().quit(1)
 		return
-	if acceleration_speed < 1.0:
-		push_error("ASTRION VehicleBody3D benchmark failed: insufficient acceleration.")
+	if bicycle_acceleration_speed < 1.0 or vehicle_acceleration_speed < 1.0:
+		push_error("ASTRION shared A/B benchmark failed: one model did not accelerate.")
 		get_tree().quit(1)
 		return
-	if braking_speed > acceleration_speed * 0.85:
-		push_error("ASTRION VehicleBody3D benchmark failed: brakes did not reduce speed sufficiently.")
+	if bicycle_braking_speed > bicycle_acceleration_speed * 0.85 or vehicle_braking_speed > vehicle_acceleration_speed * 0.85:
+		push_error("ASTRION shared A/B benchmark failed: one model did not brake sufficiently.")
 		get_tree().quit(1)
 		return
-	if steering_yaw_rate < 0.01:
-		push_error("ASTRION VehicleBody3D benchmark failed: front steering produced no measurable yaw.")
+	if bicycle_steering_yaw_rate < 0.01 or vehicle_steering_yaw_rate < 0.01:
+		push_error("ASTRION shared A/B benchmark failed: one model did not produce measurable steering yaw.")
 		get_tree().quit(1)
 		return
-	print("ASTRION VehicleBody3D benchmark passed: acceleration, braking and steering response.")
+
+	print("ASTRION shared physics A/B benchmark passed.")
 	get_tree().quit(0)
