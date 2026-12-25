@@ -104,46 +104,61 @@ export function createEngineeringTaskCommandHandler({
       throw new Error("Autonomous preparation requires a queued, inspecting, or planning task.");
     }
 
-    const inspect = inspectorFactory({ token });
-    const inspection = await inspect({
-      repository: task.repository,
-      baseRef: task.baseRef,
-      objective: task.objective
-    });
-    const plan = await planFactory({
-      objective: task.objective,
-      repository: task.repository,
-      baseRef: task.baseRef,
-      repositoryContext: inspection.repositoryContext,
-      provider,
-      env
-    });
-    const proposal = await proposalFactory({
-      objective: task.objective,
-      plan: plan.steps,
-      repository: task.repository,
-      baseRef: task.baseRef,
-      repositoryFiles: inspection.files,
-      provider,
-      env
-    });
+    let inspection = null;
+    const inspectRepository = async () => {
+      if (!inspection) {
+        const inspect = inspectorFactory({ token });
+        inspection = await inspect({
+          repository: task.repository,
+          baseRef: task.baseRef,
+          objective: task.objective
+        });
+      }
+      return inspection;
+    };
 
-    let next = attachEngineeringPlan(task, plan.steps, { actor: "evo-worker" });
-    let saved = await store.save(next, revision);
-    task = saved?.snapshot || next;
-    revision = saved?.revision ?? task.revision;
+    // Persisted plan/proposal checkpoints are reused after queue retries. This
+    // avoids paying for duplicate free-tier model calls or changing a proposal
+    // merely because a worker lease expired between storage writes.
+    if (!Array.isArray(task.plan) || task.plan.length === 0) {
+      const snapshot = await inspectRepository();
+      const plan = await planFactory({
+        objective: task.objective,
+        repository: task.repository,
+        baseRef: task.baseRef,
+        repositoryContext: snapshot.repositoryContext,
+        provider,
+        env
+      });
+      const next = attachEngineeringPlan(task, plan.steps, { actor: "evo-worker" });
+      const saved = await store.save(next, revision);
+      task = saved?.snapshot || next;
+      revision = saved?.revision ?? task.revision;
+    }
 
-    next = attachEngineeringProposal(task, proposal, { actor: "evo-worker" });
-    saved = await store.save(next, revision);
-    task = saved?.snapshot || next;
-    revision = saved?.revision ?? task.revision;
+    if (!task.proposal || !/^[a-f0-9]{64}$/.test(task.proposalHash || "")) {
+      const snapshot = await inspectRepository();
+      const proposal = await proposalFactory({
+        objective: task.objective,
+        plan: task.plan,
+        repository: task.repository,
+        baseRef: task.baseRef,
+        repositoryFiles: snapshot.files,
+        provider,
+        env
+      });
+      const next = attachEngineeringProposal(task, proposal, { actor: "evo-worker" });
+      const saved = await store.save(next, revision);
+      task = saved?.snapshot || next;
+      revision = saved?.revision ?? task.revision;
+    }
 
-    next = transitionEngineeringTask(task, {
+    const next = transitionEngineeringTask(task, {
       to: "awaiting_approval",
       actor: "evo-worker",
       message: "Autonomous read-only inspection, planning, and code proposal are complete; owner approval is required before any write."
     });
-    saved = await store.save(next, revision);
+    const saved = await store.save(next, revision);
     task = saved?.snapshot || next;
     revision = saved?.revision ?? task.revision;
 
