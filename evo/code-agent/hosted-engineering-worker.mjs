@@ -79,6 +79,7 @@ export async function processOneLeasedEngineeringTask({
       onResult(taskId, "blocked");
     } else {
       stopHeartbeat = startHeartbeat(taskId, leaseLost) || noop;
+      if (leaseController.signal.aborted) throw leaseController.signal.reason;
       let baseSha = stored.snapshot.result?.hostedExecution?.baseSha || "";
       if (stored.snapshot.state === "executing") {
         try {
