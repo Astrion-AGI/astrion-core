@@ -169,9 +169,9 @@ jobs:
           GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
           CREATE FUNCTION auth.role() RETURNS text
           LANGUAGE sql STABLE
-          AS $
+          AS $function$
             SELECT nullif(current_setting('request.jwt.claim.role', true), '')
-          $;
+          $function$;
           GRANT USAGE ON SCHEMA auth TO service_role;
           GRANT EXECUTE ON FUNCTION auth.role() TO service_role;
           SQL
