@@ -226,12 +226,30 @@ try {
 function workspaceOutput(value) {
   $("workspaceCommandOutput").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
+const HOSTED_WAKE_COMMANDS = new Set([
+  "code_generate", "code_repair",
+  "codespaces_status", "codespaces_start", "codespaces_stop", "codespaces_restart",
+  "engineering_task_create", "engineering_task_get", "engineering_task_read",
+  "engineering_task_transition", "engineering_task_attach", "engineering_task_approve"
+]);
 async function enqueueWorkspace(command, payload = {}) {
   status("workspaceCommandStatus", "Sending " + command + " to the E.V.O. control queue…");
   try {
     const id = await auth.enqueueWorkspaceCommand(command, payload);
     lastWorkspaceCommandId = id;
     status("workspaceCommandStatus", "Command queued. The appropriate hosted or Codespaces worker will process it. Use Refresh command result.");
+    if (HOSTED_WAKE_COMMANDS.has(command)) {
+      try {
+        const wake = await auth.wakeHostedWorker(id);
+        if (wake?.wake === "dispatched") {
+          status("workspaceCommandStatus", "Command queued and hosted worker dispatched. Use Refresh command result.");
+        } else {
+          status("workspaceCommandStatus", "Command queued. Event wake is " + safe(wake?.wake || "unavailable") + "; the scheduled worker remains the fallback.");
+        }
+      } catch {
+        status("workspaceCommandStatus", "Command queued. Event wake is unavailable; the scheduled worker remains the fallback.");
+      }
+    }
     workspaceOutput({ id, command, status: "queued" });
     return id;
   } catch (e) {
