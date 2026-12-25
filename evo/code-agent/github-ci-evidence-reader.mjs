@@ -48,6 +48,8 @@ export function createGitHubCiEvidenceReader({
       if (!Array.isArray(payload?.workflow_runs) || payload.workflow_runs.length > 100) throw new Error("GitHub returned an invalid workflow run list.");
       const matches = payload.workflow_runs.filter(run =>
         run && run.name === "ASTRION quality checks" &&
+        run.workflow_id === 455643523 && run.path === ".github/workflows/quality.yml" &&
+        run.repository?.full_name?.toLowerCase() === repository.toLowerCase() &&
         typeof run.head_sha === "string" && run.head_sha.toLowerCase() === commitSha.toLowerCase() &&
         ["push", "pull_request"].includes(run.event)
       );
