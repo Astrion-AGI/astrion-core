@@ -47,9 +47,18 @@ export async function finalizeEngineeringTaskFromGitHub({ task, runId, ciReader 
   if (!ciReader || typeof ciReader.fetchEvidence !== "function") {
     throw new Error("A read-only GitHub CI evidence reader is required.");
   }
+  let selectedRunId = runId;
+  if (selectedRunId === undefined && typeof ciReader.findLatestQualityRun === "function") {
+    const latest = await ciReader.findLatestQualityRun({
+      repository: task.repository,
+      commitSha: task.result?.commitSha
+    });
+    selectedRunId = latest.runId;
+  }
+  if (!Number.isSafeInteger(selectedRunId) || selectedRunId < 1) throw new Error("A valid CI run ID is required for commit-bound finalization.");
   const { run, jobs } = await ciReader.fetchEvidence({
     repository: task.repository,
-    runId
+    runId: selectedRunId
   });
   return finalizeEngineeringTaskWithCiEvidence({ task, run, jobs });
 }
