@@ -32,7 +32,8 @@ export async function resolveRemoteBranchSha(baseRef, {
       baseRef.includes("..") || baseRef.includes("//") || baseRef.endsWith("/")) {
     throw new Error("The hosted engineering task base ref is invalid.");
   }
-  const result = await execFileImpl("git", ["ls-remote", "--exit-code", "origin", "refs/heads/" + baseRef], {
+  const remoteRef = "refs/heads/" + baseRef;
+  const result = await execFileImpl("git", ["ls-remote", "--exit-code", "origin", remoteRef], {
     cwd,
     timeout: 15_000,
     maxBuffer: 4_096,
@@ -42,6 +43,31 @@ export async function resolveRemoteBranchSha(baseRef, {
   });
   const sha = String(result.stdout || "").trim().split(/\s+/)[0];
   if (!SHA.test(sha)) throw new Error("The hosted engineering base ref could not be resolved to an exact commit.");
+
+  // ls-remote proves the server-side SHA but does not populate the local
+  // remote-tracking ref required by createWorkspaceTask. Fetch only this
+  // validated branch, then verify the fetched ref still matches that SHA.
+  const trackingRef = "refs/remotes/origin/" + baseRef;
+  await execFileImpl("git", ["fetch", "--no-tags", "--depth=1", "origin", remoteRef + ":" + trackingRef], {
+    cwd,
+    timeout: 30_000,
+    maxBuffer: 8_192,
+    encoding: "utf8",
+    windowsHide: true,
+    ...(signal ? { signal } : {})
+  });
+  const fetched = await execFileImpl("git", ["rev-parse", "--verify", trackingRef], {
+    cwd,
+    timeout: 10_000,
+    maxBuffer: 4_096,
+    encoding: "utf8",
+    windowsHide: true,
+    ...(signal ? { signal } : {})
+  });
+  const fetchedSha = String(fetched.stdout || "").trim();
+  if (!SHA.test(fetchedSha) || fetchedSha.toLowerCase() !== sha.toLowerCase()) {
+    throw new Error("The fetched hosted engineering base ref changed during resolution; execution stopped.");
+  }
   return sha.toLowerCase();
 }
 
