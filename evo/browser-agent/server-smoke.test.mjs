@@ -82,7 +82,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(diagnostics.plannerCredentialVariable, "ASTRION_GROQ_API_KEY");
     let token;
     for (let i = 0; i < 20 && !token; i++) {
-      try { token = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim(); } catch {}
+      try { token = (await readFile(tokenFile, "utf8")).trim(); } catch {}
       if (!token) await new Promise(resolve => setTimeout(resolve, 50));
     }
     assert.match(token || "", /^[a-f0-9]{64}$/, "server should create a private worker API token file");
