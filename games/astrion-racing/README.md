@@ -11,15 +11,16 @@ An original Android-first 3D arcade racing game, with a PC graphics target. The 
 - Development support: E.V.O. for research and browser-assisted workflows; GitHub for source and durable milestones; free CI/cloud quotas only where available.
 - Device strategy: the game renders on the target Android device. The current Galaxy A07 is a test target, not the maximum graphics target.
 
-## Current milestone: foundation
-This folder contains the initial Godot project and a deliberately simple procedural 3D driving scene. It is a functional starting point, not an Asphalt-quality visual build.
+## Current milestone: foundation → touch-playable prototype
+The project contains a procedural 3D driving scene, keyboard controls, on-screen hold controls, pause/restart, and a first graphics-profile selector. The car and road are still primitive placeholders; there is no complete circuit, collision model, race AI, audio, or Android export validation yet.
 
 ## Milestones
-1. **Foundation (current):** isolated Godot project, first 3D scene, basic driving controls, graphics profile scaffold.
-2. **Playable vertical slice:** touch controls, reliable car handling, one complete test circuit, restart/pause.
-3. **Visual production:** original vehicle model, track art direction, materials, lighting, particles, post-processing.
-4. **Adaptive performance:** device profiling, frame-time monitoring, dynamic quality and resolution scaling.
-5. **Release engineering:** reproducible Android export, APK validation, device testing, PC build.
+1. **Foundation:** isolated Godot project, procedural scene, basic keyboard driving and CI smoke test. Complete.
+2. **Touch-playable prototype:** on-screen driving controls, pause/restart, selectable graphics profiles. Implemented; pending CI validation and real-device test.
+3. **Playable vertical slice:** reliable vehicle handling, one complete test circuit, lap/restart flow, collision boundaries.
+4. **Visual production:** original vehicle model, track art direction, materials, lighting, particles, post-processing.
+5. **Adaptive performance:** device profiling, frame-time monitoring, dynamic quality and resolution scaling.
+6. **Release engineering:** reproducible Android export, APK validation, device testing, PC build.
 
 ## Engineering rules
 - Keep all game work under `games/astrion-racing/`; do not disrupt E.V.O. or the business product.
@@ -28,5 +29,11 @@ This folder contains the initial Godot project and a deliberately simple procedu
 - Do not publish, deploy, contact users, or incur paid usage without explicit approval.
 - Treat CI success as source/project validation, not proof of real-device graphics or performance.
 
+## Controls
+- Desktop: W/Up accelerate, S/Down brake/reverse, A/Left and D/Right steer.
+- Touch: hold the left/right arrows to steer; hold GO to accelerate; hold Brake to brake/reverse.
+- Pause and Restart are available in the top-right HUD.
+- Graphics selector: Auto, Performance, Balanced, Ultra. Auto chooses Performance on Android and Balanced on other platforms; this is a conservative starting heuristic, not device benchmarking.
+
 ## First run
-Open this folder in Godot 4. The project currently uses procedural primitives, so no external assets are required. Desktop controls: W/Up to accelerate, S/Down to brake/reverse, A/Left and D/Right to steer. Android touch controls are a later milestone.
+Open this folder in Godot 4. The project currently uses procedural primitives, so no external assets are required. Android touch UI is part of the prototype, but Android export and on-device layout/performance still require validation.
