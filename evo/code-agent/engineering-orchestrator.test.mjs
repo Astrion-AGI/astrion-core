@@ -193,3 +193,36 @@ test("stores bounded repair attempts with the exact proposal and rejects attempt
   assert.match(task.proposalHash, /^[a-f0-9]{64}$/);
   assert.throws(() => attachEngineeringProposal(task, proposal, { actor: "worker", at, repairAttempt: 3 }), /between zero and two/);
 });
+
+test("only the requesting owner can explicitly requeue a lifecycle-paused task", () => {
+  const owner = "00000000-0000-4000-8000-000000000001";
+  let task = createEngineeringTask({
+    taskId: "task-owner-requeue-01",
+    objective: "Resume a lifecycle task after owner review.",
+    requestedBy: owner,
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "feat/astrion-racing-foundation",
+    baseSha: "a".repeat(40)
+  });
+  task = transitionEngineeringTask(task, { to: "inspecting", actor: "evo-lifecycle", message: "Inspect.", at: "2026-12-25T12:00:01.000Z" });
+  task = transitionEngineeringTask(task, { to: "planning", actor: "evo-lifecycle", message: "Plan.", at: "2026-12-25T12:00:02.000Z" });
+  task = transitionEngineeringTask(task, {
+    to: "blocked", actor: "evo-lifecycle", message: "Provider not confirmed.",
+    at: "2026-12-25T12:00:03.000Z",
+    evidence: { lifecyclePause: { reason: "free_provider_not_confirmed", requiresOwner: true, details: {} } }
+  });
+  assert.throws(() => requeueBlockedEngineeringTask(task, {
+    ownerId: "00000000-0000-4000-8000-000000000002",
+    reason: "I am not the task owner."
+  }), /requesting owner/);
+  assert.throws(() => requeueBlockedEngineeringTask(task, { ownerId: owner, reason: "no" }), /requeue reason/);
+  const resumed = requeueBlockedEngineeringTask(task, {
+    ownerId: owner, reason: "Confirmed the free provider quota and restored the adapter.",
+    at: "2026-12-25T12:05:00.000Z"
+  });
+  assert.equal(resumed.state, "planning");
+  assert.equal(resumed.events.at(-1).actor, owner);
+  assert.equal(resumed.result.lifecyclePause.requiresOwner, false);
+  assert.equal(resumed.result.lifecyclePause.resolvedBy, owner);
+  assert.match(resumed.result.lifecyclePause.resolutionReason, /free provider quota/);
+});
