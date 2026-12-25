@@ -88,7 +88,7 @@ export async function executeApprovedEngineeringTask({
   actor = EXECUTOR_ACTOR
 } = {}) {
   if (!store || typeof store.save !== "function" ||
-      !workspace || typeof workspace.createWorkspaceTask !== "function" ||
+      !workspace || typeof workspace.createWorkspaceTask !== "function" || typeof workspace.removeWorkspaceTask !== "function" ||
       typeof runTests !== "function") {
     throw new Error("The hosted executor requires task storage, isolated workspace and fixed test adapters.");
   }
@@ -200,6 +200,7 @@ export async function executeApprovedEngineeringTask({
         output: shortOutput(result.output || "")
       });
     }
+    await workspace.removeWorkspaceTask({ taskId: task.taskId });
   } catch (error) {
     const evidence = {
       hostedExecution: {
