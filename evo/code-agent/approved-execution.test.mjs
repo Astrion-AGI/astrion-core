@@ -116,7 +116,8 @@ test("rejects create collisions before any Git object or branch is written", asy
 });
 
 test("rejects expired approvals and policy forbids command execution", async () => {
-  const task = approvedTask({ expiresAt: now - 1 });
+  const task = approvedTask();
+  task.approvals[0].expiresAt = now - 1;
   const adapter = mockAdapter();
   await assert.rejects(applyApprovedEngineeringProposal({
     task, approvedBy: owner, baseCommitSha: baseSha, baseTreeSha: treeSha, adapter, now
