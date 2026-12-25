@@ -12,7 +12,7 @@ import { publishEngineeringPullRequest } from "../code-agent/github-pr-publisher
 import { validateCodeReadPaths } from "../code-agent/write-policy.mjs";
 import { createAutonomyMission, evaluateAutonomyAction } from "../code-agent/autonomy-kernel.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
-import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
+import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, recordPullRequestApproval, consumePullRequestApproval, attachPublishedPullRequest } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
