@@ -150,4 +150,4 @@ This is an engineering milestone, not a claim that E.V.O. is already permanently
 - Requeue does not enable a provider, consume a code approval, or authorize code writes. Provider-related pauses must be resolved before the owner requeues.
 
 
-The owner requeue action is wired end to end through the dashboard, auth-client, strict control protocol, hosted controller command queue and owner-scoped task-store update. Migration 20261225182000_evo_owner_requeue_command.sql is required for the control command lane and remains unapplied to live Supabase.
+The owner requeue action is wired end to end through the dashboard, auth-client, strict control protocol, hosted controller command queue and owner-scoped task-store update. Migration 20261225183000_evo_owner_requeue_command.sql is required for the control command lane and remains unapplied to live Supabase.
