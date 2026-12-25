@@ -6,7 +6,7 @@ import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests, removeWorkspaceTask } from "../code-agent/workspace-agent.mjs";
+import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, runWorkspaceTests, removeWorkspaceTask } from "../code-agent/workspace-agent.mjs";
 import { executeApprovedEngineeringTask } from "../code-agent/hosted-engineering-executor.mjs";
 import { readEngineeringTaskSnapshots } from "../code-agent/engineering-source-reader.mjs";
 import { createAutonomyMission, evaluateAutonomyAction } from "../code-agent/autonomy-kernel.mjs";
@@ -312,10 +312,6 @@ async function execute(row) {
   const request = createBrowserApiRequest(row.command, payload);
   if (request?.workspace === "status") return getWorkspaceStatus(payload.taskId);
   if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
-  if (request?.workspace === "apply") return payload.approval?.existingTask === true
-    ? applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
-    : createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
-  if (request?.workspace === "test") return runWorkspaceTests(payload);
   if (request?.workspace === "engineering-task-create") {
     if (!row.requested_by) throw new Error("An authenticated owner is required to create an engineering task.");
     const allowedRepository = (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core");
