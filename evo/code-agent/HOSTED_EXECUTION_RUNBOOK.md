@@ -127,6 +127,8 @@ The live migration registry currently ends at `20261225150511`. It contains the 
 2. `20261225154000_evo_owner_task_updates.sql`
 3. `20261225155000_evo_command_lease_token_fencing.sql`
 4. `20261225161000_evo_engineering_task_lease_fencing.sql`
+5. `20261225163000_evo_engineering_schema_compatibility.sql`
+6. `20261225170000_evo_durable_task_event_history.sql`
 
 A read-only catalog inspection confirms that production still has the older worker-ID-only RPC signatures:
 - `evo_heartbeat_engineering_task(text,text)`
