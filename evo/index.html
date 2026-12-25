@@ -545,43 +545,6 @@ $("workspaceApply").onclick = async () => {
     status("workspaceCommandStatus", e.message, true);
   }
 };
-async function runWorkspaceSuite(suite) {
-  if (!lastWorkspaceTaskId) return;
-  if (lastEngineeringTaskState !== "testing") { status("workspaceCommandStatus", "Run tests only after an approved proposal has been applied, and repair failures before retesting.", true); return; }
-  try {
-    const row = await waitWorkspaceCommand("workspace_test", { taskId: lastWorkspaceTaskId, suite }, 210000);
-    if (row.result?.passed === false) {
-      lastTestOutput = String(row.result.output || "Test suite failed without captured output.").slice(-24000);
-      lastTestSuitesPassed.clear();
-      if (lastRepairAttempt >= 2) {
-        await persistEngineeringTransition("failed", "Test suite " + suite + " still fails after two bounded repair attempts.", { testOutput: lastTestOutput, repairAttempt: lastRepairAttempt, passedSuites: [] });
-        $("workspaceRepair").disabled = true;
-        status("workspaceCommandStatus", suite + " tests still fail after two repairs. The persistent task is marked failed.", true);
-      } else {
-        await persistEngineeringTransition("repairing", "Test suite " + suite + " failed; bounded repair analysis is available.", { testOutput: lastTestOutput, repairAttempt: lastRepairAttempt, passedSuites: [] });
-        $("workspaceRepair").disabled = false;
-        status("workspaceCommandStatus", suite + " tests failed. E.V.O. can analyze the captured failure and propose a bounded repair.", true);
-      }
-    } else if (row.result?.passed === true) {
-      lastTestOutput = "";
-      lastTestSuitesPassed.add(suite);
-      $("workspaceRepair").disabled = true;
-      if (lastTestSuitesPassed.has("code-agent") && lastTestSuitesPassed.has("browser-agent")) {
-        await persistEngineeringTransition("ready_for_review", "Both approved test suites passed. The isolated task is ready for owner review.", { passedSuites: [...lastTestSuitesPassed], repairAttempt: lastRepairAttempt });
-        status("workspaceCommandStatus", "Both code-agent and browser-agent tests passed. The persistent task is ready for owner review.");
-      } else {
-        await persistEngineeringTransition("testing", suite + " tests passed; awaiting the other required test suite.", { passedSuites: [...lastTestSuitesPassed], repairAttempt: lastRepairAttempt });
-        status("workspaceCommandStatus", suite + " tests passed in " + row.result.durationMs + " ms. Run the other test suite before marking the task ready for review.");
-      }
-    } else {
-      status("workspaceCommandStatus", "Test command completed, but no pass/fail result was returned.", true);
-    }
-  } catch (e) { status("workspaceCommandStatus", e.message, true); }
-}
-$("workspaceTestCode").onclick = () => runWorkspaceSuite("code-agent");
-$("workspaceTestBrowser").onclick = () => runWorkspaceSuite("browser-agent");
-
-
 $("exportData").onclick = () => {
  const backup={version:1,exported_at:new Date().toISOString(),tenant_id:activeTenantId,records};
  const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
