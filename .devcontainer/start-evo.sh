@@ -1,6 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Load the owner-only E.V.O. runtime configuration provisioned by the hosted
+# controller. Values are never printed; the file is outside the repository.
+EVO_ENV_FILE="${ASTRION_EVO_ENV_FILE:-$HOME/.config/astrion/evo.env}"
+if [[ -f "$EVO_ENV_FILE" ]]; then
+  if [[ ! -O "$EVO_ENV_FILE" ]]; then
+    echo "E.V.O. runtime configuration is not owned by the Codespace user; refusing to load it." >&2
+    exit 1
+  fi
+  chmod 600 "$EVO_ENV_FILE"
+  set -a
+  # This file is written by the trusted hosted controller using shell-escaped values.
+  source "$EVO_ENV_FILE"
+  set +a
+fi
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="$ROOT/evo/browser-agent"
 PORT="${ASTRION_BROWSER_PORT:-41739}"
