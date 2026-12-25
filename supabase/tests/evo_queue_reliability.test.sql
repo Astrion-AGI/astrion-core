@@ -176,6 +176,31 @@ begin
     raise exception 'Engineering finalization phase command could not complete.';
   end if;
 
+  -- Owner-scoped task history is a hosted-controller read, never a Codespace command.
+  -- A lease expiry must fail closed rather than silently replaying a dashboard read.
+  insert into private.evo_control_commands(command, payload)
+  values ('engineering_task_list', '{"limit":20}'::jsonb)
+  returning id into v_id;
+
+  v_claim := public.evo_claim_command();
+  if v_claim is not null then
+    raise exception 'Codespace worker claimed an owner task-history command.';
+  end if;
+  v_claim := public.evo_claim_controller_command();
+  if v_claim is null or (v_claim->>'id')::uuid <> v_id then
+    raise exception 'Hosted controller did not claim owner task-history command.';
+  end if;
+
+  update private.evo_control_commands
+  set claimed_at = now() - interval '3 minutes',
+      lease_expires_at = now() - interval '3 minutes'
+  where id = v_id;
+  perform public.evo_claim_controller_command();
+  select status into v_status from private.evo_control_commands where id = v_id;
+  if v_status <> 'failed' then
+    raise exception 'Owner task-history command was incorrectly replayed after lease expiry.';
+  end if;
+
   -- Workspace filesystem commands remain exclusive to the Codespace worker.
   insert into private.evo_control_commands(command, payload)
   values ('workspace_status', '{}'::jsonb)
