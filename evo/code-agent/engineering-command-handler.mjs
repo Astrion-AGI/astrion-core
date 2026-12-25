@@ -10,6 +10,7 @@ import { createGitHubCiEvidenceReader } from "./github-ci-evidence-reader.mjs";
 import { createEngineeringPlan } from "./engineering-planner.mjs";
 import { createEngineeringCodeProposal } from "./engineering-code-proposal.mjs";
 import { createEngineeringRepositoryInspector } from "./engineering-repository-inspector.mjs";
+import { getProviderConfiguration } from "../browser-agent/model-providers.mjs";
 import {
   beginApprovedEngineeringExecution,
   finalizeEngineeringTaskFromGitHub
@@ -71,6 +72,10 @@ export function createEngineeringTaskCommandHandler({
     const provider = String(env.ASTRION_EVO_PROVIDER || "groq").toLowerCase();
     if (provider !== "groq") {
       throw new Error("Autonomous preparation currently supports only the configured Groq provider; other providers are not wired into this runtime.");
+    }
+    const providerConfig = getProviderConfiguration({ env });
+    if (!providerConfig.configured) {
+      throw new Error("Autonomous preparation requires the configured " + providerConfig.credentialVariable + " credential before task creation.");
     }
     const token = getGitHubToken();
     if (!token) throw new Error("A GitHub token with repository Contents read permission is required for autonomous inspection.");
