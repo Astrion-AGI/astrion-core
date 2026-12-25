@@ -84,3 +84,12 @@ The improvement endpoint now retrieves workspace context before analysis:
 - No memory is modified and no model is trained. Human review remains mandatory.
 - UI release marker is SHARED CORE 0.5; the client module import is versioned to avoid stale browser cache.
 - Supabase API Edge Function `api` deployed as version 18. The public GitHub Pages commit is `3ef87a6693bce14194eae17706bc2bdc417d5d2b`; browser publication and signed-in contextual retrieval test remain to be confirmed.
+
+
+## Operational milestone — 25 December 2026 (hosted browser fallback)
+
+- E.V.O. Browser Agent CI run 51704728095 passed all 166 tests, including browser guard, network policy, planner injection handling, supervised approvals and command routing.
+- The hosted controller is configured for a best-effort five-minute schedule and a bounded queue-consumer window. Browser commands claimed by the hosted lane can start a temporary local Playwright browser in the GitHub Actions runner; browser profile, cookies and in-memory approvals do not persist between runs.
+- The persistent Codespaces browser remains a separate mode. In hosted run 51715300819, Codespaces billing-usage visibility returned HTTP 403 and the configured Codespace was not already running, so provisioning correctly deferred and did not attempt an automatic wake. The hosted queue consumer still completed its bounded run successfully.
+- Last recorded Codespaces browser health result was online at 2026-12-25 01:54:59 UTC; this is historical, not proof of current availability. No claim of 24/7 persistent browser availability is made.
+- ASTRION Racing's ARM64 Android debug APK also passed cloud export in Actions run 51715424014; see games/astrion-racing/DEVELOPMENT_LOG.md.

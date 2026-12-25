@@ -34,3 +34,12 @@ The worker retains the existing command allowlist, retry/lease handling, network
 ## Activation verification
 
 After merge to the default branch, inspect the workflow logs and Supabase audit events. Confirm that the hosted controller claims and completes a harmless read-only Codespaces status command, that a lifecycle start request reaches GitHub directly, that a workspace command remains assigned to the Codespace lane, and that both workers preserve their lease/retry boundaries.
+
+
+## Latest observed operational state — 25 December 2026
+
+- Hosted controller run 51715300819 completed successfully. It verified required server-side Supabase configuration and ran the bounded queue consumer to its safe stop window.
+- Codespaces usage visibility returned HTTP 403. The configured Codespace was not already running, so browser runtime provisioning was deferred; no automatic wake was attempted.
+- This does not disable the hosted browser lane: queued browser commands are handled by a temporary local Playwright server in the Actions runner. The run did not contain a queued browser task, so it did not prove a fresh live navigation in that invocation.
+- The last recorded Codespaces browser-health result was online at 2026-12-25 01:54:59 UTC, but that result is stale and must not be represented as current health.
+- The repository is public, and GitHub documents standard hosted runners in public repositories as free. This does not make Codespaces compute free or remove the need to protect artifact/storage usage.
