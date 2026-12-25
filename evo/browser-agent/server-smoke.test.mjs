@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import path from "node:path";
-import { readFile } from "node:fs/promises";
+import { readFile, unlink } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Script } from "node:vm";
 
@@ -20,12 +20,16 @@ async function freePort() {
 test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF proof and rejects hostile origins", async () => {
   const port = await freePort();
   const origin = `https://astrion-ci-${port}-${port}.app.github.dev`;
+  const tokenFile = path.join("/tmp", "astrion-evo-api-token-" + port);
+  const accessKeyFile = path.join("/tmp", "astrion-evo-access-key-" + port);
   const child = spawn(process.execPath, ["server.mjs"], {
     cwd: here,
     env: {
       ...process.env,
       ASTRION_BROWSER_REMOTE: "1",
       ASTRION_BROWSER_PORT: String(port),
+      ASTRION_EVO_API_TOKEN_FILE: tokenFile,
+      ASTRION_ACCESS_KEY_FILE: accessKeyFile,
       CODESPACES: "true",
       CODESPACE_NAME: `astrion-ci-${port}`,
       GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev",
@@ -60,7 +64,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     }, "public health should expose only non-sensitive provider readiness metadata");
     assert.doesNotMatch(JSON.stringify(healthInfo), /test-groq-secret-never-return-this/, "public health must never expose provider secrets");
     assert.equal((await fetch(base + "/diagnostics")).status, 401);
-    const internal = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim();
+    const internal = (await readFile(tokenFile, "utf8")).trim();
     const diagnosticsResponse = await fetch(base + "/diagnostics", { headers: { authorization: "Bearer " + internal } });
     assert.equal(diagnosticsResponse.status, 200);
     const diagnostics = await diagnosticsResponse.json();
@@ -80,7 +84,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(diagnostics.plannerCredentialVariable, "ASTRION_GROQ_API_KEY");
     let token;
     for (let i = 0; i < 20 && !token; i++) {
-      try { token = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim(); } catch {}
+      try { token = (await readFile(tokenFile, "utf8")).trim(); } catch {}
       if (!token) await new Promise(resolve => setTimeout(resolve, 50));
     }
     assert.match(token || "", /^[a-f0-9]{64}$/, "server should create a private worker API token file");
@@ -120,7 +124,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(paired.status, 200, "one-tap pairing token should authenticate once");
     const reusedPairing = await fetch(base + "/login", { method: "POST", headers: { Origin: rewrittenOrigin, "Content-Type": "application/json", "x-evo-csrf": loginCsrf }, body: JSON.stringify({ pairingToken }) });
     assert.equal(reusedPairing.status, 401, "pairing token must be one-use");
-    const right = await login((await readFile("/tmp/astrion-evo-access-key", "utf8")).trim());
+    const right = await login((await readFile(accessKeyFile, "utf8")).trim());
     assert.equal(right.status, 200, "manual access-key login should remain available as fallback");
     const loginBody = await right.json();
     assert.match(loginBody.csrfToken, /^[a-f0-9]{64}$/);
@@ -273,5 +277,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));
+    await unlink(tokenFile).catch(() => {});
+    await unlink(accessKeyFile).catch(() => {});
   }
 });

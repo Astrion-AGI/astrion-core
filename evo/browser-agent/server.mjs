@@ -25,7 +25,7 @@ const REMOTE_ORIGIN = createRemoteOrigin({
   port: PORT
 });
 const TOKEN = crypto.randomBytes(32).toString("hex");
-const TOKEN_FILE = "/tmp/astrion-evo-api-token";
+const TOKEN_FILE = process.env.ASTRION_EVO_API_TOKEN_FILE || "/tmp/astrion-evo-api-token";
 await writeFile(TOKEN_FILE, TOKEN, { mode: 0o600 });
 // Separate secret a person types once; only someone with Codespace access can read it.
 const ACCESS_KEY = crypto.randomBytes(16).toString("hex");

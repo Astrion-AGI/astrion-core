@@ -5,6 +5,7 @@ import { cp, mkdir, readFile, rename, stat, lstat, writeFile, readdir, rm } from
 import path from "node:path";
 import os from "node:os";
 import { validateCodeTask, validateCodeBranch, CODE_AGENT_LIMITS } from "./write-policy.mjs";
+import { runUntrustedTestsInSandbox } from "./test-sandbox.mjs";
 
 const execFile = promisify(execFileCallback);
 const ROOT = path.resolve(process.env.ASTRION_WORKSPACE_ROOT || path.join(path.dirname(new URL(import.meta.url).pathname), "../.."));
@@ -229,17 +230,23 @@ export async function runWorkspaceTests({ taskId, suite }) {
     if (selected.dependencies) {
       dependencySetup = await prepareBrowserAgentDependencies(directory);
     }
-    const testEnv = { ...process.env };
-    delete testEnv.NODE_TEST_CONTEXT;
-    const result = await execFile(process.execPath, ["--test", ...files], {
-      cwd: directory, env: testEnv, timeout: suite === "browser-agent" ? 180_000 : 60_000,
-      maxBuffer: MAX_OUTPUT, encoding: "utf8", windowsHide: true
+    const result = await runUntrustedTestsInSandbox({
+      sourceDirectory: directory,
+      taskId,
+      testFiles: files,
+      nodePath: process.execPath,
+      timeoutMs: suite === "browser-agent" ? 180_000 : 60_000
     });
-    return { taskId, suite, passed: true, durationMs: Date.now() - startedAt, dependencySetup, output: (result.stdout + result.stderr).slice(-MAX_OUTPUT) };
+    return {
+      taskId, suite, passed: result.passed, durationMs: Date.now() - startedAt, dependencySetup,
+      exitCode: result.exitCode, timedOut: result.timedOut,
+      sandboxed: result.sandboxed, testIdentity: result.identity, network: result.network,
+      output: (result.stdout + result.stderr + (result.error ? "\n" + result.error : "")).slice(-MAX_OUTPUT)
+    };
   } catch (error) {
     return { taskId, suite, passed: false, durationMs: Date.now() - startedAt, dependencySetup,
       exitCode: Number.isInteger(error.code) ? error.code : null,
-      timedOut: error.killed || error.signal === "SIGTERM",
+      timedOut: error.killed || error.signal === "SIGTERM", sandboxed: false, testIdentity: null, network: null,
       output: String((error.stdout || "") + (error.stderr || "") + "\n" + (error.message || "")).slice(-MAX_OUTPUT) };
   }
 }

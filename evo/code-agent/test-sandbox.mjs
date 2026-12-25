@@ -1,0 +1,145 @@
+import { randomBytes } from "node:crypto";
+import { promisify } from "node:util";
+import { execFile as execFileCallback } from "node:child_process";
+import { cp, chmod, lstat, mkdir, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+const execFile = promisify(execFileCallback);
+const SANDBOX_ROOT = path.join(os.tmpdir(), "astrion-evo-test-sandboxes");
+const SAFE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+
+export function buildIsolatedTestEnvironment({
+  home,
+  tmp,
+  playwrightBrowsersPath,
+  pathValue = SAFE_PATH
+} = {}) {
+  if (typeof home !== "string" || !home || typeof tmp !== "string" || !tmp) {
+    throw new Error("An isolated test HOME and temporary directory are required.");
+  }
+  const env = {
+    PATH: pathValue,
+    HOME: home,
+    TMPDIR: tmp,
+    TMP: tmp,
+    TEMP: tmp,
+    CI: "true",
+    NODE_ENV: "test"
+  };
+  if (typeof playwrightBrowsersPath === "string" && playwrightBrowsersPath) {
+    env.PLAYWRIGHT_BROWSERS_PATH = playwrightBrowsersPath;
+  }
+  return env;
+}
+
+async function prepareSandboxRoot() {
+  await mkdir(SANDBOX_ROOT, { recursive: true, mode: 0o755 });
+  const info = await lstat(SANDBOX_ROOT);
+  if (info.isSymbolicLink() || !info.isDirectory()) {
+    throw new Error("The E.V.O. test sandbox root is unsafe.");
+  }
+  await chmod(SANDBOX_ROOT, 0o755);
+}
+
+async function copyUntrustedWorkspace(sourceDirectory, destination) {
+  await cp(sourceDirectory, destination, {
+    recursive: true,
+    force: false,
+    errorOnExist: true,
+    filter: async sourcePath => {
+      if (sourcePath === sourceDirectory) return true;
+      const base = path.basename(sourcePath);
+      if (base === ".git" || base === "secrets" || base === ".env" || base.startsWith(".env.")) return false;
+      const info = await lstat(sourcePath);
+      return !info.isSymbolicLink() && (info.isDirectory() || info.isFile());
+    }
+  });
+}
+
+export async function runUntrustedTestsInSandbox({
+  sourceDirectory,
+  taskId,
+  testFiles,
+  nodePath = process.execPath,
+  timeoutMs = 60_000,
+  playwrightBrowsersPath = path.join(os.homedir(), ".cache", "ms-playwright")
+} = {}) {
+  if (process.platform !== "linux") {
+    throw new Error("E.V.O. refuses to run proposed tests without the Linux unprivileged-user sandbox.");
+  }
+  if (typeof sourceDirectory !== "string" || !path.isAbsolute(sourceDirectory) ||
+      typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId) ||
+      !Array.isArray(testFiles) || testFiles.length < 1 || testFiles.length > 500 ||
+      testFiles.some(file => typeof file !== "string" || path.isAbsolute(file) || file.split(/[\\/]/).some(part => !part || part === "." || part === ".."))) {
+    throw new Error("The E.V.O. test sandbox requires a bounded source directory, task ID and relative test-file list.");
+  }
+
+  await prepareSandboxRoot();
+  const sandboxDirectory = path.join(SANDBOX_ROOT, taskId + "-" + randomBytes(8).toString("hex"));
+  const home = path.join(sandboxDirectory, ".home");
+  const tmp = path.join(sandboxDirectory, ".tmp");
+  let created = false;
+
+  try {
+    created = true;
+    await copyUntrustedWorkspace(sourceDirectory, sandboxDirectory);
+    await mkdir(home, { recursive: true, mode: 0o700 });
+    await mkdir(tmp, { recursive: true, mode: 0o700 });
+
+    // The copied worktree belongs to an unprivileged account. It contains no
+    // .git metadata, environment files, symlinks or worker credentials.
+    await execFile("sudo", ["-n", "chown", "-R", "65534:65534", sandboxDirectory], {
+      timeout: 30_000, maxBuffer: 20_000, encoding: "utf8", windowsHide: true
+    });
+    const env = buildIsolatedTestEnvironment({ home, tmp, playwrightBrowsersPath });
+    const sandboxShell = `ip link set lo up && exec sudo -n -u '#65534' -g '#65534' -- sh -c 'echo ASTRION_EVO_TEST_SANDBOX_READY; exec "$@"' sandbox-test "$@"`;
+    const args = [
+      "-n", "unshare", "--net", "--",
+      "sh", "-c", sandboxShell, "astrion-evo-test-sandbox",
+      "env", "-i",
+      ...Object.entries(env).flatMap(([key, value]) => [key + "=" + value]),
+      nodePath, "--test", ...testFiles
+    ];
+    const result = await execFile("sudo", args, {
+      cwd: sandboxDirectory,
+      timeout: timeoutMs,
+      maxBuffer: 120_000,
+      encoding: "utf8",
+      windowsHide: true
+    });
+    return {
+      passed: true,
+      exitCode: 0,
+      stdout: String(result.stdout || ""),
+      stderr: String(result.stderr || ""),
+      sandboxed: true,
+      identity: "uid:65534", network: "loopback-only"
+    };
+  } catch (error) {
+    if (error.code === "ENOENT" && /sudo/.test(String(error.message || ""))) {
+      throw new Error("E.V.O. cannot find sudo; proposed tests are blocked rather than run with worker credentials.");
+    }
+    const sandboxMarker = (String(error.stdout || "") + String(error.stderr || "")).includes("ASTRION_EVO_TEST_SANDBOX_READY");
+    return {
+      passed: false,
+      exitCode: Number.isInteger(error.code) ? error.code : null,
+      timedOut: Boolean(error.killed || error.signal === "SIGTERM"),
+      stdout: String(error.stdout || ""),
+      stderr: String(error.stderr || ""),
+      error: String(error.message || error).slice(0, 500),
+      sandboxed: sandboxMarker,
+      identity: sandboxMarker ? "uid:65534" : null, network: sandboxMarker ? "loopback-only" : null
+    };
+  } finally {
+    if (created) await rm(sandboxDirectory, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+export const TEST_SANDBOX_POLICY = Object.freeze({
+  platform: "linux",
+  uid: 65534,
+  networkIsolation: "isolated network namespace; loopback only",
+  environment: ["PATH", "HOME", "TMPDIR", "TMP", "TEMP", "CI", "NODE_ENV", "PLAYWRIGHT_BROWSERS_PATH"],
+  excludedEntries: [".git", ".env", ".env.*", "secrets", "symlinks"]
+});
