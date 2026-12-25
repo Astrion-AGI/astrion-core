@@ -72,7 +72,7 @@ test("allows a new source file but never overwrites a path in the snapshot", asy
   assert.equal(result.files[0].operation, "create");
   await assert.rejects(createEngineeringCodeProposal({
     objective: "Add a new helper.", plan, repositoryFiles: [existing],
-    env, fetchImpl: fetchFor({ objective: "bad", files: [{
+    env, fetchImpl: fetchFor({ objective: "Add a new helper.", files: [{
       path: existing.path, operation: "create", content: "overwrite"
     }] })
   }), /cannot overwrite/);
