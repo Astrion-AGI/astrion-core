@@ -24,6 +24,7 @@ function task(overrides = {}) {
     state: "executing",
     revision: 4,
     result: null,
+    events: [],
     ...overrides
   };
 }
