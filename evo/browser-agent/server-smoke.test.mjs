@@ -21,6 +21,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
   const port = await freePort();
   const origin = `https://astrion-ci-${port}-${port}.app.github.dev`;
   const tokenFile = path.join("/tmp", "astrion-evo-api-token-" + port);
+  const accessKeyFile = path.join("/tmp", "astrion-evo-access-key-" + port);
   const child = spawn(process.execPath, ["server.mjs"], {
     cwd: here,
     env: {
@@ -28,6 +29,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       ASTRION_BROWSER_REMOTE: "1",
       ASTRION_BROWSER_PORT: String(port),
       ASTRION_EVO_API_TOKEN_FILE: tokenFile,
+      ASTRION_ACCESS_KEY_FILE: accessKeyFile,
       CODESPACES: "true",
       CODESPACE_NAME: `astrion-ci-${port}`,
       GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev",
@@ -122,7 +124,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(paired.status, 200, "one-tap pairing token should authenticate once");
     const reusedPairing = await fetch(base + "/login", { method: "POST", headers: { Origin: rewrittenOrigin, "Content-Type": "application/json", "x-evo-csrf": loginCsrf }, body: JSON.stringify({ pairingToken }) });
     assert.equal(reusedPairing.status, 401, "pairing token must be one-use");
-    const right = await login((await readFile("/tmp/astrion-evo-access-key", "utf8")).trim());
+    const right = await login((await readFile(accessKeyFile, "utf8")).trim());
     assert.equal(right.status, 200, "manual access-key login should remain available as fallback");
     const loginBody = await right.json();
     assert.match(loginBody.csrfToken, /^[a-f0-9]{64}$/);
@@ -276,5 +278,6 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));
     await unlink(tokenFile).catch(() => {});
+    await unlink(accessKeyFile).catch(() => {});
   }
 });
