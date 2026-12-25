@@ -124,10 +124,10 @@ The hosted execution feature flag `ASTRION_EVO_HOSTED_ENGINEERING_ENABLED` is in
 This is an engineering milestone, not a claim that E.V.O. is already permanently running or fully autonomous.
 ## Autonomous lifecycle worker integration (25 December 2026)
 
-- The hosted worker can now claim non-writing lifecycle states and advance one persisted step under the same per-claim fencing token used for execution.
+- The hosted worker can now claim non-writing lifecycle states and advance one persisted step under the same per-claim fencing token used for execution. Lifecycle claims are audited as lifecycle_claimed and do not consume the separate three-claim execution-recovery budget.
 - Repository inspection uses the task's exact pinned base commit; deterministic planning does not call a model provider.
 - Code and repair proposals remain disabled unless trusted configuration explicitly confirms a zero-cost Groq/Gemini provider. Each proposal is persisted for exact owner review before any code write.
-- The lifecycle claim migration is part of the schema compatibility preflight and is not applied to live Supabase. The worker remains disabled and the workflow is not on the repository's default branch, so no scheduled live operation is active.
+- The lifecycle claim and separate claim-accounting migrations are part of the schema compatibility preflight and are not applied to live Supabase. The worker remains disabled and the workflow is not on the repository's default branch, so no scheduled live operation is active.
 
 ## Engineering-task per-claim fencing (25 December 2026)
 - Every engineering-task claim now receives a fresh opaque `lease_token`, independent of `lease_owner` / worker ID. Reusing a GitHub runner identity cannot make an old invocation current again.
