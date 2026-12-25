@@ -226,3 +226,19 @@ test("only the requesting owner can explicitly requeue a lifecycle-paused task",
   assert.equal(resumed.result.lifecyclePause.resolvedBy, owner);
   assert.match(resumed.result.lifecyclePause.resolutionReason, /free provider quota/);
 });
+
+
+test("rejects invalid timestamps before creating or mutating durable task events", () => {
+  assert.throws(() => createEngineeringTask({
+    taskId, objective: "Build an operator.", requestedBy: owner,
+    repository: "Astrion-AGI/astrion-core", baseRef: "main", createdAt: "not-a-date"
+  }), /creation timestamp must be a valid date-time/);
+
+  const task = planningTask();
+  assert.throws(() => transitionEngineeringTask(task, {
+    to: "blocked", actor: "worker", message: "Invalid timestamp test.", at: "yesterday-ish"
+  }), /Event timestamp must be a valid date-time/);
+  assert.throws(() => attachEngineeringPlan(task, plan, {
+    actor: "worker", at: "invalid"
+  }), /Event timestamp must be a valid date-time/);
+});
