@@ -317,7 +317,7 @@ $("codespacesRestart").onclick = () => runCodespacesStopOrRestart("codespaces_re
 
 async function readCodeSnapshots(taskId = lastEngineeringTaskId, extraPaths = []) {
   if (!taskId) throw new Error("Register a persistent engineering task before reading source snapshots.");
-  const paths = [...new Set([...$("workspaceSourcePaths").value.split(/\\r?\\n/).map(value => value.trim()).filter(Boolean), ...extraPaths])];
+  const paths = [...new Set([...$("workspaceSourcePaths").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean), ...extraPaths])];
   if (!paths.length || paths.length > 20) throw new Error("Enter between 1 and 20 source paths, one per line.");
   const row = await waitWorkspaceCommand("engineering_task_read", { taskId, paths }, 90000);
   const files = row.result?.files;
