@@ -19,6 +19,7 @@
    - `20261225000500_evo_engineering_task_leases.sql`
    - `20261225000600_evo_hosted_engineering_task_read.sql`
    - `20261225000700_evo_hosted_engineering_task_read_constraint.sql`
+   - `20261225000800_evo_hosted_pr_publish_command.sql`
 4. Verify service-role-only RPC permissions, the hosted source-read lane, and the lease integration tests on a non-production Supabase project first.
 5. Verify the GitHub Actions workflow has the required Supabase service-role secret and that no token is printed or placed in artifacts.
 6. Confirm the GitHub Actions concurrency group permits only one hosted controller run at a time.
@@ -56,3 +57,14 @@ Rollback is to set `ASTRION_EVO_HOSTED_ENGINEERING_ENABLED=false` and `ASTRION_E
 - Real-device tests or decisions that cannot be established by CI.
 
 Everything else in the bounded engineering cycle should be automated once the owner explicitly activates the hosted worker.
+
+
+## Draft pull-request publication (separately gated)
+
+- ASTRION_EVO_PUBLISH_ENABLED remains false by default.
+- The hosted workflow does not currently pass a GitHub write token and retains read-only permissions.
+- Activation requires an explicit owner decision, a GitHub Actions token with only contents: write and pull-requests: write, and passing publisher tests in staging.
+- The dashboard action requires a separate one-time owner approval bound to the exact proposal hash and pinned base SHA.
+- The publisher rechecks the base branch, each file's expected Git blob SHA, the stored proposal hash and passing hosted test evidence.
+- It creates a deterministic branch and a draft pull request. It never merges, deploys, or changes the base branch.
+- If publication fails after approval consumption, the owner must review and approve a new attempt. Existing matching PRs are detected idempotently.
