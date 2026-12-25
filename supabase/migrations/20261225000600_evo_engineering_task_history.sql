@@ -14,7 +14,7 @@ AS $$
 DECLARE
   result jsonb;
 BEGIN
-  IF coalesce(auth.role(), '') <> 'service_role' THEN
+  IF coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
   END IF;
   IF p_owner_id IS NULL OR p_limit IS NULL OR p_limit < 1 OR p_limit > 50 THEN
