@@ -358,6 +358,9 @@ test("warning callback failure cannot mask an execution error or prevent lease r
 
 test("publishes a one-task, Codespaces-independent worker contract", () => {
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.maxTasksPerInvocation, 1);
+  assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.advancesNonWritingLifecycleStates, true);
+  assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.maxLifecycleClaims, 20);
+  assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.codeProposalRequiresExplicitZeroCostProviderConfirmation, true);
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.usesCodespaces, false);
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.startsBrowser, false);
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.releasesLeaseInFinally, true);
