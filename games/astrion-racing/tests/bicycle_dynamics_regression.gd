@@ -3,6 +3,8 @@ extends SceneTree
 const Model = preload("res://scripts/lab/bicycle_dynamics.gd")
 const STEP := 1.0 / 60.0
 
+var _failed := false
+
 func _initialize() -> void:
 	_run_tests()
 
@@ -67,6 +69,11 @@ func _run_tests() -> void:
 	var replay_b := _simulate(Model.default_state(), {"throttle": 0.7, "steer": -0.35}, parameters, 600)
 	_assert(replay_a == replay_b, "Identical fixed-step inputs must replay deterministically.")
 
+	if _failed:
+		push_error("ASTRION bicycle physics lab failed: one or more regression assertions failed.")
+		quit(1)
+		return
+
 	print("ASTRION bicycle physics lab passed: acceleration, braking, steering, tire grip limits, drift grip reduction and 15-second stability simulation.")
 	print("ASTRION bicycle lab telemetry: speed=%.2f m/s yaw_rate=%.3f rad/s lateral_speed=%.2f m/s" % [
 		mixed["longitudinal_speed"], mixed["yaw_rate"], mixed["lateral_speed"]
@@ -82,4 +89,4 @@ func _simulate(initial_state: Dictionary, controls: Dictionary, parameters: Dict
 func _assert(condition: bool, message: String) -> void:
 	if not condition:
 		push_error("ASTRION bicycle physics lab failed: " + message)
-		quit(1)
+		_failed = true
