@@ -134,7 +134,7 @@ A read-only catalog inspection confirms that production still has the older work
 - `evo_heartbeat_command(uuid)`
 - `evo_complete_command(uuid,jsonb,text)` and `evo_complete_command(uuid,jsonb,text,boolean)`
 
-The production catalog does not yet contain the new per-claim fencing columns or the corresponding fenced engineering/command RPC signatures. Therefore, the feature-branch hosted worker must remain disabled against this production database. The four migrations above are a required, ordered deployment set before any future activation; apply them only after staging validation and a separate owner approval.
+The production catalog does not yet contain the new per-claim fencing columns or the corresponding fenced engineering/command RPC signatures. Therefore, the feature-branch hosted worker must remain disabled against this production database. The four fencing migrations above are required before any future activation. The schema-compatibility probe (`20261225163000`) and durable event-history migration (`20261225170000`) are additional worker prerequisites. Apply the complete ordered set only after staging validation and a separate owner approval.
 
 ### Current Supabase advisor findings
 
@@ -144,7 +144,7 @@ The production catalog does not yet contain the new per-claim fencing columns or
 
 ### Safe next steps without spending
 
-1. Keep hosted engineering disabled and keep the four pending migrations unapplied.
+1. Keep hosted engineering disabled and keep all six pending worker migrations unapplied.
 2. Continue using the existing GitHub CI PostgreSQL reliability workflow to test the full migration chain and fenced RPC invariants.
 3. Before any production migration, obtain a separate staging environment with a confirmed zero-cost option or explicit owner approval of the quoted hourly charge.
 4. Re-run this baseline audit immediately before a future staging/production change; never rely on this dated snapshot as current state.
