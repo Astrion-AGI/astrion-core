@@ -110,6 +110,8 @@ export class EngineeringTaskStore {
 export const ENGINEERING_TASK_STORE_LIMITS = Object.freeze({
   maxSnapshotBytes: MAX_BODY_BYTES,
   operations: ["create", "get", "save", "claimNext", "heartbeat", "release"],
-  taskUpdatesRequireActiveLease: true,
+  taskUpdatesRequireVerifiedActor: true,
+  leasedWorkerUpdatesRequireActiveLease: true,
+  ownerUpdatesRequireOwnershipAndNoActiveLease: true,
   concurrency: "optimistic-revision"
 });
