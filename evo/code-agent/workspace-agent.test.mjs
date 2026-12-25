@@ -35,6 +35,10 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   const before = await getWorkspaceStatus();
   assert.equal(before.clean, false);
   assert.match(before.headSha, /^[a-f0-9]{40}$/);
+  await git(["update-ref", "refs/remotes/origin/feature", before.headSha]);
+  await writeFile(path.join(repo, "evo", "code-agent", "newer-base.mjs"), "export const newerBase = true;\\n");
+  await git(["add", "evo/code-agent/newer-base.mjs"]);
+  await git(["commit", "-m", "advance local main after approved base"]);
   const taskId = "task-workspace-001";
   const task = { objective: "Add a small generated helper", files: [
     { path: "evo/code-agent/generated.mjs", operation: "create", content: "export const generated = 42;\n" },
@@ -51,7 +55,7 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
     expiresAt: Date.now() + 60_000,
     nonce: randomBytes(16).toString("hex")
   };
-  const result = await createWorkspaceTask({ taskId, task, approval, requestedBy: ownerId });
+  const result = await createWorkspaceTask({ taskId, task, approval, requestedBy: ownerId, allowFetchedBase: true, baseRef: "feature" });
   assert.equal(result.existingWorkspacePreserved, true);
   assert.equal(result.commitCreated, false);
   assert.equal(result.branch, approval.branch);
