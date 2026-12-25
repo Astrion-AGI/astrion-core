@@ -39,8 +39,8 @@ BEGIN
 
   SELECT coalesce(array_agg(required_version ORDER BY required_version), ARRAY[]::text[])
   INTO v_missing
-  FROM unnest(v_required) AS required_version
-  WHERE NOT (required_version = ANY (v_applied));
+  FROM unnest(v_required) AS required(required_version)
+  WHERE NOT (required.required_version = ANY (v_applied));
 
   RETURN jsonb_build_object(
     'compatible', v_registry_available AND cardinality(v_missing) = 0,
