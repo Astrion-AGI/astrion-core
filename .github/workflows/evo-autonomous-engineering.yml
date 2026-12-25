@@ -12,6 +12,8 @@ on:
       - "evo/index.html"
       - "supabase/migrations/**"
       - "supabase/tests/**"
+      - "supabase/functions/api/**"
+      - "prototype/auth-client.mjs"
       - ".github/workflows/evo-hosted-control-worker.yml"
       - "evo/AUTONOMOUS_ENGINEERING_AGENT.md"
       - ".github/workflows/evo-autonomous-engineering.yml"
@@ -59,6 +61,14 @@ jobs:
           node --check evo/code-agent/workspace-agent.mjs
       - name: Run all code-agent regression tests
         run: node --test evo/code-agent/*.test.mjs
+      - name: Run auth-client regression tests
+        run: node --test prototype/auth-client.test.mjs
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run hosted worker wake adapter tests
+        run: deno test supabase/functions/api/_shared/worker-wake_test.ts
 
   database-reliability-tests:
     runs-on: ubuntu-24.04
@@ -125,3 +135,4 @@ jobs:
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_engineering_task_lease.test.sql
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_hosted_engineering_task_read_lane.test.sql
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_legacy_codespace_write_commands_disabled.test.sql
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_authorized_event_worker_wake.test.sql
