@@ -1,6 +1,6 @@
 # E.V.O. Autonomous Engineering Agent
 
-**Status: policy kernel and Codespaces-independent hosted executor implemented; live activation is intentionally disabled.**
+**Status: policy kernel, durable recovery supervisor, owner review feed and disabled-by-default hosted runner implemented; live activation is intentionally disabled.**
 
 ## Mission
 
@@ -21,7 +21,7 @@ The repository already contains:
 - A hosted GitHub Actions controller and a separate Codespaces browser/workspace worker.
 - A Codespaces-independent hosted engineering executor with disposable worktrees, fixed test suites, durable task leases and crash recovery.
 
-The remaining gap is operational activation and full end-to-end validation. The hosted executor is implemented, but its feature flag is off and its database migrations are not yet deployed. A stopped Codespace is not required for hosted engineering execution.
+The remaining gap is controlled operational activation and full end-to-end validation. A disabled-by-default GitHub Actions runner now provides a fresh five-minute invocation opportunity and processes at most one already-approved task per run. It is not activated: the feature flag remains off and its database migrations are not deployed to live Supabase. The runner uses a hosted Linux environment and does not require a running Codespace or a model/provider call for approved execution.
 
 ## Autonomy kernel
 
