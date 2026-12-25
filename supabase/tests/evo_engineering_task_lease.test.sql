@@ -408,4 +408,69 @@ BEGIN
 END;
 $evo_lease_acl$;
 
+
+DO $evo_lifecycle_claims$
+DECLARE
+  v_state text;
+  v_task_id text;
+  v_claim jsonb;
+BEGIN
+  PERFORM set_config('request.jwt.claim.role', 'service_role', true);
+  PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  FOREACH v_state IN ARRAY ARRAY['queued','inspecting','planning','repairing'] LOOP
+    v_task_id := 'task-life-claim-' || CASE v_state
+      WHEN 'queued' THEN '001'
+      WHEN 'inspecting' THEN '002'
+      WHEN 'planning' THEN '003'
+      ELSE '004'
+    END;
+    INSERT INTO private.evo_engineering_tasks (
+      task_id, requested_by, repository, base_ref, state, revision, snapshot, created_at, updated_at
+    ) VALUES (
+      v_task_id,
+      '55555555-5555-4555-8555-555555555555',
+      'Astrion-AGI/astrion-core',
+      'feat/astrion-racing-foundation',
+      v_state,
+      CASE WHEN v_state = 'queued' THEN 0 ELSE 1 END,
+      jsonb_build_object(
+        'taskId', v_task_id,
+        'requestedBy', '55555555-5555-4555-8555-555555555555',
+        'repository', 'Astrion-AGI/astrion-core',
+        'baseRef', 'feat/astrion-racing-foundation',
+        'baseSha', repeat('a', 40),
+        'state', v_state,
+        'revision', CASE WHEN v_state = 'queued' THEN 0 ELSE 1 END,
+        'events', CASE WHEN v_state = 'queued'
+          THEN jsonb_build_array(jsonb_build_object('revision', 0, 'from', NULL, 'to', 'queued', 'actor', 'owner', 'message', 'Task accepted.', 'at', now()))
+          ELSE jsonb_build_array(jsonb_build_object(
+            'revision', 1,
+            'from', CASE v_state WHEN 'inspecting' THEN 'queued' WHEN 'planning' THEN 'inspecting' ELSE 'testing' END,
+            'to', v_state,
+            'actor', 'fixture',
+            'message', 'Lifecycle claim fixture.',
+            'at', now()
+          ))
+        END
+      ),
+      now() - interval '1 day',
+      now() - interval '1 day'
+    );
+    v_claim := public.evo_claim_engineering_task('lifecycle-worker');
+    IF v_claim IS NULL OR v_claim->>'task_id' <> v_task_id OR v_claim->>'lease_owner' <> 'lifecycle-worker' THEN
+      RAISE EXCEPTION 'Fenced worker did not claim eligible lifecycle state %; received %.', v_state, coalesce(v_claim->>'task_id', 'null');
+    END IF;
+    IF v_claim->>'lease_token' IS NULL OR (v_claim->>'lease_history_complete')::boolean IS DISTINCT FROM true THEN
+      RAISE EXCEPTION 'Lifecycle claim did not include a fenced token and complete lease history for %.', v_state;
+    END IF;
+    IF public.evo_release_engineering_task(v_task_id, 'lifecycle-worker', (v_claim->>'lease_token')::uuid) IS NOT TRUE THEN
+      RAISE EXCEPTION 'Lifecycle worker could not release its lease for %.', v_state;
+    END IF;
+    UPDATE private.evo_engineering_tasks
+    SET state = 'blocked', snapshot = jsonb_set(snapshot, '{state}', '"blocked"'::jsonb)
+    WHERE task_id = v_task_id;
+  END LOOP;
+END;
+$evo_lifecycle_claims$;
+
 ROLLBACK;

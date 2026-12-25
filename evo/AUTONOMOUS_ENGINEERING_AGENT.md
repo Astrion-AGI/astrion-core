@@ -21,7 +21,7 @@ The repository already contains:
 - A hosted GitHub Actions controller and a separate Codespaces browser/workspace worker.
 - A Codespaces-independent hosted engineering executor with disposable worktrees, fixed test suites, durable task leases and crash recovery.
 
-The remaining gap is controlled operational activation, live database health verification and full end-to-end staging validation. A read-only GitHub Actions health monitor now detects missing, failed, stuck or stale worker invocations without touching task data, and follows the ref that launched the monitor rather than assuming `main`. A disabled-by-default GitHub Actions runner now provides a fresh five-minute invocation opportunity and processes at most one already-approved task per run. It is not activated: the feature flag remains off and its database migrations are not deployed to live Supabase. The runner uses a hosted Linux environment and does not require a running Codespace or a model/provider call for approved execution.
+The remaining gap is controlled operational activation, live database health verification and full end-to-end staging validation. A read-only GitHub Actions health monitor detects missing, failed, stuck or stale worker invocations and follows the workflow's actual ref. The disabled-by-default hosted runner now has a durable lifecycle adapter for queued, inspecting, planning and repair tasks, plus the fenced execution/recovery lane. It advances at most one step/task per invocation; deterministic inspection/planning do not require a provider, while code proposals remain gated by explicit zero-cost provider confirmation and exact owner approval before writes. It is not activated: feature flags remain off, the new migrations are not deployed to live Supabase, and the worker workflow is not on the repository's default main branch.
 
 ## Autonomy kernel
 
@@ -111,7 +111,7 @@ The free-provider confirmation must come from trusted server-side configuration 
 ## Current release status
 
 The policy kernel and hosted execution engine are implemented on `feat/evo-hosted-engineering-executor`. The hosted worker now has a path to:
-- Claim one persisted `executing` or `testing` task using a three-minute database lease.
+- Claim one persisted lifecycle (queued, inspecting, planning, repairing) or execution (executing, testing) task using a three-minute database lease.
 - Heartbeat the lease while it works and allow another scheduled run to recover an expired lease.
 - Fetch and verify the exact task base ref and SHA; source snapshots are read directly from that pinned Git commit, without a Codespace.
 - Create a disposable isolated Git worktree, apply only the owner-approved proposal, run fixed tests concurrently, persist bounded evidence, and clean up the worktree.
@@ -122,6 +122,13 @@ The policy kernel and hosted execution engine are implemented on `feat/evo-hoste
 The hosted execution feature flag `ASTRION_EVO_HOSTED_ENGINEERING_ENABLED` is intentionally not set, and the new Supabase migrations have not been applied to the live project. Model proposals and repairs also require the separate `ASTRION_EVO_FREE_PROVIDER_CONFIRMED=true` flag. Therefore this branch contains the implementation but has **not** activated unattended live execution, made model API calls, or changed the live database. Activation requires successful CI, a review of the deployment prerequisites, and explicit founder approval.
 
 This is an engineering milestone, not a claim that E.V.O. is already permanently running or fully autonomous.
+## Autonomous lifecycle worker integration (25 December 2026)
+
+- The hosted worker can now claim non-writing lifecycle states and advance one persisted step under the same per-claim fencing token used for execution.
+- Repository inspection uses the task's exact pinned base commit; deterministic planning does not call a model provider.
+- Code and repair proposals remain disabled unless trusted configuration explicitly confirms a zero-cost Groq/Gemini provider. Each proposal is persisted for exact owner review before any code write.
+- The lifecycle claim migration is part of the schema compatibility preflight and is not applied to live Supabase. The worker remains disabled and the workflow is not on the repository's default branch, so no scheduled live operation is active.
+
 ## Engineering-task per-claim fencing (25 December 2026)
 - Every engineering-task claim now receives a fresh opaque `lease_token`, independent of `lease_owner` / worker ID. Reusing a GitHub runner identity cannot make an old invocation current again.
 - Heartbeat, release, and snapshot updates require the exact token. Old worker-ID-only heartbeat/release RPCs and the earlier worker-ID-only leased-update RPC are revoked from `service_role`.

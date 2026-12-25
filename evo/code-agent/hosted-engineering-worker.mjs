@@ -26,6 +26,7 @@ export async function processOneLeasedEngineeringTask({
   resolveBaseSha,
   startHeartbeat = startEngineeringTaskHeartbeat,
   executeTask = executeApprovedEngineeringTask,
+  advanceLifecycle = null,
   nonceFactory = () => randomBytes(16).toString("hex"),
   onResult = noop,
   onWarning = noop
@@ -105,7 +106,7 @@ export async function processOneLeasedEngineeringTask({
         leaseHistoryComplete: claim.lease_history_complete === true,
         now: Date.now()
       });
-      if (!["resume_prewrite_execution", "finalize_verified_checkpoint"].includes(recovery.decision)) {
+      if (!["resume_prewrite_execution", "finalize_verified_checkpoint", "resume_lifecycle"].includes(recovery.decision)) {
         const blocked = transitionEngineeringTask(stored.snapshot, {
           to: "blocked",
           actor: EXECUTOR_ACTOR,
@@ -132,6 +133,35 @@ export async function processOneLeasedEngineeringTask({
           recovery
         };
         onResult(taskId, "blocked");
+      } else if (recovery.decision === "resume_lifecycle") {
+        if (typeof advanceLifecycle !== "function") {
+          result = {
+            processed: true, taskId, status: stored.snapshot.state,
+            lifecycle: { advanced: false, waiting: true, reason: "lifecycle_adapter_unavailable" },
+            recovery
+          };
+        } else {
+          const lifecycle = await advanceLifecycle({
+            stored,
+            store: leasedStore,
+            readStore: store,
+            signal: leaseController.signal
+          });
+          if (leaseController.signal.aborted) throw leaseController.signal.reason;
+          result = {
+            processed: true,
+            taskId,
+            status: lifecycle?.task?.state || stored.snapshot.state,
+            lifecycle: {
+              advanced: lifecycle?.advanced === true,
+              waiting: lifecycle?.waiting === true,
+              reason: typeof lifecycle?.reason === "string" ? lifecycle.reason : null,
+              requiresOwner: lifecycle?.requiresOwner === true
+            },
+            recovery
+          };
+        }
+        onResult(taskId, result.status);
       } else {
       let baseSha = stored.snapshot.result?.hostedExecution?.baseSha || "";
       if (stored.snapshot.state === "executing") {
@@ -204,6 +234,9 @@ export async function processOneLeasedEngineeringTask({
 
 export const HOSTED_ENGINEERING_WORKER_POLICY = Object.freeze({
   maxTasksPerInvocation: 1,
+  advancesNonWritingLifecycleStates: true,
+  maxLifecycleClaims: 20,
+  codeProposalRequiresExplicitZeroCostProviderConfirmation: true,
   requiresAppendOnlyTaskEventLedger: true,
   requiresExactWorkerLease: true,
   requiresPerClaimLeaseToken: true,

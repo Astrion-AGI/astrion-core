@@ -358,6 +358,9 @@ test("warning callback failure cannot mask an execution error or prevent lease r
 
 test("publishes a one-task, Codespaces-independent worker contract", () => {
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.maxTasksPerInvocation, 1);
+  assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.advancesNonWritingLifecycleStates, true);
+  assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.maxLifecycleClaims, 20);
+  assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.codeProposalRequiresExplicitZeroCostProviderConfirmation, true);
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.usesCodespaces, false);
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.startsBrowser, false);
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.releasesLeaseInFinally, true);
@@ -400,4 +403,44 @@ test("a lease release transport error does not mask the original execution failu
     onWarning: h.onWarning, onResult: h.onResult
   }), /original executor failure/);
   assert.equal(h.calls.warnings[0][0], "task_lease_release_failed");
+});
+
+test("advances a queued task through the lifecycle adapter under the exact fenced lease", async () => {
+  const snapshot = createEngineeringTask({
+    taskId,
+    objective: "Advance a queued lifecycle task.",
+    requestedBy: "owner-123",
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "feat/astrion-racing-foundation",
+    baseSha,
+    createdAt: "2026-12-25T12:00:00.000Z"
+  });
+  const h = harness({ snapshot });
+  let executionCalls = 0;
+  let lifecycleCalls = 0;
+  const result = await processOneLeasedEngineeringTask({
+    store: h.store, workerId, workspace, runTests,
+    resolveBaseSha: async () => baseSha,
+    startHeartbeat: h.startHeartbeat,
+    executeTask: async () => { executionCalls++; return { status: "ready_for_review" }; },
+    advanceLifecycle: async args => {
+      lifecycleCalls++;
+      assert.equal(args.stored.snapshot.state, "queued");
+      assert.equal(args.readStore, h.store);
+      const next = transitionEngineeringTask(args.stored.snapshot, {
+        to: "inspecting", actor: "evo-lifecycle", message: "Queued task accepted.", at: "2026-12-25T12:00:01.000Z"
+      });
+      const saved = await args.store.save(next, args.stored.revision);
+      assert.equal(h.calls.save[0].actor.workerId, workerId);
+      assert.equal(h.calls.save[0].actor.leaseToken, leaseToken);
+      return { advanced: true, task: saved.snapshot, revision: saved.revision };
+    },
+    onWarning: h.onWarning, onResult: h.onResult
+  });
+  assert.equal(lifecycleCalls, 1);
+  assert.equal(executionCalls, 0);
+  assert.equal(result.status, "inspecting");
+  assert.equal(result.lifecycle.advanced, true);
+  assert.equal(result.leaseReleased, true);
+  assert.equal(h.calls.release.length, 1);
 });

@@ -220,3 +220,33 @@ test("publishes explicit no-write-replay and independent-checkpoint invariants",
   assert.equal(ENGINEERING_RECOVERY_POLICY.requiresIndependentCheckpointValidation, true);
   assert.equal(ENGINEERING_RECOVERY_POLICY.maxClaims, 3);
 });
+
+test("permits bounded claims for queued and planning lifecycle states", () => {
+  for (const state of ["queued", "planning"]) {
+    const result = assessEngineeringRecovery({
+      task: taskIn(state),
+      lease: expiredLease,
+      leaseEvents: claims(1),
+      leaseHistoryComplete: true,
+      now
+    });
+    assert.equal(result.decision, "resume_lifecycle");
+    assert.equal(result.automaticWriteReplay, false);
+  }
+});
+
+test("fails closed on incomplete or exhausted lifecycle lease history", () => {
+  const task = taskIn("queued");
+  const incomplete = assessEngineeringRecovery({
+    task, lease: expiredLease, leaseEvents: claims(1),
+    leaseHistoryComplete: false, now
+  });
+  assert.equal(incomplete.decision, "owner_review");
+  assert.equal(incomplete.reason, "lease_history_incomplete");
+  const exhausted = assessEngineeringRecovery({
+    task, lease: expiredLease, leaseEvents: claims(20),
+    leaseHistoryComplete: true, now
+  });
+  assert.equal(exhausted.decision, "owner_review");
+  assert.equal(exhausted.reason, "lifecycle_claim_limit_reached");
+});
