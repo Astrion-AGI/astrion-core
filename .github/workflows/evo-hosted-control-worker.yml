@@ -12,6 +12,7 @@ on:
       - ".github/workflows/evo-hosted-control-worker.yml"
       - "evo/browser-agent/**"
       - "evo/index.html"
+      - ".devcontainer/**"
       - "supabase/migrations/**"
 
 permissions:
