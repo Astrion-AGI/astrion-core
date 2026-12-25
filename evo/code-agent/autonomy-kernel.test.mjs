@@ -28,11 +28,18 @@ test("creates a bounded ASTRION mission with zero-cost and file limits", () => {
   assert.throws(() => createAutonomyMission({ ...mission, baseRef: "../main" }), /unsafe/);
 });
 
-test("allows bounded read, planning, test and local branch actions without human interruption", () => {
-  for (const action of ["inspect_repository", "read_repository_file", "run_fixed_tests", "generate_plan"]) {
-    assert.equal(evaluateAutonomyAction({ action, mission, task }).decision, "allow");
+test("allows bounded actions only in their matching task states", () => {
+  const cases = [
+    ["inspect_repository", "queued"],
+    ["read_repository_file", "inspecting"],
+    ["run_fixed_tests", "testing"],
+    ["generate_plan", "inspecting"],
+    ["create_isolated_branch", "executing"]
+  ];
+  for (const [action, state] of cases) {
+    assert.equal(evaluateAutonomyAction({ action, mission, task: { ...task, state } }).decision, "allow", action);
   }
-  assert.equal(evaluateAutonomyAction({ action: "create_isolated_branch", mission, task }).decision, "allow");
+  assert.equal(evaluateAutonomyAction({ action: "run_fixed_tests", mission, task }).decision, "deny");
 });
 
 test("allows model proposals only with an explicitly confirmed zero-cost provider", () => {
