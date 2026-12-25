@@ -37,7 +37,7 @@ test("finds only the ASTRION quality run for the exact execution commit", async 
     { id: 12, name: "Other workflow", head_sha: sha, event: "push", created_at: "2026-12-25T20:00:00Z" },
     { id: 13, name: "ASTRION quality checks", head_sha: "b".repeat(40), event: "push", created_at: "2026-12-25T20:02:00Z" },
     { id: 14, name: "ASTRION quality checks", head_sha: sha, event: "push", status: "in_progress", created_at: "2026-12-25T20:01:00Z" },
-    { id: 15, name: "ASTRION quality checks", head_sha: sha, event: "pull_request", status: "completed", conclusion: "success", created_at: "2026-12-25T20:03:00Z" }
+    { id: 15, name: "ASTRION quality checks", workflow_id: 455643523, path: ".github/workflows/quality.yml", repository: { full_name: "Astrion-AGI/astrion-core" }, head_sha: sha, event: "pull_request", status: "completed", conclusion: "success", created_at: "2026-12-25T20:03:00Z" }
   ] } }]);
   const reader = createGitHubCiEvidenceReader({ token: "test-token", fetchImpl: fake.fetchImpl });
   assert.deepEqual(await reader.findLatestQualityRun({ repository: "Astrion-AGI/astrion-core", commitSha: sha }), {
