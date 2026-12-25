@@ -14,11 +14,16 @@ const BRAKE_POWER := 28.0 # m/s^2; braking stops instead of reversing
 const COAST_DECELERATION := 6.0
 const STEERING_RATE := 2.0
 const TAU := PI * 2.0
+const BicycleDynamics = preload("res://scripts/lab/bicycle_dynamics.gd")
+const PHYSICS_STEP := 1.0 / 60.0
 
 var speed := 0.0
 var steering := 0.0
 var track_angle := 0.0
 var lateral_offset := 0.0
+var physics_parameters: Dictionary = BicycleDynamics.default_parameters()
+var physics_state: Dictionary = BicycleDynamics.default_state()
+var physics_accumulator := 0.0
 var car: Node3D
 var camera: Camera3D
 var speed_label: Label
@@ -35,6 +40,7 @@ var touch_accelerate := false
 var touch_brake := false
 var touch_left := false
 var touch_right := false
+var touch_drift := false
 var opponent_cars: Array[Node3D] = []
 var opponent_angles: Array[float] = []
 var opponent_speeds: Array[float] = [48.0, 52.0, 56.0]
@@ -60,6 +66,10 @@ static func calculate_speed(current_speed: float, throttle: float, brake_input: 
 	return move_toward(current_speed, 0.0, COAST_DECELERATION * delta)
 
 func _ready() -> void:
+	physics_parameters["max_speed"] = MAX_SPEED
+	physics_state = BicycleDynamics.default_state()
+	physics_state["position"] = Vector2(0.0, -TRACK_RADIUS_Z)
+	physics_state["heading"] = PI * 0.5
 	_build_world()
 	_build_track()
 	_build_scenery()
@@ -602,11 +612,12 @@ func _build_hud() -> void:
 	pedal_group.anchor_top = 1.0
 	pedal_group.anchor_right = 1.0
 	pedal_group.anchor_bottom = 1.0
-	pedal_group.offset_left = -224.0
+	pedal_group.offset_left = -320.0
 	pedal_group.offset_top = -112.0
 	pedal_group.offset_right = -24.0
 	pedal_group.offset_bottom = -20.0
 	hud.add_child(pedal_group)
+	_add_hold_button(pedal_group, "DRIFT", _set_touch_drift)
 	_add_hold_button(pedal_group, "Brake", _set_touch_brake)
 	_add_hold_button(pedal_group, "GO", _set_touch_accelerate)
 
@@ -651,6 +662,9 @@ func _set_touch_brake(value: bool) -> void:
 func _set_touch_accelerate(value: bool) -> void:
 	touch_accelerate = value
 
+func _set_touch_drift(value: bool) -> void:
+	touch_drift = value
+
 func _on_quality_selected(index: int) -> void:
 	_apply_quality(_resolve_auto_quality() if index == 0 else index)
 
@@ -676,6 +690,10 @@ func _finish_race() -> void:
 	touch_brake = false
 	touch_left = false
 	touch_right = false
+	touch_drift = false
+	physics_state["longitudinal_speed"] = 0.0
+	physics_state["lateral_speed"] = 0.0
+	physics_state["yaw_rate"] = 0.0
 	pause_button.disabled = true
 	speed_label.text = "ASTRION RACING  |  0 km/h"
 	lap_label.text = "LAP %02d COMPLETE  |  RACE TIME %s" % [RACE_LAPS, _format_race_time(race_elapsed)]
@@ -685,17 +703,60 @@ func _finish_race() -> void:
 func _restart_race() -> void:
 	get_tree().reload_current_scene()
 
-func _update_car_pose(delta: float) -> void:
-	var angle := track_angle - PI * 0.5
-	var derivative := Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle))
-	var local_radius := maxf(derivative.length(), 1.0)
-	track_angle += speed * delta / local_radius
-	angle = track_angle - PI * 0.5
-	var tangent := _oval_tangent(angle)
-	var center := _oval_point(angle)
-	var side := _oval_side(angle)
-	car.position = center + side * lateral_offset + Vector3.UP * 0.65
-	car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.12
+func _step_player_physics(throttle: float, brake_input: float, steer_input: float, drift: bool, delta: float) -> void:
+	physics_accumulator += minf(delta, 0.1)
+	while physics_accumulator >= PHYSICS_STEP:
+		var position: Vector2 = physics_state["position"]
+		var raw_angle := atan2(position.y / TRACK_RADIUS_Z, position.x / TRACK_RADIUS_X)
+		var sin_angle := sin(raw_angle)
+		var cos_angle := cos(raw_angle)
+		var curvature_denominator := pow(
+			TRACK_RADIUS_X * TRACK_RADIUS_X * sin_angle * sin_angle +
+			TRACK_RADIUS_Z * TRACK_RADIUS_Z * cos_angle * cos_angle,
+			1.5
+		)
+		var curvature := TRACK_RADIUS_X * TRACK_RADIUS_Z / maxf(curvature_denominator, 0.001)
+		var speed_ratio := clampf(absf(speed) / MAX_SPEED, 0.0, 1.0)
+		var steering_scale := lerpf(1.0, float(physics_parameters["high_speed_steering_scale"]), speed_ratio)
+		# Feed-forward steering supplies the oval's natural cornering; player input adds a controllable line change.
+		var track_steer := atan(float(physics_parameters["wheelbase"]) * curvature) / maxf(
+			float(physics_parameters["max_steering_angle"]) * steering_scale, 0.01
+		)
+		var combined_steer := clampf(track_steer + steer_input, -1.0, 1.0)
+		var old_angle := raw_angle
+		physics_state = BicycleDynamics.step(physics_state, {
+			"throttle": throttle,
+			"brake": brake_input,
+			"steer": combined_steer,
+			"drift": drift
+		}, physics_parameters, PHYSICS_STEP)
+		position = physics_state["position"]
+		raw_angle = atan2(position.y / TRACK_RADIUS_Z, position.x / TRACK_RADIUS_X)
+		track_angle += wrapf(raw_angle - old_angle, -PI, PI)
+
+		# Project the car back to the road edge on barrier contact and dissipate lateral energy.
+		var center := _oval_point(raw_angle)
+		var side := _oval_side(raw_angle)
+		var side_2d := Vector2(side.x, side.z)
+		var offset := Vector2(position.x - center.x, position.y - center.z).dot(side_2d)
+		var lateral_limit := ROAD_WIDTH * 0.5 - 2.0
+		var clamped_offset := clampf(offset, -lateral_limit, lateral_limit)
+		if not is_equal_approx(offset, clamped_offset):
+			position = Vector2(center.x, center.z) + side_2d * clamped_offset
+			physics_state["position"] = position
+			physics_state["lateral_speed"] = -float(physics_state["lateral_speed"]) * 0.12
+			physics_state["yaw_rate"] = float(physics_state["yaw_rate"]) * 0.55
+			physics_state["longitudinal_speed"] = move_toward(
+				float(physics_state["longitudinal_speed"]), 0.0, 30.0 * PHYSICS_STEP
+			)
+		lateral_offset = clamped_offset
+		physics_accumulator -= PHYSICS_STEP
+	speed = float(physics_state["longitudinal_speed"])
+
+func _update_car_pose(_delta: float) -> void:
+	var position: Vector2 = physics_state["position"]
+	car.position = Vector3(position.x, 0.65, position.y)
+	car.rotation.y = PI + float(physics_state["heading"])
 
 func _process(delta: float) -> void:
 	if paused or race_finished:
@@ -709,21 +770,12 @@ func _process(delta: float) -> void:
 		touch_left,
 		touch_right
 	)
-	speed = calculate_speed(speed, throttle, brake_input, delta)
 
 	race_elapsed += delta
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
-	var lateral_limit := ROAD_WIDTH * 0.5 - 2.0
-	var desired_lateral_offset := lateral_offset + steering * (2.5 + absf(speed) * 0.03) * delta
-	var barrier_contact := desired_lateral_offset < -lateral_limit or desired_lateral_offset > lateral_limit
-	lateral_offset = clampf(desired_lateral_offset, -lateral_limit, lateral_limit)
-	if barrier_contact:
-		# Scraping the safety barrier costs speed instead of allowing the car to clip through it.
-		speed = move_toward(speed, 0.0, 30.0 * delta)
-		steering = move_toward(steering, 0.0, 2.5 * delta)
+	_step_player_physics(throttle, brake_input, steering, touch_drift or Input.is_key_pressed(KEY_SHIFT), delta)
 	_update_car_pose(delta)
 	_update_opponent_poses(delta)
-
 	var crossed_lap := int(floor(maxf(track_angle, 0.0) / TAU))
 	if crossed_lap > completed_laps:
 		completed_laps = crossed_lap
