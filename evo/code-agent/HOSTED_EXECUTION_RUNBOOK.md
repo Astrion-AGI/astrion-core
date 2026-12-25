@@ -14,7 +14,7 @@
 
 Before the worker can attempt a task claim, it calls the service-role-only, read-only `evo_check_engineering_schema_compatibility` RPC. The worker fails closed if the RPC is unavailable, the migration registry cannot be read, the evidence is malformed, or any required version is missing.
 
-The worker compatibility preflight requires these four fenced-write migrations plus the durable task-event-history migration:
+The worker compatibility preflight requires the four fenced-write migrations plus the durable task-event-history and lifecycle-claim migrations:
 - `20261225153000_evo_lease_bound_task_updates.sql`
 - `20261225154000_evo_owner_task_updates.sql`
 - `20261225155000_evo_command_lease_token_fencing.sql`
@@ -65,7 +65,7 @@ Immediately disable the feature flag if any of these occur:
 - Test output, model output or repository content attempts to override worker policy.
 - The worker cannot prove zero provider cost or cannot safely clean its worktree.
 
-Rollback is to set `ASTRION_EVO_HOSTED_ENGINEERING_ENABLED=false` and `ASTRION_EVO_FREE_PROVIDER_CONFIRMED=false`, stop the hosted workflow, and leave any unfinished task in a recoverable `executing`, `testing` or `blocked` state for inspection. Do not delete task history or silently retry a failed write.
+Rollback is to set `ASTRION_EVO_HOSTED_ENGINEERING_ENABLED=false` and `ASTRION_EVO_FREE_PROVIDER_CONFIRMED=false`, stop the hosted workflow, and leave any unfinished task in its persisted `queued`, `inspecting`, `planning`, `repairing`, `executing`, `testing` or `blocked` state for inspection. Do not delete task history or silently retry a failed write.
 
 ## Expected owner interruption points
 
@@ -90,7 +90,7 @@ Everything else in the bounded engineering cycle should be automated once the ow
 - A pre-write `executing` task may resume only when the complete lease history is available, the claim count is below the three-claim ceiling, the task event chain is valid, and the exact consumed owner approval still binds to the same proposal and base commit.
 - A `testing` task may finalize only when the hosted executor's full persisted-checkpoint integrity verifier accepts all test suites, sandbox evidence, branch/file bindings and timestamps.
 - Missing/truncated lease history, corrupt task events, exhausted claims, missing approval, invalid checkpoints and ambiguous interruption after the write boundary are saved as `blocked` with a structured recovery reason. The worker never repeats an ambiguous write.
-- The claim response extension and worker integration are committed on the feature branch only. The associated migration `20261225170000_evo_durable_task_event_history.sql` remains unapplied to live Supabase; hosted engineering remains disabled.
+- The claim response extension and worker integration are committed on the feature branch only. The associated migrations `20261225170000_evo_durable_task_event_history.sql` and `20261225180000_evo_lifecycle_task_claims.sql` remain unapplied to live Supabase; hosted engineering remains disabled.
 
 ## Scheduled hosted engineering runner (25 December 2026)
 
