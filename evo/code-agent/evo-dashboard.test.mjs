@@ -31,3 +31,17 @@ test("founder dashboard renders persisted engineering audit events as safe text"
   assert.match(match[1], /meta\.textContent = "Revision "/);
   assert.match(match[1], /renderEngineeringActivity\(task\);/);
 });
+
+test("founder dashboard shows safe owner-readable recovery decisions and attempt history", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /id="workspaceTaskRecovery"/);
+  assert.match(html, /id="workspaceTaskRecoveryContent"/);
+  const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
+  assert.ok(match);
+  assert.match(match[1], /function renderEngineeringRecovery\(task\)/);
+  assert.match(match[1], /recovery\.ownerMessage/);
+  assert.match(match[1], /recovery\.nextStep/);
+  assert.match(match[1], /history\.claimCount/);
+  assert.match(match[1], /heading\.textContent/);
+  assert.match(match[1], /renderEngineeringRecovery\(task\);/);
+});
