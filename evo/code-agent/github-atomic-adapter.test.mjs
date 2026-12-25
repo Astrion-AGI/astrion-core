@@ -82,7 +82,7 @@ test("rejects unsafe repository paths, branches and tree entries before requests
   await assert.rejects(adapter.createBranch("Astrion-AGI/astrion-core", "main", sha1), /evo\/task-/);
   await assert.rejects(adapter.createTree("Astrion-AGI/astrion-core", [
     { path: ".github/workflows/deploy.yml", mode: "100644", type: "blob", content: "bad" }
-  ], sha1), /path is unsafe/);
+  ], sha1), /outside the E.V.O. coding allowlist/);
   assert.equal(fake.calls.length, 0);
 });
 
