@@ -86,3 +86,13 @@
 - Exported ARM64 Android debug APK, package com.astrion.racing version 0.1.0. apksigner verified v1/v2/v3 signatures; ZIP integrity and package ID checks passed.
 - APK SHA-256: 0b2e0fb07b52b9aa20548a237d9636555394d4513f3933d5f527e67632ba77a3. Artifact ID 17878700061, available until 2027-01-01.
 - Physical Android installation, touch-control feel, FPS, thermals and battery behaviour remain untested. No release build or public deployment was performed.
+
+
+## 2026-12-25 — Nitro boost and barrier damage milestone
+- Added a finite nitro resource with mobile NITRO hold control and desktop Space input. Boost increases engine force and the temporary speed cap while throttle is held; charge recharges after release.
+- Added barrier damage accumulation and a HUD damage meter. Damage progressively reduces engine output; barrier contact continues to clamp the car to the road and penalize speed.
+- Added whole-race regression coverage for nitro consumption/acceleration and barrier damage.
+- GitHub Actions run #123 (ID 51861923950) passed all Godot 4.4.1 import, scene, control, three-lap race, physics lab, VehicleBody3D, track AI and rendered-frame checks.
+- Exported a new ARM64 Android debug APK. apksigner verified v1/v2/v3 signatures; ZIP integrity and package com.astrion.racing version 0.1.0 checks passed.
+- APK SHA-256: 0747ab92dcca35d8a31d2d938373153fbdd752aad69371c95aca2d6b86672ad2. Artifact ID 17877976994, expires 2027-01-01.
+- Physical Android testing remains pending. The current project is still a playable prototype, not a release-ready full game.
