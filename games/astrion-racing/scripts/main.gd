@@ -318,11 +318,13 @@ func _build_scenery() -> void:
 			instance_index += 1
 
 	var trunk_instance := MultiMeshInstance3D.new()
+	trunk_instance.name = "TreeTrunks"
 	trunk_instance.multimesh = trunks
 	trunk_instance.material_override = _material(Color(0.22, 0.12, 0.07), 0.95)
 	add_child(trunk_instance)
 
 	var crown_instance := MultiMeshInstance3D.new()
+	crown_instance.name = "TreeCanopies"
 	crown_instance.multimesh = crowns
 	var foliage_material := _material(Color.WHITE, 0.92)
 	foliage_material.vertex_color_use_as_albedo = true
