@@ -149,6 +149,28 @@ test("keeps autonomous planning disabled unless both explicit free-provider gate
   assert.equal(inspectionCalls, 0);
 });
 
+test("refuses paid or unapproved providers before repository inspection", async () => {
+  const task = createEngineeringTask({
+    taskId, objective: "Prepare a bounded source change.", requestedBy: owner,
+    repository: "Astrion-AGI/astrion-core", baseRef: "main"
+  });
+  const store = createStore(task);
+  let inspectionCalls = 0;
+  const handle = createEngineeringTaskCommandHandler({
+    store,
+    getGitHubToken: () => "read-token",
+    env: {
+      ASTRION_EVO_AUTOPREPARE_ENABLED: "true",
+      ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "true",
+      ASTRION_EVO_PROVIDER: "openai"
+    },
+    inspectorFactory: () => async () => { inspectionCalls += 1; throw new Error("must not inspect"); }
+  });
+  await assert.rejects(handle("engineering-task-attach", { taskId, autoGenerate: true }, owner), /approved free Groq or Gemini/);
+  assert.equal(inspectionCalls, 0);
+  assert.equal(store.current().state, "queued");
+});
+
 test("autonomously inspects, plans and proposes without writing, then waits for owner approval", async () => {
   const task = createEngineeringTask({
     taskId, objective: "Add a bounded source helper.", requestedBy: owner,
