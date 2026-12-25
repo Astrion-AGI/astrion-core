@@ -8,6 +8,7 @@ func _initialize() -> void:
 	call_deferred("_run_benchmark")
 
 func _run_benchmark() -> void:
+	Engine.physics_ticks_per_second = PHYSICS_FRAMES
 	var test_world := Node3D.new()
 	root.add_child(test_world)
 
@@ -47,21 +48,21 @@ func _run_benchmark() -> void:
 
 	# Allow suspension to settle before measuring.
 	for frame in range(90):
-		await physics_frame
+		await process_frame
 
 	# Acceleration test.
 	vehicle.engine_force = 45.0
 	vehicle.brake = 0.0
 	vehicle.steering = 0.0
 	for frame in range(180):
-		await physics_frame
+		await process_frame
 	var acceleration_speed := vehicle.linear_velocity.length()
 
 	# Braking test from the attained speed.
 	vehicle.engine_force = 0.0
 	vehicle.brake = 30.0
 	for frame in range(120):
-		await physics_frame
+		await process_frame
 	var braking_speed := vehicle.linear_velocity.length()
 
 	# Steering response test at low throttle.
@@ -69,7 +70,7 @@ func _run_benchmark() -> void:
 	vehicle.engine_force = 25.0
 	vehicle.steering = 0.28
 	for frame in range(120):
-		await physics_frame
+		await process_frame
 	var steering_yaw_rate := absf(vehicle.angular_velocity.y)
 
 	print("ASTRION VehicleBody3D baseline: accel_speed=%.3f m/s brake_speed=%.3f m/s yaw_rate=%.4f rad/s" % [
