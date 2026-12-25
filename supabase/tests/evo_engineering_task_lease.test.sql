@@ -104,7 +104,7 @@ BEGIN
 END;
 $$;
 
-DO $
+DO $evo_lease_write$
 DECLARE
   v_task_id text := 'task-lease-write-001';
   v_claim jsonb;
@@ -198,9 +198,9 @@ BEGIN
     RAISE EXCEPTION 'The recovered lease owner could not save the task result.';
   END IF;
 END;
-$;
+$evo_lease_write$;
 
-DO $
+DO $evo_lease_acl$
 BEGIN
   IF has_function_privilege('anon', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
@@ -223,6 +223,6 @@ BEGIN
     RAISE EXCEPTION 'Engineering task lease audit events are exposed to client roles.';
   END IF;
 END;
-$$;
+$evo_lease_acl$;
 
 ROLLBACK;
