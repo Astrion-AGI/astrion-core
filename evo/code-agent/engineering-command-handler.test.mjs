@@ -580,3 +580,46 @@ test("lists saved engineering tasks only through the authenticated owner scope",
   assert.deepEqual(calls, [{ ownerId: owner, limit: 10 }]);
   await assert.rejects(handle("engineering-task-list", { limit: 10 }, null), /authenticated owner/);
 });
+
+
+test("generic task transition cannot forge testing or owner-review readiness with caller evidence", async () => {
+  const store = createStore(awaitingApprovalTask());
+  const { adapter } = createAdapterState();
+  const handle = handlerFor({ store, adapter });
+  const taskHash = store.current().proposalHash;
+  await handle("engineering-task-approve", { taskId, taskHash }, owner);
+  const testingSnapshot = store.current();
+  assert.equal(testingSnapshot.state, "testing");
+
+  await assert.rejects(handle("engineering-task-transition", {
+    taskId, to: "ready_for_review", message: "fake CI",
+    evidence: { ci: { verified: true, conclusion: "success", requiredJobCount: 9 } }
+  }, owner), /dedicated verified workflow/);
+  await assert.rejects(handle("engineering-task-transition", {
+    taskId, to: "testing", message: "forge checkpoint",
+    evidence: { branch: "evo/task-" + taskId, commitSha, treeSha, baseCommitSha: baseSha, approvalConsumed: true }
+  }, owner), /dedicated verified workflow/);
+  assert.equal(store.current().state, "testing");
+  assert.equal(store.current().revision, testingSnapshot.revision);
+});
+
+test("orchestrator requires controller checkpoint and exact verified CI before protected states", async () => {
+  const { transitionEngineeringTask } = await import("./engineering-orchestrator.mjs");
+  const executing = {
+    ...awaitingApprovalTask(),
+    state: "executing",
+    approvals: [{ scope: "exact-code-task", approvedBy: owner, taskHash: awaitingApprovalTask().proposalHash, consumed: true }]
+  };
+  assert.throws(() => transitionEngineeringTask(executing, {
+    to: "testing", actor: "evo-worker", message: "fake checkpoint",
+    evidence: { branch: "evo/task-" + taskId, commitSha, treeSha, baseCommitSha: baseSha, approvalConsumed: true }
+  }), /dedicated controller/);
+  const testing = {
+    ...executing, state: "testing",
+    result: { branch: "evo/task-" + taskId, commitSha, treeSha, baseCommitSha: baseSha, approvalConsumed: true }
+  };
+  assert.throws(() => transitionEngineeringTask(testing, {
+    to: "ready_for_review", actor: "evo-worker", message: "fake CI",
+    evidence: { ci: { verified: true, workflow: "ASTRION quality checks", conclusion: "success", commitSha, requiredJobCount: 9, jobs: Array(9).fill({}), evidenceSha256: "a".repeat(64) } }
+  }), /verified nine-job CI evidence/);
+});
