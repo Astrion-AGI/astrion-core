@@ -82,6 +82,7 @@ $service_enqueue$;
 RESET ROLE;
 
 SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 DO $owner_enqueue$
 DECLARE
   command_id uuid;
