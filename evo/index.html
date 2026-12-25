@@ -519,48 +519,29 @@ $("workspaceRefresh").onclick = async () => {
 $("workspaceApply").onclick = async () => {
   try {
     const objective = $("workspaceObjective").value.trim();
-    const branchInput = $("workspaceBranch").value.trim();
     const files = JSON.parse($("workspaceFiles").value);
     if (!objective || !Array.isArray(files) || !files.length) throw new Error("Generate a proposal or enter a non-empty JSON file-change array.");
+    if (!lastEngineeringTaskId || lastEngineeringTaskState !== "awaiting_approval") throw new Error("Generate and save a proposal before approving file changes.");
+    if (!lastEngineeringTaskBaseRef || !lastEngineeringTaskBaseSha) throw new Error("The exact task base ref and commit must be loaded before approval.");
     const task = { objective, files: files.map(file => ({
       path: file.path, operation: file.operation, content: file.content,
       ...(file.operation === "update" ? { expectedSha: file.expectedSha } : {})
     })) };
-    const existingTask = Boolean(lastWorkspaceTaskId);
-    let baseSha = lastWorkspaceHeadSha;
-    let branch = branchInput;
-    if (existingTask) {
-      const current = await waitWorkspaceCommand("workspace_status", { taskId: lastWorkspaceTaskId });
-      baseSha = current.result?.headSha;
-      branch = current.result?.branch;
-      if (!baseSha || !branch) throw new Error("Could not verify the existing isolated task before repair approval.");
-    }
-    if (!baseSha) throw new Error("Inspect the Codespace first, then generate and approve a proposal.");
-    const taskId = lastWorkspaceTaskId || lastEngineeringTaskId || ("task-" + crypto.randomUUID());
-    if (!lastEngineeringTaskId || taskId !== lastEngineeringTaskId || lastEngineeringTaskState !== "awaiting_approval") throw new Error("Generate and save an E.V.O. proposal before approving file changes.");
     const taskHashBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(task)));
     const taskHash = Array.from(new Uint8Array(taskHashBytes), b => b.toString(16).padStart(2, "0")).join("");
-    if (!lastEngineeringTaskProposalHash || taskHash !== lastEngineeringTaskProposalHash) throw new Error("The displayed file changes differ from the saved E.V.O. proposal. Generate and review a fresh proposal before approval.");
-    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
-    const ownerId = auth.currentUser()?.id;
-    if (!ownerId) throw new Error("The authenticated workspace owner ID is unavailable.");
-    const approval = { taskId, branch, baseSha, taskHash, approvedBy: ownerId, expiresAt: Date.now() + 300000, nonce, ...(existingTask ? { existingTask: true } : {}) };
-    if (!confirm("Approve these " + files.length + " file change(s) for " + (existingTask ? "the existing isolated task" : "a new isolated Codespace worktree") + " on " + branch + "? Your original Codespace files remain untouched. No commit, merge or deployment will occur.")) return;
-    await waitWorkspaceCommand("engineering_task_approve", { taskId, taskHash });
+    if (!lastEngineeringTaskProposalHash || taskHash !== lastEngineeringTaskProposalHash) {
+      throw new Error("The displayed changes differ from the saved proposal. Generate and review a fresh proposal before approval.");
+    }
+    const base = lastEngineeringTaskBaseRef + "@" + lastEngineeringTaskBaseSha;
+    if (!confirm("Approve these " + files.length + " file change(s) for hosted isolated execution on " + base + "? The worker will use a disposable GitHub Actions worktree, run fixed tests and stop for review. It will not commit, publish, merge or deploy.")) return;
+    const row = await waitWorkspaceCommand("engineering_task_approve", { taskId: lastEngineeringTaskId, taskHash }, 90000);
     lastEngineeringTaskState = "executing";
-    const row = await waitWorkspaceCommand("workspace_apply", { taskId, task, approval });
-    lastWorkspaceTaskId = taskId;
-    try { localStorage.setItem("astrion-evo-last-workspace-task-id", taskId); } catch {}
-    lastTestSuitesPassed.clear();
-    await persistEngineeringTransition("testing", "Approved code proposal was applied to the isolated worktree; tests may begin.", { passedSuites: [], repairAttempt: lastRepairAttempt });
-    $("workspaceTestCode").disabled = false;
-    $("workspaceTestBrowser").disabled = false;
-    status("workspaceCommandStatus", existingTask ? "Approved repair applied to the isolated task. Run tests again." : "Approved proposal applied to a new isolated task. Run tests.");
+    $("workspaceApply").disabled = true;
+    $("workspaceGenerate").disabled = true;
+    $("workspaceRepair").disabled = true;
+    status("workspaceCommandStatus", "Owner approval recorded. The hosted E.V.O. worker will claim this task; no Codespace is needed. Refresh the saved task to follow progress.");
     workspaceOutput(row);
   } catch (e) {
-    if (lastEngineeringTaskId && lastEngineeringTaskState === "executing") {
-      try { await persistEngineeringTransition("blocked", "Isolated workspace application failed: " + String(e.message || e).slice(0, 500)); } catch {}
-    }
     status("workspaceCommandStatus", e.message, true);
   }
 };
