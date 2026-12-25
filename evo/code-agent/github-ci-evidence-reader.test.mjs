@@ -31,6 +31,29 @@ test("fetches run and job evidence using read-only authenticated requests", asyn
   assert.match(fake.calls[1].url, /actions\/runs\/123\/jobs\?per_page=100$/);
 });
 
+test("finds only the ASTRION quality run for the exact execution commit", async () => {
+  const sha = "a".repeat(40);
+  const fake = fakeFetch([{ body: { workflow_runs: [
+    { id: 12, name: "Other workflow", head_sha: sha, event: "push", created_at: "2026-12-25T20:00:00Z" },
+    { id: 13, name: "ASTRION quality checks", head_sha: "b".repeat(40), event: "push", created_at: "2026-12-25T20:02:00Z" },
+    { id: 14, name: "ASTRION quality checks", head_sha: sha, event: "push", status: "in_progress", created_at: "2026-12-25T20:01:00Z" },
+    { id: 15, name: "ASTRION quality checks", head_sha: sha, event: "pull_request", status: "completed", conclusion: "success", created_at: "2026-12-25T20:03:00Z" }
+  ] } }]);
+  const reader = createGitHubCiEvidenceReader({ token: "test-token", fetchImpl: fake.fetchImpl });
+  assert.deepEqual(await reader.findLatestQualityRun({ repository: "Astrion-AGI/astrion-core", commitSha: sha }), {
+    runId: 15, status: "completed", conclusion: "success"
+  });
+  assert.match(fake.calls[0].url, /head_sha=/);
+  assert.equal(fake.calls[0].options.method, "GET");
+});
+
+test("refuses CI discovery for malformed commits and missing exact-commit runs", async () => {
+  const fake = fakeFetch([{ body: { workflow_runs: [] } }]);
+  const reader = createGitHubCiEvidenceReader({ token: "test-token", fetchImpl: fake.fetchImpl });
+  await assert.rejects(reader.findLatestQualityRun({ repository: "Astrion-AGI/astrion-core", commitSha: "bad" }), /commit SHA/);
+  await assert.rejects(reader.findLatestQualityRun({ repository: "Astrion-AGI/astrion-core", commitSha: "a".repeat(40) }), /No ASTRION quality workflow run/);
+});
+
 test("rejects invalid run IDs and repositories before API access", async () => {
   const fake = fakeFetch([]);
   const reader = createGitHubCiEvidenceReader({ token: "test-token", fetchImpl: fake.fetchImpl });
