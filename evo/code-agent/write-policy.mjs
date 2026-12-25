@@ -47,6 +47,26 @@ export function validateCodeTask(task) {
   return { objective, files };
 }
 
+export function validateCodeReadPaths(paths) {
+  if (!Array.isArray(paths) || paths.length < 1 || paths.length > 20) {
+    throw new Error("A repository read must contain between 1 and 20 file paths.");
+  }
+  const seen = new Set();
+  return paths.map(value => {
+    const path = assertString(value, "File path", 300);
+    if (path.startsWith("/") || path.includes("\\\\") || path.split("/").some(part => !part || part === "." || part === "..") ||
+        !SAFE_PATH.test(path) || BLOCKED_PATH.test(path) ||
+        BLOCKED_FILES.has(path) || BLOCKED_FILES.has(path.split("/").at(-1))) {
+      throw new Error("File path is outside the E.V.O. read allowlist: " + path);
+    }
+    const extension = path.slice(path.lastIndexOf("."));
+    if (!ALLOWED_EXTENSIONS.has(extension)) throw new Error("File type is not allowed for reading: " + path);
+    if (seen.has(path)) throw new Error("A repository read cannot repeat the same path.");
+    seen.add(path);
+    return path;
+  });
+}
+
 export function validateCodeBranch(branch) {
   const value = assertString(branch, "Code task branch", 80);
   if (!SAFE_BRANCH.test(value)) throw new Error("Code task branch must use evo/task-<lowercase-slug>.");
