@@ -15,14 +15,14 @@ An original Android-first 3D arcade racing game, with a higher-fidelity PC targe
 ## Current milestone: physics-backed driving and Android debug build
 The project now has a reproducible ARM64 Android debug export pipeline. ASTRION Racing's first cloud-built APK was exported with Godot 4.4.1, signed with an ephemeral debug key, checked for ZIP integrity, verified by Android's signing tools, and confirmed to use package com.astrion.racing version 0.1.0. The original application icon and Android ETC2/ASTC texture-import setting are included.
 
-The game contains a generated oval circuit, barriers, center markings, a start/finish stripe, a procedural low-poly sports car, three AI opponents and instanced trees. The production controller now uses a mass/engine-force/braking/aerodynamic-drag model, speed-sensitive lateral inertia, a reduced-grip DRIFT mode and barrier speed penalties. The experimental full bicycle tire-force model and pure-pursuit controller remain isolated research benchmarks rather than the live player controller. The HUD includes lap and best-lap timing, race position, pause/restart and graphics presets. Collision damage, audio, advanced opponent tactics and final production art are not yet implemented.
+The game contains a generated oval circuit, barriers, center markings, a start/finish stripe, a procedural low-poly sports car, three AI opponents and instanced trees. The production controller now uses a mass/engine-force/braking/aerodynamic-drag model, speed-sensitive lateral inertia, a reduced-grip DRIFT mode, a finite NITRO boost and barrier damage that gradually reduces engine output. The experimental full bicycle tire-force model and pure-pursuit controller remain isolated research benchmarks rather than the live player controller. The HUD includes lap and best-lap timing, race position, pause/restart and graphics presets. Collision damage, audio, advanced opponent tactics and final production art are not yet implemented.
 
-The latest ARM64 Android debug APK was exported by GitHub Actions run [#113](https://github.com/Astrion-AGI/astrion-core/actions/runs/51861411628). Download its `astrion-racing-android-debug` artifact [here](https://github.com/Astrion-AGI/astrion-core/actions/runs/51861411628/artifacts/17878700061) (expires 2027-01-01). The export, APK signature and ZIP integrity passed CI; physical-device installation and play testing remain open.
+The latest ARM64 Android debug APK was exported by GitHub Actions run [#113](https://github.com/Astrion-AGI/astrion-core/actions/runs/51861411628). Download its `astrion-racing-android-debug` artifact [here](https://github.com/Astrion-AGI/astrion-core/actions/runs/51861923950/artifacts/17877976994) (expires 2027-01-01). The export, APK signature and ZIP integrity passed CI; physical-device installation and play testing remain open.
 
 ## Milestones
 1. **Foundation:** isolated Godot project, procedural scene, basic keyboard driving and CI smoke test. Complete.
 2. **Touch-playable prototype:** on-screen driving controls, pause/restart, initial graphics presets, procedural oval circuit and lap progression. Implemented; headless Godot CI passed. Real-device validation remains open.
-3. **Playable vertical slice:** lap/best-lap timing, barrier response, three AI opponents, race-position HUD, physics-backed acceleration/braking and drift handling implemented. Physical-device validation, collision damage, advanced opponent tactics and refined track boundaries remain.
+3. **Playable vertical slice:** lap/best-lap timing, barrier response and damage, three AI opponents, race-position HUD, physics-backed acceleration/braking, drift handling and finite nitro boost implemented. Physical-device validation, collision damage, advanced opponent tactics and refined track boundaries remain.
 4. **Visual production:** original vehicle model, track art direction, materials, lighting, particles, post-processing.
 5. **Adaptive performance:** device profiling, frame-time monitoring, dynamic quality and resolution scaling.
 6. **Release engineering:** reproducible Android ARM64 debug export and APK validation passed in CI; physical-device testing, PC build and release signing remain.
@@ -36,8 +36,8 @@ The latest ARM64 Android debug APK was exported by GitHub Actions run [#113](htt
 
 ## Controls
 - Desktop: W/Up accelerate, S/Down brake/reverse, A/Left and D/Right steer.
-- Touch: hold the left/right arrows to steer; hold GO to accelerate; hold Brake to brake/reverse; hold DRIFT for a lower-grip slide.
-- Desktop: hold Shift to activate DRIFT.
+- Touch: hold the left/right arrows to steer; hold GO to accelerate; hold Brake to brake; hold DRIFT for a lower-grip slide; hold NITRO with throttle for a temporary boost.
+- Desktop: hold Shift to activate DRIFT and Space with throttle for NITRO.
 - Pause and Restart are available in the top-right HUD.
 - Graphics selector: Auto, Performance, Balanced, Ultra. Auto chooses Performance on Android and Balanced on other platforms; this is a conservative starting heuristic, not device benchmarking.
 
