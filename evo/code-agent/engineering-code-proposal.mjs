@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { requestModelPlan } from "../browser-agent/model-providers.mjs";
 import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
 import { validateEngineeringPlan } from "./engineering-orchestrator.mjs";
@@ -49,6 +50,8 @@ function normalizeRepositoryFiles(files) {
     if (seen.has(path)) throw new Error("Repository context contains a duplicate path.");
     seen.add(path);
     const size = Buffer.byteLength(file.content, "utf8");
+    const actualSha = createHash("sha1").update("blob " + size + "\\0").update(file.content, "utf8").digest("hex");
+    if (actualSha !== file.sha.toLowerCase()) throw new Error("Inspected file content does not match its Git blob SHA: " + path);
     if (size > MAX_FILE_CONTEXT_BYTES) throw new Error("An inspected repository file exceeds 12 KB.");
     total += size;
     if (total > MAX_TOTAL_CONTEXT_BYTES) throw new Error("Repository context exceeds 48 KB.");
@@ -119,6 +122,9 @@ export async function createEngineeringCodeProposal({
     throw new Error("AI Security Guardian blocked code proposal: " + guardedOutput.reason + ".");
   }
   const proposal = validateCodeTask(parseProposal(guardedOutput.content));
+  if (proposal.objective !== objective.trim()) {
+    throw new Error("The generated proposal objective must exactly match the approved engineering objective.");
+  }
   const inspectedByPath = new Map(inspectedFiles.map(file => [file.path, file]));
   for (const file of proposal.files) {
     const inspected = inspectedByPath.get(file.path);
