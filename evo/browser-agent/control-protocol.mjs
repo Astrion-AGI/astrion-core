@@ -31,7 +31,10 @@ export function validateControlCommand(row) {
     }
     return { ...payload, owner, repo };
   } else if (row.command === "engineering_task_create") {
-    exact("taskId", "objective", "repository", "baseRef");
+    exact("taskId", "objective", "repository", "baseRef", "autoGenerate");
+    if (payload.autoGenerate !== undefined && typeof payload.autoGenerate !== "boolean") {
+      throw new Error("engineering_task_create autoGenerate must be a boolean.");
+    }
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
         typeof payload.objective !== "string" || !payload.objective.trim() || payload.objective.length > 1000 ||
         typeof payload.repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(payload.repository) ||
