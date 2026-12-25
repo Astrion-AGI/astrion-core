@@ -678,6 +678,7 @@ func _finish_race() -> void:
 	touch_right = false
 	pause_button.disabled = true
 	speed_label.text = "ASTRION RACING  |  0 km/h"
+	lap_label.text = "LAP %02d COMPLETE  |  RACE TIME %s" % [RACE_LAPS, _format_race_time(race_elapsed)]
 	finish_label.text = "RACE COMPLETE\nPOSITION %d/%d\nTIME %s" % [_get_race_position(), opponent_cars.size() + 1, _format_race_time(race_elapsed)]
 	finish_panel.visible = true
 
