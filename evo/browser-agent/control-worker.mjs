@@ -79,6 +79,30 @@ async function resolveHostedBaseSha(baseRef) {
   return sha;
 }
 
+function startCommandLeaseHeartbeat(row) {
+  let stopped = false;
+  let pending = false;
+  const timer = setInterval(async () => {
+    if (stopped || pending) return;
+    pending = true;
+    try {
+      const extended = await request("rpc/evo_heartbeat_command", { p_id: row.id });
+      if (extended !== true) {
+        console.error("E.V.O. command lease heartbeat was refused; task-store revisions remain the final duplicate-work guard.");
+      }
+    } catch (error) {
+      console.error("E.V.O. command lease heartbeat failed:", String(error?.message || error).slice(0, 200));
+    } finally {
+      pending = false;
+    }
+  }, 30_000);
+  timer.unref?.();
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+  };
+}
+
 async function api(pathname, method = "GET", payload) {
   const token = (await readFile(TOKENFILE, "utf8")).trim();
   if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("E.V.O. internal API token is missing or invalid.");
@@ -300,12 +324,15 @@ try {
         if (remaining > 0) await sleep(Math.min(POLL_INTERVAL_MS, remaining));
         continue;
       }
+      const stopHeartbeat = startCommandLeaseHeartbeat(row);
       try {
         const result = await execute(row);
         await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
       } catch (error) {
         const message = String(error?.message || error).slice(0, 500);
         await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
+      } finally {
+        stopHeartbeat();
       }
     } catch (error) {
       console.error("E.V.O. control poll failed:", String(error?.message || error).slice(0, 200));
