@@ -103,7 +103,7 @@ test("discovers the latest quality run for the exact execution commit", async ()
     ciReader: {
       async findLatestQualityRun(args) {
         selectedSha = args.commitSha;
-        return { runId: 888 };
+        return { runId: 888, status: "completed", conclusion: "success" };
       },
       async fetchEvidence(args) {
         assert.equal(args.runId, 888);
@@ -113,6 +113,20 @@ test("discovers the latest quality run for the exact execution commit", async ()
   });
   assert.equal(selectedSha, "4".repeat(40));
   assert.equal(completed.task.state, "ready_for_review");
+});
+
+test("marks an exact-commit workflow that is still running as safely retryable", async () => {
+  const started = await beginApprovedEngineeringExecution({
+    task: taskWithApproval(), approvedBy: owner, baseCommitSha: baseSha, baseTreeSha: treeSha,
+    adapter: adapter(), now
+  });
+  await assert.rejects(finalizeEngineeringTaskFromGitHub({
+    task: started.task,
+    ciReader: {
+      async findLatestQualityRun() { return { runId: 999, status: "in_progress", conclusion: null }; },
+      async fetchEvidence() { throw new Error("fetchEvidence must not run before CI completes"); }
+    }
+  }), error => error.code === "ASTRION_CI_PENDING" && error.statusCode === 503);
 });
 
 test("does not finalize on CI evidence from another commit", async () => {
