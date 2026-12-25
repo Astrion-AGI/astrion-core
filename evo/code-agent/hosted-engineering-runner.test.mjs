@@ -242,19 +242,20 @@ test("hosted lifecycle adapter never calls a provider without trusted free-tier 
   task = transitionEngineeringTask(task, { to: "inspecting", actor: "fixture", message: "Inspect.", at: "2026-12-25T12:00:01.000Z" });
   task = transitionEngineeringTask(task, { to: "planning", actor: "fixture", message: "Plan.", at: "2026-12-25T12:00:02.000Z" });
   task = attachEngineeringPlan(task, [{ id: "proposal", kind: "code_generate", description: "Prepare a proposal." }], { actor: "fixture", at: "2026-12-25T12:00:03.000Z" });
-  let providerCalls = 0, sourceReads = 0;
+  let sourceReads = 0, saved = null;
   const adapter = createHostedLifecycleAdapter({
     env: { ASTRION_EVO_PROVIDER: "groq", ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "false" },
     store: { get: async () => ({ snapshot: task, requested_by: "owner-123", revision: task.revision }) }
   });
   const result = await adapter({
     stored: { snapshot: task, revision: task.revision },
-    store: { save: async () => { throw new Error("must not save while waiting"); } },
+    store: { save: async (next, revision) => { saved = next; assert.equal(revision, task.revision); return { snapshot: next, revision: next.revision }; } },
     readStore: { get: async () => { sourceReads++; } }
   });
-  assert.equal(result.waiting, true);
-  assert.equal(result.reason, "free_provider_and_zero_cost_not_verified");
-  assert.equal(providerCalls, 0);
+  assert.equal(result.advanced, true);
+  assert.equal(result.task.state, "blocked");
+  assert.equal(result.task.result.lifecyclePause.reason, "free_provider_and_zero_cost_not_verified");
+  assert.equal(saved.state, "blocked");
   assert.equal(sourceReads, 0);
 });
 
