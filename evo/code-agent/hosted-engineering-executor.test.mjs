@@ -92,7 +92,7 @@ test("executes an expired-but-validly-consumed approval and reaches ready_for_re
   const result = await executeApprovedEngineeringTask({
     stored: { snapshot: task, revision: task.revision },
     store,
-    workspace: { async createWorkspaceTask(args) { workspaceCalls++; return workspace.createWorkspaceTask(args); } },
+    workspace: { async createWorkspaceTask(args) { workspaceCalls++; return workspace.createWorkspaceTask(args); }, async removeWorkspaceTask(args) { return workspace.removeWorkspaceTask(args); } },
     runTests: async ({ suite }) => ({ suite, passed: true, durationMs: 12, output: "ok" }),
     baseSha: "a".repeat(40),
     now,
@@ -136,7 +136,7 @@ test("blocks an approval consumed after its expiry", async () => {
   let workspaceCalls = 0;
   const result = await executeApprovedEngineeringTask({
     stored: { snapshot: task, revision: task.revision }, store,
-    workspace: { async createWorkspaceTask() { workspaceCalls++; } },
+    workspace: { async createWorkspaceTask() { workspaceCalls++; }, async removeWorkspaceTask(args) { return workspace.removeWorkspaceTask(args); } },
     runTests: async () => ({ passed: true }),
     baseSha: "a".repeat(40), now
   });
@@ -154,7 +154,7 @@ test("recovers a worker stopped after test evidence was persisted without rewrit
   let workspaceCalls = 0;
   const result = await executeApprovedEngineeringTask({
     stored: { snapshot: task, revision: task.revision }, store,
-    workspace: { async createWorkspaceTask() { workspaceCalls++; } },
+    workspace: { async createWorkspaceTask() { workspaceCalls++; }, async removeWorkspaceTask(args) { return workspace.removeWorkspaceTask(args); } },
     runTests: async () => { throw new Error("tests must not rerun"); },
     baseSha: "a".repeat(40), now
   });
