@@ -126,6 +126,38 @@ BEGIN
   PERFORM set_config('test.owner_a_command_id', command_id::text, true);
 END;
 $owner_enqueue$;
+
+DO $history_limit_validation$
+DECLARE
+  rejected boolean;
+BEGIN
+  rejected := false;
+  BEGIN
+    PERFORM public.evo_enqueue_workspace_command(
+      'engineering_task_list',
+      '{"limit": 1.5}'::jsonb
+    );
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Fractional task-history limits must be rejected by the database queue boundary.';
+  END IF;
+
+  rejected := false;
+  BEGIN
+    PERFORM public.evo_enqueue_workspace_command(
+      'engineering_task_list',
+      '{"limit": 51}'::jsonb
+    );
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Out-of-range task-history limits must be rejected by the database queue boundary.';
+  END IF;
+END;
+$history_limit_validation$;
 RESET ROLE;
 
 DO $owner_complete$
