@@ -117,6 +117,22 @@ jobs:
           fi
           grep -F "ASTRION bicycle physics lab passed" /tmp/godot-bicycle-lab.log
 
+      - name: Run isolated Godot VehicleBody3D benchmark
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path games/astrion-racing --quit-after 800 res://tests/vehiclebody_benchmark.tscn 2>&1 | tee /tmp/godot-vehiclebody.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::VehicleBody3D benchmark exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:|VehicleBody3D benchmark failed' /tmp/godot-vehiclebody.log; then
+            echo "::error::Godot reported a VehicleBody3D benchmark failure"
+            exit 1
+          fi
+          grep -F "ASTRION VehicleBody3D benchmark passed" /tmp/godot-vehiclebody.log
+
       - name: Capture a real rendered frame with software OpenGL
         shell: bash
         run: |
