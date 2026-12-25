@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "./engineering-orchestrator.mjs";
 import { assessEngineeringRecovery, ENGINEERING_RECOVERY_POLICY } from "./recovery-supervisor.mjs";
@@ -66,14 +67,36 @@ test("waits when a lease is still active even if the task is recoverable", () =>
   assert.equal(result.reason, "lease_still_active");
 });
 
-test("finalizes only independently validated persisted test checkpoints", () => {
-  const snapshot = taskIn("testing", {
-    result: { hostedExecution: { status: "verified" } }
-  });
-  const valid = assessEngineeringRecovery({ task: snapshot, lease: expiredLease, checkpointValid: true, now });
+test("finalizes only checkpoints accepted by the hosted executor's integrity verifier", () => {
+  const snapshot = taskIn("testing");
+  const proposal = snapshot.proposal;
+  const branch = "evo/task-" + createHash("sha256").update(snapshot.taskId).digest("hex").slice(0, 20);
+  const suites = ["code-agent", "browser-agent"];
+  const tests = suites.map(suite => ({
+    suite, passed: true, sandboxVerified: true, sandboxed: true,
+    testIdentity: "uid:65534", network: "loopback-only", output: ""
+  }));
+  snapshot.result = {
+    repairAttempt: 0,
+    testOutput: "",
+    passedSuites: suites,
+    hostedExecution: {
+      status: "verified", testsPassed: true, sandboxVerified: true,
+      baseRef: snapshot.baseRef, baseSha: snapshot.baseSha, branch,
+      changedFiles: proposal.files.map(file => file.path),
+      tests, startedAt: "2026-12-25T12:03:00.000Z",
+      completedAt: "2026-12-25T12:04:00.000Z",
+      commitCreated: false, pullRequestCreated: false
+    }
+  };
+  const valid = assessEngineeringRecovery({ task: snapshot, lease: expiredLease, now });
   assert.equal(valid.decision, "finalize_verified_checkpoint");
-  const untrusted = assessEngineeringRecovery({ task: snapshot, lease: expiredLease, checkpointValid: false, now });
+
+  const tampered = structuredClone(snapshot);
+  tampered.result.hostedExecution.tests.pop();
+  const untrusted = assessEngineeringRecovery({ task: tampered, lease: expiredLease, now });
   assert.equal(untrusted.decision, "owner_review");
+  assert.equal(untrusted.reason, "checkpoint_not_trusted");
 });
 
 test("blocks ambiguous write-boundary recovery instead of replaying the write", () => {
