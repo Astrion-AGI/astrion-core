@@ -105,7 +105,7 @@ declare
     'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
     'status','inspect','github_status','github_repositories','github_issues',
     'github_pulls','github_workflows','navigate','plan','prepare','execute',
-    'code_generate','code_repair','engineering_task_create','engineering_task_get',
+    'code_generate','code_repair','engineering_task_create','engineering_task_get','engineering_task_read',
     'engineering_task_transition','engineering_task_attach','engineering_task_approve'
   ]::text[];
   retryable_reads text[] := array[
@@ -196,7 +196,7 @@ declare
   caller uuid := auth.uid();
   new_id uuid;
   hosted_commands text[] := array[
-    'code_generate','code_repair','engineering_task_create','engineering_task_get',
+    'code_generate','code_repair','engineering_task_create','engineering_task_get','engineering_task_read',
     'engineering_task_transition','engineering_task_attach','engineering_task_approve'
   ]::text[];
 begin
