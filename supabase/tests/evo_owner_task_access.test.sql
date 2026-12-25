@@ -396,6 +396,38 @@ BEGIN
   END IF;
 END;
 $history_limit_validation$;
+
+DO $internal_finalize_enqueue$
+DECLARE
+  rejected boolean := false;
+BEGIN
+  rejected := false;
+  BEGIN
+    PERFORM public.evo_enqueue_workspace_command(
+      'engineering_task_approve',
+      jsonb_build_object(
+        'taskId', 'task-finalize-queue-001',
+        'taskHash', repeat('b', 64),
+        'phase', 'finalize'
+      )
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Authenticated owners must not enqueue the internal CI-finalization phase.';
+  END IF;
+
+  -- Ordinary exact-hash owner approval remains available through the public lane.
+  PERFORM public.evo_enqueue_workspace_command(
+    'engineering_task_approve',
+    jsonb_build_object(
+      'taskId', 'task-owner-read-001',
+      'taskHash', repeat('c', 64)
+    )
+  );
+END;
+$internal_finalize_enqueue$;
 RESET ROLE;
 
 DO $owner_complete$
