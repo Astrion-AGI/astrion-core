@@ -92,6 +92,29 @@ test("fetches GitHub CI evidence and finalizes only the exact task commit", asyn
   assert.equal(completed.task.state, "ready_for_review");
 });
 
+test("discovers the latest quality run for the exact execution commit", async () => {
+  const started = await beginApprovedEngineeringExecution({
+    task: taskWithApproval(), approvedBy: owner, baseCommitSha: baseSha, baseTreeSha: treeSha,
+    adapter: adapter(), now
+  });
+  let selectedSha;
+  const completed = await finalizeEngineeringTaskFromGitHub({
+    task: started.task,
+    ciReader: {
+      async findLatestQualityRun(args) {
+        selectedSha = args.commitSha;
+        return { runId: 888 };
+      },
+      async fetchEvidence(args) {
+        assert.equal(args.runId, 888);
+        return { run: successfulRun("4".repeat(40)), jobs: successfulJobs() };
+      }
+    }
+  });
+  assert.equal(selectedSha, "4".repeat(40));
+  assert.equal(completed.task.state, "ready_for_review");
+});
+
 test("does not finalize on CI evidence from another commit", async () => {
   const started = await beginApprovedEngineeringExecution({
     task: taskWithApproval(), approvedBy: owner, baseCommitSha: baseSha, baseTreeSha: treeSha,
