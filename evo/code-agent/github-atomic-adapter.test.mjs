@@ -25,10 +25,12 @@ function fakeFetch(responses) {
 test("resolves branch to exact commit and tree using read-only API calls", async () => {
   const fake = fakeFetch([
     { body: { object: { sha: sha1 } } },
-    { body: { tree: { sha: sha2 } } }
+    { body: { tree: { sha: sha2 }, parents: [{ sha: sha4 }] } }
   ]);
   const adapter = createGitHubAtomicAdapter({ token: "test-token", fetchImpl: fake.fetchImpl });
-  assert.deepEqual(await adapter.resolveRef("Astrion-AGI/astrion-core", "main"), { sha: sha1, treeSha: sha2 });
+  assert.deepEqual(await adapter.resolveRef("Astrion-AGI/astrion-core", "main"), {
+    sha: sha1, treeSha: sha2, parentShas: [sha4]
+  });
   assert.match(fake.calls[0].url, /git\/ref\/heads\/main$/);
   assert.match(fake.calls[1].url, new RegExp("git/commits/" + sha1 + "$"));
   assert.equal(fake.calls[0].options.headers.Authorization, "Bearer test-token");
