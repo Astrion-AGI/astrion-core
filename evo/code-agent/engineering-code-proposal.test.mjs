@@ -17,10 +17,11 @@ const plan = [
   { id: "test", kind: "test", description: "Define and run the relevant tests." },
   { id: "review", kind: "review", description: "Review the exact proposed diff and evidence." }
 ];
+const existingContent = "export function oldHelper() { return false; }\n";
 const existing = {
   path: "evo/code-agent/helper.mjs",
-  sha: "a".repeat(40),
-  content: "export function oldHelper() { return false; }\n"
+  sha: createHash("sha1").update("blob " + Buffer.byteLength(existingContent, "utf8") + "\0").update(existingContent, "utf8").digest("hex"),
+  content: existingContent
 };
 const updateProposal = {
   objective: "Update the helper safely.",
