@@ -283,6 +283,53 @@ BEGIN
     RAISE EXCEPTION 'An unexpired execution lease was renewed early.';
   END IF;
 
+  -- Simulate lease expiry in the authoritative row, then prove that exactly
+  -- one fresh bounded claim can take over through the revision-checked RPC.
+  UPDATE private.evo_engineering_tasks
+  SET snapshot = jsonb_set(snapshot, '{result,executionClaim,leaseExpiresAt}',
+    to_jsonb((extract(epoch FROM now()) * 1000 - 1000)::bigint))
+  WHERE task_id = 'task-owner-read-001';
+  SELECT snapshot INTO original
+  FROM private.evo_engineering_tasks
+  WHERE task_id = 'task-owner-read-001';
+
+  candidate := jsonb_set(original, '{result,executionClaim,id}',
+    to_jsonb('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::text));
+  candidate := jsonb_set(candidate, '{result,executionClaim,leaseExpiresAt}',
+    to_jsonb((extract(epoch FROM now()) * 1000 + 600000)::bigint));
+  candidate := jsonb_set(candidate, '{revision}', '5'::jsonb);
+  candidate := jsonb_set(candidate, '{events}',
+    (original->'events') || jsonb_build_array(
+      jsonb_build_object('revision', 5, 'from', 'executing', 'to', 'executing',
+        'actor', 'evo-worker')));
+  result := public.evo_update_engineering_task('task-owner-read-001', 4, candidate);
+  IF result->'snapshot'->'result'->'executionClaim'->>'id'
+       <> 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+     OR result->>'revision' <> '5' THEN
+    RAISE EXCEPTION 'An expired execution claim could not be safely replaced.';
+  END IF;
+
+  -- The former claimant cannot replace the new active claim after handover.
+  original := result->'snapshot';
+  candidate := jsonb_set(original, '{result,executionClaim,id}',
+    to_jsonb('cccccccc-cccc-4ccc-8ccc-cccccccccccc'::text));
+  candidate := jsonb_set(candidate, '{result,executionClaim,leaseExpiresAt}',
+    to_jsonb((extract(epoch FROM now()) * 1000 + 600000)::bigint));
+  candidate := jsonb_set(candidate, '{revision}', '6'::jsonb);
+  candidate := jsonb_set(candidate, '{events}',
+    (original->'events') || jsonb_build_array(
+      jsonb_build_object('revision', 6, 'from', 'executing', 'to', 'executing',
+        'actor', 'evo-worker')));
+  rejected := false;
+  BEGIN
+    PERFORM public.evo_update_engineering_task('task-owner-read-001', 5, candidate);
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'A stale execution claimant replaced a newer active claim.';
+  END IF;
+
   -- Once claimed, a second approval cannot be appended or the first approval rewritten.
   original := result->'snapshot';
   candidate := jsonb_set(original, '{approvals,0,approvedBy}',
