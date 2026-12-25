@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   evaluateHostedEngineeringHealth,
-  fetchHostedEngineeringHealth,
+  fetchHostedEngineeringHealth,\n  formatHostedEngineeringHealthSummary,
   HOSTED_ENGINEERING_HEALTH_POLICY
 } from "./hosted-engineering-health-check.mjs";
 
@@ -106,4 +106,15 @@ test("publishes a read-only, no-provider health policy", () => {
   assert.equal(HOSTED_ENGINEERING_HEALTH_POLICY.claimsTasks, false);
   assert.equal(HOSTED_ENGINEERING_HEALTH_POLICY.changesTaskState, false);
   assert.equal(HOSTED_ENGINEERING_HEALTH_POLICY.disabledByDefault, true);
+});
+
+test("formats a concise owner-readable workflow summary without raw payloads", () => {
+  const summary = formatHostedEngineeringHealthSummary({
+    status: "stale", message: "The latest successful run is stale.",
+    runId: 456, secret: "must not appear"
+  });
+  assert.match(summary, /Status: \\*\\*stale\\*\\*/);
+  assert.match(summary, /latest successful run is stale/);
+  assert.match(summary, /Worker run: 456/);
+  assert.equal(summary.includes("must not appear"), false);
 });
