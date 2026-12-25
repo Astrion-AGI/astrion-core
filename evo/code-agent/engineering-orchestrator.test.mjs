@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   createEngineeringTask, validateEngineeringPlan, attachEngineeringPlan, attachEngineeringProposal,
   transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval,
+  recordPullRequestApproval, consumePullRequestApproval, attachPublishedPullRequest,
   getEngineeringTaskCapabilities, ENGINEERING_ORCHESTRATOR_POLICY
 } from "./engineering-orchestrator.mjs";
 
@@ -123,4 +124,67 @@ test("stores bounded repair attempts with the exact proposal and rejects attempt
   assert.equal(task.result.repairAttempt, 2);
   assert.match(task.proposalHash, /^[a-f0-9]{64}$/);
   assert.throws(() => attachEngineeringProposal(task, proposal, { actor: "worker", at, repairAttempt: 3 }), /between zero and two/);
+});
+
+
+test("requires a separate owner approval before publishing a tested proposal as a pull request", () => {
+  let task = planningTask();
+  task = attachEngineeringPlan(task, { plan });
+  task = attachEngineeringProposal(task, { objective: task.objective, files: [{ path: "evo/code-agent/approved.mjs", operation: "create", content: "export const approved = true;\n" }] });
+  task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "system", message: "Proposal ready." });
+  task = recordEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 60_000 });
+  task = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash });
+  task = transitionEngineeringTask(task, { to: "executing", actor: owner, message: "Owner approved exact code." });
+  task = transitionEngineeringTask(task, { to: "testing", actor: "worker", message: "Tests running." });
+  task = transitionEngineeringTask(task, {
+    to: "ready_for_review", actor: "worker", message: "Hosted tests passed.",
+    evidence: { hostedExecution: { testsPassed: true, tests: [{ suite: "code-agent", passed: true }] } }
+  });
+
+  assert.equal(getEngineeringTaskCapabilities(task).canRequestPullRequestPublication, true);
+  assert.equal(getEngineeringTaskCapabilities(task).mayCreatePullRequest, false);
+  assert.throws(() => recordPullRequestApproval(task, {
+    approvedBy: "other-owner", taskHash: task.proposalHash, expiresAt: Date.now() + 60_000
+  }), /Only the requesting owner/);
+
+  task = recordPullRequestApproval(task, {
+    approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 60_000
+  });
+  assert.equal(getEngineeringTaskCapabilities(task).canPublishPullRequest, true);
+  task = consumePullRequestApproval(task, { approvedBy: owner, taskHash: task.proposalHash });
+  assert.equal(getEngineeringTaskCapabilities(task).canPublishPullRequest, false);
+
+  task = attachPublishedPullRequest(task, {
+    publication: {
+      number: 153,
+      url: "https://github.com/Astrion-AGI/astrion-core/pull/153",
+      branch: "evo/task-operator-0001-12345678",
+      commitSha: "b".repeat(40),
+      baseRef: task.baseRef,
+      baseSha: task.baseSha,
+      proposalHash: task.proposalHash
+    }
+  });
+  assert.equal(task.state, "ready_for_review");
+  assert.equal(task.result.pullRequest.number, 153);
+  assert.equal(getEngineeringTaskCapabilities(task).canRequestPullRequestPublication, false);
+});
+
+test("rejects pull-request publication when hosted tests failed or the base approval changed", () => {
+  let task = planningTask();
+  task = attachEngineeringPlan(task, { plan });
+  task = attachEngineeringProposal(task, { objective: task.objective, files: [{ path: "evo/code-agent/approved.mjs", operation: "create", content: "export {};\n" }] });
+  task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "system", message: "Proposal ready." });
+  task = recordEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 60_000 });
+  task = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash });
+  task = transitionEngineeringTask(task, { to: "executing", actor: owner, message: "Approved." });
+  task = transitionEngineeringTask(task, { to: "testing", actor: "worker", message: "Testing." });
+  task = transitionEngineeringTask(task, {
+    to: "ready_for_review", actor: "worker", message: "Tests failed.",
+    evidence: { hostedExecution: { testsPassed: false, tests: [{ suite: "code-agent", passed: false }] } }
+  });
+  assert.equal(getEngineeringTaskCapabilities(task).canRequestPullRequestPublication, false);
+  assert.throws(() => recordPullRequestApproval(task, {
+    approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 60_000
+  }), /passing hosted test evidence/);
 });
