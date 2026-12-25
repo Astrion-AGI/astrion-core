@@ -55,6 +55,7 @@ export function assessEngineeringRecovery({
   task,
   lease = null,
   leaseEvents = [],
+  leaseHistoryComplete = false,
   now = Date.now(),
   maxClaims = DEFAULT_MAX_CLAIMS
 } = {}) {
@@ -68,6 +69,7 @@ export function assessEngineeringRecovery({
 
   if (!record(task) || !Number.isSafeInteger(now) ||
       !Number.isInteger(maxClaims) || maxClaims < 1 || maxClaims > 10 ||
+      typeof leaseHistoryComplete !== "boolean" ||
       !Array.isArray(leaseEvents) || leaseEvents.length > MAX_LEASE_EVENTS ||
       leaseEvents.some(event => !record(event) || typeof event.event_type !== "string")) {
     return invalid("invalid_recovery_input");
@@ -125,6 +127,15 @@ export function assessEngineeringRecovery({
       automaticWriteReplay: false,
       attemptHistory: history
     };
+  }
+
+  if (leaseHistoryComplete !== true || history.claimCount < 1) {
+    return ownerDecision(
+      "lease_history_incomplete",
+      "The lease-attempt history is missing or cannot be proven complete. E.V.O. will not assume this is the first recovery attempt.",
+      "Load the complete persisted lease-event history before considering recovery.",
+      { attemptHistory: history }
+    );
   }
 
   if (history.claimCount >= maxClaims) {
