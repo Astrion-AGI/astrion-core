@@ -33,6 +33,11 @@ func _run_track_lap() -> void:
 	for frame in range(2400):
 		var output: Dictionary = Driver.calculate_controls(state, parameters, track)
 		var controls: Dictionary = output["controls"]
+		if frame % 120 == 0:
+			print("ASTRION oval AI sample: t=%.1f speed=%.2f lateral=%.2f yaw=%.3f error=%.2f steer=%.3f throttle=%.2f brake=%.2f angle=%.3f" % [
+				float(frame) * STEP, state["longitudinal_speed"], state["lateral_speed"], state["yaw_rate"],
+				output["track_error"], controls["steer"], controls["throttle"], controls["brake"], output["track_angle"]
+			])
 		maximum_track_error = maxf(maximum_track_error, output["track_error"])
 		state = Model.step(state, controls, parameters, STEP)
 		maximum_lateral_speed = maxf(maximum_lateral_speed, absf(state["lateral_speed"]))
@@ -56,13 +61,18 @@ func _run_track_lap() -> void:
 		lap_time, average_speed, maximum_track_error, maximum_lateral_speed, progress
 	])
 
-	_assert(progress >= TAU, "Pure-pursuit AI must complete one full oval lap within 40 seconds.")
-	_assert(maximum_track_error < ROAD_WIDTH * 0.5 + 2.0, "AI must remain within the road plus a 2 m safety margin.")
-	_assert(maximum_lateral_speed < 18.0, "AI lateral velocity must remain controlled.")
+	var failed := false
+	if progress < TAU:
+		push_error("ASTRION pure-pursuit track AI benchmark failed: did not complete one full oval lap within 40 seconds.")
+		failed = true
+	if maximum_track_error >= ROAD_WIDTH * 0.5 + 2.0:
+		push_error("ASTRION pure-pursuit track AI benchmark failed: exceeded the road plus 2 m safety margin.")
+		failed = true
+	if maximum_lateral_speed >= 18.0:
+		push_error("ASTRION pure-pursuit track AI benchmark failed: lateral velocity exceeded the stability limit.")
+		failed = true
+	if failed:
+		quit(1)
+		return
 	print("ASTRION pure-pursuit track AI benchmark passed.")
 	quit(0)
-
-func _assert(condition: bool, message: String) -> void:
-	if not condition:
-		push_error("ASTRION pure-pursuit track AI benchmark failed: " + message)
-		quit(1)
