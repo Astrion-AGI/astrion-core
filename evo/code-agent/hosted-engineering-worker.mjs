@@ -131,7 +131,7 @@ export async function processOneLeasedEngineeringTask({
         try {
           baseSha = await resolveBaseSha(stored.snapshot.baseRef, { signal: leaseController.signal });
         } catch (error) {
-          onWarning("base_ref_resolution_failed", taskId, String(error?.message || error).slice(0, 200));
+          warn("base_ref_resolution_failed", taskId, String(error?.message || error).slice(0, 200));
         }
       }
       if (leaseController.signal.aborted) throw leaseController.signal.reason;
