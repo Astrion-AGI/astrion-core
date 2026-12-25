@@ -44,7 +44,7 @@ const claims = count => Array.from({ length: count }, (_, i) => ({
 }));
 
 test("resumes only pre-write execution with an exact consumed approval and valid event chain", () => {
-  const result = assessEngineeringRecovery({ task: taskIn("executing"), lease: expiredLease, leaseEvents: claims(1), now });
+  const result = assessEngineeringRecovery({ task: taskIn("executing"), lease: expiredLease, leaseEvents: claims(1), leaseHistoryComplete: true, now });
   assert.equal(result.decision, "resume_prewrite_execution");
   assert.equal(result.automaticWriteReplay, false);
 });
@@ -52,9 +52,17 @@ test("resumes only pre-write execution with an exact consumed approval and valid
 test("does not resume when approval is missing or mismatched", () => {
   const snapshot = taskIn("executing");
   snapshot.approvals[0].taskHash = "c".repeat(64);
-  const result = assessEngineeringRecovery({ task: snapshot, lease: expiredLease, now });
+  const result = assessEngineeringRecovery({ task: snapshot, lease: expiredLease, leaseEvents: claims(1), leaseHistoryComplete: true, now });
   assert.equal(result.decision, "owner_review");
   assert.equal(result.reason, "exact_approval_not_proven");
+});
+
+test("refuses recovery when the lease history is incomplete", () => {
+  const result = assessEngineeringRecovery({
+    task: taskIn("executing"), lease: expiredLease, leaseEvents: claims(1), now
+  });
+  assert.equal(result.decision, "owner_review");
+  assert.equal(result.reason, "lease_history_incomplete");
 });
 
 test("waits when a lease is still active even if the task is recoverable", () => {
@@ -89,18 +97,18 @@ test("finalizes only checkpoints accepted by the hosted executor's integrity ver
       commitCreated: false, pullRequestCreated: false
     }
   };
-  const valid = assessEngineeringRecovery({ task: snapshot, lease: expiredLease, now });
+  const valid = assessEngineeringRecovery({ task: snapshot, lease: expiredLease, leaseEvents: claims(1), leaseHistoryComplete: true, now });
   assert.equal(valid.decision, "finalize_verified_checkpoint");
 
   const tampered = structuredClone(snapshot);
   tampered.result.hostedExecution.tests.pop();
-  const untrusted = assessEngineeringRecovery({ task: tampered, lease: expiredLease, now });
+  const untrusted = assessEngineeringRecovery({ task: tampered, lease: expiredLease, leaseEvents: claims(1), leaseHistoryComplete: true, now });
   assert.equal(untrusted.decision, "owner_review");
   assert.equal(untrusted.reason, "checkpoint_not_trusted");
 });
 
 test("blocks ambiguous write-boundary recovery instead of replaying the write", () => {
-  const result = assessEngineeringRecovery({ task: taskIn("testing"), lease: expiredLease, now });
+  const result = assessEngineeringRecovery({ task: taskIn("testing"), lease: expiredLease, leaseEvents: claims(1), leaseHistoryComplete: true, now });
   assert.equal(result.decision, "owner_review");
   assert.equal(result.reason, "ambiguous_write_boundary");
   assert.equal(result.automaticWriteReplay, false);
@@ -108,7 +116,7 @@ test("blocks ambiguous write-boundary recovery instead of replaying the write", 
 
 test("enforces bounded claims and exposes a compact attempt history", () => {
   const result = assessEngineeringRecovery({
-    task: taskIn("executing"), lease: expiredLease, leaseEvents: claims(3), now
+    task: taskIn("executing"), lease: expiredLease, leaseEvents: claims(3), leaseHistoryComplete: true, now
   });
   assert.equal(result.decision, "owner_review");
   assert.equal(result.reason, "recovery_claim_limit_reached");
