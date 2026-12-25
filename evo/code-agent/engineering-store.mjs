@@ -1,3 +1,5 @@
+import { requeueBlockedEngineeringTask } from "./engineering-orchestrator.mjs";
+
 const MAX_BODY_BYTES = 2_000_000;
 const REQUIRED_ENGINEERING_MIGRATIONS = Object.freeze([
   "20261225153000",
@@ -104,7 +106,8 @@ export class EngineeringTaskStore {
       throw new Error("Only the requesting owner can requeue this E.V.O. task.");
     }
     const next = requeueBlockedEngineeringTask(stored.snapshot, { ownerId, reason });
-    return this.save(next, stored.revision, { ownerId });
+    const saved = await this.save(next, stored.revision, { ownerId });
+    return saved?.snapshot || next;
   }
 
   async heartbeat(taskId, workerId, leaseToken) {
