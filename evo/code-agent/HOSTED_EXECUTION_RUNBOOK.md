@@ -10,15 +10,30 @@
 - The hosted executor creates and tests temporary worktrees only.
 - It does not commit, push, create pull requests, merge, deploy, contact customers, or spend money.
 
+## Database compatibility preflight
+
+Before the worker can attempt a task claim, it calls the service-role-only, read-only `evo_check_engineering_schema_compatibility` RPC. The worker fails closed if the RPC is unavailable, the migration registry cannot be read, the evidence is malformed, or any required version is missing.
+
+The probe requires all four fenced-write migrations:
+- `20261225153000_evo_lease_bound_task_updates.sql`
+- `20261225154000_evo_owner_task_updates.sql`
+- `20261225155000_evo_command_lease_token_fencing.sql`
+- `20261225161000_evo_engineering_task_lease_fencing.sql`
+
+The probe migration is `20261225163000_evo_engineering_schema_compatibility.sql`. It is code on the feature branch only and has not been applied to live Supabase. The probe reports registry evidence; it does not apply migrations or change database state.
+
+
 ## Preconditions before any live activation
 
 1. Review the hosted executor PR and confirm all Node and PostgreSQL CI jobs pass.
 2. Confirm the target branch/ref exists and that each engineering task stores its exact base SHA at creation.
-3. Apply the new database migrations only after explicit owner approval:
-   - `20261225000400_evo_command_lease_heartbeat.sql`
-   - `20261225000500_evo_engineering_task_leases.sql`
-   - `20261225000600_evo_hosted_engineering_task_read.sql`
-   - `20261225000700_evo_hosted_engineering_task_read_constraint.sql`
+3. Apply the outstanding database migrations only after explicit owner approval and in timestamp order:
+   - `20261225153000_evo_lease_bound_task_updates.sql`
+   - `20261225154000_evo_owner_task_updates.sql`
+   - `20261225155000_evo_command_lease_token_fencing.sql`
+   - `20261225161000_evo_engineering_task_lease_fencing.sql`
+   - `20261225163000_evo_engineering_schema_compatibility.sql`.
+   The earlier hosted task-store/read migrations are already part of the documented production baseline; confirm the target project's migration registry before applying anything.
 4. Verify service-role-only RPC permissions, the hosted source-read lane, and the lease integration tests on a non-production Supabase project first.
 5. Verify the GitHub Actions workflow has the required Supabase service-role secret and that no token is printed or placed in artifacts.
 6. Confirm the GitHub Actions concurrency group permits only one hosted controller run at a time.

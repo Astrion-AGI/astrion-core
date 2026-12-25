@@ -34,9 +34,32 @@ test("requires server-side credentials before constructing a worker", async () =
   }), /server-side Supabase credentials/);
 });
 
-test("processes at most one approved task and returns only a safe summary", async () => {
-  const calls = { store: null, worker: null };
-  const store = { marker: "private-store" };
+test("requires schema compatibility proof before the worker can claim a task", async () => {
+  let processed = 0;
+  await assert.rejects(runHostedEngineeringOnce({
+    env,
+    createStore: () => ({ checkSchemaCompatibility: async () => { throw new Error("schema mismatch"); } }),
+    processTask: async () => { processed++; }
+  }), /schema mismatch/);
+  assert.equal(processed, 0);
+});
+
+test("fails closed when the compatibility preflight adapter is missing", async () => {
+  let processed = 0;
+  await assert.rejects(runHostedEngineeringOnce({
+    env,
+    createStore: () => ({}),
+    processTask: async () => { processed++; }
+  }), /preflight is unavailable/);
+  assert.equal(processed, 0);
+});
+
+test("processes at most one approved task after compatibility is proven", async () => {
+  const calls = { store: null, worker: null, preflight: 0 };
+  const store = {
+    marker: "private-store",
+    async checkSchemaCompatibility() { calls.preflight++; return true; }
+  };
   const workspace = {
     async createWorkspaceTask() {},
     async removeWorkspaceTask() {}
@@ -59,6 +82,7 @@ test("processes at most one approved task and returns only a safe summary", asyn
     runTests: async () => ({ passed: true }),
     resolveBaseSha: async () => "a".repeat(40)
   });
+  assert.equal(calls.preflight, 1);
   assert.equal(calls.store.supabaseUrl, env.ASTRION_SUPABASE_URL);
   assert.equal(calls.store.serviceKey, env.ASTRION_SUPABASE_BACKEND_KEY);
   assert.equal(calls.worker.store, store);
@@ -76,7 +100,7 @@ test("processes at most one approved task and returns only a safe summary", asyn
 test("does not claim a task when the queue is empty", async () => {
   const result = await runHostedEngineeringOnce({
     env,
-    createStore: () => ({}),
+    createStore: () => ({ checkSchemaCompatibility: async () => true }),
     processTask: async () => ({ processed: false }),
     workspace: { createWorkspaceTask() {}, removeWorkspaceTask() {} },
     runTests: async () => ({}),
@@ -108,6 +132,7 @@ test("resolves only safe named remote branches to exact commit SHAs", async () =
 test("publishes an explicit disabled-by-default, no-provider runtime contract", () => {
   assert.equal(HOSTED_ENGINEERING_RUNNER_POLICY.maxTasksPerInvocation, 1);
   assert.equal(HOSTED_ENGINEERING_RUNNER_POLICY.requiresExplicitFeatureFlag, true);
+  assert.equal(HOSTED_ENGINEERING_RUNNER_POLICY.requiresDatabaseSchemaCompatibilityPreflight, true);
   assert.equal(HOSTED_ENGINEERING_RUNNER_POLICY.providerCalls, false);
   assert.equal(HOSTED_ENGINEERING_RUNNER_POLICY.pushes, false);
   assert.equal(HOSTED_ENGINEERING_RUNNER_POLICY.deploys, false);
