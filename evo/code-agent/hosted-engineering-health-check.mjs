@@ -88,8 +88,8 @@ export function formatHostedEngineeringHealthSummary(result) {
     ? result.status
     : "unknown";
   const message = typeof result?.message === "string" ? result.message.slice(0, 300) : "Health status unavailable.";
-  const runLine = Number.isSafeInteger(result?.runId) ? "\\n\\nWorker run: " + result.runId : "";
-  return "## E.V.O. Hosted Engineering Health\\n\\nStatus: **" + status + "**\\n\\n" + message + runLine + "\\n";
+  const runLine = Number.isSafeInteger(result?.runId) ? "\n\nWorker run: " + result.runId : "";
+  return "## E.V.O. Hosted Engineering Health\n\nStatus: **" + status + "**\n\n" + message + runLine + "\n";
 }
 
 export async function fetchHostedEngineeringHealth({
@@ -148,6 +148,10 @@ if (isMain) {
     enabled
   });
   process.stdout.write(JSON.stringify(result) + "\n");
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    try { appendFileSync(process.env.GITHUB_STEP_SUMMARY, formatHostedEngineeringHealthSummary(result), { encoding: "utf8" }); }
+    catch { process.stderr.write("E.V.O. health summary could not be written.\n"); }
+  }
   if (!result.healthy) process.exitCode = 1;
 }
 
