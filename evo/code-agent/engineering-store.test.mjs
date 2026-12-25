@@ -93,7 +93,7 @@ test("schema compatibility probe accepts only complete exact migration evidence"
     }
   });
   assert.equal(await store.checkSchemaCompatibility(), true);
-  assert.match(calls[0].url, /rpc\\/evo_check_engineering_schema_compatibility$/);
+  assert.match(calls[0].url, /rpc\/evo_check_engineering_schema_compatibility$/);
   assert.deepEqual(JSON.parse(calls[0].options.body), {});
 });
 
