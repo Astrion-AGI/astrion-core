@@ -69,6 +69,23 @@ export function createGitHubAtomicAdapter({
       return { sha: sha.toLowerCase(), treeSha: treeSha.toLowerCase() };
     },
 
+    async listTree(repository, ref) {
+      const repo = repositoryPath(repository);
+      const base = await this.resolveRef(repository, ref);
+      const result = await request("/repos/" + repo + "/git/trees/" + base.treeSha + "?recursive=1");
+      if (result?.truncated === true || !Array.isArray(result?.tree)) {
+        throw new Error("GitHub repository tree is truncated or invalid; refusing incomplete engineering inspection.");
+      }
+      return {
+        commitSha: base.sha,
+        treeSha: base.treeSha,
+        entries: result.tree.filter(entry => entry?.type === "blob" && typeof entry.path === "string" &&
+          typeof entry.sha === "string" && /^[a-f0-9]{40}$/i.test(entry.sha) &&
+          Number.isSafeInteger(entry.size) && entry.size >= 0)
+          .map(entry => ({ path: entry.path, sha: entry.sha.toLowerCase(), size: entry.size }))
+      };
+    },
+
     async readFile(repository, ref, path) {
       const repo = repositoryPath(repository);
       const file = await request("/repos/" + repo + "/contents/" + encodePath(path) + "?ref=" + encodeURIComponent(ref))
