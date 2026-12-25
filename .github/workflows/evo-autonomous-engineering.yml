@@ -89,11 +89,20 @@ jobs:
           );
           CREATE FUNCTION auth.uid() RETURNS uuid
           LANGUAGE sql STABLE
-          AS $$
+          AS $
             SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
-          $$;
-          GRANT USAGE ON SCHEMA auth TO authenticated;
+          $;
+          CREATE FUNCTION auth.role() RETURNS text
+          LANGUAGE sql STABLE
+          AS $
+            SELECT coalesce(
+              nullif(current_setting('request.jwt.claim.role', true), ''),
+              nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'
+            )
+          $;
+          GRANT USAGE ON SCHEMA auth TO authenticated, service_role;
           GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+          GRANT EXECUTE ON FUNCTION auth.role() TO service_role;
           SQL
       - name: Apply migrations and verify E.V.O. queue lease invariants
         run: |
