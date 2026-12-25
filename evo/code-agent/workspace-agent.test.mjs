@@ -11,7 +11,7 @@ const execFile = promisify(execFileCallback);
 const temp = await mkdtemp(path.join(os.tmpdir(), "astrion-evo-workspace-test-"));
 const repo = path.join(temp, "repo");
 process.env.ASTRION_WORKSPACE_ROOT = repo;
-const { createWorkspaceTask, applyWorkspaceTaskChanges, getWorkspaceStatus, readWorkspaceFile, runWorkspaceTests } = await import("./workspace-agent.mjs");
+const { createWorkspaceTask, applyWorkspaceTaskChanges, getWorkspaceStatus, readWorkspaceFile, runWorkspaceTests, removeWorkspaceTask } = await import("./workspace-agent.mjs");
 
 async function git(args) {
   return execFile("git", args, { cwd: repo, encoding: "utf8" });
@@ -78,8 +78,9 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   assert.equal(repaired.updatedExistingTask, true);
   assert.match((await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" })).content, /generated = 43/);
   await assert.rejects(() => createWorkspaceTask({ taskId, task, approval, requestedBy: ownerId }), /already exists|already been consumed/i);
-  await execFile("git", ["worktree", "remove", "--force", result.workspacePath], { cwd: repo });
-  await git(["branch", "-D", approval.branch]);
+  const removed = await removeWorkspaceTask({ taskId });
+  assert.equal(removed.removed, true);
+  assert.equal(removed.branch, approval.branch);
 });
 
 test("rejects stale approvals and task content hashes", async () => {
