@@ -105,3 +105,11 @@
 - Exported ARM64 Android debug APK; apksigner v1/v2/v3 verification, ZIP integrity and package com.astrion.racing version 0.1.0 checks passed.
 - APK SHA-256: 6906aa6e39c01a9dd7bad94c61347e39ab7ccf4812dac9a517a2245c6b8334c6. Artifact ID 17878500903, expires 2027-01-01.
 - AI contact behavior is covered by deterministic tests but still needs real-device play testing for feel and edge cases.
+
+## 2026-12-26 — Nitro feedback and camera polish
+- Added twin emissive exhaust plumes that activate only while nitro is engaged.
+- Added a restrained speed-responsive chase-camera field-of-view ramp, with a stronger temporary widening during nitro.
+- Extended the deterministic whole-race simulation to assert both exhaust effects activate and the camera FOV responds during boost.
+- Changes remain inside `games/astrion-racing/`; no external assets, paid services, secrets, deployment or publication were used.
+- GitHub Actions validation is running for this change; results will be recorded after completion.
+- Visual appearance and performance still require physical Android testing.
