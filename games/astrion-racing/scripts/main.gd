@@ -83,6 +83,8 @@ func _ready() -> void:
 	_build_world()
 	_build_track()
 	_build_scenery()
+	_build_distant_landscape()
+	_build_start_arch()
 	_build_car()
 	_build_opponents()
 	_build_hud()
@@ -358,6 +360,118 @@ func _build_scenery() -> void:
 	foliage_material.vertex_color_use_as_albedo = true
 	crown_instance.material_override = foliage_material
 	add_child(crown_instance)
+
+func _build_distant_landscape() -> void:
+	# Layered low-poly mountains give the circuit a real horizon instead of an empty green plane.
+	var mountain_mesh := CylinderMesh.new()
+	mountain_mesh.top_radius = 0.0
+	mountain_mesh.bottom_radius = 28.0
+	mountain_mesh.height = 48.0
+	mountain_mesh.radial_segments = 7
+	mountain_mesh.rings = 1
+	var mountain_instances := MultiMesh.new()
+	mountain_instances.transform_format = MultiMesh.TRANSFORM_3D
+	mountain_instances.use_colors = true
+	mountain_instances.mesh = mountain_mesh
+	mountain_instances.instance_count = 24
+	var mountain_colors: Array[Color] = [
+		Color(0.19, 0.25, 0.31), Color(0.23, 0.29, 0.34),
+		Color(0.27, 0.32, 0.36), Color(0.16, 0.22, 0.29)
+	]
+	for index in range(24):
+		var angle := TAU * float(index) / 24.0
+		var height_scale := 0.72 + float((index * 7) % 9) * 0.075
+		var width_scale := 0.78 + float((index * 5) % 6) * 0.09
+		var mountain_position := Vector3(cos(angle) * 258.0, 23.0 * height_scale - 0.5, sin(angle) * 258.0)
+		var mountain_basis := Basis().scaled(Vector3(width_scale, height_scale, width_scale))
+		mountain_instances.set_instance_transform(index, Transform3D(mountain_basis, mountain_position))
+		mountain_instances.set_instance_color(index, mountain_colors[index % mountain_colors.size()])
+	var mountains := MultiMeshInstance3D.new()
+	mountains.name = "DistantMountainRing"
+	mountains.multimesh = mountain_instances
+	var mountain_material := _material(Color.WHITE, 1.0)
+	mountain_material.vertex_color_use_as_albedo = true
+	mountains.material_override = mountain_material
+	add_child(mountains)
+
+	# Slim paired circuit light poles add scale and recognizable race-venue detail.
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.09
+	pole_mesh.bottom_radius = 0.16
+	pole_mesh.height = 12.0
+	pole_mesh.radial_segments = 6
+	var pole_instances := MultiMesh.new()
+	pole_instances.transform_format = MultiMesh.TRANSFORM_3D
+	pole_instances.mesh = pole_mesh
+	pole_instances.instance_count = 16
+	var fixture_mesh := BoxMesh.new()
+	fixture_mesh.size = Vector3(1.8, 0.28, 0.62)
+	var fixture_instances := MultiMesh.new()
+	fixture_instances.transform_format = MultiMesh.TRANSFORM_3D
+	fixture_instances.mesh = fixture_mesh
+	fixture_instances.instance_count = 16
+	for index in range(8):
+		var angle := TAU * float(index) / 8.0
+		for side_index in range(2):
+			var instance_index := index * 2 + side_index
+			var side_sign := -1.0 if side_index == 0 else 1.0
+			var pole_position := _oval_point(angle) + _oval_side(angle) * side_sign * (ROAD_WIDTH * 0.5 + 13.0)
+			pole_instances.set_instance_transform(instance_index, Transform3D(Basis(), pole_position + Vector3.UP * 6.0))
+			fixture_instances.set_instance_transform(instance_index, Transform3D(Basis(), pole_position + Vector3.UP * 12.0))
+	var poles := MultiMeshInstance3D.new()
+	poles.name = "CircuitLightPoles"
+	poles.multimesh = pole_instances
+	poles.material_override = _material(Color(0.24, 0.29, 0.34), 0.48)
+	add_child(poles)
+	var fixtures := MultiMeshInstance3D.new()
+	fixtures.name = "CircuitLightFixtures"
+	fixtures.multimesh = fixture_instances
+	var fixture_material := _material(Color(0.7, 0.82, 1.0), 0.28)
+	fixture_material.emission_enabled = true
+	fixture_material.emission = Color(0.32, 0.48, 0.72)
+	fixture_material.emission_energy_multiplier = 0.7
+	fixtures.material_override = fixture_material
+	add_child(fixtures)
+
+func _build_start_arch() -> void:
+	var arch := Node3D.new()
+	arch.name = "ASTRIONStartFinishArch"
+	arch.position = Vector3(0.0, 0.0, -TRACK_RADIUS_Z)
+	add_child(arch)
+	var pillar_material := _material(Color(0.025, 0.045, 0.075), 0.32, 0.55)
+	var accent_material := _material(Color(0.04, 0.55, 0.95), 0.24, 0.35)
+	accent_material.emission_enabled = true
+	accent_material.emission = Color(0.02, 0.22, 0.8)
+	accent_material.emission_energy_multiplier = 1.4
+	for x in [-11.0, 11.0]:
+		var pillar := MeshInstance3D.new()
+		var pillar_mesh := BoxMesh.new()
+		pillar_mesh.size = Vector3(0.9, 8.0, 1.0)
+		pillar.mesh = pillar_mesh
+		pillar.position = Vector3(x, 4.0, 0.0)
+		pillar.material_override = pillar_material
+		arch.add_child(pillar)
+		var accent := MeshInstance3D.new()
+		var accent_mesh := BoxMesh.new()
+		accent_mesh.size = Vector3(0.12, 7.4, 1.08)
+		accent.mesh = accent_mesh
+		accent.position = Vector3(x - signf(x) * 0.48, 4.0, 0.0)
+		accent.material_override = accent_material
+		arch.add_child(accent)
+	var beam := MeshInstance3D.new()
+	var beam_mesh := BoxMesh.new()
+	beam_mesh.size = Vector3(23.0, 1.0, 1.2)
+	beam.mesh = beam_mesh
+	beam.position = Vector3(0.0, 8.0, 0.0)
+	beam.material_override = pillar_material
+	arch.add_child(beam)
+	var sign := MeshInstance3D.new()
+	var sign_mesh := BoxMesh.new()
+	sign_mesh.size = Vector3(11.0, 0.58, 0.12)
+	sign.mesh = sign_mesh
+	sign.position = Vector3(0.0, 8.0, -0.68)
+	sign.material_override = accent_material
+	arch.add_child(sign)
 
 func _build_car() -> void:
 	car = Node3D.new()
