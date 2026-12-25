@@ -245,6 +245,13 @@ BEGIN
   IF (SELECT revision FROM private.evo_engineering_tasks WHERE task_id = v_task_id) <> 3 THEN
     RAISE EXCEPTION 'A rejected malformed snapshot changed the persisted task revision.';
   END IF;
+
+  IF public.evo_heartbeat_engineering_task(v_task_id, 'worker-a', v_token_b) IS NOT TRUE THEN
+    RAISE EXCEPTION 'The current worker lease could not remain valid during terminal-state cleanup.';
+  END IF;
+  IF public.evo_release_engineering_task(v_task_id, 'worker-a', v_token_b) IS NOT TRUE THEN
+    RAISE EXCEPTION 'The current worker could not release its terminal task lease.';
+  END IF;
 END;
 $evo_lease_write$;
 
