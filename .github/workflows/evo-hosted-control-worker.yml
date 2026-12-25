@@ -30,8 +30,8 @@ jobs:
         id: guard
         shell: bash
         env:
-          SUPABASE_URL: \${{ secrets.ASTRION_SUPABASE_URL }}
-          SUPABASE_BACKEND_KEY: \${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
+          SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
+          SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
         run: |
           if [[ "\${SUPABASE_URL}" == https://* && -n "\${SUPABASE_BACKEND_KEY}" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -45,7 +45,7 @@ jobs:
         if: steps.guard.outputs.ready == 'true'
         shell: bash
         env:
-          GH_TOKEN: \${{ secrets.ASTRION_CODESPACES_TOKEN }}
+          GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
         run: |
           set -euo pipefail
           if [[ -z "\${GH_TOKEN:-}" ]]; then
@@ -94,12 +94,12 @@ jobs:
         if: steps.guard.outputs.ready == 'true'
         working-directory: evo/browser-agent
         env:
-          ASTRION_SUPABASE_URL: \${{ secrets.ASTRION_SUPABASE_URL }}
-          ASTRION_SUPABASE_BACKEND_KEY: \${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
-          ASTRION_CODESPACES_TOKEN: \${{ secrets.ASTRION_CODESPACES_TOKEN }}
+          ASTRION_SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
+          ASTRION_SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
+          ASTRION_CODESPACES_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
           ASTRION_CODESPACE_NAME: fictional-robot-vp7jv7p4ww6ghwr69
           ASTRION_EVO_PROVIDER: groq
-          ASTRION_GROQ_API_KEY: \${{ secrets.ASTRION_GROQ_API_KEY }}
+          ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY }}
           ASTRION_GROQ_MODEL: openai/gpt-oss-20b
           ASTRION_WORKER_MAX_RUNTIME_MS: "180000"
           ASTRION_WORKER_KIND: hosted_controller
