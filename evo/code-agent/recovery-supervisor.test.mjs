@@ -1,0 +1,116 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createEngineeringTask, transitionEngineeringTask } from "./engineering-orchestrator.mjs";
+import { assessEngineeringRecovery, ENGINEERING_RECOVERY_POLICY } from "./recovery-supervisor.mjs";
+
+const owner = "owner-123";
+const baseSha = "a".repeat(40);
+const proposalHash = "b".repeat(64);
+const at = "2026-12-25T12:00:00.000Z";
+
+function taskIn(state, overrides = {}) {
+  let task = createEngineeringTask({
+    taskId: "task-recovery-0001",
+    objective: "Recover a bounded engineering task safely.",
+    requestedBy: owner,
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "feat/astrion-racing-foundation",
+    baseSha,
+    createdAt: at
+  });
+  if (state === "queued") return { ...task, ...overrides };
+  task = transitionEngineeringTask(task, { to: "inspecting", actor: "worker", message: "Inspect.", at });
+  task = transitionEngineeringTask(task, { to: "planning", actor: "worker", message: "Plan.", at });
+  if (state === "planning") return { ...task, ...overrides };
+  task = { ...task, proposalHash, approvals: [{
+    scope: "exact-code-task", approvedBy: owner, taskHash: proposalHash,
+    baseRef: task.baseRef, baseSha, consumed: true,
+    consumedAt: "2026-12-25T12:01:00.000Z",
+    expiresAt: Date.parse("2026-12-25T12:10:00.000Z")
+  }] };
+  task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "worker", message: "Approval.", at });
+  if (state === "awaiting_approval") return { ...task, ...overrides };
+  task = transitionEngineeringTask(task, { to: "executing", actor: owner, message: "Execute.", at: "2026-12-25T12:02:00.000Z" });
+  if (state === "executing") return { ...task, ...overrides };
+  task = transitionEngineeringTask(task, { to: "testing", actor: "worker", message: "Write boundary entered.", at: "2026-12-25T12:03:00.000Z", evidence: { hostedExecution: { status: "execution_started" } } });
+  return { ...task, ...overrides };
+}
+
+const expiredLease = { owner: null, expiresAt: "2026-12-25T11:59:00.000Z" };
+const now = Date.parse("2026-12-25T12:05:00.000Z");
+const claims = count => Array.from({ length: count }, (_, i) => ({
+  event_type: "claimed", created_at: new Date(now - (count - i) * 1000).toISOString()
+}));
+
+test("resumes only pre-write execution with an exact consumed approval and valid event chain", () => {
+  const result = assessEngineeringRecovery({ task: taskIn("executing"), lease: expiredLease, leaseEvents: claims(1), now });
+  assert.equal(result.decision, "resume_prewrite_execution");
+  assert.equal(result.automaticWriteReplay, false);
+});
+
+test("does not resume when approval is missing or mismatched", () => {
+  const snapshot = taskIn("executing");
+  snapshot.approvals[0].taskHash = "c".repeat(64);
+  const result = assessEngineeringRecovery({ task: snapshot, lease: expiredLease, now });
+  assert.equal(result.decision, "owner_review");
+  assert.equal(result.reason, "exact_approval_not_proven");
+});
+
+test("waits when a lease is still active even if the task is recoverable", () => {
+  const result = assessEngineeringRecovery({
+    task: taskIn("executing"),
+    lease: { owner: "worker-02", expiresAt: new Date(now + 60_000).toISOString() },
+    now
+  });
+  assert.equal(result.decision, "wait");
+  assert.equal(result.reason, "lease_still_active");
+});
+
+test("finalizes only independently validated persisted test checkpoints", () => {
+  const snapshot = taskIn("testing", {
+    result: { hostedExecution: { status: "verified" } }
+  });
+  const valid = assessEngineeringRecovery({ task: snapshot, lease: expiredLease, checkpointValid: true, now });
+  assert.equal(valid.decision, "finalize_verified_checkpoint");
+  const untrusted = assessEngineeringRecovery({ task: snapshot, lease: expiredLease, checkpointValid: false, now });
+  assert.equal(untrusted.decision, "owner_review");
+});
+
+test("blocks ambiguous write-boundary recovery instead of replaying the write", () => {
+  const result = assessEngineeringRecovery({ task: taskIn("testing"), lease: expiredLease, now });
+  assert.equal(result.decision, "owner_review");
+  assert.equal(result.reason, "ambiguous_write_boundary");
+  assert.equal(result.automaticWriteReplay, false);
+});
+
+test("enforces bounded claims and exposes a compact attempt history", () => {
+  const result = assessEngineeringRecovery({
+    task: taskIn("executing"), lease: expiredLease, leaseEvents: claims(3), now
+  });
+  assert.equal(result.decision, "owner_review");
+  assert.equal(result.reason, "recovery_claim_limit_reached");
+  assert.equal(result.attemptHistory.claimCount, 3);
+  assert.equal(result.maxClaims, 3);
+});
+
+test("does not reopen terminal tasks or bypass owner approval", () => {
+  const terminal = taskIn("executing");
+  const ready = transitionEngineeringTask(terminal, { to: "testing", actor: "worker", message: "test", at });
+  const final = transitionEngineeringTask(ready, { to: "ready_for_review", actor: "worker", message: "passed", at });
+  assert.equal(assessEngineeringRecovery({ task: final, now }).decision, "no_action");
+  const waiting = assessEngineeringRecovery({ task: taskIn("awaiting_approval"), now });
+  assert.equal(waiting.decision, "wait_for_owner");
+});
+
+test("fails closed on corrupt event history or malformed recovery inputs", () => {
+  const corrupt = taskIn("executing");
+  corrupt.events[1].revision += 4;
+  assert.equal(assessEngineeringRecovery({ task: corrupt, now }).decision, "stop");
+  assert.equal(assessEngineeringRecovery({ task: taskIn("executing"), leaseEvents: Array(101).fill({ event_type: "claimed" }), now }).reason, "invalid_recovery_input");
+});
+
+test("publishes explicit no-write-replay and independent-checkpoint invariants", () => {
+  assert.equal(ENGINEERING_RECOVERY_POLICY.autoReplayWrites, false);
+  assert.equal(ENGINEERING_RECOVERY_POLICY.requiresIndependentCheckpointValidation, true);
+  assert.equal(ENGINEERING_RECOVERY_POLICY.maxClaims, 3);
+});
