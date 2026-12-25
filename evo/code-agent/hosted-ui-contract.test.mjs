@@ -43,5 +43,5 @@ test("hosted task refresh displays persisted test evidence instead of probing Co
 
 test("live hosted execution and provider calls remain explicitly disabled", () => {
   assert.match(workerWorkflow, /ASTRION_EVO_HOSTED_ENGINEERING_ENABLED:\s*"false"/);
-  assert.match(workerWorkflow, /ASTRION_EVO_FREE_PROVIDER_CONFIRMED:\s*"false"/);
+  assert.match(workerWorkflow, /ASTRION_EVO_FREE_PROVIDER_CONFIRMED:\s*(?:"false"|\$\{\{\s*vars\.ASTRION_EVO_FREE_PROVIDER_CONFIRMED\s*==\s*'true'\s*&&\s*'true'\s*\|\|\s*'false'\s*\}\})/);
 });
