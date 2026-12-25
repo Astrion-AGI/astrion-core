@@ -277,3 +277,27 @@ test("sends a signed-in owner command ID to the hosted wake endpoint", async () 
   await client.wakeHostedWorker("6c5f9a24-8e6c-4d39-8db6-7a2c91e5c04f");
   assert.equal(calls[1].options.headers.Authorization, "Bearer access-secret");
 });
+
+
+test("lists only the authenticated owner's bounded E.V.O. engineering task feed", async () => {
+  const calls = [];
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: mockFetch([
+      ["/auth/v1/token?grant_type=password", "POST", { access_token: "owner-token", user: { id: "owner-1" } }],
+      ["/rest/v1/rpc/evo_list_owner_engineering_tasks", "POST", [{ taskId: "task-feed-0001", state: "blocked" }]],
+    ], calls),
+  });
+  await client.signIn("owner@example.com", "password");
+  const result = await client.listOwnerEngineeringTasks(12);
+  assert.equal(result[0].taskId, "task-feed-0001");
+  assert.equal(calls[1].options.headers.Authorization, "Bearer owner-token");
+  assert.deepEqual(JSON.parse(calls[1].options.body), { p_limit: 12 });
+  await assert.rejects(client.listOwnerEngineeringTasks(0), /between 1 and 50/);
+  await assert.rejects(client.listOwnerEngineeringTasks(51), /between 1 and 50/);
+});
+
+test("does not allow the owner engineering task feed without authentication", async () => {
+  const client = createAuthClient({ supabaseUrl: "https://example.supabase.co", anonKey: "public-key", fetchImpl: async () => { throw new Error("unexpected network"); } });
+  await assert.rejects(client.listOwnerEngineeringTasks(), /Sign in/);
+});
