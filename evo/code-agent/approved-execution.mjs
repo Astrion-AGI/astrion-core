@@ -55,7 +55,9 @@ export async function applyApprovedEngineeringProposal({
 
   const preflight = [];
   for (const file of proposal.files) {
-    const current = await adapter.readFile(task.repository, task.baseRef, file.path);
+    // Pin every preflight read to the exact commit whose tree will parent the atomic commit.
+    // Reading by the moving branch name here creates a TOCTOU gap if the ref advances.
+    const current = await adapter.readFile(task.repository, expectedBaseSha, file.path);
     if (file.operation === "create") {
       if (current !== null) throw new Error("Create target already exists; execution stopped before any write: " + file.path);
     } else {
