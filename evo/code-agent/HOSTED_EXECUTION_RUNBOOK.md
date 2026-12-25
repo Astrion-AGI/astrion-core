@@ -72,3 +72,12 @@ Everything else in the bounded engineering cycle should be automated once the ow
 - A `testing` task may finalize only when the hosted executor's full persisted-checkpoint integrity verifier accepts all test suites, sandbox evidence, branch/file bindings and timestamps.
 - Missing/truncated lease history, corrupt task events, exhausted claims, missing approval, invalid checkpoints and ambiguous interruption after the write boundary are saved as `blocked` with a structured recovery reason. The worker never repeats an ambiguous write.
 - The claim response extension and worker integration are committed on the feature branch only. The associated migration remains unapplied to live Supabase; hosted engineering remains disabled.
+
+## Scheduled hosted engineering runner (25 December 2026)
+
+- `.github/workflows/evo-hosted-engineering-worker.yml` is a five-minute scheduled, one-task-per-invocation runner with a non-cancelling concurrency group.
+- The job is skipped entirely unless the repository variable `ASTRION_EVO_HOSTED_ENGINEERING_ENABLED` is exactly `true`. The runner independently checks the same flag and requires the server-side Supabase URL and backend key.
+- It runs on a GitHub-hosted Linux runner, not a Codespace. It uses the existing isolated worktree adapter and unprivileged test sandbox.
+- It makes no model/provider calls and requires an already persisted exact owner approval. It cannot commit, push, open a pull request, merge or deploy.
+- The scheduled workflow and runner are committed to the feature branch only. The flag remains disabled; no hosted invocation, migration application or production activation occurred.
+- The workflow is a durable invocation mechanism, not a continuously running process: when explicitly enabled, GitHub schedules a fresh bounded invocation every five minutes, and each invocation handles at most one task.
