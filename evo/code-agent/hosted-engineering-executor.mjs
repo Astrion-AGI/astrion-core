@@ -22,6 +22,8 @@ function approvalFor(task) {
     item?.scope === "exact-code-task" &&
     item.approvedBy === task.requestedBy &&
     item.taskHash === task.proposalHash &&
+    item.baseRef === task.baseRef &&
+    item.baseSha === task.baseSha &&
     item.consumed === true
   ) || null;
 }
@@ -142,11 +144,12 @@ export async function executeApprovedEngineeringTask({
     return { status: "blocked", ...blocked, authorization };
   }
 
-  if (typeof baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(baseSha)) {
+  if (typeof baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(baseSha) ||
+      baseSha !== task.baseSha || approval.baseRef !== task.baseRef || approval.baseSha !== task.baseSha) {
     const blocked = await saveTransition(
       store, task, "blocked",
-      "The hosted runner could not establish an exact Git base commit.",
-      { hostedExecution: { status: "blocked", reason: "invalid_base_sha", testsPassed: false, tests: [] } },
+      "The hosted runner base commit no longer matches the exact owner-approved task base.",
+      { hostedExecution: { status: "blocked", reason: "base_commit_mismatch", testsPassed: false, tests: [] } },
       stored.revision, new Date(now).toISOString()
     );
     return { status: "blocked", ...blocked };
