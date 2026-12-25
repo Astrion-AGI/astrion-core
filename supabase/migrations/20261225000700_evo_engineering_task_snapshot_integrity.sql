@@ -70,10 +70,11 @@ BEGIN
   END IF;
 
   -- Once approval is requested, the exact proposal bytes and hash cannot be replaced.
-  IF v_row.state = 'awaiting_approval'
+  IF (v_row.state = 'awaiting_approval'
+      OR jsonb_array_length(coalesce(v_row.snapshot->'approvals', '[]'::jsonb)) > 0)
      AND (p_snapshot->'proposal' IS DISTINCT FROM v_row.snapshot->'proposal'
           OR p_snapshot->>'proposalHash' IS DISTINCT FROM v_row.snapshot->>'proposalHash') THEN
-    RAISE EXCEPTION 'proposal is immutable while approval is pending' USING ERRCODE = '22023';
+    RAISE EXCEPTION 'proposal is immutable after an approval has been requested' USING ERRCODE = '22023';
   END IF;
 
   v_old_approvals := coalesce(v_row.snapshot->'approvals', '[]'::jsonb);
