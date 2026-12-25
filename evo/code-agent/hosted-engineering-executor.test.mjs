@@ -99,7 +99,7 @@ test("executes an expired-but-validly-consumed approval and reaches ready_for_re
     stored: { snapshot: task, revision: task.revision },
     store,
     workspace: { async createWorkspaceTask(args) { workspaceCalls++; return workspace.createWorkspaceTask(args); }, async removeWorkspaceTask(args) { return workspace.removeWorkspaceTask(args); } },
-    runTests: async ({ suite }) => ({ suite, passed: true, durationMs: 12, output: "ok" }),
+    runTests: async ({ suite }) => ({ suite, passed: true, durationMs: 12, output: "ok", sandboxed: true, testIdentity: "uid:65534", network: "loopback-only" }),
     baseSha: "a".repeat(40),
     now,
     nonceFactory: () => "b".repeat(32)
@@ -108,6 +108,7 @@ test("executes an expired-but-validly-consumed approval and reaches ready_for_re
   assert.equal(workspaceCalls, 1);
   assert.deepEqual(store.saves, ["testing", "ready_for_review"]);
   assert.equal(result.evidence.testsPassed, true);
+  assert.ok(result.evidence.tests.every(item => item.sandboxed === true && item.testIdentity === "uid:65534" && item.network === "loopback-only"));
   assert.equal(result.evidence.commitCreated, false);
   assert.equal(result.evidence.pullRequestCreated, false);
   assert.equal(result.snapshot.state, "ready_for_review");
