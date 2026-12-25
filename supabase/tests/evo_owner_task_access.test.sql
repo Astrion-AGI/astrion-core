@@ -576,7 +576,18 @@ BEGIN
     RAISE EXCEPTION 'Initial queue claim did not receive a fencing token.';
   END IF;
 
-  -- Simulate expiry/recovery, then a second worker claiming the same command.
+  -- An expired token is rejected even before the recovery worker rotates it.
+  UPDATE private.evo_control_commands
+  SET lease_expires_at = now() - interval '1 second'
+  WHERE id = command_id;
+  accepted := public.evo_complete_command(
+    command_id, first_token, '{"expired":true}'::jsonb, NULL, false
+  );
+  IF accepted THEN
+    RAISE EXCEPTION 'An expired queue claimant completed its command.';
+  END IF;
+
+  -- Simulate expiry recovery, then a second worker claiming the same command.
   UPDATE private.evo_control_commands
   SET status = 'queued',
       lease_expires_at = NULL
