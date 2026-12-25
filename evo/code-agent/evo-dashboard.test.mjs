@@ -11,6 +11,7 @@ test("E.V.O. dashboard inline module has valid JavaScript syntax", async () => {
   assert.doesNotThrow(() => new vm.Script(source, { filename: "evo/index.html:inline-module" }));
   assert.match(html, /id="workspaceTaskId"/, "dashboard must expose a task ID recovery field");
   assert.match(html, /id="workspaceTaskLoad"/, "dashboard must expose a task recovery action");
-  assert.match(source, /workspaceTaskLoad[\s\S]*?engineering_task_get/, "task recovery must use the owner-scoped persistent task getter");
+  assert.match(source, /workspaceTaskLoad[\s\S]*?workspaceTaskRefresh["\\]\\)\\.onclick\\(\\)/, "task recovery must delegate to the existing refresh flow");
+  assert.match(source, /engineering_task_get/, "refresh must retrieve the persistent task through the owner-scoped getter");
   assert.match(source, /\^\[a-z0-9\]\[a-z0-9-\]\{7,63\}\$/, "task IDs must be validated before enqueue");
 });
