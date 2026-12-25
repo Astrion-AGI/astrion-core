@@ -20,7 +20,7 @@ The owner may request read-only autonomous preparation in one `engineering_task_
 3. passes bounded repository evidence through the AI Security Guardian to `engineering-planner.mjs` and `engineering-code-proposal.mjs`;
 4. saves the plan and code proposal, then moves the task to `awaiting_approval`.
 
-This path is fail-closed unless both `ASTRION_EVO_AUTOPREPARE_ENABLED=true` and `ASTRION_EVO_FREE_PROVIDER_CONFIRMED=true` are present in the trusted worker environment. Both default to disabled/unset. It requires a read-capable GitHub token and an explicitly configured free provider. It performs no repository writes, shell execution, PR creation, merge, deployment, or external communication. The proposal still requires a separate exact owner approval before execution.
+This path is fail-closed unless both `ASTRION_EVO_AUTOPREPARE_ENABLED=true` and `ASTRION_EVO_FREE_PROVIDER_CONFIRMED=true` are present in the trusted worker environment. Both default to disabled/unset. It requires a read-capable GitHub token and explicitly allows only the free Groq or Gemini provider options. It performs no repository writes, shell execution, PR creation, merge, deployment, or external communication. The proposal still requires a separate exact owner approval before execution.
 
 ## Runtime integration
 
