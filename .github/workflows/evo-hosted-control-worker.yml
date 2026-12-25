@@ -31,15 +31,16 @@ jobs:
         id: guard
         shell: bash
         env:
+          CONTROL_WORKER_ENABLED: ${{ vars.ASTRION_EVO_CONTROL_WORKER_ENABLED }}
           SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
           SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
         run: |
-          if [[ "${SUPABASE_URL}" == https://* && -n "${SUPABASE_BACKEND_KEY}" ]]; then
+          if [[ "${CONTROL_WORKER_ENABLED}" == "true" && "${SUPABASE_URL}" == https://* && -n "${SUPABASE_BACKEND_KEY}" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
-            echo "Hosted worker prerequisites are present."
+            echo "Hosted control worker explicitly enabled; required credentials are present."
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Hosted worker inactive: required repository Actions secrets are not configured."
+            echo "Hosted control worker disabled by default or missing required credentials; no queue is claimed."
           fi
 
       - name: Probe existing GitHub Codespaces usage visibility (fail closed)
@@ -92,7 +93,7 @@ jobs:
           npm ci --no-audit --no-fund
 
       - name: Provision protected E.V.O. browser runtime in the Codespace
-        if: steps.guard.outputs.ready == 'true'
+        if: steps.guard.outputs.ready == 'true' && vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true'
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
           CODESPACE: fictional-robot-vp7jv7p4ww6ghwr69
@@ -174,9 +175,9 @@ jobs:
           ASTRION_CODESPACES_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
           ASTRION_CODESPACE_NAME: fictional-robot-vp7jv7p4ww6ghwr69
           ASTRION_EVO_PROVIDER: groq
-          ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "false"
+          ASTRION_EVO_FREE_PROVIDER_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
           ASTRION_EVO_HOSTED_ENGINEERING_ENABLED: "false"
-          ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY }}
+          ASTRION_GROQ_API_KEY: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_GROQ_API_KEY || '' }}
           ASTRION_GROQ_MODEL: openai/gpt-oss-20b
           ASTRION_WORKER_MAX_RUNTIME_MS: "180000"
           ASTRION_WORKER_KIND: hosted_controller
