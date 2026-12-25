@@ -295,8 +295,9 @@ func _build_scenery() -> void:
 	var crowns := MultiMesh.new()
 	crowns.transform_format = MultiMesh.TRANSFORM_3D
 	crowns.mesh = crown_mesh
-	crowns.instance_count = tree_count
+	# Configure optional instance channels before allocating the instance buffer.
 	crowns.use_colors = true
+	crowns.instance_count = tree_count
 	var foliage_tones: Array[Color] = [
 		Color(0.055, 0.25, 0.105),
 		Color(0.075, 0.31, 0.13),
