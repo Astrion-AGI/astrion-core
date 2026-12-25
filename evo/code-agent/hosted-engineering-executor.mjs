@@ -163,6 +163,35 @@ export async function executeApprovedEngineeringTask({
   }
 
   const executionStartedAt = new Date(now).toISOString();
+  const repairAttempt = Number.isInteger(task.result?.repairAttempt) ? task.result.repairAttempt : 0;
+
+  // Persist the execution boundary BEFORE any workspace write. If a runner is
+  // interrupted after this point, the next invocation sees testing + started
+  // (without test evidence) and blocks for owner review instead of replaying
+  // the same write under an already-consumed approval.
+  const started = await saveTransition(
+    store, task, "testing",
+    "Exact approved execution started in an isolated worktree; recovery now requires persisted test evidence.",
+    {
+      repairAttempt,
+      testOutput: "",
+      passedSuites: [],
+      hostedExecution: {
+        status: "execution_started",
+        testsPassed: false,
+        baseRef: task.baseRef,
+        baseSha,
+        branch,
+        changedFiles: proposal.files.map(file => file.path),
+        tests: [],
+        startedAt: executionStartedAt
+      }
+    },
+    stored.revision,
+    new Date(now).toISOString()
+  );
+  task = started.snapshot;
+  let revision = started.revision;
   let writeResult;
   const tests = [];
   try {
@@ -229,13 +258,12 @@ export async function executeApprovedEngineeringTask({
     const blocked = await saveTransition(
       store, task, "blocked",
       "Hosted isolated execution failed: " + evidence.hostedExecution.error,
-      evidence, stored.revision, new Date(now).toISOString()
+      evidence, revision, new Date(now).toISOString()
     );
     return { status: "blocked", ...blocked, evidence: evidence.hostedExecution };
   }
 
   const testsPassed = tests.length > 0 && tests.every(item => item.passed);
-  const repairAttempt = Number.isInteger(task.result?.repairAttempt) ? task.result.repairAttempt : 0;
   const testOutput = tests.filter(item => !item.passed).map(item => "[" + item.suite + "]\n" + item.output).join("\n\n").slice(-24_000);
   const passedSuites = tests.filter(item => item.passed).map(item => item.suite);
   const evidence = {
@@ -262,8 +290,8 @@ export async function executeApprovedEngineeringTask({
 
   const testing = await saveTransition(
     store, task, "testing",
-    "Approved proposal was applied only in an isolated hosted worktree; fixed tests completed.",
-    evidence, stored.revision, new Date(now).toISOString()
+    "Approved proposal was applied only in an isolated hosted worktree; fixed tests completed and evidence was persisted.",
+    evidence, revision, new Date(now).toISOString()
   );
   const outcome = testsPassed ? "ready_for_review" : (repairAttempt < 2 ? "repairing" : "blocked");
   const finalized = await saveTransition(
