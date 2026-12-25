@@ -255,7 +255,7 @@ export async function removeWorkspaceTask({ taskId }) {
   }
   if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("Refusing to remove an unsafe E.V.O. workspace path.");
   const branch = await git(directory, ["branch", "--show-current"]);
-  if (branch && !/^evo\\/task-[a-z0-9][a-z0-9-]{0,47}$/.test(branch)) {
+  if (branch && !/^evo\/task-[a-z0-9][a-z0-9-]{0,47}$/.test(branch)) {
     throw new Error("Refusing to remove a worktree outside the E.V.O. task-branch namespace.");
   }
   await git(ROOT, ["worktree", "remove", "--force", directory], 30_000);
