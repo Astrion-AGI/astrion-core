@@ -104,9 +104,133 @@ BEGIN
 END;
 $$;
 
-DO $$
+DO $evo_lease_write$
+DECLARE
+  v_task_id text := 'task-lease-write-001';
+  v_claim jsonb;
+  v_snapshot jsonb;
+  v_result jsonb;
+  v_rejected boolean := false;
 BEGIN
-  IF has_function_privilege('anon', 'public.evo_claim_engineering_task(text)', 'EXECUTE')
+  PERFORM set_config('request.jwt.claim.role', 'service_role', true);
+  PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
+  UPDATE private.evo_engineering_tasks
+  SET state = 'ready_for_review',
+      snapshot = jsonb_set(snapshot, '{state}', '"ready_for_review"'::jsonb)
+  WHERE task_id = 'task-lease-test-001';
+
+  INSERT INTO private.evo_engineering_tasks (
+    task_id, requested_by, repository, base_ref, state, revision, snapshot
+  ) VALUES (
+    v_task_id,
+    '32222222-2222-4222-8222-222222222222',
+    'Astrion-AGI/astrion-core',
+    'feat/astrion-racing-foundation',
+    'executing',
+    1,
+    jsonb_build_object(
+      'taskId', v_task_id,
+      'requestedBy', '32222222-2222-4222-8222-222222222222',
+      'repository', 'Astrion-AGI/astrion-core',
+      'baseRef', 'feat/astrion-racing-foundation',
+      'state', 'executing',
+      'revision', 1,
+      'events', jsonb_build_array(jsonb_build_object('revision', 1, 'from', 'awaiting_approval', 'to', 'executing'))
+    )
+  );
+
+  v_claim := public.evo_claim_engineering_task('worker-a');
+  IF v_claim IS NULL OR v_claim->>'task_id' <> v_task_id OR v_claim->>'lease_owner' <> 'worker-a' THEN
+    RAISE EXCEPTION 'Worker A could not claim the task before the lease-bound update test.';
+  END IF;
+
+  v_snapshot := jsonb_build_object(
+    'taskId', v_task_id,
+    'state', 'testing',
+    'revision', 2,
+    'events', jsonb_build_array(
+      jsonb_build_object('revision', 1, 'from', 'awaiting_approval', 'to', 'executing'),
+      jsonb_build_object('revision', 2, 'from', 'executing', 'to', 'testing')
+    )
+  );
+  v_result := public.evo_update_leased_engineering_task(v_task_id, 'worker-a', 1, v_snapshot);
+  IF v_result->>'lease_owner' <> 'worker-a' OR (v_result->>'revision')::integer <> 2 THEN
+    RAISE EXCEPTION 'The current lease owner could not save its next task revision.';
+  END IF;
+
+  v_snapshot := jsonb_set(v_snapshot, '{revision}', '3'::jsonb);
+  v_snapshot := jsonb_set(v_snapshot, '{events,1,revision}', '3'::jsonb);
+  BEGIN
+    PERFORM public.evo_update_leased_engineering_task(v_task_id, 'worker-b', 2, v_snapshot);
+  EXCEPTION WHEN serialization_failure THEN
+    v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'A different worker updated a task while worker A held the active lease.';
+  END IF;
+
+  UPDATE private.evo_engineering_tasks
+  SET lease_expires_at = now() - interval '1 second'
+  WHERE task_id = v_task_id;
+  v_claim := public.evo_claim_engineering_task('worker-b');
+  IF v_claim IS NULL OR v_claim->>'task_id' <> v_task_id OR v_claim->>'lease_owner' <> 'worker-b' THEN
+    RAISE EXCEPTION 'Worker B could not claim the task after worker A lease expiry.';
+  END IF;
+
+  v_rejected := false;
+  BEGIN
+    PERFORM public.evo_update_leased_engineering_task(v_task_id, 'worker-a', 2, v_snapshot);
+  EXCEPTION WHEN serialization_failure THEN
+    v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'The former lease owner updated a task after lease recovery.';
+  END IF;
+
+  v_snapshot := jsonb_build_object(
+    'taskId', v_task_id,
+    'state', 'ready_for_review',
+    'revision', 3,
+    'events', jsonb_build_array(
+      jsonb_build_object('revision', 1, 'from', 'awaiting_approval', 'to', 'executing'),
+      jsonb_build_object('revision', 2, 'from', 'executing', 'to', 'testing'),
+      jsonb_build_object('revision', 3, 'from', 'testing', 'to', 'ready_for_review')
+    )
+  );
+  v_result := public.evo_update_leased_engineering_task(v_task_id, 'worker-b', 2, v_snapshot);
+  IF v_result->>'lease_owner' <> 'worker-b' OR (v_result->>'state') <> 'ready_for_review' THEN
+    RAISE EXCEPTION 'The recovered lease owner could not save the task result.';
+  END IF;
+
+  v_rejected := false;
+  BEGIN
+    PERFORM public.evo_update_leased_engineering_task(
+      v_task_id,
+      'worker-b',
+      3,
+      jsonb_build_object('taskId', v_task_id, 'state', 'ready_for_review', 'revision', 4)
+    );
+  EXCEPTION WHEN invalid_parameter_value THEN
+    v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'The lease-bound update accepted a snapshot with missing event history.';
+  END IF;
+
+  IF (SELECT revision FROM private.evo_engineering_tasks WHERE task_id = v_task_id) <> 3 THEN
+    RAISE EXCEPTION 'A rejected malformed snapshot changed the persisted task revision.';
+  END IF;
+END;
+$evo_lease_write$;
+
+DO $evo_lease_acl$
+BEGIN
+  IF has_function_privilege('anon', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'public.evo_update_engineering_task(text,integer,jsonb)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.evo_claim_engineering_task(text)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.evo_claim_engineering_task(text)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.evo_claim_engineering_task(text)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.evo_heartbeat_engineering_task(text,text)', 'EXECUTE')
@@ -123,6 +247,6 @@ BEGIN
     RAISE EXCEPTION 'Engineering task lease audit events are exposed to client roles.';
   END IF;
 END;
-$$;
+$evo_lease_acl$;
 
 ROLLBACK;

@@ -48,6 +48,16 @@ export async function processOneLeasedEngineeringTask({
     throw new Error("Hosted engineering task lease returned an inconsistent snapshot.");
   }
 
+  const leasedStore = {
+    save: (snapshot, expectedRevision) => store.save(snapshot, expectedRevision, workerId)
+  };
+  const leaseController = new AbortController();
+  const leaseLost = reason => {
+    if (!leaseController.signal.aborted) {
+      leaseController.abort(reason instanceof Error ? reason : new Error("Hosted engineering task lease was lost."));
+      onWarning("task_lease_lost", taskId, String(reason?.message || reason || "lease heartbeat failed").slice(0, 200));
+    }
+  };
   let stopHeartbeat = noop;
   let result;
   let leaseReleased = false;
@@ -58,7 +68,7 @@ export async function processOneLeasedEngineeringTask({
         actor: EXECUTOR_ACTOR,
         message: "Hosted execution requires the ASTRION repository and an exact pinned base commit."
       });
-      const saved = await store.save(blocked, stored.revision);
+      const saved = await leasedStore.save(blocked, stored.revision);
       result = {
         processed: true,
         taskId,
@@ -68,7 +78,8 @@ export async function processOneLeasedEngineeringTask({
       };
       onResult(taskId, "blocked");
     } else {
-      stopHeartbeat = startHeartbeat(taskId) || noop;
+      stopHeartbeat = startHeartbeat(taskId, leaseLost) || noop;
+      if (leaseController.signal.aborted) throw leaseController.signal.reason;
       let baseSha = stored.snapshot.result?.hostedExecution?.baseSha || "";
       if (stored.snapshot.state === "executing") {
         try {
@@ -77,13 +88,32 @@ export async function processOneLeasedEngineeringTask({
           onWarning("base_ref_resolution_failed", taskId, String(error?.message || error).slice(0, 200));
         }
       }
+      if (leaseController.signal.aborted) throw leaseController.signal.reason;
+      const guardedWorkspace = {
+        async createWorkspaceTask(args) {
+          if (leaseController.signal.aborted) throw leaseController.signal.reason;
+          const created = await workspace.createWorkspaceTask(args);
+          if (leaseController.signal.aborted) throw leaseController.signal.reason;
+          return created;
+        },
+        async removeWorkspaceTask(args) {
+          return workspace.removeWorkspaceTask(args);
+        }
+      };
+      const guardedRunTests = async args => {
+        if (leaseController.signal.aborted) throw leaseController.signal.reason;
+        const tested = await runTests({ ...args, signal: leaseController.signal });
+        if (leaseController.signal.aborted) throw leaseController.signal.reason;
+        return tested;
+      };
       const execution = await executeTask({
         stored,
-        store,
-        workspace,
-        runTests,
+        store: leasedStore,
+        workspace: guardedWorkspace,
+        runTests: guardedRunTests,
         baseSha,
-        nonceFactory
+        nonceFactory,
+        signal: leaseController.signal
       });
       result = {
         processed: true,

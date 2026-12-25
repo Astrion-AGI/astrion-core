@@ -62,6 +62,41 @@ test("rejects unbounded sandbox timeouts", async () => {
   }
 });
 
+test("kills the complete sandbox process group when the task lease is aborted", async t => {
+  if (process.platform !== "linux" || process.getuid?.() === 65534) {
+    t.skip("The process-group integration test requires a privileged Linux parent.");
+    return;
+  }
+  const root = await mkdtemp(path.join(os.tmpdir(), "astrion-evo-sandbox-abort-test-"));
+  const source = path.join(root, "source");
+  const controller = new AbortController();
+  try {
+    await mkdir(source, { recursive: true });
+    await writeFile(path.join(source, "long-running.test.mjs"), [
+      'import test from "node:test";',
+      'test("waits until the lease is lost", async () => {',
+      '  await new Promise(resolve => setTimeout(resolve, 30_000));',
+      '});'
+    ].join("\n"));
+    const execution = runUntrustedTestsInSandbox({
+      sourceDirectory: source,
+      taskId: "task-sandbox-abort-0001",
+      testFiles: ["long-running.test.mjs"],
+      timeoutMs: 60_000,
+      playwrightBrowsersPath: "",
+      signal: controller.signal
+    });
+    const abortTimer = setTimeout(() => controller.abort(new Error("lease lost")), 250);
+    try {
+      await assert.rejects(execution, /lease lost/);
+    } finally {
+      clearTimeout(abortTimer);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("runs untrusted test files as nobody without access to a protected runner file", async t => {
   if (process.platform !== "linux" || process.getuid?.() === 65534) {
     t.skip("The integration test runs only from a privileged Linux CI/worker parent.");

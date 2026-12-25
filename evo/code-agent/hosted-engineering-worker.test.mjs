@@ -37,8 +37,8 @@ function harness({ snapshot = task(), claim = true, release = true } = {}) {
       assert.equal(id, workerId);
       return claim ? { task_id: snapshot.taskId, snapshot, revision: snapshot.revision, lease_owner: workerId } : null;
     },
-    async save(next, expectedRevision) {
-      calls.save.push({ next, expectedRevision });
+    async save(next, expectedRevision, leaseOwner) {
+      calls.save.push({ next, expectedRevision, leaseOwner });
       return { snapshot: next, revision: next.revision };
     },
     async release(id, owner) {
@@ -48,7 +48,7 @@ function harness({ snapshot = task(), claim = true, release = true } = {}) {
   };
   return {
     calls, store,
-    startHeartbeat(id) {
+    startHeartbeat(id, onLeaseLost) {
       assert.equal(id, taskId);
       calls.heartbeat++;
       return () => { calls.heartbeatStop++; };
@@ -81,9 +81,13 @@ test("processes one pinned task, records result and releases its lease", async (
       executed++;
       assert.equal(args.stored.snapshot.taskId, taskId);
       assert.equal(args.baseSha, baseSha);
-      assert.equal(args.store, h.store);
-      assert.equal(args.workspace, workspace);
-      assert.equal(args.runTests, runTests);
+      assert.notEqual(args.store, h.store);
+      await args.store.save({ revision: 5 }, 4);
+      assert.equal(h.calls.save[0].leaseOwner, workerId);
+      assert.equal(args.workspace.createWorkspaceTask instanceof Function, true);
+      assert.notEqual(args.runTests, runTests);
+      const testResult = await args.runTests({ taskId, suite: "code-agent" });
+      assert.equal(testResult.passed, true);
       return { status: "ready_for_review" };
     },
     onWarning: h.onWarning, onResult: h.onResult
@@ -97,6 +101,30 @@ test("processes one pinned task, records result and releases its lease", async (
   assert.equal(h.calls.heartbeatStop, 1);
   assert.deepEqual(h.calls.release, [{ id: taskId, owner: workerId }]);
   assert.deepEqual(h.calls.results, [[taskId, "ready_for_review"]]);
+});
+
+test("stops before resolving the base ref when the lease heartbeat is refused", async () => {
+  const h = harness();
+  let resolved = 0;
+  let executed = 0;
+  const startHeartbeat = (id, onLeaseLost) => {
+    assert.equal(id, taskId);
+    h.calls.heartbeat++;
+    onLeaseLost(new Error("lease expired"));
+    return () => { h.calls.heartbeatStop++; };
+  };
+  await assert.rejects(processOneLeasedEngineeringTask({
+    store: h.store, workerId, workspace, runTests,
+    resolveBaseSha: async () => { resolved++; return baseSha; },
+    startHeartbeat,
+    executeTask: async () => { executed++; return { status: "ready_for_review" }; },
+    onWarning: h.onWarning, onResult: h.onResult
+  }), /lease expired/);
+  assert.equal(resolved, 0);
+  assert.equal(executed, 0);
+  assert.equal(h.calls.heartbeatStop, 1);
+  assert.equal(h.calls.release.length, 1);
+  assert.equal(h.calls.warnings[0][0], "task_lease_lost");
 });
 
 test("recovers a testing task from persisted base evidence without fetching a branch", async () => {
@@ -132,6 +160,7 @@ test("blocks an invalid repository or missing pinned SHA without invoking the ex
   assert.equal(result.snapshot.state, "blocked");
   assert.equal(executed, 0);
   assert.equal(h.calls.save.length, 1);
+  assert.equal(h.calls.save[0].leaseOwner, workerId);
   assert.equal(h.calls.release.length, 1);
   assert.equal(h.calls.heartbeat, 0);
 });

@@ -51,6 +51,51 @@ async function prepareSandboxRoot() {
 
 const SENSITIVE_ENTRY = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.pypirc|\.ssh|\.aws|\.azure|\.kube|\.gnupg|\.config|\.vscode|\.devcontainer|\.github|secrets?(?:\..*)?|credentials?(?:\..*)?|tokens?(?:\..*)?|id_(?:rsa|ed25519)|.*\.(?:pem|key|p12|pfx|jks))$/i;
 
+function runSandboxCommand(args, { cwd, timeoutMs, maxBuffer, signal }) {
+  return new Promise((resolve, reject) => {
+    let timedOut = false;
+    const child = execFileCallback("sudo", args, {
+      cwd,
+      detached: true,
+      maxBuffer,
+      encoding: "utf8",
+      windowsHide: true
+    }, (error, stdout, stderr) => {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener("abort", abort);
+      if (error) {
+        error.stdout = String(stdout || "");
+        error.stderr = String(stderr || "");
+        error.timedOut = timedOut;
+        reject(error);
+      } else {
+        resolve({ stdout: String(stdout || ""), stderr: String(stderr || "") });
+      }
+    });
+
+    const terminateGroup = () => {
+      if (!Number.isInteger(child.pid)) return;
+      // The original sudo/unshare process may run as root, so the runner user
+      // cannot reliably signal its process group directly. Ask sudo to kill
+      // the detached process group, then signal the direct child as fallback.
+      execFileCallback("sudo", ["-n", "kill", "-KILL", "--", "-" + child.pid], {
+        timeout: 5_000, maxBuffer: 2_000, encoding: "utf8", windowsHide: true
+      }, () => {});
+      try { child.kill("SIGKILL"); } catch {}
+    };
+    const abort = () => terminateGroup();
+    if (signal) {
+      if (signal.aborted) terminateGroup();
+      else signal.addEventListener("abort", abort, { once: true });
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      terminateGroup();
+    }, timeoutMs);
+    timer.unref?.();
+  });
+}
+
 async function copyUntrustedWorkspace(sourceDirectory, destination) {
   const sourceInfo = await lstat(sourceDirectory);
   if (sourceInfo.isSymbolicLink() || !sourceInfo.isDirectory()) {
@@ -80,14 +125,17 @@ export async function runUntrustedTestsInSandbox({
   testFiles,
   nodePath = process.execPath,
   timeoutMs = 60_000,
-  playwrightBrowsersPath = path.join(os.homedir(), ".cache", "ms-playwright")
+  playwrightBrowsersPath = path.join(os.homedir(), ".cache", "ms-playwright"),
+  signal
 } = {}) {
   if (process.platform !== "linux") {
     throw new Error("E.V.O. refuses to run proposed tests without the Linux unprivileged-user sandbox.");
   }
+  if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error("Engineering task lease was lost.");
   if (typeof sourceDirectory !== "string" || !path.isAbsolute(sourceDirectory) ||
       typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId) ||
       !Number.isInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > RESOURCE_LIMITS.maxTimeoutMs ||
+      (signal !== undefined && (!signal || typeof signal.aborted !== "boolean" || typeof signal.addEventListener !== "function")) ||
       !Array.isArray(testFiles) || testFiles.length < 1 || testFiles.length > 500 ||
       testFiles.some(file => typeof file !== "string" || path.isAbsolute(file) || file.split(/[\\/]/).some(part => !part || part === "." || part === ".."))) {
     throw new Error("The E.V.O. test sandbox requires a bounded source directory, timeout, task ID and relative test-file list.");
@@ -135,12 +183,11 @@ export async function runUntrustedTestsInSandbox({
       ...Object.entries(env).flatMap(([key, value]) => [key + "=" + value]),
       nodePath, "--test", ...testFiles
     ];
-    const result = await execFile("sudo", args, {
+    const result = await runSandboxCommand(args, {
       cwd: sandboxDirectory,
-      timeout: timeoutMs,
+      timeoutMs,
       maxBuffer: 120_000,
-      encoding: "utf8",
-      windowsHide: true
+      signal
     });
     return {
       passed: true,
@@ -151,6 +198,7 @@ export async function runUntrustedTestsInSandbox({
       identity: "uid:65534", network: "loopback-only"
     };
   } catch (error) {
+    if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : error;
     if (error.code === "ENOENT" && /sudo/.test(String(error.message || ""))) {
       throw new Error("E.V.O. cannot find sudo; proposed tests are blocked rather than run with worker credentials.");
     }
@@ -158,7 +206,7 @@ export async function runUntrustedTestsInSandbox({
     return {
       passed: false,
       exitCode: Number.isInteger(error.code) ? error.code : null,
-      timedOut: Boolean(error.killed || error.signal === "SIGTERM"),
+      timedOut: Boolean(error.timedOut || error.killed || error.signal === "SIGTERM" || error.signal === "SIGKILL"),
       stdout: String(error.stdout || ""),
       stderr: String(error.stderr || ""),
       error: String(error.message || error).slice(0, 500),

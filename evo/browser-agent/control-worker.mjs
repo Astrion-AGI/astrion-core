@@ -126,17 +126,26 @@ function startCommandLeaseHeartbeat(row) {
   };
 }
 
-function startEngineeringTaskHeartbeat(taskId) {
+function startEngineeringTaskHeartbeat(taskId, onLeaseLost = () => {}) {
   let stopped = false;
   let pending = false;
+  let failed = false;
+  const loseLease = reason => {
+    if (failed) return;
+    failed = true;
+    stopped = true;
+    clearInterval(timer);
+    console.error("E.V.O. engineering task lease lost:", String(reason?.message || reason).slice(0, 200));
+    onLeaseLost(reason instanceof Error ? reason : new Error("Engineering task lease heartbeat failed."));
+  };
   const timer = setInterval(async () => {
     if (stopped || pending) return;
     pending = true;
     try {
       const extended = await engineeringTaskStore.heartbeat(taskId, WORKER_ID);
-      if (extended !== true) console.error("E.V.O. engineering task lease heartbeat was refused.");
+      if (extended !== true) loseLease(new Error("The database refused to extend this worker's lease."));
     } catch (error) {
-      console.error("E.V.O. engineering task heartbeat failed:", String(error?.message || error).slice(0, 200));
+      loseLease(error);
     } finally {
       pending = false;
     }
