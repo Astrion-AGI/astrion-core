@@ -17,6 +17,10 @@ BEGIN
   PERFORM set_config('request.jwt.claim.role', 'service_role', true);
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
+  UPDATE private.evo_engineering_tasks
+  SET state = 'ready_for_review'
+  WHERE task_id = 'task-lease-test-001';
+
   INSERT INTO private.evo_engineering_tasks (
     task_id, requested_by, repository, base_ref, state, revision, snapshot
   ) VALUES (
@@ -136,7 +140,7 @@ BEGIN
   );
 
   v_claim := public.evo_claim_engineering_task('worker-a');
-  IF v_claim IS NULL OR v_claim->>'lease_owner' <> 'worker-a' THEN
+  IF v_claim IS NULL OR v_claim->>'task_id' <> v_task_id OR v_claim->>'lease_owner' <> 'worker-a' THEN
     RAISE EXCEPTION 'Worker A could not claim the task before the lease-bound update test.';
   END IF;
 
@@ -169,7 +173,7 @@ BEGIN
   SET lease_expires_at = now() - interval '1 second'
   WHERE task_id = v_task_id;
   v_claim := public.evo_claim_engineering_task('worker-b');
-  IF v_claim IS NULL OR v_claim->>'lease_owner' <> 'worker-b' THEN
+  IF v_claim IS NULL OR v_claim->>'task_id' <> v_task_id OR v_claim->>'lease_owner' <> 'worker-b' THEN
     RAISE EXCEPTION 'Worker B could not claim the task after worker A lease expiry.';
   END IF;
 
