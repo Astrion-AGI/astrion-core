@@ -20,6 +20,9 @@ ALTER TABLE private.evo_control_commands
     'start','status','stop','navigate','inspect','plan','prepare','execute',
     'github_status','github_repositories','github_issues','github_pulls','github_workflows',
     'workspace_status','workspace_read',
+    -- Retain retired values so terminal audit rows remain valid; the owner-facing
+    -- enqueue function below deliberately rejects both commands.
+    'workspace_apply','workspace_test',
     'code_generate','code_repair',
     'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
     'browser_health',
