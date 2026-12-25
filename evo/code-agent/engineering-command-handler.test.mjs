@@ -417,7 +417,9 @@ function preparationDependencies(counters = {}) {
       ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "true",
       ASTRION_EVO_PROVIDER: "groq"
     },
-    inspectorFactory: () => async () => {
+    inspectorFactory: ({ token }) => async input => {
+      assert.equal(token, "read-only-test-token");
+      assert.equal(input.token, token);
       counters.inspect = (counters.inspect || 0) + 1;
       return {
         repositoryContext: "ASTRION engineering test fixture.",
