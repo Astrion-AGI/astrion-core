@@ -32,3 +32,10 @@
 - Hardened `.github/workflows/astrion-racing-check.yml`: import and scene smoke-test logs are captured, non-zero Godot exit codes fail the step, and `SCRIPT ERROR:`, `Parse Error:` or `ERROR:` diagnostics fail the step even if Godot exits zero.
 - Workflow file change committed as `c479fe0b10b971855b8f36adde8599a09108650d`.
 - The GitHub Actions run lookup returned no run for that commit. The workflow hardening is committed and read back from the branch, but its execution has not yet been verified; the GitHub integration's push event may not dispatch Actions for connector-created commits.
+
+
+## 2026-12-25 — Hardened CI verification
+- GitHub Actions run #21 (`51713360669`) executed against the exact hardened workflow commit `c479fe0b10b971855b8f36adde8599a09108650d`.
+- Verified both `Import and headless scene smoke test` steps completed successfully using Godot 4.4.1.
+- Inspected the raw job logs: the import and main-scene smoke test completed without `SCRIPT ERROR:`, `Parse Error:` or `ERROR:` diagnostics.
+- This is headless cloud validation only; Android rendering, touch behavior, APK export and on-device performance remain untested.
