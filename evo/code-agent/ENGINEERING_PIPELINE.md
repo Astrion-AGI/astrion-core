@@ -14,7 +14,7 @@ This pipeline turns a bounded engineering objective into an owner-approved repos
 
 ## Autonomous preparation (opt-in)
 
-The owner may request read-only autonomous preparation through the existing `engineering_task_attach` command with `autoGenerate: true`. The worker then:
+The owner may request read-only autonomous preparation in one `engineering_task_create` command with `autoGenerate: true`, or prepare an existing task through `engineering_task_attach` with the same flag. The worker then:
 1. moves the task through `queued → inspecting → planning`;
 2. uses `engineering-repository-inspector.mjs` to inspect at most 10 allowlisted source files (12 KB each, 48 KB total) from the exact base ref;
 3. passes bounded repository evidence through the AI Security Guardian to `engineering-planner.mjs` and `engineering-code-proposal.mjs`;
