@@ -121,3 +121,10 @@ The policy kernel and hosted execution engine are implemented on `feat/evo-hoste
 The hosted execution feature flag `ASTRION_EVO_HOSTED_ENGINEERING_ENABLED` is intentionally not set, and the new Supabase migrations have not been applied to the live project. Model proposals and repairs also require the separate `ASTRION_EVO_FREE_PROVIDER_CONFIRMED=true` flag. Therefore this branch contains the implementation but has **not** activated unattended live execution, made model API calls, or changed the live database. Activation requires successful CI, a review of the deployment prerequisites, and explicit founder approval.
 
 This is an engineering milestone, not a claim that E.V.O. is already permanently running or fully autonomous.
+## Engineering-task per-claim fencing (25 December 2026)
+- Every engineering-task claim now receives a fresh opaque `lease_token`, independent of `lease_owner` / worker ID. Reusing a GitHub runner identity cannot make an old invocation current again.
+- Heartbeat, release, and snapshot updates require the exact token. Old worker-ID-only heartbeat/release RPCs and the earlier worker-ID-only leased-update RPC are revoked from `service_role`.
+- The hosted worker requires the token returned by the claim, passes it to every write/release, and runs a real default heartbeat every 45 seconds against the three-minute lease. A refused or failed heartbeat aborts the worker; overlapping heartbeats are prevented.
+- Release transport errors are reported without masking the original execution error. Read-only base-ref resolution receives the lease abort signal.
+- PostgreSQL regression tests simulate the same worker identity reclaiming its own expired task, then verify that the old token cannot heartbeat, release, or update, while the new token can proceed.
+- New migration: `20261225161000_evo_engineering_task_lease_fencing.sql`. It is committed on the feature branch only; it has not been applied to live Supabase.
