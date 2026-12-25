@@ -17,6 +17,9 @@ Record before each test:
 - [ ] GO accelerates while held and stops accelerating on release.
 - [ ] Brake slows the car without unintended reverse motion.
 - [ ] DRIFT reduces lateral grip and produces a longer, controllable slide; release it to regain grip.
+- [ ] NITRO with throttle increases acceleration and temporarily raises the speed cap.
+- [ ] Nitro charge decreases while boosting and recharges after release.
+- [ ] Barrier contact increases the damage meter and damaged vehicles have reduced engine output.
 - [ ] Left and right steering move the car across the road without leaving the track.
 - [ ] Contact with either track barrier reduces speed and does not allow the car to clip through the barrier.
 - [ ] Steering and accelerator can be held simultaneously.
@@ -41,7 +44,7 @@ Record before each test:
 ## Current acceptance posture
 - CI Godot import, scene startup, steering regressions, full three-lap race simulation, bicycle/AI benchmarks and rendered-frame visual check: passed on commit `35cc6c19c3815d8222fc863a7335bede8c309cda`.
 - Android install, touch input, screen layout, frame-rate and thermal tests: not yet run.
-- Android ARM64 debug APK export: passed in GitHub Actions run #113; APK signature, ZIP integrity and package ID verified. On-device installation and runtime checks remain open.
+- Android ARM64 debug APK export: passed in GitHub Actions run #123; APK signature, ZIP integrity and package ID verified. On-device installation and runtime checks remain open.
 - Do not describe this prototype as release-ready until the open checks above have evidence.
 
 ## Cloud build record
@@ -51,9 +54,9 @@ Record before each test:
 - APK SHA-256: fc0d16c9902d29492bb4c316ac1f50cad1d067985a05b737bf1aa676f3975679.
 - No Android device test has been performed yet.
 
-## Latest physics-handling cloud build
-- GitHub Actions run #113: https://github.com/Astrion-AGI/astrion-core/actions/runs/51861411628
-- Artifact download: https://github.com/Astrion-AGI/astrion-core/actions/runs/51861411628/artifacts/17878700061
+## Latest nitro-and-damage cloud build
+- GitHub Actions run #123: https://github.com/Astrion-AGI/astrion-core/actions/runs/51861923950
+- Artifact download: https://github.com/Astrion-AGI/astrion-core/actions/runs/51861923950/artifacts/17877976994
 - Package: com.astrion.racing, version 0.1.0, ARM64 debug build.
-- APK SHA-256: 0b2e0fb07b52b9aa20548a237d9636555394d4513f3933d5f527e67632ba77a3.
+- APK SHA-256: 0747ab92dcca35d8a31d2d938373153fbdd752aad69371c95aca2d6b86672ad2.
 - Artifact expires 2027-01-01. Physical-device validation remains pending.
