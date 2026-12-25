@@ -49,7 +49,7 @@ BEGIN
      OR v_revision <> p_expected_revision + 1
      OR (v_event->>'revision')::integer <> v_revision
      OR v_event->>'to' IS DISTINCT FROM v_state THEN
-    RAISE EXCEPTION 'task revision or latest event is inconsistent' USING ERRCODE = '22023';
+    RAISE EXCEPTION 'task revision or latest event is inconsistent (task %, expected revision %, snapshot revision %, event revision %, event state %, snapshot state %)', p_snapshot->>'taskId', p_task_id, v_revision, v_event->>'revision', v_event->>'to', v_state USING ERRCODE = '22023';
   END IF;
 
   IF (p_snapshot->>'requestedBy')::uuid IS DISTINCT FROM v_row.requested_by
