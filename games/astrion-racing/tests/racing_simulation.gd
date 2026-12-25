@@ -43,6 +43,7 @@ func _run_simulation() -> void:
 	for frame in range(int(SIMULATION_SECONDS / STEP)):
 		race._process(STEP)
 
+	print("ASTRION track-local diagnostic: speed=%.3f angle=%.3f lateral=%.3f yaw=%.3f heading=%.3f offset=%.3f" % [race.speed, race.track_angle, race.physics_state["lateral_speed"], race.physics_state["yaw_rate"], race.physics_state["heading"], race.lateral_offset])
 	_assert(race.speed > 0.0, "Throttle must accelerate the player.")
 	_assert(race.speed <= RacingMain.MAX_SPEED, "Simulation must never exceed the speed cap.")
 	_assert(race.completed_laps >= 1, "A sustained race simulation must complete at least one lap.")
