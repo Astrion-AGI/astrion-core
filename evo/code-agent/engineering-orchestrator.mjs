@@ -11,7 +11,7 @@ const TRANSITIONS = Object.freeze({
   inspecting: new Set(["planning", "blocked", "failed", "cancelled"]),
   planning: new Set(["awaiting_approval", "blocked", "failed", "cancelled"]),
   awaiting_approval: new Set(["executing", "planning", "cancelled"]),
-  executing: new Set(["testing", "blocked", "failed", "cancelled"]),
+  executing: new Set(["executing", "testing", "blocked", "failed", "cancelled"]),
   testing: new Set(["testing", "repairing", "ready_for_review", "blocked", "failed", "cancelled"]),
   repairing: new Set(["planning", "testing", "blocked", "failed", "cancelled"]),
   ready_for_review: new Set(),
@@ -102,7 +102,8 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   }
   const who = text(actor, "Transition actor", 128);
   const note = text(message, "Transition message");
-  if (to === "executing" && who !== task.requestedBy) throw new Error("Only the requesting owner may authorize the execution transition.");
+  if (to === "executing" && task.state !== "executing" && who !== task.requestedBy) throw new Error("Only the requesting owner may authorize the execution transition.");
+  if (to === "executing" && task.state === "executing" && who !== "evo-worker") throw new Error("Only the E.V.O. worker may recover an expired execution claim.");
   if (to === "executing" && !task.approvals.some(item =>
     item.scope === "exact-code-task" &&
     item.approvedBy === who &&
