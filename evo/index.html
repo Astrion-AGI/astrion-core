@@ -244,7 +244,7 @@ let lastProposedGoal = "";
 let lastTestOutput = "";
 let lastRepairAttempt = 0;
 
-async function waitWorkspaceCommand(command, payload = {}, timeoutMs = 180000) {
+async function waitWorkspaceCommand(command, payload = {}, timeoutMs = 420000) {
   const id = await enqueueWorkspace(command, payload);
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -319,7 +319,7 @@ async function readCodeSnapshots(taskId = lastEngineeringTaskId, extraPaths = []
   if (!taskId) throw new Error("Register a persistent engineering task before reading source snapshots.");
   const paths = [...new Set([...$("workspaceSourcePaths").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean), ...extraPaths])];
   if (!paths.length || paths.length > 20) throw new Error("Enter between 1 and 20 source paths, one per line.");
-  const row = await waitWorkspaceCommand("engineering_task_read", { taskId, paths }, 90000);
+  const row = await waitWorkspaceCommand("engineering_task_read", { taskId, paths }, 420000);
   const files = row.result?.files;
   if (!Array.isArray(files) || files.length !== paths.length) throw new Error("The hosted controller did not return every pinned source snapshot.");
   lastEngineeringTaskBaseRef = row.result.baseRef || lastEngineeringTaskBaseRef;
@@ -395,7 +395,7 @@ async function attachEngineeringProposal(proposal) {
 $("workspaceTaskRegister").onclick = async () => {
   const objective = $("workspaceObjective").value.trim();
   if (!objective) { status("workspaceTaskStatus", "Enter a task objective first.", true); return; }
-  if (lastEngineeringTaskId && !["ready_for_review", "failed", "cancelled"].includes(lastEngineeringTaskState)) { status("workspaceTaskStatus", "An engineering task is already active. Finish or review it before registering another.", true); return; }
+  if (lastEngineeringTaskId && !["ready_for_review", "failed", "cancelled", "blocked"].includes(lastEngineeringTaskState)) { status("workspaceTaskStatus", "An engineering task is already active. Finish or review it before registering another.", true); return; }
   $("workspaceTaskRegister").disabled = true;
   try {
     await registerEngineeringTask(objective);
@@ -509,11 +509,6 @@ $("workspaceRefresh").onclick = async () => {
     } else {
       status("workspaceCommandStatus", "Command " + result.status + (result.error ? ": " + result.error : ""), result.status === "failed" || result.status === "dead_letter");
     }
-    if (result.command === "workspace_apply" && result.status === "completed") {
-      lastWorkspaceTaskId = result.result?.taskId || lastWorkspaceTaskId;
-      $("workspaceTestCode").disabled = !lastWorkspaceTaskId;
-      $("workspaceTestBrowser").disabled = !lastWorkspaceTaskId;
-    }
   } catch (e) { status("workspaceCommandStatus", e.message, true); }
 };
 $("workspaceApply").onclick = async () => {
@@ -534,7 +529,7 @@ $("workspaceApply").onclick = async () => {
     }
     const base = lastEngineeringTaskBaseRef + "@" + lastEngineeringTaskBaseSha;
     if (!confirm("Approve these " + files.length + " file change(s) for hosted isolated execution on " + base + "? The worker will use a disposable GitHub Actions worktree, run fixed tests and stop for review. It will not commit, publish, merge or deploy.")) return;
-    const row = await waitWorkspaceCommand("engineering_task_approve", { taskId: lastEngineeringTaskId, taskHash }, 90000);
+    const row = await waitWorkspaceCommand("engineering_task_approve", { taskId: lastEngineeringTaskId, taskHash }, 420000);
     lastEngineeringTaskState = "executing";
     $("workspaceApply").disabled = true;
     $("workspaceGenerate").disabled = true;
