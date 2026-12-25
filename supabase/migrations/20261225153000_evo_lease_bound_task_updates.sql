@@ -25,19 +25,25 @@ BEGIN
   IF p_worker IS NULL OR p_worker !~ '^[a-z0-9][a-z0-9._-]{2,63}$' THEN
     RAISE EXCEPTION 'invalid engineering worker identity' USING ERRCODE = '22023';
   END IF;
-  IF jsonb_typeof(p_snapshot) <> 'object'
-     OR jsonb_typeof(p_snapshot->'events') <> 'array'
-     OR jsonb_array_length(p_snapshot->'events') < 1 THEN
-    RAISE EXCEPTION 'valid task snapshot and event history required' USING ERRCODE = '22023';
+  IF jsonb_typeof(p_snapshot) IS DISTINCT FROM 'object' THEN
+    RAISE EXCEPTION 'valid task snapshot required' USING ERRCODE = '22023';
+  END IF;
+  IF jsonb_typeof(p_snapshot->'events') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'task event history must be an array' USING ERRCODE = '22023';
+  END IF;
+  IF jsonb_array_length(p_snapshot->'events') < 1 THEN
+    RAISE EXCEPTION 'task event history must not be empty' USING ERRCODE = '22023';
   END IF;
 
   v_revision := (p_snapshot->>'revision')::integer;
   v_state := p_snapshot->>'state';
   v_event := p_snapshot->'events'->(jsonb_array_length(p_snapshot->'events') - 1);
-  IF p_snapshot->>'taskId' <> p_task_id
+  IF p_snapshot->>'taskId' IS DISTINCT FROM p_task_id
+     OR v_revision IS NULL
+     OR v_state IS NULL
      OR v_revision <> p_expected_revision + 1
-     OR (v_event->>'revision')::integer <> v_revision
-     OR v_event->>'to' <> v_state THEN
+     OR (v_event->>'revision')::integer IS DISTINCT FROM v_revision
+     OR v_event->>'to' IS DISTINCT FROM v_state THEN
     RAISE EXCEPTION 'task revision or latest event is inconsistent' USING ERRCODE = '22023';
   END IF;
 
