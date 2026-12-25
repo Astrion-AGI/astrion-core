@@ -301,7 +301,7 @@ test("blocks an ambiguous write interruption without invoking the executor", asy
   assert.equal(result.status, "blocked");
   assert.equal(result.recovery.reason, "ambiguous_write_boundary");
   assert.equal(executed, 0);
-  assert.equal(result.snapshot.result.recovery.automaticWriteReplay, undefined);
+  assert.equal(result.recovery.automaticWriteReplay, false);
 });
 
 test("publishes a one-task, Codespaces-independent worker contract", () => {
