@@ -185,3 +185,10 @@ The production catalog does not yet contain the new per-claim fencing columns or
 - Empty/unsafe proposals stop for owner review. Every code-writing proposal still requires the existing exact, expiring, one-time owner approval.
 - The migrations 20261225180000_evo_lifecycle_task_claims.sql and 20261225181000_evo_lifecycle_claim_accounting.sql are required by the schema compatibility preflight and remain unapplied to live Supabase.
 - Important scheduling limitation: the repository's default branch is main, while this worker workflow currently exists only on feat/astrion-racing-foundation. GitHub scheduled workflows run from the default branch, so the five-minute schedule is not live until the workflow is separately reviewed and approved onto main. No such merge or activation has occurred.
+
+
+## Owner pauses for lifecycle tasks (25 December 2026)
+
+- If the free provider is not explicitly confirmed, a proposal adapter is unavailable, pinned inspection/planning fails, or the bounded repair allowance is exhausted, E.V.O. persists the task as blocked with a structured lifecyclePause reason.
+- Blocked lifecycle tasks are not claimed again by the scheduled worker. An owner must review the reason, correct the underlying configuration/evidence, and explicitly move the task back to planning before another lifecycle attempt.
+- Provider outages and malformed/empty proposals also stop for owner review rather than being retried on every five-minute wake. This avoids repeated model requests and prevents a paused task from consuming the lifecycle claim ceiling.

@@ -136,3 +136,9 @@ This is an engineering milestone, not a claim that E.V.O. is already permanently
 - Release transport errors are reported without masking the original execution error. Read-only base-ref resolution receives the lease abort signal.
 - PostgreSQL regression tests simulate the same worker identity reclaiming its own expired task, then verify that the old token cannot heartbeat, release, or update, while the new token can proceed.
 - New migration: `20261225161000_evo_engineering_task_lease_fencing.sql`. It is committed on the feature branch only; it has not been applied to live Supabase.
+
+
+## Durable owner pauses (25 December 2026)
+
+- Provider-not-confirmed, source/inspection errors, invalid plans, missing adapters, failed proposal generation and exhausted repair attempts are persisted as blocked with a bounded lifecyclePause reason.
+- Blocked tasks are excluded from future claims until the owner explicitly requeues them after resolving the cause. The worker does not retry provider failures every scheduled wake.

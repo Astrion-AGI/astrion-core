@@ -45,7 +45,9 @@ export async function readEngineeringTaskSnapshots({
       message: "The task base ref moved after registration; a fresh task is required before generating or repairing a proposal."
     });
     await store.save(blocked, stored.revision);
-    throw new Error("The task base ref has moved since registration. Refresh the saved task and create a fresh task.");
+    const error = new Error("The task base ref has moved since registration. Refresh the saved task and create a fresh task.");
+    error.code = "EVO_BASE_REF_MOVED";
+    throw error;
   }
 
   const files = [];

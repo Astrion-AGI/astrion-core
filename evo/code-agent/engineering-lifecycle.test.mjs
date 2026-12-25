@@ -33,9 +33,11 @@ test("pins inspection evidence to the registered base commit before planning", a
 });
 test("rejects inspection evidence from a different base commit", async () => {
   const { task, store } = fixture("inspecting");
-  await assert.rejects(advanceEngineeringTask({ stored: { snapshot: task, revision: task.revision }, store, now,
-    inspectRepository: async () => ({ baseSha: "b".repeat(40), summary: "wrong base", relevantFiles: [] }) }), /exact base commit/);
-  assert.equal(store.saves.length, 0);
+  const result = await advanceEngineeringTask({ stored: { snapshot: task, revision: task.revision }, store, now,
+    inspectRepository: async () => ({ baseSha: "b".repeat(40), summary: "wrong base", relevantFiles: [] }) });
+  assert.equal(result.task.state, "blocked");
+  assert.equal(result.task.result.lifecyclePause.reason, "inspection_evidence_invalid");
+  assert.equal(store.saves.length, 1);
 });
 test("builds a deterministic plan without invoking a model provider", async () => {
   const { task, store } = fixture("planning", { result: { inspection: { baseSha, summary: "Reviewed", relevantFiles: [] } } });
@@ -47,8 +49,9 @@ test("waits for explicit zero-cost provider confirmation before any proposal cal
   let reads = 0, proposals = 0;
   const result = await advanceEngineeringTask({ stored: { snapshot: task, revision: task.revision }, store, now, provider: "groq",
     freeProviderConfirmed: false, estimatedCostUsd: 0, readSnapshots: async () => { reads++; return []; }, generateProposal: async () => { proposals++; return proposal; } });
-  assert.equal(result.advanced, false); assert.equal(result.reason, "free_provider_and_zero_cost_not_verified");
-  assert.equal(reads, 0); assert.equal(proposals, 0); assert.equal(store.saves.length, 0);
+  assert.equal(result.advanced, true); assert.equal(result.task.state, "blocked");
+  assert.equal(result.task.result.lifecyclePause.reason, "free_provider_and_zero_cost_not_verified");
+  assert.equal(reads, 0); assert.equal(proposals, 0); assert.equal(store.saves.length, 1);
 });
 test("creates a proposal only after explicit zero-cost provider confirmation, then waits for owner approval", async () => {
   const { task, store } = fixture("planning", { plan, result: { inspection: { baseSha, summary: "Reviewed", relevantFiles: ["evo/code-agent/engineering-orchestrator.mjs"] } } });
@@ -64,7 +67,8 @@ test("creates a proposal only after explicit zero-cost provider confirmation, th
 test("does not exceed the repair attempt limit", async () => {
   const { task, store } = fixture("repairing", { result: { repairAttempt: 2, testOutput: "failure" } });
   const result = await advanceEngineeringTask({ stored: { snapshot: task, revision: task.revision }, store, now });
-  assert.equal(result.advanced, false); assert.equal(result.reason, "repair_attempt_limit_reached"); assert.equal(store.saves.length, 0);
+  assert.equal(result.advanced, true); assert.equal(result.task.state, "blocked");
+  assert.equal(result.task.result.lifecyclePause.reason, "repair_attempt_limit_reached"); assert.equal(store.saves.length, 1);
 });
 test("does not take over execution, testing, review or terminal owner states", async () => {
   const { task, store } = fixture("queued");
@@ -74,6 +78,7 @@ test("does not take over execution, testing, review or terminal owner states", a
 test("publishes a strictly bounded no-write lifecycle contract", () => {
   assert.equal(ENGINEERING_LIFECYCLE_POLICY.advancesPerInvocation, 1);
   assert.equal(ENGINEERING_LIFECYCLE_POLICY.codeProposalRequiresConfirmedZeroCostProvider, true);
+  assert.equal(ENGINEERING_LIFECYCLE_POLICY.pausesRequireOwnerRequeue, true);
   assert.equal(ENGINEERING_LIFECYCLE_POLICY.codeWrites, false); assert.equal(ENGINEERING_LIFECYCLE_POLICY.merges, false);
   assert.equal(ENGINEERING_LIFECYCLE_POLICY.deployments, false);
 });
@@ -105,4 +110,21 @@ test("routes bounded repairs through a fresh proposal instead of re-approving th
   assert.notEqual(repaired.task.proposalHash, "c".repeat(64));
   const awaiting = await advanceEngineeringTask({ stored: repaired, store, now });
   assert.equal(awaiting.task.state, "awaiting_approval");
+});
+
+test("blocks and persists provider failures instead of retrying them on every scheduled wake", async () => {
+  const { task, store } = fixture("planning", {
+    plan,
+    result: { inspection: { baseSha, summary: "Reviewed", relevantFiles: ["evo/code-agent/engineering-orchestrator.mjs"] } }
+  });
+  const result = await advanceEngineeringTask({
+    stored: { snapshot: task, revision: task.revision }, store, now,
+    provider: "groq", freeProviderConfirmed: true, estimatedCostUsd: 0,
+    readSnapshots: async () => [{ path: "evo/code-agent/engineering-orchestrator.mjs", sha: "d".repeat(40), content: "export const ready = true;\\n" }],
+    generateProposal: async () => { throw new Error("provider quota unavailable"); }
+  });
+  assert.equal(result.task.state, "blocked");
+  assert.equal(result.task.result.lifecyclePause.reason, "proposal_generation_failed");
+  assert.match(result.task.result.lifecyclePause.details.failure, /quota unavailable/);
+  assert.equal(store.saves.length, 1);
 });
