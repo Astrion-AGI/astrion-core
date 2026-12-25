@@ -64,7 +64,7 @@ export async function advanceEngineeringTask({
       const plan = validateEngineeringPlan(await generatePlan({ task, inspection: task.result?.inspection || null }));
       const next = attachEngineeringPlan(task, plan, { actor: ACTOR, at: new Date(now).toISOString() });
       const saved = await persist(store, next, revision);
-      return { advanced: true, task: saved.snapshot, revision: saved.revision };
+      return { advanced: true, task: saved.snapshot, snapshot: saved.snapshot, revision: saved.revision };
     }
     const repairPending = task.result?.repairPending === true;
     if (task.proposalHash && !repairPending) return saveTransition("awaiting_approval", "The exact code proposal and bounded plan are ready for owner review.");
@@ -83,7 +83,7 @@ export async function advanceEngineeringTask({
       actor: ACTOR, at: new Date(now).toISOString(), repairAttempt: repairPending ? previousAttempt + 1 : previousAttempt, repairPending: false
     });
     const saved = await persist(store, next, revision);
-    return { advanced: true, task: saved.snapshot, revision: saved.revision };
+    return { advanced: true, task: saved.snapshot, snapshot: saved.snapshot, revision: saved.revision };
   }
   if (task.state === "repairing") {
     const repairAttempt = Number.isInteger(task.result?.repairAttempt) ? task.result.repairAttempt : 0;
