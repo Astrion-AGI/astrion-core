@@ -47,3 +47,11 @@
 - Code commit: `dddae2809df2a9fc66dbcc64972a59ddbcd66314`; QA checklist commit: `061ba006c14bb4daeaee3a6fb96aa53577846a3f`.
 - GitHub Actions run #24 (`51713662313`) completed successfully against the lap-timing code commit. Godot 4.4.1 import/parser check and headless main-scene smoke test both passed; raw logs showed no script/parser/engine error diagnostics.
 - Manual gameplay timing and finish-line behavior still need device or interactive runtime verification; CI does not prove the on-screen timer feels correct.
+
+
+## 2026-12-25 — Track barrier contact handling
+- Added a barrier-contact response: when steering reaches the safe lateral limit, the car remains on the road, loses speed, and steering input is damped to discourage scraping.
+- Added a device QA check for both track edges and clipping prevention.
+- Code commit: `3ebfa4338955673b723b5000d3af93708ed5e8f4`; QA checklist commit: `69cc3debc5360e2f92c093def670ef3afc457ad9`.
+- GitHub Actions run #26 (`51713833734`) passed against the barrier-contact code commit. Godot 4.4.1 import/parser and headless main-scene smoke tests succeeded.
+- Physical collision feel and mobile touch behavior remain unverified until interactive device testing.
