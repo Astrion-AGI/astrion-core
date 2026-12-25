@@ -1,5 +1,4 @@
 extends RefCounted
-class_name AstrionBicycleDynamics
 
 ## Isolated single-track vehicle dynamics candidate.
 ## This is a benchmark model only; it does not replace the production controller.
@@ -42,19 +41,19 @@ static func calculate_tire_forces(state: Dictionary, steering_angle: float, para
 	var longitudinal_speed: float = state["longitudinal_speed"]
 	var lateral_speed: float = state["lateral_speed"]
 	var yaw_rate: float = state["yaw_rate"]
-	var safe_speed := maxf(absf(longitudinal_speed), 1.0)
+	var safe_speed: float = maxf(absf(longitudinal_speed), 1.0)
 
-	var front_normal_load := mass * GRAVITY * rear_axle / wheelbase
-	var rear_normal_load := mass * GRAVITY * front_axle / wheelbase
+	var front_normal_load: float = mass * GRAVITY * rear_axle / wheelbase
+	var rear_normal_load: float = mass * GRAVITY * front_axle / wheelbase
 	var friction: float = parameters["friction_coefficient"]
 	var rear_grip_factor: float = parameters["drift_rear_grip"] if drift else 1.0
-	var front_limit := friction * front_normal_load
-	var rear_limit := friction * rear_normal_load * rear_grip_factor
+	var front_limit: float = friction * front_normal_load
+	var rear_limit: float = friction * rear_normal_load * rear_grip_factor
 
-	var front_slip_angle := atan2(lateral_speed + front_axle * yaw_rate, safe_speed) - steering_angle
-	var rear_slip_angle := atan2(lateral_speed - rear_axle * yaw_rate, safe_speed)
-	var front_force := clampf(-parameters["front_cornering_stiffness"] * front_slip_angle, -front_limit, front_limit)
-	var rear_force := clampf(-parameters["rear_cornering_stiffness"] * rear_slip_angle, -rear_limit, rear_limit)
+	var front_slip_angle: float = atan2(lateral_speed + front_axle * yaw_rate, safe_speed) - steering_angle
+	var rear_slip_angle: float = atan2(lateral_speed - rear_axle * yaw_rate, safe_speed)
+	var front_force: float = clampf(-parameters["front_cornering_stiffness"] * front_slip_angle, -front_limit, front_limit)
+	var rear_force: float = clampf(-parameters["rear_cornering_stiffness"] * rear_slip_angle, -rear_limit, rear_limit)
 
 	return {
 		"front_force": front_force,
@@ -69,7 +68,7 @@ static func step(state: Dictionary, controls: Dictionary, parameters: Dictionary
 	if delta <= 0.0:
 		return state.duplicate(true)
 
-	var next_state := state.duplicate(true)
+	var next_state: Dictionary = state.duplicate(true)
 	var mass: float = parameters["mass"]
 	var yaw_inertia: float = parameters["yaw_inertia"]
 	var wheelbase: float = parameters["wheelbase"]
@@ -80,37 +79,37 @@ static func step(state: Dictionary, controls: Dictionary, parameters: Dictionary
 	var longitudinal_speed: float = state["longitudinal_speed"]
 	var lateral_speed: float = state["lateral_speed"]
 	var yaw_rate: float = state["yaw_rate"]
-	var throttle := clampf(controls.get("throttle", 0.0), 0.0, 1.0)
-	var brake := clampf(controls.get("brake", 0.0), 0.0, 1.0)
-	var steer := clampf(controls.get("steer", 0.0), -1.0, 1.0)
+	var throttle: float = clampf(controls.get("throttle", 0.0), 0.0, 1.0)
+	var brake: float = clampf(controls.get("brake", 0.0), 0.0, 1.0)
+	var steer: float = clampf(controls.get("steer", 0.0), -1.0, 1.0)
 	var drift: bool = controls.get("drift", false)
 
-	var speed_ratio := clampf(absf(longitudinal_speed) / max_speed, 0.0, 1.0)
-	var steering_scale := lerpf(1.0, parameters["high_speed_steering_scale"], speed_ratio)
+	var speed_ratio: float = clampf(absf(longitudinal_speed) / max_speed, 0.0, 1.0)
+	var steering_scale: float = lerpf(1.0, parameters["high_speed_steering_scale"], speed_ratio)
 	var steering_angle := steer * parameters["max_steering_angle"] * steering_scale
-	var tire_forces := calculate_tire_forces(state, steering_angle, parameters, drift)
+	var tire_forces: Dictionary = calculate_tire_forces(state, steering_angle, parameters, drift)
 	var front_force: float = tire_forces["front_force"]
 	var rear_force: float = tire_forces["rear_force"]
 
 	var drive_force: float = throttle * parameters["max_engine_force"]
 	var braking_force: float = brake * parameters["max_brake_force"]
-	var brake_direction := signf(longitudinal_speed) if absf(longitudinal_speed) > 0.1 else 0.0
+	var brake_direction: float = signf(longitudinal_speed) if absf(longitudinal_speed) > 0.1 else 0.0
 	var aerodynamic_drag: float = parameters["drag_coefficient"] * longitudinal_speed * absf(longitudinal_speed)
-	var longitudinal_acceleration := (drive_force - brake_direction * braking_force - aerodynamic_drag) / mass + lateral_speed * yaw_rate
+	var longitudinal_acceleration: float = (drive_force - brake_direction * braking_force - aerodynamic_drag) / mass + lateral_speed * yaw_rate
 	if longitudinal_speed <= 0.0 and longitudinal_acceleration < 0.0:
 		longitudinal_acceleration = 0.0
 
-	var lateral_acceleration := (front_force + rear_force) / mass - longitudinal_speed * yaw_rate
-	var yaw_acceleration := (front_axle * front_force - rear_axle * rear_force) / yaw_inertia
+	var lateral_acceleration: float = (front_force + rear_force) / mass - longitudinal_speed * yaw_rate
+	var yaw_acceleration: float = (front_axle * front_force - rear_axle * rear_force) / yaw_inertia
 
-	var new_longitudinal_speed := clampf(longitudinal_speed + longitudinal_acceleration * delta, 0.0, max_speed)
-	var new_lateral_speed := clampf(lateral_speed + lateral_acceleration * delta, -max_speed * 0.55, max_speed * 0.55)
-	var new_yaw_rate := clampf(yaw_rate + yaw_acceleration * delta, -4.0, 4.0)
+	var new_longitudinal_speed: float = clampf(longitudinal_speed + longitudinal_acceleration * delta, 0.0, max_speed)
+	var new_lateral_speed: float = clampf(lateral_speed + lateral_acceleration * delta, -max_speed * 0.55, max_speed * 0.55)
+	var new_yaw_rate: float = clampf(yaw_rate + yaw_acceleration * delta, -4.0, 4.0)
 	var new_heading: float = state["heading"] + new_yaw_rate * delta
 
-	var forward := Vector2(sin(new_heading), cos(new_heading))
-	var right := Vector2(cos(new_heading), -sin(new_heading))
-	var world_velocity := forward * new_longitudinal_speed + right * new_lateral_speed
+	var forward: Vector2 = Vector2(sin(new_heading), cos(new_heading))
+	var right: Vector2 = Vector2(cos(new_heading), -sin(new_heading))
+	var world_velocity: Vector2 = forward * new_longitudinal_speed + right * new_lateral_speed
 	var new_position: Vector2 = state["position"] + world_velocity * delta
 
 	next_state["longitudinal_speed"] = new_longitudinal_speed
