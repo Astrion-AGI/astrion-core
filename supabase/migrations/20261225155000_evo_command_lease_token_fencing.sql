@@ -184,7 +184,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = pg_catalog, private
-as $$
+as $fence$
 declare
   changed integer;
 begin
@@ -205,7 +205,7 @@ begin
   where id = p_id and lease_token = p_lease_token;
   return true;
 end;
-$$;
+$fence$;
 
 create or replace function public.evo_complete_command(
   p_id uuid,
@@ -218,7 +218,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = pg_catalog, private
-as $$
+as $fence$
 declare
   command_name text;
   attempts integer;
@@ -287,7 +287,7 @@ begin
 
   return true;
 end;
-$;
+$fence$;
 
 -- The old ID-only signatures are intentionally disabled for every role,
 -- including service_role. Only the lease-token signatures can mutate a claim.
