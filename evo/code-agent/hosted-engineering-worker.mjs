@@ -234,6 +234,9 @@ export async function processOneLeasedEngineeringTask({
 
 export const HOSTED_ENGINEERING_WORKER_POLICY = Object.freeze({
   maxTasksPerInvocation: 1,
+  advancesNonWritingLifecycleStates: true,
+  maxLifecycleClaims: 20,
+  codeProposalRequiresExplicitZeroCostProviderConfirmation: true,
   requiresAppendOnlyTaskEventLedger: true,
   requiresExactWorkerLease: true,
   requiresPerClaimLeaseToken: true,
