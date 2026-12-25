@@ -352,6 +352,8 @@ async function registerEngineeringTask(objective) {
   const taskId = "task-" + crypto.randomUUID();
   lastWorkspaceTaskId = null;
   lastWorkspaceHeadSha = null;
+  renderPublishedPullRequest(null);
+  $("workspacePublishPr").disabled = true;
   lastEngineeringTaskBaseRef = null;
   lastEngineeringTaskBaseSha = null;
   lastProposedTask = null;
@@ -436,6 +438,9 @@ $("workspaceTaskRefresh").onclick = async () => {
     for (const suite of task.result?.passedSuites || []) lastTestSuitesPassed.add(suite);
     if (task.proposal?.files) $("workspaceFiles").value = JSON.stringify(task.proposal.files, null, 2);
     const hosted = task.result?.hostedExecution || {};
+    const publication = task.result?.pullRequest || null;
+    renderPublishedPullRequest(publication);
+    $("workspacePublishPr").disabled = !(row.result?.publishEnabled === true && row.result?.capabilities?.canRequestPullRequestPublication === true);
     if (hosted.branch) $("workspaceBranch").value = hosted.branch;
     $("workspaceGenerate").disabled = !["inspecting", "planning"].includes(task.state);
     $("workspaceApply").disabled = task.state !== "awaiting_approval";
@@ -446,7 +451,8 @@ $("workspaceTaskRefresh").onclick = async () => {
     const baseSummary = task.baseRef && task.baseSha ? " · " + task.baseRef + "@" + task.baseSha.slice(0, 12) : "";
     let message = "Saved hosted task · " + task.state;
     if (task.state === "executing" || task.state === "testing") message = "Hosted worker is processing the isolated task. You do not need a Codespace.";
-    else if (task.state === "ready_for_review") message = "Hosted tests passed. Review the saved proposal and evidence; no PR has been published.";
+    else if (publication) message = "Draft pull request #" + publication.number + " is published. Review it on GitHub; merging remains your decision.";
+    else if (task.state === "ready_for_review") message = row.result?.publishEnabled === true ? "Hosted tests passed. Review the saved proposal and evidence; you may separately approve a draft PR." : "Hosted tests passed. Review the saved proposal and evidence; PR publication remains disabled.";
     else if (task.state === "repairing") message = "Hosted tests failed. A bounded repair proposal is available (" + lastRepairAttempt + "/2 attempts used).";
     else if (task.state === "blocked") message = "Hosted task is blocked. Inspect the persisted failure evidence before creating a new task.";
     status("workspaceTaskStatus", message + testSummary + baseSummary + " · revision " + (row.result?.revision ?? "unknown"), task.state === "blocked");
@@ -547,6 +553,7 @@ $("workspaceApply").onclick = async () => {
     $("workspaceApply").disabled = true;
     $("workspaceGenerate").disabled = true;
     $("workspaceRepair").disabled = true;
+    $("workspacePublishPr").disabled = true;
     status("workspaceCommandStatus", "Owner approval recorded. The hosted E.V.O. worker will claim this task; no Codespace is needed. Refresh the saved task to follow progress.");
     workspaceOutput(row);
   } catch (e) {
