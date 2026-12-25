@@ -98,7 +98,22 @@ export async function applyApprovedEngineeringProposal({
 
   // Branch creation is the sole repository ref mutation. It occurs only after
   // all files have passed preflight and one atomic tree/commit has been built.
-  await adapter.createBranch(task.repository, branchName, commitSha);
+  // A timeout or a lost storage write can leave the branch created even when
+  // the worker never receives confirmation. Reconcile that outcome by checking
+  // the deterministic task branch's complete Git tree before treating it as done.
+  let branchCommitSha = commitSha;
+  try {
+    const created = await adapter.createBranch(task.repository, branchName, commitSha);
+    if (created?.sha !== undefined && assertSha(created.sha, "Created branch commit SHA") !== commitSha) {
+      throw new Error("GitHub confirmed a task branch at an unexpected commit.");
+    }
+  } catch (createError) {
+    const existing = await adapter.resolveRef(task.repository, branchName).catch(() => null);
+    if (!existing || assertSha(existing.treeSha, "Existing task branch tree SHA") !== treeSha) {
+      throw createError;
+    }
+    branchCommitSha = assertSha(existing.sha, "Existing task branch commit SHA");
+  }
 
   return Object.freeze({
     task: executingTask,
@@ -106,7 +121,7 @@ export async function applyApprovedEngineeringProposal({
     baseRef: task.baseRef,
     baseCommitSha: expectedBaseSha,
     branch: branchName,
-    commitSha,
+    commitSha: branchCommitSha,
     treeSha,
     changedFiles: preflight.map(file => ({ path: file.path, operation: file.operation })),
     approvalConsumed: true,
