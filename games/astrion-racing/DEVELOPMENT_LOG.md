@@ -96,3 +96,12 @@
 - Exported a new ARM64 Android debug APK. apksigner verified v1/v2/v3 signatures; ZIP integrity and package com.astrion.racing version 0.1.0 checks passed.
 - APK SHA-256: 0747ab92dcca35d8a31d2d938373153fbdd752aad69371c95aca2d6b86672ad2. Artifact ID 17877976994, expires 2027-01-01.
 - Physical Android testing remains pending. The current project is still a playable prototype, not a release-ready full game.
+
+
+## 2026-12-25 — AI vehicle collision response
+- Added player-to-opponent overlap detection with a short collision cooldown, lateral impact response, speed loss and additional damage.
+- Extended the deterministic whole-race test to force an opponent overlap and verify both speed and damage penalties.
+- GitHub Actions run #128 (ID 51862211270) passed all Godot 4.4.1 import, scene, racing control, three-lap simulation, physics benchmark, VehicleBody3D, pure-pursuit AI and rendered-frame checks.
+- Exported ARM64 Android debug APK; apksigner v1/v2/v3 verification, ZIP integrity and package com.astrion.racing version 0.1.0 checks passed.
+- APK SHA-256: 6906aa6e39c01a9dd7bad94c61347e39ab7ccf4812dac9a517a2245c6b8334c6. Artifact ID 17878500903, expires 2027-01-01.
+- AI contact behavior is covered by deterministic tests but still needs real-device play testing for feel and edge cases.
