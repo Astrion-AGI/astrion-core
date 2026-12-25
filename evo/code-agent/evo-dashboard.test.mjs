@@ -26,7 +26,7 @@ test("founder dashboard renders persisted engineering audit events as safe text"
   const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
   assert.ok(match);
   assert.match(match[1], /function renderEngineeringActivity\(task\)/);
-  assert.match(match[1], /task\?\.events\.slice\(-25\)/);
+  assert.match(match[1], /task\.events\.slice\(-25\)/);
   assert.match(match[1], /detail\.textContent = typeof event\.message/);
   assert.match(match[1], /meta\.textContent = "Revision "/);
   assert.match(match[1], /renderEngineeringActivity\(task\);/);
