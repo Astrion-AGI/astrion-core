@@ -50,7 +50,7 @@ test("rejects evidence for a different commit or workflow", () => {
   }), /different commit/);
   assert.throws(() => verifyAstrionCiEvidence({
     run: { ...run, name: "untrusted workflow" }, jobs, expectedCommitSha: sha, expectedRepository: "Astrion-AGI/astrion-core"
-  }), /quality workflow/);
+  }), /pinned ASTRION quality workflow identity/);
 });
 
 test("rejects duplicate job names and unapproved event types", () => {
