@@ -44,6 +44,24 @@ test("rejects a symlink as the untrusted test source root", async t => {
   }
 });
 
+test("rejects unbounded sandbox timeouts", async () => {
+  if (process.platform !== "linux") return;
+  const root = await mkdtemp(path.join(os.tmpdir(), "astrion-evo-sandbox-timeout-test-"));
+  try {
+    await assert.rejects(
+      () => runUntrustedTestsInSandbox({
+        sourceDirectory: root,
+        taskId: "task-sandbox-timeout-01",
+        testFiles: ["untrusted.test.mjs"],
+        timeoutMs: 180_001
+      }),
+      /bounded source directory, timeout/
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("runs untrusted test files as nobody without access to a protected runner file", async t => {
   if (process.platform !== "linux" || process.getuid?.() === 65534) {
     t.skip("The integration test runs only from a privileged Linux CI/worker parent.");
@@ -71,6 +89,11 @@ test("runs untrusted test files as nobody without access to a protected runner f
       '  assert.equal(process.env.ASTRION_SUPABASE_BACKEND_KEY, undefined);',
       '  assert.equal(process.env.ASTRION_GROQ_API_KEY, undefined);',
       '  assert.equal(process.env.ASTRION_CODESPACES_TOKEN, undefined);',
+      '  const limits = await readFile("/proc/self/limits", "utf8");',
+      '  assert.match(limits, /Max processes\\s+64\\s+64/);',
+      '  assert.match(limits, /Max open files\\s+256\\s+256/);',
+      '  assert.match(limits, /Max file size\\s+16777216\\s+16777216/);',
+      '  assert.match(limits, /Max address space\\s+2147483648\\s+2147483648/);',
       '  await assert.rejects(readFile(' + JSON.stringify(protectedFile) + '), { code: "EACCES" });',
       '  await assert.rejects(readFile(".npmrc"), { code: "ENOENT" });',
       '  await assert.rejects(readFile("credentials.json"), { code: "ENOENT" });',
