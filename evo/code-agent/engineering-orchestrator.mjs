@@ -290,3 +290,42 @@ export const ENGINEERING_ORCHESTRATOR_POLICY = Object.freeze({
   requiresOwnerApprovalForCodeWrites: true,
   externalOperations: Object.freeze(["commit", "push", "create_pull_request", "merge", "deploy", "secret_write", "permission_change"])
 });
+
+/**
+ * Explicit owner-only requeue for lifecycle tasks paused in blocked state.
+ * The prior pause evidence is retained and marked resolved for audit.
+ */
+export function requeueBlockedEngineeringTask(task, {
+  ownerId,
+  reason,
+  at = new Date().toISOString()
+} = {}) {
+  if (!task || task.schemaVersion !== 1 || task.state !== "blocked" ||
+      typeof ownerId !== "string" || !ownerId.trim() || task.requestedBy !== ownerId ||
+      !task.result?.lifecyclePause || task.result.lifecyclePause.requiresOwner !== true) {
+    throw new Error("Only the requesting owner can requeue a lifecycle task blocked for owner review.");
+  }
+  if (typeof reason !== "string" || reason.trim().length < 5 || reason.length > 500) {
+    throw new Error("A concise owner requeue reason between 5 and 500 characters is required.");
+  }
+  if (typeof at !== "string" || !Number.isFinite(Date.parse(at))) {
+    throw new Error("A valid owner requeue timestamp is required.");
+  }
+  const evidence = {
+    ...(task.result && typeof task.result === "object" ? task.result : {}),
+    lifecyclePause: {
+      ...task.result.lifecyclePause,
+      requiresOwner: false,
+      resolvedAt: at,
+      resolvedBy: ownerId,
+      resolutionReason: reason.trim()
+    }
+  };
+  return transitionEngineeringTask(task, {
+    to: "planning",
+    actor: ownerId,
+    message: "The requesting owner explicitly requeued the task after reviewing its lifecycle pause.",
+    at,
+    evidence
+  });
+}
