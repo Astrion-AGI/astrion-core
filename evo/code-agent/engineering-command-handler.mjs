@@ -165,12 +165,12 @@ export function createEngineeringTaskCommandHandler({
     return {
       task,
       revision,
-      inspection: {
+      inspection: inspection ? {
         commitSha: inspection.commitSha,
         treeSha: inspection.treeSha,
         inspectedFileCount: inspection.inspectedFileCount,
         inspectedBytes: inspection.inspectedBytes
-      },
+      } : null,
       planStepCount: plan.steps.length,
       proposalHash: task.proposalHash,
       requiresOwnerApproval: true,
