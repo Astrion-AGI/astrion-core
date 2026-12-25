@@ -9,7 +9,8 @@ function missionFor(task) {
 }
 function validateStored(stored) {
   if (!stored || !stored.snapshot || stored.snapshot.schemaVersion !== 1 || !Number.isInteger(stored.revision) ||
-      stored.snapshot.revision !== stored.revision || stored.snapshot.repository !== REPOSITORY) throw new Error("A consistent persisted ASTRION engineering task is required.");
+      stored.snapshot.revision !== stored.revision || stored.snapshot.repository !== REPOSITORY ||
+      typeof stored.snapshot.baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(stored.snapshot.baseSha)) throw new Error("A consistent persisted ASTRION task with an exact pinned base commit is required.");
   return stored.snapshot;
 }
 function boundedInspection(value, task) {
@@ -77,7 +78,7 @@ export async function advanceEngineeringTask({
     const proposal = repairPending
       ? await generateRepairProposal({ goal: task.objective, previousTask: task.proposal, files, testOutput: task.result?.testOutput || "", attempt: previousAttempt + 1 })
       : await generateProposal({ goal: task.objective, files });
-    if (!proposal) return { advanced: false, waiting: true, reason: "proposal_generation_returned_no_safe_change", state: task.state };
+    if (!proposal) return saveTransition("blocked", "The coding provider returned no safe proposal; owner review is required before another attempt.", { ...(task.result && typeof task.result === "object" ? task.result : {}), proposalGeneration: "no_safe_change" });
     const next = attachEngineeringProposal(task, proposal, {
       actor: ACTOR, at: new Date(now).toISOString(), repairAttempt: repairPending ? previousAttempt + 1 : previousAttempt, repairPending: false
     });
