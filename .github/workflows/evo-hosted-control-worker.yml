@@ -4,11 +4,6 @@ on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
-    inputs:
-      command_id:
-        description: "Queued E.V.O. command that requested this worker run"
-        required: false
-        type: string
   # Runtime, dashboard, migration and workflow changes wake the queue consumer immediately.
   push:
     branches:
