@@ -27,12 +27,15 @@ test("create/get/save use only the allowlisted task snapshot RPC operations", as
   await store.create(task);
   await store.get(task.taskId);
   const next = transitionEngineeringTask(task, { to: "inspecting", actor: "worker", message: "Inspection started." });
-  await store.save(next, 0);
+  await store.save(next, 0, "hosted-worker-01");
   assert.match(calls[0].url, /rpc\/evo_create_engineering_task$/);
   assert.match(calls[1].url, /rpc\/evo_get_engineering_task$/);
   assert.match(calls[2].url, /rpc\/evo_update_engineering_task$/);
   assert.equal(calls[2].options.method, "POST");
   assert.equal(calls[2].options.headers.apikey, "test-service-key");
+  const payload = JSON.parse(calls[2].options.body);
+  assert.equal(payload.p_worker, "hosted-worker-01");
+  assert.equal(payload.p_expected_revision, 0);
 });
 
 test("claims, heartbeats and releases only validated durable task leases", async () => {
@@ -52,6 +55,8 @@ test("rejects stale revisions, malformed task IDs and unsupported states", async
   const { store } = fixture();
   await assert.rejects(() => store.get("../task"), /task ID/);
   const task = createEngineeringTask({ taskId: "task-store-0002", objective: "Persist task.", requestedBy: "00000000-0000-4000-8000-000000000001", repository: "Astrion-AGI/astrion-core", baseRef: "main" });
-  await assert.rejects(() => store.save(task, 0), /next exact revision/);
+  await assert.rejects(() => store.save(task, 0, "hosted-worker-01"), /next exact revision/);
+  await assert.rejects(() => store.save(transitionEngineeringTask(task, { to: "inspecting", actor: "worker", message: "Inspect." }), 0), /current lease owner/);
+  await assert.rejects(() => store.save(transitionEngineeringTask(task, { to: "inspecting", actor: "worker", message: "Inspect." }), 0, "../worker"), /current lease owner/);
   await assert.rejects(() => store.create({ ...task, state: "executing" }), /new queued/);
 });
