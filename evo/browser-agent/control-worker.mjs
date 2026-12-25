@@ -33,6 +33,11 @@ if (!BASE.startsWith("https://") || !KEY) {
 }
 
 const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
+
+async function enqueueEngineeringFinalization(taskId) {
+  return request("rpc/evo_enqueue_engineering_finalize", { p_task_id: taskId });
+}
+
 const handleCodespacesCommand = createCodespacesCommandHandler();
 
 await writeFile(WORKER_PIDFILE, String(process.pid), { mode: 0o600 });
@@ -225,9 +230,11 @@ async function execute(row) {
         evidence: checkpoint
       });
       const saved = await engineeringTaskStore.save(recovered, stored.revision);
+      const finalizationCommandId = await enqueueEngineeringFinalization(payload.taskId);
       return {
         task: saved?.snapshot || recovered,
         revision: saved?.revision ?? recovered.revision,
+        finalizationCommandId,
         recoveredExecution: true,
         execution: {
           branch: checkpoint.branch,
@@ -243,11 +250,13 @@ async function execute(row) {
       };
     }
     if (stored.snapshot.state === "testing") {
+      const finalizationCommandId = await enqueueEngineeringFinalization(payload.taskId);
       return {
         task: stored.snapshot,
         revision: stored.revision,
+        finalizationCommandId,
         alreadyExecuting: true,
-        message: "This approved task already has a durable execution commit and is awaiting CI finalization."
+        message: "This approved task already has a durable execution commit; CI finalization is queued or already queued."
       };
     }
     if (stored.snapshot.state !== "awaiting_approval") {
@@ -276,9 +285,11 @@ async function execute(row) {
       started.task,
       executingSaved?.revision ?? started.execution.task.revision
     );
+    const finalizationCommandId = await enqueueEngineeringFinalization(payload.taskId);
     return {
       task: saved?.snapshot || started.task,
       revision: saved?.revision ?? started.task.revision,
+      finalizationCommandId,
       execution: {
         branch: started.execution.branch,
         commitSha: started.execution.commitSha,
@@ -295,6 +306,18 @@ async function execute(row) {
   if (request?.workspace === "engineering-task-finalize") {
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    if (stored.snapshot.state === "ready_for_review") {
+      return {
+        task: stored.snapshot,
+        revision: stored.revision,
+        alreadyFinalized: true,
+        readyForOwnerReview: true,
+        pullRequestCreated: false,
+        merged: false,
+        deployed: false
+      };
+    }
+    if (stored.snapshot.state !== "testing") throw new Error("Only a task awaiting commit-bound CI can be finalized.");
     const githubToken = process.env.ASTRION_GITHUB_TOKEN || process.env.GITHUB_TOKEN;
     if (!githubToken) throw new Error("A GitHub token is required to verify commit-bound quality evidence.");
     const finalized = await finalizeEngineeringTaskFromGitHub({
