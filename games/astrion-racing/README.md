@@ -15,14 +15,14 @@ An original Android-first 3D arcade racing game, with a higher-fidelity PC targe
 ## Current milestone: first Android debug APK
 The project now has a reproducible ARM64 Android debug export pipeline. ASTRION Racing's first cloud-built APK was exported with Godot 4.4.1, signed with an ephemeral debug key, checked for ZIP integrity, verified by Android's signing tools, and confirmed to use package com.astrion.racing version 0.1.0. The original application icon and Android ETC2/ASTC texture-import setting are included.
 
-The game prototype contains a generated oval circuit, barriers, center markings, start/finish stripe, procedural low-poly car and instanced trees. Keyboard and on-screen hold controls, pause/restart, lap count, lap timing, best-lap tracking and an initial graphics preset selector are included. Barrier contact reduces speed. Handling remains arcade-style rather than physics-based; there is no collision damage, race AI or audio. The APK has not yet been installed or tested on a physical Android device.
+The game prototype contains a generated oval circuit, barriers, center markings, start/finish stripe, a procedural low-poly player car, three lightweight AI opponents and instanced trees. Keyboard and on-screen hold controls, pause/restart, lap count, lap timing, best-lap tracking, race-position display and an initial graphics preset selector are included. Barrier contact reduces speed. Handling remains arcade-style rather than physics-based; there is no collision damage, advanced race AI or audio. The latest APK has not yet been installed or tested on a physical Android device.
 
-Download the temporary CI artifact from [GitHub Actions run #32](https://github.com/Astrion-AGI/astrion-core/actions/runs/51715424014) → Artifacts → astrion-racing-android-debug (available until 2027-01-01).
+Download the latest AI-race build from [GitHub Actions run 51716006398](https://github.com/Astrion-AGI/astrion-core/actions/runs/51716006398) → Artifacts → astrion-racing-android-debug (available until 2027-01-01).
 
 ## Milestones
 1. **Foundation:** isolated Godot project, procedural scene, basic keyboard driving and CI smoke test. Complete.
 2. **Touch-playable prototype:** on-screen driving controls, pause/restart, initial graphics presets, procedural oval circuit and lap progression. Implemented; headless Godot CI passed. Real-device validation remains open.
-3. **Playable vertical slice:** current lap/best-lap timing and basic barrier response implemented; physics-based vehicle handling, collision damage, opponent/race logic and refined circuit boundaries remain.
+3. **Playable vertical slice:** lap/best-lap timing, basic barrier response, three lightweight AI opponents and a race-position HUD implemented; physics-based vehicle handling, collision damage, advanced opponent logic and refined circuit boundaries remain.
 4. **Visual production:** original vehicle model, track art direction, materials, lighting, particles, post-processing.
 5. **Adaptive performance:** device profiling, frame-time monitoring, dynamic quality and resolution scaling.
 6. **Release engineering:** reproducible Android ARM64 debug export and APK validation passed in CI; physical-device testing, PC build and release signing remain.

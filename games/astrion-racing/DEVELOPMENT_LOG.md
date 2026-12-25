@@ -65,3 +65,13 @@
 - APK SHA-256: fc0d16c9902d29492bb4c316ac1f50cad1d067985a05b737bf1aa676f3975679.
 - Actions artifact: astrion-racing-android-debug (27,059,783-byte ZIP archive), expires 2027-01-01. Download from https://github.com/Astrion-AGI/astrion-core/actions/runs/51715424014.
 - This verifies cloud export and APK structure/signature only. Installing and running on the Galaxy A07, touch controls, rendering, FPS, thermals and gameplay remain untested.
+
+
+## 2026-12-25 — First AI race field
+- Added three lightweight AI opponents with separate track lanes and distinct paint colours; each follows the oval at a bounded target speed.
+- Added a live race-position HUD that compares player progress with all three opponents.
+- GitHub Actions run 51716006398 passed Godot 4.4.1 import/parser and headless main-scene smoke tests, then exported and uploaded a new ARM64 Android debug APK.
+- APK signature verified with Android apksigner (v1/v2/v3); ZIP integrity passed; package com.astrion.racing version 0.1.0 confirmed.
+- APK SHA-256: ed26d8dedca03ab0729ff8bbcff8426768853640bfd4aeaa554af31d4b0db6f2.
+- Artifact: astrion-racing-android-debug, ID 17821392252, expires 2027-01-01. Run: https://github.com/Astrion-AGI/astrion-core/actions/runs/51716006398.
+- AI opponent pacing, overtake display, mobile FPS and actual touch behavior remain untested on a physical device.
