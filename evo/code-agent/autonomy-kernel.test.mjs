@@ -69,7 +69,8 @@ test("always denies high-impact or out-of-scope actions even if approval is supp
 test("maps persisted task states to one safe next step and interrupts only at approval gates", () => {
   assert.deepEqual(nextAutonomyStep({ state: "queued" }), { step: "inspect_repository", requiresOwner: false, reason: "derived_from_persisted_task_state" });
   assert.equal(nextAutonomyStep({ state: "planning" }).requiresOwner, false);
-  assert.equal(nextAutonomyStep({ state: "executing" }).requiresOwner, false);\n  assert.equal(nextAutonomyStep({ state: "awaiting_approval" }).requiresOwner, true);
+  assert.equal(nextAutonomyStep({ state: "executing" }).requiresOwner, false);
+  assert.equal(nextAutonomyStep({ state: "awaiting_approval" }).requiresOwner, true);
   assert.equal(nextAutonomyStep({ state: "ready_for_review" }).requiresOwner, true);
   assert.equal(nextAutonomyStep({ state: "failed" }).step, "stop_terminal_failure");
   assert.equal(nextAutonomyStep({ state: "unknown" }).step, "stop");
