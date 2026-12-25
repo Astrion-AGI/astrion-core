@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
@@ -185,4 +186,11 @@ test("owner requeue command accepts only a task ID and a bounded reason", () => 
   });
   assert.throws(() => validateControlCommand({ command: "engineering_task_requeue", payload: { ...payload, reason: "no" } }), /5 and 500/);
   assert.throws(() => validateControlCommand({ command: "engineering_task_requeue", payload: { ...payload, ownerId: "other-user" } }), /unsupported payload/i);
+});
+
+test("control worker routes owner requeue through the owner-authenticated task store", async () => {
+  const source = await readFile(new URL("./control-worker.mjs", import.meta.url), "utf8");
+  assert.match(source, /workspace === "engineering-task-requeue"/);
+  assert.match(source, /engineeringTaskStore\.requeueBlocked\(payload\.taskId, row\.requested_by, payload\.reason\)/);
+  assert.match(source, /An authenticated owner is required to requeue a lifecycle task/);
 });
