@@ -32,6 +32,7 @@ var touch_right := false
 func _ready() -> void:
 	_build_world()
 	_build_track()
+	_build_scenery()
 	_build_car()
 	_build_hud()
 	_update_car_pose(0.0)
@@ -184,44 +185,143 @@ func _oval_side(angle: float) -> Vector3:
 	var tangent := _oval_tangent(angle)
 	return Vector3(tangent.z, 0.0, -tangent.x)
 
+func _build_scenery() -> void:
+	# Instanced low-poly trees keep scenery draw calls low on mobile.
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.24
+	trunk_mesh.bottom_radius = 0.42
+	trunk_mesh.height = 4.0
+	trunk_mesh.radial_segments = 6
+
+	var crown_mesh := SphereMesh.new()
+	crown_mesh.radius = 2.1
+	crown_mesh.height = 4.2
+	crown_mesh.radial_segments = 8
+	crown_mesh.rings = 4
+
+	var tree_count := TRACK_SEGMENTS
+	var trunks := MultiMesh.new()
+	trunks.transform_format = MultiMesh.TRANSFORM_3D
+	trunks.mesh = trunk_mesh
+	trunks.instance_count = tree_count
+
+	var crowns := MultiMesh.new()
+	crowns.transform_format = MultiMesh.TRANSFORM_3D
+	crowns.mesh = crown_mesh
+	crowns.instance_count = tree_count
+
+	var instance_index := 0
+	for index in range(0, TRACK_SEGMENTS, 2):
+		var angle := TAU * float(index) / float(TRACK_SEGMENTS)
+		for side_sign in [-1.0, 1.0]:
+			var tree_position := _oval_point(angle) + _oval_side(angle) * side_sign * (ROAD_WIDTH * 0.5 + 22.0)
+			var scale_factor := 1.0 + float((index + instance_index) % 3) * 0.08
+			var trunk_transform := Transform3D(Basis().scaled(Vector3(scale_factor, scale_factor, scale_factor)), tree_position + Vector3.UP * 2.0)
+			var crown_transform := Transform3D(Basis().scaled(Vector3(scale_factor, scale_factor, scale_factor)), tree_position + Vector3.UP * 5.0)
+			trunks.set_instance_transform(instance_index, trunk_transform)
+			crowns.set_instance_transform(instance_index, crown_transform)
+			instance_index += 1
+
+	var trunk_instance := MultiMeshInstance3D.new()
+	trunk_instance.multimesh = trunks
+	trunk_instance.material_override = _material(Color(0.22, 0.12, 0.07), 0.95)
+	add_child(trunk_instance)
+
+	var crown_instance := MultiMeshInstance3D.new()
+	crown_instance.multimesh = crowns
+	crown_instance.material_override = _material(Color(0.08, 0.3, 0.13), 0.92)
+	add_child(crown_instance)
+
 func _build_car() -> void:
 	car = Node3D.new()
 	add_child(car)
 
-	var body := MeshInstance3D.new()
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(2.0, 0.65, 4.0)
-	body.mesh = body_mesh
-	body.position.y = 0.15
-	body.material_override = _material(Color(0.04, 0.34, 0.88), 0.28)
-	car.add_child(body)
+	var body_material := _material(Color(0.035, 0.28, 0.82), 0.24)
+	body_material.metallic = 0.62
+	_add_box_part(car, Vector3(2.08, 0.52, 4.55), Vector3(0.0, 0.14, 0.0), Color(0.035, 0.28, 0.82), 0.24, 0.62)
+	_add_box_part(car, Vector3(1.98, 0.22, 4.25), Vector3(0.0, -0.12, 0.05), Color(0.025, 0.03, 0.045), 0.62)
+	_add_box_part(car, Vector3(1.92, 0.14, 1.25), Vector3(0.0, 0.47, -1.48), Color(0.035, 0.28, 0.82), 0.24, 0.62)
+	_add_box_part(car, Vector3(1.9, 0.13, 0.82), Vector3(0.0, 0.45, 1.62), Color(0.035, 0.28, 0.82), 0.24, 0.62)
 
-	var cabin := MeshInstance3D.new()
-	var cabin_mesh := BoxMesh.new()
-	cabin_mesh.size = Vector3(1.55, 0.62, 1.8)
-	cabin.mesh = cabin_mesh
-	cabin.position = Vector3(0.0, 0.72, 0.25)
-	cabin.material_override = _material(Color(0.055, 0.09, 0.14), 0.12)
-	car.add_child(cabin)
+	_add_box_part(car, Vector3(1.58, 0.58, 2.0), Vector3(0.0, 0.66, 0.12), Color(0.035, 0.065, 0.105), 0.16, 0.35)
+	_add_box_part(car, Vector3(1.42, 0.38, 0.07), Vector3(0.0, 0.72, -0.88), Color(0.06, 0.13, 0.2), 0.12, 0.25, Vector3(-18.0, 0.0, 0.0))
+	_add_box_part(car, Vector3(1.38, 0.34, 0.07), Vector3(0.0, 0.72, 1.1), Color(0.06, 0.13, 0.2), 0.12, 0.25, Vector3(18.0, 0.0, 0.0))
 
-	for x in [-0.92, 0.92]:
-		for z in [-1.25, 1.25]:
-			var wheel := MeshInstance3D.new()
-			var wheel_mesh := CylinderMesh.new()
-			wheel_mesh.top_radius = 0.38
-			wheel_mesh.bottom_radius = 0.38
-			wheel_mesh.height = 0.24
-			wheel.mesh = wheel_mesh
-			wheel.rotation_degrees.z = 90.0
-			wheel.position = Vector3(x, -0.12, z)
-			wheel.material_override = _material(Color(0.025, 0.025, 0.03), 0.98)
-			car.add_child(wheel)
+	_add_box_part(car, Vector3(2.02, 0.16, 0.22), Vector3(0.0, -0.03, -2.3), Color(0.018, 0.02, 0.026), 0.48)
+	_add_box_part(car, Vector3(2.02, 0.18, 0.24), Vector3(0.0, -0.04, 2.3), Color(0.018, 0.02, 0.026), 0.48)
+	_add_box_part(car, Vector3(0.12, 0.025, 1.1), Vector3(0.0, 0.55, -1.52), Color(0.86, 0.9, 0.98), 0.3, 0.2)
 
-	camera = Camera3D.new()
-	camera.position = Vector3(0.0, 5.2, 11.5)
-	camera.rotation_degrees = Vector3(-17.0, 0.0, 0.0)
-	camera.current = true
-	car.add_child(camera)
+	var headlight_material := _material(Color(0.7, 0.86, 1.0), 0.18)
+	headlight_material.emission_enabled = true
+	headlight_material.emission = Color(0.65, 0.82, 1.0)
+	headlight_material.emission_energy_multiplier = 1.2
+	for x in [-0.68, 0.68]:
+		var headlight := MeshInstance3D.new()
+		var headlight_mesh := BoxMesh.new()
+		headlight_mesh.size = Vector3(0.42, 0.1, 0.05)
+		headlight.mesh = headlight_mesh
+		headlight.position = Vector3(x, 0.27, -2.31)
+		headlight.material_override = headlight_material
+		car.add_child(headlight)
+
+	var taillight_material := _material(Color(0.8, 0.025, 0.035), 0.2)
+	taillight_material.emission_enabled = true
+	taillight_material.emission = Color(0.7, 0.015, 0.02)
+	for x in [-0.7, 0.7]:
+		var taillight := MeshInstance3D.new()
+		var taillight_mesh := BoxMesh.new()
+		taillight_mesh.size = Vector3(0.42, 0.12, 0.05)
+		taillight.mesh = taillight_mesh
+		taillight.position = Vector3(x, 0.28, 2.31)
+		taillight.material_override = taillight_material
+		car.add_child(taillight)
+
+	for x in [-1.0, 1.0]:
+		_add_box_part(car, Vector3(0.2, 0.13, 0.28), Vector3(x * 1.03, 0.62, -0.42), Color(0.025, 0.035, 0.05), 0.22, 0.35)
+		_add_box_part(car, Vector3(0.09, 0.28, 0.1), Vector3(x * 0.58, 0.76, 1.82), Color(0.025, 0.03, 0.04), 0.5)
+	_add_box_part(car, Vector3(2.12, 0.12, 0.34), Vector3(0.0, 0.92, 1.82), Color(0.025, 0.03, 0.04), 0.35, 0.35)
+
+	var tire_material := _material(Color(0.018, 0.02, 0.025), 0.96)
+	var rim_material := _material(Color(0.52, 0.58, 0.66), 0.24)
+	rim_material.metallic = 0.88
+	for x in [-1.0, 1.0]:
+		for z in [-1.38, 1.38]:
+			var tire := MeshInstance3D.new()
+			var tire_mesh := CylinderMesh.new()
+			tire_mesh.top_radius = 0.39
+			tire_mesh.bottom_radius = 0.39
+			tire_mesh.height = 0.28
+			tire_mesh.radial_segments = 12
+			tire.mesh = tire_mesh
+			tire.rotation_degrees.z = 90.0
+			tire.position = Vector3(x, -0.12, z)
+			tire.material_override = tire_material
+			car.add_child(tire)
+
+			var rim := MeshInstance3D.new()
+			var rim_mesh := CylinderMesh.new()
+			rim_mesh.top_radius = 0.22
+			rim_mesh.bottom_radius = 0.22
+			rim_mesh.height = 0.3
+			rim_mesh.radial_segments = 12
+			rim.mesh = rim_mesh
+			rim.rotation_degrees.z = 90.0
+			rim.position = Vector3(x * 1.01, -0.12, z)
+			rim.material_override = rim_material
+			car.add_child(rim)
+
+func _add_box_part(parent: Node3D, size: Vector3, position: Vector3, color: Color, roughness: float, metallic: float = 0.0, rotation_degrees: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	part.mesh = mesh
+	part.position = position
+	part.rotation_degrees = rotation_degrees
+	var material := _material(color, roughness)
+	material.metallic = metallic
+	part.material_override = material
+	parent.add_child(part)
+	return part
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
