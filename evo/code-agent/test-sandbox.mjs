@@ -51,6 +51,45 @@ async function prepareSandboxRoot() {
 
 const SENSITIVE_ENTRY = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.pypirc|\.ssh|\.aws|\.azure|\.kube|\.gnupg|\.config|\.vscode|\.devcontainer|\.github|secrets?(?:\..*)?|credentials?(?:\..*)?|tokens?(?:\..*)?|id_(?:rsa|ed25519)|.*\.(?:pem|key|p12|pfx|jks))$/i;
 
+function runSandboxCommand(args, { cwd, timeoutMs, maxBuffer, signal }) {
+  return new Promise((resolve, reject) => {
+    let timedOut = false;
+    const child = execFileCallback("sudo", args, {
+      cwd,
+      detached: true,
+      maxBuffer,
+      encoding: "utf8",
+      windowsHide: true
+    }, (error, stdout, stderr) => {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener("abort", abort);
+      if (error) {
+        error.stdout = String(stdout || "");
+        error.stderr = String(stderr || "");
+        error.timedOut = timedOut;
+        reject(error);
+      } else {
+        resolve({ stdout: String(stdout || ""), stderr: String(stderr || "") });
+      }
+    });
+
+    const terminateGroup = () => {
+      if (!Number.isInteger(child.pid)) return;
+      try { process.kill(-child.pid, "SIGKILL"); } catch {}
+    };
+    const abort = () => terminateGroup();
+    if (signal) {
+      if (signal.aborted) terminateGroup();
+      else signal.addEventListener("abort", abort, { once: true });
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      terminateGroup();
+    }, timeoutMs);
+    timer.unref?.();
+  });
+}
+
 async function copyUntrustedWorkspace(sourceDirectory, destination) {
   const sourceInfo = await lstat(sourceDirectory);
   if (sourceInfo.isSymbolicLink() || !sourceInfo.isDirectory()) {
@@ -137,13 +176,11 @@ export async function runUntrustedTestsInSandbox({
       ...Object.entries(env).flatMap(([key, value]) => [key + "=" + value]),
       nodePath, "--test", ...testFiles
     ];
-    const result = await execFile("sudo", args, {
+    const result = await runSandboxCommand(args, {
       cwd: sandboxDirectory,
-      timeout: timeoutMs,
+      timeoutMs,
       maxBuffer: 120_000,
-      encoding: "utf8",
-      windowsHide: true,
-      ...(signal ? { signal } : {})
+      signal
     });
     return {
       passed: true,
@@ -162,7 +199,7 @@ export async function runUntrustedTestsInSandbox({
     return {
       passed: false,
       exitCode: Number.isInteger(error.code) ? error.code : null,
-      timedOut: Boolean(error.killed || error.signal === "SIGTERM"),
+      timedOut: Boolean(error.timedOut || error.killed || error.signal === "SIGTERM" || error.signal === "SIGKILL"),
       stdout: String(error.stdout || ""),
       stderr: String(error.stderr || ""),
       error: String(error.message || error).slice(0, 500),
