@@ -83,6 +83,14 @@ function harness({ snapshot = task(), claim = true, release = true, leaseHistory
       assert.equal(id, workerId);
       return claim ? { task_id: snapshot.taskId, snapshot, revision: snapshot.revision, lease_owner: workerId, lease_token: leaseToken, lease_history: [{ event_type: "claimed", created_at: new Date().toISOString() }], lease_history_complete: leaseHistoryComplete, lease_history_count: 1 } : null;
     },
+    async get(id) {
+      assert.equal(id, snapshot.taskId);
+      return {
+        task_event_history: snapshot.events,
+        task_event_history_complete: true,
+        task_event_history_count: snapshot.revision + 1
+      };
+    },
     async save(next, expectedRevision, actor) {
       calls.save.push({ next, expectedRevision, actor });
       return { snapshot: next, revision: next.revision };
