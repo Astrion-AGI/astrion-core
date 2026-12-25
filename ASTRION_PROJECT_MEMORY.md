@@ -91,4 +91,11 @@ Maintenance: append dated decisions and mark superseded decisions instead of sil
 - Provide concise updates only for verified progress, important decisions, or genuine blockers. No status-only updates and no unnecessary requests to continue.
 - Never claim completion without direct verification. Respect the $0–20/month limit and all existing approval/safety gates.
 - Default rule: **CONTINUE UNTIL VERIFIED OR TRULY BLOCKED.** The founder must not need to prompt ASTRION to resume.
-
+## E.V.O. command lease fencing and cancellation (25 December 2026)
+- Feature-branch milestone merged in PR #177 (merge commit `fab0f4612a27787cf47e8bf2f68cae3e0cfdfbc9`).
+- A claimed command now carries an opaque per-claim `lease_token`. Heartbeat and completion RPCs require both command ID and the exact token; the legacy ID-only heartbeat/completion RPCs are revoked from service_role by migration `20261225155000_evo_command_lease_token_fencing.sql`.
+- The hosted controller aborts active command work when heartbeat renewal is refused or fails, and it does not attempt stale completion/failure writes after lease loss. The database token fence independently rejects stale workers after a command is reclaimed.
+- Cancellation propagates through E.V.O. browser API fetches and Codespaces lifecycle requests. The browser server observes client disconnects, closes the active page to interrupt in-flight Playwright work, clears pending approvals, and avoids writing to a disconnected response.
+- Regression coverage includes lost/failed heartbeat, overlapping heartbeats, missing fencing token, Codespaces cancellation, browser page cancellation, stale-token heartbeat/completion rejection, current-token success, and service-role ACLs.
+- Verified GitHub Actions at head `cb46e521976f0fe23a01219d33358a306e266572`: Browser Agent Tests, Remote Worker Tests, and Autonomous Engineering/Database Reliability Tests all passed.
+- Important deployment boundary: the migration is committed to `feat/astrion-racing-foundation` only and has **not** been applied to live Supabase. Do not activate the new worker code or apply the migration to production until the code is intentionally deployed together with the migration. No live migration, deployment, provider call, Codespace wake, or paid usage occurred.
