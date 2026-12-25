@@ -26,6 +26,8 @@ func _run_tests() -> void:
 	turning_state["longitudinal_speed"] = 20.0
 	var turning := _simulate(turning_state, {"throttle": 0.2, "steer": 0.8}, parameters, 180)
 	_assert(absf(turning["heading"]) > 0.2, "Steering must generate measurable yaw.")
+	_assert(turning["heading"] < 0.0, "Positive steering input must turn left, matching ASTRION's production input convention.")
+	_assert(turning["position"].x < 0.0, "Positive steering input must displace the car to the left of its initial line.")
 	_assert(turning["position"].length() > 10.0, "Vehicle dynamics must advance world position.")
 
 	# Tire forces must remain inside the friction circle's lateral-force limits.
