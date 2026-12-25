@@ -104,7 +104,8 @@ function createAdapterState() {
 
 function successfulRun() {
   return {
-    id: 654321, name: "ASTRION quality checks", workflow_id: 455643523,\n    path: ".github/workflows/quality.yml", repository: { full_name: "Astrion-AGI/astrion-core" }, event: "push",
+    id: 654321, name: "ASTRION quality checks", workflow_id: 455643523,
+    path: ".github/workflows/quality.yml", repository: { full_name: "Astrion-AGI/astrion-core" }, event: "push",
     status: "completed", conclusion: "success", head_sha: commitSha
   };
 }
