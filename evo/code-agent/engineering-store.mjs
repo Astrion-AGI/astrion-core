@@ -1,4 +1,10 @@
 const MAX_BODY_BYTES = 2_000_000;
+const REQUIRED_ENGINEERING_MIGRATIONS = Object.freeze([
+  "20261225153000",
+  "20261225154000",
+  "20261225155000",
+  "20261225161000"
+]);
 
 function validateBaseUrl(value) {
   let url;
@@ -7,6 +13,27 @@ function validateBaseUrl(value) {
     throw new Error("E.V.O. task storage requires a clean HTTPS Supabase URL.");
   }
   return url.origin;
+}
+
+function validateCompatibilityEvidence(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      value.compatible !== true || value.registry_available !== true ||
+      !Array.isArray(value.required_versions) ||
+      !Array.isArray(value.applied_versions) ||
+      !Array.isArray(value.missing_versions) ||
+      value.missing_versions.length !== 0) {
+    throw new Error("E.V.O. database schema compatibility could not be proven; hosted engineering stopped before task claim.");
+  }
+  const required = [...value.required_versions].sort();
+  const expected = [...REQUIRED_ENGINEERING_MIGRATIONS].sort();
+  const applied = new Set(value.applied_versions);
+  if (required.length !== expected.length ||
+      required.some((version, index) => version !== expected[index]) ||
+      expected.some(version => !applied.has(version)) ||
+      value.applied_versions.some(version => typeof version !== "string" || !/^\\d{14}$/.test(version))) {
+    throw new Error("E.V.O. database schema compatibility evidence is incomplete or malformed; hosted engineering stopped before task claim.");
+  }
+  return true;
 }
 
 export class EngineeringTaskStore {
@@ -19,7 +46,7 @@ export class EngineeringTaskStore {
   }
 
   async rpc(name, payload) {
-    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_fenced_engineering_task", "evo_update_owner_engineering_task", "evo_claim_engineering_task", "evo_heartbeat_engineering_task", "evo_release_engineering_task"].includes(name)) {
+    if (!["evo_check_engineering_schema_compatibility", "evo_create_engineering_task", "evo_get_engineering_task", "evo_update_fenced_engineering_task", "evo_update_owner_engineering_task", "evo_claim_engineering_task", "evo_heartbeat_engineering_task", "evo_release_engineering_task"].includes(name)) {
       throw new Error("Unsupported E.V.O. task storage operation.");
     }
     const body = JSON.stringify(payload);
@@ -40,6 +67,11 @@ export class EngineeringTaskStore {
       throw new Error("E.V.O. task storage failed (HTTP " + status + ").");
     }
     return response.json();
+  }
+
+  async checkSchemaCompatibility() {
+    const evidence = await this.rpc("evo_check_engineering_schema_compatibility", {});
+    return validateCompatibilityEvidence(evidence);
   }
 
   async create(task) {
@@ -114,7 +146,7 @@ export class EngineeringTaskStore {
 
 export const ENGINEERING_TASK_STORE_LIMITS = Object.freeze({
   maxSnapshotBytes: MAX_BODY_BYTES,
-  operations: ["create", "get", "save", "claimNext", "heartbeat", "release"],
+  operations: ["checkSchemaCompatibility", "create", "get", "save", "claimNext", "heartbeat", "release"],
   taskUpdatesRequireVerifiedActor: true,
   leasedWorkerUpdatesRequirePerClaimToken: true,
   leasedWorkerUpdatesRequireActiveLease: true,
