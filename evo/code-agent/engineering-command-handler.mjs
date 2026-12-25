@@ -63,11 +63,22 @@ export function createEngineeringTaskCommandHandler({
     return assertOwner(await store.get(taskId), ownerId);
   }
 
-  async function autoPrepareTask(stored, taskId) {
+  function assertAutoPrepareConfig() {
     if (env.ASTRION_EVO_AUTOPREPARE_ENABLED !== "true" ||
         env.ASTRION_EVO_FREE_PROVIDER_CONFIRMED !== "true") {
       throw new Error("Autonomous planning is disabled. It requires both ASTRION_EVO_AUTOPREPARE_ENABLED=true and ASTRION_EVO_FREE_PROVIDER_CONFIRMED=true.");
     }
+    const provider = String(env.ASTRION_EVO_PROVIDER || "groq").toLowerCase();
+    if (!["groq", "gemini"].includes(provider)) {
+      throw new Error("Autonomous preparation is restricted to the approved free Groq or Gemini provider options.");
+    }
+    const token = getGitHubToken();
+    if (!token) throw new Error("A GitHub token with repository Contents read permission is required for autonomous inspection.");
+    return { provider, token };
+  }
+
+  async function autoPrepareTask(stored, taskId) {
+    const { provider, token } = assertAutoPrepareConfig();
     let task = stored.snapshot;
     let revision = stored.revision;
     if (task.state === "queued") {
@@ -93,12 +104,6 @@ export function createEngineeringTaskCommandHandler({
       throw new Error("Autonomous preparation requires a queued, inspecting, or planning task.");
     }
 
-    const provider = String(env.ASTRION_EVO_PROVIDER || "groq").toLowerCase();
-    if (!["groq", "gemini"].includes(provider)) {
-      throw new Error("Autonomous preparation is restricted to the approved free Groq or Gemini provider options.");
-    }
-    const token = getGitHubToken();
-    if (!token) throw new Error("A GitHub token with repository Contents read permission is required for autonomous inspection.");
     const inspect = inspectorFactory({ token });
     const inspection = await inspect({
       repository: task.repository,
@@ -296,10 +301,7 @@ export function createEngineeringTaskCommandHandler({
     if (workspace === "engineering-task-create") {
       if (!ownerId) throw new Error("An authenticated owner is required to create an engineering task.");
       if (payload.repository !== allowedRepository) throw new Error("Engineering tasks are restricted to the configured ASTRION repository.");
-      if (payload.autoGenerate === true &&
-          (env.ASTRION_EVO_AUTOPREPARE_ENABLED !== "true" || env.ASTRION_EVO_FREE_PROVIDER_CONFIRMED !== "true")) {
-        throw new Error("Autonomous planning is disabled. It requires both ASTRION_EVO_AUTOPREPARE_ENABLED=true and ASTRION_EVO_FREE_PROVIDER_CONFIRMED=true.");
-      }
+      if (payload.autoGenerate === true) assertAutoPrepareConfig();
       const task = createEngineeringTask({ ...payload, requestedBy: ownerId });
       const stored = await store.create(task);
       if (payload.autoGenerate === true) {
