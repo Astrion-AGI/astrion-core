@@ -35,7 +35,31 @@ jobs:
         run: godot --version
 
       - name: Import project and parse scripts
-        run: godot --headless --editor --path games/astrion-racing --quit
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --editor --path games/astrion-racing --quit 2>&1 | tee /tmp/godot-import.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Godot import exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:' /tmp/godot-import.log; then
+            echo "::error::Godot reported a script or engine error during import"
+            exit 1
+          fi
 
       - name: Run main scene smoke test
-        run: godot --headless --path games/astrion-racing --quit-after 5
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --quit-after 5 2>&1 | tee /tmp/godot-smoke.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Godot smoke test exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:' /tmp/godot-smoke.log; then
+            echo "::error::Godot reported a script or engine error during the smoke test"
+            exit 1
+          fi
