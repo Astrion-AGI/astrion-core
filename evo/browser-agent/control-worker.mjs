@@ -8,6 +8,9 @@ import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorksp
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
+import { createGitHubAtomicAdapter } from "../code-agent/github-atomic-adapter.mjs";
+import { createGitHubCiEvidenceReader } from "../code-agent/github-ci-evidence-reader.mjs";
+import { beginApprovedEngineeringExecution, finalizeEngineeringTaskFromGitHub } from "../code-agent/engineering-pipeline.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
@@ -207,14 +210,56 @@ async function execute(row) {
     if (!row.requested_by) throw new Error("An authenticated owner is required to approve engineering work.");
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    let next = recordEngineeringApproval(stored.snapshot, {
+    const githubToken = process.env.ASTRION_GITHUB_TOKEN || process.env.GITHUB_TOKEN;
+    if (!githubToken) throw new Error("A GitHub token with repository contents-write permission is required for approved code execution.");
+    const adapter = createGitHubAtomicAdapter({ token: githubToken });
+    const base = await adapter.resolveRef(stored.snapshot.repository, stored.snapshot.baseRef);
+    const approvedTask = recordEngineeringApproval(stored.snapshot, {
       approvedBy: row.requested_by, taskHash: payload.taskHash, expiresAt: Date.now() + 5 * 60_000
     });
-    let saved = await engineeringTaskStore.save(next, stored.revision);
-    next = consumeEngineeringApproval(saved?.snapshot || next, { approvedBy: row.requested_by, taskHash: payload.taskHash });
-    next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal for isolated execution." });
-    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
-    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
+    const started = await beginApprovedEngineeringExecution({
+      task: approvedTask,
+      approvedBy: row.requested_by,
+      baseCommitSha: base.sha,
+      baseTreeSha: base.treeSha,
+      adapter
+    });
+    const saved = await engineeringTaskStore.save(started.task, stored.revision);
+    return {
+      task: saved?.snapshot || started.task,
+      revision: saved?.revision ?? started.task.revision,
+      execution: {
+        branch: started.execution.branch,
+        commitSha: started.execution.commitSha,
+        changedFiles: started.execution.changedFiles,
+        approvalConsumed: started.execution.approvalConsumed,
+        testsExecuted: false,
+        pullRequestCreated: false,
+        merged: false,
+        deployed: false
+      },
+      message: "Approved proposal committed to an isolated task branch. Queue engineering_task_finalize after its quality workflow completes."
+    };
+  }
+  if (request?.workspace === "engineering-task-finalize") {
+    const stored = await engineeringTaskStore.get(payload.taskId);
+    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    const githubToken = process.env.ASTRION_GITHUB_TOKEN || process.env.GITHUB_TOKEN;
+    if (!githubToken) throw new Error("A GitHub token is required to verify commit-bound quality evidence.");
+    const finalized = await finalizeEngineeringTaskFromGitHub({
+      task: stored.snapshot,
+      ciReader: createGitHubCiEvidenceReader({ token: githubToken })
+    });
+    const saved = await engineeringTaskStore.save(finalized.task, stored.revision);
+    return {
+      task: saved?.snapshot || finalized.task,
+      revision: saved?.revision ?? finalized.task.revision,
+      ci: finalized.ci,
+      readyForOwnerReview: true,
+      pullRequestCreated: false,
+      merged: false,
+      deployed: false
+    };
   }
   if (request?.workspace === "engineering-task-get") {
     const stored = await engineeringTaskStore.get(payload.taskId);
