@@ -21,7 +21,7 @@ The repository already contains:
 - A hosted GitHub Actions controller and a separate Codespaces browser/workspace worker.
 - A Codespaces-independent hosted engineering executor with disposable worktrees, fixed test suites, durable task leases and crash recovery.
 
-The remaining gap is controlled operational activation, live database health verification and full end-to-end staging validation. A read-only GitHub Actions health monitor now detects missing, failed, stuck or stale worker invocations without touching task data. A disabled-by-default GitHub Actions runner now provides a fresh five-minute invocation opportunity and processes at most one already-approved task per run. It is not activated: the feature flag remains off and its database migrations are not deployed to live Supabase. The runner uses a hosted Linux environment and does not require a running Codespace or a model/provider call for approved execution.
+The remaining gap is controlled operational activation, live database health verification and full end-to-end staging validation. A read-only GitHub Actions health monitor now detects missing, failed, stuck or stale worker invocations without touching task data, and follows the ref that launched the monitor rather than assuming `main`. A disabled-by-default GitHub Actions runner now provides a fresh five-minute invocation opportunity and processes at most one already-approved task per run. It is not activated: the feature flag remains off and its database migrations are not deployed to live Supabase. The runner uses a hosted Linux environment and does not require a running Codespace or a model/provider call for approved execution.
 
 ## Autonomy kernel
 
@@ -94,7 +94,7 @@ The free-provider confirmation must come from trusted server-side configuration 
 - [ ] Measure included GitHub Actions minutes and Supabase usage before changing schedule frequency.
 - [x] Prevent implicit Codespace starts: workspace status/read commands never enqueue a start; only an explicit owner-issued `codespaces_start` command can wake it.
 - [x] Add stale-task detection, dead-letter review and a founder-facing task activity/recovery review feed.
-- [ ] Add operational health checks and alerting for hosted engineering execution.
+- [x] Add a read-only GitHub Actions health monitor for missing, failed, stuck and stale worker invocations. Live database health checks and end-to-end staging validation remain open.
 
 ### Phase 4 — quality and independent review
 - [ ] Add a second independent code/math review gate, enabled only when a zero-cost provider is explicitly configured.
