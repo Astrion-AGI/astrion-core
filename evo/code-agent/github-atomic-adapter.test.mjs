@@ -61,6 +61,7 @@ test("creates one validated tree, commit, and task branch", async () => {
     branch: "evo/task-task-12345678"
   });
   assert.equal(fake.calls[0].options.method, "POST");
+  assert.equal(fake.calls[0].options.redirect, "error");
   assert.equal(JSON.parse(fake.calls[0].options.body).base_tree, sha1);
   assert.deepEqual(JSON.parse(fake.calls[1].options.body).parents, [sha1]);
   assert.deepEqual(JSON.parse(fake.calls[2].options.body), {
