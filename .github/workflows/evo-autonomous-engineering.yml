@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/evo-autonomous-engineering-kernel
+      - feat/evo-hosted-engineering-executor
     paths:
       - "evo/code-agent/**"
       - "evo/AUTONOMOUS_ENGINEERING_AGENT.md"
@@ -34,5 +35,7 @@ jobs:
         run: |
           node --check evo/code-agent/autonomy-kernel.mjs
           node --check evo/code-agent/autonomy-kernel.test.mjs
+          node --check evo/code-agent/hosted-engineering-executor.mjs
+          node --check evo/code-agent/hosted-engineering-executor.test.mjs
       - name: Run all code-agent regression tests
         run: node --test evo/code-agent/*.test.mjs
