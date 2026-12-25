@@ -37,9 +37,8 @@
 <label for="workspaceObjective">Code task objective</label><input id="workspaceObjective" class="field" maxlength="1000" placeholder="Describe the code change">
 <div class="actions"><button id="workspaceTaskRegister" class="btn secondary">Register persistent E.V.O. task</button><button id="workspaceTaskRefresh" class="btn secondary" disabled>Refresh saved task</button></div>
 <p id="workspaceTaskStatus" class="muted" role="status">Engineering task history is saved separately from the temporary browser session.</p>
-<div class="item"><div class="actions" style="align-items:center;justify-content:space-between"><b>Owner task queue</b><button id="workspaceTaskQueueRefresh" class="btn secondary">Refresh task queue</button></div><div id="workspaceTaskQueue" class="muted" aria-live="polite">Load your latest persisted engineering tasks.</div></div>
 <div class="item"><b>Task activity</b><div id="workspaceTaskActivity" class="muted" aria-live="polite">Register or refresh a task to load its persisted activity.</div></div>
-<div class="item" id="workspaceTaskRecovery" hidden><b>Recovery review</b><div id="workspaceTaskRecoveryContent" class="muted" aria-live="polite"></div></div>
+<div class="item" id="workspaceTaskRecovery" hidden><b>Recovery review</b><div id="workspaceTaskRecoveryContent" class="muted" aria-live="polite"></div><div id="workspaceTaskRequeueControls" hidden><label for="workspaceTaskRequeueReason">Why is it safe to resume this task?</label><textarea id="workspaceTaskRequeueReason" class="field" maxlength="500" rows="2" placeholder="Describe what you reviewed and fixed before requeueing."></textarea><button id="workspaceTaskRequeue" class="btn secondary">Owner requeue to planning</button><small>Only requeue after resolving the pause reason. This is an explicit owner action; it does not approve code changes.</small></div></div>
 <label for="workspaceSourcePaths">Repository files E.V.O. should inspect (one path per line)</label><textarea id="workspaceSourcePaths" class="field" rows="3">evo/code-agent/autonomous-agent.mjs
 evo/code-agent/autonomous-agent.test.mjs</textarea>
 <div class="actions"><button id="workspaceGenerate" class="btn primary">Generate code with E.V.O.</button><button id="workspaceRepair" class="btn secondary" disabled>Repair from test failure</button></div>
@@ -233,7 +232,7 @@ const HOSTED_WAKE_COMMANDS = new Set([
   "code_generate", "code_repair",
   "codespaces_status", "codespaces_start", "codespaces_stop", "codespaces_restart",
   "engineering_task_create", "engineering_task_get", "engineering_task_read",
-  "engineering_task_transition", "engineering_task_attach", "engineering_task_approve"
+  "engineering_task_transition", "engineering_task_attach", "engineering_task_approve", "engineering_task_requeue"
 ]);
 async function enqueueWorkspace(command, payload = {}) {
   status("workspaceCommandStatus", "Sending " + command + " to the E.V.O. control queue…");
@@ -336,77 +335,6 @@ $("codespacesStart").onclick = runCodespacesStart;
 $("codespacesStop").onclick = () => runCodespacesStopOrRestart("codespaces_stop");
 $("codespacesRestart").onclick = () => runCodespacesStopOrRestart("codespaces_restart");
 
-function renderEngineeringTaskQueue(tasks) {
-  const host = $("workspaceTaskQueue");
-  if (!host) return;
-  host.replaceChildren();
-  if (!Array.isArray(tasks) || tasks.length === 0) {
-    const empty = document.createElement("p");
-    empty.textContent = "No persisted engineering tasks were found for this owner.";
-    host.append(empty);
-    return;
-  }
-  const counts = tasks.reduce((summary, task) => {
-    const state = typeof task.state === "string" ? task.state : "unknown";
-    summary[state] = (summary[state] || 0) + 1;
-    return summary;
-  }, {});
-  const summary = document.createElement("p");
-  summary.textContent = tasks.length + " recent task(s) · " +
-    Object.entries(counts).map(([state, count]) => state + ": " + count).join(" · ");
-  host.append(summary);
-  for (const task of tasks) {
-    const item = document.createElement("div");
-    item.className = "item";
-    const heading = document.createElement("b");
-    heading.textContent = (typeof task.objective === "string" ? task.objective : "Engineering task").slice(0, 180);
-    const meta = document.createElement("small");
-    const updated = typeof task.updatedAt === "string" && Number.isFinite(Date.parse(task.updatedAt))
-      ? new Date(task.updatedAt).toLocaleString()
-      : "time unavailable";
-    meta.textContent = (task.state || "unknown") + " · revision " +
-      (Number.isInteger(task.revision) ? task.revision : "?") + " · updated " + updated;
-    item.append(heading, meta);
-    if (typeof task.progressMessage === "string" && task.progressMessage) {
-      const progress = document.createElement("div");
-      progress.textContent = task.progressMessage.slice(0, 300);
-      item.append(progress);
-    }
-    if (typeof task.blockedReason === "string" && task.blockedReason) {
-      const blocked = document.createElement("div");
-      blocked.className = "error";
-      blocked.textContent = "Needs attention: " + task.blockedReason.slice(0, 240);
-      item.append(blocked);
-    }
-    const open = document.createElement("button");
-    open.className = "btn secondary";
-    open.textContent = "Open task";
-    open.onclick = () => {
-      if (typeof task.taskId !== "string") return;
-      lastEngineeringTaskId = task.taskId;
-      try { localStorage.setItem("astrion-evo-last-task-id", task.taskId); } catch {}
-      $("workspaceTaskRefresh").disabled = false;
-      $("workspaceTaskRefresh").click();
-    };
-    item.append(open);
-    host.append(item);
-  }
-}
-async function refreshEngineeringTaskQueue() {
-  const button = $("workspaceTaskQueueRefresh");
-  button.disabled = true;
-  try {
-    const tasks = await auth.listOwnerEngineeringTasks(20);
-    renderEngineeringTaskQueue(tasks);
-    status("workspaceTaskStatus", "Loaded " + tasks.length + " owner-scoped engineering task(s).");
-  } catch (error) {
-    status("workspaceTaskStatus", error.message, true);
-  } finally {
-    button.disabled = false;
-  }
-}
-$("workspaceTaskQueueRefresh").onclick = refreshEngineeringTaskQueue;
-
 function renderEngineeringActivity(task) {
   const host = $("workspaceTaskActivity");
   if (!host) return;
@@ -441,8 +369,26 @@ function renderEngineeringActivity(task) {
 function renderEngineeringRecovery(task) {
   const panel = $("workspaceTaskRecovery");
   const host = $("workspaceTaskRecoveryContent");
+  const requeue = $("workspaceTaskRequeueControls");
   if (!panel || !host) return;
   host.replaceChildren();
+  const pause = task?.result?.lifecyclePause;
+  if (task?.state === "blocked" && pause && typeof pause === "object" && pause.requiresOwner === true) {
+    panel.hidden = false;
+    if (requeue) requeue.hidden = false;
+    const heading = document.createElement("b");
+    heading.textContent = "Lifecycle paused · " + (typeof pause.reason === "string" ? pause.reason.slice(0, 120) : "owner_review");
+    const message = document.createElement("p");
+    message.textContent = "E.V.O. stopped repeated attempts. Review the saved evidence and fix the cause before requeueing.";
+    const details = pause.details && typeof pause.details === "object" ? pause.details : {};
+    const detail = document.createElement("p");
+    detail.textContent = typeof details.failure === "string" ? details.failure.slice(0, 300)
+      : typeof details.policyReason === "string" ? details.policyReason.slice(0, 200)
+      : "No additional diagnostic detail was saved.";
+    host.append(heading, message, detail);
+    return;
+  }
+  if (requeue) requeue.hidden = true;
   const recovery = task?.result?.recovery;
   if (!recovery || typeof recovery !== "object" || Array.isArray(recovery)) {
     panel.hidden = true;
@@ -463,10 +409,11 @@ function renderEngineeringRecovery(task) {
   const history = recovery.attemptHistory;
   if (history && typeof history === "object") {
     const meta = document.createElement("small");
-    meta.textContent = "Lease claims: " + (Number.isInteger(history.claimCount) ? history.claimCount : "unknown") +
+    meta.textContent = "Execution claims: " + (Number.isInteger(history.claimCount) ? history.claimCount : "unknown") +
+      " · Lifecycle claims: " + (Number.isInteger(history.lifecycleClaimCount) ? history.lifecycleClaimCount : "unknown") +
       " · Audit events: " + (Number.isInteger(history.eventCount) ? history.eventCount : "unknown") +
       (history.latestClaimAt && Number.isFinite(Date.parse(history.latestClaimAt))
-        ? " · Latest claim: " + new Date(history.latestClaimAt).toLocaleString()
+        ? " · Latest execution claim: " + new Date(history.latestClaimAt).toLocaleString()
         : "");
     host.append(meta);
   }
@@ -593,10 +540,32 @@ $("workspaceTaskRefresh").onclick = async () => {
     if (task.state === "executing" || task.state === "testing") message = "Hosted worker is processing the isolated task. You do not need a Codespace.";
     else if (task.state === "ready_for_review") message = "Hosted tests passed. Review the saved proposal and evidence; no PR has been published.";
     else if (task.state === "repairing") message = "Hosted tests failed. A bounded repair proposal is available (" + lastRepairAttempt + "/2 attempts used).";
-    else if (task.state === "blocked") message = "Hosted task is blocked. Inspect the persisted failure evidence before creating a new task.";
+    else if (task.state === "blocked") message = task.result?.lifecyclePause?.requiresOwner === true ? "Lifecycle paused for owner review. Resolve the cause (including zero-cost provider confirmation, if required) before requeueing." : "Hosted task is blocked. Inspect the persisted failure evidence before creating a new task.";
     status("workspaceTaskStatus", message + testSummary + baseSummary + " · revision " + (row.result?.revision ?? "unknown"), task.state === "blocked");
     workspaceOutput(row);
   } catch (e) { status("workspaceTaskStatus", e.message, true); }
+};
+$("workspaceTaskRequeue").onclick = async () => {
+  if (!lastEngineeringTaskId || lastEngineeringTaskState !== "blocked") return;
+  const reason = $("workspaceTaskRequeueReason").value.trim();
+  if (reason.length < 5 || reason.length > 500) {
+    status("workspaceTaskStatus", "Explain what you reviewed and fixed in 5–500 characters before requeueing.", true);
+    return;
+  }
+  $("workspaceTaskRequeue").disabled = true;
+  try {
+    const row = await waitWorkspaceCommand("engineering_task_requeue", { taskId: lastEngineeringTaskId, reason });
+    const task = row.result?.task;
+    if (!task || task.state !== "planning") throw new Error("The owner requeue did not return a planning task.");
+    lastEngineeringTaskState = task.state;
+    $("workspaceTaskRequeueReason").value = "";
+    await $("workspaceTaskRefresh").onclick();
+    status("workspaceTaskStatus", "Owner requeue recorded. E.V.O. may continue planning; exact code changes still require separate approval.");
+  } catch (e) {
+    status("workspaceTaskStatus", e.message, true);
+  } finally {
+    $("workspaceTaskRequeue").disabled = false;
+  }
 };
 $("workspaceInspect").onclick = async () => {
   try {
