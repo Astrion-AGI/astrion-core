@@ -27,3 +27,8 @@
 - CI run #18 completed; inspected raw job logs and found no SCRIPT ERROR, Parse Error, ERROR or WARNING lines.
 - The current workflow still needs stronger failure detection. Editing its file under `.github/workflows/` is outside the currently approved write scope, so no workflow change was made.
 - Android visual, touch, performance and APK export testing remain outstanding.
+
+## 2026-12-25 — CI diagnostic enforcement
+- Hardened `.github/workflows/astrion-racing-check.yml`: import and scene smoke-test logs are captured, non-zero Godot exit codes fail the step, and `SCRIPT ERROR:`, `Parse Error:` or `ERROR:` diagnostics fail the step even if Godot exits zero.
+- Workflow file change committed as `c479fe0b10b971855b8f36adde8599a09108650d`.
+- The GitHub Actions run lookup returned no run for that commit. The workflow hardening is committed and read back from the branch, but its execution has not yet been verified; the GitHub integration's push event may not dispatch Actions for connector-created commits.
