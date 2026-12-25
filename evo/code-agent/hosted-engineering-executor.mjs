@@ -119,7 +119,7 @@ function validatePersistedHostedCheckpoint(task) {
 
   const allPassed = tests.every(item => item.passed === true);
   const expectedTestOutput = tests.filter(item => !item.passed)
-    .map(item => "[" + item.suite + "]\n" + item.output).join("\n\n").slice(-MAX_TEST_OUTPUT_BYTES);
+    .map(item => "[" + item.suite + "]\n" + item.output).join("\n\n");
   if (evidence.sandboxVerified !== true ||
       typeof evidence.testsPassed !== "boolean" ||
       evidence.testsPassed !== allPassed ||
@@ -129,7 +129,7 @@ function validatePersistedHostedCheckpoint(task) {
       !Number.isInteger(result.repairAttempt) || result.repairAttempt < 0 || result.repairAttempt > 2 ||
       typeof result.testOutput !== "string" ||
       Buffer.byteLength(result.testOutput, "utf8") > MAX_TEST_OUTPUT_BYTES ||
-      result.testOutput !== expectedTestOutput) {
+      result.testOutput !== shortOutput(expectedTestOutput)) {
     return { valid: false, reason: "checkpoint_summary_inconsistent" };
   }
 
@@ -385,7 +385,7 @@ export async function executeApprovedEngineeringTask({
     item.network === "loopback-only"
   );
   const testsPassed = sandboxVerified && tests.every(item => item.passed);
-  const testOutput = tests.filter(item => !item.passed).map(item => "[" + item.suite + "]\n" + item.output).join("\n\n").slice(-24_000);
+  const testOutput = shortOutput(tests.filter(item => !item.passed).map(item => "[" + item.suite + "]\n" + item.output).join("\n\n"));
   const passedSuites = tests.filter(item => item.passed).map(item => item.suite);
   const evidence = {
     repairAttempt,
