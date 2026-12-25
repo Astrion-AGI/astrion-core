@@ -80,7 +80,6 @@ export async function runUntrustedTestsInSandbox({
   const home = path.join(sandboxDirectory, ".home");
   const tmp = path.join(sandboxDirectory, ".tmp");
   let created = false;
-  let sandboxReady = false;
 
   try {
     created = true;
@@ -93,10 +92,8 @@ export async function runUntrustedTestsInSandbox({
     await execFile("sudo", ["-n", "chown", "-R", "65534:65534", sandboxDirectory], {
       timeout: 30_000, maxBuffer: 20_000, encoding: "utf8", windowsHide: true
     });
-    sandboxReady = true;
-
     const env = buildIsolatedTestEnvironment({ home, tmp, playwrightBrowsersPath });
-    const sandboxShell = 'ip link set lo up && exec sudo -n -u "#65534" -g "#65534" -- "$@"';
+    const sandboxShell = "ip link set lo up && exec sudo -n -u '#65534' -g '#65534' -- sh -c 'echo ASTRION_EVO_TEST_SANDBOX_READY; exec \\"$@\\"' sandbox-test \\"$@\\"";
     const args = [
       "-n", "unshare", "--net", "--",
       "sh", "-c", sandboxShell, "astrion-evo-test-sandbox",
@@ -123,6 +120,7 @@ export async function runUntrustedTestsInSandbox({
     if (error.code === "ENOENT" && /sudo/.test(String(error.message || ""))) {
       throw new Error("E.V.O. cannot find sudo; proposed tests are blocked rather than run with worker credentials.");
     }
+    const sandboxMarker = (String(error.stdout || "") + String(error.stderr || "")).includes("ASTRION_EVO_TEST_SANDBOX_READY");
     return {
       passed: false,
       exitCode: Number.isInteger(error.code) ? error.code : null,
@@ -130,8 +128,8 @@ export async function runUntrustedTestsInSandbox({
       stdout: String(error.stdout || ""),
       stderr: String(error.stderr || ""),
       error: String(error.message || error).slice(0, 500),
-      sandboxed: sandboxReady,
-      identity: sandboxReady ? "uid:65534" : null, network: sandboxReady ? "loopback-only" : null
+      sandboxed: sandboxMarker,
+      identity: sandboxMarker ? "uid:65534" : null, network: sandboxMarker ? "loopback-only" : null
     };
   } finally {
     if (created) await rm(sandboxDirectory, { recursive: true, force: true }).catch(() => {});
