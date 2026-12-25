@@ -75,13 +75,13 @@ function testingTask() {
   });
 }
 
-function harness({ snapshot = task(), claim = true, release = true, leaseHistoryComplete = true, taskEventHistoryComplete = true, taskEventHistory = snapshot.events } = {}) {
+function harness({ snapshot = task(), claim = true, release = true, leaseHistoryComplete = true, leaseHistory = [{ event_type: "claimed", created_at: new Date().toISOString() }], taskEventHistoryComplete = true, taskEventHistory = snapshot.events } = {}) {
   const calls = { claim: 0, save: [], release: [], heartbeat: 0, heartbeatStop: 0, warnings: [], results: [] };
   const store = {
     async claimNext(id) {
       calls.claim++;
       assert.equal(id, workerId);
-      return claim ? { task_id: snapshot.taskId, snapshot, revision: snapshot.revision, lease_owner: workerId, lease_token: leaseToken, lease_history: [{ event_type: "claimed", created_at: new Date().toISOString() }], lease_history_complete: leaseHistoryComplete, lease_history_count: 1 } : null;
+      return claim ? { task_id: snapshot.taskId, snapshot, revision: snapshot.revision, lease_owner: workerId, lease_token: leaseToken, lease_history: leaseHistory, lease_history_complete: leaseHistoryComplete, lease_history_count: leaseHistory.length } : null;
     },
     async get(id) {
       assert.equal(id, snapshot.taskId);
@@ -415,7 +415,7 @@ test("advances a queued task through the lifecycle adapter under the exact fence
     baseSha,
     createdAt: "2026-12-25T12:00:00.000Z"
   });
-  const h = harness({ snapshot });
+  const h = harness({ snapshot, leaseHistory: [{ event_type: "lifecycle_claimed", created_at: new Date().toISOString() }] });
   let executionCalls = 0;
   let lifecycleCalls = 0;
   const result = await processOneLeasedEngineeringTask({
