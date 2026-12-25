@@ -115,6 +115,11 @@ test("automatic retries are limited to idempotent read-only commands and transie
   assert.equal(isRetryableControlFailure("github_issues", new TypeError("network unavailable")), true);
   assert.equal(isRetryableControlFailure("github_issues", new TypeError("invalid response shape")), false);
   assert.equal(isRetryableControlFailure("github_issues", new Error("permanent")), false);
+  assert.equal(isRetryableControlFailure("engineering_task_finalize", Object.assign(new Error("CI pending"), { code: "ASTRION_CI_PENDING" })), true);
+  assert.equal(isRetryableControlFailure("engineering_task_finalize", Object.assign(new Error("GitHub unavailable"), { status: 503 })), true);
+  assert.equal(isRetryableControlFailure("engineering_task_finalize", Object.assign(new Error("CI failed"), { status: 422 })), false);
+  assert.equal(isRetryableControlFailure("engineering_task_approve", Object.assign(new Error("GitHub timeout"), { status: 502 })), true);
+  assert.equal(isRetryableControlFailure("engineering_task_approve", Object.assign(new Error("owner rejected"), { status: 403 })), false);
 });
 
 test("workspace commands expose bounded operations and never arbitrary shell", () => {
