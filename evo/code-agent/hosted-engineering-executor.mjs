@@ -166,6 +166,8 @@ export async function executeApprovedEngineeringTask({
       taskId: task.taskId,
       task: proposal,
       requestedBy: task.requestedBy,
+      allowFetchedBase: true,
+      baseRef: task.baseRef,
       approval: {
         taskId: task.taskId,
         branch,
