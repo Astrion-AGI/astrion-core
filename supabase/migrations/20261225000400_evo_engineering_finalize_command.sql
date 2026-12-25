@@ -306,7 +306,7 @@ DECLARE
   existing_id uuid;
   command_id uuid;
 BEGIN
-  IF coalesce(auth.role(), '') <> 'service_role' THEN
+  IF coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
   END IF;
   IF p_task_id IS NULL OR p_task_id !~ '^[a-z0-9][a-z0-9-]{7,63}
