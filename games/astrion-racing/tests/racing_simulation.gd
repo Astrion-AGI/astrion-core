@@ -1,0 +1,74 @@
+extends SceneTree
+
+## Deterministic, headless whole-race simulation.
+## This exercises the real scene script without requiring a phone or downloading an APK.
+
+const STEP := 1.0 / 60.0
+const SIMULATION_SECONDS := 30.0
+const RacingMain = preload("res://scripts/main.gd")
+
+func _initialize() -> void:
+	call_deferred("_run_simulation")
+
+func _run_simulation() -> void:
+	var race := load("res://scenes/main.tscn").instantiate()
+	root.add_child(race)
+	race.set_process(false)
+
+	_assert(race.car != null, "Player vehicle must be constructed.")
+	_assert(race.camera != null and race.camera.current, "A live chase camera must be active.")
+	_assert(race.opponent_cars.size() == 3, "The baseline race must contain three opponents.")
+	_assert(race.speed_label != null and race.lap_label != null, "Race HUD must be constructed.")
+	_assert(race.world_environment != null and race.sun != null, "World lighting must be constructed.")
+
+	var start_position: Vector3 = race.car.position
+	var start_opponents: Array[float] = race.opponent_angles.duplicate()
+
+	# Run a full deterministic throttle segment at 60 fixed steps per simulated second.
+	race.touch_accelerate = true
+	for frame in range(int(SIMULATION_SECONDS / STEP)):
+		race._process(STEP)
+
+	_assert(race.speed > 0.0, "Throttle must accelerate the player.")
+	_assert(race.speed <= RacingMain.MAX_SPEED, "Simulation must never exceed the speed cap.")
+	_assert(race.completed_laps >= 1, "A sustained race simulation must complete at least one lap.")
+	_assert(race.car.position.distance_to(start_position) > 1.0, "Player vehicle must move through the world.")
+	_assert(race.opponent_angles[0] > start_opponents[0], "AI opponents must advance during the race.")
+	_assert(race.lap_label.text.contains("LAP"), "Lap HUD must remain populated.")
+
+	# Verify steering produces a lateral response and does not escape the road.
+	var previous_offset: float = race.lateral_offset
+	race.touch_left = true
+	for frame in range(30):
+		race._process(STEP)
+	race.touch_left = false
+	_assert(race.lateral_offset > previous_offset, "Left steering must move the car toward the left side.")
+
+	# Verify a sustained brake input slows the car without reversing it.
+	var speed_before_braking: float = race.speed
+	race.touch_accelerate = false
+	race.touch_brake = true
+	for frame in range(120):
+		race._process(STEP)
+	race.touch_brake = false
+	_assert(race.speed < speed_before_braking, "Brake input must reduce speed.")
+	_assert(race.speed >= 0.0, "Braking must never reverse the vehicle.")
+
+	# Force a controlled barrier contact and verify speed loss plus lateral clamping.
+	race.speed = 40.0
+	race.lateral_offset = RacingMain.ROAD_WIDTH * 0.5 - 2.0
+	race.steering = 1.0
+	race.touch_left = true
+	race._process(STEP)
+	race.touch_left = false
+	_assert(race.lateral_offset <= RacingMain.ROAD_WIDTH * 0.5 - 2.0, "Barrier contact must clamp lateral position.")
+	_assert(race.speed < 40.0, "Barrier contact must cost speed.")
+
+	print("ASTRION Racing simulation passed: scene construction, camera, HUD, lighting, AI movement, full lap, steering, braking and barrier response.")
+	race.queue_free()
+	quit(0)
+
+func _assert(condition: bool, message: String) -> void:
+	if not condition:
+		push_error("ASTRION Racing simulation failed: " + message)
+		quit(1)
