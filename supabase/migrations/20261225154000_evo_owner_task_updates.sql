@@ -56,7 +56,7 @@ BEGIN
    WHERE task_id = p_task_id
      AND requested_by = p_owner
      AND revision = p_expected_revision
-     AND (lease_owner IS NULL OR lease_expires_at IS NULL OR lease_expires_at <= now())
+     AND (lease_owner IS NULL OR (lease_expires_at IS NOT NULL AND lease_expires_at <= now()))
    RETURNING * INTO v_row;
 
   IF NOT FOUND THEN
