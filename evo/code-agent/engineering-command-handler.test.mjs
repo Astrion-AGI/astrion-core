@@ -127,6 +127,78 @@ function handlerFor({ store, adapter, ciReaderFactory, enqueueCalls = [] }) {
   });
 }
 
+test("keeps autonomous planning disabled unless both explicit free-provider gates are enabled", async () => {
+  const task = createEngineeringTask({
+    taskId, objective: "Prepare a small source change.", requestedBy: owner,
+    repository: "Astrion-AGI/astrion-core", baseRef: "main"
+  });
+  const store = createStore(task);
+  let inspectionCalls = 0;
+  const handle = createEngineeringTaskCommandHandler({
+    store,
+    getGitHubToken: () => "read-token",
+    env: { ASTRION_EVO_AUTOPREPARE_ENABLED: "false", ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "true" },
+    inspectorFactory: () => async () => { inspectionCalls += 1; throw new Error("must not inspect"); },
+    planFactory: async () => { throw new Error("must not call model"); },
+    proposalFactory: async () => { throw new Error("must not call model"); }
+  });
+  await assert.rejects(handle("engineering-task-attach", { taskId, autoGenerate: true }, owner), /Autonomous planning is disabled/);
+  assert.equal(store.current().state, "queued");
+  assert.equal(inspectionCalls, 0);
+});
+
+test("autonomously inspects, plans and proposes without writing, then waits for owner approval", async () => {
+  const task = createEngineeringTask({
+    taskId, objective: "Add a bounded source helper.", requestedBy: owner,
+    repository: "Astrion-AGI/astrion-core", baseRef: "main"
+  });
+  const store = createStore(task);
+  const calls = [];
+  const planSteps = [
+    { id: "inspect", kind: "inspect", description: "Inspect relevant source and tests." },
+    { id: "implement", kind: "code_generate", description: "Prepare the smallest source proposal." },
+    { id: "test", kind: "test", description: "Verify the proposed helper." },
+    { id: "review", kind: "review", description: "Prepare the owner review summary." }
+  ];
+  const generatedProposal = {
+    objective: task.objective,
+    files: [{ path: "evo/generated-helper.mjs", operation: "create", content: "export const generated = true;\\n" }]
+  };
+  const handle = createEngineeringTaskCommandHandler({
+    store,
+    getGitHubToken: () => "read-token",
+    env: { ASTRION_EVO_AUTOPREPARE_ENABLED: "true", ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "true", ASTRION_EVO_PROVIDER: "groq" },
+    inspectorFactory: ({ token }) => async args => {
+      calls.push({ stage: "inspect", token, args });
+      return {
+        commitSha: baseSha, treeSha: baseTreeSha,
+        files: [{ path: "evo/code-agent/engineering-orchestrator.mjs", sha: fileSha, content: fileContent }],
+        repositoryContext: "{ inspected repository evidence }",
+        inspectedFileCount: 1, inspectedBytes: Buffer.byteLength(fileContent)
+      };
+    },
+    planFactory: async args => {
+      calls.push({ stage: "plan", args });
+      return { steps: planSteps };
+    },
+    proposalFactory: async args => {
+      calls.push({ stage: "proposal", args });
+      return generatedProposal;
+    }
+  });
+
+  const result = await handle("engineering-task-attach", { taskId, autoGenerate: true }, owner);
+  assert.equal(result.task.state, "awaiting_approval");
+  assert.equal(result.requiresOwnerApproval, true);
+  assert.equal(result.writesPerformed, false);
+  assert.equal(result.task.proposalHash.length, 64);
+  assert.equal(result.task.approvals.length, 0);
+  assert.deepEqual(calls.map(call => call.stage), ["inspect", "plan", "proposal"]);
+  assert.equal(calls[0].token, "read-token");
+  assert.equal(calls[1].args.repositoryContext, "{ inspected repository evidence }");
+  assert.equal(calls[2].args.repositoryFiles.length, 1);
+});
+
 test("executes an exact owner-approved proposal and automatically queues CI finalization", async () => {
   const store = createStore(awaitingApprovalTask());
   const { state, adapter } = createAdapterState();
