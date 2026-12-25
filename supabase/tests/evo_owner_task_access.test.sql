@@ -212,6 +212,12 @@ BEGIN
         'at', now()::text,
         'consumed', true,
         'consumedAt', now()::text)));
+  candidate := jsonb_set(candidate, '{result}', jsonb_build_object(
+    'executionClaim', jsonb_build_object(
+      'id', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      'leaseExpiresAt', (extract(epoch FROM now()) * 1000 + 600000)::bigint
+    )
+  ));
   candidate := jsonb_set(candidate, '{revision}', '4'::jsonb);
   candidate := jsonb_set(candidate, '{state}', '"executing"'::jsonb);
   candidate := jsonb_set(candidate, '{events}',
@@ -223,6 +229,27 @@ BEGIN
      OR result->'snapshot'->>'state' <> 'executing'
      OR result->>'revision' <> '4' THEN
     RAISE EXCEPTION 'Atomic approval consumption and execution claim were not persisted together.';
+  END IF;
+
+  -- A worker cannot renew an unexpired lease early, even with a new claim ID.
+  original := result->'snapshot';
+  candidate := jsonb_set(original, '{result,executionClaim,id}',
+    to_jsonb('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::text));
+  candidate := jsonb_set(candidate, '{result,executionClaim,leaseExpiresAt}',
+    to_jsonb((extract(epoch FROM now()) * 1000 + 600000)::bigint));
+  candidate := jsonb_set(candidate, '{revision}', '5'::jsonb);
+  candidate := jsonb_set(candidate, '{events}',
+    (original->'events') || jsonb_build_array(
+      jsonb_build_object('revision', 5, 'from', 'executing', 'to', 'executing',
+        'actor', 'evo-worker')));
+  rejected := false;
+  BEGIN
+    PERFORM public.evo_update_engineering_task('task-owner-read-001', 4, candidate);
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'An unexpired execution lease was renewed early.';
   END IF;
 
   -- Once claimed, a second approval cannot be appended or the first approval rewritten.
