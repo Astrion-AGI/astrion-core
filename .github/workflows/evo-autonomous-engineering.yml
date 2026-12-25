@@ -26,6 +26,8 @@ on:
       - "evo/index.html"
       - "supabase/migrations/**"
       - "supabase/tests/**"
+      - "supabase/functions/api/**"
+      - "prototype/auth-client.mjs"
       - ".github/workflows/evo-hosted-control-worker.yml"
       - ".github/workflows/evo-autonomous-engineering.yml"
       - "evo/AUTONOMOUS_ENGINEERING_AGENT.md"
