@@ -8,6 +8,7 @@ import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRe
 import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests, removeWorkspaceTask } from "../code-agent/workspace-agent.mjs";
 import { executeApprovedEngineeringTask } from "../code-agent/hosted-engineering-executor.mjs";
+import { publishEngineeringPullRequest } from "../code-agent/github-pr-publisher.mjs";
 import { validateCodeReadPaths } from "../code-agent/write-policy.mjs";
 import { createAutonomyMission, evaluateAutonomyAction } from "../code-agent/autonomy-kernel.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
@@ -398,6 +399,49 @@ async function execute(row) {
     next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal; durable hosted execution is queued." });
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
     return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision, status: "executing" };
+  }
+  if (request?.workspace === "engineering-task-publish-pr") {
+    if (process.env.ASTRION_EVO_PUBLISH_ENABLED !== "true") {
+      throw new Error("Automatic draft PR publication is disabled. No publication approval was consumed.");
+    }
+    if (!row.requested_by) throw new Error("An authenticated owner is required to publish a pull request.");
+    const token = process.env.GITHUB_TOKEN;
+    if (!token) throw new Error("GitHub publication token is unavailable. No repository write was attempted.");
+    const stored = await engineeringTaskStore.get(payload.taskId);
+    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    if (stored.snapshot.result?.pullRequest?.url) {
+      return { task: stored.snapshot, revision: stored.revision, publication: stored.snapshot.result.pullRequest, alreadyPublished: true };
+    }
+    if (payload.taskHash !== stored.snapshot.proposalHash) {
+      throw new Error("Publication approval must match the exact saved proposal hash.");
+    }
+    const now = Date.now();
+    let next = recordPullRequestApproval(stored.snapshot, {
+      approvedBy: row.requested_by, taskHash: payload.taskHash,
+      expiresAt: now + 5 * 60_000, at: new Date(now).toISOString()
+    });
+    let saved = await engineeringTaskStore.save(next, stored.revision);
+    next = consumePullRequestApproval(saved?.snapshot || next, {
+      approvedBy: row.requested_by, taskHash: payload.taskHash, now
+    });
+    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
+    const mission = createAutonomyMission({
+      missionId: "evo-publish-" + String(next.taskId).slice(-20),
+      repository: next.repository, baseRef: next.baseRef, objective: next.objective
+    });
+    const approval = next.approvals.findLast(item =>
+      item.scope === "publish-pull-request" && item.taskHash === next.proposalHash && item.consumed
+    );
+    const decision = evaluateAutonomyAction({
+      action: "commit_and_publish_pull_request",
+      mission, task: next, approval, now,
+      estimatedCostUsd: 0
+    });
+    if (decision.decision !== "allow") throw new Error("E.V.O. PR publication blocked by policy: " + decision.reason + ".");
+    const publication = await publishEngineeringPullRequest({ task: next, token, now });
+    const published = attachPublishedPullRequest(next, { publication, at: new Date().toISOString() });
+    saved = await engineeringTaskStore.save(published, saved?.revision ?? next.revision);
+    return { task: saved?.snapshot || published, revision: saved?.revision ?? published.revision, publication };
   }
   if (request?.workspace === "engineering-task-read") return readEngineeringTaskSnapshots(payload, row.requested_by);
   if (request?.workspace === "engineering-task-get") {
