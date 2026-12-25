@@ -109,7 +109,7 @@ async function readEngineeringTaskSnapshots(payload, requestedBy) {
     const bytes = Buffer.byteLength(content, "utf8");
     if (bytes > 200_000) throw new Error("Source file exceeds the 200 KB read limit: " + filePath);
     const sha = createHash("sha1")
-      .update("blob " + bytes + "\\0")
+      .update("blob " + bytes + "\0")
       .update(content)
       .digest("hex");
     files.push({ path: filePath, content, sha });
