@@ -156,10 +156,11 @@ export function evaluateAutonomyAction({
     if (!ACTION_STATES[action]?.has(task.state)) {
       return { decision: "deny", reason: "action_not_valid_for_task_state" };
     }
-    if (!provider || provider === "mock") {
-      return provider === "mock"
-        ? { decision: "allow", reason: "deterministic_mock_has_no_external_cost" }
-        : { decision: "wait_for_owner", reason: "no_model_provider_configured" };
+    if (provider === "mock") {
+      return { decision: "allow", reason: "deterministic_mock_has_no_external_cost" };
+    }
+    if (!provider || !FREE_PROVIDERS.has(provider)) {
+      return { decision: "wait_for_owner", reason: "provider_not_in_zero_cost_allowlist" };
     }
     if (freeProviderConfirmed !== true || estimatedCostUsd !== 0) {
       return { decision: "wait_for_owner", reason: "free_provider_and_zero_cost_not_verified" };
