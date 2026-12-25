@@ -48,6 +48,7 @@ BEGIN
     AND requested_by = task_row.requested_by
     AND payload->>'taskId' = p_task_id
     AND payload->>'phase' = 'finalize'
+    AND status IN ('queued','running')
   ORDER BY created_at DESC
   LIMIT 1;
 
