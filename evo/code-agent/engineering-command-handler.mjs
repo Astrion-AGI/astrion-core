@@ -331,7 +331,8 @@ export function createEngineeringTaskCommandHandler({
     const approvedTask = recordEngineeringApproval(stored.snapshot, {
       approvedBy: ownerId,
       taskHash: payload.taskHash,
-      expiresAt: now() + 5 * 60_000
+      expiresAt: now() + 5 * 60_000,
+      advanceRevision: false
     });
     const consumedTask = consumeEngineeringApproval(approvedTask, {
       approvedBy: ownerId,
