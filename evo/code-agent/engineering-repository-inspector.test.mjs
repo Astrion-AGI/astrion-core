@@ -51,7 +51,7 @@ test("fails closed on truncated trees and mismatched file blobs", async () => {
   });
   await assert.rejects(truncated({
     repository: "Astrion-AGI/astrion-core", baseRef: "main", objective: "Inspect code", token: "x"
-  }), /does not support read-only tree/);
+  }), /tree is truncated or invalid/);
 
   const mismatch = createEngineeringRepositoryInspector({
     adapterFactory: () => ({
