@@ -50,11 +50,18 @@ export function validateControlCommand(row) {
       throw new Error("engineering_task_transition requires a valid task ID, allowed state, bounded message and optional bounded evidence object.");
     }
   } else if (row.command === "engineering_task_attach") {
-    exact("taskId", "plan", "proposal", "repairAttempt");
-    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
-        !Array.isArray(payload.plan) || !payload.proposal || typeof payload.proposal !== "object" || Array.isArray(payload.proposal) ||
-        (payload.repairAttempt !== undefined && (!Number.isInteger(payload.repairAttempt) || payload.repairAttempt < 0 || payload.repairAttempt > 2)) ||
-        JSON.stringify(payload).length > 2_000_000) throw new Error("engineering_task_attach requires a bounded plan, code proposal and repair count.");
+    if (payload.autoGenerate === true) {
+      exact("taskId", "autoGenerate");
+      if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId)) {
+        throw new Error("engineering_task_attach auto-generation requires a valid task ID.");
+      }
+    } else {
+      exact("taskId", "plan", "proposal", "repairAttempt");
+      if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+          !Array.isArray(payload.plan) || !payload.proposal || typeof payload.proposal !== "object" || Array.isArray(payload.proposal) ||
+          (payload.repairAttempt !== undefined && (!Number.isInteger(payload.repairAttempt) || payload.repairAttempt < 0 || payload.repairAttempt > 2)) ||
+          JSON.stringify(payload).length > 2_000_000) throw new Error("engineering_task_attach requires a bounded plan, code proposal and repair count.");
+    }
   } else if (row.command === "engineering_task_approve") {
     exact("taskId", "taskHash", "phase");
     if (payload.phase !== undefined && payload.phase !== "finalize") throw new Error("engineering_task_approve phase is invalid.");
