@@ -335,27 +335,33 @@ async function persistEngineeringTransition(to, message, evidence = null) {
   return row;
 }
 async function registerEngineeringTask(objective) {
-  const inspection = await waitWorkspaceCommand("workspace_status");
-  const baseRef = inspection.result?.branch;
-  if (!baseRef) throw new Error("The active Codespace branch could not be verified.");
+  const baseRef = "feat/astrion-racing-foundation";
   const taskId = "task-" + crypto.randomUUID();
   lastWorkspaceTaskId = null;
+  lastWorkspaceHeadSha = null;
+  lastEngineeringTaskBaseRef = null;
+  lastEngineeringTaskBaseSha = null;
   lastProposedTask = null;
   lastTestOutput = "";
   lastRepairAttempt = 0;
   lastTestSuitesPassed.clear();
-  $("workspaceBranch").value = "evo/task-" + taskId.slice(5);
+  $("workspaceBranch").value = "Assigned after execution";
   const row = await waitWorkspaceCommand("engineering_task_create", {
     taskId, objective, repository: "Astrion-AGI/astrion-core", baseRef
   });
+  const task = row.result?.task;
+  if (!task?.baseSha || !task?.baseRef) throw new Error("The hosted controller did not pin the task to an exact Git commit.");
   lastEngineeringTaskId = taskId;
   lastEngineeringTaskObjective = objective;
   lastEngineeringTaskState = "queued";
+  lastEngineeringTaskBaseRef = task.baseRef;
+  lastEngineeringTaskBaseSha = task.baseSha;
+  lastEngineeringTaskProposalHash = null;
   try { localStorage.setItem("astrion-evo-last-task-id", taskId); localStorage.removeItem("astrion-evo-last-workspace-task-id"); } catch {}
-  lastWorkspaceHeadSha = inspection.result?.headSha || null;
-  await persistEngineeringTransition("inspecting", "E.V.O. began repository inspection for this objective.");
+  await persistEngineeringTransition("inspecting", "E.V.O. began source inspection against the pinned GitHub base commit.");
   $("workspaceTaskRefresh").disabled = false;
-  status("workspaceTaskStatus", "Persistent engineering task registered · " + taskId + " · inspecting");
+  status("workspaceTaskStatus", "Hosted engineering task registered · " + taskId + " · " + task.baseRef + "@" + task.baseSha.slice(0, 12));
+  workspaceOutput(row);
   return taskId;
 }
 async function ensureEngineeringTask(objective) {
