@@ -210,6 +210,49 @@ async function execute(row) {
     if (!row.requested_by) throw new Error("An authenticated owner is required to approve engineering work.");
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    if (stored.snapshot.state === "executing") {
+      const checkpoint = stored.snapshot.result;
+      if (!checkpoint || typeof checkpoint.branch !== "string" ||
+          !/^[a-f0-9]{40}$/.test(checkpoint.commitSha || "") ||
+          !/^[a-f0-9]{40}$/.test(checkpoint.treeSha || "") ||
+          !/^[a-f0-9]{40}$/.test(checkpoint.baseCommitSha || "")) {
+        throw new Error("Execution checkpoint is incomplete; refusing to repeat repository writes.");
+      }
+      const recovered = transitionEngineeringTask(stored.snapshot, {
+        to: "testing",
+        actor: "evo-ci-controller",
+        message: "Recovered the durable execution checkpoint after an interrupted task-state update.",
+        evidence: checkpoint
+      });
+      const saved = await engineeringTaskStore.save(recovered, stored.revision);
+      return {
+        task: saved?.snapshot || recovered,
+        revision: saved?.revision ?? recovered.revision,
+        recoveredExecution: true,
+        execution: {
+          branch: checkpoint.branch,
+          commitSha: checkpoint.commitSha,
+          changedFiles: checkpoint.changedFiles,
+          approvalConsumed: checkpoint.approvalConsumed,
+          testsExecuted: false,
+          pullRequestCreated: false,
+          merged: false,
+          deployed: false
+        },
+        message: "Recovered the already-created task branch from its durable checkpoint; no repository writes were repeated."
+      };
+    }
+    if (stored.snapshot.state === "testing") {
+      return {
+        task: stored.snapshot,
+        revision: stored.revision,
+        alreadyExecuting: true,
+        message: "This approved task already has a durable execution commit and is awaiting CI finalization."
+      };
+    }
+    if (stored.snapshot.state !== "awaiting_approval") {
+      throw new Error("The engineering task is not awaiting approval or recoverable execution.");
+    }
     const githubToken = process.env.ASTRION_GITHUB_TOKEN || process.env.GITHUB_TOKEN;
     if (!githubToken) throw new Error("A GitHub token with repository contents-write permission is required for approved code execution.");
     const adapter = createGitHubAtomicAdapter({ token: githubToken });
