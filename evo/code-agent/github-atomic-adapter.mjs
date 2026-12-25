@@ -4,7 +4,7 @@ const API_ROOT = "https://api.github.com";
 const API_VERSION = "2022-11-28";
 
 function repositoryPath(repository) {
-  if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+  if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || repository.split("/").some(part => part === "." || part === "..")) {
     throw new Error("GitHub repository must use owner/name form.");
   }
   return repository.split("/").map(encodeURIComponent).join("/");
