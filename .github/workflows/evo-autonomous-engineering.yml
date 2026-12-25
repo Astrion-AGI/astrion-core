@@ -6,6 +6,7 @@ on:
       - feat/evo-autonomous-engineering-kernel
       - feat/evo-hosted-engineering-executor
       - feat/evo-hosted-engineering-ui
+      - feat/evo-hosted-pr-publisher
     paths:
       - "evo/code-agent/**"
       - "evo/browser-agent/**"
@@ -124,5 +125,6 @@ jobs:
           if [ -f supabase/tests/evo_engineering_task_lease.test.sql ]; then
             docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_engineering_task_lease.test.sql
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_hosted_engineering_task_read_lane.test.sql
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_hosted_engineering_task_publish_lane.test.sql
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_hosted_engineering_task_read_lane.test.sql
           fi
