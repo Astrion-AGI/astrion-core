@@ -1,0 +1,56 @@
+const API_ROOT = "https://api.github.com";
+
+function repoPath(repository) {
+  if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    throw new Error("GitHub repository must use owner/name form.");
+  }
+  return repository.split("/").map(encodeURIComponent).join("/");
+}
+
+export function createGitHubCiEvidenceReader({
+  token = process.env.GITHUB_TOKEN,
+  fetchImpl = fetch,
+  apiBase = API_ROOT
+} = {}) {
+  if (typeof token !== "string" || !token.trim()) throw new Error("A GitHub token is required by the CI evidence reader.");
+  if (typeof fetchImpl !== "function") throw new Error("A fetch implementation is required.");
+  const root = new URL(apiBase);
+  if (root.protocol !== "https:" || root.hostname !== "api.github.com" || root.pathname !== "/") {
+    throw new Error("The CI evidence reader only permits the official HTTPS GitHub API.");
+  }
+
+  async function get(path) {
+    const response = await fetchImpl(API_ROOT + path, {
+      method: "GET",
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: "Bearer " + token,
+        "X-GitHub-Api-Version": "2022-11-28"
+      }
+    });
+    let payload = null;
+    try { payload = await response.json(); } catch { /* invalid response */ }
+    if (!response.ok) {
+      const message = typeof payload?.message === "string" ? payload.message : "GitHub API request failed.";
+      const error = new Error("GitHub CI evidence API " + response.status + ": " + message);
+      error.status = response.status;
+      throw error;
+    }
+    return payload;
+  }
+
+  return Object.freeze({
+    async fetchEvidence({ repository, runId } = {}) {
+      if (!Number.isSafeInteger(runId) || runId < 1) throw new Error("A valid GitHub Actions run ID is required.");
+      const repo = repoPath(repository);
+      const [run, jobPayload] = await Promise.all([
+        get("/repos/" + repo + "/actions/runs/" + runId),
+        get("/repos/" + repo + "/actions/runs/" + runId + "/jobs?per_page=100")
+      ]);
+      if (!Array.isArray(jobPayload?.jobs) || jobPayload.jobs.length > 100) {
+        throw new Error("GitHub returned an invalid or oversized CI job list.");
+      }
+      return Object.freeze({ run, jobs: jobPayload.jobs });
+    }
+  });
+}
