@@ -65,8 +65,8 @@ export async function advanceEngineeringTask({
       const saved = await persist(store, next, revision);
       return { advanced: true, task: saved.snapshot, revision: saved.revision };
     }
-    if (task.proposalHash) return saveTransition("awaiting_approval", "The exact code proposal and bounded plan are ready for owner review.");
     const repairPending = task.result?.repairPending === true;
+    if (task.proposalHash && !repairPending) return saveTransition("awaiting_approval", "The exact code proposal and bounded plan are ready for owner review.");
     const decision = evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider, freeProviderConfirmed, estimatedCostUsd, now });
     if (decision.decision !== "allow") return { advanced: false, waiting: true, reason: decision.reason, state: task.state, requiresOwner: true };
     if (typeof readSnapshots !== "function" || (repairPending ? typeof generateRepairProposal !== "function" : typeof generateProposal !== "function")) {
