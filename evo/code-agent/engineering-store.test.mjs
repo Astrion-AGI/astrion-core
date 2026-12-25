@@ -38,7 +38,7 @@ test("create/get/save use only the allowlisted task snapshot RPC operations", as
   assert.equal(payload.p_expected_revision, 0);
 
   await store.save(next, 0, { ownerId: task.requestedBy });
-  assert.match(calls[3].url, /rpc\\/evo_update_owner_engineering_task$/);
+  assert.match(calls[3].url, /rpc\/evo_update_owner_engineering_task$/);
   const ownerPayload = JSON.parse(calls[3].options.body);
   assert.equal(ownerPayload.p_owner, task.requestedBy);
 });
