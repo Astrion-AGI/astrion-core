@@ -12,7 +12,7 @@ Record before each test:
 - Crashes, freezes, visual defects, heat and battery behaviour.
 
 ## Functional checks
-- [ ] App opens in landscape without a black screen or missing scene.
+- [ ] Install the CI debug APK on the Galaxy A07 and confirm the app opens in landscape without a black screen or missing scene.
 - [ ] Road, barriers, finish stripe, car and chase camera are visible.
 - [ ] GO accelerates while held and stops accelerating on release.
 - [ ] Brake slows the car and supports reverse.
@@ -37,5 +37,12 @@ Record before each test:
 ## Current acceptance posture
 - CI headless import + scene smoke test: passed.
 - Android install, touch input, screen layout, frame-rate and thermal tests: not yet run.
-- APK export pipeline: not yet configured or verified.
+- Android ARM64 debug APK export: passed in GitHub Actions run #32; signature, ZIP integrity and package ID verified. On-device installation and runtime checks remain open.
 - Do not describe this prototype as release-ready until the open checks above have evidence.
+
+## Cloud build record
+- GitHub Actions run #32: https://github.com/Astrion-AGI/astrion-core/actions/runs/51715424014
+- Artifact: astrion-racing-android-debug (expires 2027-01-01).
+- Package: com.astrion.racing, version 0.1.0, ARM64 debug build.
+- APK SHA-256: fc0d16c9902d29492bb4c316ac1f50cad1d067985a05b737bf1aa676f3975679.
+- No Android device test has been performed yet.

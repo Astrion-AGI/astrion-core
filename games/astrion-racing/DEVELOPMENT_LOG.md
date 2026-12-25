@@ -55,3 +55,13 @@
 - Code commit: `3ebfa4338955673b723b5000d3af93708ed5e8f4`; QA checklist commit: `69cc3debc5360e2f92c093def670ef3afc457ad9`.
 - GitHub Actions run #26 (`51713833734`) passed against the barrier-contact code commit. Godot 4.4.1 import/parser and headless main-scene smoke tests succeeded.
 - Physical collision feel and mobile touch behavior remain unverified until interactive device testing.
+
+
+## 2026-12-25 — First Android debug APK exported
+- Added a reproducible ARM64 Android debug export preset (com.astrion.racing, version 0.1.0) and an original SVG application icon.
+- Enabled ETC2/ASTC texture import, required by Godot's Android exporter.
+- Extended the approved Racing CI workflow with Java 17, Android SDK/build-tools, Godot 4.4.1 export templates, an ephemeral debug keystore, APK integrity/package checks and a 7-day Actions artifact.
+- GitHub Actions run #32 (ID 51715424014) passed. The ARM64 debug APK was exported, signed and verified by apksigner (v1/v2/v3), passed ZIP integrity validation, and was confirmed to contain package com.astrion.racing, version 0.1.0.
+- APK SHA-256: fc0d16c9902d29492bb4c316ac1f50cad1d067985a05b737bf1aa676f3975679.
+- Actions artifact: astrion-racing-android-debug (27,059,783-byte ZIP archive), expires 2027-01-01. Download from https://github.com/Astrion-AGI/astrion-core/actions/runs/51715424014.
+- This verifies cloud export and APK structure/signature only. Installing and running on the Galaxy A07, touch controls, rendering, FPS, thermals and gameplay remain untested.

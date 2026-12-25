@@ -12,16 +12,20 @@ An original Android-first 3D arcade racing game, with a higher-fidelity PC targe
 - Development support: E.V.O. for research and browser-assisted workflows; GitHub for source and durable milestones; free CI/cloud quotas only where available.
 - Device strategy: the game renders on the target Android device. The current Galaxy A07 is a test target, not the maximum graphics target.
 
-## Current milestone: touch-playable prototype
-The project now contains a generated oval circuit with barriers, center markings and a start/finish stripe; a procedural stylized car follows the circuit, and instanced low-poly trees dress the track. Keyboard and on-screen hold controls, pause/restart, lap count and an initial graphics preset selector are included. Handling remains arcade-style rather than physics-based; there is no collision damage, race AI, audio, or Android export validation yet.
+## Current milestone: first Android debug APK
+The project now has a reproducible ARM64 Android debug export pipeline. ASTRION Racing's first cloud-built APK was exported with Godot 4.4.1, signed with an ephemeral debug key, checked for ZIP integrity, verified by Android's signing tools, and confirmed to use package com.astrion.racing version 0.1.0. The original application icon and Android ETC2/ASTC texture-import setting are included.
+
+The game prototype contains a generated oval circuit, barriers, center markings, start/finish stripe, procedural low-poly car and instanced trees. Keyboard and on-screen hold controls, pause/restart, lap count, lap timing, best-lap tracking and an initial graphics preset selector are included. Barrier contact reduces speed. Handling remains arcade-style rather than physics-based; there is no collision damage, race AI or audio. The APK has not yet been installed or tested on a physical Android device.
+
+Download the temporary CI artifact from [GitHub Actions run #32](https://github.com/Astrion-AGI/astrion-core/actions/runs/51715424014) → Artifacts → astrion-racing-android-debug (available until 2027-01-01).
 
 ## Milestones
 1. **Foundation:** isolated Godot project, procedural scene, basic keyboard driving and CI smoke test. Complete.
 2. **Touch-playable prototype:** on-screen driving controls, pause/restart, initial graphics presets, procedural oval circuit and lap progression. Implemented; headless Godot CI passed. Real-device validation remains open.
-3. **Playable vertical slice:** physics-based vehicle handling, lap timing, collision response, opponent/race logic and refined circuit boundaries.
+3. **Playable vertical slice:** current lap/best-lap timing and basic barrier response implemented; physics-based vehicle handling, collision damage, opponent/race logic and refined circuit boundaries remain.
 4. **Visual production:** original vehicle model, track art direction, materials, lighting, particles, post-processing.
 5. **Adaptive performance:** device profiling, frame-time monitoring, dynamic quality and resolution scaling.
-6. **Release engineering:** reproducible Android export, APK validation, device testing, PC build.
+6. **Release engineering:** reproducible Android ARM64 debug export and APK validation passed in CI; physical-device testing, PC build and release signing remain.
 
 ## Engineering rules
 - Keep all game work under `games/astrion-racing/`; do not disrupt E.V.O. or the business product.
@@ -40,4 +44,4 @@ The project now contains a generated oval circuit with barriers, center markings
 See [ASSET_RESEARCH.md](ASSET_RESEARCH.md) for CC0 candidate sources, renderer strategy and the asset-intake checklist. No third-party asset has been imported yet. See [QA_CHECKLIST.md](QA_CHECKLIST.md) for the pending Android device test plan.
 
 ## First run
-Open this folder in Godot 4. The project currently uses procedural primitives, so no external assets are required. Android touch UI is part of the prototype, but Android export and on-device layout/performance still require validation.
+Open this folder in Godot 4. The project currently uses procedural primitives, so no external assets are required. The Android debug APK can be downloaded from the linked Actions artifact. Physical-device installation, touch layout, rendering and performance still require validation.
