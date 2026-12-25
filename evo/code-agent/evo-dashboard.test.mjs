@@ -16,5 +16,8 @@ test("E.V.O. dashboard inline module has valid JavaScript syntax", async () => {
   assert.match(source, /workspaceTaskHistoryList/, "history entries must be rendered in the dashboard");
   assert.match(source, /await \$\("workspaceTaskRefresh"\)\.onclick\(\)/, "task recovery must delegate to the existing refresh flow");
   assert.match(source, /engineering_task_get/, "refresh must retrieve the persistent task through the owner-scoped getter");
+  assert.match(html, /id="workspaceTaskTimeline"/, "dashboard must expose a durable task activity timeline");
+  assert.match(source, /renderEngineeringTaskTimeline\(task\)/, "refresh must render the stored task event history");
+  assert.match(source, /item\.textContent = timestamp/, "task events must be rendered as text, not interpreted markup");
   assert.match(source, /\^\[a-z0-9\]\[a-z0-9-\]\{7,63\}\$/, "task IDs must be validated before enqueue");
 });
