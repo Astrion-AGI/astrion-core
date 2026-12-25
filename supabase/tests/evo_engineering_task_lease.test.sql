@@ -224,9 +224,124 @@ BEGIN
 END;
 $evo_lease_write$;
 
+DO $evo_owner_write$
+DECLARE
+  v_task_id text := 'task-owner-write-001';
+  v_owner uuid := '33333333-3333-4333-8333-333333333333';
+  v_claim jsonb;
+  v_snapshot jsonb;
+  v_result jsonb;
+  v_rejected boolean := false;
+BEGIN
+  PERFORM set_config('request.jwt.claim.role', 'service_role', true);
+  PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
+  INSERT INTO private.evo_engineering_tasks (
+    task_id, requested_by, repository, base_ref, state, revision, snapshot
+  ) VALUES (
+    v_task_id,
+    v_owner,
+    'Astrion-AGI/astrion-core',
+    'feat/astrion-racing-foundation',
+    'planning',
+    1,
+    jsonb_build_object(
+      'taskId', v_task_id,
+      'requestedBy', v_owner::text,
+      'repository', 'Astrion-AGI/astrion-core',
+      'baseRef', 'feat/astrion-racing-foundation',
+      'state', 'planning',
+      'revision', 1,
+      'events', jsonb_build_array(jsonb_build_object('revision', 1, 'from', 'queued', 'to', 'planning'))
+    )
+  );
+
+  v_snapshot := jsonb_build_object(
+    'taskId', v_task_id,
+    'requestedBy', v_owner::text,
+    'state', 'awaiting_approval',
+    'revision', 2,
+    'events', jsonb_build_array(
+      jsonb_build_object('revision', 1, 'from', 'queued', 'to', 'planning'),
+      jsonb_build_object('revision', 2, 'from', 'planning', 'to', 'awaiting_approval')
+    )
+  );
+
+  v_rejected := false;
+  BEGIN
+    PERFORM public.evo_update_owner_engineering_task(
+      v_task_id,
+      '44444444-4444-4444-8444-444444444444',
+      1,
+      v_snapshot
+    );
+  EXCEPTION WHEN invalid_parameter_value THEN
+    v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'A different owner updated another user engineering task.';
+  END IF;
+
+  v_result := public.evo_update_owner_engineering_task(v_task_id, v_owner, 1, v_snapshot);
+  IF v_result->>'requested_by' <> v_owner::text OR v_result->>'state' <> 'awaiting_approval' THEN
+    RAISE EXCEPTION 'The task owner could not save a planning/proposal update.';
+  END IF;
+
+  v_snapshot := jsonb_build_object(
+    'taskId', v_task_id,
+    'requestedBy', v_owner::text,
+    'state', 'executing',
+    'revision', 3,
+    'events', jsonb_build_array(
+      jsonb_build_object('revision', 1, 'from', 'queued', 'to', 'planning'),
+      jsonb_build_object('revision', 2, 'from', 'planning', 'to', 'awaiting_approval'),
+      jsonb_build_object('revision', 3, 'from', 'awaiting_approval', 'to', 'executing')
+    )
+  );
+  v_result := public.evo_update_owner_engineering_task(v_task_id, v_owner, 2, v_snapshot);
+  IF v_result->>'state' <> 'executing' THEN
+    RAISE EXCEPTION 'The task owner could not persist the explicit approval transition.';
+  END IF;
+
+  v_claim := public.evo_claim_engineering_task('worker-a');
+  IF v_claim IS NULL OR v_claim->>'task_id' <> v_task_id OR v_claim->>'lease_owner' <> 'worker-a' THEN
+    RAISE EXCEPTION 'Hosted worker could not claim the owner-approved task.';
+  END IF;
+
+  v_snapshot := jsonb_build_object(
+    'taskId', v_task_id,
+    'requestedBy', v_owner::text,
+    'state', 'blocked',
+    'revision', 4,
+    'events', jsonb_build_array(
+      jsonb_build_object('revision', 1, 'from', 'queued', 'to', 'planning'),
+      jsonb_build_object('revision', 2, 'from', 'planning', 'to', 'awaiting_approval'),
+      jsonb_build_object('revision', 3, 'from', 'awaiting_approval', 'to', 'executing'),
+      jsonb_build_object('revision', 4, 'from', 'executing', 'to', 'blocked')
+    )
+  );
+  v_rejected := false;
+  BEGIN
+    PERFORM public.evo_update_owner_engineering_task(v_task_id, v_owner, 3, v_snapshot);
+  EXCEPTION WHEN serialization_failure THEN
+    v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'An owner updated a task while a hosted worker held an active lease.';
+  END IF;
+
+  IF (SELECT revision FROM private.evo_engineering_tasks WHERE task_id = v_task_id) <> 3 THEN
+    RAISE EXCEPTION 'A rejected owner update changed the active worker task revision.';
+  END IF;
+END;
+$evo_owner_write$;
+
 DO $evo_lease_acl$
 BEGIN
-  IF has_function_privilege('anon', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
+  IF has_function_privilege('anon', 'public.evo_update_owner_engineering_task(text,uuid,integer,jsonb)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.evo_update_owner_engineering_task(text,uuid,integer,jsonb)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.evo_update_owner_engineering_task(text,uuid,integer,jsonb)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE')
      OR has_function_privilege('service_role', 'public.evo_update_engineering_task(text,integer,jsonb)', 'EXECUTE')
