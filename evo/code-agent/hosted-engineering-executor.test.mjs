@@ -66,6 +66,8 @@ function createStore(initial) {
 const workspace = {
   async createWorkspaceTask(args) {
     assert.equal(args.taskId, "task-hosted-exec-0001");
+    assert.equal(args.allowFetchedBase, true);
+    assert.equal(args.baseRef, "feat/astrion-racing-foundation");
     assert.equal(args.approval.taskHash, proposalHash);
     assert.match(args.approval.branch, /^evo\/task-[a-f0-9]{20}$/);
     assert.match(args.approval.nonce, /^[a-f0-9]{32}$/);
