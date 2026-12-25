@@ -61,8 +61,7 @@ export async function createEngineeringPlan({
     throw new Error("AI Security Guardian blocked engineering objective: " + guardedObjective.reason + ".");
   }
   // An empty context is allowed; the objective remains the only model input evidence.
-  const guardedContext = repositoryContext.trim()
-    ? evaluateAiProposal({
+  const guardedContext = repositoryContext.trim() ? evaluateAiProposal({
         provider: "engineering-planner", action: "summarize", source: "repository",
         content: repositoryContext
       })
