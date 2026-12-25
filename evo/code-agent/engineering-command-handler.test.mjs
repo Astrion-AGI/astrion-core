@@ -624,3 +624,45 @@ test("orchestrator requires controller checkpoint and exact verified CI before p
     evidence: { ci: { verified: true, workflow: "ASTRION quality checks", conclusion: "success", commitSha, requiredJobCount: 9, jobs: Array(9).fill({}), evidenceSha256: "a".repeat(64) } }
   }), /verified nine-job CI evidence/);
 });
+
+test("stale CI finalizer cannot overwrite a newer durable task revision", async () => {
+  const store = createStore(awaitingApprovalTask());
+  const { adapter } = createAdapterState();
+  let releaseEvidence;
+  let evidenceStarted;
+  const evidenceGate = new Promise(resolve => { releaseEvidence = resolve; });
+  const started = new Promise(resolve => { evidenceStarted = resolve; });
+  const handle = handlerFor({
+    store,
+    adapter,
+    ciReaderFactory: () => ({
+      async findLatestQualityRun() {
+        return { runId: 654321, status: "completed", conclusion: "success" };
+      },
+      async fetchEvidence() {
+        evidenceStarted();
+        await evidenceGate;
+        return { run: successfulRun(), jobs: successfulJobs() };
+      }
+    })
+  });
+  const taskHash = store.current().proposalHash;
+  await handle("engineering-task-approve", { taskId, taskHash }, owner);
+  const finalizing = handle("engineering-task-approve", {
+    taskId, taskHash, phase: "finalize"
+  }, owner);
+  await started;
+
+  const current = store.current();
+  const stopped = transitionEngineeringTask(current, {
+    to: "blocked",
+    actor: "evo-controller",
+    message: "A newer controller decision superseded CI finalization."
+  });
+  await store.save(stopped, current.revision);
+  releaseEvidence();
+
+  await assert.rejects(finalizing, /optimistic revision conflict/);
+  assert.equal(store.current().state, "blocked");
+  assert.equal(store.current().revision, stopped.revision);
+});
