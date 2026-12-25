@@ -151,6 +151,9 @@ export function replayEngineeringTaskEvents(task) {
           !STATES.has(event.to)) {
         return invalid("malformed_event");
       }
+      if (event.to === "executing" && event.actor !== task.requestedBy) {
+        return invalid("unauthorized_execution_actor");
+      }
 
       if (index === 0) {
         if (event.revision === 0) {
