@@ -122,11 +122,11 @@ test("persists a non-replayable execution marker before the first workspace writ
     stored: { snapshot: task, revision: task.revision },
     store,
     workspace: {
-      async createWorkspaceTask() {
+      async createWorkspaceTask(args) {
         markerObserved = store.current.snapshot.state === "testing" &&
           store.current.snapshot.result.hostedExecution.status === "execution_started" &&
           store.current.snapshot.result.hostedExecution.tests.length === 0;
-        return workspace.createWorkspaceTask({});
+        return workspace.createWorkspaceTask(args);
       },
       async removeWorkspaceTask(args) { return workspace.removeWorkspaceTask(args); }
     },
