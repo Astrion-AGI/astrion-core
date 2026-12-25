@@ -72,6 +72,7 @@ test("processes at most one approved task after compatibility is proven", async 
     },
     processTask: async args => {
       calls.worker = args;
+      assert.equal(typeof args.advanceLifecycle, "function");
       return {
         processed: true, taskId: "task-runner-0001", status: "blocked",
         leaseReleased: true, recovery: { reason: "lease_history_incomplete" },
