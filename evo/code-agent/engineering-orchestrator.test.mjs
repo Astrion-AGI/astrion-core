@@ -19,7 +19,7 @@ const proposal = { objective: "Implement a safe operator foundation.", files: [
 ] };
 
 function planningTask() {
-  let task = createEngineeringTask({ taskId, objective: "Build supervised Codespace engineering orchestration.", requestedBy: owner, repository: "Astrion-AGI/astrion-core", baseRef: "feat/evo-workspace-agent-runtime", createdAt: at });
+  let task = createEngineeringTask({ taskId, objective: "Build supervised Codespace engineering orchestration.", requestedBy: owner, repository: "Astrion-AGI/astrion-core", baseRef: "feat/evo-workspace-agent-runtime", baseSha: "a".repeat(40), createdAt: at });
   task = transitionEngineeringTask(task, { to: "inspecting", actor: "worker", message: "Repository inspection started.", at });
   task = transitionEngineeringTask(task, { to: "planning", actor: "worker", message: "Inspection completed; planning implementation.", at });
   return task;
@@ -37,6 +37,7 @@ test("rejects unsafe identifiers, refs and malformed objectives", () => {
   assert.throws(() => createEngineeringTask({ taskId: "../oops", objective: "x", requestedBy: owner, repository: "a/b", baseRef: "main" }), /task ID/);
   assert.throws(() => createEngineeringTask({ taskId, objective: "x", requestedBy: owner, repository: "a/b", baseRef: "../main" }), /unsafe/);
   assert.throws(() => createEngineeringTask({ taskId, objective: " ", requestedBy: owner, repository: "a/b", baseRef: "main" }), /Objective/);
+  assert.throws(() => createEngineeringTask({ taskId, objective: "x", requestedBy: owner, repository: "a/b", baseRef: "main", baseSha: "bad" }), /Base commit SHA/);
 });
 
 test("validates bounded plans and forces owner approval on code-writing steps", () => {
@@ -68,6 +69,9 @@ test("only the requesting owner can approve and approvals bind to exact proposal
   assert.equal(getEngineeringTaskCapabilities(task).canExecuteCode, true);
   assert.throws(() => consumeEngineeringApproval(task, { approvedBy: owner, taskHash: "b".repeat(64) }), /exact current proposal hash/);
   const changedProposal = { ...task, proposalHash: "b".repeat(64) };
+  const changedBase = { ...task, baseSha: "b".repeat(40) };
+  assert.equal(getEngineeringTaskCapabilities(changedBase).canExecuteCode, false);
+  assert.throws(() => consumeEngineeringApproval(changedBase, { approvedBy: owner, taskHash: hash }), /No valid unconsumed approval/);
   assert.throws(() => consumeEngineeringApproval(changedProposal, { approvedBy: owner, taskHash: hash }), /exact current proposal hash/);
   assert.equal(getEngineeringTaskCapabilities(changedProposal).canExecuteCode, false);
   assert.throws(() => consumeEngineeringApproval(task, { approvedBy: "other-owner", taskHash: hash }), /Only the requesting owner/);
