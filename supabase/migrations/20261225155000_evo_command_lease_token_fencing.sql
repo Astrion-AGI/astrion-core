@@ -253,6 +253,8 @@ begin
         error = null, completed_at = now(), lease_expires_at = null, lease_token = null
     where id = p_id and status = 'running' and lease_token = p_lease_token
       and lease_expires_at > now();
+    get diagnostics changed = row_count;
+    if changed <> 1 then return false; end if;
     insert into private.evo_control_command_events(command_id,event_type,attempt,details)
     values (p_id,'completed',attempts,jsonb_build_object('lease_fenced', true));
   elsif p_retryable and safe_retry and attempts < attempt_limit then
@@ -263,6 +265,8 @@ begin
         completed_at = null, lease_expires_at = null, lease_token = null
     where id = p_id and status = 'running' and lease_token = p_lease_token
       and lease_expires_at > now();
+    get diagnostics changed = row_count;
+    if changed <> 1 then return false; end if;
     insert into private.evo_control_command_events(command_id,event_type,attempt,details)
     values (p_id,'retry_scheduled',attempts,jsonb_build_object('delay_seconds',retry_delay,'lease_fenced',true));
   else
@@ -273,16 +277,17 @@ begin
         dead_lettered_at = case when next_status = 'dead_letter' then now() else null end
     where id = p_id and status = 'running' and lease_token = p_lease_token
       and lease_expires_at > now();
+    get diagnostics changed = row_count;
+    if changed <> 1 then return false; end if;
     insert into private.evo_control_command_events(command_id,event_type,attempt,details)
     values (p_id,
       case when next_status = 'dead_letter' then 'dead_lettered' else 'failed' end,
       attempts,jsonb_build_object('retryable',p_retryable,'safe_retry',safe_retry,'lease_fenced',true));
   end if;
 
-  get diagnostics changed = row_count;
-  return changed = 1;
+  return true;
 end;
-$$;
+$;
 
 -- The old ID-only signatures are intentionally disabled for every role,
 -- including service_role. Only the lease-token signatures can mutate a claim.
