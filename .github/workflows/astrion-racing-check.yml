@@ -101,6 +101,22 @@ jobs:
           fi
           grep -F "ASTRION Racing simulation passed" /tmp/godot-simulation.log
 
+      - name: Run isolated bicycle dynamics benchmark
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/bicycle_dynamics_regression.gd 2>&1 | tee /tmp/godot-bicycle-lab.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Bicycle dynamics lab exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:|physics lab failed' /tmp/godot-bicycle-lab.log; then
+            echo "::error::Godot reported a bicycle dynamics regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION bicycle physics lab passed" /tmp/godot-bicycle-lab.log
+
       - name: Capture a real rendered frame with software OpenGL
         shell: bash
         run: |
