@@ -116,19 +116,25 @@ export async function applyApprovedEngineeringProposal({
   }
 
   const changedFiles = preflight.map(file => ({ path: file.path, operation: file.operation }));
-  const checkpointTask = transitionEngineeringTask(executingTask, {
-    to: "executing",
-    actor: approvedBy,
-    message: "Atomic task branch is confirmed; execution checkpoint recorded for crash recovery.",
-    evidence: {
-      branch: branchName,
-      commitSha: branchCommitSha,
-      treeSha,
-      baseCommitSha: expectedBaseSha,
-      changedFiles,
-      approvalConsumed: true
-    }
-  });
+  const checkpointEvidence = {
+    branch: branchName,
+    commitSha: branchCommitSha,
+    treeSha,
+    baseCommitSha: expectedBaseSha,
+    changedFiles,
+    approvalConsumed: true
+  };
+  // Keep the checkpoint in the original awaiting_approval -> executing
+  // revision. This lets the worker persist one recoverable executing snapshot
+  // without introducing an uncheckpointed intermediate revision.
+  const checkpointTask = JSON.parse(JSON.stringify(executingTask));
+  checkpointTask.result = {
+    ...(checkpointTask.result && typeof checkpointTask.result === "object" ? checkpointTask.result : {}),
+    ...checkpointEvidence
+  };
+  const lastEvent = checkpointTask.events[checkpointTask.events.length - 1];
+  lastEvent.message = "Atomic task branch is confirmed; durable execution checkpoint recorded.";
+  lastEvent.evidence = checkpointEvidence;
 
   return Object.freeze({
     task: checkpointTask,
