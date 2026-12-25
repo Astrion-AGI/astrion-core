@@ -14,7 +14,7 @@
 
 Before the worker can attempt a task claim, it calls the service-role-only, read-only `evo_check_engineering_schema_compatibility` RPC. The worker fails closed if the RPC is unavailable, the migration registry cannot be read, the evidence is malformed, or any required version is missing.
 
-The probe requires all four fenced-write migrations:
+The worker compatibility preflight requires these four fenced-write migrations plus the durable task-event-history migration:
 - `20261225153000_evo_lease_bound_task_updates.sql`
 - `20261225154000_evo_owner_task_updates.sql`
 - `20261225155000_evo_command_lease_token_fencing.sql`
@@ -86,7 +86,7 @@ Everything else in the bounded engineering cycle should be automated once the ow
 - A pre-write `executing` task may resume only when the complete lease history is available, the claim count is below the three-claim ceiling, the task event chain is valid, and the exact consumed owner approval still binds to the same proposal and base commit.
 - A `testing` task may finalize only when the hosted executor's full persisted-checkpoint integrity verifier accepts all test suites, sandbox evidence, branch/file bindings and timestamps.
 - Missing/truncated lease history, corrupt task events, exhausted claims, missing approval, invalid checkpoints and ambiguous interruption after the write boundary are saved as `blocked` with a structured recovery reason. The worker never repeats an ambiguous write.
-- The claim response extension and worker integration are committed on the feature branch only. The associated migration remains unapplied to live Supabase; hosted engineering remains disabled.
+- The claim response extension and worker integration are committed on the feature branch only. The associated migration `20261225170000_evo_durable_task_event_history.sql` remains unapplied to live Supabase; hosted engineering remains disabled.
 
 ## Scheduled hosted engineering runner (25 December 2026)
 
@@ -100,7 +100,7 @@ Everything else in the bounded engineering cycle should be automated once the ow
 ## Read-only hosted-worker health monitor (25 December 2026)
 
 - `.github/workflows/evo-hosted-engineering-health.yml` runs every 15 minutes and can also be dispatched manually.
-- It has read-only GitHub Actions permissions and inspects only the latest worker workflow run on `main`; it never connects to Supabase, claims a task, changes task state, or calls a model/provider.
+- It has read-only GitHub Actions permissions and inspects only the latest worker workflow run on the same Git ref that launched the monitor; slash-separated branch names are URL-encoded and unsafe refs are rejected. It never connects to Supabase, claims a task, changes task state, or calls a model/provider.
 - When hosted engineering is disabled, it reports `disabled` without querying the GitHub API or raising an alert.
 - If enabled, it reports recent success, a currently active invocation, missing history, failed/cancelled runs, invalid timestamps, stuck invocations, or stale success. Unhealthy states fail the monitor job so GitHub Actions notifications can surface the issue.
 - A completed success is considered fresh for 25 minutes; an active invocation is considered stuck after 12 minutes. The worker itself has a 10-minute job timeout and a five-minute schedule.
