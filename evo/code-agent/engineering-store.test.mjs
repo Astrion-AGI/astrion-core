@@ -72,3 +72,59 @@ test("rejects stale revisions, malformed task IDs and unsupported states", async
   await assert.rejects(() => store.save(next, 0, { ownerId: "00000000-0000-4000-8000-000000000002" }), /verified worker lease owner or matching task owner/);
   await assert.rejects(() => store.create({ ...task, state: "executing" }), /new queued/);
 });
+
+
+const compatibleEvidence = {
+  compatible: true,
+  registry_available: true,
+  required_versions: ["20261225153000", "20261225154000", "20261225155000", "20261225161000"],
+  applied_versions: ["20261225153000", "20261225154000", "20261225155000", "20261225161000"],
+  missing_versions: []
+};
+
+test("schema compatibility probe accepts only complete exact migration evidence", async () => {
+  const calls = [];
+  const store = new EngineeringTaskStore({
+    supabaseUrl: "https://example.supabase.co",
+    serviceKey: "test-service-key",
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      return new Response(JSON.stringify(compatibleEvidence), { status: 200 });
+    }
+  });
+  assert.equal(await store.checkSchemaCompatibility(), true);
+  assert.match(calls[0].url, /rpc\\/evo_check_engineering_schema_compatibility$/);
+  assert.deepEqual(JSON.parse(calls[0].options.body), {});
+});
+
+test("schema compatibility probe fails closed for missing registry, migrations and malformed evidence", async () => {
+  const invalidEvidence = [
+    { ...compatibleEvidence, registry_available: false },
+    { ...compatibleEvidence, compatible: false },
+    { ...compatibleEvidence, missing_versions: ["20261225161000"] },
+    { ...compatibleEvidence, applied_versions: ["20261225153000"] },
+    { ...compatibleEvidence, required_versions: ["unexpected"] },
+    { ...compatibleEvidence, applied_versions: [null, ...compatibleEvidence.applied_versions] },
+    null,
+    []
+  ];
+  for (const evidence of invalidEvidence) {
+    const store = new EngineeringTaskStore({
+      supabaseUrl: "https://example.supabase.co",
+      serviceKey: "test-service-key",
+      fetchImpl: async () => new Response(JSON.stringify(evidence), { status: 200 })
+    });
+    await assert.rejects(store.checkSchemaCompatibility(), /compatibility/);
+  }
+});
+
+test("schema compatibility probe fails closed when the RPC is missing or unavailable", async () => {
+  for (const status of [404, 500]) {
+    const store = new EngineeringTaskStore({
+      supabaseUrl: "https://example.supabase.co",
+      serviceKey: "test-service-key",
+      fetchImpl: async () => new Response("{}", { status })
+    });
+    await assert.rejects(store.checkSchemaCompatibility(), new RegExp("HTTP " + status));
+  }
+});
