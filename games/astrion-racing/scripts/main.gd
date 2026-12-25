@@ -7,9 +7,10 @@ const ROAD_WIDTH := 18.0
 const TRACK_RADIUS_X := 112.0
 const TRACK_RADIUS_Z := 158.0
 const TRACK_SEGMENTS := 128
-const ACCELERATION := 34.0
-const MAX_SPEED := 92.0
-const BRAKE_POWER := 58.0
+const ACCELERATION := 6.0 # m/s^2: progressive arcade acceleration
+const MAX_SPEED := 75.0 # 270 km/h provisional cap
+const BRAKE_POWER := 28.0 # m/s^2; braking stops instead of reversing
+const COAST_DECELERATION := 6.0
 const STEERING_RATE := 2.0
 const TAU := PI * 2.0
 
@@ -38,6 +39,19 @@ var opponent_angles: Array[float] = []
 var opponent_speeds: Array[float] = [72.0, 78.0, 84.0]
 var opponent_offsets: Array[float] = [-3.4, 0.0, 3.4]
 var race_position_label: Label
+
+static func resolve_steering_input(left_action: float, right_action: float, left_touch: bool, right_touch: bool) -> float:
+	# Positive steering means left. The oval's side vector points to the driver's left.
+	var input_value := left_action - right_action
+	input_value += (1.0 if left_touch else 0.0) - (1.0 if right_touch else 0.0)
+	return clampf(input_value, -1.0, 1.0)
+
+static func calculate_speed(current_speed: float, throttle: float, brake_input: float, delta: float) -> float:
+	if throttle > 0.0:
+		return minf(current_speed + ACCELERATION * throttle * delta, MAX_SPEED)
+	if brake_input > 0.0:
+		return move_toward(current_speed, 0.0, BRAKE_POWER * brake_input * delta)
+	return move_toward(current_speed, 0.0, COAST_DECELERATION * delta)
 
 func _ready() -> void:
 	_build_world()
@@ -553,20 +567,18 @@ func _process(delta: float) -> void:
 
 	var throttle := maxf(Input.get_action_strength("accelerate"), 1.0 if touch_accelerate else 0.0)
 	var brake_input := maxf(Input.get_action_strength("brake"), 1.0 if touch_brake else 0.0)
-	var steer_input := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
-	steer_input = clampf(steer_input + (1.0 if touch_right else 0.0) - (1.0 if touch_left else 0.0), -1.0, 1.0)
-
-	if throttle > 0.0:
-		speed = minf(speed + ACCELERATION * throttle * delta, MAX_SPEED)
-	elif brake_input > 0.0:
-		speed = move_toward(speed, -MAX_SPEED * 0.25, BRAKE_POWER * brake_input * delta)
-	else:
-		speed = move_toward(speed, 0.0, 10.0 * delta)
+	var steer_input := resolve_steering_input(
+		Input.get_action_strength("steer_left"),
+		Input.get_action_strength("steer_right"),
+		touch_left,
+		touch_right
+	)
+	speed = calculate_speed(speed, throttle, brake_input, delta)
 
 	race_elapsed += delta
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
 	var lateral_limit := ROAD_WIDTH * 0.5 - 2.0
-	var desired_lateral_offset := lateral_offset + steering * (5.0 + absf(speed) * 0.08) * delta
+	var desired_lateral_offset := lateral_offset + steering * (2.5 + absf(speed) * 0.03) * delta
 	var barrier_contact := desired_lateral_offset < -lateral_limit or desired_lateral_offset > lateral_limit
 	lateral_offset = clampf(desired_lateral_offset, -lateral_limit, lateral_limit)
 	if barrier_contact:
