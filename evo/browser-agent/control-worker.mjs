@@ -1,6 +1,6 @@
 import { spawn, execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
@@ -8,6 +8,7 @@ import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRe
 import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests, removeWorkspaceTask } from "../code-agent/workspace-agent.mjs";
 import { executeApprovedEngineeringTask } from "../code-agent/hosted-engineering-executor.mjs";
+import { validateCodeReadPaths } from "../code-agent/write-policy.mjs";
 import { createAutonomyMission, evaluateAutonomyAction } from "../code-agent/autonomy-kernel.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
@@ -81,6 +82,39 @@ function assertZeroCostModelPermission(action, state) {
   if (decision.decision !== "allow") {
     throw new Error("E.V.O. model call blocked by zero-cost policy: " + decision.reason + ".");
   }
+}
+
+async function readEngineeringTaskSnapshots(payload, requestedBy) {
+  if (!requestedBy) throw new Error("An authenticated owner is required to read engineering task source.");
+  const stored = await engineeringTaskStore.get(payload.taskId);
+  if (!stored || stored.requested_by !== requestedBy) throw new Error("Engineering task was not found for this owner.");
+  const task = stored.snapshot;
+  if (!["inspecting", "planning", "repairing"].includes(task.state)) {
+    throw new Error("Source snapshots are available only while an engineering task is being inspected, planned or repaired.");
+  }
+  const paths = validateCodeReadPaths(payload.paths);
+  if (typeof task.baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(task.baseSha)) {
+    throw new Error("The engineering task has no pinned base commit.");
+  }
+  const currentBaseSha = await resolveHostedBaseSha(task.baseRef);
+  if (currentBaseSha !== task.baseSha) {
+    throw new Error("The task base ref has moved since registration. Create a fresh task before generating a proposal.");
+  }
+  const files = [];
+  for (const filePath of paths) {
+    const result = await execFile("git", ["show", task.baseSha + ":" + filePath], {
+      cwd: REPOSITORY_ROOT, timeout: 10_000, maxBuffer: 250_000, encoding: "utf8", windowsHide: true
+    });
+    const content = String(result.stdout || "");
+    const bytes = Buffer.byteLength(content, "utf8");
+    if (bytes > 200_000) throw new Error("Source file exceeds the 200 KB read limit: " + filePath);
+    const sha = createHash("sha1")
+      .update("blob " + bytes + "\\0")
+      .update(content)
+      .digest("hex");
+    files.push({ path: filePath, content, sha });
+  }
+  return { taskId: task.taskId, baseRef: task.baseRef, baseSha: task.baseSha, files };
 }
 
 async function resolveHostedBaseSha(baseRef) {
@@ -347,6 +381,7 @@ async function execute(row) {
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
     return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision, status: "executing" };
   }
+  if (request?.workspace === "engineering-task-read") return readEngineeringTaskSnapshots(payload, row.requested_by);
   if (request?.workspace === "engineering-task-get") {
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
