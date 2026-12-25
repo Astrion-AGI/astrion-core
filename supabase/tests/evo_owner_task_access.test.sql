@@ -74,9 +74,15 @@ DECLARE
   result jsonb;
   rejected boolean;
 BEGIN
-  SELECT snapshot INTO original
-    FROM private.evo_engineering_tasks
-   WHERE task_id = 'task-owner-read-001';
+  original := jsonb_build_object(
+    'taskId', 'task-owner-read-001',
+    'requestedBy', '31111111-1111-4111-8111-111111111111',
+    'repository', 'Astrion-AGI/astrion-core',
+    'baseRef', 'main',
+    'state', 'queued',
+    'revision', 0,
+    'events', jsonb_build_array(jsonb_build_object('revision', 0, 'to', 'queued'))
+  );
 
   candidate := jsonb_set(original, '{requestedBy}',
     to_jsonb('32222222-2222-4222-8222-222222222222'::text));
