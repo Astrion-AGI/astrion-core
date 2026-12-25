@@ -6,11 +6,8 @@ import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRe
 import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
-import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
-import { createGitHubAtomicAdapter } from "../code-agent/github-atomic-adapter.mjs";
-import { createGitHubCiEvidenceReader } from "../code-agent/github-ci-evidence-reader.mjs";
-import { beginApprovedEngineeringExecution, finalizeEngineeringTaskFromGitHub } from "../code-agent/engineering-pipeline.mjs";
+import { createEngineeringTaskCommandHandler } from "../code-agent/engineering-command-handler.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
@@ -34,40 +31,12 @@ if (!BASE.startsWith("https://") || !KEY) {
 
 const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
 
-async function enqueueEngineeringFinalization(taskId) {
-  return request("rpc/evo_enqueue_engineering_finalize", { p_task_id: taskId });
-}
-
-async function finalizeStoredEngineeringTask(stored) {
-  if (stored.snapshot.state === "ready_for_review") {
-    return {
-      task: stored.snapshot,
-      revision: stored.revision,
-      alreadyFinalized: true,
-      readyForOwnerReview: true,
-      pullRequestCreated: false,
-      merged: false,
-      deployed: false
-    };
-  }
-  if (stored.snapshot.state !== "testing") throw new Error("Only a task awaiting commit-bound CI can be finalized.");
-  const githubToken = process.env.ASTRION_GITHUB_TOKEN || process.env.GITHUB_TOKEN;
-  if (!githubToken) throw new Error("A GitHub token is required to verify commit-bound quality evidence.");
-  const finalized = await finalizeEngineeringTaskFromGitHub({
-    task: stored.snapshot,
-    ciReader: createGitHubCiEvidenceReader({ token: githubToken })
-  });
-  const saved = await engineeringTaskStore.save(finalized.task, stored.revision);
-  return {
-    task: saved?.snapshot || finalized.task,
-    revision: saved?.revision ?? finalized.task.revision,
-    ci: finalized.ci,
-    readyForOwnerReview: true,
-    pullRequestCreated: false,
-    merged: false,
-    deployed: false
-  };
-}
+const handleEngineeringTaskCommand = createEngineeringTaskCommandHandler({
+  store: engineeringTaskStore,
+  getGitHubToken: () => process.env.ASTRION_GITHUB_TOKEN || process.env.GITHUB_TOKEN,
+  allowedRepository: (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core"),
+  enqueueFinalization: taskId => request("rpc/evo_enqueue_engineering_finalize", { p_task_id: taskId })
+});
 
 const handleCodespacesCommand = createCodespacesCommandHandler();
 
@@ -210,151 +179,14 @@ async function execute(row) {
     return { ...state, worker: "codespace", checkedAt: new Date().toISOString() };
   }
   const request = createBrowserApiRequest(row.command, payload);
+  const engineeringResult = await handleEngineeringTaskCommand(request?.workspace, payload, row.requested_by);
+  if (engineeringResult !== null) return engineeringResult;
   if (request?.workspace === "status") return getWorkspaceStatus(payload.taskId);
   if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
   if (request?.workspace === "apply") return payload.approval?.existingTask === true
     ? applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
     : createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
   if (request?.workspace === "test") return runWorkspaceTests(payload);
-  if (request?.workspace === "engineering-task-create") {
-    if (!row.requested_by) throw new Error("An authenticated owner is required to create an engineering task.");
-    const allowedRepository = (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core");
-    if (payload.repository !== allowedRepository) throw new Error("Engineering tasks are restricted to the configured ASTRION repository.");
-    const task = createEngineeringTask({ ...payload, requestedBy: row.requested_by });
-    const stored = await engineeringTaskStore.create(task);
-    return { task: stored?.snapshot || task, revision: stored?.revision ?? task.revision };
-  }
-  if (request?.workspace === "engineering-task-transition") {
-    const stored = await engineeringTaskStore.get(payload.taskId);
-    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    const next = transitionEngineeringTask(stored.snapshot, { to: payload.to, actor: "evo-worker", message: payload.message, evidence: payload.evidence ?? null });
-    const saved = await engineeringTaskStore.save(next, stored.revision);
-    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
-  }
-  if (request?.workspace === "engineering-task-attach") {
-    const stored = await engineeringTaskStore.get(payload.taskId);
-    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    let next = attachEngineeringPlan(stored.snapshot, payload.plan, { actor: "evo-worker" });
-    let saved = await engineeringTaskStore.save(next, stored.revision);
-    next = attachEngineeringProposal(saved?.snapshot || next, payload.proposal, { actor: "evo-worker", repairAttempt: payload.repairAttempt ?? 0 });
-    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
-    next = transitionEngineeringTask(saved?.snapshot || next, { to: "awaiting_approval", actor: "evo-worker", message: "Validated plan and exact code proposal are ready for owner approval." });
-    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
-    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
-  }
-  if (request?.workspace === "engineering-task-approve") {
-    if (!row.requested_by) throw new Error("An authenticated owner is required to approve engineering work.");
-    const stored = await engineeringTaskStore.get(payload.taskId);
-    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    if (payload.phase === "finalize") {
-      if (payload.taskHash !== stored.snapshot.proposalHash) throw new Error("CI finalization phase must match the task's exact approved proposal hash.");
-      return finalizeStoredEngineeringTask(stored);
-    }
-    if (stored.snapshot.state === "executing") {
-      const checkpoint = stored.snapshot.result;
-      if (!checkpoint || typeof checkpoint.branch !== "string" ||
-          !/^[a-f0-9]{40}$/.test(checkpoint.commitSha || "") ||
-          !/^[a-f0-9]{40}$/.test(checkpoint.treeSha || "") ||
-          !/^[a-f0-9]{40}$/.test(checkpoint.baseCommitSha || "")) {
-        throw new Error("Execution checkpoint is incomplete; refusing to repeat repository writes.");
-      }
-      const recovered = transitionEngineeringTask(stored.snapshot, {
-        to: "testing",
-        actor: "evo-ci-controller",
-        message: "Recovered the durable execution checkpoint after an interrupted task-state update.",
-        evidence: checkpoint
-      });
-      const saved = await engineeringTaskStore.save(recovered, stored.revision);
-      const finalizationCommandId = await enqueueEngineeringFinalization(payload.taskId);
-      return {
-        task: saved?.snapshot || recovered,
-        revision: saved?.revision ?? recovered.revision,
-        finalizationCommandId,
-        recoveredExecution: true,
-        execution: {
-          branch: checkpoint.branch,
-          commitSha: checkpoint.commitSha,
-          changedFiles: checkpoint.changedFiles,
-          approvalConsumed: checkpoint.approvalConsumed,
-          testsExecuted: false,
-          pullRequestCreated: false,
-          merged: false,
-          deployed: false
-        },
-        message: "Recovered the already-created task branch from its durable checkpoint; no repository writes were repeated."
-      };
-    }
-    if (stored.snapshot.state === "ready_for_review") {
-      return {
-        task: stored.snapshot,
-        revision: stored.revision,
-        alreadyFinalized: true,
-        readyForOwnerReview: true,
-        pullRequestCreated: false,
-        merged: false,
-        deployed: false
-      };
-    }
-    if (stored.snapshot.state === "testing") {
-      const finalizationCommandId = await enqueueEngineeringFinalization(payload.taskId);
-      return {
-        task: stored.snapshot,
-        revision: stored.revision,
-        finalizationCommandId,
-        alreadyExecuting: true,
-        message: "This approved task already has a durable execution commit; CI finalization is queued or already queued."
-      };
-    }
-    if (stored.snapshot.state !== "awaiting_approval") {
-      throw new Error("The engineering task is not awaiting approval or recoverable execution.");
-    }
-    const githubToken = process.env.ASTRION_GITHUB_TOKEN || process.env.GITHUB_TOKEN;
-    if (!githubToken) throw new Error("A GitHub token with repository contents-write permission is required for approved code execution.");
-    const adapter = createGitHubAtomicAdapter({ token: githubToken });
-    const base = await adapter.resolveRef(stored.snapshot.repository, stored.snapshot.baseRef);
-    const approvedTask = recordEngineeringApproval(stored.snapshot, {
-      approvedBy: row.requested_by, taskHash: payload.taskHash, expiresAt: Date.now() + 5 * 60_000
-    });
-    const approvalSaved = await engineeringTaskStore.save(approvedTask, stored.revision);
-    const started = await beginApprovedEngineeringExecution({
-      task: approvalSaved?.snapshot || approvedTask,
-      approvedBy: row.requested_by,
-      baseCommitSha: base.sha,
-      baseTreeSha: base.treeSha,
-      adapter
-    });
-    const executingSaved = await engineeringTaskStore.save(
-      started.execution.task,
-      approvalSaved?.revision ?? approvedTask.revision
-    );
-    const saved = await engineeringTaskStore.save(
-      started.task,
-      executingSaved?.revision ?? started.execution.task.revision
-    );
-    const finalizationCommandId = await enqueueEngineeringFinalization(payload.taskId);
-    return {
-      task: saved?.snapshot || started.task,
-      revision: saved?.revision ?? started.task.revision,
-      finalizationCommandId,
-      execution: {
-        branch: started.execution.branch,
-        commitSha: started.execution.commitSha,
-        changedFiles: started.execution.changedFiles,
-        approvalConsumed: started.execution.approvalConsumed,
-        testsExecuted: false,
-        pullRequestCreated: false,
-        merged: false,
-        deployed: false
-      },
-      message: "Approved proposal committed to an isolated task branch. Commit-bound CI finalization was automatically queued with bounded retries."
-    };
-  }
-  if (request?.workspace === "engineering-task-get") {
-    const stored = await engineeringTaskStore.get(payload.taskId);
-    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    return { task: stored.snapshot, revision: stored.revision };
-  }
-
   if (request?.workspace === "code-generate") return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." };
   if (request?.workspace === "code-repair") return { proposal: await repairCodeTask(payload), requiresOwnerApproval: true, message: "Generated repair proposal only. Review it and approve the exact task before any files are written." };
   if (request) {
