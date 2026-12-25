@@ -59,7 +59,7 @@ export async function readEngineeringTaskSnapshots({
       throw new Error("Source file exceeds the 200 KB read limit: " + filePath);
     }
     const sha = createHash("sha1")
-      .update("blob " + bytes + "\\0")
+      .update("blob " + bytes + "\0")
       .update(content)
       .digest("hex");
     files.push({ path: filePath, content, sha });
