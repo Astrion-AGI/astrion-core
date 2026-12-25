@@ -63,6 +63,22 @@ jobs:
             echo "::error::Godot reported a script or engine error during the smoke test"
             exit 1
           fi
+
+      - name: Run deterministic racing control regressions
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/racing_regression.gd 2>&1 | tee /tmp/godot-regression.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Racing regression checks exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:|Assertion failed' /tmp/godot-regression.log; then
+            echo "::error::Godot reported a racing regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION Racing regression checks passed" /tmp/godot-regression.log
   export-android-debug:
     name: Build Android debug APK
     needs: validate
