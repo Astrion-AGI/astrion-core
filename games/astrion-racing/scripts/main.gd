@@ -479,7 +479,11 @@ func _build_car() -> void:
 	car = Node3D.new()
 	add_child(car)
 
-	_add_box_part(car, Vector3(2.08, 0.52, 4.55), Vector3(0.0, 0.14, 0.0), Color(0.035, 0.28, 0.82), 0.24, 0.62)
+	# Rounded continuous body shell replaces the old hard-edged rectangular slab.
+	_add_ellipsoid_part(car, "PlayerSculptedBody", Vector3(2.12, 0.58, 4.72), Vector3(0.0, 0.13, 0.0), Color(0.035, 0.28, 0.82), 0.22, 0.58)
+	for x in [-0.94, 0.94]:
+		for z in [-1.38, 1.38]:
+			_add_ellipsoid_part(car, "WheelArch", Vector3(0.34, 0.34, 0.76), Vector3(x, 0.08, z), Color(0.035, 0.28, 0.82), 0.24, 0.58)
 	_add_box_part(car, Vector3(1.98, 0.22, 4.25), Vector3(0.0, -0.12, 0.05), Color(0.025, 0.03, 0.045), 0.62)
 	# Aero details: splitter, grille, side skirts and rear diffuser.
 	_add_box_part(car, Vector3(2.12, 0.1, 0.3), Vector3(0.0, -0.17, -2.2), Color(0.012, 0.016, 0.022), 0.42, 0.35)
@@ -505,10 +509,11 @@ func _build_car() -> void:
 		exhaust.position = Vector3(x, -0.02, 2.34)
 		exhaust.material_override = exhaust_material
 		car.add_child(exhaust)
-	_add_box_part(car, Vector3(1.92, 0.14, 1.25), Vector3(0.0, 0.47, -1.48), Color(0.035, 0.28, 0.82), 0.24, 0.62)
-	_add_box_part(car, Vector3(1.9, 0.13, 0.82), Vector3(0.0, 0.45, 1.62), Color(0.035, 0.28, 0.82), 0.24, 0.62)
+	_add_ellipsoid_part(car, "SculptedFrontHood", Vector3(1.94, 0.18, 1.42), Vector3(0.0, 0.43, -1.45), Color(0.035, 0.28, 0.82), 0.22, 0.58)
+	_add_ellipsoid_part(car, "SculptedRearDeck", Vector3(1.88, 0.16, 0.94), Vector3(0.0, 0.42, 1.63), Color(0.035, 0.28, 0.82), 0.22, 0.58)
 
-	_add_box_part(car, Vector3(1.58, 0.58, 2.0), Vector3(0.0, 0.66, 0.12), Color(0.035, 0.065, 0.105), 0.16, 0.35)
+	# A lower, tapered canopy creates a recognisable sports-coupe silhouette.
+	_add_ellipsoid_part(car, "DarkGlassCanopy", Vector3(1.5, 0.62, 1.92), Vector3(0.0, 0.68, 0.1), Color(0.018, 0.045, 0.075), 0.12, 0.3)
 	_add_box_part(car, Vector3(1.42, 0.38, 0.07), Vector3(0.0, 0.72, -0.88), Color(0.06, 0.13, 0.2), 0.12, 0.25, Vector3(-18.0, 0.0, 0.0))
 	_add_box_part(car, Vector3(1.38, 0.34, 0.07), Vector3(0.0, 0.72, 1.1), Color(0.06, 0.13, 0.2), 0.12, 0.25, Vector3(18.0, 0.0, 0.0))
 
@@ -565,13 +570,13 @@ func _build_car() -> void:
 			player_wheel_meshes.append(tire)
 
 			var rim := MeshInstance3D.new()
-			var rim_mesh := CylinderMesh.new()
-			rim_mesh.top_radius = 0.22
-			rim_mesh.bottom_radius = 0.22
-			rim_mesh.height = 0.3
-			rim_mesh.radial_segments = 12
+			var rim_mesh := TorusMesh.new()
+			rim_mesh.inner_radius = 0.135
+			rim_mesh.outer_radius = 0.235
+			rim_mesh.rings = 10
+			rim_mesh.ring_segments = 20
 			rim.mesh = rim_mesh
-			rim.rotation_degrees.z = 90.0
+			rim.rotation_degrees.y = 90.0
 			rim.position = Vector3(x * 1.01, -0.12, z)
 			rim.material_override = rim_material
 			car.add_child(rim)
@@ -612,8 +617,8 @@ func _build_opponents() -> void:
 	for index in range(colors.size()):
 		var opponent_wheels: Array[MeshInstance3D] = []
 		var opponent := Node3D.new()
-		_add_box_part(opponent, Vector3(1.92, 0.48, 4.15), Vector3(0.0, 0.12, 0.0), colors[index], 0.3, 0.48)
-		_add_box_part(opponent, Vector3(1.48, 0.55, 1.85), Vector3(0.0, 0.62, 0.12), Color(0.025, 0.045, 0.07), 0.16, 0.28)
+		_add_ellipsoid_part(opponent, "OpponentSculptedBody", Vector3(1.98, 0.54, 4.34), Vector3(0.0, 0.12, 0.0), colors[index], 0.25, 0.46)
+		_add_ellipsoid_part(opponent, "OpponentGlassCanopy", Vector3(1.42, 0.58, 1.82), Vector3(0.0, 0.62, 0.12), Color(0.018, 0.045, 0.075), 0.12, 0.28)
 		_add_box_part(opponent, Vector3(1.72, 0.12, 0.42), Vector3(0.0, 0.43, -1.62), colors[index].lightened(0.18), 0.28, 0.35)
 		var tire_material := _material(Color(0.018, 0.02, 0.025), 0.96)
 		var rim_material := _material(Color(0.48, 0.54, 0.62), 0.26)
@@ -676,6 +681,21 @@ func _get_race_position() -> int:
 		if opponent_angle > track_angle:
 			opponents_ahead += 1
 	return opponents_ahead + 1
+
+func _add_ellipsoid_part(parent: Node3D, part_name: String, size: Vector3, position: Vector3, color: Color, roughness: float, metallic: float = 0.0) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.5
+	mesh.height = 1.0
+	mesh.radial_segments = 24
+	mesh.rings = 12
+	part.mesh = mesh
+	part.scale = size
+	part.position = position
+	part.material_override = _cached_box_material(color, roughness, metallic)
+	parent.add_child(part)
+	return part
 
 func _add_box_part(parent: Node3D, size: Vector3, position: Vector3, color: Color, roughness: float, metallic: float = 0.0, rotation_degrees: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
