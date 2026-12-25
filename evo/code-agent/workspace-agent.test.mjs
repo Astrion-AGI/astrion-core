@@ -11,7 +11,7 @@ const execFile = promisify(execFileCallback);
 const temp = await mkdtemp(path.join(os.tmpdir(), "astrion-evo-workspace-test-"));
 const repo = path.join(temp, "repo");
 process.env.ASTRION_WORKSPACE_ROOT = repo;
-const { createWorkspaceTask, applyWorkspaceTaskChanges, getWorkspaceStatus, readWorkspaceFile } = await import("./workspace-agent.mjs");
+const { createWorkspaceTask, applyWorkspaceTaskChanges, getWorkspaceStatus, readWorkspaceFile, runWorkspaceTests } = await import("./workspace-agent.mjs");
 
 async function git(args) {
   return execFile("git", args, { cwd: repo, encoding: "utf8" });
@@ -58,6 +58,8 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   assert.equal(await readFile(dirtyFile, "utf8"), "export const userChange = true;\n");
   const created = await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" });
   assert.match(created.content, /generated = 42/);
+  const productTests = await runWorkspaceTests({ taskId, suite: "product" });
+  assert.equal(productTests.passed, true, productTests.output);
   const repairTask = { objective: "Repair generated helper", files: [
     { path: "evo/code-agent/generated.mjs", operation: "update", content: "export const generated = 43;\\n", expectedSha: created.sha }
   ] };
