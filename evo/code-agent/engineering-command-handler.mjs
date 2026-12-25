@@ -36,6 +36,7 @@ export function createEngineeringTaskCommandHandler({
   adapterFactory = createGitHubAtomicAdapter,
   ciReaderFactory = createGitHubCiEvidenceReader,
   enqueueFinalization = async () => null,
+  allowedRepository = "Astrion-AGI/astrion-core",
   now = Date.now
 } = {}) {
   if (!store || typeof store.get !== "function" || typeof store.save !== "function" ||
@@ -44,7 +45,7 @@ export function createEngineeringTaskCommandHandler({
   }
   if (typeof getGitHubToken !== "function" || typeof adapterFactory !== "function" ||
       typeof ciReaderFactory !== "function" || typeof enqueueFinalization !== "function" ||
-      typeof now !== "function") {
+      typeof now !== "function" || typeof allowedRepository !== "string" || !allowedRepository.trim()) {
     throw new Error("Engineering task handler dependencies are invalid.");
   }
 
@@ -189,6 +190,7 @@ export function createEngineeringTaskCommandHandler({
   return async function handleEngineeringTaskCommand(workspace, payload, ownerId) {
     if (workspace === "engineering-task-create") {
       if (!ownerId) throw new Error("An authenticated owner is required to create an engineering task.");
+      if (payload.repository !== allowedRepository) throw new Error("Engineering tasks are restricted to the configured ASTRION repository.");
       const task = createEngineeringTask({ ...payload, requestedBy: ownerId });
       const stored = await store.create(task);
       return { task: stored?.snapshot || task, revision: stored?.revision ?? task.revision };
