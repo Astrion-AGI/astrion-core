@@ -24,6 +24,7 @@ var lateral_offset := 0.0
 var physics_parameters: Dictionary = BicycleDynamics.default_parameters()
 var physics_state: Dictionary = BicycleDynamics.default_state()
 var physics_accumulator := 0.0
+var lateral_velocity := 0.0
 var car: Node3D
 var camera: Camera3D
 var speed_label: Label
@@ -709,42 +710,33 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		var angle := track_angle - PI * 0.5
 		var derivative := Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle))
 		var local_radius := maxf(derivative.length(), 1.0)
-		var sin_angle := sin(angle)
-		var cos_angle := cos(angle)
-		var curvature_denominator := pow(
-			TRACK_RADIUS_X * TRACK_RADIUS_X * sin_angle * sin_angle +
-			TRACK_RADIUS_Z * TRACK_RADIUS_Z * cos_angle * cos_angle,
-			1.5
-		)
-		var curvature := TRACK_RADIUS_X * TRACK_RADIUS_Z / maxf(curvature_denominator, 0.001)
-		var speed_ratio := clampf(absf(speed) / MAX_SPEED, 0.0, 1.0)
-		var steering_scale := lerpf(1.0, float(physics_parameters["high_speed_steering_scale"]), speed_ratio)
-		# Feed-forward steering follows the oval; the driver can steer away from the racing line.
-		var track_steer := atan(float(physics_parameters["wheelbase"]) * curvature) / maxf(
-			float(physics_parameters["max_steering_angle"]) * steering_scale, 0.01
-		)
-		var combined_steer := clampf(track_steer + steer_input, -1.0, 1.0)
+		# The validated bicycle model supplies mass, engine force, braking and aerodynamic drag.
+		# Lateral control stays in track coordinates so the player always races the oval.
 		physics_state["position"] = Vector2.ZERO
+		physics_state["heading"] = 0.0
+		physics_state["lateral_speed"] = 0.0
+		physics_state["yaw_rate"] = 0.0
 		physics_state = BicycleDynamics.step(physics_state, {
 			"throttle": throttle,
 			"brake": brake_input,
-			"steer": combined_steer,
-			"drift": drift
+			"steer": 0.0,
+			"drift": false
 		}, physics_parameters, PHYSICS_STEP)
 		speed = float(physics_state["longitudinal_speed"])
-		# The dynamics state is track-local: compensate for the oval's changing tangent,
-		# advance race progress by distance travelled, and integrate tire-generated lateral slip.
-		physics_state["heading"] = float(physics_state["heading"]) + curvature * speed * PHYSICS_STEP
-		physics_state["position"] = Vector2.ZERO
 		track_angle += speed * PHYSICS_STEP / local_radius
-		lateral_offset -= float(physics_state["lateral_speed"]) * PHYSICS_STEP
 
+		# Arcade lateral inertia: drift mode lowers lateral grip and lets the rear slide longer.
+		var lateral_grip := 0.52 if drift else 1.0
+		var target_lateral_velocity := steer_input * (2.0 + speed * 0.06) * (1.0 if drift else 0.72)
+		lateral_velocity = move_toward(
+			lateral_velocity, target_lateral_velocity, 16.0 * lateral_grip * PHYSICS_STEP
+		)
+		lateral_offset += lateral_velocity * PHYSICS_STEP
 		var lateral_limit := ROAD_WIDTH * 0.5 - 2.0
 		var clamped_offset := clampf(lateral_offset, -lateral_limit, lateral_limit)
 		if not is_equal_approx(lateral_offset, clamped_offset):
 			lateral_offset = clamped_offset
-			physics_state["lateral_speed"] = -float(physics_state["lateral_speed"]) * 0.12
-			physics_state["yaw_rate"] = float(physics_state["yaw_rate"]) * 0.55
+			lateral_velocity = -lateral_velocity * 0.15
 			physics_state["longitudinal_speed"] = move_toward(
 				float(physics_state["longitudinal_speed"]), 0.0, 30.0 * PHYSICS_STEP
 			)
@@ -757,7 +749,7 @@ func _update_car_pose(_delta: float) -> void:
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
 	car.position = center + side * lateral_offset + Vector3.UP * 0.65
-	car.rotation.y = atan2(-tangent.x, -tangent.z) + float(physics_state["heading"])
+	car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.12 - lateral_velocity * 0.01
 
 func _process(delta: float) -> void:
 	if paused or race_finished:
