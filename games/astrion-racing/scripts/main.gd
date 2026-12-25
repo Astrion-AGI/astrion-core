@@ -53,6 +53,7 @@ var opponent_offsets: Array[float] = [-3.4, 0.0, 3.4]
 var race_position_label: Label
 var nitro_label: Label
 var damage_label: Label
+var nitro_flames: Array[MeshInstance3D] = []
 var race_finished := false
 var finish_panel: PanelContainer
 var finish_label: Label
@@ -457,6 +458,29 @@ func _build_car() -> void:
 			car.add_child(rim)
 
 
+	# Twin reactive nitro plumes: emissive cones are cheap enough for mobile and
+	# make the boost state readable from the chase camera.
+	var flame_material := _material(Color(0.12, 0.62, 1.0), 0.22)
+	flame_material.emission_enabled = true
+	flame_material.emission = Color(0.08, 0.48, 1.0)
+	flame_material.emission_energy_multiplier = 3.0
+	for x in [-0.48, 0.48]:
+		var flame := MeshInstance3D.new()
+		flame.name = "NitroFlame"
+		var flame_mesh := CylinderMesh.new()
+		flame_mesh.top_radius = 0.015
+		flame_mesh.bottom_radius = 0.16
+		flame_mesh.height = 0.72
+		flame_mesh.radial_segments = 8
+		flame.mesh = flame_mesh
+		flame.rotation_degrees.x = 90.0
+		flame.position = Vector3(x, -0.02, 2.78)
+		flame.material_override = flame_material
+		flame.visible = false
+		car.add_child(flame)
+		nitro_flames.append(flame)
+
+
 func _build_opponents() -> void:
 	# Three lightweight original AI cars keep the first race readable on mobile.
 	var colors: Array[Color] = [
@@ -819,6 +843,11 @@ func _process(delta: float) -> void:
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
 	_step_player_physics(throttle, brake_input, steering, touch_drift or Input.is_key_pressed(KEY_SHIFT), nitro_active, delta)
 	_update_car_pose(delta)
+	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
+	var target_fov := 72.0 + (8.0 if nitro_active else clampf(speed / MAX_SPEED, 0.0, 1.0) * 4.0)
+	camera.fov = lerpf(camera.fov, target_fov, minf(delta * 4.0, 1.0))
+	for flame in nitro_flames:
+		flame.visible = nitro_active
 	_update_opponent_poses(delta)
 	_resolve_vehicle_collisions(delta)
 	var crossed_lap := int(floor(maxf(track_angle, 0.0) / TAU))
