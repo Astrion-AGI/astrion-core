@@ -7,6 +7,9 @@ import {
 } from "./engineering-orchestrator.mjs";
 import { createGitHubAtomicAdapter } from "./github-atomic-adapter.mjs";
 import { createGitHubCiEvidenceReader } from "./github-ci-evidence-reader.mjs";
+import { createEngineeringPlan } from "./engineering-planner.mjs";
+import { createEngineeringCodeProposal } from "./engineering-code-proposal.mjs";
+import { createEngineeringRepositoryInspector } from "./engineering-repository-inspector.mjs";
 import {
   beginApprovedEngineeringExecution,
   finalizeEngineeringTaskFromGitHub
@@ -37,6 +40,10 @@ export function createEngineeringTaskCommandHandler({
   ciReaderFactory = createGitHubCiEvidenceReader,
   enqueueFinalization = async () => null,
   allowedRepository = "Astrion-AGI/astrion-core",
+  env = process.env,
+  inspectorFactory = createEngineeringRepositoryInspector,
+  planFactory = createEngineeringPlan,
+  proposalFactory = createEngineeringCodeProposal,
   now = Date.now
 } = {}) {
   if (!store || typeof store.get !== "function" || typeof store.save !== "function" ||
@@ -45,13 +52,105 @@ export function createEngineeringTaskCommandHandler({
   }
   if (typeof getGitHubToken !== "function" || typeof adapterFactory !== "function" ||
       typeof ciReaderFactory !== "function" || typeof enqueueFinalization !== "function" ||
-      typeof now !== "function" || typeof allowedRepository !== "string" || !allowedRepository.trim()) {
+      typeof now !== "function" || typeof allowedRepository !== "string" || !allowedRepository.trim() ||
+      !env || typeof env !== "object" || typeof inspectorFactory !== "function" ||
+      typeof planFactory !== "function" || typeof proposalFactory !== "function") {
     throw new Error("Engineering task handler dependencies are invalid.");
   }
 
   async function getOwnedTask(taskId, ownerId) {
     if (!ownerId) throw new Error("An authenticated owner is required for engineering work.");
     return assertOwner(await store.get(taskId), ownerId);
+  }
+
+  async function autoPrepareTask(stored, taskId) {
+    if (env.ASTRION_EVO_AUTOPREPARE_ENABLED !== "true" ||
+        env.ASTRION_EVO_FREE_PROVIDER_CONFIRMED !== "true") {
+      throw new Error("Autonomous planning is disabled. It requires both ASTRION_EVO_AUTOPREPARE_ENABLED=true and ASTRION_EVO_FREE_PROVIDER_CONFIRMED=true.");
+    }
+    let task = stored.snapshot;
+    let revision = stored.revision;
+    if (task.state === "queued") {
+      task = transitionEngineeringTask(task, {
+        to: "inspecting", actor: "evo-worker", message: "Started bounded read-only repository inspection."
+      });
+      const saved = await store.save(task, revision);
+      task = saved?.snapshot || task;
+      revision = saved?.revision ?? task.revision;
+    }
+    if (task.state === "inspecting") {
+      task = transitionEngineeringTask(task, {
+        to: "planning", actor: "evo-worker", message: "Repository inspection is ready for bounded planning."
+      });
+      const saved = await store.save(task, revision);
+      task = saved?.snapshot || task;
+      revision = saved?.revision ?? task.revision;
+    }
+    if (task.state === "awaiting_approval") {
+      return { task, revision, alreadyPrepared: true, requiresOwnerApproval: true, writesPerformed: false };
+    }
+    if (task.state !== "planning") {
+      throw new Error("Autonomous preparation requires a queued, inspecting, or planning task.");
+    }
+
+    const token = getGitHubToken();
+    if (!token) throw new Error("A GitHub token with repository Contents read permission is required for autonomous inspection.");
+    const inspect = inspectorFactory({ token });
+    const inspection = await inspect({
+      repository: task.repository,
+      baseRef: task.baseRef,
+      objective: task.objective
+    });
+    const plan = await planFactory({
+      objective: task.objective,
+      repository: task.repository,
+      baseRef: task.baseRef,
+      repositoryContext: inspection.repositoryContext,
+      env
+    });
+    const proposal = await proposalFactory({
+      objective: task.objective,
+      plan: plan.steps,
+      repository: task.repository,
+      baseRef: task.baseRef,
+      repositoryFiles: inspection.files,
+      env
+    });
+
+    let next = attachEngineeringPlan(task, plan.steps, { actor: "evo-worker" });
+    let saved = await store.save(next, revision);
+    task = saved?.snapshot || next;
+    revision = saved?.revision ?? task.revision;
+
+    next = attachEngineeringProposal(task, proposal, { actor: "evo-worker" });
+    saved = await store.save(next, revision);
+    task = saved?.snapshot || next;
+    revision = saved?.revision ?? task.revision;
+
+    next = transitionEngineeringTask(task, {
+      to: "awaiting_approval",
+      actor: "evo-worker",
+      message: "Autonomous read-only inspection, planning, and code proposal are complete; owner approval is required before any write."
+    });
+    saved = await store.save(next, revision);
+    task = saved?.snapshot || next;
+    revision = saved?.revision ?? task.revision;
+
+    return {
+      task,
+      revision,
+      inspection: {
+        commitSha: inspection.commitSha,
+        treeSha: inspection.treeSha,
+        inspectedFileCount: inspection.inspectedFileCount,
+        inspectedBytes: inspection.inspectedBytes
+      },
+      planStepCount: plan.steps.length,
+      proposalHash: task.proposalHash,
+      requiresOwnerApproval: true,
+      writesPerformed: false,
+      externalOperationsAllowed: false
+    };
   }
 
   async function finalizeStoredTask(stored) {
@@ -208,6 +307,7 @@ export function createEngineeringTaskCommandHandler({
     }
     if (workspace === "engineering-task-attach") {
       const stored = await getOwnedTask(payload.taskId, ownerId);
+      if (payload.autoGenerate === true) return autoPrepareTask(stored, payload.taskId);
       let next = attachEngineeringPlan(stored.snapshot, payload.plan, { actor: "evo-worker" });
       let saved = await store.save(next, stored.revision);
       next = attachEngineeringProposal(saved?.snapshot || next, payload.proposal, {
