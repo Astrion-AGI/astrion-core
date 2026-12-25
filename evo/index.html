@@ -426,7 +426,7 @@ $("workspaceTaskRefresh").onclick = async () => {
     if (hosted.branch) $("workspaceBranch").value = hosted.branch;
     $("workspaceGenerate").disabled = !["inspecting", "planning"].includes(task.state);
     $("workspaceApply").disabled = task.state !== "awaiting_approval";
-    $("workspaceRepair").disabled = !(task.state === "repairing" && Boolean(lastTestOutput) && lastRepairAttempt < 2);
+    $("workspaceRepair").disabled = !(["repairing", "planning"].includes(task.state) && Boolean(lastTestOutput) && lastRepairAttempt < 2);
     try { localStorage.setItem("astrion-evo-last-task-state", task.state); } catch {}
     const tests = Array.isArray(hosted.tests) ? hosted.tests : [];
     const testSummary = tests.length ? " · " + tests.filter(item => item.passed).length + "/" + tests.length + " test suites passed" : "";
@@ -472,10 +472,10 @@ $("workspaceGenerate").onclick = async () => {
   finally { $("workspaceGenerate").disabled = false; }
 };
 $("workspaceRepair").onclick = async () => {
-  if (!lastProposedTask || !lastTestOutput || lastRepairAttempt >= 2 || !lastEngineeringTaskId || lastEngineeringTaskState !== "repairing") return;
+  if (!lastProposedTask || !lastTestOutput || lastRepairAttempt >= 2 || !lastEngineeringTaskId || !["repairing", "planning"].includes(lastEngineeringTaskState)) return;
   $("workspaceRepair").disabled = true;
   try {
-    await persistEngineeringTransition("planning", "E.V.O. is preparing a bounded repair from the hosted test evidence.");
+    if (lastEngineeringTaskState === "repairing") await persistEngineeringTransition("planning", "E.V.O. is preparing a bounded repair from the hosted test evidence.");
     const files = await readCodeSnapshots(lastEngineeringTaskId, lastProposedTask.files.map(file => file.path));
     const attempt = lastRepairAttempt + 1;
     const row = await waitWorkspaceCommand("code_repair", {
@@ -490,7 +490,7 @@ $("workspaceRepair").onclick = async () => {
     $("workspaceFiles").value = JSON.stringify(proposal.files, null, 2);
     status("workspaceCommandStatus", "Repair proposal " + attempt + " of 2 is saved. Review and approve it; the hosted worker will use a fresh disposable worktree.");
   } catch (e) { status("workspaceCommandStatus", e.message, true); }
-  finally { $("workspaceRepair").disabled = lastEngineeringTaskState !== "repairing" || !lastTestOutput || lastRepairAttempt >= 2; }
+  finally { $("workspaceRepair").disabled = !["repairing", "planning"].includes(lastEngineeringTaskState) || !lastTestOutput || lastRepairAttempt >= 2; }
 };
 $("workspaceRead").onclick = async () => {
   const filePath = $("workspaceReadPath").value.trim();
