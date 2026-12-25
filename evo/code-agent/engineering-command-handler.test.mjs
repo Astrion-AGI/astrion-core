@@ -305,3 +305,89 @@ test("rejects a finalization phase bound to a different proposal hash", async ()
     taskId, taskHash: "f".repeat(64), phase: "finalize"
   }, owner), /exact approved proposal hash/);
 });
+
+
+test("rejects a different owner before any approval or repository write", async () => {
+  const store = createStore(awaitingApprovalTask());
+  const { state, adapter } = createAdapterState();
+  const handle = handlerFor({ store, adapter });
+  await assert.rejects(handle("engineering-task-approve", {
+    taskId, taskHash: store.current().proposalHash
+  }, "00000000-0000-4000-8000-000000000002"), /not found for this owner/);
+  assert.equal(store.saveCalls, 0);
+  assert.equal(state.treeWrites, 0);
+  assert.equal(state.branchCalls, 0);
+});
+
+test("rejects an altered proposal hash before recording approval", async () => {
+  const store = createStore(awaitingApprovalTask());
+  const { state, adapter } = createAdapterState();
+  const handle = handlerFor({ store, adapter });
+  await assert.rejects(handle("engineering-task-approve", {
+    taskId, taskHash: "f".repeat(64)
+  }, owner), /approval hash|proposal hash/i);
+  assert.equal(store.current().state, "awaiting_approval");
+  assert.equal(state.treeWrites, 0);
+  assert.equal(state.branchCalls, 0);
+});
+
+test("keeps the task in testing and emits retryable CI-pending while exact-commit checks run", async () => {
+  const store = createStore(awaitingApprovalTask());
+  const { adapter } = createAdapterState();
+  const handle = handlerFor({
+    store, adapter,
+    ciReaderFactory: () => ({
+      async findLatestQualityRun() {
+        return { runId: 654321, status: "in_progress", conclusion: null };
+      },
+      async fetchEvidence() { throw new Error("must not read incomplete CI evidence"); }
+    })
+  });
+  const taskHash = store.current().proposalHash;
+  await handle("engineering-task-approve", { taskId, taskHash }, owner);
+  await assert.rejects(
+    handle("engineering-task-approve", { taskId, taskHash, phase: "finalize" }, owner),
+    error => error.code === "ASTRION_CI_PENDING" && error.statusCode === 503
+  );
+  assert.equal(store.current().state, "testing");
+});
+
+test("rejects CI evidence for a different commit without advancing task state", async () => {
+  const store = createStore(awaitingApprovalTask());
+  const { adapter } = createAdapterState();
+  const handle = handlerFor({
+    store, adapter,
+    ciReaderFactory: () => ({
+      async findLatestQualityRun() {
+        return { runId: 654321, status: "completed", conclusion: "success" };
+      },
+      async fetchEvidence() {
+        return {
+          run: { ...successfulRun(), head_sha: "f".repeat(40) },
+          jobs: successfulJobs()
+        };
+      }
+    })
+  });
+  const taskHash = store.current().proposalHash;
+  await handle("engineering-task-approve", { taskId, taskHash }, owner);
+  await assert.rejects(
+    handle("engineering-task-approve", { taskId, taskHash, phase: "finalize" }, owner),
+    /exact execution commit/i
+  );
+  assert.equal(store.current().state, "testing");
+});
+
+test("repeated finalization after owner-review readiness is idempotent", async () => {
+  const store = createStore(awaitingApprovalTask());
+  const { adapter } = createAdapterState();
+  const handle = handlerFor({ store, adapter });
+  const taskHash = store.current().proposalHash;
+  await handle("engineering-task-approve", { taskId, taskHash }, owner);
+  const first = await handle("engineering-task-approve", { taskId, taskHash, phase: "finalize" }, owner);
+  const savesAfterSuccess = store.saveCalls;
+  const second = await handle("engineering-task-approve", { taskId, taskHash, phase: "finalize" }, owner);
+  assert.equal(first.task.state, "ready_for_review");
+  assert.equal(second.alreadyFinalized, true);
+  assert.equal(store.saveCalls, savesAfterSuccess);
+});
