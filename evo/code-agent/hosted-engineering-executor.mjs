@@ -100,9 +100,14 @@ export async function executeApprovedEngineeringTask({
   // A crash after test evidence was saved must not force a second write.
   if (task.state === "testing") {
     const evidence = task.result?.hostedExecution;
+    const recoveredSandboxVerified = Array.isArray(evidence?.tests) &&
+      evidence.tests.length > 0 && evidence.tests.every(item =>
+        item?.sandboxed === true &&
+        item.testIdentity === "uid:65534" &&
+        item.network === "loopback-only"
+      );
     if (!evidence || evidence.status === "execution_started" ||
-        typeof evidence.testsPassed !== "boolean" || !Array.isArray(evidence.tests) ||
-        evidence.tests.length === 0) {
+        typeof evidence.testsPassed !== "boolean" || !recoveredSandboxVerified) {
       const blocked = await saveTransition(
         store, task, "blocked",
         "Hosted execution was interrupted before verifiable test evidence was persisted.",
@@ -230,14 +235,18 @@ export async function executeApprovedEngineeringTask({
       if (!result || typeof result.passed !== "boolean") {
         result = { taskId: task.taskId, suite, passed: false, output: "Test adapter returned an invalid result." };
       }
+      const sandboxVerified = result.sandboxed === true &&
+        result.testIdentity === "uid:65534" &&
+        result.network === "loopback-only";
       return {
         suite,
-        passed: result.passed,
+        passed: result.passed === true && sandboxVerified,
+        sandboxVerified,
         durationMs: Number.isFinite(result.durationMs) ? Math.max(0, Math.floor(result.durationMs)) : null,
         ...(typeof result.sandboxed === "boolean" ? { sandboxed: result.sandboxed } : {}),
         ...(typeof result.testIdentity === "string" ? { testIdentity: result.testIdentity } : {}),
         ...(typeof result.network === "string" ? { network: result.network } : {}),
-        output: shortOutput(result.output || "")
+        output: shortOutput(result.output || (sandboxVerified ? "" : "Test result rejected: required unprivileged identity and isolated network evidence are missing."))
       };
     }));
     tests.push(...testResults);
@@ -265,7 +274,13 @@ export async function executeApprovedEngineeringTask({
     return { status: "blocked", ...blocked, evidence: evidence.hostedExecution };
   }
 
-  const testsPassed = tests.length > 0 && tests.every(item => item.passed);
+  const sandboxVerified = tests.length > 0 && tests.every(item =>
+    item.sandboxVerified === true &&
+    item.sandboxed === true &&
+    item.testIdentity === "uid:65534" &&
+    item.network === "loopback-only"
+  );
+  const testsPassed = sandboxVerified && tests.every(item => item.passed);
   const testOutput = tests.filter(item => !item.passed).map(item => "[" + item.suite + "]\n" + item.output).join("\n\n").slice(-24_000);
   const passedSuites = tests.filter(item => item.passed).map(item => item.suite);
   const evidence = {
@@ -273,8 +288,9 @@ export async function executeApprovedEngineeringTask({
     testOutput,
     passedSuites,
     hostedExecution: {
-      status: testsPassed ? "verified" : "tests_failed",
+      status: testsPassed ? "verified" : (sandboxVerified ? "tests_failed" : "sandbox_unverified"),
       testsPassed,
+      sandboxVerified,
       baseRef: task.baseRef,
       baseSha,
       branch,
@@ -295,12 +311,14 @@ export async function executeApprovedEngineeringTask({
     "Approved proposal was applied only in an isolated hosted worktree; fixed tests completed and evidence was persisted.",
     evidence, revision, new Date(now).toISOString()
   );
-  const outcome = testsPassed ? "ready_for_review" : (repairAttempt < 2 ? "repairing" : "blocked");
+  const outcome = !sandboxVerified ? "blocked" : (testsPassed ? "ready_for_review" : (repairAttempt < 2 ? "repairing" : "blocked"));
   const finalized = await saveTransition(
     store, testing.snapshot, outcome,
-    testsPassed
-      ? "All required hosted test suites passed. Changes are ready for owner review; no commit or pull request was published."
-      : (repairAttempt < 2 ? "Hosted tests failed. Evidence is saved; a bounded repair proposal may now be prepared." : "Hosted tests failed after the repair limit. Evidence is saved and the task is blocked."),
+    !sandboxVerified
+      ? "Hosted test evidence did not prove the required unprivileged identity and isolated network; execution is blocked."
+      : (testsPassed
+        ? "All required hosted test suites passed in the verified sandbox. Changes are ready for owner review; no commit or pull request was published."
+        : (repairAttempt < 2 ? "Hosted tests failed in the verified sandbox. Evidence is saved; a bounded repair proposal may now be prepared." : "Hosted tests failed after the repair limit. Evidence is saved and the task is blocked.")),
     evidence, testing.revision, new Date(now).toISOString()
   );
   return { status: outcome, ...finalized, evidence: evidence.hostedExecution };
