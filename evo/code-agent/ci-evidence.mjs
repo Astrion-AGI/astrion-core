@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
 
+export const ASTRION_QUALITY_WORKFLOW_ID = 455643523;
+export const ASTRION_QUALITY_WORKFLOW_PATH = ".github/workflows/quality.yml";
+
 export const REQUIRED_ASTRION_CI_JOBS = Object.freeze([
   "Privileged workflow syntax and policy lint",
   "Supabase API smoke test",
@@ -19,10 +22,11 @@ function sha(value, label) {
   return value.toLowerCase();
 }
 
-export function verifyAstrionCiEvidence({ run, jobs, expectedCommitSha } = {}) {
+export function verifyAstrionCiEvidence({ run, jobs, expectedCommitSha, expectedRepository } = {}) {
   const expected = sha(expectedCommitSha, "Expected commit SHA");
   if (!run || typeof run !== "object" || Array.isArray(run)) throw new Error("A GitHub Actions run record is required.");
-  if (run.name !== "ASTRION quality checks") throw new Error("CI evidence must come from the ASTRION quality workflow.");
+  if (run.name !== "ASTRION quality checks" || run.workflow_id !== ASTRION_QUALITY_WORKFLOW_ID || run.path !== ASTRION_QUALITY_WORKFLOW_PATH) throw new Error("CI evidence must come from the pinned ASTRION quality workflow identity.");
+  if (typeof expectedRepository !== "string" || !expectedRepository.trim() || run.repository?.full_name?.toLowerCase() !== expectedRepository.toLowerCase()) throw new Error("CI evidence must belong to the task repository.");
   if (!Number.isSafeInteger(run.id) || run.id < 1) throw new Error("CI run ID is invalid.");
   if (!["push", "pull_request"].includes(run.event)) throw new Error("CI evidence event is not an approved repository validation event.");
   if (run.status !== "completed" || run.conclusion !== "success") throw new Error("The ASTRION quality workflow has not completed successfully.");
