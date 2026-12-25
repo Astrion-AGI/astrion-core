@@ -48,6 +48,11 @@ func _run_simulation() -> void:
 	_assert(race.opponent_angles[0] > start_opponents[0], "AI opponents must advance during the race.")
 	_assert(race.lap_label.text.contains("LAP"), "Lap HUD must remain populated.")
 
+	# The player must be able to overtake the full field in a sustained race.
+	for frame in range(3600):
+		race._process(STEP)
+	_assert(race._get_race_position() == 1, "A sustained 90-second race must allow the player to overtake all three opponents.")
+
 	# Verify steering produces a lateral response and does not escape the road.
 	var previous_offset: float = race.lateral_offset
 	race.touch_left = true
