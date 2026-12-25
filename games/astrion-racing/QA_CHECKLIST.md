@@ -1,6 +1,6 @@
 # ASTRION Racing — device QA checklist
 
-This checklist is for the first Android debug APK. It is not evidence that the current build has passed device testing.
+This checklist is for the current Android debug APK. CI validation is not evidence that the build has passed physical-device testing.
 
 ## Device and build record
 Record before each test:
@@ -15,10 +15,12 @@ Record before each test:
 - [ ] Install the CI debug APK on the Galaxy A07 and confirm the app opens in landscape without a black screen or missing scene.
 - [ ] Road, barriers, finish stripe, car and chase camera are visible.
 - [ ] GO accelerates while held and stops accelerating on release.
-- [ ] Brake slows the car and supports reverse.
+- [ ] Brake slows the car without unintended reverse motion.
+- [ ] DRIFT reduces lateral grip and produces a longer, controllable slide; release it to regain grip.
 - [ ] Left and right steering move the car across the road without leaving the track.
 - [ ] Contact with either track barrier reduces speed and does not allow the car to clip through the barrier.
 - [ ] Steering and accelerator can be held simultaneously.
+- [ ] Steering, throttle and DRIFT can be combined without touch controls blocking one another.
 - [ ] Three AI opponents are visible and follow the circuit without leaving the road.
 - [ ] Race position starts at 4/4 and updates correctly as the player overtakes or is overtaken.
 - [ ] Pause freezes driving; Resume continues.
@@ -37,9 +39,9 @@ Record before each test:
 - [ ] Test the desktop Forward+ renderer separately; Android Compatibility results do not validate PC visuals.
 
 ## Current acceptance posture
-- CI headless import + scene smoke test: passed.
+- CI Godot import, scene startup, steering regressions, full three-lap race simulation, bicycle/AI benchmarks and rendered-frame visual check: passed on commit `35cc6c19c3815d8222fc863a7335bede8c309cda`.
 - Android install, touch input, screen layout, frame-rate and thermal tests: not yet run.
-- Android ARM64 debug APK export: passed in GitHub Actions run #32; signature, ZIP integrity and package ID verified. On-device installation and runtime checks remain open.
+- Android ARM64 debug APK export: passed in GitHub Actions run #113; APK signature, ZIP integrity and package ID verified. On-device installation and runtime checks remain open.
 - Do not describe this prototype as release-ready until the open checks above have evidence.
 
 ## Cloud build record
@@ -49,9 +51,9 @@ Record before each test:
 - APK SHA-256: fc0d16c9902d29492bb4c316ac1f50cad1d067985a05b737bf1aa676f3975679.
 - No Android device test has been performed yet.
 
-## Latest AI-race cloud build
-- GitHub Actions run: https://github.com/Astrion-AGI/astrion-core/actions/runs/51716006398
-- Artifact download: https://github.com/Astrion-AGI/astrion-core/actions/runs/51716006398/artifacts/17821392252
+## Latest physics-handling cloud build
+- GitHub Actions run #113: https://github.com/Astrion-AGI/astrion-core/actions/runs/51861411628
+- Artifact download: https://github.com/Astrion-AGI/astrion-core/actions/runs/51861411628/artifacts/17878700061
 - Package: com.astrion.racing, version 0.1.0, ARM64 debug build.
-- APK SHA-256: ed26d8dedca03ab0729ff8bbcff8426768853640bfd4aeaa554af31d4b0db6f2.
-- Physical-device validation remains pending.
+- APK SHA-256: 0b2e0fb07b52b9aa20548a237d9636555394d4513f3933d5f527e67632ba77a3.
+- Artifact expires 2027-01-01. Physical-device validation remains pending.
