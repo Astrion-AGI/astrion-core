@@ -30,12 +30,20 @@ function text(value, label, max = MAX_MESSAGE) {
   return value.trim();
 }
 
+function timestamp(value, label = "Event timestamp") {
+  if (typeof value !== "string" || !value.trim() || !Number.isFinite(Date.parse(value))) {
+    throw new Error(label + " must be a valid date-time string.");
+  }
+  return value;
+}
+
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
 export function createEngineeringTask({ taskId, objective, requestedBy, repository, baseRef, baseSha = null, createdAt = new Date().toISOString() }) {
   if (typeof taskId !== "string" || !TASK_ID.test(taskId)) throw new Error("A valid E.V.O. task ID is required.");
+  createdAt = timestamp(createdAt, "Task creation timestamp");
   const repo = text(repository, "Repository", 200);
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error("Repository must use owner/name form.");
   const ref = text(baseRef, "Base ref", 120);
@@ -84,6 +92,7 @@ export function validateEngineeringPlan(plan) {
 
 export function attachEngineeringProposal(task, proposal, { actor, at = new Date().toISOString(), repairAttempt = 0, repairPending = false } = {}) {
   if (!task || task.state !== "planning") throw new Error("A task must be in planning state before attaching a code proposal.");
+  at = timestamp(at);
   const validated = validateCodeTask(proposal);
   if (!Number.isInteger(repairAttempt) || repairAttempt < 0 || repairAttempt > 2) throw new Error("Repair attempt must be between zero and two.");
   const proposalHash = createHash("sha256").update(JSON.stringify(validated)).digest("hex");
@@ -103,6 +112,7 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   if (!STATES.has(to) || !TRANSITIONS[task.state].has(to)) {
     throw new Error("Illegal engineering task transition: " + task.state + " -> " + String(to));
   }
+  at = timestamp(at);
   const who = text(actor, "Transition actor", 128);
   const note = text(message, "Transition message");
   if (to === "executing" && who !== task.requestedBy) throw new Error("Only the requesting owner may authorize the execution transition.");
@@ -204,6 +214,7 @@ export function replayEngineeringTaskEvents(task) {
 
 export function attachEngineeringPlan(task, plan, { actor, at = new Date().toISOString() } = {}) {
   if (!task || task.state !== "planning") throw new Error("A task must be in planning state before attaching a plan.");
+  at = timestamp(at);
   const next = clone(task);
   next.plan = validateEngineeringPlan(plan);
   next.revision += 1;
@@ -215,6 +226,7 @@ export function attachEngineeringPlan(task, plan, { actor, at = new Date().toISO
 
 export function recordEngineeringApproval(task, { approvedBy, taskHash, expiresAt, at = new Date().toISOString() }) {
   if (!task || task.state !== "awaiting_approval") throw new Error("The task is not awaiting owner approval.");
+  at = timestamp(at);
   const owner = text(approvedBy, "Approving owner", 128);
   if (owner !== task.requestedBy) throw new Error("Only the requesting owner may approve this engineering task.");
   if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash) || taskHash !== task.proposalHash) throw new Error("Approval must bind to the exact SHA-256 code proposal attached to this task.");
@@ -232,6 +244,7 @@ export function recordEngineeringApproval(task, { approvedBy, taskHash, expiresA
 
 export function consumeEngineeringApproval(task, { approvedBy, taskHash, now = Date.now() }) {
   if (!task || task.state !== "awaiting_approval") throw new Error("The task must be awaiting approval before an approval can be consumed.");
+  if (!Number.isSafeInteger(now) || !Number.isFinite(new Date(now).getTime())) throw new Error("Approval consumption time must be a valid timestamp.");
   if (approvedBy !== task.requestedBy) throw new Error("Only the requesting owner may consume this engineering approval.");
   if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash) || taskHash !== task.proposalHash) {
     throw new Error("Approval consumption must match the exact current proposal hash.");
