@@ -50,6 +50,11 @@ export function createEngineeringRepositoryInspector({
       throw new Error("The repository adapter does not support read-only tree and file inspection.");
     }
     const tree = await adapter.listTree(repository, baseRef);
+    if (!tree || tree.truncated === true || !Array.isArray(tree.entries) ||
+        !/^[a-f0-9]{40}$/.test(tree.commitSha || "") ||
+        !/^[a-f0-9]{40}$/.test(tree.treeSha || "")) {
+      throw new Error("GitHub repository tree is truncated or invalid; refusing incomplete engineering inspection.");
+    }
     const words = keywords(objective);
     const candidates = tree.entries
       .filter(entry => safePath(entry.path) && entry.size <= maxFileBytes)
