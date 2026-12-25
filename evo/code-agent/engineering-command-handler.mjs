@@ -111,7 +111,8 @@ export function createEngineeringTaskCommandHandler({
         inspection = await inspect({
           repository: task.repository,
           baseRef: task.baseRef,
-          objective: task.objective
+          objective: task.objective,
+          token
         });
       }
       return inspection;
