@@ -39,3 +39,11 @@
 - Verified both `Import and headless scene smoke test` steps completed successfully using Godot 4.4.1.
 - Inspected the raw job logs: the import and main-scene smoke test completed without `SCRIPT ERROR:`, `Parse Error:` or `ERROR:` diagnostics.
 - This is headless cloud validation only; Android rendering, touch behavior, APK export and on-device performance remain untested.
+
+
+## 2026-12-25 — Lap timing HUD milestone
+- Added a race timer, completed-lap detection, current lap time and best-lap tracking to the HUD.
+- Updated the device QA checklist to cover lap timing, pause/resume and restart behavior.
+- Code commit: `dddae2809df2a9fc66dbcc64972a59ddbcd66314`; QA checklist commit: `061ba006c14bb4daeaee3a6fb96aa53577846a3f`.
+- GitHub Actions run #24 (`51713662313`) completed successfully against the lap-timing code commit. Godot 4.4.1 import/parser check and headless main-scene smoke test both passed; raw logs showed no script/parser/engine error diagnostics.
+- Manual gameplay timing and finish-line behavior still need device or interactive runtime verification; CI does not prove the on-screen timer feels correct.
