@@ -138,3 +138,4 @@ jobs:
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_hosted_engineering_task_read_lane.test.sql
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_legacy_codespace_write_commands_disabled.test.sql
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_authorized_event_worker_wake.test.sql
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_no_implicit_codespace_start.test.sql
