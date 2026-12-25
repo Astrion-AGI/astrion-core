@@ -17,10 +17,6 @@ BEGIN
   PERFORM set_config('request.jwt.claim.role', 'service_role', true);
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
-  UPDATE private.evo_engineering_tasks
-  SET state = 'ready_for_review'
-  WHERE task_id = 'task-lease-test-001';
-
   INSERT INTO private.evo_engineering_tasks (
     task_id, requested_by, repository, base_ref, state, revision, snapshot
   ) VALUES (
@@ -118,6 +114,10 @@ DECLARE
 BEGIN
   PERFORM set_config('request.jwt.claim.role', 'service_role', true);
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
+  UPDATE private.evo_engineering_tasks
+  SET state = 'ready_for_review'
+  WHERE task_id = 'task-lease-test-001';
 
   INSERT INTO private.evo_engineering_tasks (
     task_id, requested_by, repository, base_ref, state, revision, snapshot
