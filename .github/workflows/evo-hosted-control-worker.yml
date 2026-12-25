@@ -118,13 +118,13 @@ jobs:
             echo "E.V.O. browser provisioning deferred: Codespace is not already running; no automatic wake was attempted."
             exit 0
           fi
-          fingerprint="$(printf '%s\\0%s\\0%s\\0%s' "$SUPABASE_URL" "$SUPABASE_BACKEND_KEY" "$GROQ_API_KEY" "$GROQ_MODEL" | sha256sum | awk '{print $1}')"
+          fingerprint="$(printf '%s\0%s\0%s\0%s' "$SUPABASE_URL" "$SUPABASE_BACKEND_KEY" "$GROQ_API_KEY" "$GROQ_MODEL" | sha256sum | awk '{print $1}')"
           {
-            printf 'SUPABASE_URL=%q\\n' "$SUPABASE_URL"
-            printf 'SUPABASE_BACKEND_KEY=%q\\n' "$SUPABASE_BACKEND_KEY"
-            printf 'GROQ_API_KEY=%q\\n' "$GROQ_API_KEY"
-            printf 'GROQ_MODEL=%q\\n' "$GROQ_MODEL"
-            printf 'FINGERPRINT=%q\\n' "$fingerprint"
+            printf 'SUPABASE_URL=%q\n' "$SUPABASE_URL"
+            printf 'SUPABASE_BACKEND_KEY=%q\n' "$SUPABASE_BACKEND_KEY"
+            printf 'GROQ_API_KEY=%q\n' "$GROQ_API_KEY"
+            printf 'GROQ_MODEL=%q\n' "$GROQ_MODEL"
+            printf 'FINGERPRINT=%q\n' "$fingerprint"
             cat <<'REMOTE'
           set -euo pipefail
           umask 077
@@ -136,19 +136,19 @@ jobs:
             exit 0
           fi
           {
-            printf 'export ASTRION_SUPABASE_URL=%q\\n' "$SUPABASE_URL"
-            printf 'export ASTRION_SUPABASE_BACKEND_KEY=%q\\n' "$SUPABASE_BACKEND_KEY"
-            printf 'export ASTRION_GROQ_API_KEY=%q\\n' "$GROQ_API_KEY"
-            printf 'export ASTRION_EVO_PROVIDER=groq\\n'
-            printf 'export ASTRION_GROQ_MODEL=%q\\n' "$GROQ_MODEL"
+            printf 'export ASTRION_SUPABASE_URL=%q\n' "$SUPABASE_URL"
+            printf 'export ASTRION_SUPABASE_BACKEND_KEY=%q\n' "$SUPABASE_BACKEND_KEY"
+            printf 'export ASTRION_GROQ_API_KEY=%q\n' "$GROQ_API_KEY"
+            printf 'export ASTRION_EVO_PROVIDER=groq\n'
+            printf 'export ASTRION_GROQ_MODEL=%q\n' "$GROQ_MODEL"
           } > "$CONFIG_DIR/evo.env"
-          printf '%s\\n' "$FINGERPRINT" > "$CONFIG_DIR/evo.env.sha256"
+          printf '%s\n' "$FINGERPRINT" > "$CONFIG_DIR/evo.env.sha256"
           chmod 600 "$CONFIG_DIR/evo.env" "$CONFIG_DIR/evo.env.sha256"
           cd "$ROOT"
           if [[ -f /tmp/astrion-evo.pid ]]; then
             PID="$(cat /tmp/astrion-evo.pid 2>/dev/null || true)"
             if [[ "$PID" =~ ^[0-9]+$ ]] && kill -0 "$PID" 2>/dev/null; then
-              CMD="$(tr '\\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null || true)"
+              CMD="$(tr '\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null || true)"
               CWD="$(readlink "/proc/$PID/cwd" 2>/dev/null || true)"
               if [[ "$CWD" != "$ROOT/evo/browser-agent" || "$CMD" != *"server.mjs"* ]]; then
                 echo "Refusing to signal an unverified process." >&2
