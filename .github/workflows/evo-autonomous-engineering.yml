@@ -104,7 +104,7 @@ jobs:
       - name: Identify PostgreSQL service container
         shell: bash
         run: |
-          container_id="$(docker ps --filter 'ancestor=postgres:16' --format '{{.ID}}' | head -n 1)"
+          container_id="$(docker ps --filter 'ancestor=postgres:17' --format '{{.ID}}' | head -n 1)"
           test -n "$container_id"
           echo "POSTGRES_CONTAINER=$container_id" >> "$GITHUB_ENV"
       - name: Create minimal Supabase Auth test shim
