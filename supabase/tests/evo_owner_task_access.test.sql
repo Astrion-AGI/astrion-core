@@ -546,15 +546,9 @@ $$;
 
 -- A reclaimed command rotates its fencing token; the expired worker cannot
 -- complete it even if it later wakes up with the original command ID.
-SET LOCAL ROLE service_role;
-SELECT set_config('request.jwt.claim.role', 'service_role', true);
-DO $claim_fencing$
+DO $seed_claim_fencing$
 DECLARE
-  command_id uuid;
-  first_token uuid;
-  second_token uuid;
-  accepted boolean;
-  final_status text;
+  seeded_id uuid;
 BEGIN
   INSERT INTO private.evo_control_commands(command, payload, requested_by)
   VALUES (
@@ -562,8 +556,21 @@ BEGIN
     jsonb_build_object('taskId', 'task-owner-read-001'),
     '31111111-1111-4111-8111-111111111111'
   )
-  RETURNING id INTO command_id;
+  RETURNING id INTO seeded_id;
+  PERFORM set_config('test.claim_fencing_command_id', seeded_id::text, true);
+END;
+$seed_claim_fencing$;
 
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
+DO $claim_fencing$
+DECLARE
+  command_id uuid := current_setting('test.claim_fencing_command_id')::uuid;
+  first_token uuid;
+  second_token uuid;
+  accepted boolean;
+  final_status text;
+BEGIN
   UPDATE private.evo_control_commands
   SET status = 'running',
       claimed_at = now(),
