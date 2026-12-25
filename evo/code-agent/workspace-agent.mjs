@@ -209,7 +209,8 @@ async function prepareBrowserAgentDependencies(directory) {
   return { source: "existing-codespace-dependencies", copied: true, packages: requiredPackages };
 }
 
-export async function runWorkspaceTests({ taskId, suite }) {
+export async function runWorkspaceTests({ taskId, suite, signal }) {
+  if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error("Engineering task lease was lost.");
   const directory = taskDirectory(taskId);
   const suites = {
     "code-agent": { relative: "evo/code-agent", dependencies: false },
@@ -235,8 +236,10 @@ export async function runWorkspaceTests({ taskId, suite }) {
       taskId,
       testFiles: files,
       nodePath: process.execPath,
-      timeoutMs: suite === "browser-agent" ? 180_000 : 60_000
+      timeoutMs: suite === "browser-agent" ? 180_000 : 60_000,
+      signal
     });
+    if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error("Engineering task lease was lost.");
     return {
       taskId, suite, passed: result.passed, durationMs: Date.now() - startedAt, dependencySetup,
       exitCode: result.exitCode, timedOut: result.timedOut,
@@ -244,6 +247,7 @@ export async function runWorkspaceTests({ taskId, suite }) {
       output: (result.stdout + result.stderr + (result.error ? "\n" + result.error : "")).slice(-MAX_OUTPUT)
     };
   } catch (error) {
+    if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : error;
     return { taskId, suite, passed: false, durationMs: Date.now() - startedAt, dependencySetup,
       exitCode: Number.isInteger(error.code) ? error.code : null,
       timedOut: error.killed || error.signal === "SIGTERM", sandboxed: false, testIdentity: null, network: null,
