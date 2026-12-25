@@ -19,7 +19,7 @@ export class EngineeringTaskStore {
   }
 
   async rpc(name, payload) {
-    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_engineering_task", "evo_claim_engineering_task", "evo_heartbeat_engineering_task", "evo_release_engineering_task"].includes(name)) {
+    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_leased_engineering_task", "evo_claim_engineering_task", "evo_heartbeat_engineering_task", "evo_release_engineering_task"].includes(name)) {
       throw new Error("Unsupported E.V.O. task storage operation.");
     }
     const body = JSON.stringify(payload);
@@ -79,13 +79,17 @@ export class EngineeringTaskStore {
     return this.rpc("evo_release_engineering_task", { p_task_id: taskId, p_worker: workerId });
   }
 
-  async save(task, expectedRevision) {
+  async save(task, expectedRevision, workerId) {
     if (!task || task.schemaVersion !== 1 || typeof task.taskId !== "string" ||
         !Number.isInteger(expectedRevision) || task.revision !== expectedRevision + 1) {
       throw new Error("E.V.O. task update requires the next exact revision.");
     }
-    return this.rpc("evo_update_engineering_task", {
+    if (typeof workerId !== "string" || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(workerId)) {
+      throw new Error("A valid current lease owner is required for every hosted engineering task update.");
+    }
+    return this.rpc("evo_update_leased_engineering_task", {
       p_task_id: task.taskId,
+      p_worker: workerId,
       p_expected_revision: expectedRevision,
       p_snapshot: task
     });
@@ -95,5 +99,6 @@ export class EngineeringTaskStore {
 export const ENGINEERING_TASK_STORE_LIMITS = Object.freeze({
   maxSnapshotBytes: MAX_BODY_BYTES,
   operations: ["create", "get", "save", "claimNext", "heartbeat", "release"],
+  taskUpdatesRequireActiveLease: true,
   concurrency: "optimistic-revision"
 });
