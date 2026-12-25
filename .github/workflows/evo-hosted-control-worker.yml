@@ -33,7 +33,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
           SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
         run: |
-          if [[ "\${SUPABASE_URL}" == https://* && -n "\${SUPABASE_BACKEND_KEY}" ]]; then
+          if [[ "${SUPABASE_URL}" == https://* && -n "${SUPABASE_BACKEND_KEY}" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
             echo "Hosted worker prerequisites are present."
           else
@@ -48,7 +48,7 @@ jobs:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ -z "\${GH_TOKEN:-}" ]]; then
+          if [[ -z "${GH_TOKEN:-}" ]]; then
             echo "Codespaces usage visibility: unavailable (no existing GitHub token)."
             exit 0
           fi
