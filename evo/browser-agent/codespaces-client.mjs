@@ -60,8 +60,18 @@ export class CodespacesLifecycleClient {
       const current = await this.status({ signal });
       if (current.state === target) return current;
       await new Promise((resolve, reject) => {
-        const timer = setTimeout(resolve, 1500);
-        if (signal) signal.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason || new Error("Operation aborted.")); }, { once: true });
+        const finish = () => {
+          signal?.removeEventListener("abort", abort);
+          resolve();
+        };
+        const abort = () => {
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", abort);
+          reject(signal.reason || new Error("Operation aborted."));
+        };
+        const timer = setTimeout(finish, 1500);
+        if (signal?.aborted) abort();
+        else signal?.addEventListener("abort", abort, { once: true });
       });
     }
     throw new Error("Codespace did not reach the expected " + target + " state before timeout.");
