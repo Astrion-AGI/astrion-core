@@ -39,6 +39,13 @@ func _run_tests() -> void:
 	_assert(absf(normal_tires["rear_force"]) <= normal_tires["rear_limit"] + 0.01, "Rear tire force must respect grip limits.")
 	_assert(drift_tires["rear_limit"] < normal_tires["rear_limit"], "Drift mode must deliberately reduce rear grip.")
 
+	# Combined-slip behavior: longitudinal drive/braking consumes the same axle grip budget.
+	var driven_tires := Model.calculate_tire_forces(extreme_state, 0.4, parameters, false, 7000.0, 0.0)
+	var braking_tires := Model.calculate_tire_forces(extreme_state, 0.4, parameters, false, 0.0, 12000.0)
+	_assert(driven_tires["rear_limit"] < normal_tires["rear_limit"], "Rear-wheel drive must reduce rear lateral grip while accelerating.")
+	_assert(braking_tires["front_limit"] < normal_tires["front_limit"], "Front-biased braking must reduce front lateral grip.")
+	_assert(braking_tires["rear_limit"] < normal_tires["rear_limit"], "Braking must also consume rear-axle grip.")
+
 	# Repeat a mixed-input run to catch unstable numeric growth.
 	var mixed := Model.default_state()
 	for frame in range(900):
@@ -52,6 +59,11 @@ func _run_tests() -> void:
 	_assert(mixed["longitudinal_speed"] >= 0.0 and mixed["longitudinal_speed"] <= parameters["max_speed"], "Mixed-input simulation must remain speed-bounded.")
 	_assert(absf(mixed["lateral_speed"]) <= parameters["max_speed"] * 0.55, "Lateral velocity must remain bounded.")
 	_assert(is_finite(mixed["heading"]) and is_finite(mixed["yaw_rate"]), "Dynamics must remain numerically finite.")
+
+	# Fixed-step determinism: identical inputs must produce identical final states.
+	var replay_a := _simulate(Model.default_state(), {"throttle": 0.7, "steer": -0.35}, parameters, 600)
+	var replay_b := _simulate(Model.default_state(), {"throttle": 0.7, "steer": -0.35}, parameters, 600)
+	_assert(replay_a == replay_b, "Identical fixed-step inputs must replay deterministically.")
 
 	print("ASTRION bicycle physics lab passed: acceleration, braking, steering, tire grip limits, drift grip reduction and 15-second stability simulation.")
 	print("ASTRION bicycle lab telemetry: speed=%.2f m/s yaw_rate=%.3f rad/s lateral_speed=%.2f m/s" % [
