@@ -28,6 +28,7 @@ const BASE = normalizeSupabaseRestBase(process.env.ASTRION_SUPABASE_URL);
 const KEY = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
 const MAX_RUNTIME_MS = getWorkerRuntimeMs(process.env.ASTRION_WORKER_MAX_RUNTIME_MS);
 const CLAIM_RPC = getWorkerClaimRpc(process.env.ASTRION_WORKER_KIND || "codespace");
+const WORKER_ID = "hosted-controller-" + process.pid;
 const POLL_INTERVAL_MS = 2000;
 if (!BASE.startsWith("https://") || !KEY) {
   console.error("E.V.O. control bridge disabled: Supabase URL or service-role secret is missing.");
@@ -101,6 +102,64 @@ function startCommandLeaseHeartbeat(row) {
     stopped = true;
     clearInterval(timer);
   };
+}
+
+function startEngineeringTaskHeartbeat(taskId) {
+  let stopped = false;
+  let pending = false;
+  const timer = setInterval(async () => {
+    if (stopped || pending) return;
+    pending = true;
+    try {
+      const extended = await engineeringTaskStore.heartbeat(taskId, WORKER_ID);
+      if (extended !== true) console.error("E.V.O. engineering task lease heartbeat was refused.");
+    } catch (error) {
+      console.error("E.V.O. engineering task heartbeat failed:", String(error?.message || error).slice(0, 200));
+    } finally {
+      pending = false;
+    }
+  }, 30_000);
+  timer.unref?.();
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+  };
+}
+
+async function processOneLeasedEngineeringTask() {
+  const claim = await engineeringTaskStore.claimNext(WORKER_ID);
+  if (!claim) return false;
+  const taskId = claim.task_id;
+  const stored = { snapshot: claim.snapshot, revision: claim.revision };
+  if (typeof taskId !== "string" || stored.snapshot?.taskId !== taskId ||
+      claim.lease_owner !== WORKER_ID || stored.snapshot.revision !== stored.revision) {
+    throw new Error("Hosted engineering task lease returned an inconsistent snapshot.");
+  }
+
+  const stopHeartbeat = startEngineeringTaskHeartbeat(taskId);
+  try {
+    let baseSha = stored.snapshot.result?.hostedExecution?.baseSha || "";
+    if (stored.snapshot.state === "executing") {
+      try { baseSha = await resolveHostedBaseSha(stored.snapshot.baseRef); }
+      catch (error) {
+        console.error("E.V.O. hosted task base ref could not be fetched:", String(error?.message || error).slice(0, 200));
+      }
+    }
+    const execution = await executeApprovedEngineeringTask({
+      stored,
+      store: engineeringTaskStore,
+      workspace: { createWorkspaceTask, removeWorkspaceTask },
+      runTests: runWorkspaceTests,
+      baseSha,
+      nonceFactory: () => randomBytes(16).toString("hex")
+    });
+    console.log("E.V.O. hosted engineering task:", taskId, execution.status);
+  } finally {
+    stopHeartbeat();
+    const released = await engineeringTaskStore.release(taskId, WORKER_ID);
+    if (released !== true) console.error("E.V.O. engineering task lease release was refused:", taskId);
+  }
+  return true;
 }
 
 async function api(pathname, method = "GET", payload) {
@@ -251,6 +310,9 @@ async function execute(row) {
     return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
   }
   if (request?.workspace === "engineering-task-approve") {
+    if (process.env.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED !== "true") {
+      throw new Error("Hosted engineering execution is not enabled. No approval was consumed; activation requires the database lease migration and explicit owner approval.");
+    }
     if (!row.requested_by) throw new Error("An authenticated owner is required to approve engineering work.");
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
@@ -259,36 +321,9 @@ async function execute(row) {
     });
     let saved = await engineeringTaskStore.save(next, stored.revision);
     next = consumeEngineeringApproval(saved?.snapshot || next, { approvedBy: row.requested_by, taskHash: payload.taskHash });
-    next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal for isolated hosted execution." });
+    next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal; durable hosted execution is queued." });
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
-    const approvedTask = saved?.snapshot || next;
-    const approvedRevision = saved?.revision ?? next.revision;
-    let baseSha;
-    try {
-      baseSha = await resolveHostedBaseSha(approvedTask.baseRef);
-    } catch (error) {
-      const note = "Hosted runner could not fetch the approved base ref: " + String(error?.message || error).slice(0, 300);
-      const blocked = transitionEngineeringTask(approvedTask, {
-        to: "blocked", actor: "evo-hosted-worker", message: note,
-        evidence: { hostedExecution: { status: "blocked", reason: "base_ref_unavailable", baseRef: approvedTask.baseRef } }
-      });
-      const blockedSaved = await engineeringTaskStore.save(blocked, approvedRevision);
-      return { task: blockedSaved?.snapshot || blocked, revision: blockedSaved?.revision ?? blocked.revision, status: "blocked" };
-    }
-    const execution = await executeApprovedEngineeringTask({
-      stored: { snapshot: approvedTask, revision: approvedRevision },
-      store: engineeringTaskStore,
-      workspace: { createWorkspaceTask, removeWorkspaceTask },
-      runTests: runWorkspaceTests,
-      baseSha,
-      nonceFactory: () => randomBytes(16).toString("hex")
-    });
-    return {
-      task: execution.snapshot,
-      revision: execution.revision,
-      status: execution.status,
-      execution: execution.evidence || null
-    };
+    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision, status: "executing" };
   }
   if (request?.workspace === "engineering-task-get") {
     const stored = await engineeringTaskStore.get(payload.taskId);
