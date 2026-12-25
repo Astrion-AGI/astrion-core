@@ -72,7 +72,7 @@ test("rejects illegal transitions, malformed event fields and oversized event wi
   malformed.events[1].at = "not-a-time";
   assert.deepEqual(replayEngineeringTaskEvents(malformed), { valid: false, reason: "malformed_event" });
 
-  const oversized = { ...task, events: Array.from({ length: 201 }, () => task.events[0]) };
+  const oversized = { ...task, events: Array.from({ length: 1001 }, () => task.events[0]) };
   assert.deepEqual(replayEngineeringTaskEvents(oversized), { valid: false, reason: "invalid_task_snapshot_or_event_window" });
 });
 
