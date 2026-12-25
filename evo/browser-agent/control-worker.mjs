@@ -302,18 +302,18 @@ async function execute(row) {
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
     const next = transitionEngineeringTask(stored.snapshot, { to: payload.to, actor: "evo-worker", message: payload.message, evidence: payload.evidence ?? null });
-    const saved = await engineeringTaskStore.save(next, stored.revision);
+    const saved = await engineeringTaskStore.save(next, stored.revision, { ownerId: row.requested_by });
     return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
   }
   if (request?.workspace === "engineering-task-attach") {
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
     let next = attachEngineeringPlan(stored.snapshot, payload.plan, { actor: "evo-worker" });
-    let saved = await engineeringTaskStore.save(next, stored.revision);
+    let saved = await engineeringTaskStore.save(next, stored.revision, { ownerId: row.requested_by });
     next = attachEngineeringProposal(saved?.snapshot || next, payload.proposal, { actor: "evo-worker", repairAttempt: payload.repairAttempt ?? 0 });
-    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
+    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1, { ownerId: row.requested_by });
     next = transitionEngineeringTask(saved?.snapshot || next, { to: "awaiting_approval", actor: "evo-worker", message: "Validated plan and exact code proposal are ready for owner approval." });
-    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
+    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1, { ownerId: row.requested_by });
     return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
   }
   if (request?.workspace === "engineering-task-approve") {
@@ -326,10 +326,10 @@ async function execute(row) {
     let next = recordEngineeringApproval(stored.snapshot, {
       approvedBy: row.requested_by, taskHash: payload.taskHash, expiresAt: Date.now() + 5 * 60_000
     });
-    let saved = await engineeringTaskStore.save(next, stored.revision);
+    let saved = await engineeringTaskStore.save(next, stored.revision, { ownerId: row.requested_by });
     next = consumeEngineeringApproval(saved?.snapshot || next, { approvedBy: row.requested_by, taskHash: payload.taskHash });
     next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal; durable hosted execution is queued." });
-    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
+    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1, { ownerId: row.requested_by });
     return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision, status: "executing" };
   }
   if (request?.workspace === "engineering-task-read") return readEngineeringTaskSnapshots({

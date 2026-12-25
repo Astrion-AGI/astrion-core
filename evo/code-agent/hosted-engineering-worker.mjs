@@ -49,7 +49,7 @@ export async function processOneLeasedEngineeringTask({
   }
 
   const leasedStore = {
-    save: (snapshot, expectedRevision) => store.save(snapshot, expectedRevision, workerId)
+    save: (snapshot, expectedRevision) => store.save(snapshot, expectedRevision, { workerId })
   };
   const leaseController = new AbortController();
   const leaseLost = reason => {
