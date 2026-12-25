@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_create","engineering_task_get","engineering_task_transition","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_create","engineering_task_get","engineering_task_list","engineering_task_transition","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary","workspace_shell","workspace_exec"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
@@ -204,4 +204,12 @@ test("persistent engineering task queue commands validate bounded owner-scoped i
   assert.throws(() => validateControlCommand({ command: "engineering_task_transition", payload: { taskId: create.taskId, to: "executing", message: "Skip owner approval." } }), /allowed state/i);
   assert.deepEqual(validateControlCommand({ command: "engineering_task_attach", payload: { taskId: create.taskId, plan: [{ id: "inspect", kind: "inspect", description: "Inspect." }], proposal: { objective: "Test", files: [] } } }).taskId, create.taskId);
   assert.deepEqual(validateControlCommand({ command: "engineering_task_approve", payload: { taskId: create.taskId, taskHash: "a".repeat(64) } }).taskHash, "a".repeat(64));
+});
+
+test("engineering task history accepts only a bounded limit and routes to the owner-scoped queue", () => {
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_list", payload: {} }), {});
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_list", payload: { limit: 20 } }), { limit: 20 });
+  assert.deepEqual(createBrowserApiRequest("engineering_task_list", { limit: 20 }), { workspace: "engineering-task-list", payload: { limit: 20 } });
+  assert.throws(() => validateControlCommand({ command: "engineering_task_list", payload: { limit: 51 } }), /between 1 and 50/);
+  assert.throws(() => validateControlCommand({ command: "engineering_task_list", payload: { ownerId: "someone-else" } }), /unsupported payload/i);
 });
