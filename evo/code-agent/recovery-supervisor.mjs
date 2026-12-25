@@ -7,8 +7,12 @@ const MAX_LEASE_EVENTS = 100;
 const DEFAULT_MAX_CLAIMS = 3;
 
 function record(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value) &&
-    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+  try {
+    return value !== null && typeof value === "object" && !Array.isArray(value) &&
+      (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+  } catch {
+    return false;
+  }
 }
 
 function validDate(value) {
@@ -44,8 +48,8 @@ function summarizeLeaseHistory(events) {
 
 /**
  * Produces a deterministic recovery recommendation without changing task state.
- * checkpointValid must come from validatePersistedHostedCheckpoint, never from
- * model output, browser content, or a caller's unverified interpretation.
+ * Persisted test evidence is checked directly by the hosted executor's trusted
+ * integrity verifier; caller-supplied checkpoint booleans are never accepted.
  */
 export function assessEngineeringRecovery({
   task,
