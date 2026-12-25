@@ -43,7 +43,6 @@ func _run_simulation() -> void:
 	for frame in range(int(SIMULATION_SECONDS / STEP)):
 		race._process(STEP)
 
-	print("ASTRION physics diagnostic: speed=%.4f state_speed=%.4f accumulator=%.8f position=%s track_angle=%.5f touch=%s" % [race.speed, race.physics_state["longitudinal_speed"], race.physics_accumulator, race.physics_state["position"], race.track_angle, race.touch_accelerate])
 	_assert(race.speed > 0.0, "Throttle must accelerate the player.")
 	_assert(race.speed <= RacingMain.MAX_SPEED, "Simulation must never exceed the speed cap.")
 	_assert(race.completed_laps >= 1, "A sustained race simulation must complete at least one lap.")
@@ -71,13 +70,9 @@ func _run_simulation() -> void:
 
 	# Force a controlled barrier contact and verify speed loss plus lateral clamping.
 	var barrier_limit := RacingMain.ROAD_WIDTH * 0.5 - 2.0
-	var barrier_position: Vector2 = race.physics_state["position"]
-	var barrier_angle := atan2(barrier_position.y / RacingMain.TRACK_RADIUS_Z, barrier_position.x / RacingMain.TRACK_RADIUS_X)
-	var barrier_center: Vector3 = race._oval_point(barrier_angle)
-	var barrier_side: Vector3 = race._oval_side(barrier_angle)
-	var barrier_side_2d := Vector2(barrier_side.x, barrier_side.z)
-	race.physics_state["position"] = Vector2(barrier_center.x, barrier_center.z) + barrier_side_2d * barrier_limit
 	race.physics_state["longitudinal_speed"] = 40.0
+	race.physics_state["lateral_speed"] = -2.0
+	race.physics_state["heading"] = 0.0
 	race.speed = 40.0
 	race.lateral_offset = barrier_limit
 	race.steering = 1.0
