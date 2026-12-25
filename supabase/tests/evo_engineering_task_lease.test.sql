@@ -197,6 +197,25 @@ BEGIN
   IF v_result->>'lease_owner' <> 'worker-b' OR (v_result->>'state') <> 'ready_for_review' THEN
     RAISE EXCEPTION 'The recovered lease owner could not save the task result.';
   END IF;
+
+  v_rejected := false;
+  BEGIN
+    PERFORM public.evo_update_leased_engineering_task(
+      v_task_id,
+      'worker-b',
+      3,
+      jsonb_build_object('taskId', v_task_id, 'state', 'ready_for_review', 'revision', 4)
+    );
+  EXCEPTION WHEN invalid_parameter_value THEN
+    v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'The lease-bound update accepted a snapshot with missing event history.';
+  END IF;
+
+  IF (SELECT revision FROM private.evo_engineering_tasks WHERE task_id = v_task_id) <> 3 THEN
+    RAISE EXCEPTION 'A rejected malformed snapshot changed the persisted task revision.';
+  END IF;
 END;
 $evo_lease_write$;
 
