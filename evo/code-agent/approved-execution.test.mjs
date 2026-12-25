@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { createEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval } from "./engineering-orchestrator.mjs";
+import { createEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "./engineering-orchestrator.mjs";
 import { applyApprovedEngineeringProposal, APPROVED_EXECUTION_POLICY } from "./approved-execution.mjs";
 
 const now = Date.now();
@@ -35,6 +35,12 @@ function approvedTask({ expiresAt = now + 60_000, ownerId = owner } = {}) {
   task = recordEngineeringApproval(task, {
     approvedBy: owner, taskHash: task.proposalHash, expiresAt
   });
+  task = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash, now });
+  task.state = "executing";
+  task.result = {
+    ...(task.result || {}),
+    executionClaim: { id: "test-execution-claim", leaseExpiresAt: now + 60_000 }
+  };
   return task;
 }
 
@@ -191,7 +197,7 @@ test("rejects expired approvals and policy forbids command execution", async () 
   const adapter = mockAdapter();
   await assert.rejects(applyApprovedEngineeringProposal({
     task, approvedBy: owner, baseCommitSha: baseSha, baseTreeSha: treeSha, adapter, now
-  }), /No valid unconsumed approval/);
+  }), /already consumed before execution/);
   assert.equal(APPROVED_EXECUTION_POLICY.mayRunCommands, false);
   assert.equal(APPROVED_EXECUTION_POLICY.mayMerge, false);
 });
