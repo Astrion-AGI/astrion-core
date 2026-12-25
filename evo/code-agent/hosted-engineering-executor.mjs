@@ -203,6 +203,9 @@ export async function executeApprovedEngineeringTask({
         suite,
         passed: result.passed,
         durationMs: Number.isFinite(result.durationMs) ? Math.max(0, Math.floor(result.durationMs)) : null,
+        ...(typeof result.sandboxed === "boolean" ? { sandboxed: result.sandboxed } : {}),
+        ...(typeof result.testIdentity === "string" ? { testIdentity: result.testIdentity } : {}),
+        ...(typeof result.network === "string" ? { network: result.network } : {}),
         output: shortOutput(result.output || "")
       };
     }));
