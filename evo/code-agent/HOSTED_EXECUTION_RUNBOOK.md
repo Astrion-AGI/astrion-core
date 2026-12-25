@@ -144,3 +144,9 @@ The production catalog does not yet contain the new per-claim fencing columns or
 - The PostgreSQL 17 reliability job now starts two independent database sessions: one holds a row lock on the oldest eligible engineering task while another invokes the real claim RPC.
 - The second worker must skip the locked row using `FOR UPDATE SKIP LOCKED` and claim the next eligible task. The fixture uses synthetic task records and removes its task/lease history rows in an EXIT cleanup trap.
 - This checks actual multi-session row-lock behavior, beyond sequential lease tests. It runs only in ephemeral CI and does not touch the Supabase project.
+
+## SECURITY DEFINER contract regression (25 December 2026)
+
+- PostgreSQL 17 CI now checks every public E.V.O. `SECURITY DEFINER` function for a fixed `search_path` and rejects any such function executable by `anon`.
+- Authenticated owner-facing functions remain permitted only where their function bodies enforce the caller identity and owner membership; their specific behavior is covered by owner-access SQL tests.
+- A read-only catalog query against the connected production project returned no E.V.O. `SECURITY DEFINER` functions with an unpinned search path and no such functions executable by `anon`. This was inspection only; no production ACL or function changes were made.
