@@ -52,7 +52,7 @@ test("detects event gaps, state-chain tampering and snapshot divergence", () => 
   assert.deepEqual(replayEngineeringTaskEvents(gap), { valid: false, reason: "event_revision_gap" });
 
   const chain = structuredClone(task);
-  chain.events[1].from = "queued";
+  chain.events[1].from = "planning";
   assert.deepEqual(replayEngineeringTaskEvents(chain), { valid: false, reason: "event_state_chain_mismatch" });
 
   const wrongState = { ...task, state: "failed" };
