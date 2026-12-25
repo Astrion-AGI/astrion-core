@@ -173,6 +173,20 @@ test("allows only the bounded opt-in autonomous engineering preparation payload"
   }), /unsupported payload/i);
 });
 
+test("engineering task creation accepts only a boolean autonomous-preparation opt-in", () => {
+  const payload = {
+    taskId: "task-auto-create-001",
+    objective: "Prepare a bounded source proposal.",
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "main",
+    autoGenerate: true
+  };
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_create", payload }), payload);
+  assert.throws(() => validateControlCommand({
+    command: "engineering_task_create", payload: { ...payload, autoGenerate: "yes" }
+  }), /autoGenerate must be a boolean/i);
+});
+
 test("persistent engineering task queue commands validate bounded owner-scoped inputs", () => {
   const create = { taskId: "task-engineering-001", objective: "Build the next operator milestone.", repository: "Astrion-AGI/astrion-core", baseRef: "feat/evo-workspace-agent-runtime" };
   assert.deepEqual(validateControlCommand({ command: "engineering_task_create", payload: create }), create);
