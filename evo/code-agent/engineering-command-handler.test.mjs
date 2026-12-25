@@ -524,3 +524,30 @@ test("autonomous preparation remains disabled without both explicit environment 
   );
   assert.equal(geminiStore.saveCalls, 0);
 });
+
+
+test("refuses autonomous preparation before task mutation when the Groq credential is absent", async () => {
+  const task = createEngineeringTask({
+    taskId, objective: "Prepare a bounded source change.", requestedBy: owner,
+    repository: "Astrion-AGI/astrion-core", baseRef: "main"
+  });
+  const store = createStore(task);
+  let inspectionCalls = 0;
+  const handle = createEngineeringTaskCommandHandler({
+    store,
+    getGitHubToken: () => "read-only-test-token",
+    env: {
+      ASTRION_EVO_AUTOPREPARE_ENABLED: "true",
+      ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "true",
+      ASTRION_EVO_PROVIDER: "groq"
+    },
+    inspectorFactory: () => async () => { inspectionCalls += 1; throw new Error("must not inspect"); }
+  });
+  await assert.rejects(
+    handle("engineering-task-attach", { taskId, autoGenerate: true }, owner),
+    /ASTRION_GROQ_API_KEY credential/
+  );
+  assert.equal(store.saveCalls, 0);
+  assert.equal(store.current().state, "queued");
+  assert.equal(inspectionCalls, 0);
+});
