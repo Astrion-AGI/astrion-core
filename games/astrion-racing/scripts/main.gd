@@ -438,8 +438,10 @@ func _build_start_arch() -> void:
 	arch.name = "ASTRIONStartFinishArch"
 	arch.position = Vector3(0.0, 0.0, -TRACK_RADIUS_Z)
 	add_child(arch)
-	var pillar_material := _material(Color(0.025, 0.045, 0.075), 0.32, 0.55)
-	var accent_material := _material(Color(0.04, 0.55, 0.95), 0.24, 0.35)
+	var pillar_material := _material(Color(0.025, 0.045, 0.075), 0.32)
+	pillar_material.metallic = 0.55
+	var accent_material := _material(Color(0.04, 0.55, 0.95), 0.24)
+	accent_material.metallic = 0.35
 	accent_material.emission_enabled = true
 	accent_material.emission = Color(0.02, 0.22, 0.8)
 	accent_material.emission_energy_multiplier = 1.4
