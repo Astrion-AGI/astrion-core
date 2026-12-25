@@ -26,6 +26,9 @@ test("inline E.V.O. dashboard module parses as JavaScript", () => {
 test("engineering proposals read pinned GitHub source and execute without Codespaces", () => {
   assert.match(html, /engineering_task_read/);
   assert.match(html, /engineering_task_approve/);
+  assert.match(html, /engineering_task_publish_pr/);
+  assert.match(html, /workspacePublishPr/);
+  assert.match(html, /draft GitHub pull request/);
   assert.match(html, /pinned GitHub base commit/);
   assert.match(html, /hosted isolated execution/);
   assert.doesNotMatch(html, /workspace_apply/);
