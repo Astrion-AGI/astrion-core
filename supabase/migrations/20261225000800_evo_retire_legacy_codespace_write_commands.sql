@@ -86,4 +86,10 @@ BEGIN
 END;
 $function$;
 
+COMMENT ON FUNCTION public.evo_claim_command() IS
+  'Service-role-only Codespace lane. Claims optional read-only workspace status/file reads and no engineering write or manual test commands.';
+
+COMMENT ON FUNCTION public.evo_claim_controller_command() IS
+  'Service-role-only hosted E.V.O. lane. Claims browser, planning, read-only GitHub, code proposal, engineering task and Codespaces lifecycle commands.';
+
 COMMIT;
