@@ -7,6 +7,10 @@ const MAX_TEST_OUTPUT_BYTES = 24_000;
 const MAX_TEST_SUITES = 4;
 const EXECUTOR_ACTOR = "evo-hosted-engineering-runner";
 
+function assertLeaseActive(signal) {
+  if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error("Hosted engineering task lease was lost.");
+}
+
 function shortOutput(value) {
   if (typeof value !== "string") return "";
   let output = value;
@@ -87,7 +91,8 @@ export async function executeApprovedEngineeringTask({
   baseSha,
   now = Date.now(),
   nonceFactory = () => randomBytes(16).toString("hex"),
-  actor = EXECUTOR_ACTOR
+  actor = EXECUTOR_ACTOR,
+  signal
 } = {}) {
   if (!store || typeof store.save !== "function" ||
       !workspace || typeof workspace.createWorkspaceTask !== "function" || typeof workspace.removeWorkspaceTask !== "function" ||
@@ -95,6 +100,10 @@ export async function executeApprovedEngineeringTask({
     throw new Error("The hosted executor requires task storage, isolated workspace and fixed test adapters.");
   }
 
+  if (signal !== undefined && (!signal || typeof signal.aborted !== "boolean")) {
+    throw new Error("Hosted engineering execution requires a valid lease-abort signal.");
+  }
+  assertLeaseActive(signal);
   let task = validateStoredTask(stored);
 
   // A crash after test evidence was saved must not force a second write.
@@ -202,6 +211,7 @@ export async function executeApprovedEngineeringTask({
   let writeResult;
   const tests = [];
   try {
+    assertLeaseActive(signal);
     writeResult = await workspace.createWorkspaceTask({
       taskId: task.taskId,
       task: proposal,
@@ -218,13 +228,15 @@ export async function executeApprovedEngineeringTask({
         nonce
       }
     });
+    assertLeaseActive(signal);
 
     const suites = selectHostedTestSuites(proposal);
     const testResults = await Promise.all(suites.map(async suite => {
       let result;
       try {
-        result = await runTests({ taskId: task.taskId, suite });
+        result = await runTests({ taskId: task.taskId, suite, signal });
       } catch (error) {
+        if (signal?.aborted) throw error;
         result = {
           taskId: task.taskId,
           suite,
@@ -250,8 +262,11 @@ export async function executeApprovedEngineeringTask({
       };
     }));
     tests.push(...testResults);
+    assertLeaseActive(signal);
     await workspace.removeWorkspaceTask({ taskId: task.taskId });
+    assertLeaseActive(signal);
   } catch (error) {
+    if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : error;
     const evidence = {
       hostedExecution: {
         status: "execution_failed",
@@ -306,11 +321,13 @@ export async function executeApprovedEngineeringTask({
     }
   };
 
+  assertLeaseActive(signal);
   const testing = await saveTransition(
     store, task, "testing",
     "Approved proposal was applied only in an isolated hosted worktree; fixed tests completed and evidence was persisted.",
     evidence, revision, new Date(now).toISOString()
   );
+  assertLeaseActive(signal);
   const outcome = !sandboxVerified ? "blocked" : (testsPassed ? "ready_for_review" : (repairAttempt < 2 ? "repairing" : "blocked"));
   const finalized = await saveTransition(
     store, testing.snapshot, outcome,
