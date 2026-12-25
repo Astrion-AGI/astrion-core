@@ -37,12 +37,20 @@ test("runs untrusted test files as nobody without access to a protected runner f
       'import test from "node:test";',
       'import assert from "node:assert/strict";',
       'import { readFile, writeFile } from "node:fs/promises";',
+      'import { createConnection } from "node:net";',
       'test("runs with the nobody identity and no worker credentials", async () => {',
       '  assert.equal(process.getuid(), 65534);',
       '  assert.equal(process.env.ASTRION_SUPABASE_BACKEND_KEY, undefined);',
       '  assert.equal(process.env.ASTRION_GROQ_API_KEY, undefined);',
       '  assert.equal(process.env.ASTRION_CODESPACES_TOKEN, undefined);',
       '  await assert.rejects(readFile(' + JSON.stringify(protectedFile) + '), { code: "EACCES" });',
+      '  await assert.rejects(new Promise((resolve, reject) => {',
+      '    const socket = createConnection({ host: "1.1.1.1", port: 443 });',
+      '    socket.setTimeout(500);',
+      '    socket.once("connect", () => { socket.destroy(); resolve(); });',
+      '    socket.once("error", reject);',
+      '    socket.once("timeout", () => { socket.destroy(); reject(new Error("network timeout")); });',
+      '  }), /ENETUNREACH|EHOSTUNREACH|ECONNREFUSED|network timeout/);',
       '  await writeFile(".sandbox-write-proof", "isolated");',
       '});'
     ].join("\n");
@@ -57,6 +65,7 @@ test("runs untrusted test files as nobody without access to a protected runner f
     assert.equal(result.passed, true, result.stderr + result.stdout + result.error);
     assert.equal(result.sandboxed, true);
     assert.equal(result.identity, "uid:65534");
+    assert.equal(result.network, "loopback-only");
   } finally {
     await rm(root, { recursive: true, force: true });
   }
