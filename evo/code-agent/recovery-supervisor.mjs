@@ -2,6 +2,8 @@ import { replayEngineeringTaskEvents } from "./engineering-orchestrator.mjs";
 import { validatePersistedHostedCheckpoint } from "./hosted-engineering-executor.mjs";
 
 const ACTIVE_STATES = new Set(["executing", "testing"]);
+const LIFECYCLE_STATES = new Set(["queued", "inspecting", "planning", "repairing"]);
+const DEFAULT_MAX_LIFECYCLE_CLAIMS = 20;
 const TERMINAL_STATES = new Set(["ready_for_review", "failed", "cancelled"]);
 const MAX_LEASE_EVENTS = 100;
 const DEFAULT_MAX_CLAIMS = 3;
@@ -58,7 +60,8 @@ export function assessEngineeringRecovery({
   leaseHistoryComplete = false,
   taskEventHistoryComplete = true,
   now = Date.now(),
-  maxClaims = DEFAULT_MAX_CLAIMS
+  maxClaims = DEFAULT_MAX_CLAIMS,
+  maxLifecycleClaims = DEFAULT_MAX_LIFECYCLE_CLAIMS
 } = {}) {
   const invalid = reason => ({
     decision: "stop",
@@ -70,6 +73,7 @@ export function assessEngineeringRecovery({
 
   if (!record(task) || !Number.isSafeInteger(now) ||
       !Number.isInteger(maxClaims) || maxClaims < 1 || maxClaims > 10 ||
+      !Number.isInteger(maxLifecycleClaims) || maxLifecycleClaims < 1 || maxLifecycleClaims > 50 ||
       typeof leaseHistoryComplete !== "boolean" ||
       typeof taskEventHistoryComplete !== "boolean" ||
       !Array.isArray(leaseEvents) || leaseEvents.length > MAX_LEASE_EVENTS ||
@@ -128,6 +132,41 @@ export function assessEngineeringRecovery({
       "Review the recorded block reason and explicitly unblock or cancel the task.",
       { attemptHistory: history }
     );
+  }
+
+  if (LIFECYCLE_STATES.has(task.state)) {
+    if (activeLease) {
+      return {
+        decision: "wait", reason: "lease_still_active",
+        ownerMessage: "Another worker still holds an unexpired lifecycle lease.",
+        nextStep: "Wait for the current lease to expire or for its owner to release it.",
+        automaticWriteReplay: false, attemptHistory: history
+      };
+    }
+    if (leaseHistoryComplete !== true || history.claimCount < 1) {
+      return ownerDecision(
+        "lease_history_incomplete",
+        "The lifecycle lease-attempt history is missing or incomplete. E.V.O. will not advance the task.",
+        "Load the complete persisted lease-event history before continuing.",
+        { attemptHistory: history }
+      );
+    }
+    if (history.claimCount >= maxLifecycleClaims) {
+      return ownerDecision(
+        "lifecycle_claim_limit_reached",
+        "The task reached the bounded lifecycle invocation limit. E.V.O. stopped rather than retry indefinitely.",
+        "Review the task history and explicitly decide whether to resume it.",
+        { attemptHistory: history, maxLifecycleClaims }
+      );
+    }
+    return {
+      decision: "resume_lifecycle",
+      reason: "safe_read_only_lifecycle_state",
+      ownerMessage: "This task is in a non-writing lifecycle state and can advance one bounded step.",
+      nextStep: "Run one pinned inspection, deterministic planning, or provider-gated proposal step.",
+      automaticWriteReplay: false,
+      attemptHistory: history
+    };
   }
 
   if (!ACTIVE_STATES.has(task.state)) {
@@ -221,6 +260,7 @@ export function assessEngineeringRecovery({
 
 export const ENGINEERING_RECOVERY_POLICY = Object.freeze({
   maxClaims: DEFAULT_MAX_CLAIMS,
+  maxLifecycleClaims: DEFAULT_MAX_LIFECYCLE_CLAIMS,
   maxLeaseEvents: MAX_LEASE_EVENTS,
   autoReplayWrites: false,
   requiresValidTaskEventChain: true,
