@@ -38,6 +38,37 @@ async function enqueueEngineeringFinalization(taskId) {
   return request("rpc/evo_enqueue_engineering_finalize", { p_task_id: taskId });
 }
 
+async function finalizeStoredEngineeringTask(stored) {
+  if (stored.snapshot.state === "ready_for_review") {
+    return {
+      task: stored.snapshot,
+      revision: stored.revision,
+      alreadyFinalized: true,
+      readyForOwnerReview: true,
+      pullRequestCreated: false,
+      merged: false,
+      deployed: false
+    };
+  }
+  if (stored.snapshot.state !== "testing") throw new Error("Only a task awaiting commit-bound CI can be finalized.");
+  const githubToken = process.env.ASTRION_GITHUB_TOKEN || process.env.GITHUB_TOKEN;
+  if (!githubToken) throw new Error("A GitHub token is required to verify commit-bound quality evidence.");
+  const finalized = await finalizeEngineeringTaskFromGitHub({
+    task: stored.snapshot,
+    ciReader: createGitHubCiEvidenceReader({ token: githubToken })
+  });
+  const saved = await engineeringTaskStore.save(finalized.task, stored.revision);
+  return {
+    task: saved?.snapshot || finalized.task,
+    revision: saved?.revision ?? finalized.task.revision,
+    ci: finalized.ci,
+    readyForOwnerReview: true,
+    pullRequestCreated: false,
+    merged: false,
+    deployed: false
+  };
+}
+
 const handleCodespacesCommand = createCodespacesCommandHandler();
 
 await writeFile(WORKER_PIDFILE, String(process.pid), { mode: 0o600 });
@@ -215,6 +246,7 @@ async function execute(row) {
     if (!row.requested_by) throw new Error("An authenticated owner is required to approve engineering work.");
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    if (payload.phase === "finalize") return finalizeStoredEngineeringTask(stored);
     if (stored.snapshot.state === "executing") {
       const checkpoint = stored.snapshot.result;
       if (!checkpoint || typeof checkpoint.branch !== "string" ||
@@ -312,38 +344,6 @@ async function execute(row) {
         deployed: false
       },
       message: "Approved proposal committed to an isolated task branch. Commit-bound CI finalization was automatically queued with bounded retries."
-    };
-  }
-  if (request?.workspace === "engineering-task-finalize") {
-    const stored = await engineeringTaskStore.get(payload.taskId);
-    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    if (stored.snapshot.state === "ready_for_review") {
-      return {
-        task: stored.snapshot,
-        revision: stored.revision,
-        alreadyFinalized: true,
-        readyForOwnerReview: true,
-        pullRequestCreated: false,
-        merged: false,
-        deployed: false
-      };
-    }
-    if (stored.snapshot.state !== "testing") throw new Error("Only a task awaiting commit-bound CI can be finalized.");
-    const githubToken = process.env.ASTRION_GITHUB_TOKEN || process.env.GITHUB_TOKEN;
-    if (!githubToken) throw new Error("A GitHub token is required to verify commit-bound quality evidence.");
-    const finalized = await finalizeEngineeringTaskFromGitHub({
-      task: stored.snapshot,
-      ciReader: createGitHubCiEvidenceReader({ token: githubToken })
-    });
-    const saved = await engineeringTaskStore.save(finalized.task, stored.revision);
-    return {
-      task: saved?.snapshot || finalized.task,
-      revision: saved?.revision ?? finalized.task.revision,
-      ci: finalized.ci,
-      readyForOwnerReview: true,
-      pullRequestCreated: false,
-      merged: false,
-      deployed: false
     };
   }
   if (request?.workspace === "engineering-task-get") {
