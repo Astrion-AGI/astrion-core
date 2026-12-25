@@ -13,7 +13,7 @@ function fakeTimer() {
   };
 }
 
-const row = { id: "command-lease-test-001" };
+const row = { id: "command-lease-test-001", lease_token: "fenced-test-token-001" };
 
 test("keeps the command active while the database renews its lease", async () => {
   const timer = fakeTimer();
@@ -85,4 +85,10 @@ test("stopping the guard prevents future heartbeat work", async () => {
   await timer.tick();
   assert.equal(calls, 0);
   assert.equal(guard.signal.aborted, false);
+});
+
+test("refuses a claim that has no database fencing token", () => {
+  assert.throws(() => createCommandLeaseGuard({
+    row: { id: row.id }, heartbeat: async () => true
+  }), /no fencing token/i);
 });
