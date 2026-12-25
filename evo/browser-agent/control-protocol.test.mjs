@@ -161,6 +161,18 @@ test("Codespaces lifecycle commands are allowlisted and require no caller-suppli
   assert.throws(() => validateControlCommand({ command: "codespaces_stop", payload: { token: "secret" } }), /unsupported/i);
 });
 
+test("allows only the bounded opt-in autonomous engineering preparation payload", () => {
+  const taskId = "task-auto-prepare-001";
+  assert.deepEqual(validateControlCommand({
+    command: "engineering_task_attach",
+    payload: { taskId, autoGenerate: true }
+  }), { taskId, autoGenerate: true });
+  assert.throws(() => validateControlCommand({
+    command: "engineering_task_attach",
+    payload: { taskId, autoGenerate: true, proposal: {} }
+  }), /unsupported payload/i);
+});
+
 test("persistent engineering task queue commands validate bounded owner-scoped inputs", () => {
   const create = { taskId: "task-engineering-001", objective: "Build the next operator milestone.", repository: "Astrion-AGI/astrion-core", baseRef: "feat/evo-workspace-agent-runtime" };
   assert.deepEqual(validateControlCommand({ command: "engineering_task_create", payload: create }), create);
