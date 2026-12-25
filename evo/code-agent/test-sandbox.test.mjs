@@ -77,7 +77,7 @@ test("kills the complete sandbox process group when the task lease is aborted", 
       'test("waits until the lease is lost", async () => {',
       '  await new Promise(resolve => setTimeout(resolve, 30_000));',
       '});'
-    ].join("\\n"));
+    ].join("\n"));
     const execution = runUntrustedTestsInSandbox({
       sourceDirectory: source,
       taskId: "task-sandbox-abort-0001",
