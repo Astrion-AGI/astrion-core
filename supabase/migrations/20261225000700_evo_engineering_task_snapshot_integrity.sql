@@ -93,7 +93,7 @@ BEGIN
           extract(epoch FROM now()) * 1000
        OR jsonb_typeof(p_snapshot->'result'->'executionClaim') IS DISTINCT FROM 'object'
        OR coalesce(p_snapshot->'result'->'executionClaim'->>'id', '') !~
-          '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+          '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
     IF jsonb_array_length(v_new_approvals) = jsonb_array_length(v_old_approvals) + 1
        AND v_new_approvals = v_old_approvals ||
          jsonb_build_array(v_new_approvals->(jsonb_array_length(v_new_approvals) - 1)) THEN
@@ -121,7 +121,7 @@ BEGIN
                  to_timestamp((v_new_approval->>'expiresAt')::double precision / 1000.0)
               OR jsonb_typeof(p_snapshot->'result'->'executionClaim') IS DISTINCT FROM 'object'
               OR coalesce(p_snapshot->'result'->'executionClaim'->>'id', '') !~
-                 '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+                 '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
          OR v_event->>'actor' IS DISTINCT FROM v_row.requested_by::text THEN
         RAISE EXCEPTION 'new approval must be owner-bound, exact-hash, unconsumed, and expire within 15 minutes' USING ERRCODE = '22023';
       END IF;
@@ -286,7 +286,7 @@ GRANT EXECUTE ON FUNCTION public.evo_update_engineering_task(text, integer, json
                  to_timestamp((v_new_approval->>'expiresAt')::double precision / 1000.0)
               OR jsonb_typeof(p_snapshot->'result'->'executionClaim') IS DISTINCT FROM 'object'
               OR coalesce(p_snapshot->'result'->'executionClaim'->>'id', '') !~
-                 '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+                 '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
          OR v_event->>'actor' IS DISTINCT FROM v_row.requested_by::text THEN
         RAISE EXCEPTION 'new approval must be owner-bound, exact-hash, unconsumed, and expire within 15 minutes' USING ERRCODE = '22023';
       END IF;
