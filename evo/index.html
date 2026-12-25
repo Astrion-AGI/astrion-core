@@ -370,7 +370,7 @@ async function ensureEngineeringTask(objective) {
   } else if (lastEngineeringTaskObjective !== objective) {
     throw new Error("A different engineering task is already active. Finish or review it before starting a new objective.");
   }
-  if (lastEngineeringTaskState === "blocked") await persistEngineeringTransition("inspecting", "Owner resumed a previously blocked task for re-inspection.");
+  if (lastEngineeringTaskState === "queued") await persistEngineeringTransition("inspecting", "E.V.O. resumed a persisted queued task after a worker or network interruption.");
   if (lastEngineeringTaskState === "inspecting" || lastEngineeringTaskState === "repairing") {
     await persistEngineeringTransition("planning", "E.V.O. is preparing the implementation plan.");
   }
@@ -424,7 +424,7 @@ $("workspaceTaskRefresh").onclick = async () => {
     if (task.proposal?.files) $("workspaceFiles").value = JSON.stringify(task.proposal.files, null, 2);
     const hosted = task.result?.hostedExecution || {};
     if (hosted.branch) $("workspaceBranch").value = hosted.branch;
-    $("workspaceGenerate").disabled = !["inspecting", "planning"].includes(task.state);
+    $("workspaceGenerate").disabled = !["queued", "inspecting", "planning"].includes(task.state);
     $("workspaceApply").disabled = task.state !== "awaiting_approval";
     $("workspaceRepair").disabled = !(["repairing", "planning"].includes(task.state) && Boolean(lastTestOutput) && lastRepairAttempt < 2);
     try { localStorage.setItem("astrion-evo-last-task-state", task.state); } catch {}
