@@ -114,8 +114,12 @@ BEGIN
              OR v_new_approval->>'approvedBy' IS DISTINCT FROM v_row.requested_by::text
              OR v_new_approval->>'taskHash' IS DISTINCT FROM v_row.snapshot->>'proposalHash'
              OR v_new_approval->>'consumedAt' IS NULL
+             OR (v_new_approval->>'consumedAt')::timestamptz <
+                  (v_old_approval->>'at')::timestamptz
+             OR (v_new_approval->>'consumedAt')::timestamptz > now()
              OR (v_new_approval->>'consumedAt')::timestamptz >
                   to_timestamp((v_old_approval->>'expiresAt')::double precision / 1000.0)
+             OR to_timestamp((v_old_approval->>'expiresAt')::double precision / 1000.0) <= now()
              OR v_event->>'actor' IS DISTINCT FROM v_row.requested_by::text
              OR v_state <> 'executing' THEN
             RAISE EXCEPTION 'approval consumption must be one-time, owner-authorized, and before expiry' USING ERRCODE = '22023';
