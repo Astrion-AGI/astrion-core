@@ -30,7 +30,7 @@ function validateCompatibilityEvidence(value) {
   if (required.length !== expected.length ||
       required.some((version, index) => version !== expected[index]) ||
       expected.some(version => !applied.has(version)) ||
-      value.applied_versions.some(version => typeof version !== "string" || !/^\\d{14}$/.test(version))) {
+      value.applied_versions.some(version => typeof version !== "string" || !/^\d{14}$/.test(version))) {
     throw new Error("E.V.O. database schema compatibility evidence is incomplete or malformed; hosted engineering stopped before task claim.");
   }
   return true;
