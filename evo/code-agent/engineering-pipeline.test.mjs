@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval } from "./engineering-orchestrator.mjs";
-import { beginApprovedEngineeringExecution, finalizeEngineeringTaskWithCiEvidence } from "./engineering-pipeline.mjs";
+import { beginApprovedEngineeringExecution, finalizeEngineeringTaskWithCiEvidence, finalizeEngineeringTaskFromGitHub } from "./engineering-pipeline.mjs";
 import { REQUIRED_ASTRION_CI_JOBS } from "./ci-evidence.mjs";
 
 const now = Date.now();
@@ -70,6 +70,26 @@ test("moves exact approved code through execution and CI to owner review", async
   assert.equal(completed.task.result.ci.requiredJobCount, 9);
   assert.equal(completed.pullRequestCreated, false);
   assert.equal(completed.merged, false);
+});
+
+test("fetches GitHub CI evidence and finalizes only the exact task commit", async () => {
+  const started = await beginApprovedEngineeringExecution({
+    task: taskWithApproval(), approvedBy: owner, baseCommitSha: baseSha, baseTreeSha: treeSha,
+    adapter: adapter(), now
+  });
+  let requested;
+  const completed = await finalizeEngineeringTaskFromGitHub({
+    task: started.task,
+    runId: 777,
+    ciReader: {
+      async fetchEvidence(args) {
+        requested = args;
+        return { run: successfulRun("4".repeat(40)), jobs: successfulJobs() };
+      }
+    }
+  });
+  assert.deepEqual(requested, { repository: "Astrion-AGI/astrion-core", runId: 777 });
+  assert.equal(completed.task.state, "ready_for_review");
 });
 
 test("does not finalize on CI evidence from another commit", async () => {
