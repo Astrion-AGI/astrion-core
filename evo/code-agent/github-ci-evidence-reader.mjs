@@ -51,7 +51,12 @@ export function createGitHubCiEvidenceReader({
         typeof run.head_sha === "string" && run.head_sha.toLowerCase() === commitSha.toLowerCase() &&
         ["push", "pull_request"].includes(run.event)
       );
-      if (!matches.length) throw new Error("No ASTRION quality workflow run exists yet for the exact execution commit.");
+      if (!matches.length) {
+        const error = new Error("No ASTRION quality workflow run exists yet for the exact execution commit.");
+        error.code = "ASTRION_CI_PENDING";
+        error.statusCode = 503;
+        throw error;
+      }
       matches.sort((a,b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
       return { runId: matches[0].id, status: matches[0].status, conclusion: matches[0].conclusion };
     },
