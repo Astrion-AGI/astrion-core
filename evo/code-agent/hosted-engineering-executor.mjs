@@ -119,7 +119,7 @@ function validatePersistedHostedCheckpoint(task) {
 
   const allPassed = tests.every(item => item.passed === true);
   const expectedTestOutput = tests.filter(item => !item.passed)
-    .map(item => "[" + item.suite + "]\\n" + item.output).join("\\n\\n").slice(-MAX_TEST_OUTPUT_BYTES);
+    .map(item => "[" + item.suite + "]\n" + item.output).join("\n\n").slice(-MAX_TEST_OUTPUT_BYTES);
   if (evidence.sandboxVerified !== true ||
       typeof evidence.testsPassed !== "boolean" ||
       evidence.testsPassed !== allPassed ||
