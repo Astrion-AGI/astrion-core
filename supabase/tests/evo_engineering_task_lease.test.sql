@@ -466,6 +466,9 @@ BEGIN
     IF public.evo_release_engineering_task(v_task_id, 'lifecycle-worker', (v_claim->>'lease_token')::uuid) IS NOT TRUE THEN
       RAISE EXCEPTION 'Lifecycle worker could not release its lease for %.', v_state;
     END IF;
+    UPDATE private.evo_engineering_tasks
+    SET state = 'blocked', snapshot = jsonb_set(snapshot, '{state}', '"blocked"'::jsonb)
+    WHERE task_id = v_task_id;
   END LOOP;
 END;
 $evo_lifecycle_claims$;
