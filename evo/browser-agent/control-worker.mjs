@@ -249,6 +249,17 @@ async function execute(row) {
         message: "Recovered the already-created task branch from its durable checkpoint; no repository writes were repeated."
       };
     }
+    if (stored.snapshot.state === "ready_for_review") {
+      return {
+        task: stored.snapshot,
+        revision: stored.revision,
+        alreadyFinalized: true,
+        readyForOwnerReview: true,
+        pullRequestCreated: false,
+        merged: false,
+        deployed: false
+      };
+    }
     if (stored.snapshot.state === "testing") {
       const finalizationCommandId = await enqueueEngineeringFinalization(payload.taskId);
       return {
