@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import path from "node:path";
-import { readFile } from "node:fs/promises";
+import { readFile, unlink } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Script } from "node:vm";
 
@@ -20,12 +20,14 @@ async function freePort() {
 test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF proof and rejects hostile origins", async () => {
   const port = await freePort();
   const origin = `https://astrion-ci-${port}-${port}.app.github.dev`;
+  const tokenFile = path.join("/tmp", "astrion-evo-api-token-" + port);
   const child = spawn(process.execPath, ["server.mjs"], {
     cwd: here,
     env: {
       ...process.env,
       ASTRION_BROWSER_REMOTE: "1",
       ASTRION_BROWSER_PORT: String(port),
+      ASTRION_EVO_API_TOKEN_FILE: tokenFile,
       CODESPACES: "true",
       CODESPACE_NAME: `astrion-ci-${port}`,
       GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev",
@@ -60,7 +62,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     }, "public health should expose only non-sensitive provider readiness metadata");
     assert.doesNotMatch(JSON.stringify(healthInfo), /test-groq-secret-never-return-this/, "public health must never expose provider secrets");
     assert.equal((await fetch(base + "/diagnostics")).status, 401);
-    const internal = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim();
+    const internal = (await readFile(tokenFile, "utf8")).trim();
     const diagnosticsResponse = await fetch(base + "/diagnostics", { headers: { authorization: "Bearer " + internal } });
     assert.equal(diagnosticsResponse.status, 200);
     const diagnostics = await diagnosticsResponse.json();
@@ -273,5 +275,6 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));
+    await unlink(tokenFile).catch(() => {});
   }
 });
