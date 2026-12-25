@@ -1,0 +1,59 @@
+name: E.V.O. Hosted Engineering Worker
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evo-hosted-engineering-worker
+  cancel-in-progress: false
+
+jobs:
+  engineering-worker:
+    if: vars.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check server-side configuration
+        id: guard
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
+          SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
+          ENABLED: ${{ vars.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED }}
+        run: |
+          if [[ "$ENABLED" == "true" && "$SUPABASE_URL" == https://* && -n "$SUPABASE_BACKEND_KEY" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Hosted engineering prerequisites are present."
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Hosted engineering skipped: disabled flag or missing server-side credentials."
+          fi
+
+      - name: Check out ASTRION source
+        if: steps.guard.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        if: steps.guard.outputs.ready == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+
+      - name: Run one bounded engineering task
+        if: steps.guard.outputs.ready == 'true'
+        env:
+          ASTRION_EVO_HOSTED_ENGINEERING_ENABLED: ${{ vars.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED }}
+          ASTRION_SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
+          ASTRION_SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
+          ASTRION_WORKSPACE_ROOT: ${{ github.workspace }}
+        run: node evo/code-agent/hosted-engineering-runner.mjs
+
+# Disabled unless the repository variable ASTRION_EVO_HOSTED_ENGINEERING_ENABLED is explicitly set to "true".
+# This worker makes no model/provider calls, and can only execute an already owner-approved task.
