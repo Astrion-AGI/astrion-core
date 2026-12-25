@@ -20,6 +20,8 @@ func _run_regressions() -> void:
 	assert(is_equal_approx(capped_speed, 75.0), "Speed must respect the configured maximum.")
 	var braked_speed := RacingMain.calculate_speed(30.0, 0.0, 1.0, 1.0)
 	assert(braked_speed < 30.0 and braked_speed >= 0.0, "Brake must slow the car without reversing.")
+	var brake_priority_speed := RacingMain.calculate_speed(30.0, 1.0, 1.0, 1.0)
+	assert(is_equal_approx(brake_priority_speed, 2.0), "Brake must take priority when both pedals are held.")
 	var coasting_speed := RacingMain.calculate_speed(30.0, 0.0, 0.0, 1.0)
 	assert(coasting_speed < 30.0, "Coasting must reduce speed.")
 
