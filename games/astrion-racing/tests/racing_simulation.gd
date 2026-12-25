@@ -20,6 +20,9 @@ func _run_simulation() -> void:
 	_assert(race.car != null, "Player vehicle must be constructed.")
 	_assert(race.camera != null and race.camera.current, "A live chase camera must be active.")
 	_assert(race.opponent_cars.size() == 3, "The baseline race must contain three opponents.")
+	_assert(race.player_wheel_meshes.size() == 8, "The player car must build four tires and four rims for rolling animation.")
+	_assert(race.opponent_wheel_meshes.size() == 3, "Each opponent must have an animated wheel set.")
+	_assert(race.opponent_wheel_meshes[0].size() == 8, "Opponent wheel sets must include four tires and four rims.")
 	_assert(race.speed_label != null and race.lap_label != null, "Race HUD must be constructed.")
 	_assert(race.world_environment != null and race.sun != null, "World lighting must be constructed.")
 
@@ -47,6 +50,8 @@ func _run_simulation() -> void:
 	_assert(race.speed <= RacingMain.MAX_SPEED, "Simulation must never exceed the speed cap.")
 	_assert(race.completed_laps >= 1, "A sustained race simulation must complete at least one lap.")
 	_assert(race.car.position.distance_to(start_position) > 1.0, "Player vehicle must move through the world.")
+	_assert(absf(race.player_wheel_meshes[0].rotation.x) > 0.1, "Player wheel rotation must respond to travelled distance.")
+	_assert(absf(race.opponent_wheel_meshes[0][0].rotation.x) > 0.1, "Opponent wheel rotation must respond to AI movement.")
 	_assert(race.opponent_angles[0] > start_opponents[0], "AI opponents must advance during the race.")
 	_assert(race.lap_label.text.contains("LAP"), "Lap HUD must remain populated.")
 
