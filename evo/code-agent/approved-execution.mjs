@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { consumeEngineeringApproval, transitionEngineeringTask } from "./engineering-orchestrator.mjs";
 import { validateCodeTask, validateCodeBranch } from "./write-policy.mjs";
 
 function gitBlobSha(content) {
