@@ -12,7 +12,7 @@ import { createAutonomyMission, evaluateAutonomyAction } from "../code-agent/aut
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
-import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
+import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc, shouldAttemptHostedEngineeringTask } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
 
@@ -358,17 +358,21 @@ async function execute(row) {
 console.log("ASTRION E.V.O. bounded hosted control worker started.");
 const workerStartedAt = Date.now();
 let shuttingDown = false;
+let hostedEngineeringClaimAttempted = false;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingDown = true; });
 try {
   while (!shuttingDown && !shouldStopBeforeClaim(workerStartedAt, Date.now(), MAX_RUNTIME_MS)) {
     try {
-      if (process.env.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED === "true") {
+      if (shouldAttemptHostedEngineeringTask(
+        process.env.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED === "true",
+        hostedEngineeringClaimAttempted
+      )) {
+        hostedEngineeringClaimAttempted = true;
         try {
           if (await processOneLeasedEngineeringTask()) continue;
         } catch (error) {
           console.error("E.V.O. hosted engineering task poll failed:", String(error?.message || error).slice(0, 250));
           await sleep(5000);
-          continue;
         }
       }
       const claimed = await request(CLAIM_RPC, {});
