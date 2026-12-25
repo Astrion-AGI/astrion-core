@@ -13,6 +13,10 @@ on:
       - ".github/workflows/astrion-racing-check.yml"
   workflow_dispatch:
 
+concurrency:
+  group: astrion-racing-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
