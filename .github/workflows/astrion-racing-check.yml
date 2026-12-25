@@ -5,6 +5,7 @@ on:
     branches:
       - feat/astrion-racing-foundation
       - feat/astrion-racing-autonomous-lab
+      - feat/astrion-racing-visual-foundation
     paths:
       - "games/astrion-racing/**"
       - ".github/workflows/astrion-racing-check.yml"
