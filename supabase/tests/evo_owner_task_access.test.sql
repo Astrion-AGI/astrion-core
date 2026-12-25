@@ -243,12 +243,13 @@ BEGIN
         'at', now()::text,
         'consumed', true,
         'consumedAt', now()::text)));
-  candidate := jsonb_set(candidate, '{result}', jsonb_build_object(
-    'executionClaim', jsonb_build_object(
-      'id', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      'leaseExpiresAt', (extract(epoch FROM now()) * 1000 + 600000)::bigint
-    )
-  ));
+  candidate := candidate || jsonb_build_object(
+    'result', coalesce(candidate->'result', '{}'::jsonb) ||
+      jsonb_build_object('executionClaim', jsonb_build_object(
+        'id', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        'leaseExpiresAt', (extract(epoch FROM now()) * 1000 + 600000)::bigint
+      ))
+  );
   candidate := jsonb_set(candidate, '{revision}', '4'::jsonb);
   candidate := jsonb_set(candidate, '{state}', '"executing"'::jsonb);
   candidate := jsonb_set(candidate, '{events}',
@@ -286,8 +287,12 @@ BEGIN
   -- Simulate lease expiry in the authoritative row, then prove that exactly
   -- one fresh bounded claim can take over through the revision-checked RPC.
   UPDATE private.evo_engineering_tasks
-  SET snapshot = jsonb_set(snapshot, '{result,executionClaim,leaseExpiresAt}',
-    to_jsonb((extract(epoch FROM now()) * 1000 - 1000)::bigint))
+  SET snapshot = snapshot || jsonb_build_object(
+    'result', coalesce(snapshot->'result', '{}'::jsonb) ||
+      jsonb_build_object('executionClaim',
+        coalesce(snapshot->'result'->'executionClaim', '{}'::jsonb) ||
+          jsonb_build_object('leaseExpiresAt',
+            (extract(epoch FROM now()) * 1000 - 1000)::bigint)))
   WHERE task_id = 'task-owner-read-001';
   SELECT snapshot INTO original
   FROM private.evo_engineering_tasks
