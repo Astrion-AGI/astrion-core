@@ -75,3 +75,14 @@
 - APK SHA-256: ed26d8dedca03ab0729ff8bbcff8426768853640bfd4aeaa554af31d4b0db6f2.
 - Artifact: astrion-racing-android-debug, ID 17821392252, expires 2027-01-01. Run: https://github.com/Astrion-AGI/astrion-core/actions/runs/51716006398.
 - AI opponent pacing, overtake display, mobile FPS and actual touch behavior remain untested on a physical device.
+
+
+## 2026-12-25 — Physics-backed driving and drift milestone
+- Replaced the production speed-only controller with the validated bicycle-model powertrain for acceleration, braking and aerodynamic drag, plus track-local lateral inertia and a reduced-grip drift mode.
+- Added a mobile DRIFT hold control and desktop Shift drift input. Barrier contact clamps lateral position, dissipates lateral motion and penalizes speed.
+- Kept the full bicycle tire-force model and pure-pursuit controller isolated as research benchmarks; the live controller does not yet claim full tire-force simulation.
+- Updated the whole-race regression to exercise the physics-backed player controller and barrier contact.
+- GitHub Actions run #113 (ID 51861411628) passed: Godot 4.4.1 import, main-scene smoke test, racing regressions, full three-lap simulation, bicycle dynamics benchmark, VehicleBody3D benchmark, pure-pursuit track AI regression and rendered-frame visual QA.
+- Exported ARM64 Android debug APK, package com.astrion.racing version 0.1.0. apksigner verified v1/v2/v3 signatures; ZIP integrity and package ID checks passed.
+- APK SHA-256: 0b2e0fb07b52b9aa20548a237d9636555394d4513f3933d5f527e67632ba77a3. Artifact ID 17878700061, available until 2027-01-01.
+- Physical Android installation, touch-control feel, FPS, thermals and battery behaviour remain untested. No release build or public deployment was performed.
