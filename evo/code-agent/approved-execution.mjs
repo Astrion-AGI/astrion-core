@@ -40,7 +40,10 @@ export async function applyApprovedEngineeringProposal({
   const proposal = validateCodeTask(task.proposal);
   const actualProposalHash = createHash("sha256").update(JSON.stringify(proposal)).digest("hex");
   if (actualProposalHash !== task.proposalHash) throw new Error("The approved proposal hash does not match the current proposal.");
-  const branchName = validateCodeBranch("evo/task-" + task.taskId);
+  const branchSlug = task.taskId.length <= 48
+    ? task.taskId
+    : task.taskId.slice(0, 39) + "-" + createHash("sha256").update(task.taskId).digest("hex").slice(0, 8);
+  const branchName = validateCodeBranch("evo/task-" + branchSlug);
   const expectedBaseSha = assertSha(baseCommitSha, "Base commit SHA");
   const expectedTreeSha = assertSha(baseTreeSha, "Base tree SHA");
 
