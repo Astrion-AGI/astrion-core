@@ -2,7 +2,7 @@ const OWNER_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,98}[A-Za-z0-9])?$/;
 const DEFAULT_GITHUB_OWNER = process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI";
 const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 
-const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","github_status","github_repositories","codespaces_status","codespaces_start","codespaces_stop","codespaces_restart"]);
+const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","browser_health","github_status","github_repositories","codespaces_status","codespaces_start","codespaces_stop","codespaces_restart"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
 const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_approve"]);
 const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);

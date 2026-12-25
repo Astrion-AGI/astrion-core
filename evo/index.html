@@ -27,6 +27,7 @@
 <div class="actions"><button id="workspaceInspect" class="btn secondary">Inspect Codespace</button><button id="workspaceRefresh" class="btn secondary">Refresh command result</button></div>
 <div class="actions">
 <button id="codespacesStatus" class="btn secondary">Check Codespace status</button>
+<button id="browserHealth" class="btn secondary">Check E.V.O. browser health</button>
 <button id="codespacesStart" class="btn primary">Start mainline Codespace</button>
 <button id="codespacesStop" class="btn secondary">Stop Codespace</button>
 <button id="codespacesRestart" class="btn secondary">Restart Codespace</button>
@@ -260,8 +261,28 @@ async function runCodespacesStatus() {
   try {
     const row = await waitWorkspaceCommand("codespaces_status", {}, 45000);
     workspaceOutput(row);
-    const s = row.result?.codespace;
+    const s = row.result?.codespace || row.result;
     status("workspaceCommandStatus", s ? "Codespace " + s.state + " · " + s.repository + " · " + (s.branch || "branch unavailable") : "Codespace lifecycle status returned no details.", !s);
+  } catch (e) { status("workspaceCommandStatus", e.message, true); }
+}
+async function runBrowserHealth() {
+  try {
+    const codespaceRow = await waitWorkspaceCommand("codespaces_status", {}, 45000);
+    const codespace = codespaceRow.result?.codespace || codespaceRow.result;
+    if (!codespace || codespace.state !== "Available") {
+      workspaceOutput({ codespace, browserHealth: "not checked", reason: "Codespace is not Available; E.V.O. did not start it." });
+      status("workspaceCommandStatus", "Codespace is " + (codespace?.state || "unknown") + ". Browser health was not checked and no start request was made.", true);
+      return;
+    }
+    const row = await waitWorkspaceCommand("browser_health", {}, 45000);
+    const health = row.result || {};
+    const diagnostics = health.diagnostics || {};
+    workspaceOutput(row);
+    status("workspaceCommandStatus",
+      health.online
+        ? "E.V.O. browser service online · browser open: " + String(!!diagnostics.browserOpen) + " · worker: " + (health.worker || "Codespace")
+        : "Codespace is Available, but E.V.O. browser service is not healthy.",
+      !health.online);
   } catch (e) { status("workspaceCommandStatus", e.message, true); }
 }
 async function runCodespacesStart() {
@@ -287,6 +308,7 @@ async function runCodespacesStopOrRestart(command) {
   } catch (e) { status("workspaceCommandStatus", e.message, true); }
 }
 $("codespacesStatus").onclick = runCodespacesStatus;
+$("browserHealth").onclick = runBrowserHealth;
 $("codespacesStart").onclick = runCodespacesStart;
 $("codespacesStop").onclick = () => runCodespacesStopOrRestart("codespaces_stop");
 $("codespacesRestart").onclick = () => runCodespacesStopOrRestart("codespaces_restart");
