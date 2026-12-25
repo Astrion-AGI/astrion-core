@@ -7,6 +7,7 @@ export function createCommandLeaseGuard({
   clearIntervalImpl = clearInterval
 }) {
   if (!row?.id) throw new Error("A claimed command row is required.");
+  if (typeof row.lease_token !== "string" || !row.lease_token.trim()) throw new Error("The claimed command has no fencing token; refusing unfenced execution.");
   if (typeof heartbeat !== "function") throw new Error("A command lease heartbeat function is required.");
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) throw new Error("Heartbeat interval must be positive.");
 
