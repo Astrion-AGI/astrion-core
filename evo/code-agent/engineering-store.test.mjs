@@ -30,7 +30,7 @@ test("create/get/save use only the allowlisted task snapshot RPC operations", as
   await store.save(next, 0, "hosted-worker-01");
   assert.match(calls[0].url, /rpc\/evo_create_engineering_task$/);
   assert.match(calls[1].url, /rpc\/evo_get_engineering_task$/);
-  assert.match(calls[2].url, /rpc\/evo_update_engineering_task$/);
+  assert.match(calls[2].url, /rpc\/evo_update_leased_engineering_task$/);
   assert.equal(calls[2].options.method, "POST");
   assert.equal(calls[2].options.headers.apikey, "test-service-key");
   const payload = JSON.parse(calls[2].options.body);
