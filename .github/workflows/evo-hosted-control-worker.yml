@@ -91,6 +91,66 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
 
+      - name: Provision protected E.V.O. browser runtime in the Codespace
+        if: steps.guard.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
+          CODESPACE: fictional-robot-vp7jv7p4ww6ghwr69
+          SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
+          SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
+          GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY }}
+          GROQ_MODEL: openai/gpt-oss-20b
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" || -z "${SUPABASE_URL:-}" || -z "${SUPABASE_BACKEND_KEY:-}" || -z "${GROQ_API_KEY:-}" ]]; then
+            echo "E.V.O. browser provisioning skipped: a required protected credential is unavailable."
+            exit 0
+          fi
+          metadata="$(gh api "/user/codespaces/$CODESPACE")"
+          repository="$(jq -r '.repository.full_name // ""' <<< "$metadata")"
+          state="$(jq -r '.state // ""' <<< "$metadata")"
+          if [[ "$repository" != "Astrion-AGI/astrion-core" ]]; then
+            echo "E.V.O. browser provisioning refused: Codespace repository identity mismatch."
+            exit 1
+          fi
+          if [[ "$state" != "Available" ]]; then
+            echo "E.V.O. browser provisioning deferred: Codespace is not already running; no automatic wake was attempted."
+            exit 0
+          fi
+          fingerprint="$(printf '%s\\0%s\\0%s\\0%s' "$SUPABASE_URL" "$SUPABASE_BACKEND_KEY" "$GROQ_API_KEY" "$GROQ_MODEL" | sha256sum | awk '{print $1}')"
+          {
+            printf 'set -euo pipefail\\numask 077\\n'
+            printf 'ROOT=%q\\n' '/workspaces/astrion-core'
+            printf 'CONFIG_DIR=%q\\n' '$HOME/.config/astrion'
+            printf 'FINGERPRINT=%q\\n' "$fingerprint"
+            printf 'mkdir -p "$CONFIG_DIR"\\n'
+            printf 'if [[ -f "$CONFIG_DIR/evo.env.sha256" ]] && [[ "$(cat "$CONFIG_DIR/evo.env.sha256")" == "$FINGERPRINT" ]]; then echo "E.V.O. Codespace runtime configuration is already current."; exit 0; fi\\n'
+            printf 'cat > "$CONFIG_DIR/evo.env" <<'\\''ASTRION_EVO_ENV'\\''\\n'
+            printf 'export ASTRION_SUPABASE_URL=%q\\n' "$SUPABASE_URL"
+            printf 'export ASTRION_SUPABASE_BACKEND_KEY=%q\\n' "$SUPABASE_BACKEND_KEY"
+            printf 'export ASTRION_GROQ_API_KEY=%q\\n' "$GROQ_API_KEY"
+            printf 'export ASTRION_EVO_PROVIDER=groq\\n'
+            printf 'export ASTRION_GROQ_MODEL=%q\\n' "$GROQ_MODEL"
+            printf 'ASTRION_EVO_ENV\\nprintf "%%s\\n" "$FINGERPRINT" > "$CONFIG_DIR/evo.env.sha256"\\n'
+            printf 'chmod 600 "$CONFIG_DIR/evo.env" "$CONFIG_DIR/evo.env.sha256"\\n'
+            printf 'cd "$ROOT"\\n'
+            printf 'if [[ -f /tmp/astrion-evo.pid ]]; then\\n'
+            printf '  PID="$(cat /tmp/astrion-evo.pid 2>/dev/null || true)"\\n'
+            printf '  if [[ "$PID" =~ ^[0-9]+$ ]] && kill -0 "$PID" 2>/dev/null; then\\n'
+            printf '    CMD="$(tr "\\0" " " < "/proc/$PID/cmdline" 2>/dev/null || true)"\\n'
+            printf '    CWD="$(readlink "/proc/$PID/cwd" 2>/dev/null || true)"\\n'
+            printf '    if [[ "$CWD" != "$ROOT/evo/browser-agent" || "$CMD" != *"server.mjs"* ]]; then echo "Refusing to signal an unverified process."; exit 1; fi\\n'
+            printf '    kill "$PID"\\n'
+            printf '    for attempt in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done\\n'
+            printf '    if kill -0 "$PID" 2>/dev/null; then echo "E.V.O. server did not stop cleanly."; exit 1; fi\\n'
+            printf '  fi\\n'
+            printf '  rm -f /tmp/astrion-evo.pid\\n'
+            printf 'fi\\n'
+            printf 'bash .devcontainer/start-evo.sh\\n'
+          } | gh codespace ssh --codespace "$CODESPACE" -- bash -s
+          echo "E.V.O. browser runtime provisioning completed without displaying credential values."
+
       - name: Run bounded queue consumer
         if: steps.guard.outputs.ready == 'true'
         working-directory: evo/browser-agent
