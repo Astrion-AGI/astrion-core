@@ -41,7 +41,9 @@ test("hosted task refresh displays persisted test evidence instead of probing Co
   assert.doesNotMatch(refresh, /workspace_status/);
 });
 
-test("live hosted execution and provider calls remain explicitly disabled", () => {
+test("hosted execution and provider calls require separate explicit owner activation gates", () => {
   assert.match(workerWorkflow, /ASTRION_EVO_HOSTED_ENGINEERING_ENABLED:\s*"false"/);
-  assert.match(workerWorkflow, /ASTRION_EVO_FREE_PROVIDER_CONFIRMED:\s*"false"/);
+  assert.ok(workerWorkflow.includes("CONTROL_WORKER_ENABLED: ${{ vars.ASTRION_EVO_CONTROL_WORKER_ENABLED }}"));
+  assert.ok(workerWorkflow.includes("vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true'"));
+  assert.ok(workerWorkflow.includes("secrets.ASTRION_GROQ_API_KEY || ''"));
 });
