@@ -30,10 +30,10 @@ jobs:
         id: guard
         shell: bash
         env:
-          SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
-          SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
+          SUPABASE_URL: \${{ secrets.ASTRION_SUPABASE_URL }}
+          SUPABASE_BACKEND_KEY: \${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
         run: |
-          if [[ "${SUPABASE_URL}" == https://* && -n "${SUPABASE_BACKEND_KEY}" ]]; then
+          if [[ "\${SUPABASE_URL}" == https://* && -n "\${SUPABASE_BACKEND_KEY}" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
             echo "Hosted worker prerequisites are present."
           else
@@ -45,10 +45,10 @@ jobs:
         if: steps.guard.outputs.ready == 'true'
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
+          GH_TOKEN: \${{ secrets.ASTRION_CODESPACES_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ -z "${GH_TOKEN:-}" ]]; then
+          if [[ -z "\${GH_TOKEN:-}" ]]; then
             echo "Codespaces usage visibility: unavailable (no existing GitHub token)."
             exit 0
           fi
@@ -59,10 +59,10 @@ jobs:
           fi
           body="$(mktemp)"
           trap 'rm -f "$body"' EXIT
-          status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' \\
-            --header "Accept: application/vnd.github+json" \\
-            --header "Authorization: Bearer $GH_TOKEN" \\
-            --header "X-GitHub-Api-Version: 2026-03-10" \\
+          status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "X-GitHub-Api-Version: 2026-03-10" \
             "https://api.github.com/users/$username/settings/billing/usage/summary?year=$(date -u +%Y)&month=$(date -u +%-m)")"
           if [[ "$status" != "200" ]]; then
             echo "Codespaces usage visibility: unavailable (HTTP $status); automatic wake remains disabled."
@@ -94,12 +94,12 @@ jobs:
         if: steps.guard.outputs.ready == 'true'
         working-directory: evo/browser-agent
         env:
-          ASTRION_SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
-          ASTRION_SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
-          ASTRION_CODESPACES_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
+          ASTRION_SUPABASE_URL: \${{ secrets.ASTRION_SUPABASE_URL }}
+          ASTRION_SUPABASE_BACKEND_KEY: \${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
+          ASTRION_CODESPACES_TOKEN: \${{ secrets.ASTRION_CODESPACES_TOKEN }}
           ASTRION_CODESPACE_NAME: fictional-robot-vp7jv7p4ww6ghwr69
           ASTRION_EVO_PROVIDER: groq
-          ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY }}
+          ASTRION_GROQ_API_KEY: \${{ secrets.ASTRION_GROQ_API_KEY }}
           ASTRION_GROQ_MODEL: openai/gpt-oss-20b
           ASTRION_WORKER_MAX_RUNTIME_MS: "180000"
           ASTRION_WORKER_KIND: hosted_controller
