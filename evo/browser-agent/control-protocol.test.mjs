@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_create","engineering_task_get","engineering_task_read","engineering_task_transition","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_create","engineering_task_get","engineering_task_read","engineering_task_publish_pr","engineering_task_transition","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary","workspace_shell","workspace_exec"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
@@ -163,6 +163,10 @@ test("persistent engineering task queue commands validate bounded owner-scoped i
   const read = { taskId: create.taskId, paths: ["evo/index.html", "evo/code-agent/autonomous-agent.mjs"] };
   assert.deepEqual(validateControlCommand({ command: "engineering_task_read", payload: read }), read);
   assert.equal(createBrowserApiRequest("engineering_task_read", read).workspace, "engineering-task-read");
+  const publish = { taskId: create.taskId, taskHash: "a".repeat(64) };
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_publish_pr", payload: publish }), publish);
+  assert.equal(createBrowserApiRequest("engineering_task_publish_pr", publish).workspace, "engineering-task-publish-pr");
+  assert.throws(() => validateControlCommand({ command: "engineering_task_publish_pr", payload: { taskId: create.taskId, taskHash: "bad" } }), /task ID and exact proposal/);
   assert.throws(() => validateControlCommand({ command: "engineering_task_read", payload: { taskId: create.taskId, paths: ["../.env"] } }), /read allowlist|relative path/i);
   assert.throws(() => validateControlCommand({ command: "engineering_task_create", payload: { ...create, baseRef: "../main" } }), /base ref/i);
   assert.throws(() => validateControlCommand({ command: "engineering_task_get", payload: { taskId: "../bad" } }), /task ID/i);
