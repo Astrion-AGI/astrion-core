@@ -49,7 +49,7 @@ function adapter() {
 }
 function successfulRun(commitSha) {
   return {
-    id: 54321, name: "ASTRION quality checks", event: "pull_request",
+    id: 54321, name: "ASTRION quality checks", workflow_id: 455643523,\n    path: ".github/workflows/quality.yml", repository: { full_name: "Astrion-AGI/astrion-core" }, event: "pull_request",
     status: "completed", conclusion: "success", head_sha: commitSha
   };
 }
