@@ -292,6 +292,9 @@ export function createEngineeringTaskCommandHandler({
       if (payload.repository !== allowedRepository) throw new Error("Engineering tasks are restricted to the configured ASTRION repository.");
       const task = createEngineeringTask({ ...payload, requestedBy: ownerId });
       const stored = await store.create(task);
+      if (payload.autoGenerate === true) {
+        return autoPrepareTask(stored || { snapshot: task, revision: task.revision }, taskId);
+      }
       return { task: stored?.snapshot || task, revision: stored?.revision ?? task.revision };
     }
     if (workspace === "engineering-task-transition") {
