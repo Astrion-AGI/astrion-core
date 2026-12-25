@@ -1,0 +1,41 @@
+name: ASTRION Racing — Godot validation
+
+on:
+  push:
+    branches:
+      - feat/astrion-racing-foundation
+    paths:
+      - "games/astrion-racing/**"
+      - ".github/workflows/astrion-racing-check.yml"
+  pull_request:
+    paths:
+      - "games/astrion-racing/**"
+      - ".github/workflows/astrion-racing-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Import and headless scene smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4
+        uses: chickensoft-games/setup-godot@v2.4.3
+        with:
+          version: 4.4.1
+          use-dotnet: false
+
+      - name: Show engine version
+        run: godot --version
+
+      - name: Import project and parse scripts
+        run: godot --headless --editor --path games/astrion-racing --quit
+
+      - name: Run main scene smoke test
+        run: godot --headless --path games/astrion-racing --quit-after 5
