@@ -10,3 +10,11 @@ test("E.V.O. dashboard inline module has valid JavaScript syntax", async () => {
   const source = match[1].replace(/^import \{ createAuthClient \} from ["'][^"']+["'];?\s*/m, "");
   assert.doesNotThrow(() => new vm.Script(source, { filename: "evo/index.html:inline-module" }));
 });
+
+test("dashboard can resume a persisted queued task after an interrupted transition", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const match = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/);
+  assert.ok(match);
+  assert.match(match[1], /lastEngineeringTaskState === "queued"\\) await persistEngineeringTransition\\("inspecting"/);
+  assert.match(match[1], /workspaceGenerate"\\)\\.disabled = !\\["queued", "inspecting", "planning"\\]\\.includes\\(task\\.state\\)/);
+});
