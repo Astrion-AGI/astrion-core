@@ -131,7 +131,9 @@ export function evaluateAutonomyAction({
   estimatedCostUsd = 0,
   now = Date.now()
 } = {}) {
-  if (!mission || mission.schemaVersion !== 1 || !TASK_STATES.has(task?.state)) {
+  if (!mission || mission.schemaVersion !== 1 || mission.repository !== "Astrion-AGI/astrion-core" ||
+      !Array.isArray(mission.allowedRoots) || mission.allowedRoots.join("|") !== "agents/|evo/|product/|research/|prototype/" ||
+      !TASK_STATES.has(task?.state)) {
     return { decision: "deny", reason: "invalid_mission_or_task" };
   }
   const policy = ACTIONS[action];
@@ -148,6 +150,9 @@ export function evaluateAutonomyAction({
   }
 
   if (policy === "free_model_only") {
+    if (!ACTION_STATES[action]?.has(task.state)) {
+      return { decision: "deny", reason: "action_not_valid_for_task_state" };
+    }
     if (!provider || provider === "mock") {
       return provider === "mock"
         ? { decision: "allow", reason: "deterministic_mock_has_no_external_cost" }
