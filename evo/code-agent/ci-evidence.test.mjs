@@ -33,14 +33,14 @@ test("verifies complete CI evidence for the exact commit", () => {
 
 test("rejects incomplete or failing CI", () => {
   assert.throws(() => verifyAstrionCiEvidence({
-    run: { ...run, status: "in_progress" }, jobs, expectedCommitSha: sha
+    run: { ...run, status: "in_progress" }, jobs, expectedCommitSha: sha, expectedRepository: "Astrion-AGI/astrion-core"
   }), /not completed successfully/);
   assert.throws(() => verifyAstrionCiEvidence({
     run, jobs: jobs.slice(1), expectedCommitSha: sha, expectedRepository: "Astrion-AGI/astrion-core"
   }), /missing required jobs/);
   assert.throws(() => verifyAstrionCiEvidence({
     run, jobs: jobs.map((job, i) => i === 0 ? { ...job, conclusion: "failure" } : job),
-    expectedCommitSha: sha
+    expectedCommitSha: sha, expectedRepository: "Astrion-AGI/astrion-core"
   }), /did not all pass/);
 });
 
