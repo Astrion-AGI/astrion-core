@@ -127,7 +127,7 @@ jobs:
           set -o pipefail
           mkdir -p build
           APK_PATH="${{ github.workspace }}/build/astrion-racing-debug.apk"
-          godot --headless --path games/astrion-racing --export-debug "Android" "$APK_PATH" 2>&1 | tee /tmp/godot-android-export.log
+          godot --headless --verbose --path games/astrion-racing --export-debug "Android" "$APK_PATH" 2>&1 | tee /tmp/godot-android-export.log
           godot_status=${PIPESTATUS[0]}
           if [ "$godot_status" -ne 0 ]; then
             echo "::error::Godot Android export exited with status $godot_status"
