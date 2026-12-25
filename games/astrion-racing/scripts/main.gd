@@ -47,7 +47,19 @@ func _ready() -> void:
 	_build_opponents()
 	_build_hud()
 	_update_car_pose(0.0)
+	_build_camera()
 	_apply_quality(_resolve_auto_quality())
+
+func _build_camera() -> void:
+	# The main scene is procedural, so it must create its own active camera.
+	# Parent it to the player car so the chase view follows the circuit automatically.
+	camera = Camera3D.new()
+	camera.name = "PlayerChaseCamera"
+	camera.position = Vector3(0.0, 8.5, 18.0)
+	camera.fov = 72.0
+	car.add_child(camera)
+	camera.look_at(car.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	camera.current = true
 
 func _build_world() -> void:
 	var world := WorldEnvironment.new()
