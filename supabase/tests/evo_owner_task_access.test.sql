@@ -59,6 +59,7 @@ INSERT INTO private.evo_engineering_tasks (
     'baseRef', 'main',
     'state', 'testing',
     'revision', 0,
+    'proposalHash', repeat('b', 64),
     'result', jsonb_build_object('commitSha', repeat('a', 40)),
     'events', jsonb_build_array(jsonb_build_object('revision', 0, 'to', 'testing'))
   )
