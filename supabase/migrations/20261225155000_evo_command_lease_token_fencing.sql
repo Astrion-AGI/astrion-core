@@ -18,7 +18,7 @@ declare
   controller_commands text[] := array[
     'status','github_status','github_repositories','github_issues',
     'github_pulls','github_workflows','code_generate','code_repair',
-    'engineering_task_create','engineering_task_get','engineering_task_transition',
+    'engineering_task_create','engineering_task_get','engineering_task_read','engineering_task_transition',
     'engineering_task_attach','engineering_task_approve'
   ]::text[];
   retryable_reads text[] := array['inspect']::text[];
@@ -103,12 +103,12 @@ declare
     'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
     'status','github_status','github_repositories','github_issues',
     'github_pulls','github_workflows','code_generate','code_repair',
-    'engineering_task_create','engineering_task_get','engineering_task_transition',
+    'engineering_task_create','engineering_task_get','engineering_task_read','engineering_task_transition',
     'engineering_task_attach','engineering_task_approve'
   ]::text[];
   retryable_reads text[] := array[
     'status','github_status','github_repositories','github_issues',
-    'github_pulls','github_workflows','codespaces_status'
+    'github_pulls','github_workflows','codespaces_status','engineering_task_read'
   ]::text[];
 begin
   with expired as (
