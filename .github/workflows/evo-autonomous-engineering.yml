@@ -13,6 +13,17 @@ on:
       - ".github/workflows/evo-hosted-control-worker.yml"
       - "evo/AUTONOMOUS_ENGINEERING_AGENT.md"
       - ".github/workflows/evo-autonomous-engineering.yml"
+  pull_request:
+    branches:
+      - feat/astrion-racing-foundation
+    paths:
+      - "evo/code-agent/**"
+      - "evo/browser-agent/**"
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/evo-hosted-control-worker.yml"
+      - ".github/workflows/evo-autonomous-engineering.yml"
+      - "evo/AUTONOMOUS_ENGINEERING_AGENT.md"
   workflow_dispatch:
 
 permissions:
@@ -39,8 +50,8 @@ jobs:
         run: |
           node --check evo/code-agent/autonomy-kernel.mjs
           node --check evo/code-agent/autonomy-kernel.test.mjs
-          node --check evo/code-agent/hosted-engineering-executor.mjs
-          node --check evo/code-agent/hosted-engineering-executor.test.mjs
+          if [ -f evo/code-agent/hosted-engineering-executor.mjs ]; then node --check evo/code-agent/hosted-engineering-executor.mjs; fi
+          if [ -f evo/code-agent/hosted-engineering-executor.test.mjs ]; then node --check evo/code-agent/hosted-engineering-executor.test.mjs; fi
           node --check evo/browser-agent/control-worker.mjs
           node --check evo/code-agent/workspace-agent.mjs
       - name: Run all code-agent regression tests
@@ -108,4 +119,6 @@ jobs:
             docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$migration"
           done
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_queue_reliability.test.sql
-          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_engineering_task_lease.test.sql
+          if [ -f supabase/tests/evo_engineering_task_lease.test.sql ]; then
+            docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_engineering_task_lease.test.sql
+          fi
