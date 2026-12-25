@@ -89,6 +89,7 @@ async function readEngineeringTaskSnapshots(payload, requestedBy) {
   const stored = await engineeringTaskStore.get(payload.taskId);
   if (!stored || stored.requested_by !== requestedBy) throw new Error("Engineering task was not found for this owner.");
   const task = stored.snapshot;
+  if (task.repository !== "Astrion-AGI/astrion-core") throw new Error("Hosted engineering source reads are restricted to the ASTRION repository.");
   if (!["inspecting", "planning", "repairing"].includes(task.state)) {
     throw new Error("Source snapshots are available only while an engineering task is being inspected, planned or repaired.");
   }
@@ -195,6 +196,16 @@ async function processOneLeasedEngineeringTask() {
   if (typeof taskId !== "string" || stored.snapshot?.taskId !== taskId ||
       claim.lease_owner !== WORKER_ID || stored.snapshot.revision !== stored.revision) {
     throw new Error("Hosted engineering task lease returned an inconsistent snapshot.");
+  }
+  if (stored.snapshot.repository !== "Astrion-AGI/astrion-core" ||
+      typeof stored.snapshot.baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(stored.snapshot.baseSha)) {
+    const blocked = transitionEngineeringTask(stored.snapshot, {
+      to: "blocked", actor: "evo-hosted-worker",
+      message: "Hosted execution requires the ASTRION repository and an exact pinned base commit."
+    });
+    await engineeringTaskStore.save(blocked, stored.revision);
+    await engineeringTaskStore.release(taskId, WORKER_ID);
+    return true;
   }
 
   const stopHeartbeat = startEngineeringTaskHeartbeat(taskId);
@@ -348,6 +359,7 @@ async function execute(row) {
     if (!row.requested_by) throw new Error("An authenticated owner is required to create an engineering task.");
     const allowedRepository = (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core");
     if (payload.repository !== allowedRepository) throw new Error("Engineering tasks are restricted to the configured ASTRION repository.");
+    if (payload.repository !== "Astrion-AGI/astrion-core") throw new Error("Hosted engineering tasks are restricted to Astrion-AGI/astrion-core.");
     const baseSha = await resolveHostedBaseSha(payload.baseRef);
     const task = createEngineeringTask({ ...payload, baseSha, requestedBy: row.requested_by });
     const stored = await engineeringTaskStore.create(task);
