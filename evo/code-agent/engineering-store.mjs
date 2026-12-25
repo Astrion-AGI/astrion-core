@@ -37,7 +37,9 @@ export class EngineeringTaskStore {
     });
     if (!response.ok) {
       const status = response.status;
-      throw new Error("E.V.O. task storage failed (HTTP " + status + ").");
+      const error = new Error("E.V.O. task storage failed (HTTP " + status + ").");
+      error.statusCode = status;
+      throw error;
     }
     return response.json();
   }
