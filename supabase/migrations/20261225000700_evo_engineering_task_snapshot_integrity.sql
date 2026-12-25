@@ -54,6 +54,25 @@ BEGIN
     RAISE EXCEPTION 'task revision or latest event is inconsistent' USING ERRCODE = '22023';
   END IF;
 
+  IF v_event->>'from' IS DISTINCT FROM v_row.state THEN
+    RAISE EXCEPTION 'task event source state does not match the authoritative row' USING ERRCODE = '22023';
+  END IF;
+
+  IF NOT (
+       (v_row.state = 'queued' AND v_state IN ('inspecting', 'cancelled'))
+    OR (v_row.state = 'inspecting' AND v_state IN ('planning', 'blocked', 'failed', 'cancelled'))
+    OR (v_row.state = 'planning' AND v_state IN ('awaiting_approval', 'blocked', 'failed', 'cancelled'))
+    OR (v_row.state = 'awaiting_approval' AND v_state IN ('executing', 'planning', 'cancelled'))
+    OR (v_row.state = 'executing' AND v_state IN ('executing', 'testing', 'blocked', 'failed', 'cancelled'))
+    OR (v_row.state = 'testing' AND v_state IN ('testing', 'repairing', 'ready_for_review', 'blocked', 'failed', 'cancelled'))
+    OR (v_row.state = 'repairing' AND v_state IN ('planning', 'testing', 'blocked', 'failed', 'cancelled'))
+    OR (v_row.state = 'blocked' AND v_state IN ('inspecting', 'planning', 'cancelled'))
+    OR (v_row.state = 'failed' AND v_state IN ('inspecting', 'cancelled'))
+  ) THEN
+    RAISE EXCEPTION 'illegal engineering task state transition: % -> %', v_row.state, v_state
+      USING ERRCODE = '22023';
+  END IF;
+
   IF (p_snapshot->>'requestedBy')::uuid IS DISTINCT FROM v_row.requested_by
      OR p_snapshot->>'repository' IS DISTINCT FROM v_row.repository
      OR p_snapshot->>'baseRef' IS DISTINCT FROM v_row.base_ref
