@@ -104,3 +104,5 @@ jobs:
           ASTRION_WORKER_MAX_RUNTIME_MS: "180000"
           ASTRION_WORKER_KIND: hosted_controller
         run: node control-worker.mjs
+
+# Owner-approved wake: this file's push trigger starts one bounded controller run.
