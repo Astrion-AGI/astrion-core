@@ -42,12 +42,16 @@ test("allows bounded actions only in their matching task states", () => {
   assert.equal(evaluateAutonomyAction({ action: "run_fixed_tests", mission, task }).decision, "deny");
 });
 
-test("allows model proposals only with an explicitly confirmed zero-cost provider", () => {
-  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "groq" }).decision, "wait_for_owner");
-  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "groq", freeProviderConfirmed: true, estimatedCostUsd: 0 }).decision, "allow");
-  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "unknown", freeProviderConfirmed: true, estimatedCostUsd: 0 }).decision, "wait_for_owner");
-  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "groq", freeProviderConfirmed: true, estimatedCostUsd: 0.001 }).decision, "wait_for_owner");
-  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "mock" }).decision, "allow");
+test("allows model proposals only in the right state and with an explicitly confirmed zero-cost provider", () => {
+  const planning = { ...task, state: "planning" };
+  const repairing = { ...task, state: "repairing" };
+  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task: planning, provider: "groq" }).decision, "wait_for_owner");
+  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task: planning, provider: "groq", freeProviderConfirmed: true, estimatedCostUsd: 0 }).decision, "allow");
+  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task: planning, provider: "unknown", freeProviderConfirmed: true, estimatedCostUsd: 0 }).decision, "wait_for_owner");
+  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task: planning, provider: "groq", freeProviderConfirmed: true, estimatedCostUsd: 0.001 }).decision, "wait_for_owner");
+  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task: planning, provider: "mock" }).decision, "allow");
+  assert.equal(evaluateAutonomyAction({ action: "generate_repair_proposal", mission, task: repairing, provider: "mock" }).decision, "allow");
+  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "mock" }).decision, "deny");
 });
 
 test("requires an exact consumed owner approval before isolated writes", () => {
