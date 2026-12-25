@@ -71,7 +71,6 @@ BEGIN
     AND lease_owner = p_worker
     AND lease_token = p_lease_token
     AND lease_expires_at > now()
-    AND state IN ('executing','testing')
   RETURNING lease_expires_at INTO v_expiry;
 
   IF NOT FOUND THEN RETURN false; END IF;
