@@ -85,7 +85,9 @@ test("processes one pinned task, records result and releases its lease", async (
       await args.store.save({ revision: 5 }, 4);
       assert.equal(h.calls.save[0].leaseOwner, workerId);
       assert.equal(args.workspace.createWorkspaceTask instanceof Function, true);
-      assert.equal(args.runTests, runTests);
+      assert.notEqual(args.runTests, runTests);
+      const testResult = await args.runTests({ taskId, suite: "code-agent" });
+      assert.equal(testResult.passed, true);
       return { status: "ready_for_review" };
     },
     onWarning: h.onWarning, onResult: h.onResult
