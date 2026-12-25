@@ -61,13 +61,14 @@ test("requires an exact consumed owner approval before isolated writes", () => {
   assert.equal(evaluateAutonomyAction({ action: "write_isolated_worktree", mission, task, now: 1000 }).decision, "wait_for_owner");
   assert.equal(evaluateAutonomyAction({ action: "write_isolated_worktree", mission, task, approval, now: 1000 }).decision, "allow");
   assert.equal(evaluateAutonomyAction({ action: "write_isolated_worktree", mission, task, approval: { ...approval, taskHash: "b".repeat(64) }, now: 1000 }).decision, "wait_for_owner");
+  assert.equal(evaluateAutonomyAction({ action: "write_isolated_worktree", mission, task, approval: { ...approval, baseSha: "d".repeat(40) }, now: 1000 }).decision, "wait_for_owner");
   assert.equal(evaluateAutonomyAction({ action: "write_isolated_worktree", mission, task, approval: { ...approval, expiresAt: 999, consumedAt: new Date(1000).toISOString() }, now: 1000 }).decision, "wait_for_owner");
   assert.equal(evaluateAutonomyAction({ action: "write_isolated_worktree", mission, task: { ...task, state: "planning" }, approval, now: 1000 }).decision, "deny");
 });
 
 test("requires a second exact approval before publishing a pull request", () => {
   const ready = { ...task, state: "ready_for_review" };
-  const approval = { scope: "publish-pull-request", taskHash: ready.proposalHash, approvedBy: ready.requestedBy, expiresAt: 2000, consumed: true };
+  const approval = { scope: "publish-pull-request", taskHash: ready.proposalHash, approvedBy: ready.requestedBy, baseRef: ready.baseRef, baseSha: ready.baseSha, expiresAt: 2000, consumed: true, consumedAt: new Date(500).toISOString() };
   assert.equal(evaluateAutonomyAction({ action: "commit_and_publish_pull_request", mission, task: ready, now: 1000 }).decision, "wait_for_owner");
   assert.equal(evaluateAutonomyAction({ action: "commit_and_publish_pull_request", mission, task: ready, approval, now: 1000 }).decision, "allow");
 });
