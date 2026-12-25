@@ -217,14 +217,22 @@ async function execute(row) {
     const approvedTask = recordEngineeringApproval(stored.snapshot, {
       approvedBy: row.requested_by, taskHash: payload.taskHash, expiresAt: Date.now() + 5 * 60_000
     });
+    const approvalSaved = await engineeringTaskStore.save(approvedTask, stored.revision);
     const started = await beginApprovedEngineeringExecution({
-      task: approvedTask,
+      task: approvalSaved?.snapshot || approvedTask,
       approvedBy: row.requested_by,
       baseCommitSha: base.sha,
       baseTreeSha: base.treeSha,
       adapter
     });
-    const saved = await engineeringTaskStore.save(started.task, stored.revision);
+    const executingSaved = await engineeringTaskStore.save(
+      started.execution.task,
+      approvalSaved?.revision ?? approvedTask.revision
+    );
+    const saved = await engineeringTaskStore.save(
+      started.task,
+      executingSaved?.revision ?? started.execution.task.revision
+    );
     return {
       task: saved?.snapshot || started.task,
       revision: saved?.revision ?? started.task.revision,
