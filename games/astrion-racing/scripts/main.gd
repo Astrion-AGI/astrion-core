@@ -566,7 +566,7 @@ func _build_car() -> void:
 				player_front_wheel_pivots.append(wheel_mount)
 			var tire := MeshInstance3D.new()
 			var tire_mesh := CylinderMesh.new()
-			 tire_mesh.top_radius = 0.39
+			tire_mesh.top_radius = 0.39
 			tire_mesh.bottom_radius = 0.39
 			tire_mesh.height = 0.28
 			tire_mesh.radial_segments = 12
