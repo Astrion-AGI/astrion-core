@@ -84,6 +84,18 @@ export function assessEngineeringRecovery({
     typeof lease.owner === "string" && lease.owner.length > 0 &&
     validDate(lease.expiresAt) && timeMs(lease.expiresAt) > now;
 
+  if (task.state === "ready_for_review") {
+    const checkpoint = validatePersistedHostedCheckpoint(task);
+    if (checkpoint.valid !== true) {
+      return ownerDecision(
+        "ready_checkpoint_not_trusted",
+        "The task is marked ready for review, but its persisted test checkpoint failed independent integrity validation. E.V.O. will not present the result as verified.",
+        "Inspect the stored proposal, approval and test evidence before accepting this result.",
+        { checkpointReason: String(checkpoint.reason || "checkpoint_not_trusted").slice(0, 160), attemptHistory: history }
+      );
+    }
+  }
+
   if (TERMINAL_STATES.has(task.state)) {
     return {
       decision: "no_action",
