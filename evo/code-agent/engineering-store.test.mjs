@@ -128,3 +128,46 @@ test("schema compatibility probe fails closed when the RPC is missing or unavail
     await assert.rejects(store.checkSchemaCompatibility(), new RegExp("HTTP " + status));
   }
 });
+
+test("store requeues a lifecycle-paused task only through the matching owner RPC", async () => {
+  const owner = "00000000-0000-4000-8000-000000000001";
+  let task = createEngineeringTask({
+    taskId: "task-store-requeue-01",
+    objective: "Resume a paused task through owner storage.",
+    requestedBy: owner,
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "feat/astrion-racing-foundation",
+    baseSha: "a".repeat(40)
+  });
+  task = transitionEngineeringTask(task, { to: "inspecting", actor: "evo-lifecycle", message: "Inspect.", at: "2026-12-25T12:00:01.000Z" });
+  task = transitionEngineeringTask(task, { to: "planning", actor: "evo-lifecycle", message: "Plan.", at: "2026-12-25T12:00:02.000Z" });
+  task = transitionEngineeringTask(task, {
+    to: "blocked", actor: "evo-lifecycle", message: "Provider not confirmed.",
+    at: "2026-12-25T12:00:03.000Z",
+    evidence: { lifecyclePause: { reason: "free_provider_not_confirmed", requiresOwner: true, details: {} } }
+  });
+  const calls = [];
+  const store = new EngineeringTaskStore({
+    supabaseUrl: "https://example.supabase.co",
+    serviceKey: "test-service-key",
+    fetchImpl: async (url, options) => {
+      const body = JSON.parse(options.body);
+      calls.push({ url: String(url), body });
+      if (String(url).endsWith("/evo_get_engineering_task")) {
+        return new Response(JSON.stringify({ task_id: task.taskId, requested_by: owner, snapshot: task, revision: task.revision }), { status: 200 });
+      }
+      if (String(url).endsWith("/evo_update_owner_engineering_task")) {
+        return new Response(JSON.stringify({ task_id: task.taskId, requested_by: owner, snapshot: body.p_snapshot, revision: body.p_snapshot.revision }), { status: 200 });
+      }
+      throw new Error("Unexpected storage RPC");
+    }
+  });
+  const saved = await store.requeueBlocked(task.taskId, owner, "Verified free provider quota and restored source access.");
+  assert.equal(saved.state, "planning");
+  assert.equal(calls.length, 2);
+  assert.match(calls[0].url, /evo_get_engineering_task$/);
+  assert.match(calls[1].url, /evo_update_owner_engineering_task$/);
+  assert.equal(calls[1].body.p_owner, owner);
+  assert.equal(calls[1].body.p_expected_revision, task.revision);
+  assert.equal(calls[1].body.p_snapshot.result.lifecyclePause.requiresOwner, false);
+});
