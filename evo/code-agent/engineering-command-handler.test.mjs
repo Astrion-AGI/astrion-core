@@ -551,3 +551,19 @@ test("refuses autonomous preparation before task mutation when the Groq credenti
   assert.equal(store.current().state, "queued");
   assert.equal(inspectionCalls, 0);
 });
+
+test("lists saved engineering tasks only through the authenticated owner scope", async () => {
+  const store = createStore(awaitingApprovalTask());
+  const calls = [];
+  store.listForOwner = async (ownerId, limit) => {
+    calls.push({ ownerId, limit });
+    return [{ task_id: taskId, state: "awaiting_approval", revision: 5 }];
+  };
+  const { adapter } = createAdapterState();
+  const handle = handlerFor({ store, adapter });
+  const result = await handle("engineering-task-list", { limit: 10 }, owner);
+  assert.equal(result.count, 1);
+  assert.equal(result.tasks[0].task_id, taskId);
+  assert.deepEqual(calls, [{ ownerId: owner, limit: 10 }]);
+  await assert.rejects(handle("engineering-task-list", { limit: 10 }, null), /authenticated owner/);
+});
