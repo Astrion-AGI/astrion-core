@@ -15,6 +15,7 @@ var braking_speed := 0.0
 var steering_yaw_rate := 0.0
 
 func _ready() -> void:
+	print("ASTRION VehicleBody3D benchmark scene ready.")
 	Engine.physics_ticks_per_second = PHYSICS_FRAMES
 	_build_test_world()
 
@@ -55,6 +56,12 @@ func _build_test_world() -> void:
 
 func _physics_process(_delta: float) -> void:
 	frame_count += 1
+	if frame_count == SETTLE_FRAMES + 1:
+		print("ASTRION VehicleBody3D benchmark: acceleration phase.")
+	if frame_count == SETTLE_FRAMES + ACCEL_FRAMES + 1:
+		print("ASTRION VehicleBody3D benchmark: braking phase.")
+	if frame_count == SETTLE_FRAMES + ACCEL_FRAMES + BRAKE_FRAMES + 1:
+		print("ASTRION VehicleBody3D benchmark: steering phase.")
 	if frame_count <= SETTLE_FRAMES:
 		return
 	if frame_count <= SETTLE_FRAMES + ACCEL_FRAMES:
