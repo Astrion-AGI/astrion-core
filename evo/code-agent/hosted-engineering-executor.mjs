@@ -104,17 +104,18 @@ export async function executeApprovedEngineeringTask({
       const blocked = await saveTransition(
         store, task, "blocked",
         "Hosted execution was interrupted before verifiable test evidence was persisted.",
-        { hostedExecution: { status: "interrupted", testsPassed: false, tests: [] } },
+        { repairAttempt: Number.isInteger(task.result?.repairAttempt) ? task.result.repairAttempt : 0, testOutput: "Hosted execution was interrupted before test evidence could be recovered.", passedSuites: [], hostedExecution: { status: "interrupted", testsPassed: false, tests: [] } },
         stored.revision, new Date(now).toISOString()
       );
       return { status: "blocked", ...blocked };
     }
-    const outcome = evidence.testsPassed ? "ready_for_review" : "blocked";
+    const repairAttempt = Number.isInteger(task.result?.repairAttempt) ? task.result.repairAttempt : 0;
+    const outcome = evidence.testsPassed ? "ready_for_review" : (repairAttempt < 2 ? "repairing" : "blocked");
     const finalized = await saveTransition(
       store, task, outcome,
       evidence.testsPassed
         ? "Hosted execution recovered from persisted passing test evidence."
-        : "Hosted execution recovered from persisted failing test evidence.",
+        : (repairAttempt < 2 ? "Hosted execution recovered; a bounded repair proposal may now be prepared." : "Hosted execution recovered from failing evidence after the repair limit was reached."),
       task.result, stored.revision, new Date(now).toISOString()
     );
     return { status: outcome, ...finalized, evidence };
@@ -149,7 +150,7 @@ export async function executeApprovedEngineeringTask({
     const blocked = await saveTransition(
       store, task, "blocked",
       "The hosted runner base commit no longer matches the exact owner-approved task base.",
-      { hostedExecution: { status: "blocked", reason: "base_commit_mismatch", testsPassed: false, tests: [] } },
+      { repairAttempt: Number.isInteger(task.result?.repairAttempt) ? task.result.repairAttempt : 0, testOutput: "", passedSuites: [], hostedExecution: { status: "blocked", reason: "base_commit_mismatch", testsPassed: false, tests: [] } },
       stored.revision, new Date(now).toISOString()
     );
     return { status: "blocked", ...blocked };
@@ -231,7 +232,13 @@ export async function executeApprovedEngineeringTask({
   }
 
   const testsPassed = tests.length > 0 && tests.every(item => item.passed);
+  const repairAttempt = Number.isInteger(task.result?.repairAttempt) ? task.result.repairAttempt : 0;
+  const testOutput = tests.filter(item => !item.passed).map(item => "[" + item.suite + "]\\n" + item.output).join("\\n\\n").slice(-24_000);
+  const passedSuites = tests.filter(item => item.passed).map(item => item.suite);
   const evidence = {
+    repairAttempt,
+    testOutput,
+    passedSuites,
     hostedExecution: {
       status: testsPassed ? "verified" : "tests_failed",
       testsPassed,
@@ -255,12 +262,12 @@ export async function executeApprovedEngineeringTask({
     "Approved proposal was applied only in an isolated hosted worktree; fixed tests completed.",
     evidence, stored.revision, new Date(now).toISOString()
   );
-  const outcome = testsPassed ? "ready_for_review" : "blocked";
+  const outcome = testsPassed ? "ready_for_review" : (repairAttempt < 2 ? "repairing" : "blocked");
   const finalized = await saveTransition(
     store, testing.snapshot, outcome,
     testsPassed
       ? "All required hosted test suites passed. Changes are ready for owner review; no commit or pull request was published."
-      : "One or more required hosted test suites failed. Evidence is saved; no commit or pull request was published.",
+      : (repairAttempt < 2 ? "Hosted tests failed. Evidence is saved; a bounded repair proposal may now be prepared." : "Hosted tests failed after the repair limit. Evidence is saved and the task is blocked."),
     evidence, testing.revision, new Date(now).toISOString()
   );
   return { status: outcome, ...finalized, evidence: evidence.hostedExecution };
