@@ -55,7 +55,7 @@ test("lists only bounded owner-scoped task history through the allowlisted RPC",
   const ownerId = "00000000-0000-4000-8000-000000000001";
   const result = await store.listForOwner(ownerId, 20);
   assert.equal(result[0].task_id, "task-store-0001");
-  assert.match(calls[0].url, /rpc\\/evo_list_engineering_tasks$/);
+  assert.equal(calls[0].url.endsWith("/rpc/evo_list_engineering_tasks"), true);
   assert.deepEqual(JSON.parse(calls[0].options.body), { p_owner_id: ownerId, p_limit: 20 });
   await assert.rejects(() => store.listForOwner("../owner"), /authenticated owner ID/);
   await assert.rejects(() => store.listForOwner(ownerId, 51), /between 1 and 50/);
