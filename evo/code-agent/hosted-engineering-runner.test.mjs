@@ -257,3 +257,57 @@ test("hosted lifecycle adapter never calls a provider without trusted free-tier 
   assert.equal(providerCalls, 0);
   assert.equal(sourceReads, 0);
 });
+
+test("hosted lifecycle adapter passes verified source snapshots as an array to proposal generation", async () => {
+  const baseSha = "a".repeat(40);
+  let task = createEngineeringTask({
+    taskId: "task-runner-life-004",
+    objective: "Update a source file safely.",
+    requestedBy: "owner-123",
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "feat/astrion-racing-foundation",
+    baseSha
+  });
+  task = transitionEngineeringTask(task, { to: "inspecting", actor: "fixture", message: "Inspect.", at: "2026-12-25T12:00:01.000Z" });
+  task = transitionEngineeringTask(task, { to: "planning", actor: "fixture", message: "Plan.", at: "2026-12-25T12:00:02.000Z" });
+  task = attachEngineeringPlan(task, [{ id: "proposal", kind: "code_generate", description: "Prepare a source-bound proposal." }], { actor: "fixture", at: "2026-12-25T12:00:03.000Z" });
+  task = { ...task, result: { inspection: { baseSha, summary: "Reviewed one source file.", relevantFiles: ["evo/code-agent/lifecycle-fixture.mjs"] } } };
+  const sourceContent = "export const ready = false;\n";
+  let receivedFiles = null;
+  const readStore = { get: async () => ({ snapshot: task, requested_by: "owner-123", revision: task.revision }) };
+  const adapter = createHostedLifecycleAdapter({
+    env: { ASTRION_EVO_PROVIDER: "groq", ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "true" },
+    store: readStore,
+    resolveBaseSha: async () => baseSha,
+    execFileImpl: async (command, args) => {
+      assert.equal(command, "git");
+      assert.equal(args[0], "show");
+      assert.equal(args[1], baseSha + ":evo/code-agent/lifecycle-fixture.mjs");
+      return { stdout: sourceContent };
+    },
+    generateProposal: async ({ goal, files }) => {
+      assert.equal(goal, task.objective);
+      receivedFiles = files;
+      assert.equal(Array.isArray(files), true);
+      return {
+        objective: "Update the lifecycle fixture safely.",
+        files: [{
+          path: files[0].path,
+          operation: "update",
+          expectedSha: files[0].sha,
+          content: "export const ready = true;\n"
+        }]
+      };
+    }
+  });
+  let saved = null;
+  const result = await adapter({
+    stored: { snapshot: task, revision: task.revision },
+    store: { save: async (next, revision) => { saved = next; assert.equal(revision, task.revision); return { snapshot: next, revision: next.revision }; } },
+    readStore
+  });
+  assert.equal(receivedFiles.length, 1);
+  assert.equal(receivedFiles[0].path, "evo/code-agent/lifecycle-fixture.mjs");
+  assert.equal(result.task.proposal.files[0].expectedSha, receivedFiles[0].sha);
+  assert.equal(saved.proposalHash, result.task.proposalHash);
+});
