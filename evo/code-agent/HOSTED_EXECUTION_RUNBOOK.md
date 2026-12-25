@@ -192,3 +192,10 @@ The production catalog does not yet contain the new per-claim fencing columns or
 - If the free provider is not explicitly confirmed, a proposal adapter is unavailable, pinned inspection/planning fails, or the bounded repair allowance is exhausted, E.V.O. persists the task as blocked with a structured lifecyclePause reason.
 - Blocked lifecycle tasks are not claimed again by the scheduled worker. An owner must review the reason, correct the underlying configuration/evidence, and explicitly move the task back to planning before another lifecycle attempt.
 - Provider outages and malformed/empty proposals also stop for owner review rather than being retried on every five-minute wake. This avoids repeated model requests and prevents a paused task from consuming the lifecycle claim ceiling.
+
+
+## Owner requeue control (25 December 2026)
+
+- The E.V.O. dashboard now displays a requeue control only when a task is blocked with lifecyclePause.requiresOwner=true.
+- Requeue requires the authenticated requesting owner, a 5–500 character explanation, and the owner-scoped update RPC. The previous pause record remains in task history with its resolution reason and timestamp.
+- The control does not approve a proposal or enable the provider. For provider-related pauses, the owner must first verify the free provider and its zero-cost configuration, then explicitly requeue the task to planning.
