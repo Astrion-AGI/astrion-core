@@ -37,7 +37,8 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   assert.match(before.headSha, /^[a-f0-9]{40}$/);
   const taskId = "task-workspace-001";
   const task = { objective: "Add a small generated helper", files: [
-    { path: "evo/code-agent/generated.mjs", operation: "create", content: "export const generated = 42;\n" }
+    { path: "evo/code-agent/generated.mjs", operation: "create", content: "export const generated = 42;\n" },
+    { path: "product/hosted-test.test.mjs", operation: "create", content: "import test from \"node:test\"; import assert from \"node:assert/strict\"; test(\"hosted product suite runs\", () => assert.equal(2 + 2, 4));\n" }
   ] };
   const normalized = { objective: task.objective, files: task.files };
   const ownerId = "00000000-0000-4000-8000-000000000001";
