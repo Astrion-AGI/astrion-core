@@ -68,19 +68,32 @@ func _run_simulation() -> void:
 	_assert(race.speed < speed_before_braking, "Brake input must reduce speed.")
 	_assert(race.speed >= 0.0, "Braking must never reverse the vehicle.")
 
-	# Force a controlled barrier contact and verify speed loss plus lateral clamping.
+	# Nitro consumes a finite charge and temporarily increases acceleration/top speed.
+	var nitro_charge_before: float = race.nitro_charge
+	var speed_before_nitro: float = race.speed
+	race.touch_accelerate = true
+	race.touch_nitro = true
+	for frame in range(60):
+		race._process(STEP)
+	race.touch_nitro = false
+	_assert(race.nitro_charge < nitro_charge_before, "Holding nitro must consume its charge.")
+	_assert(race.speed > speed_before_nitro, "Nitro must increase acceleration while throttle is held.")
+
+	# Force a controlled barrier contact and verify speed loss, lateral clamping and damage.
 	var barrier_limit := RacingMain.ROAD_WIDTH * 0.5 - 2.0
 	race.physics_state["longitudinal_speed"] = 40.0
 	race.physics_state["lateral_speed"] = -2.0
 	race.physics_state["heading"] = 0.0
 	race.speed = 40.0
 	race.lateral_offset = barrier_limit
+	var damage_before_barrier: float = race.damage
 	race.steering = 1.0
 	race.touch_left = true
 	race._process(STEP)
 	race.touch_left = false
 	_assert(race.lateral_offset <= RacingMain.ROAD_WIDTH * 0.5 - 2.0, "Barrier contact must clamp lateral position.")
 	_assert(race.speed < 40.0, "Barrier contact must cost speed.")
+	_assert(race.damage > damage_before_barrier, "Barrier contact must increase the vehicle damage meter.")
 
 	# Validate a complete three-lap race from a fresh start, including the finish overlay.
 	race.queue_free()
