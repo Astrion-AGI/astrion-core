@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 
 const DEFAULT_MAX_AGE_MS = 25 * 60 * 1000;
 const MAX_ACTIVE_AGE_MS = 12 * 60 * 1000;
-const REPO = /^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/;
+const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const REF = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
 
 function validRef(value) {
