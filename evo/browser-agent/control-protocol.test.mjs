@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_create","engineering_task_finalize","engineering_task_get","engineering_task_transition","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_create","engineering_task_get","engineering_task_transition","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary","workspace_shell","workspace_exec"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
@@ -115,9 +115,9 @@ test("automatic retries are limited to idempotent read-only commands and transie
   assert.equal(isRetryableControlFailure("github_issues", new TypeError("network unavailable")), true);
   assert.equal(isRetryableControlFailure("github_issues", new TypeError("invalid response shape")), false);
   assert.equal(isRetryableControlFailure("github_issues", new Error("permanent")), false);
-  assert.equal(isRetryableControlFailure("engineering_task_finalize", Object.assign(new Error("CI pending"), { code: "ASTRION_CI_PENDING" })), true);
-  assert.equal(isRetryableControlFailure("engineering_task_finalize", Object.assign(new Error("GitHub unavailable"), { status: 503 })), true);
-  assert.equal(isRetryableControlFailure("engineering_task_finalize", Object.assign(new Error("CI failed"), { status: 422 })), false);
+  assert.equal(isRetryableControlFailure("engineering_task_approve", Object.assign(new Error("CI pending"), { code: "ASTRION_CI_PENDING" })), true);
+  assert.equal(isRetryableControlFailure("engineering_task_approve", Object.assign(new Error("GitHub unavailable"), { status: 503 })), true);
+  assert.equal(isRetryableControlFailure("engineering_task_approve", Object.assign(new Error("CI failed"), { status: 422 })), false);
   assert.equal(isRetryableControlFailure("engineering_task_approve", Object.assign(new Error("GitHub timeout"), { status: 502 })), true);
   assert.equal(isRetryableControlFailure("engineering_task_approve", Object.assign(new Error("owner rejected"), { status: 403 })), false);
 });
