@@ -3,6 +3,9 @@ import { promisify } from "node:util";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { EngineeringTaskStore } from "./engineering-store.mjs";
+import { advanceEngineeringTask } from "./engineering-lifecycle.mjs";
+import { readEngineeringTaskSnapshots } from "./engineering-source-reader.mjs";
+import { generateCodeTask, repairCodeTask } from "./autonomous-agent.mjs";
 import { processOneLeasedEngineeringTask } from "./hosted-engineering-worker.mjs";
 import {
   createWorkspaceTask,
@@ -77,13 +80,95 @@ export async function resolveRemoteBranchSha(baseRef, {
  * The feature flag is checked here as defense in depth even though the
  * scheduled workflow also skips the job while the flag is disabled.
  */
+
+function selectRelevantPaths(paths, objective) {
+  const stop = new Set(["about","after","also","and","are","build","create","from","into","make","need","that","the","this","with","work"]);
+  const tokens = String(objective || "").toLowerCase().match(/[a-z0-9]{4,}/g)?.filter(token => !stop.has(token)) || [];
+  const candidates = paths.filter(file =>
+    /\\.(?:mjs|js|ts|tsx|jsx|html|sql|md)$/.test(file) &&
+    !/(?:^|\\/)(?:node_modules|dist|build|coverage|vendor)(?:\\/|$)/.test(file)
+  );
+  return candidates.map(file => ({
+    file,
+    score: tokens.reduce((score, token) => score + (file.toLowerCase().includes(token) ? 3 : 0), 0) +
+      (file.startsWith("evo/code-agent/") ? 1 : 0)
+  })).sort((a, b) => b.score - a.score || a.file.localeCompare(b.file))
+    .slice(0, 20).map(item => item.file);
+}
+
+export function createHostedLifecycleAdapter({
+  env = process.env,
+  store,
+  resolveBaseSha = resolveRemoteBranchSha,
+  execFileImpl = execFile,
+  cwd = env.ASTRION_WORKSPACE_ROOT || env.GITHUB_WORKSPACE || process.cwd()
+} = {}) {
+  if (!store || typeof store.get !== "function") throw new Error("Hosted lifecycle adapter requires durable task reads.");
+  return async ({ stored, store: leasedStore, readStore = store, signal } = {}) => {
+    const readOnlyStore = {
+      get: taskId => readStore.get(taskId),
+      save: (snapshot, expectedRevision) => leasedStore.save(snapshot, expectedRevision)
+    };
+    return advanceEngineeringTask({
+      stored,
+      store: leasedStore,
+      provider: env.ASTRION_EVO_PROVIDER || "groq",
+      freeProviderConfirmed: env.ASTRION_EVO_FREE_PROVIDER_CONFIRMED === "true",
+      estimatedCostUsd: 0,
+      inspectRepository: async ({ task }) => {
+        const currentSha = await resolveBaseSha(task.baseRef, { signal, cwd, execFileImpl });
+        if (currentSha !== task.baseSha) {
+          const error = new Error("The task base ref moved after registration.");
+          error.code = "EVO_BASE_REF_MOVED";
+          throw error;
+        }
+        const tree = await execFileImpl("git", [
+          "ls-tree", "-r", "--name-only", task.baseSha, "--",
+          "agents", "evo", "product", "research", "prototype"
+        ], {
+          cwd, timeout: 15_000, maxBuffer: 1_000_000, encoding: "utf8",
+          windowsHide: true, ...(signal ? { signal } : {})
+        });
+        const paths = selectRelevantPaths(String(tree.stdout || "").split("\\n").filter(Boolean), task.objective);
+        return {
+          baseSha: task.baseSha,
+          summary: "Inspected " + paths.length + " allowlisted source and documentation paths at the exact registered base commit.",
+          relevantFiles: paths
+        };
+      },
+      generatePlan: async ({ task, inspection }) => [
+        { id: "inspect", kind: "inspect", description: "Inspect the task scope and " + (inspection?.relevantFiles?.length || 0) + " pinned repository files." },
+        { id: "proposal", kind: "code_generate", description: "Prepare a bounded source-hash-bound proposal for: " + task.objective.slice(0, 350) },
+        { id: "test", kind: "test", description: "Run only fixed, isolated regression suites selected from the changed roots." },
+        { id: "review", kind: "review", description: "Present exact diff and test evidence for owner review." }
+      ],
+      readSnapshots: ({ task, paths }) => readEngineeringTaskSnapshots({
+        payload: { taskId: task.taskId, paths },
+        requestedBy: task.requestedBy,
+        store: readOnlyStore,
+        resolveBaseSha: ref => resolveBaseSha(ref, { signal, cwd, execFileImpl }),
+        readBlob: async ({ baseSha, path: filePath }) => {
+          const result = await execFileImpl("git", ["show", baseSha + ":" + filePath], {
+            cwd, timeout: 10_000, maxBuffer: 220_000, encoding: "utf8",
+            windowsHide: true, ...(signal ? { signal } : {})
+          });
+          return String(result.stdout || "");
+        }
+      }),
+      generateProposal: ({ goal, files }) => generateCodeTask({ goal, files, env }),
+      generateRepairProposal: args => repairCodeTask({ ...args, env })
+    });
+  };
+}
+
 export async function runHostedEngineeringOnce({
   env = process.env,
   createStore = options => new EngineeringTaskStore(options),
   processTask = processOneLeasedEngineeringTask,
   workspace = { createWorkspaceTask, removeWorkspaceTask },
   runTests = runWorkspaceTests,
-  resolveBaseSha = resolveRemoteBranchSha
+  resolveBaseSha = resolveRemoteBranchSha,
+  advanceLifecycle = null
 } = {}) {
   if (env.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED !== "true") {
     return { disabled: true, processed: false };
@@ -109,12 +194,14 @@ export async function runHostedEngineeringOnce({
   }
   await store.checkSchemaCompatibility();
 
+  const lifecycle = advanceLifecycle || createHostedLifecycleAdapter({ env, store, resolveBaseSha });
   const result = await processTask({
     store,
     workerId,
     workspace,
     runTests,
-    resolveBaseSha
+    resolveBaseSha,
+    advanceLifecycle: lifecycle
   });
 
   if (!result || result.processed !== true) {
@@ -155,6 +242,7 @@ export const HOSTED_ENGINEERING_RUNNER_POLICY = Object.freeze({
   requiresServerSideSupabaseCredential: true,
   requiresDatabaseSchemaCompatibilityPreflight: true,
   providerCalls: false,
+  providerCallsRequireExplicitZeroCostConfirmation: true,
   commits: false,
   pushes: false,
   createsPullRequests: false,
