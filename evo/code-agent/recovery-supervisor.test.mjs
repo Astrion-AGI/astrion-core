@@ -140,6 +140,21 @@ test("fails closed on corrupt event history or malformed recovery inputs", () =>
   assert.equal(assessEngineeringRecovery({ task: taskIn("executing"), leaseEvents: Array(101).fill({ event_type: "claimed" }), now }).reason, "invalid_recovery_input");
 });
 
+test("stops recovery when the persisted task event window is truncated", () => {
+  const snapshot = taskIn("executing");
+  snapshot.events = snapshot.events.slice(1);
+  const result = assessEngineeringRecovery({
+    task: snapshot,
+    lease: expiredLease,
+    leaseEvents: claims(1),
+    leaseHistoryComplete: true,
+    now
+  });
+  assert.equal(result.decision, "stop");
+  assert.equal(result.reason, "task_event_history_truncated");
+  assert.equal(result.automaticWriteReplay, false);
+});
+
 test("publishes explicit no-write-replay and independent-checkpoint invariants", () => {
   assert.equal(ENGINEERING_RECOVERY_POLICY.autoReplayWrites, false);
   assert.equal(ENGINEERING_RECOVERY_POLICY.requiresIndependentCheckpointValidation, true);
