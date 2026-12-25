@@ -217,10 +217,10 @@ try {
       }
       try {
         const result = await execute(row);
-        await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
+        await request("rpc/evo_complete_command", { p_id: row.id, p_claim_token: row.claim_token, p_result: result, p_error: null, p_retryable: false });
       } catch (error) {
         const message = String(error?.message || error).slice(0, 500);
-        await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
+        await request("rpc/evo_complete_command", { p_id: row.id, p_claim_token: row.claim_token, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
       }
     } catch (error) {
       console.error("E.V.O. control poll failed:", String(error?.message || error).slice(0, 200));
