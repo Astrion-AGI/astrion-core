@@ -121,6 +121,84 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   return next;
 }
 
+
+/**
+ * Deterministically verifies the persisted task event chain against its
+ * snapshot. It never mutates the task or repairs/replays state.
+ */
+export function replayEngineeringTaskEvents(task) {
+  const invalid = reason => ({ valid: false, reason });
+  try {
+    if (!task || typeof task !== "object" || Array.isArray(task) ||
+        Object.getPrototypeOf(task) !== Object.prototype ||
+        task.schemaVersion !== 1 || !Number.isInteger(task.revision) ||
+        !STATES.has(task.state) || !Array.isArray(task.events) ||
+        Object.getPrototypeOf(task.events) !== Array.prototype ||
+        task.events.length < 1 || task.events.length > MAX_EVENTS) {
+      return invalid("invalid_task_snapshot_or_event_window");
+    }
+
+    let previousRevision = null;
+    let previousState = null;
+    for (let index = 0; index < task.events.length; index++) {
+      const event = task.events[index];
+      if (!event || typeof event !== "object" || Array.isArray(event) ||
+          Object.getPrototypeOf(event) !== Object.prototype ||
+          !Number.isInteger(event.revision) || event.revision < 0 ||
+          typeof event.actor !== "string" || !event.actor.trim() || event.actor.length > 128 ||
+          typeof event.message !== "string" || !event.message.trim() || event.message.length > MAX_MESSAGE ||
+          typeof event.at !== "string" || !Number.isFinite(Date.parse(event.at)) ||
+          !STATES.has(event.to)) {
+        return invalid("malformed_event");
+      }
+
+      if (index === 0) {
+        if (event.revision === 0) {
+          if (event.from !== null || event.to !== "queued" || event.actor !== "owner") {
+            return invalid("invalid_initial_event");
+          }
+        } else if (!STATES.has(event.from)) {
+          return invalid("truncated_window_missing_prior_state");
+        }
+      } else {
+        if (event.revision !== previousRevision + 1) return invalid("event_revision_gap");
+        if (event.from !== previousState) return invalid("event_state_chain_mismatch");
+      }
+
+      if (event.from !== null) {
+        if (!STATES.has(event.from)) return invalid("invalid_event_source_state");
+        if (event.from === event.to) {
+          if (!["planning", "awaiting_approval", "testing"].includes(event.from)) {
+            return invalid("unsupported_same_state_event");
+          }
+        } else if (!TRANSITIONS[event.from]?.has(event.to)) {
+          return invalid("illegal_event_transition");
+        }
+      }
+
+      previousRevision = event.revision;
+      previousState = event.to;
+    }
+
+    const firstRevision = task.events[0].revision;
+    const last = task.events[task.events.length - 1];
+    if (last.revision !== task.revision) return invalid("snapshot_revision_does_not_match_event_tail");
+    if (last.to !== task.state) return invalid("snapshot_state_does_not_match_event_tail");
+
+    return {
+      valid: true,
+      eventsVerified: task.events.length,
+      firstRevision,
+      lastRevision: last.revision,
+      state: last.to,
+      truncated: firstRevision > 0,
+      eventDigest: createHash("sha256").update(JSON.stringify(task.events)).digest("hex")
+    };
+  } catch {
+    return invalid("malformed_event_data");
+  }
+}
+
 export function attachEngineeringPlan(task, plan, { actor, at = new Date().toISOString() } = {}) {
   if (!task || task.state !== "planning") throw new Error("A task must be in planning state before attaching a plan.");
   const next = clone(task);
