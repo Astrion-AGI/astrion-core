@@ -176,25 +176,7 @@ BEGIN
     RAISE EXCEPTION 'Valid task snapshot update did not preserve immutable identity.';
   END IF;
 
-  -- Persist an approval separately, then prove it cannot be rewritten before consumption.
-  original := result->'snapshot';
-  candidate := jsonb_set(original, '{revision}', '2'::jsonb);
-  candidate := jsonb_set(candidate, '{state}', '"planning"'::jsonb);
-  candidate := jsonb_set(candidate, '{events}',
-    (original->'events') || jsonb_build_array(
-      jsonb_build_object('revision', 2, 'from', 'inspecting', 'to', 'planning')));
-  result := public.evo_update_engineering_task('task-owner-read-001', 1, candidate);
-
-  original := result->'snapshot';
-  candidate := jsonb_set(original, '{proposal}', '{"objective":"synthetic approval proposal","files":[]}'::jsonb);
-  candidate := jsonb_set(candidate, '{proposalHash}', to_jsonb(repeat('c', 64)));
-  candidate := jsonb_set(candidate, '{revision}', '3'::jsonb);
-  candidate := jsonb_set(candidate, '{state}', '"awaiting_approval"'::jsonb);
-  candidate := jsonb_set(candidate, '{events}',
-    (original->'events') || jsonb_build_array(
-      jsonb_build_object('revision', 3, 'from', 'planning', 'to', 'awaiting_approval')));
-  result := public.evo_update_engineering_task('task-owner-read-001', 2, candidate);
-
+  -- Approval consumption and execution claim must be committed in one atomic revision.
   original := result->'snapshot';
   candidate := jsonb_set(original, '{approvals}',
     coalesce(original->'approvals', '[]'::jsonb) || jsonb_build_array(
@@ -204,22 +186,29 @@ BEGIN
         'taskHash', repeat('c', 64),
         'expiresAt', (extract(epoch FROM now()) * 1000 + 300000)::bigint,
         'at', now()::text,
-        'consumed', false)));
+        'consumed', true,
+        'consumedAt', now()::text)));
   candidate := jsonb_set(candidate, '{revision}', '4'::jsonb);
+  candidate := jsonb_set(candidate, '{state}', '"executing"'::jsonb);
   candidate := jsonb_set(candidate, '{events}',
     (original->'events') || jsonb_build_array(
-      jsonb_build_object('revision', 4, 'from', 'awaiting_approval', 'to', 'awaiting_approval',
+      jsonb_build_object('revision', 4, 'from', 'awaiting_approval', 'to', 'executing',
         'actor', '31111111-1111-4111-8111-111111111111')));
   result := public.evo_update_engineering_task('task-owner-read-001', 3, candidate);
+  IF result->'snapshot'->'approvals'->0->>'consumed' <> 'true'
+     OR result->'snapshot'->>'state' <> 'executing'
+     OR result->>'revision' <> '4' THEN
+    RAISE EXCEPTION 'Atomic approval consumption and execution claim were not persisted together.';
+  END IF;
 
+  -- Once claimed, a second approval cannot be appended or the first approval rewritten.
   original := result->'snapshot';
   candidate := jsonb_set(original, '{approvals,0,approvedBy}',
     to_jsonb('32222222-2222-4222-8222-222222222222'::text));
   candidate := jsonb_set(candidate, '{revision}', '5'::jsonb);
-  candidate := jsonb_set(candidate, '{state}', '"executing"'::jsonb);
   candidate := jsonb_set(candidate, '{events}',
     (original->'events') || jsonb_build_array(
-      jsonb_build_object('revision', 5, 'from', 'awaiting_approval', 'to', 'executing',
+      jsonb_build_object('revision', 5, 'from', 'executing', 'to', 'executing',
         'actor', '31111111-1111-4111-8111-111111111111')));
   rejected := false;
   BEGIN
@@ -228,21 +217,7 @@ BEGIN
     rejected := true;
   END;
   IF NOT rejected THEN
-    RAISE EXCEPTION 'Approval owner mutation was accepted.';
-  END IF;
-
-  -- Exact owner consumption before expiry is the only permitted in-place approval change.
-  candidate := jsonb_set(original, '{approvals,0,consumed}', 'true'::jsonb);
-  candidate := jsonb_set(candidate, '{approvals,0,consumedAt}', to_jsonb(now()::text));
-  candidate := jsonb_set(candidate, '{revision}', '5'::jsonb);
-  candidate := jsonb_set(candidate, '{state}', '"executing"'::jsonb);
-  candidate := jsonb_set(candidate, '{events}',
-    (original->'events') || jsonb_build_array(
-      jsonb_build_object('revision', 5, 'from', 'awaiting_approval', 'to', 'executing',
-        'actor', '31111111-1111-4111-8111-111111111111')));
-  result := public.evo_update_engineering_task('task-owner-read-001', 4, candidate);
-  IF result->'snapshot'->'approvals'->0->>'consumed' <> 'true' THEN
-    RAISE EXCEPTION 'Valid one-time approval consumption was not persisted.';
+    RAISE EXCEPTION 'A consumed approval owner mutation was accepted.';
   END IF;
 END;
 $snapshot_integrity$;
