@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_create","engineering_task_get","engineering_task_read","engineering_task_transition","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_create","engineering_task_get","engineering_task_read","engineering_task_transition","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_read","workspace_status"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary","workspace_shell","workspace_exec"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
@@ -125,10 +125,10 @@ test("workspace commands expose bounded operations and never arbitrary shell", (
   assert.deepEqual(validateControlCommand({ command: "workspace_read", payload: { path: "evo/index.html" } }), { path: "evo/index.html" });
   assert.throws(() => validateControlCommand({ command: "workspace_read", payload: { path: "../.env" } }), /relative path/i);
   assert.throws(() => validateControlCommand({ command: "workspace_read", payload: { path: "evo/index.html", command: "cat" } }), /unsupported/i);
-  assert.equal(validateControlCommand({ command: "workspace_test", payload: { taskId: "task-workspace-001", suite: "code-agent" } }).suite, "code-agent");
-  assert.throws(() => validateControlCommand({ command: "workspace_test", payload: { taskId: "task-workspace-001", suite: "shell" } }), /approved test suite/i);
-  assert.throws(() => validateControlCommand({ command: "workspace_apply", payload: { taskId: "task-workspace-001", task: {}, approval: {}, command: "rm -rf" } }), /unsupported/i);
-  assert.equal(createBrowserApiRequest("workspace_apply", {}).workspace, "apply");
+  for (const command of ["workspace_apply", "workspace_test"]) {
+    assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported remote command/);
+    assert.equal(createBrowserApiRequest(command, {}), null);
+  }
 });
 
 
