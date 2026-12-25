@@ -80,7 +80,8 @@ export async function runUntrustedTestsInSandbox({
   testFiles,
   nodePath = process.execPath,
   timeoutMs = 60_000,
-  playwrightBrowsersPath = path.join(os.homedir(), ".cache", "ms-playwright")
+  playwrightBrowsersPath = path.join(os.homedir(), ".cache", "ms-playwright"),
+  signal
 } = {}) {
   if (process.platform !== "linux") {
     throw new Error("E.V.O. refuses to run proposed tests without the Linux unprivileged-user sandbox.");
@@ -88,6 +89,7 @@ export async function runUntrustedTestsInSandbox({
   if (typeof sourceDirectory !== "string" || !path.isAbsolute(sourceDirectory) ||
       typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId) ||
       !Number.isInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > RESOURCE_LIMITS.maxTimeoutMs ||
+      (signal !== undefined && (!signal || typeof signal.aborted !== "boolean" || typeof signal.addEventListener !== "function")) ||
       !Array.isArray(testFiles) || testFiles.length < 1 || testFiles.length > 500 ||
       testFiles.some(file => typeof file !== "string" || path.isAbsolute(file) || file.split(/[\\/]/).some(part => !part || part === "." || part === ".."))) {
     throw new Error("The E.V.O. test sandbox requires a bounded source directory, timeout, task ID and relative test-file list.");
@@ -140,7 +142,8 @@ export async function runUntrustedTestsInSandbox({
       timeout: timeoutMs,
       maxBuffer: 120_000,
       encoding: "utf8",
-      windowsHide: true
+      windowsHide: true,
+      ...(signal ? { signal } : {})
     });
     return {
       passed: true,
@@ -151,6 +154,7 @@ export async function runUntrustedTestsInSandbox({
       identity: "uid:65534", network: "loopback-only"
     };
   } catch (error) {
+    if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : error;
     if (error.code === "ENOENT" && /sudo/.test(String(error.message || ""))) {
       throw new Error("E.V.O. cannot find sudo; proposed tests are blocked rather than run with worker credentials.");
     }
