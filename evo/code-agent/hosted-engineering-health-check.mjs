@@ -1,3 +1,6 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
 const DEFAULT_MAX_AGE_MS = 25 * 60 * 1000;
 const MAX_ACTIVE_AGE_MS = 12 * 60 * 1000;
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -126,7 +129,7 @@ export async function fetchHostedEngineeringHealth({
 }
 
 const isMain = process.argv[1] &&
-  new URL(import.meta.url).href === new URL("file://" + process.argv[1]).href;
+  pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
 if (isMain) {
   const enabled = process.env.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED === "true";
   const result = await fetchHostedEngineeringHealth({
