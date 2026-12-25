@@ -81,3 +81,12 @@ Everything else in the bounded engineering cycle should be automated once the ow
 - It makes no model/provider calls and requires an already persisted exact owner approval. It cannot commit, push, open a pull request, merge or deploy.
 - The scheduled workflow and runner are committed to the feature branch only. The flag remains disabled; no hosted invocation, migration application or production activation occurred.
 - The workflow is a durable invocation mechanism, not a continuously running process: when explicitly enabled, GitHub schedules a fresh bounded invocation every five minutes, and each invocation handles at most one task.
+
+## Read-only hosted-worker health monitor (25 December 2026)
+
+- `.github/workflows/evo-hosted-engineering-health.yml` runs every 15 minutes and can also be dispatched manually.
+- It has read-only GitHub Actions permissions and inspects only the latest worker workflow run on `main`; it never connects to Supabase, claims a task, changes task state, or calls a model/provider.
+- When hosted engineering is disabled, it reports `disabled` without querying the GitHub API or raising an alert.
+- If enabled, it reports recent success, a currently active invocation, missing history, failed/cancelled runs, invalid timestamps, stuck invocations, or stale success. Unhealthy states fail the monitor job so GitHub Actions notifications can surface the issue.
+- A completed success is considered fresh for 25 minutes; an active invocation is considered stuck after 12 minutes. The worker itself has a 10-minute job timeout and a five-minute schedule.
+- This is operational monitoring of GitHub workflow history, not a live Supabase/database health probe. Database connectivity and staging end-to-end validation remain pre-activation requirements.

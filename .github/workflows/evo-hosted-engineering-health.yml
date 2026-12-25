@@ -1,0 +1,39 @@
+name: E.V.O. Hosted Engineering Health Monitor
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: evo-hosted-engineering-health-monitor
+  cancel-in-progress: true
+
+jobs:
+  monitor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check out ASTRION source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+
+      - name: Evaluate hosted engineering health
+        env:
+          ASTRION_EVO_HOSTED_ENGINEERING_ENABLED: ${{ vars.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node evo/code-agent/hosted-engineering-health-check.mjs
+
+# Read-only monitor. It does not claim tasks, change task state, or invoke model providers.
+# It is intentionally safe while hosted engineering remains disabled.

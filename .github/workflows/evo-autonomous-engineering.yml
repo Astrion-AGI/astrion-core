@@ -63,6 +63,8 @@ jobs:
           node --check evo/code-agent/hosted-engineering-worker.test.mjs
           node --check evo/code-agent/hosted-engineering-runner.mjs
           node --check evo/code-agent/hosted-engineering-runner.test.mjs
+          node --check evo/code-agent/hosted-engineering-health-check.mjs
+          node --check evo/code-agent/hosted-engineering-health-check.test.mjs
           if [ -f evo/code-agent/hosted-engineering-executor.mjs ]; then node --check evo/code-agent/hosted-engineering-executor.mjs; fi
           if [ -f evo/code-agent/hosted-engineering-executor.test.mjs ]; then node --check evo/code-agent/hosted-engineering-executor.test.mjs; fi
           node --check evo/browser-agent/control-worker.mjs
