@@ -21,7 +21,7 @@ The modules are dependency-injected so tests can use mocked adapters and product
 - `createGitHubCiEvidenceReader({ token })` provides read-only Actions run/job retrieval.
 - `finalizeEngineeringTaskFromGitHub({ task, ciReader })` discovers and validates the newest matching run for the exact execution commit, then moves the task to `ready_for_review`.
 
-The persistent worker exposes `engineering_task_approve` to execute an exact owner-approved proposal and `engineering_task_finalize` to verify its CI result. The execution command stores each state revision sequentially (`awaiting_approval` → `executing` → `testing`); finalization is a separate idempotent read/verify step and must be queued after the quality workflow finishes.
+The persistent worker exposes `engineering_task_approve` to execute an exact owner-approved proposal and `engineering_task_finalize` to verify its CI result. The execution command stores each state revision sequentially (`awaiting_approval` → `executing` → `testing`); finalization is a separate read/verify step and must be queued after the quality workflow finishes.
 
 The GitHub token must be supplied by the trusted worker environment, never by model output or repository files. Set `ASTRION_GITHUB_TOKEN` in the protected Codespace environment. It needs repository Contents read/write for reading snapshots and creating Git objects/isolated task branches, plus Actions read for CI evidence. Do not grant workflow, administration, merge, or deployment permissions. The adapter only calls the official HTTPS GitHub API.
 
