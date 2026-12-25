@@ -16,6 +16,7 @@ const proposal = {
 };
 const validated = validateCodeTask(proposal);
 const proposalHash = createHash("sha256").update(JSON.stringify(validated)).digest("hex");
+const sandboxEvidence = { sandboxed: true, testIdentity: "uid:65534", network: "loopback-only" };
 
 function executingTask(overrides = {}) {
   return {
@@ -130,7 +131,7 @@ test("persists a non-replayable execution marker before the first workspace writ
       },
       async removeWorkspaceTask(args) { return workspace.removeWorkspaceTask(args); }
     },
-    runTests: async () => ({ passed: true }),
+    runTests: async () => ({ passed: true, ...sandboxEvidence }),
     baseSha: "a".repeat(40),
     now,
     nonceFactory: () => "f".repeat(32)
@@ -146,7 +147,7 @@ test("persists failed test evidence and opens a bounded repair cycle", async () 
     stored: { snapshot: task, revision: task.revision },
     store,
     workspace,
-    runTests: async ({ suite }) => ({ suite, passed: suite === "code-agent", output: "fixture failure" }),
+    runTests: async ({ suite }) => ({ suite, passed: suite === "code-agent", output: "fixture failure", ...sandboxEvidence }),
     baseSha: "a".repeat(40),
     now,
     nonceFactory: () => "c".repeat(32)
@@ -159,12 +160,31 @@ test("persists failed test evidence and opens a bounded repair cycle", async () 
   assert.deepEqual(store.saves, ["testing", "testing", "repairing"]);
 });
 
+test("blocks passing test output when sandbox identity or network evidence is missing", async () => {
+  const task = executingTask();
+  const store = createStore(task);
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision },
+    store,
+    workspace,
+    runTests: async () => ({ passed: true }),
+    baseSha: "a".repeat(40),
+    now,
+    nonceFactory: () => "9".repeat(32)
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.evidence.status, "sandbox_unverified");
+  assert.equal(result.evidence.testsPassed, false);
+  assert.equal(result.evidence.sandboxVerified, false);
+  assert.deepEqual(store.saves, ["testing", "testing", "blocked"]);
+});
+
 test("blocks further repair when the bounded repair attempt limit is reached", async () => {
   const task = executingTask({ result: { repairAttempt: 2 } });
   const store = createStore(task);
   const result = await executeApprovedEngineeringTask({
     stored: { snapshot: task, revision: task.revision }, store, workspace,
-    runTests: async ({ suite }) => ({ suite, passed: false, output: "still failing" }),
+    runTests: async ({ suite }) => ({ suite, passed: false, output: "still failing", ...sandboxEvidence }),
     baseSha: "a".repeat(40), now, nonceFactory: () => "d".repeat(32)
   });
   assert.equal(result.status, "blocked");
@@ -196,7 +216,7 @@ test("recovers a worker stopped after test evidence was persisted without rewrit
   const task = executingTask({
     state: "testing",
     revision: 8,
-    result: { hostedExecution: { testsPassed: true, tests: [{ suite: "code-agent", passed: true }] } }
+    result: { hostedExecution: { testsPassed: true, tests: [{ suite: "code-agent", passed: true, ...sandboxEvidence }] } }
   });
   const store = createStore(task);
   let workspaceCalls = 0;
@@ -222,7 +242,7 @@ test("recovers persisted failing test evidence into a bounded repair state", asy
         status: "tests_failed",
         testsPassed: false,
         baseSha: "a".repeat(40),
-        tests: [{ suite: "code-agent", passed: false, output: "fixture failure" }]
+        tests: [{ suite: "code-agent", passed: false, output: "fixture failure", ...sandboxEvidence }]
       }
     }
   });
