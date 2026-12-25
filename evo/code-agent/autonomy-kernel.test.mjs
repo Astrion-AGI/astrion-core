@@ -37,7 +37,7 @@ test("allows bounded read, planning, test and local branch actions without human
 
 test("allows model proposals only with an explicitly confirmed zero-cost provider", () => {
   assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "groq" }).decision, "wait_for_owner");
-  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "groq", freeProviderConfirmed: true, estimatedCostUsd: 0 }).decision, "allow");
+  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "groq", freeProviderConfirmed: true, estimatedCostUsd: 0 }).decision, "allow");\n  assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "unknown", freeProviderConfirmed: true, estimatedCostUsd: 0 }).decision, "wait_for_owner");
   assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "groq", freeProviderConfirmed: true, estimatedCostUsd: 0.001 }).decision, "wait_for_owner");
   assert.equal(evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider: "mock" }).decision, "allow");
 });
@@ -68,7 +68,7 @@ test("always denies high-impact or out-of-scope actions even if approval is supp
 test("maps persisted task states to one safe next step and interrupts only at approval gates", () => {
   assert.deepEqual(nextAutonomyStep({ state: "queued" }), { step: "inspect_repository", requiresOwner: false, reason: "derived_from_persisted_task_state" });
   assert.equal(nextAutonomyStep({ state: "planning" }).requiresOwner, false);
-  assert.equal(nextAutonomyStep({ state: "awaiting_approval" }).requiresOwner, true);
+  assert.equal(nextAutonomyStep({ state: "executing" }).requiresOwner, false);\n  assert.equal(nextAutonomyStep({ state: "awaiting_approval" }).requiresOwner, true);
   assert.equal(nextAutonomyStep({ state: "ready_for_review" }).requiresOwner, true);
   assert.equal(nextAutonomyStep({ state: "failed" }).step, "stop_terminal_failure");
   assert.equal(nextAutonomyStep({ state: "unknown" }).step, "stop");
