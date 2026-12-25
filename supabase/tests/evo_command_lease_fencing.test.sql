@@ -12,12 +12,8 @@ declare
   v_live_token uuid;
 begin
   insert into private.evo_control_commands(command, payload)
-  values ('engineering_task_requeue', '{"taskId":"task-owner-requeue-01","reason":"Owner verified the free provider configuration."}'::jsonb)
+  values ('github_issues', '{}'::jsonb)
   returning id into v_id;
-
-  if public.evo_claim_command() is not null then
-    raise exception 'Codespace worker must not claim owner requeue commands.';
-  end if;
 
   v_first := public.evo_claim_controller_command();
   if v_first is null or (v_first->>'id')::uuid <> v_id then
@@ -80,5 +76,44 @@ begin
   end if;
 end;
 $$;
+
+
+do $owner_requeue_lane$
+declare
+  v_id uuid;
+  v_claim jsonb;
+  v_status text;
+begin
+  insert into private.evo_control_commands(command, payload)
+  values (
+    'engineering_task_requeue',
+    '{"taskId":"task-owner-requeue-01","reason":"Owner verified the free provider configuration."}'::jsonb
+  )
+  returning id into v_id;
+
+  if public.evo_claim_command() is not null then
+    raise exception 'Codespace worker must not claim owner requeue commands.';
+  end if;
+
+  v_claim := public.evo_claim_controller_command();
+  if v_claim is null or (v_claim->>'id')::uuid <> v_id then
+    raise exception 'Hosted controller did not claim the owner requeue command.';
+  end if;
+  if v_claim->>'command' <> 'engineering_task_requeue' then
+    raise exception 'Hosted controller claimed the wrong command type.';
+  end if;
+
+  update private.evo_control_commands
+  set lease_expires_at = now() - interval '1 second'
+  where id = v_id;
+  perform public.evo_claim_controller_command();
+
+  select status into v_status
+  from private.evo_control_commands where id = v_id;
+  if v_status <> 'failed' then
+    raise exception 'Non-idempotent owner requeue command must fail closed after an expired lease, got %.', v_status;
+  end if;
+end;
+$owner_requeue_lane$;
 
 rollback;
