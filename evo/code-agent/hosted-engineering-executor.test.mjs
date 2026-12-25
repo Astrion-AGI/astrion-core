@@ -51,6 +51,40 @@ function executingTask(overrides = {}) {
   };
 }
 
+function persistedCheckpoint(task, { passed = true, repairAttempt = 0 } = {}) {
+  const suites = selectHostedTestSuites(task.proposal);
+  const tests = suites.map(suite => ({
+    suite,
+    passed,
+    sandboxVerified: true,
+    sandboxed: true,
+    testIdentity: "uid:65534",
+    network: "loopback-only",
+    durationMs: 10,
+    output: passed ? "ok" : "fixture failure"
+  }));
+  const passedSuites = tests.filter(item => item.passed).map(item => item.suite);
+  return {
+    repairAttempt,
+    testOutput: tests.filter(item => !item.passed).map(item => "[" + item.suite + "]\n" + item.output).join("\n\n"),
+    passedSuites,
+    hostedExecution: {
+      status: passed ? "verified" : "tests_failed",
+      testsPassed: passed,
+      sandboxVerified: true,
+      baseRef: task.baseRef,
+      baseSha: task.baseSha,
+      branch: "evo/task-" + createHash("sha256").update(task.taskId).digest("hex").slice(0, 20),
+      changedFiles: task.proposal.files.map(file => file.path),
+      tests,
+      startedAt: new Date(now - 1000).toISOString(),
+      completedAt: new Date(now).toISOString(),
+      commitCreated: false,
+      pullRequestCreated: false
+    }
+  };
+}
+
 function createStore(initial) {
   let current = { snapshot: initial, revision: initial.revision };
   const saves = [];
@@ -234,11 +268,8 @@ test("blocks an approval consumed after its expiry", async () => {
 });
 
 test("recovers a worker stopped after test evidence was persisted without rewriting files", async () => {
-  const task = executingTask({
-    state: "testing",
-    revision: 8,
-    result: { hostedExecution: { testsPassed: true, tests: [{ suite: "code-agent", passed: true, ...sandboxEvidence }] } }
-  });
+  const task = executingTask({ state: "testing", revision: 8 });
+  task.result = persistedCheckpoint(task);
   const store = createStore(task);
   let workspaceCalls = 0;
   const result = await executeApprovedEngineeringTask({
@@ -253,20 +284,8 @@ test("recovers a worker stopped after test evidence was persisted without rewrit
 });
 
 test("recovers persisted failing test evidence into a bounded repair state", async () => {
-  const task = executingTask({
-    state: "testing",
-    result: {
-      repairAttempt: 1,
-      testOutput: "[code-agent]\nfixture failure",
-      passedSuites: [],
-      hostedExecution: {
-        status: "tests_failed",
-        testsPassed: false,
-        baseSha: "a".repeat(40),
-        tests: [{ suite: "code-agent", passed: false, output: "fixture failure", ...sandboxEvidence }]
-      }
-    }
-  });
+  const task = executingTask({ state: "testing", revision: 8 });
+  task.result = persistedCheckpoint(task, { passed: false, repairAttempt: 1 });
   const store = createStore(task);
   const result = await executeApprovedEngineeringTask({
     stored: { snapshot: task, revision: task.revision }, store, workspace,
@@ -353,4 +372,66 @@ test("blocks when the current remote base differs from the owner-approved SHA", 
   assert.equal(result.status, "blocked");
   assert.equal(result.snapshot.result.hostedExecution.reason, "base_commit_mismatch");
   assert.equal(workspaceCalls, 0);
+});
+
+test("blocks a checkpoint that omits a required test suite", async () => {
+  const task = executingTask({ state: "testing", revision: 8 });
+  task.result = persistedCheckpoint(task);
+  task.result.hostedExecution.tests = task.result.hostedExecution.tests.filter(item => item.suite !== "browser-agent");
+  const store = createStore(task);
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision }, store, workspace,
+    runTests: async () => { throw new Error("recovery must not rerun tests"); },
+    baseSha: task.baseSha, now
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.checkpoint.reason, "test_suite_coverage_incomplete");
+  assert.equal(result.snapshot.result.hostedExecution.status, "checkpoint_rejected");
+});
+
+test("blocks a passing checkpoint whose test summary contradicts its test records", async () => {
+  const task = executingTask({ state: "testing", revision: 8 });
+  task.result = persistedCheckpoint(task);
+  task.result.hostedExecution.tests[0].passed = false;
+  const store = createStore(task);
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision }, store, workspace,
+    runTests: async () => { throw new Error("recovery must not rerun tests"); },
+    baseSha: task.baseSha, now
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.checkpoint.reason, "checkpoint_summary_inconsistent");
+});
+
+test("blocks a checkpoint bound to a different base commit or proposal hash", async () => {
+  for (const tamper of [
+    task => { task.result.hostedExecution.baseSha = "b".repeat(40); },
+    task => { task.proposalHash = "f".repeat(64); }
+  ]) {
+    const task = executingTask({ state: "testing", revision: 8 });
+    task.result = persistedCheckpoint(task);
+    tamper(task);
+    const store = createStore(task);
+    const result = await executeApprovedEngineeringTask({
+      stored: { snapshot: task, revision: task.revision }, store, workspace,
+      runTests: async () => { throw new Error("recovery must not rerun tests"); },
+      baseSha: task.baseSha, now
+    });
+    assert.equal(result.status, "blocked");
+    assert.equal(result.snapshot.result.hostedExecution.status, "checkpoint_rejected");
+  }
+});
+
+test("blocks a checkpoint that claims an unapproved changed-file set", async () => {
+  const task = executingTask({ state: "testing", revision: 8 });
+  task.result = persistedCheckpoint(task);
+  task.result.hostedExecution.changedFiles = ["evo/unauthorized.mjs"];
+  const store = createStore(task);
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision }, store, workspace,
+    runTests: async () => { throw new Error("recovery must not rerun tests"); },
+    baseSha: task.baseSha, now
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.checkpoint.reason, "execution_binding_mismatch");
 });
