@@ -29,6 +29,7 @@ export async function applyApprovedEngineeringProposal({
   now = Date.now()
 } = {}) {
   assertAdapter(adapter);
+  if (typeof assertExecutionClaim !== "function") throw new Error("An execution-claim verifier must be a function.");
   if (!task || task.schemaVersion !== 1 || task.state !== "executing") {
     throw new Error("Only a task with a durable execution claim can enter the code executor.");
   }
@@ -84,6 +85,7 @@ export async function applyApprovedEngineeringProposal({
     preflight.push(file);
   }
 
+  await assertExecutionClaim();
   const treeElements = preflight.map(file => ({
     path: file.path,
     mode: "100644",
@@ -92,6 +94,7 @@ export async function applyApprovedEngineeringProposal({
   }));
   const tree = await adapter.createTree(task.repository, treeElements, expectedTreeSha);
   const treeSha = assertSha(tree?.sha, "Created tree SHA");
+  await assertExecutionClaim();
   const commit = await adapter.createCommit(
     task.repository,
     "evo: " + proposal.objective.slice(0, 60),
@@ -106,6 +109,7 @@ export async function applyApprovedEngineeringProposal({
   // the worker never receives confirmation. Reconcile that outcome by checking
   // the deterministic task branch's complete Git tree before treating it as done.
   let branchCommitSha = commitSha;
+  await assertExecutionClaim();
   try {
     const created = await adapter.createBranch(task.repository, branchName, commitSha);
     if (created?.sha !== undefined && assertSha(created.sha, "Created branch commit SHA") !== commitSha) {
