@@ -1,10 +1,13 @@
-import { spawn } from "node:child_process";
+import { spawn, execFile as execFileCallback } from "node:child_process";
+import { promisify } from "node:util";
+import { randomBytes } from "node:crypto";
 import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
+import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests, removeWorkspaceTask } from "../code-agent/workspace-agent.mjs";
+import { executeApprovedEngineeringTask } from "../code-agent/hosted-engineering-executor.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
@@ -13,6 +16,8 @@ import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
+const REPOSITORY_ROOT = path.resolve(APP, "../..");
+const execFile = promisify(execFileCallback);
 const SERVER = path.join(APP, "server.mjs");
 const PIDFILE = "/tmp/astrion-evo.pid";
 const LOGFILE = "/tmp/astrion-evo.log";
@@ -54,6 +59,24 @@ async function request(pathname, body) {
     throw error;
   }
   return response.json();
+}
+
+async function resolveHostedBaseSha(baseRef) {
+  if (typeof baseRef !== "string" || !/^[A-Za-z0-9._/-]+$/.test(baseRef) ||
+      baseRef.includes("..") || baseRef.startsWith("-")) {
+    throw new Error("Engineering task base ref is unsafe.");
+  }
+  const remoteRef = "refs/remotes/origin/" + baseRef;
+  const refspec = "refs/heads/" + baseRef + ":" + remoteRef;
+  await execFile("git", ["fetch", "--no-tags", "origin", refspec], {
+    cwd: REPOSITORY_ROOT, timeout: 45_000, maxBuffer: 2_000_000, encoding: "utf8", windowsHide: true
+  });
+  const resolved = await execFile("git", ["rev-parse", "--verify", remoteRef], {
+    cwd: REPOSITORY_ROOT, timeout: 10_000, maxBuffer: 100_000, encoding: "utf8", windowsHide: true
+  });
+  const sha = String(resolved.stdout || "").trim();
+  if (!/^[a-f0-9]{40}$/i.test(sha)) throw new Error("Hosted runner could not resolve an exact base commit.");
+  return sha;
 }
 
 async function api(pathname, method = "GET", payload) {
@@ -212,9 +235,36 @@ async function execute(row) {
     });
     let saved = await engineeringTaskStore.save(next, stored.revision);
     next = consumeEngineeringApproval(saved?.snapshot || next, { approvedBy: row.requested_by, taskHash: payload.taskHash });
-    next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal for isolated execution." });
+    next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal for isolated hosted execution." });
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
-    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
+    const approvedTask = saved?.snapshot || next;
+    const approvedRevision = saved?.revision ?? next.revision;
+    let baseSha;
+    try {
+      baseSha = await resolveHostedBaseSha(approvedTask.baseRef);
+    } catch (error) {
+      const note = "Hosted runner could not fetch the approved base ref: " + String(error?.message || error).slice(0, 300);
+      const blocked = transitionEngineeringTask(approvedTask, {
+        to: "blocked", actor: "evo-hosted-worker", message: note,
+        evidence: { hostedExecution: { status: "blocked", reason: "base_ref_unavailable", baseRef: approvedTask.baseRef } }
+      });
+      const blockedSaved = await engineeringTaskStore.save(blocked, approvedRevision);
+      return { task: blockedSaved?.snapshot || blocked, revision: blockedSaved?.revision ?? blocked.revision, status: "blocked" };
+    }
+    const execution = await executeApprovedEngineeringTask({
+      stored: { snapshot: approvedTask, revision: approvedRevision },
+      store: engineeringTaskStore,
+      workspace: { createWorkspaceTask, removeWorkspaceTask },
+      runTests: runWorkspaceTests,
+      baseSha,
+      nonceFactory: () => randomBytes(16).toString("hex")
+    });
+    return {
+      task: execution.snapshot,
+      revision: execution.revision,
+      status: execution.status,
+      execution: execution.evidence || null
+    };
   }
   if (request?.workspace === "engineering-task-get") {
     const stored = await engineeringTaskStore.get(payload.taskId);
