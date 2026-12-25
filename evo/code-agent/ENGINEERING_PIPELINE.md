@@ -12,6 +12,16 @@ This pipeline turns a bounded engineering objective into an owner-approved repos
 6. **Test and verify** — the task-branch push triggers the repository quality workflow on `evo/task-*`; `github-ci-evidence-reader.mjs` discovers the newest matching run for the exact commit and fetches its jobs. `ci-evidence.mjs` requires all nine named jobs to succeed for the exact execution commit.
 7. **Ready for owner review** — `engineering-pipeline.mjs` moves the task to `ready_for_review` only when commit-bound CI evidence is valid.
 
+## Autonomous preparation (opt-in)
+
+The owner may request read-only autonomous preparation through the existing `engineering_task_attach` command with `autoGenerate: true`. The worker then:
+1. moves the task through `queued → inspecting → planning`;
+2. uses `engineering-repository-inspector.mjs` to inspect at most 10 allowlisted source files (12 KB each, 48 KB total) from the exact base ref;
+3. passes bounded repository evidence through the AI Security Guardian to `engineering-planner.mjs` and `engineering-code-proposal.mjs`;
+4. saves the plan and code proposal, then moves the task to `awaiting_approval`.
+
+This path is fail-closed unless both `ASTRION_EVO_AUTOPREPARE_ENABLED=true` and `ASTRION_EVO_FREE_PROVIDER_CONFIRMED=true` are present in the trusted worker environment. Both default to disabled/unset. It requires a read-capable GitHub token and an explicitly configured free provider. It performs no repository writes, shell execution, PR creation, merge, deployment, or external communication. The proposal still requires a separate exact owner approval before execution.
+
 ## Runtime integration
 
 The modules are dependency-injected so tests can use mocked adapters and production workers can supply a token-bearing GitHub adapter without exposing credentials to the model:
