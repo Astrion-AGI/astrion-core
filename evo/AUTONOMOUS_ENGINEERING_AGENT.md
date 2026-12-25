@@ -93,7 +93,8 @@ The free-provider confirmation must come from trusted server-side configuration 
 - [ ] Configure `ASTRION_GITHUB_WORKFLOW_DISPATCH_TOKEN`, deploy the updated Supabase API/migrations, and verify a real event wake before reducing the schedule.
 - [ ] Measure included GitHub Actions minutes and Supabase usage before changing schedule frequency.
 - [x] Prevent implicit Codespace starts: workspace status/read commands never enqueue a start; only an explicit owner-issued `codespaces_start` command can wake it.
-- [ ] Add health checks, stale-task detection, dead-letter review and a founder-facing activity feed.
+- [x] Add stale-task detection, dead-letter review and a founder-facing task activity/recovery review feed.
+- [ ] Add operational health checks and alerting for hosted engineering execution.
 
 ### Phase 4 — quality and independent review
 - [ ] Add a second independent code/math review gate, enabled only when a zero-cost provider is explicitly configured.
