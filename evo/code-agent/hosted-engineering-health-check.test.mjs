@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   evaluateHostedEngineeringHealth,
-  fetchHostedEngineeringHealth,\n  formatHostedEngineeringHealthSummary,
+  fetchHostedEngineeringHealth,
+  formatHostedEngineeringHealthSummary,
   HOSTED_ENGINEERING_HEALTH_POLICY
 } from "./hosted-engineering-health-check.mjs";
 
