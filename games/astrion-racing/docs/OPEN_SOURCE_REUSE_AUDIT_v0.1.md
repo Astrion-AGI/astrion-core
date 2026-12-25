@@ -130,3 +130,27 @@ This audit is a source-code and licence-document inspection, not a claim that ei
 - The advertised headless autopilot is a useful reference, but it is not evidence of Galaxy A07 frame rate, thermals, memory use, touch usability or visual quality.
 - The current ASTRION CI is pinned to Godot 4.4.1, while Turbo Rush declares 4.7 and Kenney declares 4.6+. This makes algorithm-level adaptation safer than importing their full projects.
 - The Turbo Rush README describes the project as MIT, and its third-party notices say its current game ships no third-party art/audio/model assets. Continue checking per-file notices if any future revision adds external packs or plugins.
+
+
+## Candidate 3 — SuperTuxKart (reference-only)
+
+Repository: https://github.com/supertuxkart/stk-code
+- The official repository is a mature C++ kart racer, not a Godot project; its source repository is approximately 389 MB and includes a native build system.
+- Its README explicitly prioritizes fun over realistic kart physics and documents Android support.
+- The code is GPL-3.0-or-later. The game data uses a mixture of GPL, CC-BY, CC-BY-SA and public-domain licences, with per-directory notices.
+- This is valuable for studying readable tracks, arcade handling, race feedback, game modes and mobile constraints, but not a safe drop-in code/assets source for ASTRION. Do not import code or data without a separate licence review and deliberate copyleft decision.
+
+## Candidate 4 — Stunt Rally (reference-only)
+
+Repository: https://github.com/stuntrally/stuntrally
+- The repository describes a 3D racing game based on VDrift and OGRE, with its own track editor; it explicitly points to the newer `stuntrally3` repository for ongoing development.
+- The inspected repository is C++ and GPL-3.0, with a very large source/data footprint (about 1.35 GB reported by GitHub).
+- It is a strong reference for rally terrain, track editing, surface variation and simulation concepts, but its engine, size and licence make direct integration into the current Godot Android project unattractive.
+- Use it as design/engineering research only unless a future legal and technical review identifies a separately licensed component.
+
+## Updated candidate ranking
+
+1. **Turbo Rush** — best complete Godot game-systems reference; selective algorithm adaptation only after a Godot 4.4.1 benchmark.
+2. **Kenney Starter Kit Racing** — best lightweight reference for vehicle visual response and modular track assets; selected CC0 assets may be considered after device testing.
+3. **SuperTuxKart** — best mature arcade-gameplay and Android-readability reference; GPL code and mixed asset licences mean reference-only for now.
+4. **Stunt Rally** — best rally/terrain/track-editor research reference; GPL-3.0, C++/OGRE and large footprint mean reference-only for now.
