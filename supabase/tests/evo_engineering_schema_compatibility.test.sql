@@ -29,7 +29,7 @@ BEGIN
   result := public.evo_check_engineering_schema_compatibility();
   IF (result->>'compatible')::boolean IS DISTINCT FROM false
      OR (result->>'registry_available')::boolean IS DISTINCT FROM true
-     OR jsonb_array_length(result->'missing_versions') <> 5 THEN
+     OR jsonb_array_length(result->'missing_versions') <> 6 THEN
     RAISE EXCEPTION 'empty migration registry must report five missing versions';
   END IF;
 END;
