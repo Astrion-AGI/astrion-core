@@ -539,4 +539,83 @@ BEGIN
 END;
 $$;
 
+-- A reclaimed command rotates its fencing token; the expired worker cannot
+-- complete it even if it later wakes up with the original command ID.
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
+DO $claim_fencing$
+DECLARE
+  command_id uuid;
+  first_token uuid;
+  second_token uuid;
+  accepted boolean;
+  final_status text;
+BEGIN
+  INSERT INTO private.evo_control_commands(command, payload, requested_by)
+  VALUES (
+    'engineering_task_get',
+    jsonb_build_object('taskId', 'task-owner-read-001'),
+    '31111111-1111-4111-8111-111111111111'
+  )
+  RETURNING id INTO command_id;
+
+  UPDATE private.evo_control_commands
+  SET status = 'running',
+      claimed_at = now(),
+      lease_expires_at = now() + interval '2 minutes',
+      attempt_count = 1
+  WHERE id = command_id
+  RETURNING claim_token INTO first_token;
+
+  IF first_token IS NULL THEN
+    RAISE EXCEPTION 'Initial queue claim did not receive a fencing token.';
+  END IF;
+
+  -- Simulate expiry/recovery, then a second worker claiming the same command.
+  UPDATE private.evo_control_commands
+  SET status = 'queued',
+      lease_expires_at = NULL
+  WHERE id = command_id;
+
+  UPDATE private.evo_control_commands
+  SET status = 'running',
+      claimed_at = now(),
+      lease_expires_at = now() + interval '2 minutes',
+      attempt_count = 2
+  WHERE id = command_id
+  RETURNING claim_token INTO second_token;
+
+  IF second_token IS NULL OR second_token = first_token THEN
+    RAISE EXCEPTION 'Reclaimed command did not rotate its fencing token.';
+  END IF;
+
+  accepted := public.evo_complete_command(
+    command_id, first_token, '{"stale":true}'::jsonb, NULL, false
+  );
+  IF accepted THEN
+    RAISE EXCEPTION 'A stale worker completed a command after it was reclaimed.';
+  END IF;
+
+  SELECT status INTO final_status
+  FROM private.evo_control_commands WHERE id = command_id;
+  IF final_status <> 'running' THEN
+    RAISE EXCEPTION 'Stale completion changed the active command state.';
+  END IF;
+
+  accepted := public.evo_complete_command(
+    command_id, second_token, '{"fresh":true}'::jsonb, NULL, false
+  );
+  IF NOT accepted THEN
+    RAISE EXCEPTION 'The current queue claimant could not complete its command.';
+  END IF;
+
+  SELECT status INTO final_status
+  FROM private.evo_control_commands WHERE id = command_id;
+  IF final_status <> 'completed' THEN
+    RAISE EXCEPTION 'Current claim did not complete the queue command.';
+  END IF;
+END;
+$claim_fencing$;
+RESET ROLE;
+
 ROLLBACK;
