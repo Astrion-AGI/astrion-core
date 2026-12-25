@@ -182,12 +182,12 @@ func _make_kerb_mesh(color_index: int) -> ArrayMesh:
 		var angle_a := TAU * float(index) / float(TRACK_SEGMENTS)
 		var angle_b := TAU * float(index + 1) / float(TRACK_SEGMENTS)
 		for side_sign in [-1.0, 1.0]:
-			var side_a := _oval_side(angle_a) * side_sign
-			var side_b := _oval_side(angle_b) * side_sign
-			var inner_a := _oval_point(angle_a) + side_a * (ROAD_WIDTH * 0.5 - 0.05) + Vector3.UP * 0.075
-			var outer_a := _oval_point(angle_a) + side_a * (ROAD_WIDTH * 0.5 + 1.05) + Vector3.UP * 0.075
-			var inner_b := _oval_point(angle_b) + side_b * (ROAD_WIDTH * 0.5 - 0.05) + Vector3.UP * 0.075
-			var outer_b := _oval_point(angle_b) + side_b * (ROAD_WIDTH * 0.5 + 1.05) + Vector3.UP * 0.075
+			var side_a: Vector3 = _oval_side(angle_a) * side_sign
+			var side_b: Vector3 = _oval_side(angle_b) * side_sign
+			var inner_a: Vector3 = _oval_point(angle_a) + side_a * (ROAD_WIDTH * 0.5 - 0.05) + Vector3.UP * 0.075
+			var outer_a: Vector3 = _oval_point(angle_a) + side_a * (ROAD_WIDTH * 0.5 + 1.05) + Vector3.UP * 0.075
+			var inner_b: Vector3 = _oval_point(angle_b) + side_b * (ROAD_WIDTH * 0.5 - 0.05) + Vector3.UP * 0.075
+			var outer_b: Vector3 = _oval_point(angle_b) + side_b * (ROAD_WIDTH * 0.5 + 1.05) + Vector3.UP * 0.075
 			var base := vertices.size()
 			vertices.append_array(PackedVector3Array([inner_a, outer_a, inner_b, outer_b]))
 			for unused in range(4):
