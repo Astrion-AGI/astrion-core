@@ -8,6 +8,7 @@ import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRe
 import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests, removeWorkspaceTask } from "../code-agent/workspace-agent.mjs";
 import { executeApprovedEngineeringTask } from "../code-agent/hosted-engineering-executor.mjs";
+import { createAutonomyMission, evaluateAutonomyAction } from "../code-agent/autonomy-kernel.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
@@ -60,6 +61,26 @@ async function request(pathname, body) {
     throw error;
   }
   return response.json();
+}
+
+function assertZeroCostModelPermission(action, state) {
+  const mission = createAutonomyMission({
+    missionId: "evo-provider-gate-001",
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "feat/astrion-racing-foundation",
+    objective: "Enforce zero-cost provider policy for autonomous engineering."
+  });
+  const decision = evaluateAutonomyAction({
+    action,
+    mission,
+    task: { taskId: "task-provider-gate-001", state, requestedBy: "evo-hosted-worker" },
+    provider: process.env.ASTRION_EVO_PROVIDER || null,
+    freeProviderConfirmed: process.env.ASTRION_EVO_FREE_PROVIDER_CONFIRMED === "true",
+    estimatedCostUsd: 0
+  });
+  if (decision.decision !== "allow") {
+    throw new Error("E.V.O. model call blocked by zero-cost policy: " + decision.reason + ".");
+  }
 }
 
 async function resolveHostedBaseSha(baseRef) {
@@ -331,8 +352,8 @@ async function execute(row) {
     return { task: stored.snapshot, revision: stored.revision };
   }
 
-  if (request?.workspace === "code-generate") return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." };
-  if (request?.workspace === "code-repair") return { proposal: await repairCodeTask(payload), requiresOwnerApproval: true, message: "Generated repair proposal only. Review it and approve the exact task before any files are written." };
+  if (request?.workspace === "code-generate") { assertZeroCostModelPermission("generate_code_proposal", "planning"); return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." }; }
+  if (request?.workspace === "code-repair") { assertZeroCostModelPermission("generate_repair_proposal", "repairing"); return { proposal: await repairCodeTask(payload), requiresOwnerApproval: true, message: "Generated repair proposal only. Review it and approve the exact task before any files are written." };
   if (request) {
     // A hosted runner is ephemeral: start its private browser API on demand.
     // The server inherits provider configuration but never receives the Supabase backend key.
