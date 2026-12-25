@@ -23,7 +23,6 @@ export async function dispatchHostedWorkerWake(
     },
     body: JSON.stringify({
       ref: "main",
-      inputs: { command_id: commandId }
     })
   });
   if (!response.ok) {

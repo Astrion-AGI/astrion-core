@@ -24,7 +24,7 @@ Deno.test("dispatches only the fixed ASTRION worker workflow on main", async () 
   const headers = new Headers(capturedInit.headers);
   if (headers.get("Authorization") !== "Bearer test-token") throw new Error("Dispatch token was not sent as a bearer credential.");
   const body = JSON.parse(String(capturedInit.body));
-  if (body.ref !== "main" || body.inputs?.command_id !== commandId || Object.keys(body.inputs).length !== 1) {
+  if (body.ref !== "main" || Object.keys(body).length !== 1) {
     throw new Error("Workflow dispatch escaped its fixed ref or command-ID payload.");
   }
   if (HOSTED_WORKER_DISPATCH_POLICY.requiredPermission !== "actions:write") throw new Error("Unexpected token permission contract.");
