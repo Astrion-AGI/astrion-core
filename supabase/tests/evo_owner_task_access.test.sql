@@ -157,7 +157,7 @@ BEGIN
   END IF;
   command_id := current_setting('test.owner_a_finalize_command_id')::uuid;
   command_result := public.evo_get_workspace_command(command_id);
-  IF command_result->>'command' <> 'engineering_task_finalize'
+  IF command_result->>'command' <> 'engineering_task_approve'
      OR command_result->>'status' <> 'completed'
      OR command_result->'result'->>'readyForOwnerReview' <> 'true' THEN
     RAISE EXCEPTION 'Owner A could not read their engineering finalization result.';
