@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import {
   createEngineeringTask,
   transitionEngineeringTask,
   attachEngineeringPlan,
   attachEngineeringProposal,
-  recordEngineeringApproval
+  recordEngineeringApproval,
+  consumeEngineeringApproval
 } from "./engineering-orchestrator.mjs";
 import { createGitHubAtomicAdapter } from "./github-atomic-adapter.mjs";
 import { createGitHubCiEvidenceReader } from "./github-ci-evidence-reader.mjs";
@@ -45,7 +47,8 @@ export function createEngineeringTaskCommandHandler({
   inspectorFactory = createEngineeringRepositoryInspector,
   planFactory = createEngineeringPlan,
   proposalFactory = createEngineeringCodeProposal,
-  now = Date.now
+  now = Date.now,
+  claimIdFactory = randomUUID
 } = {}) {
   if (!store || typeof store.get !== "function" || typeof store.save !== "function" ||
       typeof store.create !== "function") {
@@ -53,7 +56,7 @@ export function createEngineeringTaskCommandHandler({
   }
   if (typeof getGitHubToken !== "function" || typeof adapterFactory !== "function" ||
       typeof ciReaderFactory !== "function" || typeof enqueueFinalization !== "function" ||
-      typeof now !== "function" || typeof allowedRepository !== "string" || !allowedRepository.trim() ||
+      typeof now !== "function" || typeof claimIdFactory !== "function" || typeof allowedRepository !== "string" || !allowedRepository.trim() ||
       !env || typeof env !== "object" || typeof inspectorFactory !== "function" ||
       typeof planFactory !== "function" || typeof proposalFactory !== "function") {
     throw new Error("Engineering task handler dependencies are invalid.");
@@ -282,23 +285,34 @@ export function createEngineeringTaskCommandHandler({
       taskHash: payload.taskHash,
       expiresAt: now() + 5 * 60_000
     });
-    const approvalSaved = await store.save(approvedTask, stored.revision);
+    const consumedTask = consumeEngineeringApproval(approvedTask, {
+      approvedBy: ownerId,
+      taskHash: payload.taskHash,
+      now: now()
+    });
+    const claimedTask = transitionEngineeringTask(consumedTask, {
+      to: "executing",
+      actor: ownerId,
+      message: "Owner approval consumed and execution atomically claimed before any repository write."
+    });
+    claimedTask.result = {
+      ...(claimedTask.result || {}),
+      executionBaseCommitSha: base.sha,
+      executionBaseTreeSha: base.treeSha,
+      executionClaim: { id: claimIdFactory(), leaseExpiresAt: now() + 15 * 60_000 }
+    };
+    const claimSaved = await store.save(claimedTask, stored.revision);
+    const claimed = claimSaved?.snapshot || claimedTask;
+    const claimedRevision = claimSaved?.revision ?? claimedTask.revision;
     const started = await beginApprovedEngineeringExecution({
-      task: approvalSaved?.snapshot || approvedTask,
+      task: claimed,
       approvedBy: ownerId,
       baseCommitSha: base.sha,
       baseTreeSha: base.treeSha,
       adapter,
       now: now()
     });
-    const executingSaved = await store.save(
-      started.execution.task,
-      approvalSaved?.revision ?? approvedTask.revision
-    );
-    const saved = await store.save(
-      started.task,
-      executingSaved?.revision ?? started.execution.task.revision
-    );
+    const saved = await store.save(started.task, claimedRevision);
     const finalizationCommandId = await enqueueFinalization(payload.taskId);
     return {
       task: saved?.snapshot || started.task,
@@ -314,7 +328,7 @@ export function createEngineeringTaskCommandHandler({
         merged: false,
         deployed: false
       },
-      message: "Approved proposal committed to an isolated task branch. Commit-bound CI finalization was automatically queued with bounded retries."
+      message: "The one-time approval and execution claim were persisted atomically before repository writes. Commit-bound CI finalization was queued."
     };
   }
 
