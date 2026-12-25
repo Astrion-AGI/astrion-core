@@ -30,9 +30,23 @@ export async function applyApprovedEngineeringProposal({
   now = Date.now()
 } = {}) {
   assertAdapter(adapter);
-  if (!task || task.schemaVersion !== 1 || task.state !== "awaiting_approval") {
-    throw new Error("Only a task awaiting exact owner approval can enter the code executor.");
+  if (!task || task.schemaVersion !== 1 || task.state !== "executing") {
+    throw new Error("Only a task with a durable execution claim can enter the code executor.");
   }
+  const claim = task.result?.executionClaim;
+  if (!claim || typeof claim.id !== "string" || !claim.id ||
+      !Number.isFinite(claim.leaseExpiresAt) || claim.leaseExpiresAt <= now) {
+    throw new Error("A current durable execution claim is required before repository writes.");
+  }
+  if (!task.approvals.some(item =>
+    item.scope === "exact-code-task" &&
+    item.approvedBy === approvedBy &&
+    item.taskHash === task.proposalHash &&
+    item.consumed === true &&
+    Number.isFinite(item.expiresAt) &&
+    Number.isFinite(Date.parse(item.consumedAt)) &&
+    Date.parse(item.consumedAt) <= item.expiresAt
+  )) throw new Error("The exact owner approval must already be consumed before execution.");
   if (approvedBy !== task.requestedBy) throw new Error("Only the requesting owner can execute this task.");
   if (!task.proposal || !/^[a-f0-9]{64}$/.test(task.proposalHash || "")) {
     throw new Error("An exact hashed code proposal is required.");
@@ -70,17 +84,6 @@ export async function applyApprovedEngineeringProposal({
     }
     preflight.push(file);
   }
-
-  const consumedTask = consumeEngineeringApproval(task, {
-    approvedBy,
-    taskHash: task.proposalHash,
-    now
-  });
-  const executingTask = transitionEngineeringTask(consumedTask, {
-    to: "executing",
-    actor: approvedBy,
-    message: "Exact approved proposal passed repository preflight; applying one atomic Git tree commit."
-  });
 
   const treeElements = preflight.map(file => ({
     path: file.path,
@@ -135,7 +138,7 @@ export async function applyApprovedEngineeringProposal({
   // Keep the checkpoint in the original awaiting_approval -> executing
   // revision. This lets the worker persist one recoverable executing snapshot
   // without introducing an uncheckpointed intermediate revision.
-  const checkpointTask = JSON.parse(JSON.stringify(executingTask));
+  const checkpointTask = JSON.parse(JSON.stringify(task));
   checkpointTask.result = {
     ...(checkpointTask.result && typeof checkpointTask.result === "object" ? checkpointTask.result : {}),
     ...checkpointEvidence
