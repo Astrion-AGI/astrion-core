@@ -47,6 +47,7 @@ export async function resolveRemoteBranchSha(baseRef, {
 
 /**
  * Runs at most one already-approved engineering task.
+ * Database compatibility is proven before the worker can attempt a claim.
  * The feature flag is checked here as defense in depth even though the
  * scheduled workflow also skips the job while the flag is disabled.
  */
@@ -77,6 +78,11 @@ export async function runHostedEngineeringOnce({
     supabaseUrl: env.ASTRION_SUPABASE_URL,
     serviceKey: env.ASTRION_SUPABASE_BACKEND_KEY
   });
+  if (!store || typeof store.checkSchemaCompatibility !== "function") {
+    throw new Error("E.V.O. database compatibility preflight is unavailable; hosted engineering stopped before task claim.");
+  }
+  await store.checkSchemaCompatibility();
+
   const result = await processTask({
     store,
     workerId,
@@ -121,6 +127,7 @@ export const HOSTED_ENGINEERING_RUNNER_POLICY = Object.freeze({
   maxTasksPerInvocation: 1,
   requiresExplicitFeatureFlag: true,
   requiresServerSideSupabaseCredential: true,
+  requiresDatabaseSchemaCompatibilityPreflight: true,
   providerCalls: false,
   commits: false,
   pushes: false,
