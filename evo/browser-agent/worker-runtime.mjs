@@ -18,3 +18,12 @@ export function shouldStopBeforeClaim(startedAt, now, maxRuntimeMs, reserveMs = 
 export function getWorkerClaimRpc(kind = "codespace") {
   return kind === "hosted_controller" ? "rpc/evo_claim_controller_command" : "rpc/evo_claim_command";
 }
+
+/**
+ * The hosted controller is a bounded invocation, not a persistent process.
+ * It may claim at most one engineering task per invocation; later tasks wait
+ * for the next scheduled or event-triggered wake.
+ */
+export function shouldAttemptHostedEngineeringTask(enabled, claimAttempted) {
+  return enabled === true && claimAttempted !== true;
+}
