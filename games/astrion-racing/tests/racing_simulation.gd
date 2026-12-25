@@ -75,6 +75,9 @@ func _run_simulation() -> void:
 	race.touch_nitro = true
 	for frame in range(60):
 		race._process(STEP)
+	_assert(race.nitro_flames.size() == 2, "The player car must have twin nitro exhaust effects.")
+	_assert(race.nitro_flames[0].visible and race.nitro_flames[1].visible, "Nitro exhaust effects must activate while boosting.")
+	_assert(race.camera.fov > 72.0, "The chase camera must widen its field of view during nitro.")
 	race.touch_nitro = false
 	_assert(race.nitro_charge < nitro_charge_before, "Holding nitro must consume its charge.")
 	_assert(race.speed > speed_before_nitro, "Nitro must increase acceleration while throttle is held.")
