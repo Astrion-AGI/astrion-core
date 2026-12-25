@@ -293,13 +293,17 @@ BEGIN
   FROM private.evo_engineering_tasks
   WHERE task_id = 'task-owner-read-001';
 
-  candidate := jsonb_set(original, '{result,executionClaim,id}',
-    to_jsonb('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::text));
-  candidate := jsonb_set(candidate, '{result,executionClaim,leaseExpiresAt}',
-    to_jsonb((extract(epoch FROM now()) * 1000 + 600000)::bigint));
-  candidate := jsonb_set(candidate, '{revision}', '5'::jsonb);
-  candidate := jsonb_set(candidate, '{events}',
-    (original->'events') || jsonb_build_array(
+  IF original IS NULL OR jsonb_typeof(original) IS DISTINCT FROM 'object'
+     OR jsonb_typeof(original->'events') IS DISTINCT FROM 'array'
+     OR jsonb_typeof(original->'result'->'executionClaim') IS DISTINCT FROM 'object' THEN
+    RAISE EXCEPTION 'Expired-claim test fixture lost its snapshot, event history, or execution claim.';
+  END IF;
+  candidate := original || jsonb_build_object(
+    'result', jsonb_set(original->'result', '{executionClaim}', jsonb_build_object(
+      'id', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      'leaseExpiresAt', (extract(epoch FROM now()) * 1000 + 600000)::bigint)),
+    'revision', 5,
+    'events', (original->'events') || jsonb_build_array(
       jsonb_build_object('revision', 5, 'from', 'executing', 'to', 'executing',
         'actor', 'evo-worker')));
   result := public.evo_update_engineering_task('task-owner-read-001', 4, candidate);
