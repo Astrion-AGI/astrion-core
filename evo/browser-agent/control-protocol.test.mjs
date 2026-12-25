@@ -176,3 +176,13 @@ test("persistent engineering task queue commands validate bounded owner-scoped i
   assert.deepEqual(validateControlCommand({ command: "engineering_task_attach", payload: { taskId: create.taskId, plan: [{ id: "inspect", kind: "inspect", description: "Inspect." }], proposal: { objective: "Test", files: [] } } }).taskId, create.taskId);
   assert.deepEqual(validateControlCommand({ command: "engineering_task_approve", payload: { taskId: create.taskId, taskHash: "a".repeat(64) } }).taskHash, "a".repeat(64));
 });
+
+test("owner requeue command accepts only a task ID and a bounded reason", () => {
+  const payload = { taskId: "task-owner-requeue-01", reason: "Verified the free provider quota and restored the adapter." };
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_requeue", payload }), payload);
+  assert.deepEqual(createBrowserApiRequest("engineering_task_requeue", payload), {
+    workspace: "engineering-task-requeue", payload
+  });
+  assert.throws(() => validateControlCommand({ command: "engineering_task_requeue", payload: { ...payload, reason: "no" } }), /5 and 500/);
+  assert.throws(() => validateControlCommand({ command: "engineering_task_requeue", payload: { ...payload, ownerId: "other-user" } }), /unsupported payload/i);
+});
