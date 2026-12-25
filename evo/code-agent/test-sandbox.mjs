@@ -42,7 +42,7 @@ async function prepareSandboxRoot() {
   await chmod(SANDBOX_ROOT, 0o755);
 }
 
-const SENSITIVE_ENTRY = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.pypirc|\.ssh|\.aws|\.azure|\.kube|\.gnupg|\.config|\.vscode|\.devcontainer|\.github|secrets?|credentials?|tokens?|id_(?:rsa|ed25519)|.*\.(?:pem|key|p12|pfx|jks))$/i;
+const SENSITIVE_ENTRY = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.pypirc|\.ssh|\.aws|\.azure|\.kube|\.gnupg|\.config|\.vscode|\.devcontainer|\.github|secrets?(?:\..*)?|credentials?(?:\..*)?|tokens?(?:\..*)?|id_(?:rsa|ed25519)|.*\.(?:pem|key|p12|pfx|jks))$/i;
 
 async function copyUntrustedWorkspace(sourceDirectory, destination) {
   const sourceInfo = await lstat(sourceDirectory);
