@@ -45,3 +45,16 @@ test("founder dashboard shows safe owner-readable recovery decisions and attempt
   assert.match(match[1], /heading\.textContent/);
   assert.match(match[1], /renderEngineeringRecovery\(task\);/);
 });
+
+test("founder dashboard exposes explicit owner requeue only for lifecycle-paused tasks", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /id="workspaceTaskRequeueControls"/);
+  assert.match(html, /id="workspaceTaskRequeueReason"/);
+  assert.match(html, /id="workspaceTaskRequeue"/);
+  const match = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/);
+  assert.ok(match);
+  assert.match(match[1], /pause\.requiresOwner === true/);
+  assert.match(match[1], /engineering_task_requeue/);
+  assert.match(match[1], /waitWorkspaceCommand\("engineering_task_requeue"/);
+  assert.match(match[1], /Owner requeue recorded/);
+});
