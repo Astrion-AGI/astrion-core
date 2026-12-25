@@ -28,7 +28,11 @@ function approvalFor(task) {
     item.taskHash === task.proposalHash &&
     item.baseRef === task.baseRef &&
     item.baseSha === task.baseSha &&
-    item.consumed === true
+    item.consumed === true &&
+    Number.isFinite(item.expiresAt) &&
+    typeof item.consumedAt === "string" &&
+    Number.isFinite(Date.parse(item.consumedAt)) &&
+    Date.parse(item.consumedAt) < item.expiresAt
   ) || null;
 }
 

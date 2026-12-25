@@ -422,6 +422,21 @@ test("blocks a checkpoint bound to a different base commit or proposal hash", as
   }
 });
 
+test("rejects a checkpoint whose approval consumption occurred after expiry", async () => {
+  const task = executingTask({ state: "testing", revision: 8 });
+  task.result = persistedCheckpoint(task);
+  task.approvals[0].consumedAt = new Date(now).toISOString();
+  const store = createStore(task);
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision }, store, workspace,
+    runTests: async () => { throw new Error("recovery must not rerun tests"); },
+    baseSha: task.baseSha, now
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.checkpoint.reason, "task_binding_mismatch");
+  assert.equal(result.snapshot.result.hostedExecution.status, "checkpoint_rejected");
+});
+
 test("blocks a checkpoint that claims an unapproved changed-file set", async () => {
   const task = executingTask({ state: "testing", revision: 8 });
   task.result = persistedCheckpoint(task);
