@@ -21,6 +21,8 @@ Record before each test:
 - [ ] Pause freezes driving; Resume continues.
 - [ ] Restart returns to the initial position and resets lap progress.
 - [ ] Lap number increments once after crossing the start/finish line.
+- [ ] Current lap timer resets at each valid finish-line crossing and best lap retains the fastest completed lap.
+- [ ] Pause freezes the lap timer; Resume continues it; Restart resets lap timing and best lap.
 - [ ] HUD and all touch controls remain visible and tappable on the target screen.
 - [ ] Auto, Performance, Balanced and Ultra can be selected without a crash.
 
