@@ -50,7 +50,18 @@ export async function advanceEngineeringTask({
     if (typeof inspectRepository !== "function") return { advanced: false, waiting: true, reason: "repository_inspection_adapter_unavailable", state: task.state };
     const decision = evaluateAutonomyAction({ action: "generate_plan", mission, task, now });
     if (decision.decision !== "allow") return { advanced: false, waiting: true, reason: decision.reason, state: task.state };
-    const inspection = boundedInspection(await inspectRepository({ task }), task);
+    let rawInspection;
+    try { rawInspection = await inspectRepository({ task }); }
+    catch (error) {
+      if (error?.code === "EVO_BASE_REF_MOVED") {
+        return saveTransition("blocked", "The task base ref moved after registration; a fresh pinned task is required.", {
+          ...(task.result && typeof task.result === "object" ? task.result : {}),
+          inspection: { status: "blocked", reason: "base_ref_moved" }
+        });
+      }
+      throw error;
+    }
+    const inspection = boundedInspection(rawInspection, task);
     return saveTransition("planning", "Pinned repository inspection completed; E.V.O. can now prepare a bounded plan.", {
       inspection, repairAttempt: Number.isInteger(task.result?.repairAttempt) ? task.result.repairAttempt : 0,
       ...(task.result?.repairPending === true ? { repairPending: true } : {})
