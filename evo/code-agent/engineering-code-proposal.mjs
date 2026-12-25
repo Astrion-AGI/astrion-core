@@ -74,7 +74,7 @@ export async function createEngineeringCodeProposal({
   if (typeof objective !== "string" || !objective.trim() || objective.length > 1000) {
     throw new Error("Enter an engineering objective between 1 and 1000 characters.");
   }
-  if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+  if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || repository.split("/").some(part => part === "." || part === "..")) {
     throw new Error("A valid owner/name repository is required.");
   }
   if (typeof baseRef !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(baseRef) ||
