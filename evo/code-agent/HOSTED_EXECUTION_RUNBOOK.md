@@ -90,3 +90,44 @@ Everything else in the bounded engineering cycle should be automated once the ow
 - If enabled, it reports recent success, a currently active invocation, missing history, failed/cancelled runs, invalid timestamps, stuck invocations, or stale success. Unhealthy states fail the monitor job so GitHub Actions notifications can surface the issue.
 - A completed success is considered fresh for 25 minutes; an active invocation is considered stuck after 12 minutes. The worker itself has a 10-minute job timeout and a five-minute schedule.
 - This is operational monitoring of GitHub workflow history, not a live Supabase/database health probe. Database connectivity and staging end-to-end validation remain pre-activation requirements.
+
+## Staging readiness audit (25 December 2026)
+
+This is a read-only snapshot of the connected Supabase account and the ASTRION production project. It is not permission to alter production.
+
+### Environment availability
+
+- The connected account currently lists one Supabase project: `astrion-business-assistant` (`jrkcehrkgqxueveklpsw`, `eu-west-1`, Postgres 17.12.0.009).
+- No Supabase development branches currently exist for that project.
+- Creating a Supabase development branch was quoted at **$0.01344 per hour**. No branch was created because this would incur ongoing compute charges and the project budget forbids spending before revenue.
+- Consequently, there is no separate Supabase staging database available. GitHub CI's ephemeral PostgreSQL integration tests are the current no-cost database validation lane; they are not a substitute for Supabase Auth/PostgREST end-to-end staging.
+
+### Production database migration baseline (read-only verified)
+
+The live migration registry currently ends at `20261225150511`. It contains the earlier command lease, engineering task lease, and hosted task read migrations, but it does not contain the following feature-branch migrations:
+
+1. `20261225153000_evo_lease_bound_task_updates.sql`
+2. `20261225154000_evo_owner_task_updates.sql`
+3. `20261225155000_evo_command_lease_token_fencing.sql`
+4. `20261225161000_evo_engineering_task_lease_fencing.sql`
+
+A read-only catalog inspection confirms that production still has the older worker-ID-only RPC signatures:
+- `evo_heartbeat_engineering_task(text,text)`
+- `evo_release_engineering_task(text,text)`
+- `evo_heartbeat_command(uuid)`
+- `evo_complete_command(uuid,jsonb,text)` and `evo_complete_command(uuid,jsonb,text,boolean)`
+
+The production catalog does not yet contain the new per-claim fencing columns or the corresponding fenced engineering/command RPC signatures. Therefore, the feature-branch hosted worker must remain disabled against this production database. The four migrations above are a required, ordered deployment set before any future activation; apply them only after staging validation and a separate owner approval.
+
+### Current Supabase advisor findings
+
+- Leaked-password protection is disabled. This is a security-hardening recommendation, not a blocker to the worker schema migration.
+- Four public `SECURITY DEFINER` RPCs are executable by `authenticated`: `evo_authorize_hosted_worker_wake`, `evo_enqueue_workspace_command`, `evo_get_owner_engineering_task`, and `evo_get_workspace_command`. Read-only inspection confirmed that each checks `auth.uid()` and requires the ASTRION owner membership before acting or returning owner-scoped records. The linter warning is therefore documented for deliberate review; do not revoke access blindly because the authenticated UI uses these RPCs.
+- The health/security/performance advisor checks completed. No advisor result authorizes schema or auth-setting changes.
+
+### Safe next steps without spending
+
+1. Keep hosted engineering disabled and keep the four pending migrations unapplied.
+2. Continue using the existing GitHub CI PostgreSQL reliability workflow to test the full migration chain and fenced RPC invariants.
+3. Before any production migration, obtain a separate staging environment with a confirmed zero-cost option or explicit owner approval of the quoted hourly charge.
+4. Re-run this baseline audit immediately before a future staging/production change; never rely on this dated snapshot as current state.
