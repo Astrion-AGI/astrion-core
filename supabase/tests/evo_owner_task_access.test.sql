@@ -208,7 +208,8 @@ BEGIN
   candidate := jsonb_set(candidate, '{revision}', '4'::jsonb);
   candidate := jsonb_set(candidate, '{events}',
     (original->'events') || jsonb_build_array(
-      jsonb_build_object('revision', 4, 'from', 'awaiting_approval', 'to', 'awaiting_approval')));
+      jsonb_build_object('revision', 4, 'from', 'awaiting_approval', 'to', 'awaiting_approval',
+        'actor', '31111111-1111-4111-8111-111111111111')));
   result := public.evo_update_engineering_task('task-owner-read-001', 3, candidate);
 
   original := result->'snapshot';
