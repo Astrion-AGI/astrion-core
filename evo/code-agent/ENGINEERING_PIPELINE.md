@@ -9,7 +9,7 @@ This pipeline turns a bounded engineering objective into an owner-approved repos
 3. **Attach and approve** — create an engineering task, attach the plan and proposal, then record a one-time approval bound to the exact proposal SHA-256. Approval expires within 15 minutes.
 4. **Preflight and apply** — `approved-execution.mjs` re-resolves the base ref and re-reads every target. It refuses stale files, create collisions, altered proposals, wrong owners, or expired/reused approvals.
 5. **Atomic branch write** — `github-atomic-adapter.mjs` creates one Git tree, one commit, and one `evo/task-*` branch. It never deletes files or writes to the base branch.
-6. **Test and verify** — after the owner-controlled review/PR step triggers the repository quality workflow, `github-ci-evidence-reader.mjs` fetches the run and jobs. `ci-evidence.mjs` requires all nine named jobs to succeed for the exact execution commit.
+6. **Test and verify** — the task-branch push triggers the repository quality workflow on `evo/task-*`; `github-ci-evidence-reader.mjs` discovers the newest matching run for the exact commit and fetches its jobs. `ci-evidence.mjs` requires all nine named jobs to succeed for the exact execution commit.
 7. **Ready for owner review** — `engineering-pipeline.mjs` moves the task to `ready_for_review` only when commit-bound CI evidence is valid.
 
 ## Runtime integration
@@ -19,9 +19,11 @@ The modules are dependency-injected so tests can use mocked adapters and product
 - `createGitHubAtomicAdapter({ token })` provides the narrowly scoped GitHub write operations.
 - `beginApprovedEngineeringExecution({ task, approvedBy, baseCommitSha, baseTreeSha, adapter })` applies an already-approved proposal and moves the task to `testing`.
 - `createGitHubCiEvidenceReader({ token })` provides read-only Actions run/job retrieval.
-- `finalizeEngineeringTaskFromGitHub({ task, runId, ciReader })` validates the evidence and moves the task to `ready_for_review`.
+- `finalizeEngineeringTaskFromGitHub({ task, ciReader })` discovers and validates the newest matching run for the exact execution commit, then moves the task to `ready_for_review`.
 
-The GitHub token must be supplied by the trusted worker environment, never by model output or repository files. Its repository permission should be limited to the minimum required for reading repository contents, creating Git objects, and creating task branches. The adapter only calls the official HTTPS GitHub API.
+The persistent worker exposes `engineering_task_approve` to execute an exact owner-approved proposal and `engineering_task_finalize` to verify its CI result. The execution command stores each state revision sequentially (`awaiting_approval` → `executing` → `testing`); finalization is a separate idempotent read/verify step and must be queued after the quality workflow finishes.
+
+The GitHub token must be supplied by the trusted worker environment, never by model output or repository files. Set `ASTRION_GITHUB_TOKEN` in the protected Codespace environment. It needs repository Contents read/write for reading snapshots and creating Git objects/isolated task branches, plus Actions read for CI evidence. Do not grant workflow, administration, merge, or deployment permissions. The adapter only calls the official HTTPS GitHub API.
 
 ## Approval contract
 
