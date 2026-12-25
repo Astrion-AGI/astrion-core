@@ -15,8 +15,6 @@ DECLARE
   v_heartbeat_events integer;
   v_released_events integer;
   v_rejected boolean := false;
-  v_token_a uuid;
-  v_token_b uuid;
 BEGIN
   PERFORM set_config('request.jwt.claim.role', 'service_role', true);
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
@@ -121,6 +119,8 @@ DECLARE
   v_snapshot jsonb;
   v_result jsonb;
   v_rejected boolean := false;
+  v_token_a uuid;
+  v_token_b uuid;
 BEGIN
   PERFORM set_config('request.jwt.claim.role', 'service_role', true);
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
