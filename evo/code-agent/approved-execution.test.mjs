@@ -211,3 +211,51 @@ test("rejects altered proposal content even when approval hash is unchanged", as
   }), /proposal hash does not match/);
   assert.equal(adapter.calls.length, 0);
 });
+
+test("revalidates the durable execution claim immediately before every GitHub write", async () => {
+  const events = [];
+  const adapter = mockAdapter({
+    createTree: async (_repo, _elements, baseTree) => {
+      events.push("tree");
+      return { sha: "3".repeat(40) };
+    },
+    createCommit: async (_repo, _message, tree, parent) => {
+      events.push("commit");
+      return { sha: "4".repeat(40) };
+    },
+    createBranch: async (_repo, branch, sha) => {
+      events.push("branch");
+      return { branch, sha };
+    }
+  });
+  const result = await applyApprovedEngineeringProposal({
+    task: approvedTask(),
+    approvedBy: owner,
+    baseCommitSha: baseSha,
+    baseTreeSha: treeSha,
+    adapter,
+    now,
+    assertExecutionClaim: async () => { events.push("claim"); }
+  });
+  assert.deepEqual(events, ["claim", "tree", "claim", "commit", "claim", "branch"]);
+  assert.equal(result.writesPerformed, true);
+});
+
+test("stops before commit creation when the execution claim expires after tree creation", async () => {
+  let claimChecks = 0;
+  const adapter = mockAdapter();
+  await assert.rejects(applyApprovedEngineeringProposal({
+    task: approvedTask(),
+    approvedBy: owner,
+    baseCommitSha: baseSha,
+    baseTreeSha: treeSha,
+    adapter,
+    now,
+    assertExecutionClaim: async () => {
+      claimChecks += 1;
+      if (claimChecks === 2) throw new Error("execution claim expired");
+    }
+  }), /execution claim expired/);
+  assert.equal(claimChecks, 2);
+  assert.deepEqual(adapter.calls.map(call => call[0]), ["tree"]);
+});
