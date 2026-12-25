@@ -77,3 +77,32 @@ test("publishes a strictly bounded no-write lifecycle contract", () => {
   assert.equal(ENGINEERING_LIFECYCLE_POLICY.codeWrites, false); assert.equal(ENGINEERING_LIFECYCLE_POLICY.merges, false);
   assert.equal(ENGINEERING_LIFECYCLE_POLICY.deployments, false);
 });
+
+test("routes bounded repairs through a fresh proposal instead of re-approving the stale proposal", async () => {
+  const { task, store } = fixture("repairing", {
+    plan,
+    proposal,
+    proposalHash: "c".repeat(64),
+    result: { repairAttempt: 0, testOutput: "AssertionError: expected 2 but got 1" }
+  });
+  const staged = await advanceEngineeringTask({ stored: { snapshot: task, revision: task.revision }, store, now });
+  assert.equal(staged.task.state, "planning");
+  assert.equal(staged.task.result.repairPending, true);
+  let repairs = 0;
+  const repaired = await advanceEngineeringTask({
+    stored: staged, store, now, provider: "groq", freeProviderConfirmed: true, estimatedCostUsd: 0,
+    readSnapshots: async () => [{ path: "evo/code-agent/lifecycle-fixture.mjs", sha: "d".repeat(40), content: "export const ready = false;\\n" }],
+    generateRepairProposal: async input => {
+      repairs++;
+      assert.equal(input.attempt, 1);
+      assert.match(input.testOutput, /AssertionError/);
+      return { objective: "Repair the failing lifecycle fixture.", files: [{ path: "evo/code-agent/lifecycle-fixture.mjs", operation: "update", expectedSha: "d".repeat(40), content: "export const ready = true;\\n" }] };
+    }
+  });
+  assert.equal(repairs, 1);
+  assert.equal(repaired.task.result.repairAttempt, 1);
+  assert.equal(repaired.task.result.repairPending, false);
+  assert.notEqual(repaired.task.proposalHash, "c".repeat(64));
+  const awaiting = await advanceEngineeringTask({ stored: repaired, store, now });
+  assert.equal(awaiting.task.state, "awaiting_approval");
+});
