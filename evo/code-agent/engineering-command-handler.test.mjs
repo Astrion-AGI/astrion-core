@@ -191,7 +191,7 @@ test("autonomously inspects, plans and proposes without writing, then waits for 
   const handle = createEngineeringTaskCommandHandler({
     store,
     getGitHubToken: () => "read-token",
-    env: { ASTRION_EVO_AUTOPREPARE_ENABLED: "true", ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "true", ASTRION_EVO_PROVIDER: "groq" },
+    env: { ASTRION_EVO_AUTOPREPARE_ENABLED: "true", ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "true", ASTRION_EVO_PROVIDER: "groq", ASTRION_GROQ_API_KEY: "test-groq-key" },
     inspectorFactory: ({ token }) => async args => {
       calls.push({ stage: "inspect", token, args });
       return {
@@ -415,7 +415,8 @@ function preparationDependencies(counters = {}) {
     env: {
       ASTRION_EVO_AUTOPREPARE_ENABLED: "true",
       ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "true",
-      ASTRION_EVO_PROVIDER: "groq"
+      ASTRION_EVO_PROVIDER: "groq",
+      ASTRION_GROQ_API_KEY: "test-groq-key"
     },
     inspectorFactory: ({ token }) => async input => {
       assert.equal(token, "read-only-test-token");
