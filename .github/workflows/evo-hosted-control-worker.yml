@@ -120,34 +120,48 @@ jobs:
           fi
           fingerprint="$(printf '%s\\0%s\\0%s\\0%s' "$SUPABASE_URL" "$SUPABASE_BACKEND_KEY" "$GROQ_API_KEY" "$GROQ_MODEL" | sha256sum | awk '{print $1}')"
           {
-            printf 'set -euo pipefail\\numask 077\\n'
-            printf 'ROOT=%q\\n' '/workspaces/astrion-core'
-            printf 'CONFIG_DIR=%q\\n' '$HOME/.config/astrion'
+            printf 'SUPABASE_URL=%q\\n' "$SUPABASE_URL"
+            printf 'SUPABASE_BACKEND_KEY=%q\\n' "$SUPABASE_BACKEND_KEY"
+            printf 'GROQ_API_KEY=%q\\n' "$GROQ_API_KEY"
+            printf 'GROQ_MODEL=%q\\n' "$GROQ_MODEL"
             printf 'FINGERPRINT=%q\\n' "$fingerprint"
-            printf 'mkdir -p "$CONFIG_DIR"\\n'
-            printf 'if [[ -f "$CONFIG_DIR/evo.env.sha256" ]] && [[ "$(cat "$CONFIG_DIR/evo.env.sha256")" == "$FINGERPRINT" ]]; then echo "E.V.O. Codespace runtime configuration is already current."; exit 0; fi\\n'
-            printf 'cat > "$CONFIG_DIR/evo.env" <<'\\''ASTRION_EVO_ENV'\\''\\n'
+            cat <<'REMOTE'
+          set -euo pipefail
+          umask 077
+          ROOT="/workspaces/astrion-core"
+          CONFIG_DIR="$HOME/.config/astrion"
+          mkdir -p "$CONFIG_DIR"
+          if [[ -f "$CONFIG_DIR/evo.env.sha256" ]] && [[ "$(cat "$CONFIG_DIR/evo.env.sha256")" == "$FINGERPRINT" ]]; then
+            echo "E.V.O. Codespace runtime configuration is already current."
+            exit 0
+          fi
+          {
             printf 'export ASTRION_SUPABASE_URL=%q\\n' "$SUPABASE_URL"
             printf 'export ASTRION_SUPABASE_BACKEND_KEY=%q\\n' "$SUPABASE_BACKEND_KEY"
             printf 'export ASTRION_GROQ_API_KEY=%q\\n' "$GROQ_API_KEY"
             printf 'export ASTRION_EVO_PROVIDER=groq\\n'
             printf 'export ASTRION_GROQ_MODEL=%q\\n' "$GROQ_MODEL"
-            printf 'ASTRION_EVO_ENV\\nprintf "%%s\\n" "$FINGERPRINT" > "$CONFIG_DIR/evo.env.sha256"\\n'
-            printf 'chmod 600 "$CONFIG_DIR/evo.env" "$CONFIG_DIR/evo.env.sha256"\\n'
-            printf 'cd "$ROOT"\\n'
-            printf 'if [[ -f /tmp/astrion-evo.pid ]]; then\\n'
-            printf '  PID="$(cat /tmp/astrion-evo.pid 2>/dev/null || true)"\\n'
-            printf '  if [[ "$PID" =~ ^[0-9]+$ ]] && kill -0 "$PID" 2>/dev/null; then\\n'
-            printf '    CMD="$(tr "\\0" " " < "/proc/$PID/cmdline" 2>/dev/null || true)"\\n'
-            printf '    CWD="$(readlink "/proc/$PID/cwd" 2>/dev/null || true)"\\n'
-            printf '    if [[ "$CWD" != "$ROOT/evo/browser-agent" || "$CMD" != *"server.mjs"* ]]; then echo "Refusing to signal an unverified process."; exit 1; fi\\n'
-            printf '    kill "$PID"\\n'
-            printf '    for attempt in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done\\n'
-            printf '    if kill -0 "$PID" 2>/dev/null; then echo "E.V.O. server did not stop cleanly."; exit 1; fi\\n'
-            printf '  fi\\n'
-            printf '  rm -f /tmp/astrion-evo.pid\\n'
-            printf 'fi\\n'
-            printf 'bash .devcontainer/start-evo.sh\\n'
+          } > "$CONFIG_DIR/evo.env"
+          printf '%s\\n' "$FINGERPRINT" > "$CONFIG_DIR/evo.env.sha256"
+          chmod 600 "$CONFIG_DIR/evo.env" "$CONFIG_DIR/evo.env.sha256"
+          cd "$ROOT"
+          if [[ -f /tmp/astrion-evo.pid ]]; then
+            PID="$(cat /tmp/astrion-evo.pid 2>/dev/null || true)"
+            if [[ "$PID" =~ ^[0-9]+$ ]] && kill -0 "$PID" 2>/dev/null; then
+              CMD="$(tr '\\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null || true)"
+              CWD="$(readlink "/proc/$PID/cwd" 2>/dev/null || true)"
+              if [[ "$CWD" != "$ROOT/evo/browser-agent" || "$CMD" != *"server.mjs"* ]]; then
+                echo "Refusing to signal an unverified process." >&2
+                exit 1
+              fi
+              kill "$PID"
+              for attempt in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done
+              if kill -0 "$PID" 2>/dev/null; then echo "E.V.O. server did not stop cleanly." >&2; exit 1; fi
+            fi
+            rm -f /tmp/astrion-evo.pid
+          fi
+          bash .devcontainer/start-evo.sh
+          REMOTE
           } | gh codespace ssh --codespace "$CODESPACE" -- bash -s
           echo "E.V.O. browser runtime provisioning completed without displaying credential values."
 
