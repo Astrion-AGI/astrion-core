@@ -144,6 +144,23 @@ BEGIN
     RAISE EXCEPTION 'Task objective mutation was accepted.';
   END IF;
 
+  -- Earlier event records cannot be rewritten while appending a valid next revision.
+  candidate := jsonb_set(original, '{events,0,message}', '"rewritten history"'::jsonb);
+  candidate := jsonb_set(candidate, '{revision}', '1'::jsonb);
+  candidate := jsonb_set(candidate, '{state}', '"inspecting"'::jsonb);
+  candidate := jsonb_set(candidate, '{events}',
+    (candidate->'events') || jsonb_build_array(
+      jsonb_build_object('revision', 1, 'to', 'inspecting')));
+  rejected := false;
+  BEGIN
+    PERFORM public.evo_update_engineering_task('task-owner-read-001', 0, candidate);
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Task event history rewrite was accepted.';
+  END IF;
+
   -- The same transition succeeds when all immutable identity fields are preserved.
   candidate := jsonb_set(original, '{revision}', '1'::jsonb);
   candidate := jsonb_set(candidate, '{state}', '"inspecting"'::jsonb);
