@@ -128,8 +128,8 @@ test("persists failed test evidence and opens a bounded repair cycle", async () 
   assert.equal(result.status, "repairing");
   assert.equal(result.evidence.testsPassed, false);
   assert.ok(result.evidence.tests.some(item => !item.passed));
-  assert.match(result.evidence.testOutput, /fixture failure/);
-  assert.equal(result.evidence.repairAttempt, 0);
+  assert.match(result.snapshot.result.testOutput, /fixture failure/);
+  assert.equal(result.snapshot.result.repairAttempt, 0);
   assert.deepEqual(store.saves, ["testing", "repairing"]);
 });
 
@@ -142,7 +142,7 @@ test("blocks further repair when the bounded repair attempt limit is reached", a
     baseSha: "a".repeat(40), now, nonceFactory: () => "d".repeat(32)
   });
   assert.equal(result.status, "blocked");
-  assert.equal(result.evidence.repairAttempt, 2);
+  assert.equal(result.snapshot.result.repairAttempt, 2);
   assert.deepEqual(store.saves, ["testing", "blocked"]);
 });
 
