@@ -66,7 +66,15 @@ export function createGitHubAtomicAdapter({
       const commit = await request("/repos/" + repo + "/git/commits/" + sha);
       const treeSha = commit?.tree?.sha;
       if (typeof treeSha !== "string" || !/^[a-f0-9]{40}$/i.test(treeSha)) throw new Error("GitHub returned an invalid base tree SHA.");
-      return { sha: sha.toLowerCase(), treeSha: treeSha.toLowerCase() };
+      const parentShas = Array.isArray(commit.parents)
+        ? commit.parents.map(parent => {
+          if (typeof parent?.sha !== "string" || !/^[a-f0-9]{40}$/i.test(parent.sha)) {
+            throw new Error("GitHub returned an invalid commit parent SHA.");
+          }
+          return parent.sha.toLowerCase();
+        })
+        : [];
+      return { sha: sha.toLowerCase(), treeSha: treeSha.toLowerCase(), parentShas };
     },
 
     async listTree(repository, ref) {
