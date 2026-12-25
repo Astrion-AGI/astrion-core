@@ -82,7 +82,7 @@ export function validateEngineeringPlan(plan) {
   });
 }
 
-export function attachEngineeringProposal(task, proposal, { actor, at = new Date().toISOString(), repairAttempt = 0 } = {}) {
+export function attachEngineeringProposal(task, proposal, { actor, at = new Date().toISOString(), repairAttempt = 0, repairPending = false } = {}) {
   if (!task || task.state !== "planning") throw new Error("A task must be in planning state before attaching a code proposal.");
   const validated = validateCodeTask(proposal);
   if (!Number.isInteger(repairAttempt) || repairAttempt < 0 || repairAttempt > 2) throw new Error("Repair attempt must be between zero and two.");
@@ -90,7 +90,7 @@ export function attachEngineeringProposal(task, proposal, { actor, at = new Date
   const next = clone(task);
   next.proposal = validated;
   next.proposalHash = proposalHash;
-  next.result = { ...(next.result && typeof next.result === "object" ? next.result : {}), repairAttempt };
+  next.result = { ...(next.result && typeof next.result === "object" ? next.result : {}), repairAttempt, repairPending: repairPending === true };
   next.revision += 1;
   next.updatedAt = at;
   next.events.push({ revision: next.revision, from: "planning", to: "planning", actor: text(actor, "Proposal author", 128), message: "Attached exact code proposal " + proposalHash + ".", at });
