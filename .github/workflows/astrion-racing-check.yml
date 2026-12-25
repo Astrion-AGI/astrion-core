@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/astrion-racing-foundation
+      - feat/astrion-racing-autonomous-lab
     paths:
       - "games/astrion-racing/**"
       - ".github/workflows/astrion-racing-check.yml"
@@ -83,6 +84,22 @@ jobs:
             exit 1
           fi
           grep -F "ASTRION Racing regression checks passed" /tmp/godot-regression.log
+
+      - name: Run deterministic whole-race simulation
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/racing_simulation.gd 2>&1 | tee /tmp/godot-simulation.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Whole-race simulation exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:|simulation failed' /tmp/godot-simulation.log; then
+            echo "::error::Godot reported a whole-race simulation failure"
+            exit 1
+          fi
+          grep -F "ASTRION Racing simulation passed" /tmp/godot-simulation.log
   export-android-debug:
     name: Build Android debug APK
     needs: validate
