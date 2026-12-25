@@ -31,6 +31,7 @@ export async function processOneLeasedEngineeringTask({
   onWarning = noop
 } = {}) {
   if (!store || typeof store.claimNext !== "function" ||
+      typeof store.get !== "function" ||
       typeof store.save !== "function" || typeof store.release !== "function" ||
       typeof workerId !== "string" || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(workerId) ||
       !workspace || typeof workspace.createWorkspaceTask !== "function" ||
@@ -89,8 +90,14 @@ export async function processOneLeasedEngineeringTask({
       stopHeartbeat = startHeartbeat({ store, taskId, workerId, leaseToken: claim.lease_token, onLeaseLost: leaseLost }) || noop;
       if (leaseController.signal.aborted) throw leaseController.signal.reason;
 
+      const audit = await store.get(taskId);
+      const recoveryTask = {
+        ...stored.snapshot,
+        events: Array.isArray(audit?.task_event_history) ? audit.task_event_history : stored.snapshot.events
+      };
       const recovery = assessEngineeringRecovery({
-        task: stored.snapshot,
+        task: recoveryTask,
+        taskEventHistoryComplete: audit?.task_event_history_complete === true,
         // A successful atomic claim proves the previous lease was absent or
         // expired before this invocation acquired its new fenced lease.
         lease: null,
@@ -197,6 +204,7 @@ export async function processOneLeasedEngineeringTask({
 
 export const HOSTED_ENGINEERING_WORKER_POLICY = Object.freeze({
   maxTasksPerInvocation: 1,
+  requiresAppendOnlyTaskEventLedger: true,
   requiresExactWorkerLease: true,
   requiresPerClaimLeaseToken: true,
   requiresPinnedBaseSha: true,
