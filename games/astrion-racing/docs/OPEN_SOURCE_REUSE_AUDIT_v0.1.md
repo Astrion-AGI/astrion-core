@@ -1,0 +1,123 @@
+# ASTRION Racing — Open-Source Reuse Audit v0.1
+
+Date: 2026-12-25
+Base project: `games/astrion-racing/`
+Research branch: `research/astrion-open-source-intelligence`
+Status: source inspection completed; no third-party code or assets imported.
+
+## Executive decision
+
+Do not replace ASTRION Racing with Turbo Rush or Kenney Starter Kit Racing.
+Use both as reference implementations and selectively adapt proven techniques after compatibility and performance tests.
+
+- Turbo Rush is the stronger reference for a complete arcade-racing game loop and systems architecture.
+- Kenney Starter Kit Racing is the stronger reference for modular track pieces, a model-following physics sphere, wheel/body animation, and lightweight effects.
+- ASTRION remains the product and identity. Preserve existing work, controls, procedural car, track, HUD and Android pipeline.
+
+## Compatibility gate
+
+| Project | Declared engine | ASTRION CI engine | Decision |
+|---|---:|---:|---|
+| ASTRION Racing | project features 4.3; CI installs Godot 4.4.1 | 4.4.1 | Current baseline |
+| Turbo Rush | Godot 4.7.2 / project requires 4.7 | 4.4.1 | Not a drop-in dependency |
+| Kenney Starter Kit Racing | Godot 4.6+ | 4.4.1 | Not a drop-in dependency |
+
+Do not upgrade the ASTRION engine simply to import a template. First isolate engine-independent ideas and test a small port against Godot 4.4.1. Any engine upgrade needs its own compatibility branch and full regression/export gate.
+
+## Candidate 1 — Turbo Rush
+
+Repository: https://github.com/pocketagent98-ai/godot-free-game-studio
+Game design: https://github.com/pocketagent98-ai/godot-free-game-studio/blob/main/docs/TURBO_RUSH.md
+License: repository MIT; verify notices again for any future imported file.
+
+### Verified source observations
+
+- `game/project.godot` declares Godot 4.7 and the Compatibility renderer.
+- The game contains distinct autoload systems for game data, saves, economy, progression, ads, audio and global game state.
+- `src/vehicle/Car.gd` uses a `RigidBody3D`, central forces, speed-sensitive yaw, lateral-velocity damping, drift grip reduction, downforce, crash events and wheel visuals.
+- `src/ai/AIDriver.gd` follows waypoints with look-ahead, corner-based throttle reduction, occasional skill-scaled mistakes, straight-line boost and stuck recovery.
+- `src/race/TrackBuilder.gd` creates seeded closed-loop tracks, road ribbons, ground collision, barriers, markings, scenery, checkpoints and a six-car starting grid.
+- `src/race/RaceManager.gd` handles countdown, field spawning, lap/progress, positions, rescue/respawn and an autopilot playtest mode.
+- `src/ui/RaceHUD.gd` includes touch steering, throttle, brake and boost controls.
+- `docs/TURBO_RUSH.md` describes 1,000 levels, 120 cars, 120 paints and 72 wheels as procedural/data-driven content, not individually handcrafted content.
+- `src/vehicle/Car.gd` constructs the visible car from primitive box/cylinder meshes. The counts therefore do not establish 120 unique premium 3D car models.
+- `Ads.gd` contains test AdMob IDs, mock fallbacks and ad-related progression hooks. ASTRION should not import advertising, ad SDKs, or monetization assumptions.
+
+### Reuse candidates
+
+| System | Value | Port difficulty | A07 risk | Recommendation |
+|---|---|---|---|---|
+| Force-based car controller | Better basis for grip, acceleration and drift than current kinematic movement | High | Medium | Prototype in isolated test scene |
+| AI look-ahead and corner braking | Better opponent behaviour | Medium | Low–medium | Adapt algorithm, add deterministic tests |
+| Stuck detection and respawn | Avoids deadlocks | Low–medium | Low | Adapt after track progress is reliable |
+| Closed-loop track generation | Seeded, repeatable track layouts | Medium | Low–medium | Compare with current oval before replacing |
+| Garage/progression architecture | Useful later for a full game | Medium | Low | Study now; implement after core driving |
+| Ad integration | Not required for product quality | N/A | Adds SDK/consent/revenue complexity | Exclude |
+
+### Cautions
+
+- Turbo Rush is a separate Godot 4.7+ project; importing its full project into the Godot 4.4.1 ASTRION pipeline is unsafe without a dedicated upgrade.
+- The README's 1,000/120/120/72 counts are generated content counts, not evidence of a large authored art library.
+- A full port would create a large merge surface and could discard ASTRION's existing work.
+- Treat repository scripts as untrusted third-party code: inspect before executing; do not run its asset-scout/model-router scripts or workflows as part of ASTRION.
+
+## Candidate 2 — Kenney Starter Kit Racing
+
+Official source: https://github.com/KenneyNL/Starter-Kit-Racing
+Official store listing: https://store.godotengine.org/asset/kenney/starter-kit-racing/
+License: MIT for template code; included 3D models and sound assets are stated to be CC0. The skid sound is separately attributed to Landeplage and stated CC0.
+
+### Verified source observations
+
+- The template targets Godot 4.6+ and the store marks the current package experimental/unstable.
+- It uses a `RigidBody3D` sphere collider as the physical rolling body; a separate visible model follows it.
+- A downward `RayCast3D` detects ground and aligns the model to the collision normal.
+- It animates body lean, wheel rotation, engine pitch/volume and smoke/skid trails.
+- The included sample vehicles are stylized trucks and a motorcycle, not a collection of high-detail sports cars.
+- The template provides GridMap-based modular track construction and does not provide a full race progression or opponent system.
+
+### Reuse candidates
+
+| System | Value | Port difficulty | A07 risk | Recommendation |
+|---|---|---|---|---|
+| Sphere-based rolling controller | Simple arcade handling alternative | Medium–high | Low–medium | Benchmark against Turbo's car-body physics |
+| Ground-normal alignment | Makes the visible vehicle react to slopes | Medium | Low | Prototype on a small ramp |
+| Body lean and wheel animation | Adds driving feedback without complex simulation | Low | Low | Adapt for ASTRION visuals |
+| Smoke/skid effects | Clearer drift feedback | Low | Medium | Use low particle budgets and quality profiles |
+| Modular track tiles | Faster original circuit assembly | Low–medium | Low | Evaluate for a later track-authoring tool |
+| Included truck/motorcycle models | Useful CC0 placeholders or special-event vehicles | Low | Low | Optional; not a replacement for original hero cars |
+
+## ASTRION baseline comparison
+
+Current ASTRION Racing on `feat/astrion-racing-foundation` already has:
+- Godot 4.4.1 validation and Android ARM64 debug export.
+- Touch acceleration, brake and steering.
+- Procedural player car and three lightweight opponents.
+- Procedural oval road, markings, barriers and MultiMesh scenery.
+- Chase camera, HUD, lap/time/position, pause/restart and graphics selector.
+- Automated steering, acceleration, braking and camera regression checks.
+
+Current driving movement is primarily kinematic/path-based rather than full rigid-body vehicle dynamics. This is the clearest engineering gap to investigate.
+
+## Recommended experiment sequence
+
+1. **Physics comparison scene:** create an isolated benchmark scene, not a replacement main game. Implement an original minimal force-based car controller inspired by the publicly documented principles in Turbo Rush. Compare against a Kenney-style rolling-sphere model.
+2. **Repeatable tests:** fixed input sequences on flat road, constant-radius corner, braking zone and ramp. Measure acceleration, stopping distance, lateral slip, steering response, stability and frame cost.
+3. **AI upgrade:** adapt waypoint look-ahead, corner speed planning and recovery as an independent module; make randomness seeded for deterministic regression tests.
+4. **Track generator comparison:** generate multiple fixed-seed loops; test self-intersection, segment length, curvature, road width, barrier placement and checkpoint ordering.
+5. **Visual upgrade:** evaluate Kenney-style body lean, wheel spin and low-cost skid feedback using ASTRION's original car model. Keep particles scalable by graphics profile.
+6. **Only after passing tests:** decide which modules should be merged into the main Racing branch. Do not import ad systems, unrelated economy assumptions, or entire projects.
+
+## Acceptance gates
+
+- No changes to the existing main scene until the benchmark passes.
+- Godot 4.4.1 parse/import and headless tests pass.
+- Android ARM64 export succeeds.
+- No new paid services, API usage, SDKs or subscriptions.
+- Performance is measured on CI and, only at a meaningful milestone, one consolidated Galaxy A07 acceptance test.
+- All imported assets have a recorded source and licence; preserve MIT notices and CC0 provenance.
+- No merge to main, release, publication or external deployment without explicit approval.
+
+## Research limitations
+
+This audit is a source-code and licence-document inspection, not a claim that either candidate was installed, run or benchmarked on a phone. The earlier E.V.O. browser batch for eight racing websites remains queued in Supabase; it has not been reported as completed.
