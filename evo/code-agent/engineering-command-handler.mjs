@@ -172,7 +172,7 @@ export function createEngineeringTaskCommandHandler({
         inspectedFileCount: inspection.inspectedFileCount,
         inspectedBytes: inspection.inspectedBytes
       } : null,
-      planStepCount: plan.steps.length,
+      planStepCount: task.plan.length,
       proposalHash: task.proposalHash,
       requiresOwnerApproval: true,
       writesPerformed: false,
