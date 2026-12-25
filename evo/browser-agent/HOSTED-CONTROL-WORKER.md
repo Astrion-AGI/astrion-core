@@ -12,7 +12,7 @@ The hosted controller runs on GitHub Actions independently of an active Codespac
 
 ## Runtime and limits
 
-- Each invocation runs for at most three minutes and stops claiming new commands during its final minute.
+- Each invocation runs for at most 4.5 minutes and stops claiming new commands during its final minute, leaving a small gap before the next five-minute scheduled poll. Actual GitHub schedule start times may be delayed.
 - Browser tasks start an ephemeral local browser API inside the hosted runner when required.
 - Codespaces lifecycle commands are executed directly by the hosted runner against the GitHub Codespaces API. They do not call the browser service inside the Codespace, so a stopped Codespace can be started.
 - GitHub scheduled starts may be delayed. This is not a continuously running process or a 24/7 guarantee.

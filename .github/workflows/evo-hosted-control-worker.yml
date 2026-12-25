@@ -176,7 +176,7 @@ jobs:
           ASTRION_EVO_PROVIDER: groq
           ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY }}
           ASTRION_GROQ_MODEL: openai/gpt-oss-20b
-          ASTRION_WORKER_MAX_RUNTIME_MS: "180000"
+          ASTRION_WORKER_MAX_RUNTIME_MS: "270000"
           ASTRION_WORKER_KIND: hosted_controller
         run: node control-worker.mjs
 
