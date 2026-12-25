@@ -65,6 +65,7 @@ jobs:
           node --check control-worker.mjs
           node --check command-lease.mjs
           node --check codespaces-client.mjs
+          node --check browser-operation.mjs
           node --check control-protocol.mjs
           node --check remote-proxy.mjs
       - name: Run policy, proxy, server and browser smoke tests
