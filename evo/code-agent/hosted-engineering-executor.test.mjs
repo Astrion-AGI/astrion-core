@@ -25,6 +25,7 @@ function executingTask(overrides = {}) {
     requestedBy: owner,
     repository: "Astrion-AGI/astrion-core",
     baseRef: "feat/astrion-racing-foundation",
+    baseSha: "a".repeat(40),
     state: "executing",
     revision: 5,
     createdAt: new Date(now - 60_000).toISOString(),
@@ -34,6 +35,8 @@ function executingTask(overrides = {}) {
       scope: "exact-code-task",
       approvedBy: owner,
       taskHash: proposalHash,
+      baseRef: "feat/astrion-racing-foundation",
+      baseSha: "a".repeat(40),
       expiresAt: now - 1000,
       consumed: true,
       consumedAt: new Date(now - 2000).toISOString()
@@ -132,6 +135,7 @@ test("blocks an approval consumed after its expiry", async () => {
   const task = executingTask({
     approvals: [{
       scope: "exact-code-task", approvedBy: owner, taskHash: proposalHash,
+      baseRef: "feat/astrion-racing-foundation", baseSha: "a".repeat(40),
       expiresAt: now - 3000, consumed: true, consumedAt: new Date(now - 1000).toISOString()
     }]
   });
