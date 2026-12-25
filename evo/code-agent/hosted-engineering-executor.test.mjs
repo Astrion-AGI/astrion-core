@@ -70,7 +70,8 @@ const workspace = {
     assert.match(args.approval.branch, /^evo\/task-[a-f0-9]{20}$/);
     assert.match(args.approval.nonce, /^[a-f0-9]{32}$/);
     return { changedFiles: ["evo/code-agent/hosted-fixture.mjs"], diffStat: "1 file changed" };
-  }
+  },
+  async removeWorkspaceTask({ taskId }) { return { removed: true, taskId }; }
 };
 
 test("selects only fixed repository-owned suites based on changed roots", () => {
@@ -181,7 +182,7 @@ test("blocks when the hosted runner cannot establish an exact base commit", asyn
   let workspaceCalls = 0;
   const result = await executeApprovedEngineeringTask({
     stored: { snapshot: task, revision: task.revision }, store,
-    workspace: { async createWorkspaceTask() { workspaceCalls++; } },
+    workspace: { async createWorkspaceTask() { workspaceCalls++; }, async removeWorkspaceTask(args) { return workspace.removeWorkspaceTask(args); } },
     runTests: async () => ({ passed: true }),
     baseSha: "not-a-commit", now
   });
