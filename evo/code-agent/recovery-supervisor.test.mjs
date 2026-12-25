@@ -140,6 +140,22 @@ test("fails closed on corrupt event history or malformed recovery inputs", () =>
   assert.equal(assessEngineeringRecovery({ task: taskIn("executing"), leaseEvents: Array(101).fill({ event_type: "claimed" }), now }).reason, "invalid_recovery_input");
 });
 
+test("stops recovery when the execution transition was not authorized by the requesting owner", () => {
+  const snapshot = taskIn("executing");
+  const executionEvent = snapshot.events.findLast(event => event.to === "executing");
+  executionEvent.actor = "different-worker";
+  const result = assessEngineeringRecovery({
+    task: snapshot,
+    lease: expiredLease,
+    leaseEvents: claims(1),
+    leaseHistoryComplete: true,
+    now
+  });
+  assert.equal(result.decision, "stop");
+  assert.equal(result.reason, "task_event_history_invalid:unauthorized_execution_actor");
+  assert.equal(result.automaticWriteReplay, false);
+});
+
 test("stops recovery when the persisted task event window is truncated", () => {
   const snapshot = taskIn("executing");
   snapshot.events = snapshot.events.slice(1);

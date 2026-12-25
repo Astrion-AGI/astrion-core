@@ -151,7 +151,6 @@ export function replayEngineeringTaskEvents(task) {
           !STATES.has(event.to)) {
         return invalid("malformed_event");
       }
-
       if (index === 0) {
         if (event.revision === 0) {
           if (event.from !== null || event.to !== "queued" || event.actor !== "owner") {
@@ -174,6 +173,9 @@ export function replayEngineeringTaskEvents(task) {
         } else if (!TRANSITIONS[event.from]?.has(event.to)) {
           return invalid("illegal_event_transition");
         }
+      }
+      if (event.to === "executing" && event.actor !== task.requestedBy) {
+        return invalid("unauthorized_execution_actor");
       }
 
       previousRevision = event.revision;
