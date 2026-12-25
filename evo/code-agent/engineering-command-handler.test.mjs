@@ -507,4 +507,19 @@ test("autonomous preparation remains disabled without both explicit environment 
   );
   assert.equal(store.saveCalls, 0);
   assert.equal(store.current().state, "planning");
+
+  const geminiStore = createStore(planningTask());
+  const geminiHandle = createEngineeringTaskCommandHandler({
+    store: geminiStore, getGitHubToken: () => "read-only-test-token",
+    env: {
+      ASTRION_EVO_AUTOPREPARE_ENABLED: "true",
+      ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "true",
+      ASTRION_EVO_PROVIDER: "gemini"
+    }
+  });
+  await assert.rejects(
+    geminiHandle("engineering-task-attach", { taskId, autoGenerate: true }, owner),
+    /only the configured Groq provider/
+  );
+  assert.equal(geminiStore.saveCalls, 0);
 });
