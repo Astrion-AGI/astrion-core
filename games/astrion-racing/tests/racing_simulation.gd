@@ -25,6 +25,12 @@ func _run_simulation() -> void:
 	_assert(race.opponent_wheel_meshes[0].size() == 8, "Opponent wheel sets must include four tires and four rims.")
 	_assert(race.speed_label != null and race.lap_label != null, "Race HUD must be constructed.")
 	_assert(race.world_environment != null and race.sun != null, "World lighting must be constructed.")
+	var mountains := race.find_child("DistantMountainRing", true, false) as MultiMeshInstance3D
+	var circuit_lights := race.find_child("CircuitLightPoles", true, false) as MultiMeshInstance3D
+	var start_arch := race.find_child("ASTRIONStartFinishArch", true, false) as Node3D
+	_assert(mountains != null and mountains.multimesh.instance_count == 24, "A layered distant mountain ring must frame the circuit.")
+	_assert(circuit_lights != null and circuit_lights.multimesh.instance_count == 16, "The circuit must include paired trackside light poles.")
+	_assert(start_arch != null and start_arch.get_child_count() >= 5, "The start/finish line must have a complete overhead arch.")
 
 	var red_kerb := race.find_child("TrackKerbRed", true, false) as MeshInstance3D
 	var white_kerb := race.find_child("TrackKerbWhite", true, false) as MeshInstance3D
