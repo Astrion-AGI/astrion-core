@@ -39,7 +39,7 @@ export async function advanceEngineeringTask({
   const saveTransition = async (to, message, evidence = null) => {
     const next = transitionEngineeringTask(task, { to, actor: ACTOR, message, evidence, at: new Date(now).toISOString() });
     const saved = await persist(store, next, revision);
-    return { advanced: true, task: saved.snapshot, revision: saved.revision };
+    return { advanced: true, task: saved.snapshot, snapshot: saved.snapshot, revision: saved.revision };
   };
   if (task.state === "queued") {
     const decision = evaluateAutonomyAction({ action: "inspect_repository", mission, task, now });
