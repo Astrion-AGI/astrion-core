@@ -26,6 +26,7 @@ test("fetches run and job evidence using read-only authenticated requests", asyn
   assert.deepEqual(result, { run, jobs });
   assert.equal(fake.calls.length, 2);
   assert.ok(fake.calls.every(call => call.options.method === "GET"));
+  assert.ok(fake.calls.every(call => call.options.redirect === "error"));
   assert.ok(fake.calls.every(call => call.options.headers.Authorization === "Bearer test-token"));
   assert.match(fake.calls[1].url, /actions\/runs\/123\/jobs\?per_page=100$/);
 });
