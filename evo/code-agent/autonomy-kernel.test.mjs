@@ -120,7 +120,7 @@ test("rejects inherited mission, task and approval fields instead of trusting pr
   assert.equal(evaluateAutonomyAction({
     action: "write_isolated_worktree", mission, task,
     approval: Object.create(approval), now: 1000
-  }).decision, "wait_for_owner");
+  }).decision, "deny");
 });
 
 test("untrusted task and repository text cannot override standing action denials", () => {
