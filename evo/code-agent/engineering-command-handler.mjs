@@ -48,7 +48,7 @@ export function createEngineeringTaskCommandHandler({
   now = Date.now
 } = {}) {
   if (!store || typeof store.get !== "function" || typeof store.save !== "function" ||
-      typeof store.create !== "function" || typeof store.listForOwner !== "function") {
+      typeof store.create !== "function") {
     throw new Error("A durable engineering task store is required.");
   }
   if (typeof getGitHubToken !== "function" || typeof adapterFactory !== "function" ||
@@ -366,6 +366,7 @@ export function createEngineeringTaskCommandHandler({
     }
     if (workspace === "engineering-task-list") {
       if (!ownerId) throw new Error("An authenticated owner is required to list engineering tasks.");
+      if (typeof store.listForOwner !== "function") throw new Error("Owner-scoped engineering task history is not configured in this runtime.");
       const tasks = await store.listForOwner(ownerId, payload.limit ?? 25);
       if (!Array.isArray(tasks)) throw new Error("The owner-scoped engineering task history response is invalid.");
       return { tasks, count: tasks.length, limit: payload.limit ?? 25 };
