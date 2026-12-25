@@ -284,7 +284,16 @@ export function createEngineeringTaskCommandHandler({
         baseCommitSha: claimed.result.executionBaseCommitSha,
         baseTreeSha: claimed.result.executionBaseTreeSha,
         adapter,
-        now: now()
+        now: now(),
+        assertExecutionClaim: async () => {
+          const current = await store.get(payload.taskId);
+          const activeClaim = current?.snapshot?.result?.executionClaim;
+          if (current?.snapshot?.state !== "executing" ||
+              activeClaim?.id !== claimed.result.executionClaim.id ||
+              !Number.isFinite(activeClaim.leaseExpiresAt) || activeClaim.leaseExpiresAt <= now()) {
+            throw new Error("Execution claim was lost or expired before a repository write; refusing stale worker activity.");
+          }
+        }
       });
       const saved = await store.save(started.task, claimedRevision);
       const finalizationCommandId = await enqueueFinalization(payload.taskId);
@@ -359,7 +368,16 @@ export function createEngineeringTaskCommandHandler({
       baseCommitSha: base.sha,
       baseTreeSha: base.treeSha,
       adapter,
-      now: now()
+      now: now(),
+      assertExecutionClaim: async () => {
+          const current = await store.get(payload.taskId);
+          const activeClaim = current?.snapshot?.result?.executionClaim;
+          if (current?.snapshot?.state !== "executing" ||
+              activeClaim?.id !== claimed.result.executionClaim.id ||
+              !Number.isFinite(activeClaim.leaseExpiresAt) || activeClaim.leaseExpiresAt <= now()) {
+            throw new Error("Execution claim was lost or expired before a repository write; refusing stale worker activity.");
+          }
+        }
     });
     const saved = await store.save(started.task, claimedRevision);
     const finalizationCommandId = await enqueueFinalization(payload.taskId);
