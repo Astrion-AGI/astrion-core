@@ -13,6 +13,7 @@ var frame_count := 0
 var acceleration_speed := 0.0
 var braking_speed := 0.0
 var steering_yaw_rate := 0.0
+var benchmark_wheels: Array[VehicleWheel3D] = []
 
 func _ready() -> void:
 	print("ASTRION VehicleBody3D benchmark scene ready.")
@@ -31,7 +32,7 @@ func _build_test_world() -> void:
 
 	vehicle = VehicleBody3D.new()
 	vehicle.mass = TEST_MASS
-	vehicle.position = Vector3(0.0, 0.9, 0.0)
+	vehicle.position = Vector3(0.0, 0.8, 0.0)
 	add_child(vehicle)
 
 	var chassis_shape := CollisionShape3D.new()
@@ -45,14 +46,16 @@ func _build_test_world() -> void:
 			var wheel := VehicleWheel3D.new()
 			wheel.position = Vector3(side * 0.82, -0.22, -1.25 if axle == 0 else 1.25)
 			wheel.wheel_radius = 0.36
-			wheel.suspension_rest_length = 0.22
-			wheel.wheel_friction_slip = 3.0
-			wheel.suspension_stiffness = 25.0
+			wheel.wheel_rest_length = 0.22
+			wheel.wheel_friction_slip = 1.0
+			wheel.suspension_stiffness = 70.0
+			wheel.suspension_max_force = 4500.0
 			wheel.damping_compression = 0.35
 			wheel.damping_relaxation = 0.45
 			wheel.use_as_steering = axle == 0
 			wheel.use_as_traction = axle == 1
 			vehicle.add_child(wheel)
+			benchmark_wheels.append(wheel)
 
 func _physics_process(_delta: float) -> void:
 	frame_count += 1
@@ -86,9 +89,17 @@ func _physics_process(_delta: float) -> void:
 	_finish_benchmark()
 
 func _finish_benchmark() -> void:
-	print("ASTRION VehicleBody3D baseline: accel_speed=%.3f m/s brake_speed=%.3f m/s yaw_rate=%.4f rad/s" % [
-		acceleration_speed, braking_speed, steering_yaw_rate
+	var wheel_contacts := 0
+	for wheel in benchmark_wheels:
+		if wheel.is_in_contact():
+			wheel_contacts += 1
+	print("ASTRION VehicleBody3D baseline: accel_speed=%.3f m/s brake_speed=%.3f m/s yaw_rate=%.4f rad/s wheel_contacts=%d/4" % [
+		acceleration_speed, braking_speed, steering_yaw_rate, wheel_contacts
 	])
+	if wheel_contacts < 2:
+		push_error("ASTRION VehicleBody3D benchmark failed: fewer than two wheels contacted the ground.")
+		get_tree().quit(1)
+		return
 	if acceleration_speed < 1.0:
 		push_error("ASTRION VehicleBody3D benchmark failed: insufficient acceleration.")
 		get_tree().quit(1)
