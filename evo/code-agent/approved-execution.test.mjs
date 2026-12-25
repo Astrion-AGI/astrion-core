@@ -197,7 +197,7 @@ test("rejects expired approvals and policy forbids command execution", async () 
   const adapter = mockAdapter();
   await assert.rejects(applyApprovedEngineeringProposal({
     task, approvedBy: owner, baseCommitSha: baseSha, baseTreeSha: treeSha, adapter, now
-  }), /already consumed before execution/);
+  }), /already be consumed before execution/);
   assert.equal(APPROVED_EXECUTION_POLICY.mayRunCommands, false);
   assert.equal(APPROVED_EXECUTION_POLICY.mayMerge, false);
 });
