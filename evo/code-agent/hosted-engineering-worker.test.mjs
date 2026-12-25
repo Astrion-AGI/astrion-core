@@ -8,6 +8,7 @@ import {
 const workerId = "hosted-worker-01";
 const taskId = "task-worker-0001";
 const baseSha = "a".repeat(40);
+const leaseToken = "11111111-1111-4111-8111-111111111111";
 const workspace = {
   async createWorkspaceTask() { return { changedFiles: [] }; },
   async removeWorkspaceTask() { return { removed: true }; }
@@ -35,21 +36,23 @@ function harness({ snapshot = task(), claim = true, release = true } = {}) {
     async claimNext(id) {
       calls.claim++;
       assert.equal(id, workerId);
-      return claim ? { task_id: snapshot.taskId, snapshot, revision: snapshot.revision, lease_owner: workerId } : null;
+      return claim ? { task_id: snapshot.taskId, snapshot, revision: snapshot.revision, lease_owner: workerId, lease_token: leaseToken } : null;
     },
     async save(next, expectedRevision, actor) {
       calls.save.push({ next, expectedRevision, actor });
       return { snapshot: next, revision: next.revision };
     },
-    async release(id, owner) {
-      calls.release.push({ id, owner });
+    async release(id, owner, token) {
+      calls.release.push({ id, owner, token });
       return release;
     }
   };
   return {
     calls, store,
-    startHeartbeat(id, onLeaseLost) {
+    startHeartbeat({ taskId: id, workerId: owner, leaseToken: token, onLeaseLost }) {
       assert.equal(id, taskId);
+      assert.equal(owner, workerId);
+      assert.equal(token, leaseToken);
       calls.heartbeat++;
       return () => { calls.heartbeatStop++; };
     },
@@ -84,6 +87,7 @@ test("processes one pinned task, records result and releases its lease", async (
       assert.notEqual(args.store, h.store);
       await args.store.save({ revision: 5 }, 4);
       assert.equal(h.calls.save[0].actor.workerId, workerId);
+      assert.equal(h.calls.save[0].actor.leaseToken, leaseToken);
       assert.equal(args.workspace.createWorkspaceTask instanceof Function, true);
       assert.notEqual(args.runTests, runTests);
       const testResult = await args.runTests({ taskId, suite: "code-agent" });
@@ -99,7 +103,7 @@ test("processes one pinned task, records result and releases its lease", async (
   assert.equal(executed, 1);
   assert.equal(h.calls.heartbeat, 1);
   assert.equal(h.calls.heartbeatStop, 1);
-  assert.deepEqual(h.calls.release, [{ id: taskId, owner: workerId }]);
+  assert.deepEqual(h.calls.release, [{ id: taskId, owner: workerId, token: leaseToken }]);
   assert.deepEqual(h.calls.results, [[taskId, "ready_for_review"]]);
 });
 
@@ -107,7 +111,7 @@ test("stops before resolving the base ref when the lease heartbeat is refused", 
   const h = harness();
   let resolved = 0;
   let executed = 0;
-  const startHeartbeat = (id, onLeaseLost) => {
+  const startHeartbeat = ({ taskId: id, onLeaseLost }) => {
     assert.equal(id, taskId);
     h.calls.heartbeat++;
     onLeaseLost(new Error("lease expired"));
@@ -224,4 +228,43 @@ test("publishes a one-task, Codespaces-independent worker contract", () => {
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.usesCodespaces, false);
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.startsBrowser, false);
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.releasesLeaseInFinally, true);
+  assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.requiresPerClaimLeaseToken, true);
+});
+
+test("rejects a claim without a per-claim fencing token", async () => {
+  const h = harness();
+  h.store.claimNext = async () => ({
+    task_id: taskId, snapshot: task(), revision: 4, lease_owner: workerId
+  });
+  await assert.rejects(processOneLeasedEngineeringTask({
+    store: h.store, workerId, workspace, runTests, resolveBaseSha: async () => baseSha
+  }), /inconsistent snapshot/);
+  assert.equal(h.calls.release.length, 0);
+});
+
+test("passes the abort signal to read-only base-ref resolution", async () => {
+  const h = harness();
+  let receivedSignal;
+  const result = await processOneLeasedEngineeringTask({
+    store: h.store, workerId, workspace, runTests,
+    resolveBaseSha: async (_ref, options) => { receivedSignal = options.signal; return baseSha; },
+    startHeartbeat: h.startHeartbeat,
+    executeTask: async () => ({ status: "ready_for_review" }),
+    onWarning: h.onWarning, onResult: h.onResult
+  });
+  assert.equal(result.status, "ready_for_review");
+  assert.equal(receivedSignal instanceof AbortSignal, true);
+});
+
+test("a lease release transport error does not mask the original execution failure", async () => {
+  const h = harness();
+  h.store.release = async () => { throw new Error("release transport failed"); };
+  await assert.rejects(processOneLeasedEngineeringTask({
+    store: h.store, workerId, workspace, runTests,
+    resolveBaseSha: async () => baseSha,
+    startHeartbeat: h.startHeartbeat,
+    executeTask: async () => { throw new Error("original executor failure"); },
+    onWarning: h.onWarning, onResult: h.onResult
+  }), /original executor failure/);
+  assert.equal(h.calls.warnings[0][0], "task_lease_release_failed");
 });
