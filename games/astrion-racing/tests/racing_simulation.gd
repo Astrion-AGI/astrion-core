@@ -7,6 +7,8 @@ const STEP := 1.0 / 60.0
 const SIMULATION_SECONDS := 30.0
 const RacingMain = preload("res://scripts/main.gd")
 
+var _failed := false
+
 func _initialize() -> void:
 	call_deferred("_run_simulation")
 
@@ -76,6 +78,12 @@ func _run_simulation() -> void:
 	_assert(race.lateral_offset <= RacingMain.ROAD_WIDTH * 0.5 - 2.0, "Barrier contact must clamp lateral position.")
 	_assert(race.speed < 40.0, "Barrier contact must cost speed.")
 
+	if _failed:
+		push_error("ASTRION Racing simulation failed: one or more assertions failed.")
+		race.queue_free()
+		quit(1)
+		return
+
 	print("ASTRION visual budget: red_kerb_vertices=%d shared_box_materials=%d" % [red_kerb_vertices.size(), race._box_material_cache.size()])
 	print("ASTRION Racing simulation passed: scene construction, camera, HUD, lighting, kerbs, foliage variation, shared materials, AI movement, full lap, steering, braking and barrier response.")
 	race.queue_free()
@@ -84,4 +92,4 @@ func _run_simulation() -> void:
 func _assert(condition: bool, message: String) -> void:
 	if not condition:
 		push_error("ASTRION Racing simulation failed: " + message)
-		quit(1)
+		_failed = true
