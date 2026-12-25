@@ -138,3 +138,9 @@ The production catalog does not yet contain the new per-claim fencing columns or
 - Pushes to `feat/astrion-racing-foundation` now run the same engineering/database validation workflow, not only pull requests targeting that branch.
 - The database reliability job now also executes `evo_owner_task_access.test.sql` and `tenant_isolation.test.sql`, covering owner-scoped task/command result reads and cross-tenant RLS behavior alongside queue, command fencing, engineering task fencing, legacy command shutdown and worker wake tests.
 - This improves major-version and SQL regression coverage. It remains an ephemeral CI database, not a replacement for Supabase Auth/PostgREST staging.
+
+## Concurrent task-claim regression (25 December 2026)
+
+- The PostgreSQL 17 reliability job now starts two independent database sessions: one holds a row lock on the oldest eligible engineering task while another invokes the real claim RPC.
+- The second worker must skip the locked row using `FOR UPDATE SKIP LOCKED` and claim the next eligible task. The fixture uses synthetic task records and removes its task/lease history rows in an EXIT cleanup trap.
+- This checks actual multi-session row-lock behavior, beyond sequential lease tests. It runs only in ephemeral CI and does not touch the Supabase project.
