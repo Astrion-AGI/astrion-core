@@ -139,7 +139,7 @@ export function attachEngineeringPlan(task, plan, { actor, at = new Date().toISO
   return next;
 }
 
-export function recordEngineeringApproval(task, { approvedBy, taskHash, expiresAt, at = new Date().toISOString() }) {
+export function recordEngineeringApproval(task, { approvedBy, taskHash, expiresAt, at = new Date().toISOString(), advanceRevision = true }) {
   if (!task || task.state !== "awaiting_approval") throw new Error("The task is not awaiting owner approval.");
   const owner = text(approvedBy, "Approving owner", 128);
   if (owner !== task.requestedBy) throw new Error("Only the requesting owner may approve this engineering task.");
@@ -148,11 +148,14 @@ export function recordEngineeringApproval(task, { approvedBy, taskHash, expiresA
     throw new Error("Approval must expire within 15 minutes.");
   }
   const next = clone(task);
+  if (typeof advanceRevision !== "boolean") throw new Error("Approval revision behavior must be explicit.");
   next.approvals.push({ scope: "exact-code-task", approvedBy: owner, taskHash, expiresAt, at, consumed: false });
-  next.revision += 1;
-  next.updatedAt = at;
-  next.events.push({ revision: next.revision, from: "awaiting_approval", to: "awaiting_approval", actor: owner, message: "Owner approved the exact code proposal; approval is one-time and expiring.", at });
-  if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  if (advanceRevision) {
+    next.revision += 1;
+    next.updatedAt = at;
+    next.events.push({ revision: next.revision, from: "awaiting_approval", to: "awaiting_approval", actor: owner, message: "Owner approved the exact code proposal; approval is one-time and expiring.", at });
+    if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  }
   return next;
 }
 
