@@ -39,6 +39,7 @@ var opponent_angles: Array[float] = []
 var opponent_speeds: Array[float] = [72.0, 78.0, 84.0]
 var opponent_offsets: Array[float] = [-3.4, 0.0, 3.4]
 var race_position_label: Label
+var _box_material_cache: Dictionary = {}
 
 static func resolve_steering_input(left_action: float, right_action: float, left_touch: bool, right_touch: bool) -> float:
 	# Positive steering means left. The oval's side vector points to the driver's left.
@@ -176,11 +177,13 @@ func _make_kerb_mesh(color_index: int) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
-	for index in range(TRACK_SEGMENTS):
-		if int(index / 2) % 2 != color_index:
+	# Subdivide each track segment into four curb blocks for a realistic racing pattern.
+	var stripe_count := TRACK_SEGMENTS * 4
+	for stripe_index in range(stripe_count):
+		if stripe_index % 2 != color_index:
 			continue
-		var angle_a := TAU * float(index) / float(TRACK_SEGMENTS)
-		var angle_b := TAU * float(index + 1) / float(TRACK_SEGMENTS)
+		var angle_a := TAU * float(stripe_index) / float(stripe_count)
+		var angle_b := TAU * float(stripe_index + 1) / float(stripe_count)
 		for side_sign in [-1.0, 1.0]:
 			var side_a: Vector3 = _oval_side(angle_a) * side_sign
 			var side_b: Vector3 = _oval_side(angle_b) * side_sign
@@ -509,11 +512,19 @@ func _add_box_part(parent: Node3D, size: Vector3, position: Vector3, color: Colo
 	part.mesh = mesh
 	part.position = position
 	part.rotation_degrees = rotation_degrees
-	var material := _material(color, roughness)
-	material.metallic = metallic
-	part.material_override = material
+	part.material_override = _cached_box_material(color, roughness, metallic)
 	parent.add_child(part)
 	return part
+
+func _cached_box_material(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
+	# Primitive vehicle parts with identical PBR values share one material resource.
+	var cache_key := "%s|%.3f|%.3f" % [color.to_html(true), roughness, metallic]
+	if _box_material_cache.has(cache_key):
+		return _box_material_cache[cache_key] as StandardMaterial3D
+	var material := _material(color, roughness)
+	material.metallic = metallic
+	_box_material_cache[cache_key] = material
+	return material
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
