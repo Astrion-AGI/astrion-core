@@ -380,7 +380,7 @@ BEGIN
      OR NOT has_function_privilege('service_role', 'public.evo_release_engineering_task(text,text,uuid)', 'EXECUTE')
      OR has_function_privilege('service_role', 'public.evo_heartbeat_engineering_task(text,text)', 'EXECUTE')
      OR has_function_privilege('service_role', 'public.evo_release_engineering_task(text,text)', 'EXECUTE')
-     OR has_function_privilege('service_role', 'public.evo_update_fenced_engineering_task(text,text,uuid,integer,jsonb)', 'EXECUTE') THEN
+     OR has_function_privilege('service_role', 'public.evo_update_leased_engineering_task(text,text,integer,jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Engineering task lease RPC ACL is not service-role-only.';
   END IF;
 
