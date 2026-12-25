@@ -199,3 +199,6 @@ The production catalog does not yet contain the new per-claim fencing columns or
 - The E.V.O. dashboard now displays a requeue control only when a task is blocked with lifecyclePause.requiresOwner=true.
 - Requeue requires the authenticated requesting owner, a 5–500 character explanation, and the owner-scoped update RPC. The previous pause record remains in task history with its resolution reason and timestamp.
 - The control does not approve a proposal or enable the provider. For provider-related pauses, the owner must first verify the free provider and its zero-cost configuration, then explicitly requeue the task to planning.
+
+
+The authenticated owner-requeue control command is enabled by migration 20261225182000_evo_owner_requeue_command.sql. It is separate from the engineering worker schema-preflight migrations and must be included in the control-plane migration rollout before the dashboard requeue button can be used. It is not applied to live Supabase.
