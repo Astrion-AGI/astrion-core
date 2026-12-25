@@ -224,6 +224,11 @@ BEGIN
      OR NOT has_function_privilege('authenticated', 'public.evo_get_workspace_command(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Owner command-result RPC privileges are not correctly scoped.';
   END IF;
+  IF has_function_privilege('anon', 'public.evo_list_engineering_tasks(uuid, integer)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.evo_list_engineering_tasks(uuid, integer)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.evo_list_engineering_tasks(uuid, integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Engineering task history RPC is not service-role-only.';
+  END IF;
   IF has_function_privilege('anon', 'public.evo_enqueue_engineering_finalize(text)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.evo_enqueue_engineering_finalize(text)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.evo_enqueue_engineering_finalize(text)', 'EXECUTE') THEN
