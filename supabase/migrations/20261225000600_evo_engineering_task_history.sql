@@ -97,8 +97,9 @@ BEGIN
   IF p_command = 'engineering_task_list' AND (
     (p_payload ? 'limit' AND (
       jsonb_typeof(p_payload->'limit') <> 'number'
-      OR (p_payload->>'limit')::integer < 1
-      OR (p_payload->>'limit')::integer > 50
+      OR (p_payload->>'limit')::numeric <> trunc((p_payload->>'limit')::numeric)
+      OR (p_payload->>'limit')::numeric < 1
+      OR (p_payload->>'limit')::numeric > 50
     ))
     OR (p_payload - 'limit') <> '{}'::jsonb
   ) THEN
