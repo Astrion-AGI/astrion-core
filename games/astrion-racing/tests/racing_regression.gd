@@ -23,7 +23,7 @@ func _run_regressions() -> void:
 	var coasting_speed := RacingMain.calculate_speed(30.0, 0.0, 0.0, 1.0)
 	assert(coasting_speed < 30.0, "Coasting must reduce speed.")
 
-	var race_scene := load("res://scenes/main.tscn").instantiate()
+	var race_scene: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(race_scene)
 	await process_frame
 	var camera := race_scene.find_child("PlayerChaseCamera", true, false) as Camera3D
