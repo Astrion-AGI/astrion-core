@@ -99,7 +99,7 @@ export async function readWorkspaceFile({ taskId, filePath }) {
   return { path: relative, sizeBytes: info.size, sha: blobSha(content), content };
 }
 
-export async function createWorkspaceTask({ taskId, task, approval, requestedBy }) {
+export async function createWorkspaceTask({ taskId, task, approval, requestedBy, allowFetchedBase = false, baseRef = null }) {
   const validated = validateCodeTask(task);
   const totalBytes = validated.files.reduce((sum, file) => sum + Buffer.byteLength(file.content, "utf8"), 0);
   if (totalBytes > CODE_AGENT_LIMITS.maxTaskBytes) throw new Error("Task exceeds the 1 MB aggregate content limit.");
@@ -121,7 +121,16 @@ export async function createWorkspaceTask({ taskId, task, approval, requestedBy 
   const repoRoot = await git(ROOT, ["rev-parse", "--show-toplevel"]);
   if (path.resolve(repoRoot) !== ROOT) throw new Error("Configured workspace root is not the Git repository root.");
   const currentHead = await git(ROOT, ["rev-parse", "HEAD"]);
-  if (currentHead !== approval.baseSha) throw new Error("Codespace HEAD changed since approval. Inspect the workspace again and approve a fresh task.");
+  if (currentHead !== approval.baseSha) {
+    if (allowFetchedBase !== true || typeof baseRef !== "string" ||
+        !/^[A-Za-z0-9._/-]+$/.test(baseRef) || baseRef.includes("..") || baseRef.startsWith("-")) {
+      throw new Error("Codespace HEAD changed since approval. Inspect the workspace again and approve a fresh task.");
+    }
+    const fetchedBase = await git(ROOT, ["rev-parse", "--verify", "refs/remotes/origin/" + baseRef]);
+    if (fetchedBase !== approval.baseSha) {
+      throw new Error("Hosted base commit does not match the exact fetched origin ref.");
+    }
+  }
   await git(ROOT, ["worktree", "add", "--detach", directory, approval.baseSha], 30_000);
   try {
     await git(directory, ["switch", "-c", branch], 15_000);
