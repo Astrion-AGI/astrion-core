@@ -144,6 +144,23 @@ begin
     raise exception 'Exhausted command was not moved to dead_letter.';
   end if;
 
+  -- Engineering CI finalization is accepted by the queue and routed only to the hosted controller.
+  insert into private.evo_control_commands(command, payload)
+  values ('engineering_task_finalize', '{"taskId":"task-finalize-0001"}'::jsonb)
+  returning id into v_id;
+
+  v_claim := public.evo_claim_command();
+  if v_claim is not null then
+    raise exception 'Codespace worker claimed the hosted engineering finalization command.';
+  end if;
+  v_claim := public.evo_claim_controller_command();
+  if v_claim is null or (v_claim->>'id')::uuid <> v_id then
+    raise exception 'Hosted controller did not claim the engineering finalization command.';
+  end if;
+  if not public.evo_complete_command(v_id, '{"readyForOwnerReview":true}'::jsonb, null, false) then
+    raise exception 'Engineering finalization command could not complete.';
+  end if;
+
   -- Workspace filesystem commands remain exclusive to the Codespace worker.
   insert into private.evo_control_commands(command, payload)
   values ('workspace_status', '{}'::jsonb)
