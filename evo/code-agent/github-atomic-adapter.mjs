@@ -1,4 +1,4 @@
-import { validateCodeBranch } from "./write-policy.mjs";
+import { validateCodeBranch, validateCodeTask } from "./write-policy.mjs";
 
 const API_ROOT = "https://api.github.com";
 const API_VERSION = "2022-11-28";
@@ -88,14 +88,21 @@ export function createGitHubAtomicAdapter({
       if (!Array.isArray(treeElements) || treeElements.length < 1 || treeElements.length > 20) {
         throw new Error("An atomic Git tree must contain 1–20 file changes.");
       }
-      const tree = treeElements.map(entry => {
-        if (!entry || entry.mode !== "100644" || entry.type !== "blob" ||
-            typeof entry.path !== "string" || typeof entry.content !== "string") {
-          throw new Error("The atomic Git tree contains an unsupported entry.");
-        }
-        encodePath(entry.path);
-        return { path: entry.path, mode: "100644", type: "blob", content: entry.content };
+      if (typeof baseTreeSha !== "string" || !/^[a-f0-9]{40}$/i.test(baseTreeSha)) {
+        throw new Error("The atomic Git tree needs a valid base tree SHA.");
+      }
+      const validated = validateCodeTask({
+        objective: "Apply approved E.V.O. code proposal.",
+        files: treeElements.map(entry => {
+          if (!entry || entry.mode !== "100644" || entry.type !== "blob") {
+            throw new Error("The atomic Git tree contains an unsupported entry.");
+          }
+          return { path: entry.path, operation: "create", content: entry.content };
+        })
       });
+      const tree = validated.files.map(entry => ({
+        path: entry.path, mode: "100644", type: "blob", content: entry.content
+      }));
       const result = await request("/repos/" + repo + "/git/trees", {
         method: "POST", body: { base_tree: baseTreeSha, tree }
       });
