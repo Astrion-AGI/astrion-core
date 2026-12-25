@@ -5,7 +5,7 @@ const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","browser_health","github_status","github_repositories","codespaces_status","codespaces_start","codespaces_stop","codespaces_restart"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
-const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_read","engineering_task_transition","engineering_task_attach","engineering_task_approve"]);
+const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_read","engineering_task_transition","engineering_task_attach","engineering_task_approve"]);
 const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
@@ -80,22 +80,12 @@ export function validateControlCommand(row) {
         ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(payload.path.split("/").at(-1))) {
       throw new Error("workspace_read requires one allowlisted relative path.");
     }
-  } else if (row.command === "workspace_apply") {
-    exact("taskId", "task", "approval");
-    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
-        !payload.task || typeof payload.task !== "object" || Array.isArray(payload.task) ||
-        !payload.approval || typeof payload.approval !== "object" || Array.isArray(payload.approval) ||
-        JSON.stringify(payload).length > 1_100_000) throw new Error("workspace_apply requires a bounded task and its exact approval.");
   } else if (row.command === "code_generate") {
     exact("goal", "files");
     if (typeof payload.goal !== "string" || !payload.goal.trim() || payload.goal.length > 1000 || !Array.isArray(payload.files)) throw new Error("code_generate requires a bounded goal and source snapshots.");
   } else if (row.command === "code_repair") {
     exact("goal", "previousTask", "files", "testOutput", "attempt");
     if (typeof payload.goal !== "string" || payload.goal.length > 1000 || !Array.isArray(payload.files) || typeof payload.testOutput !== "string" || payload.testOutput.length > 24000 || !Number.isInteger(payload.attempt) || payload.attempt < 1 || payload.attempt > 2) throw new Error("code_repair requires bounded task, source and test-failure evidence.");
-  } else if (row.command === "workspace_test") {
-    exact("taskId", "suite");
-    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
-        !["code-agent", "browser-agent"].includes(payload.suite)) throw new Error("workspace_test requires a valid task ID and approved test suite.");
   } else if (row.command === "navigate") {
     exact("url");
     if (typeof payload.url !== "string" || !payload.url.trim() || payload.url.length > 2048) {
@@ -130,8 +120,6 @@ export function createBrowserApiRequest(command, payload) {
   if (command === "engineering_task_approve") return { workspace: "engineering-task-approve", payload };
   if (command === "workspace_status") return { workspace: "status", payload };
   if (command === "workspace_read") return { workspace: "read", payload };
-  if (command === "workspace_apply") return { workspace: "apply", payload };
-  if (command === "workspace_test") return { workspace: "test", payload };
   if (command === "code_generate") return { workspace: "code-generate", payload };
   if (command === "code_repair") return { workspace: "code-repair", payload };
   if (command === "codespaces_status") return { path: "/integrations/codespaces/status", method: "GET" };
