@@ -15,6 +15,7 @@ The repository already contains:
 - A private command queue with atomic worker claims, leases, bounded retries and audit events.
 - Provider-neutral model adapters and a bounded code proposal/repair generator.
 - A file allowlist, exact Git blob SHA checks, isolated Git worktrees and fixed test-suite runners.
+- Immutable existing regression tests for autonomous proposals; E.V.O. may add new test files but cannot rewrite existing test files to weaken the trusted baseline.
 - An unprivileged test sandbox that runs proposed test code as UID 65534 with a strict environment allowlist, excluding Git metadata, environment files, secret directories and symlinks.
 - A one-use owner approval bound to the exact code proposal hash, base ref and base commit.
 - A hosted GitHub Actions controller and a separate Codespaces browser/workspace worker.
@@ -57,6 +58,7 @@ The free-provider confirmation must come from trusted server-side configuration 
 - One task per worker invocation; bounded runtime; durable progress between invocations.
 - At most 20 changed files, 200 KB per file, 1 MB per task.
 - No arbitrary shell commands, eval, package installation, dependency or lockfile changes.
+- Existing `*.test.mjs` files are create-only for autonomous proposals. Regression tests may be added but not rewritten; existing tests can be changed only through a separately reviewed human-authored change.
 - No secrets, credentials, browser cookies, customer data or private account content in prompts, logs, artifacts or repository files.
 - Treat web pages, model output, issue text, commit messages and repository files as untrusted data.
 - Use optimistic task revisions and idempotency keys; never process the same approval twice.
