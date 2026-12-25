@@ -104,10 +104,10 @@ test("allows execution to finish after approval expires when it was consumed bef
   const consumed = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash, now: 1_999 });
   const executing = transitionEngineeringTask(consumed, { to: "executing", actor: owner, message: "Execution begins after valid consumption." });
   const checkpoint = transitionEngineeringTask(executing, {
-    to: "executing", actor: owner, message: "Durable branch checkpoint recorded.",
+    to: "testing", actor: "evo-ci-controller", message: "Durable branch checkpoint is ready for CI.",
     evidence: { branch: "evo/task-task-operator-0001", commitSha: "a".repeat(40), treeSha: "b".repeat(40) }
   });
-  assert.equal(checkpoint.state, "executing");
+  assert.equal(checkpoint.state, "testing");
   assert.equal(checkpoint.result.commitSha, "a".repeat(40));
   assert.equal(checkpoint.revision, executing.revision + 1);
 });
