@@ -20,6 +20,11 @@ var lateral_offset := 0.0
 var car: Node3D
 var camera: Camera3D
 var speed_label: Label
+var lap_label: Label
+var race_elapsed := 0.0
+var lap_started_at := 0.0
+var completed_laps := 0
+var best_lap_time := -1.0
 var world_environment: Environment
 var sun: DirectionalLight3D
 var pause_button: Button
@@ -331,7 +336,7 @@ func _build_hud() -> void:
 
 	var info_panel := PanelContainer.new()
 	info_panel.position = Vector2(24.0, 24.0)
-	info_panel.custom_minimum_size = Vector2(360.0, 52.0)
+	info_panel.custom_minimum_size = Vector2(400.0, 76.0)
 	hud.add_child(info_panel)
 
 	var info_column := VBoxContainer.new()
@@ -340,6 +345,10 @@ func _build_hud() -> void:
 	speed_label.text = "ASTRION RACING  |  0 km/h  |  LAP 01"
 	speed_label.add_theme_font_size_override("font_size", 22)
 	info_column.add_child(speed_label)
+	lap_label = Label.new()
+	lap_label.text = "LAP 01  |  TIME 00:00.00  |  BEST --:--.--"
+	lap_label.add_theme_font_size_override("font_size", 16)
+	info_column.add_child(lap_label)
 
 	var top_bar := HBoxContainer.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -462,12 +471,30 @@ func _process(delta: float) -> void:
 	else:
 		speed = move_toward(speed, 0.0, 10.0 * delta)
 
+	race_elapsed += delta
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
 	lateral_offset = clampf(lateral_offset + steering * (5.0 + absf(speed) * 0.08) * delta, -ROAD_WIDTH * 0.5 + 2.0, ROAD_WIDTH * 0.5 - 2.0)
 	_update_car_pose(delta)
 
-	var lap_number := maxi(1, int(floor(maxf(track_angle, 0.0) / TAU)) + 1)
-	speed_label.text = "ASTRION RACING  |  %d km/h  |  LAP %02d" % [int(absf(speed) * 3.6), lap_number]
+	var crossed_lap := int(floor(maxf(track_angle, 0.0) / TAU))
+	if crossed_lap > completed_laps:
+		completed_laps = crossed_lap
+		var finished_lap_time := race_elapsed - lap_started_at
+		if best_lap_time < 0.0 or finished_lap_time < best_lap_time:
+			best_lap_time = finished_lap_time
+		lap_started_at = race_elapsed
+
+	var lap_number := completed_laps + 1
+	var current_lap_time := race_elapsed - lap_started_at
+	speed_label.text = "ASTRION RACING  |  %d km/h" % int(absf(speed) * 3.6)
+	lap_label.text = "LAP %02d  |  TIME %s  |  BEST %s" % [lap_number, _format_race_time(current_lap_time), "--:--.--" if best_lap_time < 0.0 else _format_race_time(best_lap_time)]
+
+func _format_race_time(seconds: float) -> String:
+	var centiseconds := int(floor(seconds * 100.0))
+	var minutes := int(centiseconds / 6000)
+	var whole_seconds := int(centiseconds / 100) % 60
+	var hundredths := centiseconds % 100
+	return "%02d:%02d.%02d" % [minutes, whole_seconds, hundredths]
 
 func _material(color: Color, roughness: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
