@@ -100,6 +100,46 @@ jobs:
             exit 1
           fi
           grep -F "ASTRION Racing simulation passed" /tmp/godot-simulation.log
+
+      - name: Capture a real rendered frame with software OpenGL
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri mesa-utils
+          command -v xvfb-run
+          command -v godot
+          mkdir -p build
+          xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" \
+            env LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+            glxinfo -B
+          set -o pipefail
+          ASTRION_CAPTURE_PATH="$GITHUB_WORKSPACE/build/astrion-racing-visual-smoke.png" \
+            xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" \
+              env LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+              godot --verbose --audio-driver Dummy --path games/astrion-racing --rendering-method gl_compatibility \
+                --resolution 1280x720 --windowed --script res://tests/render_capture.gd \
+                2>&1 | tee /tmp/godot-render.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Rendered-frame capture exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:|render capture failed' /tmp/godot-render.log; then
+            echo "::error::Godot reported a rendered-frame capture failure"
+            exit 1
+          fi
+          grep -F "ASTRION rendered-frame visual smoke test passed" /tmp/godot-render.log
+          test -s build/astrion-racing-visual-smoke.png
+
+      - name: Upload rendered-frame diagnostic
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrion-racing-visual-smoke
+          path: build/astrion-racing-visual-smoke.png
+          if-no-files-found: error
+          retention-days: 7
+
   export-android-debug:
     name: Build Android debug APK
     needs: validate
