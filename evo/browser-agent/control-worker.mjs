@@ -1,13 +1,12 @@
 import { spawn, execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
-import { randomBytes } from "node:crypto";
 import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, runWorkspaceTests, removeWorkspaceTask } from "../code-agent/workspace-agent.mjs";
-import { executeApprovedEngineeringTask } from "../code-agent/hosted-engineering-executor.mjs";
+import { processOneLeasedEngineeringTask as runOneLeasedEngineeringTask } from "../code-agent/hosted-engineering-worker.mjs";
 import { readEngineeringTaskSnapshots } from "../code-agent/engineering-source-reader.mjs";
 import { createAutonomyMission, evaluateAutonomyAction } from "../code-agent/autonomy-kernel.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
@@ -150,49 +149,17 @@ function startEngineeringTaskHeartbeat(taskId) {
 }
 
 async function processOneLeasedEngineeringTask() {
-  const claim = await engineeringTaskStore.claimNext(WORKER_ID);
-  if (!claim) return false;
-  const taskId = claim.task_id;
-  const stored = { snapshot: claim.snapshot, revision: claim.revision };
-  if (typeof taskId !== "string" || stored.snapshot?.taskId !== taskId ||
-      claim.lease_owner !== WORKER_ID || stored.snapshot.revision !== stored.revision) {
-    throw new Error("Hosted engineering task lease returned an inconsistent snapshot.");
-  }
-  if (stored.snapshot.repository !== "Astrion-AGI/astrion-core" ||
-      typeof stored.snapshot.baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(stored.snapshot.baseSha)) {
-    const blocked = transitionEngineeringTask(stored.snapshot, {
-      to: "blocked", actor: "evo-hosted-worker",
-      message: "Hosted execution requires the ASTRION repository and an exact pinned base commit."
-    });
-    await engineeringTaskStore.save(blocked, stored.revision);
-    await engineeringTaskStore.release(taskId, WORKER_ID);
-    return true;
-  }
-
-  const stopHeartbeat = startEngineeringTaskHeartbeat(taskId);
-  try {
-    let baseSha = stored.snapshot.result?.hostedExecution?.baseSha || "";
-    if (stored.snapshot.state === "executing") {
-      try { baseSha = await resolveHostedBaseSha(stored.snapshot.baseRef); }
-      catch (error) {
-        console.error("E.V.O. hosted task base ref could not be fetched:", String(error?.message || error).slice(0, 200));
-      }
-    }
-    const execution = await executeApprovedEngineeringTask({
-      stored,
-      store: engineeringTaskStore,
-      workspace: { createWorkspaceTask, removeWorkspaceTask },
-      runTests: runWorkspaceTests,
-      baseSha,
-      nonceFactory: () => randomBytes(16).toString("hex")
-    });
-    console.log("E.V.O. hosted engineering task:", taskId, execution.status);
-  } finally {
-    stopHeartbeat();
-    const released = await engineeringTaskStore.release(taskId, WORKER_ID);
-    if (released !== true) console.error("E.V.O. engineering task lease release was refused:", taskId);
-  }
-  return true;
+  const result = await runOneLeasedEngineeringTask({
+    store: engineeringTaskStore,
+    workerId: WORKER_ID,
+    workspace: { createWorkspaceTask, removeWorkspaceTask },
+    runTests: runWorkspaceTests,
+    resolveBaseSha: resolveHostedBaseSha,
+    startHeartbeat: startEngineeringTaskHeartbeat,
+    onResult: (taskId, status) => console.log("E.V.O. hosted engineering task:", taskId, status),
+    onWarning: (code, taskId, detail) => console.error("E.V.O. hosted engineering warning:", code, taskId, detail || "")
+  });
+  return result.processed;
 }
 
 async function api(pathname, method = "GET", payload) {
