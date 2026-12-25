@@ -35,7 +35,7 @@ DECLARE
   caller uuid := auth.uid();
   new_id uuid;
   hosted_commands text[] := ARRAY[
-    'code_generate','code_repair','engineering_task_create','engineering_task_get',
+    'code_generate','code_repair','engineering_task_create','engineering_task_get','engineering_task_read',
     'engineering_task_transition','engineering_task_attach','engineering_task_approve','engineering_task_requeue'
   ]::text[];
 BEGIN
@@ -49,8 +49,8 @@ BEGIN
     'workspace_status','workspace_read',
     'code_generate','code_repair',
     'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
-    'engineering_task_create','engineering_task_get','engineering_task_transition',
-    'engineering_task_attach','engineering_task_approve'
+    'engineering_task_create','engineering_task_get','engineering_task_read','engineering_task_transition',
+    'engineering_task_attach','engineering_task_approve','engineering_task_requeue'
   ]::text[]) THEN
     RAISE EXCEPTION 'Unsupported workspace command.' USING errcode = '22023';
   END IF;
