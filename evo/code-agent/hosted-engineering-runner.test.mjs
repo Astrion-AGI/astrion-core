@@ -186,7 +186,7 @@ test("hosted lifecycle adapter inspects only the exact pinned Git tree", async (
     execFileImpl: async (command, args) => {
       assert.equal(command, "git");
       assert.deepEqual(args.slice(0, 4), ["ls-tree", "-r", "--name-only", baseSha]);
-      return { stdout: "evo/code-agent/engineering-orchestrator.mjs\\nevo/code-agent/engineering-orchestrator.test.mjs\\n" };
+      return { stdout: "evo/code-agent/engineering-orchestrator.mjs\nevo/code-agent/engineering-orchestrator.test.mjs\n" };
     },
     cwd: "/repo"
   });
