@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { promisify } from "node:util";
 import { execFile as execFileCallback } from "node:child_process";
-import { cp, chmod, lstat, mkdir, rm } from "node:fs/promises";
+import { cp, chmod, lstat, mkdir, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -42,15 +42,25 @@ async function prepareSandboxRoot() {
   await chmod(SANDBOX_ROOT, 0o755);
 }
 
+const SENSITIVE_ENTRY = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.pypirc|\.ssh|\.aws|\.azure|\.kube|\.gnupg|\.config|\.vscode|\.devcontainer|\.github|secrets?|credentials?|tokens?|id_(?:rsa|ed25519)|.*\.(?:pem|key|p12|pfx|jks))$/i;
+
 async function copyUntrustedWorkspace(sourceDirectory, destination) {
-  await cp(sourceDirectory, destination, {
+  const sourceInfo = await lstat(sourceDirectory);
+  if (sourceInfo.isSymbolicLink() || !sourceInfo.isDirectory()) {
+    throw new Error("The untrusted test source must be a real directory, not a symlink.");
+  }
+  const canonicalSource = await realpath(sourceDirectory);
+  if (canonicalSource !== path.resolve(sourceDirectory)) {
+    throw new Error("The untrusted test source path must not traverse a symlink.");
+  }
+  await cp(canonicalSource, destination, {
     recursive: true,
     force: false,
     errorOnExist: true,
     filter: async sourcePath => {
-      if (sourcePath === sourceDirectory) return true;
+      if (sourcePath === canonicalSource) return true;
       const base = path.basename(sourcePath);
-      if (base === ".git" || base === "secrets" || base === ".env" || base.startsWith(".env.")) return false;
+      if (SENSITIVE_ENTRY.test(base) || base === ".git" || base === "secrets") return false;
       const info = await lstat(sourcePath);
       return !info.isSymbolicLink() && (info.isDirectory() || info.isFile());
     }
@@ -73,6 +83,14 @@ export async function runUntrustedTestsInSandbox({
       !Array.isArray(testFiles) || testFiles.length < 1 || testFiles.length > 500 ||
       testFiles.some(file => typeof file !== "string" || path.isAbsolute(file) || file.split(/[\\/]/).some(part => !part || part === "." || part === ".."))) {
     throw new Error("The E.V.O. test sandbox requires a bounded source directory, task ID and relative test-file list.");
+  }
+
+  const sourceInfo = await lstat(sourceDirectory).catch(error => {
+    if (error.code === "ENOENT") throw new Error("The untrusted test source directory does not exist.");
+    throw error;
+  });
+  if (sourceInfo.isSymbolicLink() || !sourceInfo.isDirectory()) {
+    throw new Error("The untrusted test source must be a real directory, not a symlink.");
   }
 
   await prepareSandboxRoot();
@@ -141,5 +159,5 @@ export const TEST_SANDBOX_POLICY = Object.freeze({
   uid: 65534,
   networkIsolation: "isolated network namespace; loopback only",
   environment: ["PATH", "HOME", "TMPDIR", "TMP", "TEMP", "CI", "NODE_ENV", "PLAYWRIGHT_BROWSERS_PATH"],
-  excludedEntries: [".git", ".env", ".env.*", "secrets", "symlinks"]
+  excludedEntries: [".git", ".github", ".devcontainer", ".vscode", ".env", ".env.*", ".npmrc", ".netrc", ".pypirc", ".ssh", ".aws", ".azure", ".kube", ".gnupg", ".config", "secrets", "credentials", "tokens", "private-key-files", "symlinks"]
 });
