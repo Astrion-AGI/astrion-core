@@ -240,13 +240,13 @@ export async function runWorkspaceTests({ taskId, suite }) {
     return {
       taskId, suite, passed: result.passed, durationMs: Date.now() - startedAt, dependencySetup,
       exitCode: result.exitCode, timedOut: result.timedOut,
-      sandboxed: result.sandboxed, testIdentity: result.identity,
+      sandboxed: result.sandboxed, testIdentity: result.identity, network: result.network,
       output: (result.stdout + result.stderr + (result.error ? "\n" + result.error : "")).slice(-MAX_OUTPUT)
     };
   } catch (error) {
     return { taskId, suite, passed: false, durationMs: Date.now() - startedAt, dependencySetup,
       exitCode: Number.isInteger(error.code) ? error.code : null,
-      timedOut: error.killed || error.signal === "SIGTERM",
+      timedOut: error.killed || error.signal === "SIGTERM", sandboxed: false, testIdentity: null, network: null,
       output: String((error.stdout || "") + (error.stderr || "") + "\n" + (error.message || "")).slice(-MAX_OUTPUT) };
   }
 }
