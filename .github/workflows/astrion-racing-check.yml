@@ -121,7 +121,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          godot --headless --path games/astrion-racing res://tests/vehiclebody_benchmark.tscn 2>&1 | tee /tmp/godot-vehiclebody.log
+          godot --headless --path games/astrion-racing --quit-after 700 res://tests/vehiclebody_benchmark.tscn 2>&1 | tee /tmp/godot-vehiclebody.log
           godot_status=${PIPESTATUS[0]}
           if [ "$godot_status" -ne 0 ]; then
             echo "::error::VehicleBody3D benchmark exited with status $godot_status"
