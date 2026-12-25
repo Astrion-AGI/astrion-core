@@ -69,8 +69,16 @@ func _run_simulation() -> void:
 	_assert(race.speed >= 0.0, "Braking must never reverse the vehicle.")
 
 	# Force a controlled barrier contact and verify speed loss plus lateral clamping.
+	var barrier_limit := RacingMain.ROAD_WIDTH * 0.5 - 2.0
+	var barrier_position: Vector2 = race.physics_state["position"]
+	var barrier_angle := atan2(barrier_position.y / RacingMain.TRACK_RADIUS_Z, barrier_position.x / RacingMain.TRACK_RADIUS_X)
+	var barrier_center: Vector3 = race._oval_point(barrier_angle)
+	var barrier_side: Vector3 = race._oval_side(barrier_angle)
+	var barrier_side_2d := Vector2(barrier_side.x, barrier_side.z)
+	race.physics_state["position"] = Vector2(barrier_center.x, barrier_center.z) + barrier_side_2d * barrier_limit
+	race.physics_state["longitudinal_speed"] = 40.0
 	race.speed = 40.0
-	race.lateral_offset = RacingMain.ROAD_WIDTH * 0.5 - 2.0
+	race.lateral_offset = barrier_limit
 	race.steering = 1.0
 	race.touch_left = true
 	race._process(STEP)
