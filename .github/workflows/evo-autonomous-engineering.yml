@@ -7,6 +7,10 @@ on:
       - feat/evo-hosted-engineering-executor
     paths:
       - "evo/code-agent/**"
+      - "evo/browser-agent/**"
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/evo-hosted-control-worker.yml"
       - "evo/AUTONOMOUS_ENGINEERING_AGENT.md"
       - ".github/workflows/evo-autonomous-engineering.yml"
   workflow_dispatch:
