@@ -185,6 +185,33 @@ test("recovers a worker stopped after test evidence was persisted without rewrit
   assert.deepEqual(store.saves, ["ready_for_review"]);
 });
 
+test("recovers persisted failing test evidence into a bounded repair state", async () => {
+  const task = executingTask({
+    state: "testing",
+    result: {
+      repairAttempt: 1,
+      testOutput: "[code-agent]\nfixture failure",
+      passedSuites: [],
+      hostedExecution: {
+        status: "tests_failed",
+        testsPassed: false,
+        baseSha: "a".repeat(40),
+        tests: [{ suite: "code-agent", passed: false, output: "fixture failure" }]
+      }
+    }
+  });
+  const store = createStore(task);
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision }, store, workspace,
+    runTests: async () => { throw new Error("A recovered task must not rerun completed suites."); },
+    baseSha: "a".repeat(40), now, nonceFactory: () => "e".repeat(32)
+  });
+  assert.equal(result.status, "repairing");
+  assert.equal(result.snapshot.result.repairAttempt, 1);
+  assert.match(result.snapshot.result.testOutput, /fixture failure/);
+  assert.deepEqual(store.saves, ["repairing"]);
+});
+
 test("blocks if persisted testing state has no recoverable evidence", async () => {
   const task = executingTask({ state: "testing", revision: 8, result: null });
   const store = createStore(task);
