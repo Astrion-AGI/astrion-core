@@ -115,15 +115,30 @@ export async function applyApprovedEngineeringProposal({
     branchCommitSha = assertSha(existing.sha, "Existing task branch commit SHA");
   }
 
+  const changedFiles = preflight.map(file => ({ path: file.path, operation: file.operation }));
+  const checkpointTask = transitionEngineeringTask(executingTask, {
+    to: "executing",
+    actor: approvedBy,
+    message: "Atomic task branch is confirmed; execution checkpoint recorded for crash recovery.",
+    evidence: {
+      branch: branchName,
+      commitSha: branchCommitSha,
+      treeSha,
+      baseCommitSha: expectedBaseSha,
+      changedFiles,
+      approvalConsumed: true
+    }
+  });
+
   return Object.freeze({
-    task: executingTask,
+    task: checkpointTask,
     repository: task.repository,
     baseRef: task.baseRef,
     baseCommitSha: expectedBaseSha,
     branch: branchName,
     commitSha: branchCommitSha,
     treeSha,
-    changedFiles: preflight.map(file => ({ path: file.path, operation: file.operation })),
+    changedFiles,
     approvalConsumed: true,
     writesPerformed: true,
     testsExecuted: false,
