@@ -325,7 +325,7 @@ test("rejects an altered proposal hash before recording approval", async () => {
   const handle = handlerFor({ store, adapter });
   await assert.rejects(handle("engineering-task-approve", {
     taskId, taskHash: "f".repeat(64)
-  }, owner), /approval hash|proposal hash/i);
+  }, owner), /Approval must bind to the exact SHA-256 code proposal/);
   assert.equal(store.current().state, "awaiting_approval");
   assert.equal(state.treeWrites, 0);
   assert.equal(state.branchCalls, 0);
@@ -373,7 +373,7 @@ test("rejects CI evidence for a different commit without advancing task state", 
   await handle("engineering-task-approve", { taskId, taskHash }, owner);
   await assert.rejects(
     handle("engineering-task-approve", { taskId, taskHash, phase: "finalize" }, owner),
-    /exact execution commit/i
+    /different commit/i
   );
   assert.equal(store.current().state, "testing");
 });
