@@ -180,7 +180,7 @@ export async function executeApprovedEngineeringTask({
     });
 
     const suites = selectHostedTestSuites(proposal);
-    for (const suite of suites) {
+    const testResults = await Promise.all(suites.map(async suite => {
       let result;
       try {
         result = await runTests({ taskId: task.taskId, suite });
@@ -195,13 +195,14 @@ export async function executeApprovedEngineeringTask({
       if (!result || typeof result.passed !== "boolean") {
         result = { taskId: task.taskId, suite, passed: false, output: "Test adapter returned an invalid result." };
       }
-      tests.push({
+      return {
         suite,
         passed: result.passed,
         durationMs: Number.isFinite(result.durationMs) ? Math.max(0, Math.floor(result.durationMs)) : null,
         output: shortOutput(result.output || "")
-      });
-    }
+      };
+    }));
+    tests.push(...testResults);
     await workspace.removeWorkspaceTask({ taskId: task.taskId });
   } catch (error) {
     const evidence = {
