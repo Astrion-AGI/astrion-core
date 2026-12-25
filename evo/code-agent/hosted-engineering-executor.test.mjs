@@ -106,12 +106,37 @@ test("executes an expired-but-validly-consumed approval and reaches ready_for_re
   });
   assert.equal(result.status, "ready_for_review");
   assert.equal(workspaceCalls, 1);
-  assert.deepEqual(store.saves, ["testing", "ready_for_review"]);
+  assert.deepEqual(store.saves, ["testing", "testing", "ready_for_review"]);
   assert.equal(result.evidence.testsPassed, true);
   assert.ok(result.evidence.tests.every(item => item.sandboxed === true && item.testIdentity === "uid:65534" && item.network === "loopback-only"));
   assert.equal(result.evidence.commitCreated, false);
   assert.equal(result.evidence.pullRequestCreated, false);
   assert.equal(result.snapshot.state, "ready_for_review");
+});
+
+test("persists a non-replayable execution marker before the first workspace write", async () => {
+  const task = executingTask();
+  const store = createStore(task);
+  let markerObserved = false;
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision },
+    store,
+    workspace: {
+      async createWorkspaceTask(args) {
+        markerObserved = store.current.snapshot.state === "testing" &&
+          store.current.snapshot.result.hostedExecution.status === "execution_started" &&
+          store.current.snapshot.result.hostedExecution.tests.length === 0;
+        return workspace.createWorkspaceTask(args);
+      },
+      async removeWorkspaceTask(args) { return workspace.removeWorkspaceTask(args); }
+    },
+    runTests: async () => ({ passed: true }),
+    baseSha: "a".repeat(40),
+    now,
+    nonceFactory: () => "f".repeat(32)
+  });
+  assert.equal(markerObserved, true);
+  assert.equal(result.status, "ready_for_review");
 });
 
 test("persists failed test evidence and opens a bounded repair cycle", async () => {
@@ -131,7 +156,7 @@ test("persists failed test evidence and opens a bounded repair cycle", async () 
   assert.ok(result.evidence.tests.some(item => !item.passed));
   assert.match(result.snapshot.result.testOutput, /fixture failure/);
   assert.equal(result.snapshot.result.repairAttempt, 0);
-  assert.deepEqual(store.saves, ["testing", "repairing"]);
+  assert.deepEqual(store.saves, ["testing", "testing", "repairing"]);
 });
 
 test("blocks further repair when the bounded repair attempt limit is reached", async () => {
@@ -144,7 +169,7 @@ test("blocks further repair when the bounded repair attempt limit is reached", a
   });
   assert.equal(result.status, "blocked");
   assert.equal(result.snapshot.result.repairAttempt, 2);
-  assert.deepEqual(store.saves, ["testing", "blocked"]);
+  assert.deepEqual(store.saves, ["testing", "testing", "blocked"]);
 });
 
 test("blocks an approval consumed after its expiry", async () => {
@@ -211,6 +236,41 @@ test("recovers persisted failing test evidence into a bounded repair state", asy
   assert.equal(result.snapshot.result.repairAttempt, 1);
   assert.match(result.snapshot.result.testOutput, /fixture failure/);
   assert.deepEqual(store.saves, ["repairing"]);
+});
+
+test("blocks an interrupted execution-start marker without replaying workspace writes", async () => {
+  const task = executingTask({
+    state: "testing",
+    revision: 8,
+    result: {
+      repairAttempt: 0,
+      hostedExecution: {
+        status: "execution_started",
+        testsPassed: false,
+        tests: [],
+        baseSha: "a".repeat(40)
+      }
+    }
+  });
+  const store = createStore(task);
+  let workspaceCalls = 0;
+  let testCalls = 0;
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision },
+    store,
+    workspace: {
+      async createWorkspaceTask() { workspaceCalls++; },
+      async removeWorkspaceTask() { return { removed: true }; }
+    },
+    runTests: async () => { testCalls++; return { passed: true }; },
+    baseSha: "a".repeat(40),
+    now
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.snapshot.result.hostedExecution.status, "interrupted");
+  assert.equal(workspaceCalls, 0);
+  assert.equal(testCalls, 0);
+  assert.deepEqual(store.saves, ["blocked"]);
 });
 
 test("blocks if persisted testing state has no recoverable evidence", async () => {
