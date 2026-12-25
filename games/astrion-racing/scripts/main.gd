@@ -36,7 +36,7 @@ var touch_left := false
 var touch_right := false
 var opponent_cars: Array[Node3D] = []
 var opponent_angles: Array[float] = []
-var opponent_speeds: Array[float] = [72.0, 78.0, 84.0]
+var opponent_speeds: Array[float] = [58.0, 62.0, 66.0]
 var opponent_offsets: Array[float] = [-3.4, 0.0, 3.4]
 var race_position_label: Label
 var _box_material_cache: Dictionary = {}
