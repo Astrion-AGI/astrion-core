@@ -42,6 +42,31 @@ INSERT INTO private.evo_engineering_tasks (
   )
 );
 
+-- Task history returns only metadata for the supplied owner and stays service-role-only.
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
+DO $history$
+DECLARE
+  history jsonb;
+BEGIN
+  history := public.evo_list_engineering_tasks('31111111-1111-4111-8111-111111111111'::uuid, 50);
+  IF jsonb_array_length(history) <> 1
+     OR history->0->>'task_id' <> 'task-owner-read-001' THEN
+    RAISE EXCEPTION 'Owner task history did not return the expected owner-scoped metadata.';
+  END IF;
+  IF history::text ILIKE '%snapshot%'
+     OR history::text ILIKE '%approval%'
+     OR history::text ILIKE '%credential%' THEN
+    RAISE EXCEPTION 'Owner task history exposed a sensitive task field.';
+  END IF;
+  history := public.evo_list_engineering_tasks('32222222-2222-4222-8222-222222222222'::uuid, 50);
+  IF jsonb_array_length(history) <> 0 THEN
+    RAISE EXCEPTION 'Owner task history returned another owner''s records.';
+  END IF;
+END;
+$history$;
+RESET ROLE;
+
 -- A testing task is used to verify the service-role-only idempotent finalization enqueue.
 INSERT INTO private.evo_engineering_tasks (
   task_id, requested_by, repository, base_ref, state, revision, snapshot
