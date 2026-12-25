@@ -290,6 +290,10 @@ export function createEngineeringTaskCommandHandler({
     if (workspace === "engineering-task-create") {
       if (!ownerId) throw new Error("An authenticated owner is required to create an engineering task.");
       if (payload.repository !== allowedRepository) throw new Error("Engineering tasks are restricted to the configured ASTRION repository.");
+      if (payload.autoGenerate === true &&
+          (env.ASTRION_EVO_AUTOPREPARE_ENABLED !== "true" || env.ASTRION_EVO_FREE_PROVIDER_CONFIRMED !== "true")) {
+        throw new Error("Autonomous planning is disabled. It requires both ASTRION_EVO_AUTOPREPARE_ENABLED=true and ASTRION_EVO_FREE_PROVIDER_CONFIRMED=true.");
+      }
       const task = createEngineeringTask({ ...payload, requestedBy: ownerId });
       const stored = await store.create(task);
       if (payload.autoGenerate === true) {
