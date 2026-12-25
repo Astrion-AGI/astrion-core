@@ -55,11 +55,11 @@ test("allows model proposals only in the right state and with an explicitly conf
 });
 
 test("requires an exact consumed owner approval before isolated writes", () => {
-  const approval = { scope: "exact-code-task", taskHash: task.proposalHash, approvedBy: task.requestedBy, expiresAt: 2000, consumed: true };
+  const approval = { scope: "exact-code-task", taskHash: task.proposalHash, approvedBy: task.requestedBy, expiresAt: 2000, consumed: true, consumedAt: new Date(500).toISOString() };
   assert.equal(evaluateAutonomyAction({ action: "write_isolated_worktree", mission, task, now: 1000 }).decision, "wait_for_owner");
   assert.equal(evaluateAutonomyAction({ action: "write_isolated_worktree", mission, task, approval, now: 1000 }).decision, "allow");
   assert.equal(evaluateAutonomyAction({ action: "write_isolated_worktree", mission, task, approval: { ...approval, taskHash: "b".repeat(64) }, now: 1000 }).decision, "wait_for_owner");
-  assert.equal(evaluateAutonomyAction({ action: "write_isolated_worktree", mission, task, approval: { ...approval, expiresAt: 999 }, now: 1000 }).decision, "wait_for_owner");
+  assert.equal(evaluateAutonomyAction({ action: "write_isolated_worktree", mission, task, approval: { ...approval, expiresAt: 999, consumedAt: new Date(1000).toISOString() }, now: 1000 }).decision, "wait_for_owner");
   assert.equal(evaluateAutonomyAction({ action: "write_isolated_worktree", mission, task: { ...task, state: "planning" }, approval, now: 1000 }).decision, "deny");
 });
 
@@ -71,7 +71,7 @@ test("requires a second exact approval before publishing a pull request", () => 
 });
 
 test("always denies high-impact or out-of-scope actions even if approval is supplied", () => {
-  const approval = { scope: "exact-code-task", taskHash: task.proposalHash, approvedBy: task.requestedBy, expiresAt: 9999999999999, consumed: true };
+  const approval = { scope: "exact-code-task", taskHash: task.proposalHash, approvedBy: task.requestedBy, expiresAt: 9999999999999, consumed: true, consumedAt: new Date(Date.now() - 1000).toISOString() };
   for (const action of AUTONOMY_KERNEL_POLICY.alwaysForbidden) {
     assert.equal(evaluateAutonomyAction({ action, mission, task, approval }).decision, "deny", action);
   }
