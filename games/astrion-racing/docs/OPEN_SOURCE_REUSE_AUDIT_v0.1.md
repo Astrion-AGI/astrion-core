@@ -154,3 +154,26 @@ Repository: https://github.com/stuntrally/stuntrally
 2. **Kenney Starter Kit Racing** — best lightweight reference for vehicle visual response and modular track assets; selected CC0 assets may be considered after device testing.
 3. **SuperTuxKart** — best mature arcade-gameplay and Android-readability reference; GPL code and mixed asset licences mean reference-only for now.
 4. **Stunt Rally** — best rally/terrain/track-editor research reference; GPL-3.0, C++/OGRE and large footprint mean reference-only for now.
+
+
+## Candidate 5 — VehicleBody3D proposal supplied for evaluation
+
+Official Godot 4.4 documentation:
+- https://docs.godotengine.org/en/4.4/classes/class_vehiclebody3d.html
+- https://docs.godotengine.org/en/4.4/classes/class_vehiclewheel3d.html
+
+### Assessment
+
+The proposal is a useful third physics candidate, but its sample code is illustrative and is not ready to paste into ASTRION:
+
+1. It defines `_physics_process` twice across the main controller and drift snippet. In GDScript, combine the logic into one method; a second same-name method does not extend the first.
+2. `Input.get_axis("back", "forward")` returns a signed axis. Treating negative throttle as braking means the `back` action is a brake, not reverse. That can be intentional for arcade controls, but should be explicit.
+3. Godot 4.4 docs recommend engine force around 25–50 and brake 25–30 for a vehicle mass of 1000. The proposed 300 engine force is not a safe starting value; tune relative to vehicle mass and desired acceleration.
+4. The four `VehicleWheel3D` nodes must exist at the exact paths used by the script; front wheels need `use_as_steering`, and driven wheels need `use_as_traction`. Otherwise the controls can appear to work while the car does not move/steer as expected.
+5. The code's drift values (rear friction 1.0, normal 3.0) are arbitrary. Godot describes 1.0 as normal grip, so drift grip must be tuned relative to baseline wheel/surface friction and tested rather than assumed.
+6. `gravity_scale` and low centre of gravity can be tested, but increasing gravity 2–3× is not a universal improvement; it can worsen ramp/airtime behavior and suspension response.
+7. The camera recommendation is sound: use a smoothed follow camera with damping and avoid parenting it rigidly to the vehicle's full pitch/roll.
+
+### Decision
+
+Include VehicleBody3D as a third isolated benchmark, not as a production replacement. Use the same test inputs, course, camera, and scoring metrics as the Turbo-style force-driven RigidBody3D and Kenney-style rolling sphere. Measure handling stability, corner grip, drift controllability, braking, ramp response, frame time and Android export. Keep ASTRION's existing playable build intact until the comparison proves a clear winner.
