@@ -12,8 +12,12 @@ declare
   v_live_token uuid;
 begin
   insert into private.evo_control_commands(command, payload)
-  values ('github_issues', '{}'::jsonb)
+  values ('engineering_task_requeue', '{"taskId":"task-owner-requeue-01","reason":"Owner verified the free provider configuration."}'::jsonb)
   returning id into v_id;
+
+  if public.evo_claim_command() is not null then
+    raise exception 'Codespace worker must not claim owner requeue commands.';
+  end if;
 
   v_first := public.evo_claim_controller_command();
   if v_first is null or (v_first->>'id')::uuid <> v_id then
