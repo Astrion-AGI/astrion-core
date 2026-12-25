@@ -170,9 +170,8 @@ test("persistent engineering task queue commands validate bounded owner-scoped i
   assert.throws(() => validateControlCommand({ command: "engineering_task_approve", payload: { taskId: create.taskId, taskHash: "bad" } }), /proposal hash/i);
   assert.equal(createBrowserApiRequest("engineering_task_create", { task: create }).workspace, "engineering-task-create");
   assert.equal(createBrowserApiRequest("engineering_task_get", { taskId: create.taskId }).workspace, "engineering-task-get");
-  assert.deepEqual(validateControlCommand({ command: "engineering_task_finalize", payload: { taskId: create.taskId } }), { taskId: create.taskId });
-  assert.equal(createBrowserApiRequest("engineering_task_finalize", { taskId: create.taskId }).workspace, "engineering-task-finalize");
-  assert.throws(() => validateControlCommand({ command: "engineering_task_finalize", payload: { taskId: "../bad" } }), /task ID/i);
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_approve", payload: { taskId: create.taskId, taskHash: "a".repeat(64), phase: "finalize" } }), { taskId: create.taskId, taskHash: "a".repeat(64), phase: "finalize" });
+  assert.throws(() => validateControlCommand({ command: "engineering_task_approve", payload: { taskId: create.taskId, taskHash: "a".repeat(64), phase: "execute" } }), /phase/i);
   assert.deepEqual(validateControlCommand({ command: "engineering_task_transition", payload: { taskId: create.taskId, to: "planning", message: "Plan the task." } }).to, "planning");
   assert.deepEqual(validateControlCommand({ command: "engineering_task_transition", payload: { taskId: create.taskId, to: "testing", message: "Test progress.", evidence: { passedSuites: ["code-agent"] } } }).evidence, { passedSuites: ["code-agent"] });
   assert.throws(() => validateControlCommand({ command: "engineering_task_attach", payload: { taskId: create.taskId, plan: [], proposal: {}, repairAttempt: 3 } }), /repair count/i);
