@@ -293,7 +293,7 @@ export function createEngineeringTaskCommandHandler({
       const task = createEngineeringTask({ ...payload, requestedBy: ownerId });
       const stored = await store.create(task);
       if (payload.autoGenerate === true) {
-        return autoPrepareTask(stored || { snapshot: task, revision: task.revision }, taskId);
+        return autoPrepareTask(stored || { snapshot: task, revision: task.revision }, payload.taskId);
       }
       return { task: stored?.snapshot || task, revision: stored?.revision ?? task.revision };
     }
