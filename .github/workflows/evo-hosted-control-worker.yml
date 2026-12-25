@@ -173,6 +173,8 @@ jobs:
           ASTRION_SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
           ASTRION_SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
           ASTRION_CODESPACES_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
+          ASTRION_GITHUB_TOKEN: ${{ secrets.ASTRION_GITHUB_TOKEN }}
+          ASTRION_EVO_AUTOPREPARE_ENABLED: ${{ vars.ASTRION_EVO_AUTOPREPARE_ENABLED == 'true' && 'true' || 'false' }}
           ASTRION_CODESPACE_NAME: fictional-robot-vp7jv7p4ww6ghwr69
           ASTRION_EVO_PROVIDER: groq
           ASTRION_EVO_FREE_PROVIDER_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
