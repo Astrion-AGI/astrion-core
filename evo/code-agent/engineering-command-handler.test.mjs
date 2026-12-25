@@ -114,11 +114,13 @@ function successfulJobs() {
   }));
 }
 
-function handlerFor({ store, adapter, ciReaderFactory, enqueueCalls = [] }) {
+function handlerFor({ store, adapter, ciReaderFactory, enqueueCalls = [], now = Date.now, claimIdFactory }) {
   return createEngineeringTaskCommandHandler({
     store,
     getGitHubToken: () => "test-github-token",
     adapterFactory: () => adapter,
+    now,
+    ...(claimIdFactory ? { claimIdFactory } : {}),
     ciReaderFactory: ciReaderFactory || (() => ({
       async findLatestQualityRun() { return { runId: 654321, status: "completed", conclusion: "success" }; },
       async fetchEvidence() { return { run: successfulRun(), jobs: successfulJobs() }; }
@@ -240,17 +242,20 @@ test("executes an exact owner-approved proposal and automatically queues CI fina
   assert.equal(store.current().result.commitSha, commitSha);
 });
 
-test("recovers a branch created before a failed checkpoint save without creating a second branch", async () => {
+test("recovers a branch created before the checkpoint save after the execution lease expires", async () => {
   const store = createStore(awaitingApprovalTask(), { failSaveAt: 2 });
   const { state, adapter } = createAdapterState();
   const enqueued = [];
-  const handle = handlerFor({ store, adapter, enqueueCalls: enqueued });
+  let clock = Date.now();
+  const handle = handlerFor({ store, adapter, enqueueCalls: enqueued, now: () => clock });
   const taskHash = store.current().proposalHash;
 
   await assert.rejects(handle("engineering-task-approve", { taskId, taskHash }, owner), /simulated durable-store interruption/);
-  assert.equal(store.current().state, "awaiting_approval");
+  assert.equal(store.current().state, "executing");
   assert.equal(state.branchExists, true);
+  await assert.rejects(handle("engineering-task-approve", { taskId, taskHash }, owner), /active execution claim/);
 
+  clock += 16 * 60_000;
   const recovered = await handle("engineering-task-approve", { taskId, taskHash }, owner);
   assert.equal(recovered.task.state, "testing");
   assert.equal(recovered.execution.commitSha, commitSha);
@@ -259,24 +264,32 @@ test("recovers a branch created before a failed checkpoint save without creating
   assert.deepEqual(enqueued, [taskId]);
 });
 
-test("recovers a saved execution checkpoint without repeating Git writes", async () => {
-  const store = createStore(awaitingApprovalTask(), { failSaveAt: 3 });
+test("atomic execution claim prevents a concurrent worker from starting duplicate writes", async () => {
+  const store = createStore(awaitingApprovalTask());
   const { state, adapter } = createAdapterState();
-  const enqueued = [];
-  const handle = handlerFor({ store, adapter, enqueueCalls: enqueued });
+  let entered;
+  let release;
+  const enteredPromise = new Promise(resolve => { entered = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  adapter.createTree = async () => {
+    state.treeWrites += 1;
+    entered();
+    await gate;
+    return { sha: treeSha };
+  };
+  const handle = handlerFor({ store, adapter });
   const taskHash = store.current().proposalHash;
-
-  await assert.rejects(handle("engineering-task-approve", { taskId, taskHash }, owner), /simulated durable-store interruption/);
+  const first = handle("engineering-task-approve", { taskId, taskHash }, owner);
+  await enteredPromise;
   assert.equal(store.current().state, "executing");
-  assert.equal(store.current().result.commitSha, commitSha);
-
-  const recovered = await handle("engineering-task-approve", { taskId, taskHash }, owner);
-  assert.equal(recovered.task.state, "testing");
-  assert.equal(recovered.recoveredExecution, true);
+  assert.equal(store.current().approvals[0].consumed, true);
+  await assert.rejects(handle("engineering-task-approve", { taskId, taskHash }, owner), /active execution claim/);
+  release();
+  const completed = await first;
+  assert.equal(completed.task.state, "testing");
   assert.equal(state.treeWrites, 1);
   assert.equal(state.commitWrites, 1);
   assert.equal(state.branchCalls, 1);
-  assert.deepEqual(enqueued, [taskId]);
 });
 
 test("finalization phase verifies the exact proposal hash and records owner-review readiness", async () => {
