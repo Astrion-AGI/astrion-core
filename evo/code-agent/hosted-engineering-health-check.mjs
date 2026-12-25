@@ -5,6 +5,12 @@ import { pathToFileURL } from "node:url";
 const DEFAULT_MAX_AGE_MS = 25 * 60 * 1000;
 const MAX_ACTIVE_AGE_MS = 12 * 60 * 1000;
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const REF = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
+
+function validRef(value) {
+  return typeof value === "string" && REF.test(value) &&
+    !value.includes("..") && !value.includes("//") && !value.endsWith("/");
+}
 
 function timestamp(value) {
   const parsed = typeof value === "string" ? Date.parse(value) : NaN;
@@ -96,17 +102,19 @@ export async function fetchHostedEngineeringHealth({
   repository,
   token,
   enabled,
+  ref = "main",
   fetchImpl = fetch,
   now = Date.now()
 } = {}) {
   if (enabled !== true) return evaluateHostedEngineeringHealth({ enabled: false, now });
   if (typeof repository !== "string" || !REPO.test(repository) ||
       typeof token !== "string" || !token.trim() ||
-      typeof fetchImpl !== "function") {
+      !validRef(ref) || typeof fetchImpl !== "function") {
     return evaluateHostedEngineeringHealth({ enabled: true, runs: null, now });
   }
   const url = "https://api.github.com/repos/" + repository +
-    "/actions/workflows/evo-hosted-engineering-worker.yml/runs?branch=main&per_page=1";
+    "/actions/workflows/evo-hosted-engineering-worker.yml/runs?branch=" +
+    encodeURIComponent(ref) + "&per_page=1";
   let response;
   try {
     response = await fetchImpl(url, {
@@ -145,7 +153,8 @@ if (isMain) {
   const result = await fetchHostedEngineeringHealth({
     repository: process.env.GITHUB_REPOSITORY,
     token: process.env.GITHUB_TOKEN,
-    enabled
+    enabled,
+    ref: process.env.GITHUB_REF_NAME || "main"
   });
   process.stdout.write(JSON.stringify(result) + "\n");
   if (process.env.GITHUB_STEP_SUMMARY) {

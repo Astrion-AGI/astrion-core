@@ -76,7 +76,7 @@ test("does not make an API call while disabled", async () => {
   assert.equal(calls, 0);
 });
 
-test("queries only the worker workflow on main and sends the token as an auth header", async () => {
+test("defaults to main and sends the token as an auth header", async () => {
   let request;
   const result = await fetchHostedEngineeringHealth({
     repository: "Astrion-AGI/astrion-core", token: "test-token",
@@ -118,4 +118,30 @@ test("formats a concise owner-readable workflow summary without raw payloads", (
   assert.match(summary, /latest successful run is stale/);
   assert.match(summary, /Worker run: 456/);
   assert.equal(summary.includes("must not appear"), false);
+});
+
+test("queries the exact current workflow ref, including slash-separated branch names", async () => {
+  let requestedUrl = "";
+  const result = await fetchHostedEngineeringHealth({
+    repository: "Astrion-AGI/astrion-core", token: "test-token",
+    enabled: true, ref: "feat/astrion-racing-foundation", now,
+    fetchImpl: async url => {
+      requestedUrl = url;
+      return { ok: true, json: async () => ({ workflow_runs: [run()] }) };
+    }
+  });
+  assert.equal(result.status, "healthy");
+  assert.match(requestedUrl, /\?branch=feat%2Fastrion-racing-foundation&per_page=1$/);
+});
+
+test("rejects unsafe refs without making a GitHub API request", async () => {
+  let calls = 0;
+  const result = await fetchHostedEngineeringHealth({
+    repository: "Astrion-AGI/astrion-core", token: "test-token",
+    enabled: true, ref: "../main", now,
+    fetchImpl: async () => { calls++; return { ok: true, json: async () => ({ workflow_runs: [run()] }) }; }
+  });
+  assert.equal(result.status, "unknown");
+  assert.equal(result.reason, "invalid_run_history");
+  assert.equal(calls, 0);
 });
