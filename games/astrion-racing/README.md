@@ -36,8 +36,8 @@ The project now contains a generated oval circuit with road edges, barriers, cen
 - Pause and Restart are available in the top-right HUD.
 - Graphics selector: Auto, Performance, Balanced, Ultra. Auto chooses Performance on Android and Balanced on other platforms; this is a conservative starting heuristic, not device benchmarking.
 
-## Free asset research
-See [ASSET_RESEARCH.md](ASSET_RESEARCH.md) for CC0 candidate sources, renderer strategy and the asset-intake checklist. No third-party asset has been imported yet.
+## Free asset research and QA
+See [ASSET_RESEARCH.md](ASSET_RESEARCH.md) for CC0 candidate sources, renderer strategy and the asset-intake checklist. No third-party asset has been imported yet. See [QA_CHECKLIST.md](QA_CHECKLIST.md) for the pending Android device test plan.
 
 ## First run
 Open this folder in Godot 4. The project currently uses procedural primitives, so no external assets are required. Android touch UI is part of the prototype, but Android export and on-device layout/performance still require validation.
