@@ -8,6 +8,13 @@ import path from "node:path";
 const execFile = promisify(execFileCallback);
 const SANDBOX_ROOT = path.join(os.tmpdir(), "astrion-evo-test-sandboxes");
 const SAFE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+const RESOURCE_LIMITS = Object.freeze({
+  maxMemoryBytes: 2_147_483_648,
+  maxProcesses: 64,
+  maxOpenFiles: 256,
+  maxFileBytes: 16_777_216,
+  maxTimeoutMs: 180_000
+});
 
 export function buildIsolatedTestEnvironment({
   home,
@@ -80,9 +87,10 @@ export async function runUntrustedTestsInSandbox({
   }
   if (typeof sourceDirectory !== "string" || !path.isAbsolute(sourceDirectory) ||
       typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId) ||
+      !Number.isInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > RESOURCE_LIMITS.maxTimeoutMs ||
       !Array.isArray(testFiles) || testFiles.length < 1 || testFiles.length > 500 ||
       testFiles.some(file => typeof file !== "string" || path.isAbsolute(file) || file.split(/[\\/]/).some(part => !part || part === "." || part === ".."))) {
-    throw new Error("The E.V.O. test sandbox requires a bounded source directory, task ID and relative test-file list.");
+    throw new Error("The E.V.O. test sandbox requires a bounded source directory, timeout, task ID and relative test-file list.");
   }
 
   const sourceInfo = await lstat(sourceDirectory).catch(error => {
@@ -111,10 +119,18 @@ export async function runUntrustedTestsInSandbox({
       timeout: 30_000, maxBuffer: 20_000, encoding: "utf8", windowsHide: true
     });
     const env = buildIsolatedTestEnvironment({ home, tmp, playwrightBrowsersPath });
+    const cpuSeconds = Math.ceil(timeoutMs / 1000) + 5;
     const sandboxShell = `ip link set lo up && exec sudo -n -u '#65534' -g '#65534' -- sh -c 'echo ASTRION_EVO_TEST_SANDBOX_READY; exec "$@"' sandbox-test "$@"`;
     const args = [
       "-n", "unshare", "--net", "--",
       "sh", "-c", sandboxShell, "astrion-evo-test-sandbox",
+      "prlimit",
+      "--cpu=" + cpuSeconds,
+      "--as=" + RESOURCE_LIMITS.maxMemoryBytes,
+      "--nproc=" + RESOURCE_LIMITS.maxProcesses,
+      "--nofile=" + RESOURCE_LIMITS.maxOpenFiles,
+      "--fsize=" + RESOURCE_LIMITS.maxFileBytes,
+      "--",
       "env", "-i",
       ...Object.entries(env).flatMap(([key, value]) => [key + "=" + value]),
       nodePath, "--test", ...testFiles
@@ -159,5 +175,6 @@ export const TEST_SANDBOX_POLICY = Object.freeze({
   uid: 65534,
   networkIsolation: "isolated network namespace; loopback only",
   environment: ["PATH", "HOME", "TMPDIR", "TMP", "TEMP", "CI", "NODE_ENV", "PLAYWRIGHT_BROWSERS_PATH"],
-  excludedEntries: [".git", ".github", ".devcontainer", ".vscode", ".env", ".env.*", ".npmrc", ".netrc", ".pypirc", ".ssh", ".aws", ".azure", ".kube", ".gnupg", ".config", "secrets", "credentials", "tokens", "private-key-files", "symlinks"]
+  excludedEntries: [".git", ".github", ".devcontainer", ".vscode", ".env", ".env.*", ".npmrc", ".netrc", ".pypirc", ".ssh", ".aws", ".azure", ".kube", ".gnupg", ".config", "secrets", "credentials", "tokens", "private-key-files", "symlinks"],
+  resourceLimits: RESOURCE_LIMITS
 });
