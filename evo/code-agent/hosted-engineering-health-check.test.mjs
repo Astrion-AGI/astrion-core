@@ -113,7 +113,7 @@ test("formats a concise owner-readable workflow summary without raw payloads", (
     status: "stale", message: "The latest successful run is stale.",
     runId: 456, secret: "must not appear"
   });
-  assert.match(summary, /Status: \\*\\*stale\\*\\*/);
+  assert.ok(summary.includes("Status: **stale**"));
   assert.match(summary, /latest successful run is stale/);
   assert.match(summary, /Worker run: 456/);
   assert.equal(summary.includes("must not appear"), false);
