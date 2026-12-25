@@ -19,7 +19,7 @@ export class EngineeringTaskStore {
   }
 
   async rpc(name, payload) {
-    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_engineering_task"].includes(name)) {
+    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_engineering_task", "evo_claim_engineering_task", "evo_heartbeat_engineering_task", "evo_release_engineering_task"].includes(name)) {
       throw new Error("Unsupported E.V.O. task storage operation.");
     }
     const body = JSON.stringify(payload);
@@ -56,6 +56,29 @@ export class EngineeringTaskStore {
     return this.rpc("evo_get_engineering_task", { p_task_id: taskId });
   }
 
+  async claimNext(workerId) {
+    if (typeof workerId !== "string" || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(workerId)) {
+      throw new Error("A valid E.V.O. worker identity is required.");
+    }
+    return this.rpc("evo_claim_engineering_task", { p_worker: workerId });
+  }
+
+  async heartbeat(taskId, workerId) {
+    if (typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId) ||
+        typeof workerId !== "string" || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(workerId)) {
+      throw new Error("A valid E.V.O. task and worker identity are required.");
+    }
+    return this.rpc("evo_heartbeat_engineering_task", { p_task_id: taskId, p_worker: workerId });
+  }
+
+  async release(taskId, workerId) {
+    if (typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId) ||
+        typeof workerId !== "string" || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(workerId)) {
+      throw new Error("A valid E.V.O. task and worker identity are required.");
+    }
+    return this.rpc("evo_release_engineering_task", { p_task_id: taskId, p_worker: workerId });
+  }
+
   async save(task, expectedRevision) {
     if (!task || task.schemaVersion !== 1 || typeof task.taskId !== "string" ||
         !Number.isInteger(expectedRevision) || task.revision !== expectedRevision + 1) {
@@ -71,6 +94,6 @@ export class EngineeringTaskStore {
 
 export const ENGINEERING_TASK_STORE_LIMITS = Object.freeze({
   maxSnapshotBytes: MAX_BODY_BYTES,
-  operations: ["create", "get", "save"],
+  operations: ["create", "get", "save", "claimNext", "heartbeat", "release"],
   concurrency: "optimistic-revision"
 });
