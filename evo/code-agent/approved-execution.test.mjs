@@ -74,6 +74,36 @@ test("applies exact approved proposal as one atomic commit on a task branch", as
   assert.equal(result.task.state, "executing");
 });
 
+test("recovers an already-created task branch after an ambiguous create-ref failure", async () => {
+  const existingCommit = "5".repeat(40);
+  const expectedTree = "3".repeat(40);
+  const adapter = mockAdapter({
+    resolveRef: async (_repository, ref) => ref === "main"
+      ? { sha: baseSha, treeSha }
+      : { sha: existingCommit, treeSha: expectedTree },
+    createBranch: async () => { throw Object.assign(new Error("request timed out after GitHub created the ref"), { status: 500 }); }
+  });
+  const result = await applyApprovedEngineeringProposal({
+    task: approvedTask(), approvedBy: owner, baseCommitSha: baseSha, baseTreeSha: treeSha, adapter, now
+  });
+  assert.equal(result.branch, "evo/task-task-12345678");
+  assert.equal(result.commitSha, existingCommit);
+  assert.equal(result.treeSha, expectedTree);
+  assert.equal(result.approvalConsumed, true);
+});
+
+test("refuses to adopt an existing task branch whose tree differs from the approved proposal", async () => {
+  const adapter = mockAdapter({
+    resolveRef: async (_repository, ref) => ref === "main"
+      ? { sha: baseSha, treeSha }
+      : { sha: "5".repeat(40), treeSha: "6".repeat(40) },
+    createBranch: async () => { throw Object.assign(new Error("reference already exists"), { status: 422 }); }
+  });
+  await assert.rejects(applyApprovedEngineeringProposal({
+    task: approvedTask(), approvedBy: owner, baseCommitSha: baseSha, baseTreeSha: treeSha, adapter, now
+  }), /reference already exists/);
+});
+
 test("derives a bounded deterministic task branch for long task IDs", async () => {
   const task = approvedTask();
   task.taskId = "x".repeat(60);
