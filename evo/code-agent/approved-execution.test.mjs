@@ -133,6 +133,22 @@ test("rejects stale base ref before reading or writing files", async () => {
   assert.equal(adapter.calls.length, 0);
 });
 
+test("pins preflight reads to the exact resolved base commit instead of the moving branch ref", async () => {
+  let inspectedRef = null;
+  const adapter = mockAdapter({
+    readFile: async (_repository, ref) => {
+      inspectedRef = ref;
+      return { content: fileContent, sha: fileSha };
+    }
+  });
+  await applyApprovedEngineeringProposal({
+    task: approvedTask(), approvedBy: owner,
+    baseCommitSha: baseSha, baseTreeSha: treeSha, adapter, now
+  });
+  assert.equal(inspectedRef, baseSha);
+  assert.notEqual(inspectedRef, "main");
+});
+
 test("rejects changed update blob before any Git object or branch is written", async () => {
   const adapter = mockAdapter({ readFile: async () => ({ content: "changed", sha: "6".repeat(40) }) });
   await assert.rejects(applyApprovedEngineeringProposal({
