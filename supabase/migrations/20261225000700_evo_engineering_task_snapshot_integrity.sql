@@ -94,13 +94,21 @@ BEGIN
          OR v_new_approval->>'approvedBy' IS DISTINCT FROM v_row.requested_by::text
          OR v_new_approval->>'taskHash' IS DISTINCT FROM v_row.snapshot->>'proposalHash'
          OR jsonb_typeof(v_new_approval->'consumed') IS DISTINCT FROM 'boolean'
-         OR (v_new_approval->>'consumed')::boolean IS DISTINCT FROM false
          OR jsonb_typeof(v_new_approval->'expiresAt') IS DISTINCT FROM 'number'
          OR v_new_approval->>'at' IS NULL
          OR (v_new_approval->>'at')::timestamptz > now()
          OR (v_new_approval->>'expiresAt')::numeric <= extract(epoch FROM (v_new_approval->>'at')::timestamptz) * 1000
          OR (v_new_approval->>'expiresAt')::numeric > extract(epoch FROM (v_new_approval->>'at')::timestamptz) * 1000 + 900000
          OR (v_new_approval->>'expiresAt')::numeric <= extract(epoch FROM now()) * 1000
+         OR ((v_new_approval->>'consumed')::boolean = false AND
+             (v_state <> 'awaiting_approval' OR v_new_approval ? 'consumedAt'))
+         OR ((v_new_approval->>'consumed')::boolean = true AND
+             (v_state <> 'executing'
+              OR v_new_approval->>'consumedAt' IS NULL
+              OR (v_new_approval->>'consumedAt')::timestamptz < (v_new_approval->>'at')::timestamptz
+              OR (v_new_approval->>'consumedAt')::timestamptz > now()
+              OR (v_new_approval->>'consumedAt')::timestamptz >
+                 to_timestamp((v_new_approval->>'expiresAt')::double precision / 1000.0)))
          OR v_event->>'actor' IS DISTINCT FROM v_row.requested_by::text THEN
         RAISE EXCEPTION 'new approval must be owner-bound, exact-hash, unconsumed, and expire within 15 minutes' USING ERRCODE = '22023';
       END IF;
