@@ -201,16 +201,23 @@ async function prepareBrowserAgentDependencies(directory) {
 
 export async function runWorkspaceTests({ taskId, suite }) {
   const directory = taskDirectory(taskId);
-  if (!["code-agent", "browser-agent"].includes(suite)) throw new Error("Only the code-agent and browser-agent test suites are allowed.");
-  const testDirectory = path.join(directory, "evo", suite);
+  const suites = {
+    "code-agent": { relative: "evo/code-agent", dependencies: false },
+    "browser-agent": { relative: "evo/browser-agent", dependencies: true },
+    product: { relative: "product", dependencies: false },
+    prototype: { relative: "prototype", dependencies: false }
+  };
+  const selected = suites[suite];
+  if (!selected) throw new Error("Only fixed code-agent, browser-agent, product and prototype test suites are allowed.");
+  const testDirectory = path.join(directory, selected.relative);
   const entries = await readdir(testDirectory, { withFileTypes: true });
   const files = entries.filter(entry => entry.isFile() && entry.name.endsWith(".test.mjs"))
-    .map(entry => path.join("evo", suite, entry.name)).sort();
+    .map(entry => path.join(selected.relative, entry.name)).sort();
   if (!files.length) throw new Error("No approved test files were found for this suite.");
   const startedAt = Date.now();
   let dependencySetup = null;
   try {
-    if (suite === "browser-agent") {
+    if (selected.dependencies) {
       dependencySetup = await prepareBrowserAgentDependencies(directory);
     }
     const testEnv = { ...process.env };
