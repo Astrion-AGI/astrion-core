@@ -199,6 +199,11 @@ BEGIN
      OR NOT has_function_privilege('authenticated', 'public.evo_get_workspace_command(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Owner command-result RPC privileges are not correctly scoped.';
   END IF;
+  IF has_function_privilege('anon', 'public.evo_enqueue_engineering_finalize(text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.evo_enqueue_engineering_finalize(text)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.evo_enqueue_engineering_finalize(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Internal CI finalization enqueue RPC is not service-role-only.';
+  END IF;
 END;
 $$;
 
