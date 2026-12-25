@@ -34,6 +34,9 @@ export function validateCodeTask(task) {
     seen.add(path);
     const operation = file.operation;
     if (!["create", "update"].includes(operation)) throw new Error("Only create and update operations are allowed.");
+    if (operation === "update" && /\.test\.mjs$/i.test(path)) {
+      throw new Error("Existing repository tests are immutable to autonomous proposals; add a new test file instead.");
+    }
     if (typeof file.content !== "string" || !file.content.trim()) throw new Error("File content is missing or invalid.");
     if (file.content.length > MAX_FILE_BYTES) throw new Error("File content exceeds the 200 KB limit.");
     const content = file.content;
