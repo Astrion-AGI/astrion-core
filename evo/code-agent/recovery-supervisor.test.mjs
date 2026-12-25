@@ -23,14 +23,14 @@ function taskIn(state, overrides = {}) {
   task = transitionEngineeringTask(task, { to: "inspecting", actor: "worker", message: "Inspect.", at });
   task = transitionEngineeringTask(task, { to: "planning", actor: "worker", message: "Plan.", at });
   if (state === "planning") return { ...task, ...overrides };
-  task = { ...task, proposalHash, approvals: [{
-    scope: "exact-code-task", approvedBy: owner, taskHash: proposalHash,
-    baseRef: task.baseRef, baseSha, consumed: true,
-    consumedAt: "2026-12-25T12:01:00.000Z",
-    expiresAt: Date.parse("2026-12-25T12:10:00.000Z")
-  }] };
+  task = attachEngineeringPlan(task, [{ id: "inspect", kind: "inspect", description: "Inspect the recovery fixture." }], { actor: "worker", at });
+  task = attachEngineeringProposal(task, proposal, { actor: "worker", at });
   task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "worker", message: "Approval.", at });
+  task = recordEngineeringApproval(task, {
+    approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 600_000, at
+  });
   if (state === "awaiting_approval") return { ...task, ...overrides };
+  task = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash });
   task = transitionEngineeringTask(task, { to: "executing", actor: owner, message: "Execute.", at: "2026-12-25T12:02:00.000Z" });
   if (state === "executing") return { ...task, ...overrides };
   task = transitionEngineeringTask(task, { to: "testing", actor: "worker", message: "Write boundary entered.", at: "2026-12-25T12:03:00.000Z", evidence: { hostedExecution: { status: "execution_started" } } });
