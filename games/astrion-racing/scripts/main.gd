@@ -473,7 +473,14 @@ func _process(delta: float) -> void:
 
 	race_elapsed += delta
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
-	lateral_offset = clampf(lateral_offset + steering * (5.0 + absf(speed) * 0.08) * delta, -ROAD_WIDTH * 0.5 + 2.0, ROAD_WIDTH * 0.5 - 2.0)
+	var lateral_limit := ROAD_WIDTH * 0.5 - 2.0
+	var desired_lateral_offset := lateral_offset + steering * (5.0 + absf(speed) * 0.08) * delta
+	var barrier_contact := desired_lateral_offset < -lateral_limit or desired_lateral_offset > lateral_limit
+	lateral_offset = clampf(desired_lateral_offset, -lateral_limit, lateral_limit)
+	if barrier_contact:
+		# Scraping the safety barrier costs speed instead of allowing the car to clip through it.
+		speed = move_toward(speed, 0.0, 30.0 * delta)
+		steering = move_toward(steering, 0.0, 2.5 * delta)
 	_update_car_pose(delta)
 
 	var crossed_lap := int(floor(maxf(track_angle, 0.0) / TAU))
