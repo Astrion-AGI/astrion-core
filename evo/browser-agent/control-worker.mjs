@@ -353,7 +353,7 @@ async function execute(row) {
   }
 
   if (request?.workspace === "code-generate") { assertZeroCostModelPermission("generate_code_proposal", "planning"); return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." }; }
-  if (request?.workspace === "code-repair") { assertZeroCostModelPermission("generate_repair_proposal", "repairing"); return { proposal: await repairCodeTask(payload), requiresOwnerApproval: true, message: "Generated repair proposal only. Review it and approve the exact task before any files are written." };
+  if (request?.workspace === "code-repair") { assertZeroCostModelPermission("generate_repair_proposal", "repairing"); return { proposal: await repairCodeTask(payload), requiresOwnerApproval: true, message: "Generated repair proposal only. Review it and approve the exact task before any files are written." }; }
   if (request) {
     // A hosted runner is ephemeral: start its private browser API on demand.
     // The server inherits provider configuration but never receives the Supabase backend key.
