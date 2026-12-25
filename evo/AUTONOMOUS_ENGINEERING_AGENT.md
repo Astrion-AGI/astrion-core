@@ -62,7 +62,7 @@ The free-provider confirmation must come from trusted server-side configuration 
 - Use optimistic task revisions and idempotency keys; never process the same approval twice.
 - Retry only idempotent reads on transient failures. Never automatically replay writes, navigation, approvals or external actions.
 - Record a bounded audit event for every claim, transition, proposal, approval, test, retry and terminal outcome.
-- Run proposed test code in a disposable copy under UID 65534 with only `PATH`, isolated `HOME`/temporary paths, `CI`, `NODE_ENV` and the read-only Playwright browser cache path. The sandbox currently has no network isolation; this remains a release blocker.
+- Run proposed test code in a disposable copy under UID 65534 with only `PATH`, isolated `HOME`/temporary paths, `CI`, `NODE_ENV` and the read-only Playwright browser cache path. The sandbox runs in a Linux network namespace with loopback only; external network access is blocked and covered by an integration test.
 - Stop and request founder action if provider cost/quota cannot be verified, a secret is missing, a policy check fails, the base ref changes, tests cannot be trusted, or a real-device test is necessary.
 - Never claim a task succeeded unless the persisted result and test evidence confirm it.
 
@@ -76,7 +76,7 @@ The free-provider confirmation must come from trusted server-side configuration 
 - [ ] Integrate the kernel into every remaining Codespaces worker path.
 - [ ] Add adversarial tests proving untrusted task/page/model content cannot override the policy.
 - [x] Run proposed tests in a temporary copy as an unprivileged user with no worker credentials in its environment.
-- [ ] Disable network access from the test sandbox before enabling live hosted execution.
+- [x] Disable external network access from the test sandbox; retain loopback-only access for local server tests.
 
 ### Phase 2 — Codespaces-independent execution
 - [x] Implement a hosted temporary-worktree executor using the GitHub Actions workspace.
