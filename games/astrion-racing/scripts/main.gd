@@ -81,16 +81,25 @@ func _build_world() -> void:
 	world_environment = Environment.new()
 	world_environment.background_mode = Environment.BG_SKY
 	world_environment.sky = Sky.new()
-	world_environment.sky.sky_material = ProceduralSkyMaterial.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.12, 0.25, 0.46)
+	sky_material.sky_horizon_color = Color(0.68, 0.78, 0.86)
+	sky_material.ground_bottom_color = Color(0.075, 0.11, 0.12)
+	sky_material.ground_horizon_color = Color(0.28, 0.34, 0.32)
+	sky_material.sun_angle_max = 24.0
+	sky_material.sun_curve = 0.18
+	world_environment.sky.sky_material = sky_material
+	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world_environment.ambient_light_color = Color(0.55, 0.64, 0.78)
-	world_environment.ambient_light_energy = 0.65
+	world_environment.ambient_light_energy = 0.72
 	world.environment = world_environment
 	add_child(world)
 
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
-	sun.light_energy = 1.15
+	sun.light_energy = 1.25
+	sun.light_color = Color(1.0, 0.94, 0.84)
 	sun.shadow_enabled = true
 	add_child(sun)
 
@@ -107,6 +116,23 @@ func _build_track() -> void:
 	road.mesh = _make_oval_road_mesh()
 	road.material_override = _material(Color(0.12, 0.13, 0.15), 0.9)
 	add_child(road)
+
+	# Alternating racing kerbs make the track edges readable from the chase camera.
+	var kerb_red := MeshInstance3D.new()
+	kerb_red.name = "TrackKerbRed"
+	kerb_red.mesh = _make_kerb_mesh(0)
+	var kerb_red_material := _material(Color(0.82, 0.045, 0.055), 0.78)
+	kerb_red_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	kerb_red.material_override = kerb_red_material
+	add_child(kerb_red)
+
+	var kerb_white := MeshInstance3D.new()
+	kerb_white.name = "TrackKerbWhite"
+	kerb_white.mesh = _make_kerb_mesh(1)
+	var kerb_white_material := _material(Color(0.92, 0.91, 0.84), 0.78)
+	kerb_white_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	kerb_white.material_override = kerb_white_material
+	add_child(kerb_white)
 
 	var barriers := MeshInstance3D.new()
 	barriers.mesh = _make_barrier_mesh()
@@ -144,6 +170,29 @@ func _make_oval_road_mesh() -> ArrayMesh:
 			normals.append(Vector3.UP)
 		var base := index * 4
 		indices.append_array(PackedInt32Array([base, base + 1, base + 2, base + 1, base + 3, base + 2]))
+	return _array_mesh(vertices, normals, indices)
+
+func _make_kerb_mesh(color_index: int) -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for index in range(TRACK_SEGMENTS):
+		if int(index / 2) % 2 != color_index:
+			continue
+		var angle_a := TAU * float(index) / float(TRACK_SEGMENTS)
+		var angle_b := TAU * float(index + 1) / float(TRACK_SEGMENTS)
+		for side_sign in [-1.0, 1.0]:
+			var side_a: Vector3 = _oval_side(angle_a) * side_sign
+			var side_b: Vector3 = _oval_side(angle_b) * side_sign
+			var inner_a: Vector3 = _oval_point(angle_a) + side_a * (ROAD_WIDTH * 0.5 - 0.05) + Vector3.UP * 0.075
+			var outer_a: Vector3 = _oval_point(angle_a) + side_a * (ROAD_WIDTH * 0.5 + 1.05) + Vector3.UP * 0.075
+			var inner_b: Vector3 = _oval_point(angle_b) + side_b * (ROAD_WIDTH * 0.5 - 0.05) + Vector3.UP * 0.075
+			var outer_b: Vector3 = _oval_point(angle_b) + side_b * (ROAD_WIDTH * 0.5 + 1.05) + Vector3.UP * 0.075
+			var base := vertices.size()
+			vertices.append_array(PackedVector3Array([inner_a, outer_a, inner_b, outer_b]))
+			for unused in range(4):
+				normals.append(Vector3.UP)
+			indices.append_array(PackedInt32Array([base, base + 1, base + 2, base + 1, base + 3, base + 2]))
 	return _array_mesh(vertices, normals, indices)
 
 func _make_barrier_mesh() -> ArrayMesh:
@@ -246,7 +295,15 @@ func _build_scenery() -> void:
 	var crowns := MultiMesh.new()
 	crowns.transform_format = MultiMesh.TRANSFORM_3D
 	crowns.mesh = crown_mesh
+	# Configure optional instance channels before allocating the instance buffer.
+	crowns.use_colors = true
 	crowns.instance_count = tree_count
+	var foliage_tones: Array[Color] = [
+		Color(0.055, 0.25, 0.105),
+		Color(0.075, 0.31, 0.13),
+		Color(0.105, 0.34, 0.15),
+		Color(0.065, 0.285, 0.17)
+	]
 
 	var instance_index := 0
 	for index in range(0, TRACK_SEGMENTS, 2):
@@ -258,16 +315,21 @@ func _build_scenery() -> void:
 			var crown_transform := Transform3D(Basis().scaled(Vector3(scale_factor, scale_factor, scale_factor)), tree_position + Vector3.UP * 5.0)
 			trunks.set_instance_transform(instance_index, trunk_transform)
 			crowns.set_instance_transform(instance_index, crown_transform)
+			crowns.set_instance_color(instance_index, foliage_tones[(index + instance_index) % foliage_tones.size()])
 			instance_index += 1
 
 	var trunk_instance := MultiMeshInstance3D.new()
+	trunk_instance.name = "TreeTrunks"
 	trunk_instance.multimesh = trunks
 	trunk_instance.material_override = _material(Color(0.22, 0.12, 0.07), 0.95)
 	add_child(trunk_instance)
 
 	var crown_instance := MultiMeshInstance3D.new()
+	crown_instance.name = "TreeCanopies"
 	crown_instance.multimesh = crowns
-	crown_instance.material_override = _material(Color(0.08, 0.3, 0.13), 0.92)
+	var foliage_material := _material(Color.WHITE, 0.92)
+	foliage_material.vertex_color_use_as_albedo = true
+	crown_instance.material_override = foliage_material
 	add_child(crown_instance)
 
 func _build_car() -> void:
@@ -276,6 +338,30 @@ func _build_car() -> void:
 
 	_add_box_part(car, Vector3(2.08, 0.52, 4.55), Vector3(0.0, 0.14, 0.0), Color(0.035, 0.28, 0.82), 0.24, 0.62)
 	_add_box_part(car, Vector3(1.98, 0.22, 4.25), Vector3(0.0, -0.12, 0.05), Color(0.025, 0.03, 0.045), 0.62)
+	# Aero details: splitter, grille, side skirts and rear diffuser.
+	_add_box_part(car, Vector3(2.12, 0.1, 0.3), Vector3(0.0, -0.17, -2.2), Color(0.012, 0.016, 0.022), 0.42, 0.35)
+	_add_box_part(car, Vector3(0.92, 0.15, 0.065), Vector3(0.0, 0.02, -2.32), Color(0.008, 0.012, 0.018), 0.82)
+	for x in [-0.68, 0.68]:
+		_add_box_part(car, Vector3(0.38, 0.2, 0.07), Vector3(x, 0.04, -2.31), Color(0.012, 0.018, 0.024), 0.72)
+		_add_box_part(car, Vector3(0.11, 0.045, 0.075), Vector3(x, -0.09, -2.29), Color(0.65, 0.78, 0.92), 0.22, 0.35)
+		_add_box_part(car, Vector3(0.13, 0.16, 3.15), Vector3(x * 1.01, -0.16, 0.05), Color(0.018, 0.024, 0.032), 0.58, 0.28)
+	_add_box_part(car, Vector3(1.7, 0.14, 0.28), Vector3(0.0, -0.17, 2.23), Color(0.012, 0.016, 0.022), 0.48, 0.42)
+	for x in [-0.62, -0.22, 0.22, 0.62]:
+		_add_box_part(car, Vector3(0.055, 0.15, 0.3), Vector3(x, -0.19, 2.24), Color(0.08, 0.09, 0.105), 0.48, 0.55)
+	var exhaust_material := _material(Color(0.34, 0.39, 0.45), 0.24)
+	exhaust_material.metallic = 0.92
+	for x in [-0.48, 0.48]:
+		var exhaust := MeshInstance3D.new()
+		var exhaust_mesh := CylinderMesh.new()
+		exhaust_mesh.top_radius = 0.095
+		exhaust_mesh.bottom_radius = 0.095
+		exhaust_mesh.height = 0.18
+		exhaust_mesh.radial_segments = 12
+		exhaust.mesh = exhaust_mesh
+		exhaust.rotation_degrees.x = 90.0
+		exhaust.position = Vector3(x, -0.02, 2.34)
+		exhaust.material_override = exhaust_material
+		car.add_child(exhaust)
 	_add_box_part(car, Vector3(1.92, 0.14, 1.25), Vector3(0.0, 0.47, -1.48), Color(0.035, 0.28, 0.82), 0.24, 0.62)
 	_add_box_part(car, Vector3(1.9, 0.13, 0.82), Vector3(0.0, 0.45, 1.62), Color(0.035, 0.28, 0.82), 0.24, 0.62)
 
