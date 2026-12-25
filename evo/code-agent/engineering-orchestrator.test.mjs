@@ -193,3 +193,19 @@ test("stores bounded repair attempts with the exact proposal and rejects attempt
   assert.match(task.proposalHash, /^[a-f0-9]{64}$/);
   assert.throws(() => attachEngineeringProposal(task, proposal, { actor: "worker", at, repairAttempt: 3 }), /between zero and two/);
 });
+
+
+test("rejects invalid timestamps before creating or mutating durable task events", () => {
+  assert.throws(() => createEngineeringTask({
+    taskId, objective: "Build an operator.", requestedBy: owner,
+    repository: "Astrion-AGI/astrion-core", baseRef: "main", createdAt: "not-a-date"
+  }), /creation timestamp must be a valid date-time/);
+
+  const task = planningTask();
+  assert.throws(() => transitionEngineeringTask(task, {
+    to: "blocked", actor: "worker", message: "Invalid timestamp test.", at: "yesterday-ish"
+  }), /Event timestamp must be a valid date-time/);
+  assert.throws(() => attachEngineeringPlan(task, plan, {
+    actor: "worker", at: "invalid"
+  }), /Event timestamp must be a valid date-time/);
+});
