@@ -101,6 +101,8 @@ export function createHostedLifecycleAdapter({
   store,
   resolveBaseSha = resolveRemoteBranchSha,
   execFileImpl = execFile,
+  generateProposal = ({ goal, files }) => generateCodeTask({ goal, files, env }),
+  generateRepairProposal = args => repairCodeTask({ ...args, env }),
   cwd = env.ASTRION_WORKSPACE_ROOT || env.GITHUB_WORKSPACE || process.cwd()
 } = {}) {
   if (!store) throw new Error("Hosted lifecycle adapter requires durable task storage.");
@@ -145,21 +147,24 @@ export function createHostedLifecycleAdapter({
         { id: "test", kind: "test", description: "Run only fixed, isolated regression suites selected from the changed roots." },
         { id: "review", kind: "review", description: "Present exact diff and test evidence for owner review." }
       ],
-      readSnapshots: ({ task, paths }) => readEngineeringTaskSnapshots({
-        payload: { taskId: task.taskId, paths },
-        requestedBy: task.requestedBy,
-        store: readOnlyStore,
-        resolveBaseSha: ref => resolveBaseSha(ref, { signal, cwd, execFileImpl }),
-        readBlob: async ({ baseSha, path: filePath }) => {
-          const result = await execFileImpl("git", ["show", baseSha + ":" + filePath], {
-            cwd, timeout: 10_000, maxBuffer: 220_000, encoding: "utf8",
-            windowsHide: true, ...(signal ? { signal } : {})
-          });
-          return String(result.stdout || "");
-        }
-      }),
-      generateProposal: ({ goal, files }) => generateCodeTask({ goal, files, env }),
-      generateRepairProposal: args => repairCodeTask({ ...args, env })
+      readSnapshots: async ({ task, paths }) => {
+        const source = await readEngineeringTaskSnapshots({
+          payload: { taskId: task.taskId, paths },
+          requestedBy: task.requestedBy,
+          store: readOnlyStore,
+          resolveBaseSha: ref => resolveBaseSha(ref, { signal, cwd, execFileImpl }),
+          readBlob: async ({ baseSha, path: filePath }) => {
+            const result = await execFileImpl("git", ["show", baseSha + ":" + filePath], {
+              cwd, timeout: 10_000, maxBuffer: 220_000, encoding: "utf8",
+              windowsHide: true, ...(signal ? { signal } : {})
+            });
+            return String(result.stdout || "");
+          }
+        });
+        return source.files;
+      },
+      generateProposal,
+      generateRepairProposal
     });
   };
 }
