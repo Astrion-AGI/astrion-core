@@ -15,6 +15,7 @@ import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc, shouldAttemptHostedEngineeringTask } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
+import { createCommandLeaseGuard } from "./command-lease.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const REPOSITORY_ROOT = path.resolve(APP, "../..");
@@ -41,7 +42,7 @@ const handleCodespacesCommand = createCodespacesCommandHandler();
 
 await writeFile(WORKER_PIDFILE, String(process.pid), { mode: 0o600 });
 
-async function request(pathname, body) {
+async function request(pathname, body, signal) {
   const headers = {
     apikey: KEY,
     "content-type": "application/json",
@@ -49,7 +50,7 @@ async function request(pathname, body) {
   };
   if (!KEY.startsWith("sb_secret_")) headers.authorization = "Bearer " + KEY;
   const response = await fetch(BASE + "/rest/v1/" + pathname, {
-    method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10000)
+    method: "POST", headers, body: JSON.stringify(body), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000)
   });
   if (!response.ok) {
     // PostgREST includes a structured error body (for example PGRST202 when
@@ -171,11 +172,11 @@ async function processOneLeasedEngineeringTask() {
   return result.processed;
 }
 
-async function api(pathname, method = "GET", payload) {
+async function api(pathname, method = "GET", payload, signal) {
   const token = (await readFile(TOKENFILE, "utf8")).trim();
   if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("E.V.O. internal API token is missing or invalid.");
   const headers = { authorization: "Bearer " + token, accept: "application/json" };
-  const options = { method, headers, signal: AbortSignal.timeout(40000) };
+  const options = { method, headers, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(40000)]) : AbortSignal.timeout(40000) };
   if (payload !== undefined) {
     headers["content-type"] = "application/json";
     options.body = JSON.stringify(payload);
@@ -273,9 +274,11 @@ async function stop() {
   return { stopped: false, reason: "E.V.O. did not exit after SIGTERM; no force-kill was attempted." };
 }
 
-async function execute(row) {
+async function execute(row, signal) {
+  signal?.throwIfAborted();
   const payload = validateControlCommand(row);
   const codespacesResult = await handleCodespacesCommand(row.command, row.requested_by);
+  signal?.throwIfAborted();
   if (codespacesResult !== null) return codespacesResult;
   if (row.command === "start") return start();
   if (row.command === "stop") return stop();
@@ -360,7 +363,8 @@ async function execute(row) {
       const started = await start();
       if (!started.online) throw new Error(started.error || "E.V.O. browser service could not start.");
     }
-    return api(request.path, request.method, request.body);
+    signal?.throwIfAborted();
+    return api(request.path, request.method, request.body, signal);
   }
 }
 
@@ -391,15 +395,26 @@ try {
         if (remaining > 0) await sleep(Math.min(POLL_INTERVAL_MS, remaining));
         continue;
       }
-      const stopHeartbeat = startCommandLeaseHeartbeat(row);
+      const lease = createCommandLeaseGuard({
+        row,
+        heartbeat: () => request("rpc/evo_heartbeat_command", { p_id: row.id }),
+        onLeaseLost: error => console.error("E.V.O. command lease lost; aborting execution and leaving recovery to the queue:", String(error?.message || error).slice(0, 200))
+      });
       try {
-        const result = await execute(row);
-        await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
-      } catch (error) {
-        const message = String(error?.message || error).slice(0, 500);
-        await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
+        try {
+          const result = await execute(row, lease.signal);
+          lease.assertActive();
+          await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
+        } catch (error) {
+          if (lease.lost) {
+            console.error("E.V.O. command was not completed because its lease was lost:", row.id);
+          } else {
+            const message = String(error?.message || error).slice(0, 500);
+            await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
+          }
+        }
       } finally {
-        stopHeartbeat();
+        lease.stop();
       }
     } catch (error) {
       console.error("E.V.O. control poll failed:", String(error?.message || error).slice(0, 200));
