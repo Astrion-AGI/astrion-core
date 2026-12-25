@@ -196,6 +196,14 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
         body: { p_id: commandId },
       });
     },
+    async listOwnerEngineeringTasks(limit = 20) {
+      if (!session?.access_token) throw new Error("Sign in before reading E.V.O. engineering tasks.");
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("Task feed limit must be between 1 and 50.");
+      return request("/rest/v1/rpc/evo_list_owner_engineering_tasks", {
+        method: "POST", authenticated: true,
+        body: { p_limit: limit },
+      });
+    },
     async runGeminiSyntheticTest(tenantId) {
       if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
       return request("/functions/v1/api/evo/synthetic-test", {
