@@ -15,7 +15,7 @@ export class CodespacesLifecycleClient {
     this.fetchImpl = fetchImpl;
   }
 
-  async request(path, method = "GET") {
+  async request(path, method = "GET", signal) {
     const response = await this.fetchImpl(API + path, {
       method,
       headers: {
@@ -24,7 +24,7 @@ export class CodespacesLifecycleClient {
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "ASTRION-EVO-Codespaces-Control"
       },
-      signal: AbortSignal.timeout(15000)
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000)
     });
     if (!response.ok) {
       const status = response.status;
@@ -37,8 +37,9 @@ export class CodespacesLifecycleClient {
     return response.status === 204 ? null : response.json();
   }
 
-  async status() {
-    const data = await this.request("/user/codespaces/" + encodeURIComponent(this.codespaceName));
+  async status({ signal } = {}) {
+    signal?.throwIfAborted();
+    const data = await this.request("/user/codespaces/" + encodeURIComponent(this.codespaceName), "GET", signal);
     const repository = String(data?.repository?.full_name || "");
     if (repository.toLowerCase() !== (this.owner + "/" + this.repo).toLowerCase()) {
       throw new Error("Safety check failed: this Codespace belongs to a different repository.");
@@ -52,32 +53,47 @@ export class CodespacesLifecycleClient {
     };
   }
 
-  async waitForState(target, timeoutMs = 45000) {
+  async waitForState(target, timeoutMs = 45000, signal) {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
-      const current = await this.status();
+      signal?.throwIfAborted();
+      const current = await this.status({ signal });
       if (current.state === target) return current;
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      await new Promise((resolve, reject) => {
+        const finish = () => {
+          signal?.removeEventListener("abort", abort);
+          resolve();
+        };
+        const abort = () => {
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", abort);
+          reject(signal.reason || new Error("Operation aborted."));
+        };
+        const timer = setTimeout(finish, 1500);
+        if (signal?.aborted) abort();
+        else signal?.addEventListener("abort", abort, { once: true });
+      });
     }
     throw new Error("Codespace did not reach the expected " + target + " state before timeout.");
   }
 
-  async control(action) {
+  async control(action, { signal } = {}) {
     const endpoints = { start: "start", stop: "stop", restart: "start" };
     if (!Object.hasOwn(endpoints, action)) throw new Error("Unsupported Codespaces lifecycle action.");
-    const before = await this.status();
+    signal?.throwIfAborted();
+    const before = await this.status({ signal });
     if (action === "stop" && before.state === "Shutdown") return { action, alreadyInTargetState: true, before, after: before };
     if (action === "start" && before.state === "Available") return { action, alreadyInTargetState: true, before, after: before };
     if (action === "restart") {
       if (before.state !== "Shutdown") {
-        await this.request("/user/codespaces/" + encodeURIComponent(this.codespaceName) + "/stop", "POST");
-        await this.waitForState("Shutdown");
+        await this.request("/user/codespaces/" + encodeURIComponent(this.codespaceName) + "/stop", "POST", signal);
+        await this.waitForState("Shutdown", 45000, signal);
       }
-      await this.request("/user/codespaces/" + encodeURIComponent(this.codespaceName) + "/start", "POST");
-      const after = await this.waitForState("Available");
+      await this.request("/user/codespaces/" + encodeURIComponent(this.codespaceName) + "/start", "POST", signal);
+      const after = await this.waitForState("Available", 45000, signal);
       return { action, accepted: true, before, after };
     }
-    await this.request("/user/codespaces/" + encodeURIComponent(this.codespaceName) + "/" + endpoints[action], "POST");
+    await this.request("/user/codespaces/" + encodeURIComponent(this.codespaceName) + "/" + endpoints[action], "POST", signal);
     return { action, accepted: true, before, message: "GitHub accepted the lifecycle request. Check status again for completion." };
   }
 }
