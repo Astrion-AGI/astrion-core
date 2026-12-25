@@ -17,7 +17,9 @@
 3. Apply the new database migrations only after explicit owner approval:
    - `20261225000400_evo_command_lease_heartbeat.sql`
    - `20261225000500_evo_engineering_task_leases.sql`
-4. Verify service-role-only RPC permissions and the lease integration tests on a non-production Supabase project first.
+   - `20261225000600_evo_hosted_engineering_task_read.sql`
+   - `20261225000700_evo_hosted_engineering_task_read_constraint.sql`
+4. Verify service-role-only RPC permissions, the hosted source-read lane, and the lease integration tests on a non-production Supabase project first.
 5. Verify the GitHub Actions workflow has the required Supabase service-role secret and that no token is printed or placed in artifacts.
 6. Confirm the GitHub Actions concurrency group permits only one hosted controller run at a time.
 7. Confirm the provider's current free quota and pricing. Do not enable model calls if zero cost cannot be demonstrated.

@@ -104,8 +104,9 @@ The free-provider confirmation must come from trusted server-side configuration 
 The policy kernel and hosted execution engine are implemented on `feat/evo-hosted-engineering-executor`. The hosted worker now has a path to:
 - Claim one persisted `executing` or `testing` task using a three-minute database lease.
 - Heartbeat the lease while it works and allow another scheduled run to recover an expired lease.
-- Fetch and verify the exact task base ref and SHA.
+- Fetch and verify the exact task base ref and SHA; source snapshots are read directly from that pinned Git commit, without a Codespace.
 - Create a disposable isolated Git worktree, apply only the owner-approved proposal, run fixed tests concurrently, persist bounded evidence, and clean up the worktree.
+- Preserve failed test output and support up to two owner-reviewed repair proposals before blocking the task.
 - Resume safely if the worker stops after test evidence is saved.
 - Stop at `ready_for_review`; it does not commit, push, create a pull request, merge or deploy.
 

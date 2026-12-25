@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateCodeTask, validateCodeBranch, assertCodeTaskApproval, CODE_AGENT_LIMITS } from "./write-policy.mjs";
+import { validateCodeTask, validateCodeReadPaths, validateCodeBranch, assertCodeTaskApproval, CODE_AGENT_LIMITS } from "./write-policy.mjs";
 
 test("accepts bounded source and test file changes", () => {
   const task = validateCodeTask({ objective: "Add a deterministic helper", files: [
@@ -54,6 +54,17 @@ test("rejects aggregate task payloads larger than one megabyte", () => {
     path: "evo/code-agent/large" + i + ".mjs", operation: "create", content: "x".repeat(180_000)
   }));
   assert.throws(() => validateCodeTask({ objective: "Oversized aggregate", files }), /1 MB aggregate/);
+});
+
+test("reads only unique bounded source files from approved roots", () => {
+  assert.deepEqual(validateCodeReadPaths(["evo/index.html", "evo/code-agent/autonomous-agent.mjs"]), [
+    "evo/index.html", "evo/code-agent/autonomous-agent.mjs"
+  ]);
+  for (const paths of [
+    ["../README.md"], [".github/workflows/release.yml"], ["evo/.env.local"],
+    ["evo/code-agent/package.json"], ["evo/code-agent/secret.txt"],
+    ["evo/code-agent/a.mjs", "evo/code-agent/a.mjs"], Array(21).fill("evo/code-agent/a.mjs")
+  ]) assert.throws(() => validateCodeReadPaths(paths));
 });
 
 test("branch names are restricted to isolated E.V.O. task branches", () => {
