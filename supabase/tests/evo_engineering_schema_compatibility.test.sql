@@ -2,14 +2,27 @@
 BEGIN;
 
 CREATE SCHEMA IF NOT EXISTS supabase_migrations;
-CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations (
-  version text PRIMARY KEY
-);
-TRUNCATE supabase_migrations.schema_migrations;
-
+DROP TABLE IF EXISTS supabase_migrations.schema_migrations;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
 
-DO $$
+DO $
+DECLARE
+  result jsonb;
+BEGIN
+  result := public.evo_check_engineering_schema_compatibility();
+  IF (result->>'compatible')::boolean IS DISTINCT FROM false
+     OR (result->>'registry_available')::boolean IS DISTINCT FROM false
+     OR jsonb_array_length(result->'missing_versions') <> 4 THEN
+    RAISE EXCEPTION 'unavailable migration registry must fail closed';
+  END IF;
+END;
+$;
+
+CREATE TABLE supabase_migrations.schema_migrations (
+  version text PRIMARY KEY
+);
+
+DO $
 DECLARE
   result jsonb;
 BEGIN
@@ -20,7 +33,7 @@ BEGIN
     RAISE EXCEPTION 'empty migration registry must report four missing versions';
   END IF;
 END;
-$$;
+$;
 
 INSERT INTO supabase_migrations.schema_migrations(version) VALUES
   ('20261225153000'),
