@@ -50,8 +50,14 @@ func _run_track_lap() -> void:
 			progress += angle_delta
 		previous_angle = angle
 
-		_assert(is_finite(state["position"].x) and is_finite(state["position"].y), "Track AI position must remain finite.")
-		_assert(state["longitudinal_speed"] >= 0.0 and state["longitudinal_speed"] <= parameters["max_speed"], "Track AI speed must remain bounded.")
+		if not is_finite(state["position"].x) or not is_finite(state["position"].y):
+			push_error("ASTRION pure-pursuit track AI benchmark failed: position became non-finite.")
+			quit(1)
+			return
+		if state["longitudinal_speed"] < 0.0 or state["longitudinal_speed"] > parameters["max_speed"]:
+			push_error("ASTRION pure-pursuit track AI benchmark failed: speed escaped its valid range.")
+			quit(1)
+			return
 		if progress >= TAU:
 			break
 
