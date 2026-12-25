@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan } from "./engineering-orchestrator.mjs";
 import {
   runHostedEngineeringOnce,
   resolveRemoteBranchSha,
+  createHostedLifecycleAdapter,
   HOSTED_ENGINEERING_RUNNER_POLICY
 } from "./hosted-engineering-runner.mjs";
 
@@ -150,4 +152,108 @@ test("publishes an explicit disabled-by-default, no-provider runtime contract", 
   assert.equal(HOSTED_ENGINEERING_RUNNER_POLICY.providerCalls, false);
   assert.equal(HOSTED_ENGINEERING_RUNNER_POLICY.pushes, false);
   assert.equal(HOSTED_ENGINEERING_RUNNER_POLICY.deploys, false);
+});
+
+test("hosted lifecycle adapter inspects only the exact pinned Git tree", async () => {
+  const baseSha = "a".repeat(40);
+  let task = createEngineeringTask({
+    taskId: "task-runner-life-001",
+    objective: "Improve the E.V.O. engineering orchestrator.",
+    requestedBy: "owner-123",
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "feat/astrion-racing-foundation",
+    baseSha
+  });
+  task = transitionEngineeringTask(task, { to: "inspecting", actor: "fixture", message: "Inspect.", at: "2026-12-25T12:00:01.000Z" });
+  const saves = [];
+  const store = {
+    async get() { return { snapshot: task, requested_by: "owner-123", revision: task.revision }; }
+  };
+  const leasedStore = {
+    async save(next, revision) {
+      assert.equal(revision, task.revision);
+      saves.push(next);
+      return { snapshot: next, revision: next.revision };
+    }
+  };
+  const adapter = createHostedLifecycleAdapter({
+    env: { GITHUB_WORKSPACE: "/repo", ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "false" },
+    store,
+    resolveBaseSha: async ref => {
+      assert.equal(ref, task.baseRef);
+      return baseSha;
+    },
+    execFileImpl: async (command, args) => {
+      assert.equal(command, "git");
+      assert.deepEqual(args.slice(0, 4), ["ls-tree", "-r", "--name-only", baseSha]);
+      return { stdout: "evo/code-agent/engineering-orchestrator.mjs\\nevo/code-agent/engineering-orchestrator.test.mjs\\n" };
+    },
+    cwd: "/repo"
+  });
+  const result = await adapter({
+    stored: { snapshot: task, revision: task.revision },
+    store: leasedStore,
+    readStore: store
+  });
+  assert.equal(result.task.state, "planning");
+  assert.equal(result.task.result.inspection.baseSha, baseSha);
+  assert.deepEqual(result.task.result.inspection.relevantFiles, [
+    "evo/code-agent/engineering-orchestrator.mjs",
+    "evo/code-agent/engineering-orchestrator.test.mjs"
+  ]);
+  assert.equal(saves.length, 1);
+});
+
+test("hosted lifecycle adapter blocks a task when its base ref moved", async () => {
+  const baseSha = "a".repeat(40);
+  let task = createEngineeringTask({
+    taskId: "task-runner-life-002",
+    objective: "Inspect a pinned E.V.O. task.",
+    requestedBy: "owner-123",
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "feat/astrion-racing-foundation",
+    baseSha
+  });
+  task = transitionEngineeringTask(task, { to: "inspecting", actor: "fixture", message: "Inspect.", at: "2026-12-25T12:00:01.000Z" });
+  let saved = null;
+  const adapter = createHostedLifecycleAdapter({
+    env: {}, store: { get: async () => ({ snapshot: task, requested_by: "owner-123", revision: task.revision }) },
+    resolveBaseSha: async () => "b".repeat(40),
+    execFileImpl: async () => { throw new Error("must not inspect moved base"); }
+  });
+  const result = await adapter({
+    stored: { snapshot: task, revision: task.revision },
+    store: { save: async (next, revision) => { saved = next; return { snapshot: next, revision: next.revision }; } }
+  });
+  assert.equal(result.task.state, "blocked");
+  assert.equal(saved.result.inspection.reason, "base_ref_moved");
+});
+
+test("hosted lifecycle adapter never calls a provider without trusted free-tier confirmation", async () => {
+  const baseSha = "a".repeat(40);
+  let task = createEngineeringTask({
+    taskId: "task-runner-life-003",
+    objective: "Prepare an E.V.O. code proposal.",
+    requestedBy: "owner-123",
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "feat/astrion-racing-foundation",
+    baseSha
+  });
+  task = transitionEngineeringTask(task, { to: "inspecting", actor: "fixture", message: "Inspect.", at: "2026-12-25T12:00:01.000Z" });
+  task = transitionEngineeringTask(task, { to: "planning", actor: "fixture", message: "Plan.", at: "2026-12-25T12:00:02.000Z" });
+  task = attachEngineeringPlan(task, [{ id: "proposal", kind: "code_generate", description: "Prepare a proposal." }], { actor: "fixture", at: "2026-12-25T12:00:03.000Z" });
+  let providerCalls = 0, sourceReads = 0;
+  const adapter = createHostedLifecycleAdapter({
+    env: { ASTRION_EVO_PROVIDER: "groq", ASTRION_EVO_FREE_PROVIDER_CONFIRMED: "false" },
+    store: { get: async () => ({ snapshot: task, requested_by: "owner-123", revision: task.revision }) }
+  });
+  const result = await adapter({
+    stored: { snapshot: task, revision: task.revision },
+    store: { save: async () => { throw new Error("must not save while waiting"); } },
+    readStore: { get: async () => { sourceReads++; } }
+  });
+  assert.equal(result.waiting, true);
+  assert.equal(result.reason, "free_provider_and_zero_cost_not_verified");
+  assert.equal(providerCalls, 0);
+  assert.equal(sourceReads, 0);
 });
