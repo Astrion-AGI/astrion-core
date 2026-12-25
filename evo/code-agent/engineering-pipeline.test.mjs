@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { createEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval } from "./engineering-orchestrator.mjs";
+import { createEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "./engineering-orchestrator.mjs";
 import { beginApprovedEngineeringExecution, finalizeEngineeringTaskWithCiEvidence, finalizeEngineeringTaskFromGitHub } from "./engineering-pipeline.mjs";
 import { REQUIRED_ASTRION_CI_JOBS } from "./ci-evidence.mjs";
 
@@ -29,9 +29,13 @@ function taskWithApproval() {
   ], { actor: owner });
   task = attachEngineeringProposal(task, proposal, { actor: owner });
   task.state = "awaiting_approval";
-  return recordEngineeringApproval(task, {
+  task = recordEngineeringApproval(task, {
     approvedBy: owner, taskHash: task.proposalHash, expiresAt: now + 60_000
   });
+  task = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash, now });
+  task.state = "executing";
+  task.result = { executionClaim: { id: "pipeline-test-claim", leaseExpiresAt: now + 60_000 } };
+  return task;
 }
 
 function adapter() {
