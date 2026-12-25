@@ -133,6 +133,22 @@ jobs:
           fi
           grep -F "ASTRION shared physics A/B benchmark passed" /tmp/godot-vehiclebody.log
 
+      - name: Run one-lap pure-pursuit track AI regression
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/pure_pursuit_track_regression.gd 2>&1 | tee /tmp/godot-track-ai.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Pure-pursuit track AI benchmark exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:|track AI benchmark failed' /tmp/godot-track-ai.log; then
+            echo "::error::Godot reported a pure-pursuit track AI failure"
+            exit 1
+          fi
+          grep -F "ASTRION pure-pursuit track AI benchmark passed" /tmp/godot-track-ai.log
+
       - name: Capture a real rendered frame with software OpenGL
         shell: bash
         run: |

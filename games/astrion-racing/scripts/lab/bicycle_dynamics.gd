@@ -14,7 +14,7 @@ static func default_parameters() -> Dictionary:
 		"rear_axle": 1.50,
 		"front_cornering_stiffness": 52000.0,
 		"rear_cornering_stiffness": 56000.0,
-		"friction_coefficient": 1.15,
+		"friction_coefficient": 1.35,
 		"max_engine_force": 8500.0,
 		"max_brake_force": 15000.0,
 		"drag_coefficient": 0.42,
