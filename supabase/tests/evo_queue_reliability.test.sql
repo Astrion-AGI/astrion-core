@@ -57,11 +57,9 @@ begin
   values ('execute', '{"approvalId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'::jsonb)
   returning id into v_id;
 
-  RAISE NOTICE 'execute row before claim: %', (SELECT to_jsonb(c) FROM private.evo_control_commands c WHERE c.id = v_id);
   v_claim := public.evo_claim_command();
-  RAISE NOTICE 'Codespace claim result for execute test: %', v_claim;
   if v_claim is null or (v_claim->>'id')::uuid <> v_id then
-    raise exception 'Codespace worker did not claim execute command for fail-closed test. Actual claim: %', coalesce(v_claim::text, 'NULL');
+    raise exception 'Codespace worker did not claim execute command for fail-closed test.';
   end if;
 
   perform public.evo_complete_command(v_id, null, 'temporary transport error', true);
