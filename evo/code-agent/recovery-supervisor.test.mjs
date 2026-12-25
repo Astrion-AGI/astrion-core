@@ -124,11 +124,19 @@ test("enforces bounded claims and exposes a compact attempt history", () => {
   assert.equal(result.maxClaims, 3);
 });
 
-test("does not reopen terminal tasks or bypass owner approval", () => {
-  const terminal = taskIn("executing");
-  const ready = transitionEngineeringTask(terminal, { to: "testing", actor: "worker", message: "test", at });
-  const final = transitionEngineeringTask(ready, { to: "ready_for_review", actor: "worker", message: "passed", at });
-  assert.equal(assessEngineeringRecovery({ task: final, now }).decision, "no_action");
+test("does not trust a ready-for-review state without independently verified checkpoint evidence", () => {
+  const executing = taskIn("executing");
+  const testing = transitionEngineeringTask(executing, {
+    to: "testing", actor: "worker", message: "test", at,
+    evidence: { hostedExecution: { status: "execution_started" } }
+  });
+  const ready = transitionEngineeringTask(testing, {
+    to: "ready_for_review", actor: "worker", message: "passed", at
+  });
+  const result = assessEngineeringRecovery({ task: ready, now });
+  assert.equal(result.decision, "owner_review");
+  assert.equal(result.reason, "ready_checkpoint_not_trusted");
+  assert.equal(result.automaticWriteReplay, false);
   const waiting = assessEngineeringRecovery({ task: taskIn("awaiting_approval"), now });
   assert.equal(waiting.decision, "wait_for_owner");
 });
