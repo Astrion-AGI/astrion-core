@@ -1,0 +1,190 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { executeApprovedEngineeringTask, selectHostedTestSuites } from "./hosted-engineering-executor.mjs";
+import { validateCodeTask } from "./write-policy.mjs";
+
+const now = Date.now();
+const owner = "00000000-0000-4000-8000-000000000001";
+const proposal = {
+  objective: "Add a safe hosted executor test fixture.",
+  files: [{
+    path: "evo/code-agent/hosted-fixture.mjs",
+    operation: "create",
+    content: "export const hostedFixture = true;\n"
+  }]
+};
+const validated = validateCodeTask(proposal);
+const proposalHash = createHash("sha256").update(JSON.stringify(validated)).digest("hex");
+
+function executingTask(overrides = {}) {
+  return {
+    schemaVersion: 1,
+    taskId: "task-hosted-exec-0001",
+    objective: "Build the hosted E.V.O. executor.",
+    requestedBy: owner,
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "feat/astrion-racing-foundation",
+    state: "executing",
+    revision: 5,
+    createdAt: new Date(now - 60_000).toISOString(),
+    updatedAt: new Date(now - 1000).toISOString(),
+    plan: [{ id: "inspect", order: 1, kind: "inspect", description: "Inspect files.", requiresApproval: false }],
+    approvals: [{
+      scope: "exact-code-task",
+      approvedBy: owner,
+      taskHash: proposalHash,
+      expiresAt: now - 1000,
+      consumed: true,
+      consumedAt: new Date(now - 2000).toISOString()
+    }],
+    proposal: validated,
+    proposalHash,
+    result: null,
+    error: null,
+    events: [],
+    ...overrides
+  };
+}
+
+function createStore(initial) {
+  let current = { snapshot: initial, revision: initial.revision };
+  const saves = [];
+  return {
+    saves,
+    get current() { return current; },
+    async save(task, expectedRevision) {
+      assert.equal(expectedRevision, current.revision);
+      assert.equal(task.revision, expectedRevision + 1);
+      current = { snapshot: task, revision: task.revision };
+      saves.push(task.state);
+      return current;
+    }
+  };
+}
+
+const workspace = {
+  async createWorkspaceTask(args) {
+    assert.equal(args.taskId, "task-hosted-exec-0001");
+    assert.equal(args.approval.taskHash, proposalHash);
+    assert.match(args.approval.branch, /^evo\/task-[a-f0-9]{20}$/);
+    assert.match(args.approval.nonce, /^[a-f0-9]{32}$/);
+    return { changedFiles: ["evo/code-agent/hosted-fixture.mjs"], diffStat: "1 file changed" };
+  }
+};
+
+test("selects only fixed repository-owned suites based on changed roots", () => {
+  assert.deepEqual(selectHostedTestSuites(proposal), ["code-agent", "browser-agent"]);
+  assert.deepEqual(selectHostedTestSuites({
+    objective: "Product update",
+    files: [{ path: "product/quote-calculator.mjs", operation: "create", content: "export {};\n" }]
+  }), ["code-agent", "product"]);
+  assert.deepEqual(selectHostedTestSuites({
+    objective: "Prototype update",
+    files: [{ path: "prototype/demo.mjs", operation: "create", content: "export {};\n" }]
+  }), ["code-agent", "prototype"]);
+});
+
+test("executes an expired-but-validly-consumed approval and reaches ready_for_review after all tests pass", async () => {
+  const task = executingTask();
+  const store = createStore(task);
+  let workspaceCalls = 0;
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision },
+    store,
+    workspace: { async createWorkspaceTask(args) { workspaceCalls++; return workspace.createWorkspaceTask(args); } },
+    runTests: async ({ suite }) => ({ suite, passed: true, durationMs: 12, output: "ok" }),
+    baseSha: "a".repeat(40),
+    now,
+    nonceFactory: () => "b".repeat(32)
+  });
+  assert.equal(result.status, "ready_for_review");
+  assert.equal(workspaceCalls, 1);
+  assert.deepEqual(store.saves, ["testing", "ready_for_review"]);
+  assert.equal(result.evidence.testsPassed, true);
+  assert.equal(result.evidence.commitCreated, false);
+  assert.equal(result.evidence.pullRequestCreated, false);
+  assert.equal(result.snapshot.state, "ready_for_review");
+});
+
+test("persists failed test evidence and blocks publication", async () => {
+  const task = executingTask();
+  const store = createStore(task);
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision },
+    store,
+    workspace,
+    runTests: async ({ suite }) => ({ suite, passed: suite === "code-agent", output: "fixture failure" }),
+    baseSha: "a".repeat(40),
+    now,
+    nonceFactory: () => "c".repeat(32)
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.evidence.testsPassed, false);
+  assert.ok(result.evidence.tests.some(item => !item.passed));
+  assert.deepEqual(store.saves, ["testing", "blocked"]);
+});
+
+test("blocks an approval consumed after its expiry", async () => {
+  const task = executingTask({
+    approvals: [{
+      scope: "exact-code-task", approvedBy: owner, taskHash: proposalHash,
+      expiresAt: now - 3000, consumed: true, consumedAt: new Date(now - 1000).toISOString()
+    }]
+  });
+  const store = createStore(task);
+  let workspaceCalls = 0;
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision }, store,
+    workspace: { async createWorkspaceTask() { workspaceCalls++; } },
+    runTests: async () => ({ passed: true }),
+    baseSha: "a".repeat(40), now
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(workspaceCalls, 0);
+});
+
+test("recovers a worker stopped after test evidence was persisted without rewriting files", async () => {
+  const task = executingTask({
+    state: "testing",
+    revision: 8,
+    result: { hostedExecution: { testsPassed: true, tests: [{ suite: "code-agent", passed: true }] } }
+  });
+  const store = createStore(task);
+  let workspaceCalls = 0;
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision }, store,
+    workspace: { async createWorkspaceTask() { workspaceCalls++; } },
+    runTests: async () => { throw new Error("tests must not rerun"); },
+    baseSha: "a".repeat(40), now
+  });
+  assert.equal(result.status, "ready_for_review");
+  assert.equal(workspaceCalls, 0);
+  assert.deepEqual(store.saves, ["ready_for_review"]);
+});
+
+test("blocks if persisted testing state has no recoverable evidence", async () => {
+  const task = executingTask({ state: "testing", revision: 8, result: null });
+  const store = createStore(task);
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision }, store,
+    workspace, runTests: async () => ({ passed: true }),
+    baseSha: "a".repeat(40), now
+  });
+  assert.equal(result.status, "blocked");
+  assert.deepEqual(store.saves, ["blocked"]);
+});
+
+test("blocks when the hosted runner cannot establish an exact base commit", async () => {
+  const task = executingTask();
+  const store = createStore(task);
+  let workspaceCalls = 0;
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision }, store,
+    workspace: { async createWorkspaceTask() { workspaceCalls++; } },
+    runTests: async () => ({ passed: true }),
+    baseSha: "not-a-commit", now
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(workspaceCalls, 0);
+});
