@@ -109,26 +109,39 @@ test("does not claim a task when the queue is empty", async () => {
   assert.deepEqual(result, { disabled: false, processed: false });
 });
 
-test("resolves only safe named remote branches to exact commit SHAs", async () => {
-  let args;
+test("fetches and verifies only the exact safe remote branch approved for hosted execution", async () => {
+  const calls = [];
   const sha = "b".repeat(40);
   const result = await resolveRemoteBranchSha("feat/astrion-racing-foundation", {
     cwd: "/repo",
     execFileImpl: async (...input) => {
-      args = input;
-      return { stdout: sha + "\trefs/heads/feat/astrion-racing-foundation\n" };
+      calls.push(input);
+      if (input[1][0] === "ls-remote") {
+        return { stdout: sha + "\trefs/heads/feat/astrion-racing-foundation\n" };
+      }
+      if (input[1][0] === "rev-parse") return { stdout: sha + "\n" };
+      return { stdout: "" };
     }
   });
   assert.equal(result, sha);
-  assert.deepEqual(args[1], ["ls-remote", "--exit-code", "origin", "refs/heads/feat/astrion-racing-foundation"]);
+  assert.deepEqual(calls.map(call => call[1]), [
+    ["ls-remote", "--exit-code", "origin", "refs/heads/feat/astrion-racing-foundation"],
+    ["fetch", "--no-tags", "--depth=1", "origin", "refs/heads/feat/astrion-racing-foundation:refs/remotes/origin/feat/astrion-racing-foundation"],
+    ["rev-parse", "--verify", "refs/remotes/origin/feat/astrion-racing-foundation"]
+  ]);
+
   await assert.rejects(resolveRemoteBranchSha("../main", {
     execFileImpl: async () => { throw new Error("must not execute"); }
   }), /base ref is invalid/);
   await assert.rejects(resolveRemoteBranchSha("feat/not-found", {
     execFileImpl: async () => ({ stdout: "not-a-sha\trefs/heads/feat/not-found" })
   }), /exact commit/);
+  await assert.rejects(resolveRemoteBranchSha("feat/moved-during-fetch", {
+    execFileImpl: async (...input) => input[1][0] === "ls-remote"
+      ? { stdout: sha + "\trefs/heads/feat/moved-during-fetch" }
+      : input[1][0] === "rev-parse" ? { stdout: "c".repeat(40) } : { stdout: "" }
+  }), /changed during resolution/);
 });
-
 test("publishes an explicit disabled-by-default, no-provider runtime contract", () => {
   assert.equal(HOSTED_ENGINEERING_RUNNER_POLICY.maxTasksPerInvocation, 1);
   assert.equal(HOSTED_ENGINEERING_RUNNER_POLICY.requiresExplicitFeatureFlag, true);
