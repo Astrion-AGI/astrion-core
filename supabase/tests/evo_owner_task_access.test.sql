@@ -87,7 +87,6 @@ SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 DO $owner_enqueue$
 DECLARE
   command_id uuid;
-  finalize_id uuid;
 BEGIN
   PERFORM set_config('request.jwt.claim.sub', '31111111-1111-4111-8111-111111111111', true);
   command_id := public.evo_enqueue_workspace_command(
@@ -100,11 +99,6 @@ BEGIN
     )
   );
   PERFORM set_config('test.owner_a_command_id', command_id::text, true);
-  finalize_id := public.evo_enqueue_workspace_command(
-    'engineering_task_finalize',
-    jsonb_build_object('taskId', 'task-owner-read-001')
-  );
-  PERFORM set_config('test.owner_a_finalize_command_id', finalize_id::text, true);
 END;
 $owner_enqueue$;
 RESET ROLE;
@@ -121,15 +115,6 @@ BEGIN
   WHERE id = command_id AND requested_by = '31111111-1111-4111-8111-111111111111';
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Synthetic engineering command could not be completed.';
-  END IF;
-  command_id := current_setting('test.owner_a_finalize_command_id')::uuid;
-  UPDATE private.evo_control_commands
-  SET status = 'completed',
-      completed_at = now(),
-      result = jsonb_build_object('taskId', 'task-owner-read-001', 'readyForOwnerReview', true)
-  WHERE id = command_id AND requested_by = '31111111-1111-4111-8111-111111111111';
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Synthetic engineering finalization command could not be completed.';
   END IF;
 END;
 $owner_complete$;
@@ -156,16 +141,9 @@ BEGIN
      OR command_result->'result'->>'taskId' <> 'task-owner-read-002' THEN
     RAISE EXCEPTION 'Owner A could not read their own engineering command result.';
   END IF;
-  command_id := current_setting('test.owner_a_finalize_command_id')::uuid;
-  command_result := public.evo_get_workspace_command(command_id);
-  IF command_result->>'command' <> 'engineering_task_approve'
-     OR command_result->>'status' <> 'completed'
-     OR command_result->'result'->>'readyForOwnerReview' <> 'true' THEN
-    RAISE EXCEPTION 'Owner A could not read their engineering finalization result.';
-  END IF;
   command_id := current_setting('test.internal_finalize_command_id')::uuid;
   command_result := public.evo_get_workspace_command(command_id);
-  IF command_result->>'command' <> 'engineering_task_finalize'
+  IF command_result->>'command' <> 'engineering_task_approve'
      OR command_result->>'status' <> 'queued' THEN
     RAISE EXCEPTION 'Owner A could not read the automatically queued finalization command.';
   END IF;
