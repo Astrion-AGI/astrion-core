@@ -20,6 +20,7 @@ The worker compatibility preflight requires these four fenced-write migrations p
 - `20261225155000_evo_command_lease_token_fencing.sql`
 - `20261225161000_evo_engineering_task_lease_fencing.sql`
 - `20261225170000_evo_durable_task_event_history.sql`
+- `20261225180000_evo_lifecycle_task_claims.sql`
 
 The probe migration is `20261225163000_evo_engineering_schema_compatibility.sql`. It is code on the feature branch only and has not been applied to live Supabase. The probe reports registry evidence; it does not apply migrations or change database state.
 
@@ -35,6 +36,7 @@ The probe migration is `20261225163000_evo_engineering_schema_compatibility.sql`
    - `20261225161000_evo_engineering_task_lease_fencing.sql`
    - `20261225163000_evo_engineering_schema_compatibility.sql`.
    - `20261225170000_evo_durable_task_event_history.sql`.
+   - `20261225180000_evo_lifecycle_task_claims.sql`.
    The earlier hosted task-store/read migrations are already part of the documented production baseline; confirm the target project's migration registry before applying anything.
 4. Verify service-role-only RPC permissions, the hosted source-read lane, and the lease integration tests on a non-production Supabase project first.
 5. Verify the GitHub Actions workflow has the required Supabase service-role secret and that no token is printed or placed in artifacts.
@@ -129,6 +131,7 @@ The live migration registry currently ends at `20261225150511`. It contains the 
 4. `20261225161000_evo_engineering_task_lease_fencing.sql`
 5. `20261225163000_evo_engineering_schema_compatibility.sql`
 6. `20261225170000_evo_durable_task_event_history.sql`
+7. `20261225180000_evo_lifecycle_task_claims.sql`
 
 A read-only catalog inspection confirms that production still has the older worker-ID-only RPC signatures:
 - `evo_heartbeat_engineering_task(text,text)`
@@ -136,7 +139,7 @@ A read-only catalog inspection confirms that production still has the older work
 - `evo_heartbeat_command(uuid)`
 - `evo_complete_command(uuid,jsonb,text)` and `evo_complete_command(uuid,jsonb,text,boolean)`
 
-The production catalog does not yet contain the new per-claim fencing columns or the corresponding fenced engineering/command RPC signatures. Therefore, the feature-branch hosted worker must remain disabled against this production database. The four fencing migrations above are required before any future activation. The schema-compatibility probe (`20261225163000`) and durable event-history migration (`20261225170000`) are additional worker prerequisites. Apply the complete ordered set only after staging validation and a separate owner approval.
+The production catalog does not yet contain the new per-claim fencing columns or the corresponding fenced engineering/command RPC signatures. Therefore, the feature-branch hosted worker must remain disabled against this production database. The four fencing migrations above are required before any future activation. The schema-compatibility probe (20261225163000), durable event-history migration (20261225170000) and lifecycle-claim migration (20261225180000) are additional worker prerequisites. Apply the complete ordered set only after staging validation and a separate owner approval.
 
 ### Current Supabase advisor findings
 
@@ -169,3 +172,13 @@ The production catalog does not yet contain the new per-claim fencing columns or
 - PostgreSQL 17 CI now checks every public E.V.O. `SECURITY DEFINER` function for a fixed `search_path` and rejects any such function executable by `anon`.
 - Authenticated owner-facing functions remain permitted only where their function bodies enforce the caller identity and owner membership; their specific behavior is covered by owner-access SQL tests.
 - A read-only catalog query against the connected production project returned no E.V.O. `SECURITY DEFINER` functions with an unpinned search path and no such functions executable by `anon`. This was inspection only; no production ACL or function changes were made.
+
+
+## Autonomous lifecycle worker integration (25 December 2026)
+
+- The worker claim lane now includes queued, inspecting, planning and repairing, in addition to the existing executing and testing states.
+- Each invocation advances at most one persisted lifecycle step. The separate lifecycle recovery ceiling is 20 claims; missing/truncated event or lease history still fails closed.
+- The hosted runner supplies pinned Git-tree inspection, deterministic plan generation, exact-blob source reads and provider adapters. The provider adapter is dormant unless trusted configuration explicitly sets ASTRION_EVO_FREE_PROVIDER_CONFIRMED=true; the repository's current flag remains false.
+- Empty/unsafe proposals stop for owner review. Every code-writing proposal still requires the existing exact, expiring, one-time owner approval.
+- The new migration 20261225180000_evo_lifecycle_task_claims.sql is required by the schema compatibility preflight and remains unapplied to live Supabase.
+- Important scheduling limitation: the repository's default branch is main, while this worker workflow currently exists only on feat/astrion-racing-foundation. GitHub scheduled workflows run from the default branch, so the five-minute schedule is not live until the workflow is separately reviewed and approved onto main. No such merge or activation has occurred.
