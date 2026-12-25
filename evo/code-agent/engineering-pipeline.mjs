@@ -42,6 +42,18 @@ export function finalizeEngineeringTaskWithCiEvidence({ task, run, jobs } = {}) 
   });
 }
 
+export async function finalizeEngineeringTaskFromGitHub({ task, runId, ciReader } = {}) {
+  if (!task || task.state !== "testing") throw new Error("Only a task in testing state can fetch CI evidence.");
+  if (!ciReader || typeof ciReader.fetchEvidence !== "function") {
+    throw new Error("A read-only GitHub CI evidence reader is required.");
+  }
+  const { run, jobs } = await ciReader.fetchEvidence({
+    repository: task.repository,
+    runId
+  });
+  return finalizeEngineeringTaskWithCiEvidence({ task, run, jobs });
+}
+
 export const ENGINEERING_PIPELINE_POLICY = Object.freeze({
   executionRequiresExactOwnerApproval: true,
   testingRequiresCommitBoundCiEvidence: true,
