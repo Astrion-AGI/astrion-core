@@ -21,6 +21,7 @@ func _run_simulation() -> void:
 	_assert(race.camera != null and race.camera.current, "A live chase camera must be active.")
 	_assert(race.opponent_cars.size() == 3, "The baseline race must contain three opponents.")
 	_assert(race.player_wheel_meshes.size() == 8, "The player car must build four tires and four rims for rolling animation.")
+	_assert(race.player_front_wheel_pivots.size() == 2, "The front wheels must use steering pivot assemblies.")
 	var sculpted_body := race.find_child("PlayerSculptedBody", true, false) as MeshInstance3D
 	_assert(sculpted_body != null and sculpted_body.mesh is SphereMesh, "The player car must use a rounded sculpted body shell.")
 	_assert(race.player_wheel_meshes[1].mesh is TorusMesh, "The player car must use ring-shaped alloy wheel faces.")
@@ -72,6 +73,7 @@ func _run_simulation() -> void:
 		race._process(STEP)
 	race.touch_left = false
 	_assert(race.lateral_offset > previous_offset, "Left steering must move the car toward the left side.")
+	_assert(race.player_front_wheel_pivots[0].rotation.y < 0.0, "Front wheel assemblies must visibly steer with player input.")
 
 	# Verify a sustained brake input slows the car without reversing it.
 	var speed_before_braking: float = race.speed
