@@ -115,6 +115,27 @@ test("executes an expired-but-validly-consumed approval and reaches ready_for_re
   assert.equal(result.snapshot.state, "ready_for_review");
 });
 
+test("stops after lease loss during tests and does not finalize or repair the task", async () => {
+  const task = executingTask();
+  const store = createStore(task);
+  const controller = new AbortController();
+  await assert.rejects(executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision },
+    store,
+    workspace,
+    runTests: async () => {
+      controller.abort(new Error("lease lost"));
+      return { passed: true, ...sandboxEvidence };
+    },
+    baseSha: "a".repeat(40),
+    now,
+    nonceFactory: () => "e".repeat(32),
+    signal: controller.signal
+  }), /lease lost/);
+  assert.deepEqual(store.saves, ["testing"]);
+  assert.equal(store.current.snapshot.result.hostedExecution.status, "execution_started");
+});
+
 test("persists a non-replayable execution marker before the first workspace write", async () => {
   const task = executingTask();
   const store = createStore(task);
