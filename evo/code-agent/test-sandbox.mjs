@@ -94,8 +94,10 @@ export async function runUntrustedTestsInSandbox({
     });
 
     const env = buildIsolatedTestEnvironment({ home, tmp, playwrightBrowsersPath });
+    const sandboxShell = 'ip link set lo up && exec sudo -n -u "#65534" -g "#65534" -- "$@"';
     const args = [
-      "-n", "-u", "#65534", "-g", "#65534", "--",
+      "-n", "unshare", "--net", "--",
+      "sh", "-c", sandboxShell, "astrion-evo-test-sandbox",
       "env", "-i",
       ...Object.entries(env).flatMap(([key, value]) => [key + "=" + value]),
       nodePath, "--test", ...testFiles
@@ -113,7 +115,7 @@ export async function runUntrustedTestsInSandbox({
       stdout: String(result.stdout || ""),
       stderr: String(result.stderr || ""),
       sandboxed: true,
-      identity: "uid:65534"
+      identity: "uid:65534", network: "loopback-only"
     };
   } catch (error) {
     if (error.code === "ENOENT" && /sudo/.test(String(error.message || ""))) {
@@ -127,7 +129,7 @@ export async function runUntrustedTestsInSandbox({
       stderr: String(error.stderr || ""),
       error: String(error.message || error).slice(0, 500),
       sandboxed: created,
-      identity: created ? "uid:65534" : null
+      identity: created ? "uid:65534" : null, network: created ? "loopback-only" : null
     };
   } finally {
     if (created) await rm(sandboxDirectory, { recursive: true, force: true }).catch(() => {});
@@ -137,7 +139,7 @@ export async function runUntrustedTestsInSandbox({
 export const TEST_SANDBOX_POLICY = Object.freeze({
   platform: "linux",
   uid: 65534,
-  networkIsolation: "not-configured",
+  networkIsolation: "isolated network namespace; loopback only",
   environment: ["PATH", "HOME", "TMPDIR", "TMP", "TEMP", "CI", "NODE_ENV", "PLAYWRIGHT_BROWSERS_PATH"],
   excludedEntries: [".git", ".env", ".env.*", "secrets", "symlinks"]
 });
