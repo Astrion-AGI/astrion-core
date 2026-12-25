@@ -14,6 +14,7 @@ DECLARE
   v_row private.evo_engineering_tasks;
   v_revision integer;
   v_state text;
+  v_expected_events jsonb;
 BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
@@ -50,6 +51,16 @@ BEGIN
      OR p_snapshot->>'baseRef' IS DISTINCT FROM v_row.base_ref
      OR (p_snapshot->>'objective') IS DISTINCT FROM (v_row.snapshot->>'objective') THEN
     RAISE EXCEPTION 'task owner, repository, base ref, and objective are immutable' USING ERRCODE = '22023';
+  END IF;
+
+  -- Preserve the complete append-only event sequence, including the 200-event rolling window.
+  IF jsonb_array_length(v_row.snapshot->'events') >= 200 THEN
+    v_expected_events := (v_row.snapshot->'events' - 0) || jsonb_build_array(v_event);
+  ELSE
+    v_expected_events := v_row.snapshot->'events' || jsonb_build_array(v_event);
+  END IF;
+  IF p_snapshot->'events' IS DISTINCT FROM v_expected_events THEN
+    RAISE EXCEPTION 'task event history must be append-only' USING ERRCODE = '22023';
   END IF;
 
   UPDATE private.evo_engineering_tasks
