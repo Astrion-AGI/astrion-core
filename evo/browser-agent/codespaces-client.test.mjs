@@ -57,3 +57,37 @@ test("rejects missing credentials, unsafe names, and arbitrary actions", async (
   const { client } = fixture();
   await assert.rejects(() => client.control("delete"), /Unsupported/);
 });
+
+test("status refuses to start a request after its lease signal is already aborted", async () => {
+  let calls = 0;
+  const client = new CodespacesLifecycleClient({
+    token: "github_pat_test", owner: "Astrion-AGI", repo: "astrion-core",
+    codespaceName: "probable-space-goggles-r7v5gv79wpq5c55qw",
+    fetchImpl: async () => { calls++; return new Response("{}", { status: 200 }); }
+  });
+  const controller = new AbortController();
+  controller.abort(new Error("lease lost"));
+  await assert.rejects(() => client.status({ signal: controller.signal }), /lease lost/);
+  assert.equal(calls, 0);
+});
+
+test("an in-flight Codespaces request is cancelled when its lease signal aborts", async () => {
+  let receivedSignal;
+  const client = new CodespacesLifecycleClient({
+    token: "github_pat_test", owner: "Astrion-AGI", repo: "astrion-core",
+    codespaceName: "probable-space-goggles-r7v5gv79wpq5c55qw",
+    fetchImpl: async (_url, options) => {
+      receivedSignal = options.signal;
+      return await new Promise((resolve, reject) => {
+        if (options.signal.aborted) return reject(options.signal.reason);
+        options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
+      });
+    }
+  });
+  const controller = new AbortController();
+  const pending = client.status({ signal: controller.signal });
+  await Promise.resolve();
+  controller.abort(new Error("command lease expired"));
+  await assert.rejects(() => pending, /command lease expired/);
+  assert.equal(receivedSignal.aborted, true);
+});
