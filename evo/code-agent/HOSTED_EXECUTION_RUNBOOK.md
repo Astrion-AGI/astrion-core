@@ -33,6 +33,7 @@ The probe migration is `20261225163000_evo_engineering_schema_compatibility.sql`
    - `20261225155000_evo_command_lease_token_fencing.sql`
    - `20261225161000_evo_engineering_task_lease_fencing.sql`
    - `20261225163000_evo_engineering_schema_compatibility.sql`.
+   - `20261225170000_evo_durable_task_event_history.sql`.
    The earlier hosted task-store/read migrations are already part of the documented production baseline; confirm the target project's migration registry before applying anything.
 4. Verify service-role-only RPC permissions, the hosted source-read lane, and the lease integration tests on a non-production Supabase project first.
 5. Verify the GitHub Actions workflow has the required Supabase service-role secret and that no token is printed or placed in artifacts.
