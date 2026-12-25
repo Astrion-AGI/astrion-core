@@ -104,7 +104,7 @@ export function createAutonomyMission(input = {}) {
   });
 }
 
-function validApproval(approval, { scope, taskHash, requestedBy, now }) {
+function validApproval(approval, { scope, taskHash, requestedBy, taskBaseRef, taskBaseSha, now }) {
   return Boolean(
     approval &&
     approval.scope === scope &&
@@ -112,6 +112,9 @@ function validApproval(approval, { scope, taskHash, requestedBy, now }) {
     typeof taskHash === "string" && /^[a-f0-9]{64}$/.test(taskHash) &&
     approval.approvedBy === requestedBy &&
     typeof requestedBy === "string" && requestedBy.length > 0 &&
+    approval.baseRef === taskBaseRef &&
+    approval.baseSha === taskBaseSha &&
+    typeof taskBaseSha === "string" && /^[a-f0-9]{40}$/i.test(taskBaseSha) &&
     Number.isFinite(approval.expiresAt) &&
     approval.consumed === true &&
     typeof approval.consumedAt === "string" &&
@@ -177,6 +180,8 @@ export function evaluateAutonomyAction({
       scope: "exact-code-task",
       taskHash: task.proposalHash,
       requestedBy: task.requestedBy,
+      taskBaseRef: task.baseRef,
+      taskBaseSha: task.baseSha,
       now
     })) return { decision: "wait_for_owner", reason: "exact_code_task_approval_required" };
     if (task.state !== "executing") return { decision: "deny", reason: "task_not_in_executing_state" };
@@ -189,6 +194,8 @@ export function evaluateAutonomyAction({
       scope: "publish-pull-request",
       taskHash: task.proposalHash,
       requestedBy: task.requestedBy,
+      taskBaseRef: task.baseRef,
+      taskBaseSha: task.baseSha,
       now
     })) return { decision: "wait_for_owner", reason: "separate_pull_request_publication_approval_required" };
     return { decision: "allow", reason: "owner_approved_exact_pull_request_content" };
