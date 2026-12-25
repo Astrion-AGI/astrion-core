@@ -33,9 +33,11 @@ test("pins inspection evidence to the registered base commit before planning", a
 });
 test("rejects inspection evidence from a different base commit", async () => {
   const { task, store } = fixture("inspecting");
-  await assert.rejects(advanceEngineeringTask({ stored: { snapshot: task, revision: task.revision }, store, now,
-    inspectRepository: async () => ({ baseSha: "b".repeat(40), summary: "wrong base", relevantFiles: [] }) }), /exact base commit/);
-  assert.equal(store.saves.length, 0);
+  const result = await advanceEngineeringTask({ stored: { snapshot: task, revision: task.revision }, store, now,
+    inspectRepository: async () => ({ baseSha: "b".repeat(40), summary: "wrong base", relevantFiles: [] }) });
+  assert.equal(result.task.state, "blocked");
+  assert.equal(result.task.result.lifecyclePause.reason, "inspection_evidence_invalid");
+  assert.equal(store.saves.length, 1);
 });
 test("builds a deterministic plan without invoking a model provider", async () => {
   const { task, store } = fixture("planning", { result: { inspection: { baseSha, summary: "Reviewed", relevantFiles: [] } } });
