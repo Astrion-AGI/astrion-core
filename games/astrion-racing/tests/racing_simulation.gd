@@ -93,6 +93,7 @@ func _run_simulation() -> void:
 	_assert(finish_race._get_race_position() == 1, "The balanced opponent field must allow the player to win the three-lap race.")
 	_assert(finish_race.finish_panel.visible, "The race-complete overlay must be visible at the finish.")
 	_assert(finish_race.finish_label.text.contains("POSITION 1/4"), "The finish overlay must report the final position.")
+	_assert(finish_race.speed_label.text.contains("0 km/h"), "The speed HUD must show zero after the finish.")
 	var finished_time: float = finish_race.race_elapsed
 	finish_race.touch_accelerate = true
 	for frame in range(120):
