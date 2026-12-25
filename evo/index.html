@@ -226,6 +226,19 @@ try {
 function workspaceOutput(value) {
   $("workspaceCommandOutput").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
+function renderPublishedPullRequest(publication) {
+  const node = $("workspacePublishedPr");
+  if (!node) return;
+  node.replaceChildren();
+  if (!publication?.url || !/^https:\/\/github\.com\/Astrion-AGI\/astrion-core\/pull\/[1-9][0-9]*$/.test(publication.url)) return;
+  const link = document.createElement("a");
+  link.href = publication.url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = "Open draft pull request #" + publication.number;
+  node.append(link);
+  if (publication.branch) node.append(document.createTextNode(" · branch " + publication.branch));
+}
 async function enqueueWorkspace(command, payload = {}) {
   status("workspaceCommandStatus", "Sending " + command + " to the E.V.O. control queue…");
   try {
