@@ -116,7 +116,8 @@ BEGIN
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
   UPDATE private.evo_engineering_tasks
-  SET state = 'ready_for_review'
+  SET state = 'ready_for_review',
+      snapshot = jsonb_set(snapshot, '{state}', '"ready_for_review"'::jsonb)
   WHERE task_id = 'task-lease-test-001';
 
   INSERT INTO private.evo_engineering_tasks (
