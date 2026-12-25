@@ -41,15 +41,19 @@ export async function advanceEngineeringTask({
     const saved = await persist(store, next, revision);
     return { advanced: true, task: saved.snapshot, snapshot: saved.snapshot, revision: saved.revision };
   };
+  const pauseForOwner = (reason, message, details = {}) => saveTransition("blocked", message, {
+    ...(task.result && typeof task.result === "object" ? task.result : {}),
+    lifecyclePause: { reason, requiresOwner: true, details, pausedAt: new Date(now).toISOString() }
+  });
   if (task.state === "queued") {
     const decision = evaluateAutonomyAction({ action: "inspect_repository", mission, task, now });
-    if (decision.decision !== "allow") return { advanced: false, waiting: true, reason: decision.reason, state: task.state };
+    if (decision.decision !== "allow") return pauseForOwner(decision.reason || "inspection_policy_denied", "E.V.O. cannot safely inspect this task; owner review is required.", { policyReason: decision.reason });
     return saveTransition("inspecting", "E.V.O. accepted the queued task for bounded repository inspection.");
   }
   if (task.state === "inspecting") {
-    if (typeof inspectRepository !== "function") return { advanced: false, waiting: true, reason: "repository_inspection_adapter_unavailable", state: task.state };
+    if (typeof inspectRepository !== "function") return pauseForOwner("repository_inspection_adapter_unavailable", "Repository inspection is unavailable; owner review is required.");
     const decision = evaluateAutonomyAction({ action: "generate_plan", mission, task, now });
-    if (decision.decision !== "allow") return { advanced: false, waiting: true, reason: decision.reason, state: task.state };
+    if (decision.decision !== "allow") return pauseForOwner(decision.reason || "inspection_policy_denied", "E.V.O. cannot safely inspect this task; owner review is required.", { policyReason: decision.reason });
     let rawInspection;
     try { rawInspection = await inspectRepository({ task }); }
     catch (error) {
@@ -59,9 +63,13 @@ export async function advanceEngineeringTask({
           inspection: { status: "blocked", reason: "base_ref_moved" }
         });
       }
-      throw error;
+      return pauseForOwner("repository_inspection_failed", "Pinned repository inspection failed; owner review is required.", { failure: String(error?.message || error).slice(0, 300) });
     }
-    const inspection = boundedInspection(rawInspection, task);
+    let inspection;
+    try { inspection = boundedInspection(rawInspection, task); }
+    catch (error) {
+      return pauseForOwner("inspection_evidence_invalid", "Repository inspection returned invalid or unsafe evidence; owner review is required.", { failure: String(error?.message || error).slice(0, 300) });
+    }
     return saveTransition("planning", "Pinned repository inspection completed; E.V.O. can now prepare a bounded plan.", {
       inspection, repairAttempt: Number.isInteger(task.result?.repairAttempt) ? task.result.repairAttempt : 0,
       ...(task.result?.repairPending === true ? { repairPending: true } : {})
@@ -69,10 +77,14 @@ export async function advanceEngineeringTask({
   }
   if (task.state === "planning") {
     if (!Array.isArray(task.plan) || task.plan.length === 0) {
-      if (typeof generatePlan !== "function") return { advanced: false, waiting: true, reason: "planning_adapter_unavailable", state: task.state };
+      if (typeof generatePlan !== "function") return pauseForOwner("planning_adapter_unavailable", "Deterministic planning is unavailable; owner review is required.");
       const decision = evaluateAutonomyAction({ action: "generate_plan", mission, task, now });
-      if (decision.decision !== "allow") return { advanced: false, waiting: true, reason: decision.reason, state: task.state };
-      const plan = validateEngineeringPlan(await generatePlan({ task, inspection: task.result?.inspection || null }));
+      if (decision.decision !== "allow") return pauseForOwner(decision.reason || "planning_policy_denied", "E.V.O. cannot safely plan this task; owner review is required.", { policyReason: decision.reason });
+      let plan;
+      try { plan = validateEngineeringPlan(await generatePlan({ task, inspection: task.result?.inspection || null })); }
+      catch (error) {
+        return pauseForOwner("plan_generation_failed", "Deterministic plan generation failed; owner review is required.", { failure: String(error?.message || error).slice(0, 300) });
+      }
       const next = attachEngineeringPlan(task, plan, { actor: ACTOR, at: new Date(now).toISOString() });
       const saved = await persist(store, next, revision);
       return { advanced: true, task: saved.snapshot, snapshot: saved.snapshot, revision: saved.revision };
@@ -80,16 +92,22 @@ export async function advanceEngineeringTask({
     const repairPending = task.result?.repairPending === true;
     if (task.proposalHash && !repairPending) return saveTransition("awaiting_approval", "The exact code proposal and bounded plan are ready for owner review.");
     const decision = evaluateAutonomyAction({ action: "generate_code_proposal", mission, task, provider, freeProviderConfirmed, estimatedCostUsd, now });
-    if (decision.decision !== "allow") return { advanced: false, waiting: true, reason: decision.reason, state: task.state, requiresOwner: true };
+    if (decision.decision !== "allow") return pauseForOwner(decision.reason || "provider_not_confirmed", "Code proposal generation is paused until the owner confirms a verified zero-cost provider.", { policyReason: decision.reason });
     if (typeof readSnapshots !== "function" || (repairPending ? typeof generateRepairProposal !== "function" : typeof generateProposal !== "function")) {
-      return { advanced: false, waiting: true, reason: "proposal_adapter_unavailable", state: task.state };
+      return pauseForOwner("proposal_adapter_unavailable", "Source or proposal adapters are unavailable; owner review is required.");
     }
-    const files = await readSnapshots({ task, paths: task.result?.inspection?.relevantFiles || [] });
+    let files, proposal;
     const previousAttempt = Number.isInteger(task.result?.repairAttempt) ? task.result.repairAttempt : 0;
-    const proposal = repairPending
-      ? await generateRepairProposal({ goal: task.objective, previousTask: task.proposal, files, testOutput: task.result?.testOutput || "", attempt: previousAttempt + 1 })
-      : await generateProposal({ goal: task.objective, files });
-    if (!proposal) return saveTransition("blocked", "The coding provider returned no safe proposal; owner review is required before another attempt.", { ...(task.result && typeof task.result === "object" ? task.result : {}), proposalGeneration: "no_safe_change" });
+    try {
+      files = await readSnapshots({ task, paths: task.result?.inspection?.relevantFiles || [] });
+      proposal = repairPending
+        ? await generateRepairProposal({ goal: task.objective, previousTask: task.proposal, files, testOutput: task.result?.testOutput || "", attempt: previousAttempt + 1 })
+        : await generateProposal({ goal: task.objective, files });
+    } catch (error) {
+      if (error?.code === "EVO_BASE_REF_MOVED") throw error;
+      return pauseForOwner("proposal_generation_failed", "Pinned source reading or proposal generation failed; owner review is required before retrying.", { failure: String(error?.message || error).slice(0, 300) });
+    }
+    if (!proposal) return pauseForOwner("no_safe_proposal", "The coding provider returned no safe proposal; owner review is required before another attempt.");
     const next = attachEngineeringProposal(task, proposal, {
       actor: ACTOR, at: new Date(now).toISOString(), repairAttempt: repairPending ? previousAttempt + 1 : previousAttempt, repairPending: false
     });
@@ -98,7 +116,7 @@ export async function advanceEngineeringTask({
   }
   if (task.state === "repairing") {
     const repairAttempt = Number.isInteger(task.result?.repairAttempt) ? task.result.repairAttempt : 0;
-    if (repairAttempt >= 2) return { advanced: false, waiting: true, reason: "repair_attempt_limit_reached", state: task.state, requiresOwner: true };
+    if (repairAttempt >= 2) return pauseForOwner("repair_attempt_limit_reached", "The bounded repair allowance is exhausted; owner review is required.");
     return saveTransition("planning", "A bounded repair cycle is ready for a new owner-reviewable proposal.", { ...(task.result && typeof task.result === "object" ? task.result : {}), repairPending: true });
   }
   return {
@@ -110,5 +128,5 @@ export async function advanceEngineeringTask({
 export const ENGINEERING_LIFECYCLE_POLICY = Object.freeze({
   advancesPerInvocation: 1, requiresDurableRevision: true, repositoryInspectionRequiresPinnedBaseSha: true,
   planGenerationRequiresProvider: false, codeProposalRequiresConfirmedZeroCostProvider: true,
-  repairAttemptsMax: 2, codeWrites: false, commits: false, pushes: false, pullRequests: false, merges: false, deployments: false
+  repairAttemptsMax: 2, pausesRequireOwnerRequeue: true, codeWrites: false, commits: false, pushes: false, pullRequests: false, merges: false, deployments: false
 });
