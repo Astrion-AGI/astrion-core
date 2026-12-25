@@ -65,6 +65,85 @@ BEGIN
   END IF;
 END;
 $history$;
+
+-- Task identity fields cannot be rewritten through a later durable snapshot.
+DO $snapshot_integrity$
+DECLARE
+  original jsonb;
+  candidate jsonb;
+  result jsonb;
+  rejected boolean;
+BEGIN
+  SELECT snapshot INTO original
+    FROM private.evo_engineering_tasks
+   WHERE task_id = 'task-owner-read-001';
+
+  candidate := jsonb_set(original, '{requestedBy}',
+    to_jsonb('32222222-2222-4222-8222-222222222222'::text));
+  candidate := jsonb_set(candidate, '{revision}', '1'::jsonb);
+  candidate := jsonb_set(candidate, '{state}', '"inspecting"'::jsonb);
+  candidate := jsonb_set(candidate, '{events}',
+    (original->'events') || jsonb_build_array(
+      jsonb_build_object('revision', 1, 'to', 'inspecting')));
+
+  rejected := false;
+  BEGIN
+    PERFORM public.evo_update_engineering_task('task-owner-read-001', 0, candidate);
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Task owner identity mutation was accepted.';
+  END IF;
+
+  candidate := jsonb_set(original, '{repository}', '"attacker/other-repo"'::jsonb);
+  candidate := jsonb_set(candidate, '{revision}', '1'::jsonb);
+  candidate := jsonb_set(candidate, '{state}', '"inspecting"'::jsonb);
+  candidate := jsonb_set(candidate, '{events}',
+    (original->'events') || jsonb_build_array(
+      jsonb_build_object('revision', 1, 'to', 'inspecting')));
+  rejected := false;
+  BEGIN
+    PERFORM public.evo_update_engineering_task('task-owner-read-001', 0, candidate);
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Task repository identity mutation was accepted.';
+  END IF;
+
+  candidate := jsonb_set(original, '{baseRef}', '"attacker-branch"'::jsonb);
+  candidate := jsonb_set(candidate, '{revision}', '1'::jsonb);
+  candidate := jsonb_set(candidate, '{state}', '"inspecting"'::jsonb);
+  candidate := jsonb_set(candidate, '{events}',
+    (original->'events') || jsonb_build_array(
+      jsonb_build_object('revision', 1, 'to', 'inspecting')));
+  rejected := false;
+  BEGIN
+    PERFORM public.evo_update_engineering_task('task-owner-read-001', 0, candidate);
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Task base-ref identity mutation was accepted.';
+  END IF;
+
+  -- The same transition succeeds when all immutable identity fields are preserved.
+  candidate := jsonb_set(original, '{revision}', '1'::jsonb);
+  candidate := jsonb_set(candidate, '{state}', '"inspecting"'::jsonb);
+  candidate := jsonb_set(candidate, '{events}',
+    (original->'events') || jsonb_build_array(
+      jsonb_build_object('revision', 1, 'to', 'inspecting')));
+  result := public.evo_update_engineering_task('task-owner-read-001', 0, candidate);
+  IF result->>'revision' <> '1'
+     OR result->>'state' <> 'inspecting'
+     OR result->'snapshot'->>'requestedBy' <> '31111111-1111-4111-8111-111111111111'
+     OR result->'snapshot'->>'repository' <> 'Astrion-AGI/astrion-core'
+     OR result->'snapshot'->>'baseRef' <> 'main' THEN
+    RAISE EXCEPTION 'Valid task snapshot update did not preserve immutable identity.';
+  END IF;
+END;
+$snapshot_integrity$;
 RESET ROLE;
 
 -- A testing task is used to verify the service-role-only idempotent finalization enqueue.
