@@ -13,6 +13,8 @@ SET search_path = pg_catalog, private, auth
 AS $$
 DECLARE
   v_row private.evo_engineering_tasks;
+  v_lease_history jsonb;
+  v_lease_history_count integer;
 BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
@@ -43,7 +45,38 @@ BEGIN
   INSERT INTO private.evo_engineering_task_lease_events(task_id, worker, event_type, lease_expires_at)
   VALUES (v_row.task_id, p_worker, 'claimed', v_row.lease_expires_at);
 
-  RETURN to_jsonb(v_row);
+  SELECT count(*)::integer
+  INTO v_lease_history_count
+  FROM private.evo_engineering_task_lease_events
+  WHERE task_id = v_row.task_id;
+
+  SELECT coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'event_type', recent.event_type,
+        'created_at', recent.created_at
+      )
+      ORDER BY recent.created_at, recent.id
+    ),
+    '[]'::jsonb
+  )
+  INTO v_lease_history
+  FROM (
+    SELECT id, event_type, created_at
+    FROM private.evo_engineering_task_lease_events
+    WHERE task_id = v_row.task_id
+    ORDER BY created_at DESC, id DESC
+    LIMIT 100
+  ) AS recent;
+
+  -- Keep the task row's existing fields intact and append a bounded, auditable
+  -- lease history. The completeness flag prevents a truncated log from being
+  -- mistaken for the full retry history by the recovery supervisor.
+  RETURN to_jsonb(v_row) || jsonb_build_object(
+    'lease_history', v_lease_history,
+    'lease_history_complete', v_lease_history_count <= 100,
+    'lease_history_count', v_lease_history_count
+  );
 END;
 $$;
 
