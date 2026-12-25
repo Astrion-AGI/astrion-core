@@ -21,6 +21,7 @@ on:
     paths:
       - "evo/code-agent/**"
       - "evo/browser-agent/**"
+      - "evo/index.html"
       - "supabase/migrations/**"
       - "supabase/tests/**"
       - ".github/workflows/evo-hosted-control-worker.yml"
@@ -121,8 +122,5 @@ jobs:
             docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$migration"
           done
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_queue_reliability.test.sql
-          if [ -f supabase/tests/evo_engineering_task_lease.test.sql ]; then
-            docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_engineering_task_lease.test.sql
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_engineering_task_lease.test.sql
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_hosted_engineering_task_read_lane.test.sql
-          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_hosted_engineering_task_read_lane.test.sql
-          fi
