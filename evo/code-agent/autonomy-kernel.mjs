@@ -33,6 +33,18 @@ const ACTIONS = Object.freeze({
   modify_ci_workflow: "forbidden"
 });
 
+const FREE_PROVIDERS = new Set(["groq", "gemini"]);
+
+const ACTION_STATES = Object.freeze({
+  inspect_repository: new Set(["queued", "inspecting", "blocked", "failed"]),
+  read_repository_file: new Set(["inspecting", "planning", "repairing"]),
+  run_fixed_tests: new Set(["testing"]),
+  generate_plan: new Set(["inspecting", "planning"]),
+  generate_code_proposal: new Set(["planning"]),
+  generate_repair_proposal: new Set(["repairing"]),
+  create_isolated_branch: new Set(["executing"])
+});
+
 const SAFE_RETRY_ACTIONS = new Set([
   "inspect_repository", "read_repository_file"
 ]);
@@ -179,7 +191,7 @@ export function nextAutonomyStep(task) {
     inspecting: ["generate_plan", false],
     planning: ["generate_code_proposal", false],
     awaiting_approval: ["wait_for_owner_code_approval", true],
-    executing: ["write_isolated_worktree", true],
+    executing: ["write_isolated_worktree", false],
     testing: ["run_fixed_tests", false],
     repairing: ["generate_repair_proposal", false],
     ready_for_review: ["wait_for_owner_review_and_publish_decision", true],
