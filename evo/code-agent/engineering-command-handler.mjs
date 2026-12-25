@@ -231,31 +231,79 @@ export function createEngineeringTaskCommandHandler({
     }
 
     if (stored.snapshot.state === "executing") {
-      const checkpoint = executionCheckpoint(stored.snapshot);
-      const recovered = transitionEngineeringTask(stored.snapshot, {
-        to: "testing",
-        actor: "evo-ci-controller",
-        message: "Recovered the durable execution checkpoint after an interrupted task-state update.",
-        evidence: checkpoint
+      if (stored.snapshot.result?.commitSha) {
+        const checkpoint = executionCheckpoint(stored.snapshot);
+        const recovered = transitionEngineeringTask(stored.snapshot, {
+          to: "testing",
+          actor: "evo-ci-controller",
+          message: "Recovered the durable execution checkpoint after an interrupted task-state update.",
+          evidence: checkpoint
+        });
+        const saved = await store.save(recovered, stored.revision);
+        const finalizationCommandId = await enqueueFinalization(payload.taskId);
+        return {
+          task: saved?.snapshot || recovered,
+          revision: saved?.revision ?? recovered.revision,
+          finalizationCommandId,
+          recoveredExecution: true,
+          execution: {
+            branch: checkpoint.branch,
+            commitSha: checkpoint.commitSha,
+            changedFiles: checkpoint.changedFiles,
+            approvalConsumed: checkpoint.approvalConsumed,
+            testsExecuted: false,
+            pullRequestCreated: false,
+            merged: false,
+            deployed: false
+          },
+          message: "Recovered the already-created task branch from its durable checkpoint; no repository writes were repeated."
+        };
+      }
+      const claim = stored.snapshot.result?.executionClaim;
+      if (!claim || !Number.isFinite(claim.leaseExpiresAt) || claim.leaseExpiresAt > now()) {
+        throw new Error("This task already has an active execution claim; duplicate workers are refused.");
+      }
+      const renewed = transitionEngineeringTask(stored.snapshot, {
+        to: "executing",
+        actor: "evo-worker",
+        message: "Recovered an expired execution claim; deterministic branch reconciliation protects retry."
       });
-      const saved = await store.save(recovered, stored.revision);
+      renewed.result = {
+        ...(renewed.result || {}),
+        executionClaim: { id: claimIdFactory(), leaseExpiresAt: now() + 15 * 60_000 }
+      };
+      const savedClaim = await store.save(renewed, stored.revision);
+      const claimed = savedClaim?.snapshot || renewed;
+      const claimedRevision = savedClaim?.revision ?? renewed.revision;
+      const token = getGitHubToken();
+      if (!token) throw new Error("A GitHub token with repository contents-write permission is required for approved code execution.");
+      const adapter = adapterFactory({ token });
+      const started = await beginApprovedEngineeringExecution({
+        task: claimed,
+        approvedBy: ownerId,
+        baseCommitSha: claimed.result.executionBaseCommitSha,
+        baseTreeSha: claimed.result.executionBaseTreeSha,
+        adapter,
+        now: now()
+      });
+      const saved = await store.save(started.task, claimedRevision);
       const finalizationCommandId = await enqueueFinalization(payload.taskId);
       return {
-        task: saved?.snapshot || recovered,
-        revision: saved?.revision ?? recovered.revision,
+        task: saved?.snapshot || started.task,
+        revision: saved?.revision ?? started.task.revision,
         finalizationCommandId,
         recoveredExecution: true,
         execution: {
-          branch: checkpoint.branch,
-          commitSha: checkpoint.commitSha,
-          changedFiles: checkpoint.changedFiles,
-          approvalConsumed: checkpoint.approvalConsumed,
+          branch: started.execution.branch,
+          commitSha: started.execution.commitSha,
+          changedFiles: started.execution.changedFiles,
+          approvalConsumed: started.execution.approvalConsumed,
           testsExecuted: false,
           pullRequestCreated: false,
           merged: false,
           deployed: false
         },
-        message: "Recovered the already-created task branch from its durable checkpoint; no repository writes were repeated."
+        message: "Recovered an expired execution claim and reconciled the deterministic task branch."
       };
     }
 
