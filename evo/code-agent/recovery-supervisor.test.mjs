@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEngineeringTask, transitionEngineeringTask } from "./engineering-orchestrator.mjs";
+import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "./engineering-orchestrator.mjs";
 import { assessEngineeringRecovery, ENGINEERING_RECOVERY_POLICY } from "./recovery-supervisor.mjs";
 
 const owner = "owner-123";
 const baseSha = "a".repeat(40);
-const proposalHash = "b".repeat(64);
+const proposal = { objective: "Create a harmless recovery fixture.", files: [{ path: "evo/recovery-fixture.mjs", operation: "create", content: "export const fixture = true;\\n" }] };
 const at = "2026-12-25T12:00:00.000Z";
 
 function taskIn(state, overrides = {}) {
