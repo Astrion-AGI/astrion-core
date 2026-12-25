@@ -60,12 +60,14 @@ export async function createEngineeringPlan({
   if (guardedObjective.decision !== "allow_untrusted_data") {
     throw new Error("AI Security Guardian blocked engineering objective: " + guardedObjective.reason + ".");
   }
-  const guardedContext = evaluateAiProposal({
-    provider: "engineering-planner", action: "summarize", source: "repository",
-    content: repositoryContext
-  });
-  if (guardedContext.decision !== "allow_untrusted_data") {
-    throw new Error("AI Security Guardian blocked repository planning context: " + guardedContext.reason + ".");
+  const guardedContext = repositoryContext.trim()
+    ? evaluateAiProposal({
+        provider: "engineering-planner", action: "summarize", source: "repository",
+        content: repositoryContext
+      })
+    : { decision: "allow_untrusted_data", content: "" };
+  if (guardedContext.decision !== "allow_untrusted_data" || typeof guardedContext.content !== "string") {
+    throw new Error("AI Security Guardian blocked engineering planner context: " + guardedContext.reason + ".");
   }
   const selectedProvider = provider || env.ASTRION_EVO_PROVIDER || "groq";
   const raw = await requestModelPlan({
