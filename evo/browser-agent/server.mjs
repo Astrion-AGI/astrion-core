@@ -14,6 +14,7 @@ import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-pol
 import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
 import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
+import { runCancellableBrowserOperation } from "./browser-operation.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -254,6 +255,10 @@ async function execute(id) {
 }
 
 const server = http.createServer(async (req, res) => {
+  const requestAbort = new AbortController();
+  const abortRequest = () => { if (!res.writableEnded) requestAbort.abort(new Error("E.V.O. API client disconnected; browser operation cancelled.")); };
+  req.once("aborted", abortRequest);
+  res.once("close", abortRequest);
   const origin = req.headers.origin;
   const originAllowed = !origin || isAllowedOrigin(origin, { remoteMode: REMOTE_MODE, remoteOrigin: REMOTE_ORIGIN, localOrigins: ORIGINS });
   if (origin && originAllowed) {
@@ -445,11 +450,21 @@ const server = http.createServer(async (req, res) => {
       const { url } = await body(req), target = validatePublicUrl(url);
       approvals.clear();
       await ensureBrowser();
-      await assertPublicResolution(target.hostname);
-      await page.goto(target.href, { waitUntil: "domcontentloaded", timeout: 30_000 });
-      return json(res, 200, { page: await inspect() });
+      const result = await runCancellableBrowserOperation({
+        signal: requestAbort.signal, page, clearApprovals: () => approvals.clear(),
+        operation: async () => {
+          await assertPublicResolution(target.hostname);
+          await page.goto(target.href, { waitUntil: "domcontentloaded", timeout: 30_000 });
+          return { page: await inspect() };
+        }
+      });
+      return json(res, 200, result);
     }
-    if (req.url === "/inspect" && req.method === "GET") { await ensureBrowser(); return json(res, 200, { page: await inspect() }); }
+    if (req.url === "/inspect" && req.method === "GET") {
+      await ensureBrowser();
+      const result = await runCancellableBrowserOperation({ signal: requestAbort.signal, page, operation: async () => ({ page: await inspect() }) });
+      return json(res, 200, result);
+    }
     if (req.url === "/plan" && req.method === "POST") {
       const now = Date.now();
       while (plannerRequests.length && plannerRequests[0] < now - 60_000) plannerRequests.shift();
@@ -461,7 +476,10 @@ const server = http.createServer(async (req, res) => {
       plannerRequests.push(now);
       const { goal } = await body(req);
       await ensureBrowser();
-      const plan = await generateNextAction({ goal, page: await inspect() });
+      const plan = await runCancellableBrowserOperation({
+        signal: requestAbort.signal, page,
+        operation: async () => generateNextAction({ goal, page: await inspect() })
+      });
       return json(res, 200, plan);
     }
     if (req.url === "/prepare" && req.method === "POST") {
@@ -472,12 +490,20 @@ const server = http.createServer(async (req, res) => {
         input.action && typeof input.action === "object" && !Array.isArray(input.action)
         ? input.action : input;
       await ensureBrowser();
-      return json(res, 200, await prepare(actionInput));
+      const prepared = await runCancellableBrowserOperation({
+        signal: requestAbort.signal, page, clearApprovals: () => approvals.clear(),
+        operation: () => prepare(actionInput)
+      });
+      return json(res, 200, prepared);
     }
     if (req.url === "/execute" && req.method === "POST") {
       const { approvalId } = await body(req);
       await ensureBrowser();
-      return json(res, 200, await execute(approvalId));
+      const result = await runCancellableBrowserOperation({
+        signal: requestAbort.signal, page, clearApprovals: () => approvals.clear(),
+        operation: () => execute(approvalId)
+      });
+      return json(res, 200, result);
     }
     if (req.url === "/stop" && req.method === "POST") {
       stopped = true; approvals.clear();
@@ -489,7 +515,7 @@ const server = http.createServer(async (req, res) => {
     }
     return json(res, 404, { error: "Unknown endpoint." });
   } catch (error) {
-    return json(res, error.statusCode || 400, { error: String(error?.message || error).slice(0,500) });
+    if (!res.destroyed && !res.writableEnded) return json(res, error.statusCode || 400, { error: String(error?.message || error).slice(0,500) });
   }
 });
 
