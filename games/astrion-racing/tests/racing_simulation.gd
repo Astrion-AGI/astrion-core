@@ -25,10 +25,13 @@ func _run_simulation() -> void:
 	var white_kerb := race.find_child("TrackKerbWhite", true, false) as MeshInstance3D
 	_assert(red_kerb != null and red_kerb.mesh.get_surface_count() > 0, "Red racing kerbs must have generated geometry.")
 	_assert(white_kerb != null and white_kerb.mesh.get_surface_count() > 0, "White racing kerbs must have generated geometry.")
+	var red_kerb_vertices: PackedVector3Array = red_kerb.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	_assert(red_kerb_vertices.size() >= 2000, "Racing kerbs must use fine enough stripes to read as curb blocks.")
 	var sky_material := race.world_environment.sky.sky_material as ProceduralSkyMaterial
 	_assert(sky_material != null and sky_material.sky_top_color != Color.BLACK, "The world must use a deliberate sky gradient.")
 	var canopies := race.find_child("TreeCanopies", true, false) as MultiMeshInstance3D
 	_assert(canopies != null and canopies.multimesh.use_colors, "Instanced tree canopies must support per-instance variation.")
+	_assert(race._box_material_cache.size() < 25, "Primitive vehicle parts must reuse shared PBR materials.")
 
 	var start_position: Vector3 = race.car.position
 	var start_opponents: Array = race.opponent_angles.duplicate()
@@ -73,7 +76,8 @@ func _run_simulation() -> void:
 	_assert(race.lateral_offset <= RacingMain.ROAD_WIDTH * 0.5 - 2.0, "Barrier contact must clamp lateral position.")
 	_assert(race.speed < 40.0, "Barrier contact must cost speed.")
 
-	print("ASTRION Racing simulation passed: scene construction, camera, HUD, lighting, AI movement, full lap, steering, braking and barrier response.")
+	print("ASTRION visual budget: red_kerb_vertices=%d shared_box_materials=%d" % [red_kerb_vertices.size(), race._box_material_cache.size()])
+	print("ASTRION Racing simulation passed: scene construction, camera, HUD, lighting, kerbs, foliage variation, shared materials, AI movement, full lap, steering, braking and barrier response.")
 	race.queue_free()
 	quit(0)
 
