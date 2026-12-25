@@ -139,7 +139,7 @@ BEGIN
   candidate := jsonb_set(candidate, '{state}', '"inspecting"'::jsonb);
   candidate := jsonb_set(candidate, '{events}',
     (original->'events') || jsonb_build_array(
-      jsonb_build_object('revision', 1, 'to', 'inspecting')));
+      jsonb_build_object('revision', 1, 'from', 'queued', 'to', 'inspecting')));
   rejected := false;
   BEGIN
     PERFORM public.evo_update_engineering_task('task-owner-read-001', 0, candidate);
@@ -156,7 +156,7 @@ BEGIN
   candidate := jsonb_set(candidate, '{state}', '"inspecting"'::jsonb);
   candidate := jsonb_set(candidate, '{events}',
     (candidate->'events') || jsonb_build_array(
-      jsonb_build_object('revision', 1, 'to', 'inspecting')));
+      jsonb_build_object('revision', 1, 'from', 'queued', 'to', 'inspecting')));
   rejected := false;
   BEGIN
     PERFORM public.evo_update_engineering_task('task-owner-read-001', 0, candidate);
@@ -203,7 +203,7 @@ BEGIN
   candidate := jsonb_set(candidate, '{state}', '"inspecting"'::jsonb);
   candidate := jsonb_set(candidate, '{events}',
     (original->'events') || jsonb_build_array(
-      jsonb_build_object('revision', 1, 'to', 'inspecting')));
+      jsonb_build_object('revision', 1, 'from', 'queued', 'to', 'inspecting')));
   result := public.evo_update_engineering_task('task-owner-read-001', 0, candidate);
   IF result->>'revision' <> '1'
      OR result->>'state' <> 'inspecting'
