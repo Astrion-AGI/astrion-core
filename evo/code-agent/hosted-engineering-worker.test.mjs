@@ -158,6 +158,7 @@ test("blocks an invalid repository or missing pinned SHA without invoking the ex
   assert.equal(result.snapshot.state, "blocked");
   assert.equal(executed, 0);
   assert.equal(h.calls.save.length, 1);
+  assert.equal(h.calls.save[0].leaseOwner, workerId);
   assert.equal(h.calls.release.length, 1);
   assert.equal(h.calls.heartbeat, 0);
 });
