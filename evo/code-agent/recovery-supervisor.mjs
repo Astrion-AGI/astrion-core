@@ -1,4 +1,5 @@
 import { replayEngineeringTaskEvents } from "./engineering-orchestrator.mjs";
+import { validatePersistedHostedCheckpoint } from "./hosted-engineering-executor.mjs";
 
 const ACTIVE_STATES = new Set(["executing", "testing"]);
 const TERMINAL_STATES = new Set(["ready_for_review", "failed", "cancelled"]);
@@ -50,8 +51,6 @@ export function assessEngineeringRecovery({
   task,
   lease = null,
   leaseEvents = [],
-  checkpointValid = false,
-  checkpointReason = "checkpoint_not_verified",
   now = Date.now(),
   maxClaims = DEFAULT_MAX_CLAIMS
 } = {}) {
@@ -166,9 +165,9 @@ export function assessEngineeringRecovery({
   }
 
   const evidence = task.result?.hostedExecution;
-  if (checkpointValid === true && record(evidence) &&
-      ["verified", "tests_failed"].includes(evidence.status) &&
-      evidence.status !== "execution_started") {
+  const checkpoint = validatePersistedHostedCheckpoint(task);
+  if (checkpoint.valid === true && record(evidence) &&
+      ["verified", "tests_failed"].includes(evidence.status)) {
     return {
       decision: "finalize_verified_checkpoint",
       reason: "verified_persisted_checkpoint",
@@ -185,7 +184,7 @@ export function assessEngineeringRecovery({
       ? "The worker stopped after entering the write boundary but before trustworthy test evidence was saved. Replaying could duplicate a write, so E.V.O. stopped."
       : "The task is in testing, but the saved checkpoint is missing or failed integrity validation. E.V.O. will not rerun the write.",
     "Inspect the isolated-worktree outcome and persisted evidence, then explicitly decide whether to cancel or create a new approved task.",
-    { checkpointReason: String(checkpointReason).slice(0, 160), attemptHistory: history }
+    { checkpointReason: String(checkpoint.reason || "checkpoint_not_trusted").slice(0, 160), attemptHistory: history }
   );
 }
 
@@ -194,7 +193,7 @@ export const ENGINEERING_RECOVERY_POLICY = Object.freeze({
   maxLeaseEvents: MAX_LEASE_EVENTS,
   autoReplayWrites: false,
   requiresValidTaskEventChain: true,
-  requiresIndependentCheckpointValidation: true,
+  requiresIndependentCheckpointValidation: true,\n  checkpointVerifier: "hosted-engineering-executor",
   terminalStates: Object.freeze([...TERMINAL_STATES]),
   recoverableStates: Object.freeze([...ACTIVE_STATES])
 });
