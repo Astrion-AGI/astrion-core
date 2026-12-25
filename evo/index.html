@@ -215,6 +215,8 @@ let lastEngineeringTaskObjective = "";
 let lastEngineeringTaskProposalHash = null;
 let lastEngineeringTaskBaseRef = null;
 let lastEngineeringTaskBaseSha = null;
+let lastPublishEnabled = false;
+let lastPublishedPullRequest = null;
 let lastWorkspaceTaskId = null;
 let lastWorkspaceHeadSha = null;
 const lastTestSuitesPassed = new Set();
@@ -353,6 +355,8 @@ async function registerEngineeringTask(objective) {
   lastWorkspaceTaskId = null;
   lastWorkspaceHeadSha = null;
   renderPublishedPullRequest(null);
+  lastPublishedPullRequest = null;
+  lastPublishEnabled = false;
   $("workspacePublishPr").disabled = true;
   lastEngineeringTaskBaseRef = null;
   lastEngineeringTaskBaseSha = null;
@@ -439,8 +443,10 @@ $("workspaceTaskRefresh").onclick = async () => {
     if (task.proposal?.files) $("workspaceFiles").value = JSON.stringify(task.proposal.files, null, 2);
     const hosted = task.result?.hostedExecution || {};
     const publication = task.result?.pullRequest || null;
+    lastPublishedPullRequest = publication;
+    lastPublishEnabled = row.result?.publishEnabled === true;
     renderPublishedPullRequest(publication);
-    $("workspacePublishPr").disabled = !(row.result?.publishEnabled === true && row.result?.capabilities?.canRequestPullRequestPublication === true);
+    $("workspacePublishPr").disabled = !(lastPublishEnabled && row.result?.capabilities?.canRequestPullRequestPublication === true);
     if (hosted.branch) $("workspaceBranch").value = hosted.branch;
     $("workspaceGenerate").disabled = !["inspecting", "planning"].includes(task.state);
     $("workspaceApply").disabled = task.state !== "awaiting_approval";
@@ -571,13 +577,14 @@ $("workspacePublishPr").onclick = async () => {
     }, 420000);
     const publication = row.result?.publication;
     if (!publication?.url) throw new Error("The hosted controller did not return a verified GitHub pull request.");
+    lastPublishedPullRequest = publication;
     renderPublishedPullRequest(publication);
     status("workspaceCommandStatus", "Draft pull request #" + publication.number + " created. It is not merged; human review remains required.");
     workspaceOutput(row);
   } catch (e) {
     status("workspaceCommandStatus", e.message, true);
   } finally {
-    if (!lastEngineeringTaskId || lastEngineeringTaskState !== "ready_for_review") $("workspacePublishPr").disabled = true;
+    $("workspacePublishPr").disabled = !(lastPublishEnabled && lastEngineeringTaskState === "ready_for_review" && !lastPublishedPullRequest);
   }
 };
 $("exportData").onclick = () => {
