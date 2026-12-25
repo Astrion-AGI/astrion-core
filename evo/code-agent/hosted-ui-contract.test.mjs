@@ -10,7 +10,7 @@ const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const workerWorkflow = await readFile(new URL("../../.github/workflows/evo-hosted-control-worker.yml", import.meta.url), "utf8");
 
 test("inline E.V.O. dashboard module parses as JavaScript", () => {
-  const match = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/);
+  const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
   assert.ok(match, "E.V.O. dashboard module script is present");
   const directory = mkdtempSync(join(tmpdir(), "evo-dashboard-check-"));
   const file = join(directory, "index.mjs");
