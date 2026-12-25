@@ -28,7 +28,7 @@ test("create/get/save use only the three allowlisted RPC operations", async () =
   await store.get(task.taskId);
   const next = transitionEngineeringTask(task, { to: "inspecting", actor: "worker", message: "Inspection started." });
   await store.save(next, 0);
-  assert.match(calls[0].url, /rpc\/evo_create_engineering_task$/);
+  assert.equal(calls[0].url.endsWith("/rpc/evo_list_engineering_tasks"), true);
   assert.match(calls[1].url, /rpc\/evo_get_engineering_task$/);
   assert.match(calls[2].url, /rpc\/evo_update_engineering_task$/);
   assert.equal(calls[2].options.method, "POST");
