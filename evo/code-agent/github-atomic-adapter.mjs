@@ -33,6 +33,7 @@ export function createGitHubAtomicAdapter({
   async function request(path, { method = "GET", body } = {}) {
     const response = await fetchImpl(API_ROOT + path, {
       method,
+      redirect: "error",
       headers: {
         Accept: "application/vnd.github+json",
         Authorization: "Bearer " + token,
