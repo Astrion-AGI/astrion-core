@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   createEngineeringTask, validateEngineeringPlan, attachEngineeringPlan, attachEngineeringProposal,
   transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval,
-  getEngineeringTaskCapabilities, replayEngineeringTaskEvents, ENGINEERING_ORCHESTRATOR_POLICY
+  getEngineeringTaskCapabilities, replayEngineeringTaskEvents, ENGINEERING_ORCHESTRATOR_POLICY, requeueBlockedEngineeringTask
 } from "./engineering-orchestrator.mjs";
 
 const owner = "owner-123";
