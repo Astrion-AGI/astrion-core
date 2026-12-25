@@ -85,8 +85,8 @@ function selectRelevantPaths(paths, objective) {
   const stop = new Set(["about","after","also","and","are","build","create","from","into","make","need","that","the","this","with","work"]);
   const tokens = String(objective || "").toLowerCase().match(/[a-z0-9]{4,}/g)?.filter(token => !stop.has(token)) || [];
   const candidates = paths.filter(file =>
-    /\\.(?:mjs|js|ts|tsx|jsx|html|sql|md)$/.test(file) &&
-    !/(?:^|\\/)(?:node_modules|dist|build|coverage|vendor)(?:\\/|$)/.test(file)
+    /\.(?:mjs|js|ts|tsx|jsx|html|sql|md)$/.test(file) &&
+    !/(?:^|\/)(?:node_modules|dist|build|coverage|vendor)(?:\/|$)/.test(file)
   );
   return candidates.map(file => ({
     file,
