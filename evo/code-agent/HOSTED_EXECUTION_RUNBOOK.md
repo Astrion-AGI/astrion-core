@@ -19,6 +19,7 @@ The worker compatibility preflight requires these four fenced-write migrations p
 - `20261225154000_evo_owner_task_updates.sql`
 - `20261225155000_evo_command_lease_token_fencing.sql`
 - `20261225161000_evo_engineering_task_lease_fencing.sql`
+- `20261225170000_evo_durable_task_event_history.sql`
 
 The probe migration is `20261225163000_evo_engineering_schema_compatibility.sql`. It is code on the feature branch only and has not been applied to live Supabase. The probe reports registry evidence; it does not apply migrations or change database state.
 
