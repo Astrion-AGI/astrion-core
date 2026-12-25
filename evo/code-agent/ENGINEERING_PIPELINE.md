@@ -56,3 +56,8 @@ Any change to the proposal invalidates the hash binding. Any change to the base 
 - Treating a green CI run for a different commit as evidence for this task.
 
 The existing quality workflow is the test authority. Opening a pull request remains a separate owner-controlled step; the executor only creates the task branch and commit. A task cannot become `ready_for_review` until the nine required CI jobs complete successfully for that exact commit.
+
+
+## Owner task history and recovery
+
+The dashboard supports both cross-device task recovery by exact task ID and an owner-scoped task-history list. `engineering_task_list` is an allowlisted read-only queue command. The worker calls `EngineeringTaskStore.listForOwner(ownerId, limit)`, which uses the service-role-only `evo_list_engineering_tasks` RPC and binds results to the authenticated queue row's `requested_by` UUID. The RPC returns metadata only (task ID, objective, repository/base ref, state, revision, proposal hash, timestamps); it never returns proposal contents, inspected source, approval records, or execution credentials. Limits are restricted to 1–50 records. The dashboard lets the owner select a row and then loads the full task through the existing owner-checked `engineering_task_get` command. The SQL migration extends the owner command allowlists without granting any new client access to the private task tables.
