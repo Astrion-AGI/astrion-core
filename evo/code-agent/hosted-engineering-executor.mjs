@@ -118,6 +118,8 @@ function validatePersistedHostedCheckpoint(task) {
   }
 
   const allPassed = tests.every(item => item.passed === true);
+  const expectedTestOutput = tests.filter(item => !item.passed)
+    .map(item => "[" + item.suite + "]\\n" + item.output).join("\\n\\n").slice(-MAX_TEST_OUTPUT_BYTES);
   if (evidence.sandboxVerified !== true ||
       typeof evidence.testsPassed !== "boolean" ||
       evidence.testsPassed !== allPassed ||
@@ -126,7 +128,8 @@ function validatePersistedHostedCheckpoint(task) {
       JSON.stringify([...result.passedSuites].sort()) !== JSON.stringify(tests.filter(item => item.passed).map(item => item.suite).sort()) ||
       !Number.isInteger(result.repairAttempt) || result.repairAttempt < 0 || result.repairAttempt > 2 ||
       typeof result.testOutput !== "string" ||
-      Buffer.byteLength(result.testOutput, "utf8") > MAX_TEST_OUTPUT_BYTES) {
+      Buffer.byteLength(result.testOutput, "utf8") > MAX_TEST_OUTPUT_BYTES ||
+      result.testOutput !== expectedTestOutput) {
     return { valid: false, reason: "checkpoint_summary_inconsistent" };
   }
 
