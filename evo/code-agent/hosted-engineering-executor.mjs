@@ -65,6 +65,79 @@ function validateStoredTask(stored) {
   return stored.snapshot;
 }
 
+function validatePersistedHostedCheckpoint(task) {
+  const result = task?.result;
+  const evidence = result?.hostedExecution;
+  if (!evidence || typeof evidence !== "object") return { valid: false, reason: "missing_evidence" };
+  if (task.repository !== "Astrion-AGI/astrion-core" ||
+      typeof task.baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(task.baseSha) ||
+      !approvalFor(task)) return { valid: false, reason: "task_binding_mismatch" };
+
+  let proposal;
+  let requiredSuites;
+  try {
+    proposal = validateCodeTask(task.proposal);
+    requiredSuites = selectHostedTestSuites(proposal);
+  } catch {
+    return { valid: false, reason: "proposal_invalid" };
+  }
+  const computedProposalHash = createHash("sha256").update(JSON.stringify(proposal)).digest("hex");
+  if (computedProposalHash !== task.proposalHash) return { valid: false, reason: "proposal_hash_mismatch" };
+
+  const expectedBranch = "evo/task-" + createHash("sha256").update(task.taskId).digest("hex").slice(0, 20);
+  const expectedFiles = proposal.files.map(file => file.path).sort();
+  const changedFiles = Array.isArray(evidence.changedFiles) ? evidence.changedFiles : [];
+  if (evidence.baseRef !== task.baseRef || evidence.baseSha !== task.baseSha ||
+      evidence.branch !== expectedBranch ||
+      changedFiles.length !== expectedFiles.length ||
+      changedFiles.some((path, index) => typeof path !== "string") ||
+      [...changedFiles].sort().some((path, index) => path !== expectedFiles[index]) ||
+      evidence.commitCreated !== false || evidence.pullRequestCreated !== false) {
+    return { valid: false, reason: "execution_binding_mismatch" };
+  }
+
+  const tests = evidence.tests;
+  if (!Array.isArray(tests) || tests.length !== requiredSuites.length) {
+    return { valid: false, reason: "test_suite_coverage_incomplete" };
+  }
+  const bySuite = new Map();
+  for (const item of tests) {
+    if (!item || typeof item.suite !== "string" || bySuite.has(item.suite) ||
+        typeof item.passed !== "boolean" || item.sandboxVerified !== true ||
+        item.sandboxed !== true || item.testIdentity !== "uid:65534" ||
+        item.network !== "loopback-only" ||
+        typeof item.output !== "string" ||
+        Buffer.byteLength(item.output, "utf8") > MAX_TEST_OUTPUT_BYTES) {
+      return { valid: false, reason: "test_evidence_invalid" };
+    }
+    bySuite.set(item.suite, item);
+  }
+  if (requiredSuites.some(suite => !bySuite.has(suite)) ||
+      [...bySuite.keys()].some(suite => !requiredSuites.includes(suite))) {
+    return { valid: false, reason: "test_suite_coverage_incomplete" };
+  }
+
+  const allPassed = tests.every(item => item.passed === true);
+  if (evidence.sandboxVerified !== true ||
+      typeof evidence.testsPassed !== "boolean" ||
+      evidence.testsPassed !== allPassed ||
+      evidence.status !== (allPassed ? "verified" : "tests_failed") ||
+      !Array.isArray(result.passedSuites) ||
+      JSON.stringify([...result.passedSuites].sort()) !== JSON.stringify(tests.filter(item => item.passed).map(item => item.suite).sort()) ||
+      !Number.isInteger(result.repairAttempt) || result.repairAttempt < 0 || result.repairAttempt > 2 ||
+      typeof result.testOutput !== "string" ||
+      Buffer.byteLength(result.testOutput, "utf8") > MAX_TEST_OUTPUT_BYTES) {
+    return { valid: false, reason: "checkpoint_summary_inconsistent" };
+  }
+
+  const started = Date.parse(evidence.startedAt);
+  const completed = Date.parse(evidence.completedAt);
+  if (!Number.isFinite(started) || !Number.isFinite(completed) || completed < started) {
+    return { valid: false, reason: "checkpoint_timestamps_invalid" };
+  }
+  return { valid: true, evidence, repairAttempt: result.repairAttempt };
+}
+
 async function saveTransition(store, task, to, message, evidence, revision, at) {
   const next = transitionEngineeringTask(task, {
     to, actor: EXECUTOR_ACTOR, message, evidence, at
@@ -109,23 +182,36 @@ export async function executeApprovedEngineeringTask({
   // A crash after test evidence was saved must not force a second write.
   if (task.state === "testing") {
     const evidence = task.result?.hostedExecution;
-    const recoveredSandboxVerified = Array.isArray(evidence?.tests) &&
-      evidence.tests.length > 0 && evidence.tests.every(item =>
-        item?.sandboxed === true &&
-        item.testIdentity === "uid:65534" &&
-        item.network === "loopback-only"
-      );
-    if (!evidence || evidence.status === "execution_started" ||
-        typeof evidence.testsPassed !== "boolean" || !recoveredSandboxVerified) {
+    const interrupted = !evidence || evidence.status === "execution_started";
+    const checkpoint = interrupted ? { valid: false, reason: "execution_interrupted" } : validatePersistedHostedCheckpoint(task);
+    if (!checkpoint.valid) {
+      const repairAttempt = Number.isInteger(task.result?.repairAttempt) && task.result.repairAttempt >= 0 && task.result.repairAttempt <= 2
+        ? task.result.repairAttempt : 0;
+      const reason = checkpoint.reason;
       const blocked = await saveTransition(
         store, task, "blocked",
-        "Hosted execution was interrupted before verifiable test evidence was persisted.",
-        { repairAttempt: Number.isInteger(task.result?.repairAttempt) ? task.result.repairAttempt : 0, testOutput: "Hosted execution was interrupted before test evidence could be recovered.", passedSuites: [], hostedExecution: { status: "interrupted", testsPassed: false, tests: [] } },
+        interrupted
+          ? "Hosted execution was interrupted before verifiable test evidence was persisted."
+          : "Persisted hosted execution checkpoint failed integrity validation and was blocked for owner review.",
+        {
+          repairAttempt,
+          testOutput: interrupted
+            ? "Hosted execution was interrupted before test evidence could be recovered."
+            : "Persisted checkpoint rejected: " + reason + ". Owner review is required.",
+          passedSuites: [],
+          hostedExecution: {
+            status: interrupted ? "interrupted" : "checkpoint_rejected",
+            reason,
+            testsPassed: false,
+            tests: []
+          }
+        },
         stored.revision, new Date(now).toISOString()
       );
-      return { status: "blocked", ...blocked };
+      return { status: "blocked", ...blocked, checkpoint };
     }
-    const repairAttempt = Number.isInteger(task.result?.repairAttempt) ? task.result.repairAttempt : 0;
+    const repairAttempt = checkpoint.repairAttempt;
+    const evidence = checkpoint.evidence;
     const outcome = evidence.testsPassed ? "ready_for_review" : (repairAttempt < 2 ? "repairing" : "blocked");
     const finalized = await saveTransition(
       store, task, outcome,
