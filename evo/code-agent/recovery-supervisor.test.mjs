@@ -42,6 +42,9 @@ const now = Date.parse("2026-12-25T12:05:00.000Z");
 const claims = count => Array.from({ length: count }, (_, i) => ({
   event_type: "claimed", created_at: new Date(now - (count - i) * 1000).toISOString()
 }));
+const lifecycleClaims = count => Array.from({ length: count }, (_, i) => ({
+  event_type: "lifecycle_claimed", created_at: new Date(now - (count - i) * 1000).toISOString()
+}));
 
 test("resumes only pre-write execution with an exact consumed approval and valid event chain", () => {
   const result = assessEngineeringRecovery({ task: taskIn("executing"), lease: expiredLease, leaseEvents: claims(1), leaseHistoryComplete: true, now });
@@ -226,7 +229,7 @@ test("permits bounded claims for queued and planning lifecycle states", () => {
     const result = assessEngineeringRecovery({
       task: taskIn(state),
       lease: expiredLease,
-      leaseEvents: claims(1),
+      leaseEvents: lifecycleClaims(1),
       leaseHistoryComplete: true,
       now
     });
@@ -238,15 +241,28 @@ test("permits bounded claims for queued and planning lifecycle states", () => {
 test("fails closed on incomplete or exhausted lifecycle lease history", () => {
   const task = taskIn("queued");
   const incomplete = assessEngineeringRecovery({
-    task, lease: expiredLease, leaseEvents: claims(1),
+    task, lease: expiredLease, leaseEvents: lifecycleClaims(1),
     leaseHistoryComplete: false, now
   });
   assert.equal(incomplete.decision, "owner_review");
   assert.equal(incomplete.reason, "lease_history_incomplete");
   const exhausted = assessEngineeringRecovery({
-    task, lease: expiredLease, leaseEvents: claims(20),
+    task, lease: expiredLease, leaseEvents: lifecycleClaims(20),
     leaseHistoryComplete: true, now
   });
   assert.equal(exhausted.decision, "owner_review");
   assert.equal(exhausted.reason, "lifecycle_claim_limit_reached");
+});
+
+test("lifecycle claims do not consume the separate three-claim execution recovery budget", () => {
+  const result = assessEngineeringRecovery({
+    task: taskIn("executing"),
+    lease: expiredLease,
+    leaseEvents: [...claims(1), ...lifecycleClaims(15)],
+    leaseHistoryComplete: true,
+    now
+  });
+  assert.equal(result.decision, "resume_prewrite_execution");
+  assert.equal(result.attemptHistory.claimCount, 1);
+  assert.equal(result.attemptHistory.lifecycleClaimCount, 15);
 });

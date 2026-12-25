@@ -39,10 +39,14 @@ function ownerDecision(reason, message, nextStep, extra = {}) {
 
 function summarizeLeaseHistory(events) {
   const claims = events.filter(event => event.event_type === "claimed");
+  const lifecycleClaims = events.filter(event => event.event_type === "lifecycle_claimed");
   const latest = claims.at(-1);
+  const latestLifecycle = lifecycleClaims.at(-1);
   return {
     claimCount: claims.length,
+    lifecycleClaimCount: lifecycleClaims.length,
     latestClaimAt: latest?.created_at || latest?.at || null,
+    latestLifecycleClaimAt: latestLifecycle?.created_at || latestLifecycle?.at || null,
     eventCount: events.length,
     lastEventType: events.at(-1)?.event_type || null
   };
@@ -143,7 +147,7 @@ export function assessEngineeringRecovery({
         automaticWriteReplay: false, attemptHistory: history
       };
     }
-    if (leaseHistoryComplete !== true || history.claimCount < 1) {
+    if (leaseHistoryComplete !== true || history.lifecycleClaimCount < 1) {
       return ownerDecision(
         "lease_history_incomplete",
         "The lifecycle lease-attempt history is missing or incomplete. E.V.O. will not advance the task.",
@@ -151,7 +155,7 @@ export function assessEngineeringRecovery({
         { attemptHistory: history }
       );
     }
-    if (history.claimCount >= maxLifecycleClaims) {
+    if (history.lifecycleClaimCount >= maxLifecycleClaims) {
       return ownerDecision(
         "lifecycle_claim_limit_reached",
         "The task reached the bounded lifecycle invocation limit. E.V.O. stopped rather than retry indefinitely.",

@@ -46,6 +46,9 @@ BEGIN
 
   v_token_a := (v_claim->>'lease_token')::uuid;
   IF v_token_a IS NULL THEN RAISE EXCEPTION 'First claim did not return a fencing token.'; END IF;
+  IF v_claim->'lease_history'->0->>'event_type' IS DISTINCT FROM 'claimed' THEN
+    RAISE EXCEPTION 'Execution task claim must use the execution claim counter.';
+  END IF;
   IF jsonb_array_length(v_claim->'lease_history') <> 1
      OR (v_claim->>'lease_history_complete')::boolean IS DISTINCT FROM true
      OR (v_claim->>'lease_history_count')::integer <> 1 THEN
@@ -462,6 +465,9 @@ BEGIN
     END IF;
     IF v_claim->>'lease_token' IS NULL OR (v_claim->>'lease_history_complete')::boolean IS DISTINCT FROM true THEN
       RAISE EXCEPTION 'Lifecycle claim did not include a fenced token and complete lease history for %.', v_state;
+    END IF;
+    IF v_claim->'lease_history'->0->>'event_type' IS DISTINCT FROM 'lifecycle_claimed' THEN
+      RAISE EXCEPTION 'Lifecycle state % did not use the separate lifecycle claim counter.', v_state;
     END IF;
     IF public.evo_release_engineering_task(v_task_id, 'lifecycle-worker', (v_claim->>'lease_token')::uuid) IS NOT TRUE THEN
       RAISE EXCEPTION 'Lifecycle worker could not release its lease for %.', v_state;
