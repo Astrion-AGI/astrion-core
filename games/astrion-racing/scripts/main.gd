@@ -9,6 +9,7 @@ const TRACK_RADIUS_Z := 158.0
 const TRACK_SEGMENTS := 128
 const ACCELERATION := 6.0 # m/s^2: progressive arcade acceleration
 const MAX_SPEED := 75.0 # 270 km/h provisional cap
+const RACE_LAPS := 3
 const BRAKE_POWER := 28.0 # m/s^2; braking stops instead of reversing
 const COAST_DECELERATION := 6.0
 const STEERING_RATE := 2.0
@@ -36,9 +37,12 @@ var touch_left := false
 var touch_right := false
 var opponent_cars: Array[Node3D] = []
 var opponent_angles: Array[float] = []
-var opponent_speeds: Array[float] = [58.0, 62.0, 66.0]
+var opponent_speeds: Array[float] = [48.0, 52.0, 56.0]
 var opponent_offsets: Array[float] = [-3.4, 0.0, 3.4]
 var race_position_label: Label
+var race_finished := false
+var finish_panel: PanelContainer
+var finish_label: Label
 var _box_material_cache: Dictionary = {}
 
 static func resolve_steering_input(left_action: float, right_action: float, left_touch: bool, right_touch: bool) -> float:
@@ -606,6 +610,25 @@ func _build_hud() -> void:
 	_add_hold_button(pedal_group, "Brake", _set_touch_brake)
 	_add_hold_button(pedal_group, "GO", _set_touch_accelerate)
 
+	finish_panel = PanelContainer.new()
+	finish_panel.anchor_left = 0.5
+	finish_panel.anchor_top = 0.5
+	finish_panel.anchor_right = 0.5
+	finish_panel.anchor_bottom = 0.5
+	finish_panel.offset_left = -190.0
+	finish_panel.offset_top = -90.0
+	finish_panel.offset_right = 190.0
+	finish_panel.offset_bottom = 90.0
+	finish_panel.visible = false
+	hud.add_child(finish_panel)
+	finish_label = Label.new()
+	finish_label.text = "RACE COMPLETE"
+	finish_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	finish_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	finish_label.add_theme_font_size_override("font_size", 26)
+	finish_label.custom_minimum_size = Vector2(360.0, 150.0)
+	finish_panel.add_child(finish_label)
+
 func _add_hold_button(parent: HBoxContainer, caption: String, callback: Callable) -> void:
 	var button := Button.new()
 	button.text = caption
@@ -641,8 +664,21 @@ func _apply_quality(profile: int) -> void:
 	world_environment.ambient_light_energy = 0.8 if profile == 1 else 0.65 if profile == 2 else 0.72
 
 func _toggle_pause() -> void:
+	if race_finished:
+		return
 	paused = not paused
 	pause_button.text = "Resume" if paused else "Pause"
+
+func _finish_race() -> void:
+	race_finished = true
+	speed = 0.0
+	touch_accelerate = false
+	touch_brake = false
+	touch_left = false
+	touch_right = false
+	pause_button.disabled = true
+	finish_label.text = "RACE COMPLETE\nPOSITION %d/%d\nTIME %s" % [_get_race_position(), opponent_cars.size() + 1, _format_race_time(race_elapsed)]
+	finish_panel.visible = true
 
 func _restart_race() -> void:
 	get_tree().reload_current_scene()
@@ -660,7 +696,7 @@ func _update_car_pose(delta: float) -> void:
 	car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.12
 
 func _process(delta: float) -> void:
-	if paused:
+	if paused or race_finished:
 		return
 
 	var throttle := maxf(Input.get_action_strength("accelerate"), 1.0 if touch_accelerate else 0.0)
@@ -699,6 +735,8 @@ func _process(delta: float) -> void:
 	speed_label.text = "ASTRION RACING  |  %d km/h" % int(absf(speed) * 3.6)
 	lap_label.text = "LAP %02d  |  TIME %s  |  BEST %s" % [lap_number, _format_race_time(current_lap_time), "--:--.--" if best_lap_time < 0.0 else _format_race_time(best_lap_time)]
 	race_position_label.text = "POSITION %d/%d" % [_get_race_position(), opponent_cars.size() + 1]
+	if completed_laps >= RACE_LAPS:
+		_finish_race()
 
 func _format_race_time(seconds: float) -> String:
 	var centiseconds := int(floor(seconds * 100.0))
