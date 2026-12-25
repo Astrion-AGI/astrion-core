@@ -89,9 +89,10 @@ The free-provider confirmation must come from trusted server-side configuration 
 - [x] Keep branch publication behind a separate owner approval.
 
 ### Phase 3 — durable low-cost orchestration
-- [ ] Select and verify an event-triggered wake path; avoid frequent idle polling.
-- [ ] Measure included GitHub Actions minutes and Supabase usage before enabling schedules.
-- [ ] Ensure no Codespace is started or billed automatically.
+- [x] Implement an owner-authenticated Supabase-to-GitHub Actions event wake path; retain the scheduled worker as fallback until end-to-end activation is verified.
+- [ ] Configure `ASTRION_GITHUB_WORKFLOW_DISPATCH_TOKEN`, deploy the updated Supabase API/migrations, and verify a real event wake before reducing the schedule.
+- [ ] Measure included GitHub Actions minutes and Supabase usage before changing schedule frequency.
+- [x] Prevent implicit Codespace starts: workspace status/read commands never enqueue a start; only an explicit owner-issued `codespaces_start` command can wake it.
 - [ ] Add health checks, stale-task detection, dead-letter review and a founder-facing activity feed.
 
 ### Phase 4 — quality and independent review

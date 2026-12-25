@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "./_shared/validation.ts";
 import { DEFAULT_GATEWAY_POLICY, GeminiGenerateContentAdapter, ModelGateway, ResponsesApiAdapter, selectFreeTierProviders, isGeminiSyntheticTestEligible } from "./_shared/model-gateway.ts";
+import { dispatchHostedWorkerWake, validateWorkerWakeCommandId } from "./_shared/worker-wake.ts";
 
 const LIVE_AI_CALLS_ENABLED = Deno.env.get("ASTRION_LIVE_AI_CALLS_ENABLED") === "true"; // Default-off deployment gate; E.V.O. only selects explicitly confirmed free providers.
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -63,6 +64,39 @@ Deno.serve(async (request: Request) => {
   const { data: authData, error: authError } = await supabase.auth.getUser(accessToken);
   if (authError || !authData.user) return json({ error: "Invalid or expired session." }, 401, origin);
 
+
+  if (url.pathname.endsWith("/evo/wake-hosted-worker") && request.method === "POST") {
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 512) return json({ error: "Worker wake request too large." }, 413, origin);
+    let body: unknown;
+    try { body = JSON.parse(rawBody); } catch { return json({ error: "Invalid worker wake request." }, 400, origin); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid worker wake request." }, 400, origin);
+    const input = body as Record<string, unknown>;
+    if (Object.keys(input).length !== 1 || !validateWorkerWakeCommandId(input.command_id)) {
+      return json({ error: "A valid queued command ID is required." }, 400, origin);
+    }
+
+    const { data: authorized, error: authorizationError } = await supabase.rpc(
+      "evo_authorize_hosted_worker_wake",
+      { p_command_id: input.command_id }
+    );
+    if (authorizationError || authorized !== true) {
+      return json({ error: "This command is not eligible for an owner-authorized hosted worker wake." }, 403, origin);
+    }
+
+    const dispatchToken = Deno.env.get("ASTRION_GITHUB_WORKFLOW_DISPATCH_TOKEN");
+    if (!dispatchToken) {
+      return json({ status: "queued", wake: "not_configured", fallback: "scheduled_worker" }, 202, origin);
+    }
+    try {
+      await dispatchHostedWorkerWake(input.command_id, dispatchToken);
+      return json({ status: "queued", wake: "dispatched", fallback: "scheduled_worker" }, 202, origin);
+    } catch (error) {
+      const message = error instanceof Error ? error.message.slice(0, 180) : "Unknown dispatch error.";
+      console.error("E.V.O. hosted worker dispatch failed", { message });
+      return json({ status: "queued", wake: "failed", fallback: "scheduled_worker" }, 202, origin);
+    }
+  }
 
   if (url.pathname.endsWith("/evo/synthetic-test") && request.method === "POST") {
     const rawBody = await request.text();

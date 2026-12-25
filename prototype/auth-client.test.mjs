@@ -230,7 +230,7 @@ test("queues authenticated E.V.O. code generation and repair commands", async ()
 
 test("queues authenticated persistent engineering tasks and Codespaces lifecycle commands", async () => {
   const calls = [];
-  const queuedIds = Array.from({ length: 9 }, (_, i) => "00000000-0000-4000-8000-" + String(i + 500).padStart(12, "0"));
+  const queuedIds = Array.from({ length: 10 }, (_, i) => "00000000-0000-4000-8000-" + String(i + 500).padStart(12, "0"));
   let nextQueuedId = 0;
   const client = createAuthClient({
     supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
@@ -243,6 +243,7 @@ test("queues authenticated persistent engineering tasks and Codespaces lifecycle
   const commands = [
     ["engineering_task_create", { taskId: "task-test-0001", objective: "Test persistence", repository: "Astrion-AGI/astrion-core", baseRef: "main" }],
     ["engineering_task_get", { taskId: "task-test-0001" }],
+    ["engineering_task_read", { taskId: "task-test-0001", paths: ["evo/index.html"] }],
     ["engineering_task_transition", { taskId: "task-test-0001", to: "planning", message: "Plan." }],
     ["engineering_task_attach", { taskId: "task-test-0001", plan: [], proposal: {} }],
     ["engineering_task_approve", { taskId: "task-test-0001", taskHash: "a".repeat(64) }],
@@ -256,6 +257,23 @@ test("queues authenticated persistent engineering tasks and Codespaces lifecycle
   }
   assert.ok(calls.slice(1).every(call => call.options.headers.Authorization === "Bearer owner-token"));
   assert.deepEqual(JSON.parse(calls[1].options.body), { p_command: "engineering_task_create", p_payload: commands[0][1] });
-  assert.deepEqual(JSON.parse(calls[6].options.body), { p_command: "codespaces_status", p_payload: {} });
+  assert.deepEqual(JSON.parse(calls[7].options.body), { p_command: "codespaces_status", p_payload: {} });
   await assert.rejects(client.enqueueWorkspaceCommand("workspace_shell", {}), /Unsupported/);
+  await assert.rejects(client.enqueueWorkspaceCommand("workspace_apply", {}), /Unsupported/);
+  await assert.rejects(client.enqueueWorkspaceCommand("workspace_test", {}), /Unsupported/);
+});
+
+
+test("sends a signed-in owner command ID to the hosted wake endpoint", async () => {
+  const calls = [];
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: mockFetch([
+      ["/auth/v1/token?grant_type=password", "POST", { access_token: "access-secret", user: { id: "u1" } }],
+      ["/functions/v1/api/evo/wake-hosted-worker", "POST", { status: "queued", wake: "dispatched" }, 202],
+    ], calls),
+  });
+  await client.signIn("founder@example.com", "password");
+  await client.wakeHostedWorker("6c5f9a24-8e6c-4d39-8db6-7a2c91e5c04f");
+  assert.equal(calls[1].options.headers.Authorization, "Bearer access-secret");
 });
