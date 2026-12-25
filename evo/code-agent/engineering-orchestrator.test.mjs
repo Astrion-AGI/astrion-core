@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   createEngineeringTask, validateEngineeringPlan, attachEngineeringPlan, attachEngineeringProposal,
   transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval,
-  getEngineeringTaskCapabilities, ENGINEERING_ORCHESTRATOR_POLICY
+  getEngineeringTaskCapabilities, replayEngineeringTaskEvents, ENGINEERING_ORCHESTRATOR_POLICY
 } from "./engineering-orchestrator.mjs";
 
 const owner = "owner-123";
@@ -24,6 +24,75 @@ function planningTask() {
   task = transitionEngineeringTask(task, { to: "planning", actor: "worker", message: "Inspection completed; planning implementation.", at });
   return task;
 }
+
+
+test("replays a valid task event chain including planning and approval metadata events", () => {
+  let task = planningTask();
+  task = attachEngineeringPlan(task, plan, { actor: "worker", at });
+  task = attachEngineeringProposal(task, proposal, { actor: "worker", at });
+  task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "worker", message: "Ready for owner approval.", at });
+  task = recordEngineeringApproval(task, {
+    approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 60_000, at
+  });
+  const original = JSON.stringify(task);
+  const replay = replayEngineeringTaskEvents(task);
+  assert.equal(replay.valid, true);
+  assert.equal(replay.state, task.state);
+  assert.equal(replay.lastRevision, task.revision);
+  assert.equal(replay.eventsVerified, task.events.length);
+  assert.equal(replay.truncated, false);
+  assert.match(replay.eventDigest, /^[a-f0-9]{64}$/);
+  assert.equal(JSON.stringify(task), original, "verification must not mutate the persisted snapshot");
+});
+
+test("detects event gaps, state-chain tampering and snapshot divergence", () => {
+  const task = planningTask();
+  const gap = structuredClone(task);
+  gap.events[1].revision += 2;
+  assert.deepEqual(replayEngineeringTaskEvents(gap), { valid: false, reason: "event_revision_gap" });
+
+  const chain = structuredClone(task);
+  chain.events[1].from = "queued";
+  assert.deepEqual(replayEngineeringTaskEvents(chain), { valid: false, reason: "event_state_chain_mismatch" });
+
+  const wrongState = { ...task, state: "failed" };
+  assert.deepEqual(replayEngineeringTaskEvents(wrongState), { valid: false, reason: "snapshot_state_does_not_match_event_tail" });
+
+  const wrongRevision = { ...task, revision: task.revision + 1 };
+  assert.deepEqual(replayEngineeringTaskEvents(wrongRevision), { valid: false, reason: "snapshot_revision_does_not_match_event_tail" });
+});
+
+test("rejects illegal transitions, malformed event fields and oversized event windows", () => {
+  const task = planningTask();
+  const illegal = structuredClone(task);
+  illegal.events[2].to = "executing";
+  assert.deepEqual(replayEngineeringTaskEvents(illegal), { valid: false, reason: "illegal_event_transition" });
+
+  const malformed = structuredClone(task);
+  malformed.events[1].at = "not-a-time";
+  assert.deepEqual(replayEngineeringTaskEvents(malformed), { valid: false, reason: "malformed_event" });
+
+  const oversized = { ...task, events: Array.from({ length: 201 }, () => task.events[0]) };
+  assert.deepEqual(replayEngineeringTaskEvents(oversized), { valid: false, reason: "invalid_task_snapshot_or_event_window" });
+});
+
+test("verifies a bounded truncated event window without pretending the missing prefix was replayed", () => {
+  const task = planningTask();
+  const window = {
+    ...task,
+    revision: 9,
+    events: [
+      { revision: 8, from: "planning", to: "planning", actor: "worker", message: "Earlier bounded metadata event.", at: at },
+      { revision: 9, from: "planning", to: "awaiting_approval", actor: "worker", message: "Ready for review.", at: at }
+    ],
+    state: "awaiting_approval"
+  };
+  const replay = replayEngineeringTaskEvents(window);
+  assert.equal(replay.valid, true);
+  assert.equal(replay.truncated, true);
+  assert.equal(replay.firstRevision, 8);
+  assert.equal(replay.lastRevision, 9);
+});
 
 test("creates a serializable owner-scoped task with an auditable initial event", () => {
   const task = createEngineeringTask({ taskId, objective: "Build an operator.", requestedBy: owner, repository: "Astrion-AGI/astrion-core", baseRef: "main", createdAt: at });
