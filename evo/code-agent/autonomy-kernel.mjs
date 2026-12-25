@@ -141,6 +141,9 @@ export function evaluateAutonomyAction({
   if (policy === "forbidden") return { decision: "deny", reason: "action_forbidden_by_standing_policy" };
 
   if (policy === "automatic") {
+    if (!ACTION_STATES[action]?.has(task.state)) {
+      return { decision: "deny", reason: "action_not_valid_for_task_state" };
+    }
     if (action === "create_isolated_branch") {
       if (typeof task.taskId !== "string" || !safeSlug(task.taskId)) {
         return { decision: "deny", reason: "invalid_task_id" };
