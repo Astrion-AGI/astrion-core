@@ -1,17 +1,22 @@
 extends Node3D
 
-## First playable foundation: procedural track, placeholder car and chase camera.
-## The scene intentionally uses primitives until original art assets are ready.
+## Procedural oval circuit with a placeholder car, chase camera and touch HUD.
+## Replace primitive geometry with original art assets in later milestones.
 
-const ROAD_LENGTH := 420.0
 const ROAD_WIDTH := 18.0
+const TRACK_RADIUS_X := 112.0
+const TRACK_RADIUS_Z := 158.0
+const TRACK_SEGMENTS := 128
 const ACCELERATION := 34.0
 const MAX_SPEED := 92.0
 const BRAKE_POWER := 58.0
 const STEERING_RATE := 2.0
+const TAU := PI * 2.0
 
 var speed := 0.0
 var steering := 0.0
+var track_angle := 0.0
+var lateral_offset := 0.0
 var car: Node3D
 var camera: Camera3D
 var speed_label: Label
@@ -23,13 +28,13 @@ var touch_accelerate := false
 var touch_brake := false
 var touch_left := false
 var touch_right := false
-var selected_quality := 0
 
 func _ready() -> void:
 	_build_world()
 	_build_track()
 	_build_car()
 	_build_hud()
+	_update_car_pose(0.0)
 	_apply_quality(_resolve_auto_quality())
 
 func _build_world() -> void:
@@ -53,41 +58,112 @@ func _build_world() -> void:
 func _build_track() -> void:
 	var ground := MeshInstance3D.new()
 	var ground_mesh := PlaneMesh.new()
-	ground_mesh.size = Vector2(180.0, ROAD_LENGTH + 100.0)
+	ground_mesh.size = Vector2(600.0, 600.0)
 	ground.mesh = ground_mesh
-	ground.position = Vector3(0.0, -0.35, -ROAD_LENGTH * 0.5)
+	ground.position.y = -0.45
 	ground.material_override = _material(Color(0.075, 0.22, 0.12), 0.95)
 	add_child(ground)
 
 	var road := MeshInstance3D.new()
-	var road_mesh := BoxMesh.new()
-	road_mesh.size = Vector3(ROAD_WIDTH, 0.5, ROAD_LENGTH)
-	road.mesh = road_mesh
-	road.position = Vector3(0.0, -0.05, -ROAD_LENGTH * 0.5)
+	road.mesh = _make_oval_road_mesh()
 	road.material_override = _material(Color(0.12, 0.13, 0.15), 0.9)
 	add_child(road)
 
-	for side in [-1.0, 1.0]:
-		var barrier := MeshInstance3D.new()
-		var barrier_mesh := BoxMesh.new()
-		barrier_mesh.size = Vector3(0.45, 0.8, ROAD_LENGTH)
-		barrier.mesh = barrier_mesh
-		barrier.position = Vector3(side * (ROAD_WIDTH * 0.5 + 0.25), 0.35, -ROAD_LENGTH * 0.5)
-		barrier.material_override = _material(Color(0.78, 0.8, 0.84), 0.55)
-		add_child(barrier)
+	var barriers := MeshInstance3D.new()
+	barriers.mesh = _make_barrier_mesh()
+	barriers.material_override = _material(Color(0.78, 0.8, 0.84), 0.55)
+	add_child(barriers)
 
-	for index in range(1, 42):
-		var dash := MeshInstance3D.new()
-		var dash_mesh := BoxMesh.new()
-		dash_mesh.size = Vector3(0.22, 0.025, 4.0)
-		dash.mesh = dash_mesh
-		dash.position = Vector3(0.0, 0.215, -float(index) * 10.0)
-		dash.material_override = _material(Color(0.92, 0.91, 0.82), 0.65)
-		add_child(dash)
+	var markings := MeshInstance3D.new()
+	markings.mesh = _make_center_markings_mesh()
+	markings.material_override = _material(Color(0.92, 0.91, 0.82), 0.65)
+	add_child(markings)
+
+func _make_oval_road_mesh() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for index in range(TRACK_SEGMENTS):
+		var angle := TAU * float(index) / float(TRACK_SEGMENTS)
+		var next_angle := TAU * float(index + 1) / float(TRACK_SEGMENTS)
+		var center := _oval_point(angle)
+		var next_center := _oval_point(next_angle)
+		var side := _oval_side(angle)
+		var next_side := _oval_side(next_angle)
+		vertices.append(center + side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
+		vertices.append(center - side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
+		vertices.append(next_center + next_side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
+		vertices.append(next_center - next_side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
+		for unused in range(4):
+			normals.append(Vector3.UP)
+		var base := index * 4
+		indices.append_array(PackedInt32Array([base, base + 1, base + 2, base + 1, base + 3, base + 2]))
+	return _array_mesh(vertices, normals, indices)
+
+func _make_barrier_mesh() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for side_sign in [-1.0, 1.0]:
+		for index in range(TRACK_SEGMENTS):
+			var angle := TAU * float(index) / float(TRACK_SEGMENTS)
+			var next_angle := TAU * float(index + 1) / float(TRACK_SEGMENTS)
+			var edge_a := _oval_point(angle) + _oval_side(angle) * side_sign * ROAD_WIDTH * 0.5
+			var edge_b := _oval_point(next_angle) + _oval_side(next_angle) * side_sign * ROAD_WIDTH * 0.5
+			var outward := _oval_side(angle) * side_sign
+			var base := vertices.size()
+			vertices.append(edge_a + Vector3.UP * 0.03)
+			vertices.append(edge_b + Vector3.UP * 0.03)
+			vertices.append(edge_a + Vector3.UP * 1.0)
+			vertices.append(edge_b + Vector3.UP * 1.0)
+			for unused in range(4):
+				normals.append(outward)
+			indices.append_array(PackedInt32Array([base, base + 1, base + 2, base + 1, base + 3, base + 2]))
+	return _array_mesh(vertices, normals, indices)
+
+func _make_center_markings_mesh() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for index in range(0, TRACK_SEGMENTS, 4):
+		var angle_a := TAU * (float(index) + 0.25) / float(TRACK_SEGMENTS)
+		var angle_b := TAU * (float(index) + 1.8) / float(TRACK_SEGMENTS)
+		var center_a := _oval_point(angle_a) + Vector3.UP * 0.055
+		var center_b := _oval_point(angle_b) + Vector3.UP * 0.055
+		var side_a := _oval_side(angle_a) * 0.12
+		var side_b := _oval_side(angle_b) * 0.12
+		var base := vertices.size()
+		vertices.append(center_a + side_a)
+		vertices.append(center_a - side_a)
+		vertices.append(center_b + side_b)
+		vertices.append(center_b - side_b)
+		for unused in range(4):
+			normals.append(Vector3.UP)
+		indices.append_array(PackedInt32Array([base, base + 1, base + 2, base + 1, base + 3, base + 2]))
+	return _array_mesh(vertices, normals, indices)
+
+func _array_mesh(vertices: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array) -> ArrayMesh:
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var result := ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return result
+
+func _oval_point(angle: float) -> Vector3:
+	return Vector3(TRACK_RADIUS_X * cos(angle), 0.0, TRACK_RADIUS_Z * sin(angle))
+
+func _oval_tangent(angle: float) -> Vector3:
+	return Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle)).normalized()
+
+func _oval_side(angle: float) -> Vector3:
+	var tangent := _oval_tangent(angle)
+	return Vector3(tangent.z, 0.0, -tangent.x)
 
 func _build_car() -> void:
 	car = Node3D.new()
-	car.position = Vector3(0.0, 0.65, -5.0)
 	add_child(car)
 
 	var body := MeshInstance3D.new()
@@ -135,13 +211,13 @@ func _build_hud() -> void:
 
 	var info_panel := PanelContainer.new()
 	info_panel.position = Vector2(24.0, 24.0)
-	info_panel.custom_minimum_size = Vector2(300.0, 52.0)
+	info_panel.custom_minimum_size = Vector2(360.0, 52.0)
 	hud.add_child(info_panel)
 
 	var info_column := VBoxContainer.new()
 	info_panel.add_child(info_column)
 	speed_label = Label.new()
-	speed_label.text = "ASTRION RACING  |  0 km/h"
+	speed_label.text = "ASTRION RACING  |  0 km/h  |  LAP 01"
 	speed_label.add_theme_font_size_override("font_size", 22)
 	info_column.add_child(speed_label)
 
@@ -220,11 +296,10 @@ func _set_touch_accelerate(value: bool) -> void:
 	touch_accelerate = value
 
 func _on_quality_selected(index: int) -> void:
-	selected_quality = index
 	_apply_quality(_resolve_auto_quality() if index == 0 else index)
 
 func _resolve_auto_quality() -> int:
-	# Conservative mobile default; the current A07 is a test device, not a graphics ceiling.
+	# Conservative mobile default; the A07 is a test target, not a graphics ceiling.
 	return 1 if OS.get_name() == "Android" else 2
 
 func _apply_quality(profile: int) -> void:
@@ -238,6 +313,18 @@ func _toggle_pause() -> void:
 
 func _restart_race() -> void:
 	get_tree().reload_current_scene()
+
+func _update_car_pose(delta: float) -> void:
+	var angle := track_angle - PI * 0.5
+	var derivative := Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle))
+	var local_radius := maxf(derivative.length(), 1.0)
+	track_angle += speed * delta / local_radius
+	angle = track_angle - PI * 0.5
+	var tangent := _oval_tangent(angle)
+	var center := _oval_point(angle)
+	var side := _oval_side(angle)
+	car.position = center + side * lateral_offset + Vector3.UP * 0.65
+	car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.12
 
 func _process(delta: float) -> void:
 	if paused:
@@ -256,14 +343,11 @@ func _process(delta: float) -> void:
 		speed = move_toward(speed, 0.0, 10.0 * delta)
 
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
-	car.position.z -= speed * delta * 0.22
-	car.position.x = clampf(car.position.x + steering * (0.8 + absf(speed) / MAX_SPEED) * delta * 8.0, -6.5, 6.5)
-	car.rotation.y = lerpf(car.rotation.y, -steering * 0.16, 5.0 * delta)
+	lateral_offset = clampf(lateral_offset + steering * (5.0 + absf(speed) * 0.08) * delta, -ROAD_WIDTH * 0.5 + 2.0, ROAD_WIDTH * 0.5 - 2.0)
+	_update_car_pose(delta)
 
-	if car.position.z < -ROAD_LENGTH + 12.0:
-		car.position.z = -5.0
-
-	speed_label.text = "ASTRION RACING  |  %d km/h" % int(absf(speed) * 3.6)
+	var lap_number := maxi(1, int(floor(maxf(track_angle, 0.0) / TAU)) + 1)
+	speed_label.text = "ASTRION RACING  |  %d km/h  |  LAP %02d" % [int(absf(speed) * 3.6), lap_number]
 
 func _material(color: Color, roughness: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
