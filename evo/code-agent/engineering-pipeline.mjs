@@ -53,6 +53,12 @@ export async function finalizeEngineeringTaskFromGitHub({ task, runId, ciReader 
       repository: task.repository,
       commitSha: task.result?.commitSha
     });
+    if (latest.status !== "completed") {
+      const error = new Error("The ASTRION quality workflow is still " + String(latest.status || "pending") + " for the exact execution commit.");
+      error.code = "ASTRION_CI_PENDING";
+      error.statusCode = 503;
+      throw error;
+    }
     selectedRunId = latest.runId;
   }
   if (!Number.isSafeInteger(selectedRunId) || selectedRunId < 1) throw new Error("A valid CI run ID is required for commit-bound finalization.");
