@@ -65,7 +65,7 @@ function validateStoredTask(stored) {
   return stored.snapshot;
 }
 
-function validatePersistedHostedCheckpoint(task) {
+export function validatePersistedHostedCheckpoint(task) {
   const result = task?.result;
   const evidence = result?.hostedExecution;
   if (!evidence || typeof evidence !== "object") return { valid: false, reason: "missing_evidence" };
