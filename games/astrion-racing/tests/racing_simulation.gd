@@ -50,11 +50,6 @@ func _run_simulation() -> void:
 	_assert(race.opponent_angles[0] > start_opponents[0], "AI opponents must advance during the race.")
 	_assert(race.lap_label.text.contains("LAP"), "Lap HUD must remain populated.")
 
-	# The player must be able to overtake the full field in a sustained race.
-	for frame in range(3600):
-		race._process(STEP)
-	_assert(race._get_race_position() == 1, "A sustained 90-second race must allow the player to overtake all three opponents.")
-
 	# Verify steering produces a lateral response and does not escape the road.
 	var previous_offset: float = race.lateral_offset
 	race.touch_left = true
@@ -82,6 +77,28 @@ func _run_simulation() -> void:
 	race.touch_left = false
 	_assert(race.lateral_offset <= RacingMain.ROAD_WIDTH * 0.5 - 2.0, "Barrier contact must clamp lateral position.")
 	_assert(race.speed < 40.0, "Barrier contact must cost speed.")
+
+	# Validate a complete three-lap race from a fresh start, including the finish overlay.
+	race.queue_free()
+	var finish_race: Variant = load("res://scenes/main.tscn").instantiate()
+	root.add_child(finish_race)
+	finish_race.set_process(false)
+	finish_race.touch_accelerate = true
+	for frame in range(60 * 60):
+		if finish_race.race_finished:
+			break
+		finish_race._process(STEP)
+	_assert(finish_race.race_finished, "A three-lap race must end automatically when the player completes the target laps.")
+	_assert(finish_race.completed_laps == RacingMain.RACE_LAPS, "The race must finish on the configured lap count.")
+	_assert(finish_race._get_race_position() == 1, "The balanced opponent field must allow the player to win the three-lap race.")
+	_assert(finish_race.finish_panel.visible, "The race-complete overlay must be visible at the finish.")
+	_assert(finish_race.finish_label.text.contains("POSITION 1/4"), "The finish overlay must report the final position.")
+	var finished_time: float = finish_race.race_elapsed
+	finish_race.touch_accelerate = true
+	for frame in range(120):
+		finish_race._process(STEP)
+	_assert(is_equal_approx(finish_race.race_elapsed, finished_time), "Race time must stop after the finish.")
+	_assert(is_zero_approx(finish_race.speed), "Player speed must remain zero after the finish.")
 
 	if _failed:
 		push_error("ASTRION Racing simulation failed: one or more assertions failed.")
