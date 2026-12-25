@@ -142,7 +142,9 @@ test("keeps autonomous planning disabled unless both explicit free-provider gate
     planFactory: async () => { throw new Error("must not call model"); },
     proposalFactory: async () => { throw new Error("must not call model"); }
   });
-  await assert.rejects(handle("engineering-task-attach", { taskId, autoGenerate: true }, owner), /Autonomous planning is disabled/);
+  await assert.rejects(handle("engineering-task-create", {
+    taskId, objective: task.objective, repository: "Astrion-AGI/astrion-core", baseRef: "main", autoGenerate: true
+  }, owner), /Autonomous planning is disabled/);
   assert.equal(store.current().state, "queued");
   assert.equal(inspectionCalls, 0);
 });
