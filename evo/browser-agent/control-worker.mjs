@@ -311,7 +311,7 @@ async function execute(row) {
         merged: false,
         deployed: false
       },
-      message: "Approved proposal committed to an isolated task branch. Queue engineering_task_finalize after its quality workflow completes."
+      message: "Approved proposal committed to an isolated task branch. Commit-bound CI finalization was automatically queued with bounded retries."
     };
   }
   if (request?.workspace === "engineering-task-finalize") {
