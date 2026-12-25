@@ -115,6 +115,31 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   )) {
     throw new Error("A consumed exact code-task approval from the requesting owner is required before execution.");
   }
+  if (to === "testing") {
+    const checkpoint = evidence;
+    if (task.state !== "executing" || who !== "evo-ci-controller" ||
+        !checkpoint || typeof checkpoint !== "object" ||
+        checkpoint.branch !== "evo/task-" + task.taskId ||
+        !/^[a-f0-9]{40}$/.test(checkpoint.commitSha || "") ||
+        !/^[a-f0-9]{40}$/.test(checkpoint.treeSha || "") ||
+        !/^[a-f0-9]{40}$/.test(checkpoint.baseCommitSha || "") ||
+        checkpoint.approvalConsumed !== true ||
+        !task.approvals.some(item => item.scope === "exact-code-task" &&
+          item.approvedBy === task.requestedBy && item.taskHash === task.proposalHash &&
+          item.consumed === true)) {
+      throw new Error("Testing state requires the dedicated controller and a durable exact-owner-approved execution checkpoint.");
+    }
+  }
+  if (to === "ready_for_review") {
+    const ci = evidence?.ci;
+    if (task.state !== "testing" || who !== "evo-ci-verifier" ||
+        !ci || ci.verified !== true || ci.workflow !== "ASTRION quality checks" ||
+        ci.conclusion !== "success" || ci.commitSha !== task.result?.commitSha ||
+        ci.requiredJobCount !== 9 || !Array.isArray(ci.jobs) || ci.jobs.length !== 9 ||
+        !/^[a-f0-9]{64}$/.test(ci.evidenceSha256 || "")) {
+      throw new Error("Owner-review readiness requires verified nine-job CI evidence for the exact stored execution commit.");
+    }
+  }
   if (to === "awaiting_approval" && (!Array.isArray(task.plan) || task.plan.length < 1 || !/^[a-f0-9]{64}$/.test(task.proposalHash || ""))) throw new Error("A reviewed plan and exact code proposal are required before approval.");
   const next = clone(task);
   const from = next.state;
