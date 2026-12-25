@@ -27,6 +27,7 @@ var physics_accumulator := 0.0
 var lateral_velocity := 0.0
 var nitro_charge := 100.0
 var damage := 0.0
+var collision_cooldown := 0.0
 var car: Node3D
 var camera: Camera3D
 var speed_label: Label
@@ -763,6 +764,27 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 			speed = float(physics_state["longitudinal_speed"])
 		physics_accumulator = maxf(physics_accumulator - PHYSICS_STEP, 0.0)
 
+func _resolve_vehicle_collisions(delta: float) -> void:
+	collision_cooldown = maxf(collision_cooldown - delta, 0.0)
+	if collision_cooldown > 0.0:
+		return
+	var player_position := Vector2(car.position.x, car.position.z)
+	var side := _oval_side(track_angle - PI * 0.5)
+	var side_2d := Vector2(side.x, side.z)
+	for opponent in opponent_cars:
+		var opponent_position := Vector2(opponent.position.x, opponent.position.z)
+		if player_position.distance_to(opponent_position) >= 3.1:
+			continue
+		var impact_direction := (opponent_position - player_position).normalized()
+		var impact_side := signf(impact_direction.dot(side_2d))
+		lateral_velocity -= impact_side * 3.0
+		lateral_offset = clampf(lateral_offset - impact_side * 0.35, -ROAD_WIDTH * 0.5 + 2.0, ROAD_WIDTH * 0.5 - 2.0)
+		speed = move_toward(speed, 0.0, 12.0)
+		physics_state["longitudinal_speed"] = speed
+		damage = minf(damage + 12.0, 100.0)
+		collision_cooldown = 0.65
+		return
+
 func _update_car_pose(_delta: float) -> void:
 	var angle := track_angle - PI * 0.5
 	var tangent := _oval_tangent(angle)
@@ -798,6 +820,7 @@ func _process(delta: float) -> void:
 	_step_player_physics(throttle, brake_input, steering, touch_drift or Input.is_key_pressed(KEY_SHIFT), nitro_active, delta)
 	_update_car_pose(delta)
 	_update_opponent_poses(delta)
+	_resolve_vehicle_collisions(delta)
 	var crossed_lap := int(floor(maxf(track_angle, 0.0) / TAU))
 	if crossed_lap > completed_laps:
 		completed_laps = crossed_lap
