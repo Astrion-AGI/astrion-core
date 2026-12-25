@@ -536,6 +536,11 @@ BEGIN
      OR NOT has_function_privilege('service_role', 'public.evo_enqueue_engineering_finalize(text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Internal CI finalization enqueue RPC is not service-role-only.';
   END IF;
+  IF has_function_privilege('service_role', 'public.evo_complete_command(uuid, jsonb, text, boolean)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'public.evo_complete_command(uuid, jsonb, text)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.evo_complete_command(uuid, uuid, jsonb, text, boolean)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Queue completion RPCs do not enforce the service-role claim-token contract.';
+  END IF;
 END;
 $$;
 
