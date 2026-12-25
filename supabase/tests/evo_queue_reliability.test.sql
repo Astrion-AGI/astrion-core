@@ -146,12 +146,12 @@ begin
 
   -- Engineering CI finalization is accepted by the queue and routed only to the hosted controller.
   insert into private.evo_control_commands(command, payload)
-  values ('engineering_task_finalize', '{"taskId":"task-finalize-0001"}'::jsonb)
+  values ('engineering_task_approve', '{"taskId":"task-finalize-0001","taskHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","phase":"finalize"}'::jsonb)
   returning id into v_id;
 
   v_claim := public.evo_claim_command();
   if v_claim is not null then
-    raise exception 'Codespace worker claimed the hosted engineering finalization command.';
+    raise exception 'Codespace worker claimed the hosted engineering finalization phase command.';
   end if;
   v_claim := public.evo_claim_controller_command();
   if v_claim is null or (v_claim->>'id')::uuid <> v_id then
@@ -173,7 +173,7 @@ begin
     raise exception 'Pending CI finalization did not retry on the hosted controller.';
   end if;
   if not public.evo_complete_command(v_id, '{"readyForOwnerReview":true}'::jsonb, null, false) then
-    raise exception 'Engineering finalization command could not complete.';
+    raise exception 'Engineering finalization phase command could not complete.';
   end if;
 
   -- Workspace filesystem commands remain exclusive to the Codespace worker.
