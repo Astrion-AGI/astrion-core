@@ -352,6 +352,15 @@ for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingD
 try {
   while (!shuttingDown && !shouldStopBeforeClaim(workerStartedAt, Date.now(), MAX_RUNTIME_MS)) {
     try {
+      if (process.env.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED === "true") {
+        try {
+          if (await processOneLeasedEngineeringTask()) continue;
+        } catch (error) {
+          console.error("E.V.O. hosted engineering task poll failed:", String(error?.message || error).slice(0, 250));
+          await sleep(5000);
+          continue;
+        }
+      }
       const claimed = await request(CLAIM_RPC, {});
       const row = Array.isArray(claimed) ? claimed[0] : claimed;
       if (!row) {
