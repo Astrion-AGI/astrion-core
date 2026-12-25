@@ -447,7 +447,7 @@ async function execute(row) {
   if (request?.workspace === "engineering-task-get") {
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    return { task: stored.snapshot, revision: stored.revision };
+    return { task: stored.snapshot, revision: stored.revision, capabilities: getEngineeringTaskCapabilities(stored.snapshot), publishEnabled: process.env.ASTRION_EVO_PUBLISH_ENABLED === "true" };
   }
 
   if (request?.workspace === "code-generate") { assertZeroCostModelPermission("generate_code_proposal", "planning"); return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." }; }
