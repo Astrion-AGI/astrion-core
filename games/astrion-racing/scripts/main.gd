@@ -71,13 +71,20 @@ func _build_track() -> void:
 
 	var barriers := MeshInstance3D.new()
 	barriers.mesh = _make_barrier_mesh()
-	barriers.material_override = _material(Color(0.78, 0.8, 0.84), 0.55)
+	var barrier_material := _material(Color(0.78, 0.8, 0.84), 0.55)
+	barrier_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	barriers.material_override = barrier_material
 	add_child(barriers)
 
 	var markings := MeshInstance3D.new()
 	markings.mesh = _make_center_markings_mesh()
 	markings.material_override = _material(Color(0.92, 0.91, 0.82), 0.65)
 	add_child(markings)
+
+	var finish_line := MeshInstance3D.new()
+	finish_line.mesh = _make_finish_line_mesh()
+	finish_line.material_override = _material(Color(0.96, 0.96, 0.9), 0.5)
+	add_child(finish_line)
 
 func _make_oval_road_mesh() -> ArrayMesh:
 	var vertices := PackedVector3Array()
@@ -110,14 +117,14 @@ func _make_barrier_mesh() -> ArrayMesh:
 			var next_angle := TAU * float(index + 1) / float(TRACK_SEGMENTS)
 			var edge_a := _oval_point(angle) + _oval_side(angle) * side_sign * ROAD_WIDTH * 0.5
 			var edge_b := _oval_point(next_angle) + _oval_side(next_angle) * side_sign * ROAD_WIDTH * 0.5
-			var outward := _oval_side(angle) * side_sign
+			var inward := -_oval_side(angle) * side_sign
 			var base := vertices.size()
 			vertices.append(edge_a + Vector3.UP * 0.03)
 			vertices.append(edge_b + Vector3.UP * 0.03)
 			vertices.append(edge_a + Vector3.UP * 1.0)
 			vertices.append(edge_b + Vector3.UP * 1.0)
 			for unused in range(4):
-				normals.append(outward)
+				normals.append(inward)
 			indices.append_array(PackedInt32Array([base, base + 1, base + 2, base + 1, base + 3, base + 2]))
 	return _array_mesh(vertices, normals, indices)
 
@@ -140,6 +147,21 @@ func _make_center_markings_mesh() -> ArrayMesh:
 		for unused in range(4):
 			normals.append(Vector3.UP)
 		indices.append_array(PackedInt32Array([base, base + 1, base + 2, base + 1, base + 3, base + 2]))
+	return _array_mesh(vertices, normals, indices)
+
+func _make_finish_line_mesh() -> ArrayMesh:
+	var angle := -PI * 0.5
+	var center := _oval_point(angle) + Vector3.UP * 0.05
+	var side := _oval_side(angle) * ROAD_WIDTH * 0.5
+	var tangent := _oval_tangent(angle) * 0.9
+	var vertices := PackedVector3Array([
+		center + side + tangent,
+		center - side + tangent,
+		center + side - tangent,
+		center - side - tangent
+	])
+	var normals := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	var indices := PackedInt32Array([0, 1, 2, 1, 3, 2])
 	return _array_mesh(vertices, normals, indices)
 
 func _array_mesh(vertices: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array) -> ArrayMesh:
