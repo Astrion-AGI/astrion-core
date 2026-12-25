@@ -55,6 +55,7 @@ var nitro_label: Label
 var damage_label: Label
 var nitro_flames: Array[MeshInstance3D] = []
 var player_wheel_meshes: Array[MeshInstance3D] = []
+var player_front_wheel_pivots: Array[Node3D] = []
 var opponent_wheel_meshes: Array[Array] = []
 var race_finished := false
 var finish_panel: PanelContainer
@@ -556,17 +557,23 @@ func _build_car() -> void:
 	rim_material.metallic = 0.88
 	for x in [-1.0, 1.0]:
 		for z in [-1.38, 1.38]:
+			# Front wheel assemblies pivot as a unit, so steering is visible from the chase camera.
+			var wheel_mount := Node3D.new()
+			wheel_mount.name = "FrontSteeringPivot" if z < 0.0 else "RearWheelMount"
+			wheel_mount.position = Vector3(x, -0.12, z)
+			car.add_child(wheel_mount)
+			if z < 0.0:
+				player_front_wheel_pivots.append(wheel_mount)
 			var tire := MeshInstance3D.new()
 			var tire_mesh := CylinderMesh.new()
-			tire_mesh.top_radius = 0.39
+			 tire_mesh.top_radius = 0.39
 			tire_mesh.bottom_radius = 0.39
 			tire_mesh.height = 0.28
 			tire_mesh.radial_segments = 12
 			tire.mesh = tire_mesh
 			tire.rotation_degrees.z = 90.0
-			tire.position = Vector3(x, -0.12, z)
 			tire.material_override = tire_material
-			car.add_child(tire)
+			wheel_mount.add_child(tire)
 			player_wheel_meshes.append(tire)
 
 			var rim := MeshInstance3D.new()
@@ -577,9 +584,9 @@ func _build_car() -> void:
 			rim_mesh.ring_segments = 20
 			rim.mesh = rim_mesh
 			rim.rotation_degrees.y = 90.0
-			rim.position = Vector3(x * 1.01, -0.12, z)
+			rim.position = Vector3(x * 0.01, 0.0, 0.0)
 			rim.material_override = rim_material
-			car.add_child(rim)
+			wheel_mount.add_child(rim)
 			player_wheel_meshes.append(rim)
 
 
@@ -988,6 +995,8 @@ func _process(delta: float) -> void:
 
 	race_elapsed += delta
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
+	for wheel_pivot in player_front_wheel_pivots:
+		wheel_pivot.rotation.y = -steering * 0.42
 	_step_player_physics(throttle, brake_input, steering, touch_drift or Input.is_key_pressed(KEY_SHIFT), nitro_active, delta)
 	_update_car_pose(delta)
 	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
