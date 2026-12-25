@@ -5,6 +5,7 @@ on:
     branches:
       - feat/evo-autonomous-engineering-kernel
       - feat/evo-hosted-engineering-executor
+      - feat/evo-hosted-engineering-ui
     paths:
       - "evo/code-agent/**"
       - "evo/browser-agent/**"
