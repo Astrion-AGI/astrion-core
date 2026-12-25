@@ -121,3 +121,12 @@ Current driving movement is primarily kinematic/path-based rather than full rigi
 ## Research limitations
 
 This audit is a source-code and licence-document inspection, not a claim that either candidate was installed, run or benchmarked on a phone. The earlier E.V.O. browser batch for eight racing websites remains queued in Supabase; it has not been reported as completed.
+
+
+## Additional source-level caveats found during deeper inspection
+
+- In the inspected `AIDriver.gd`, `lap` is initialized to 1 and read by `RaceManager.gd` when ranking AI racers, but no lap increment is present in that driver script. AI position scoring after a lap wrap therefore needs a dedicated test before adopting this code.
+- Turbo Rush's progress calculation chooses the nearest waypoint index. This is simple and inexpensive, but closely spaced/self-near track segments can make nearest-point progress ambiguous; test crossing, hairpins and overlapping track sections.
+- The advertised headless autopilot is a useful reference, but it is not evidence of Galaxy A07 frame rate, thermals, memory use, touch usability or visual quality.
+- The current ASTRION CI is pinned to Godot 4.4.1, while Turbo Rush declares 4.7 and Kenney declares 4.6+. This makes algorithm-level adaptation safer than importing their full projects.
+- The Turbo Rush README describes the project as MIT, and its third-party notices say its current game ships no third-party art/audio/model assets. Continue checking per-file notices if any future revision adds external packs or plugins.
