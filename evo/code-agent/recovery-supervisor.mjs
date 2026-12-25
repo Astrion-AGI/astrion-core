@@ -193,7 +193,8 @@ export const ENGINEERING_RECOVERY_POLICY = Object.freeze({
   maxLeaseEvents: MAX_LEASE_EVENTS,
   autoReplayWrites: false,
   requiresValidTaskEventChain: true,
-  requiresIndependentCheckpointValidation: true,\n  checkpointVerifier: "hosted-engineering-executor",
+  requiresIndependentCheckpointValidation: true,
+  checkpointVerifier: "hosted-engineering-executor",
   terminalStates: Object.freeze([...TERMINAL_STATES]),
   recoverableStates: Object.freeze([...ACTIVE_STATES])
 });
