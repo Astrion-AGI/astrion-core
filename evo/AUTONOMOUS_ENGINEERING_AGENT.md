@@ -1,0 +1,102 @@
+# E.V.O. Autonomous Engineering Agent
+
+**Status: foundational policy kernel implemented; hosted execution is not yet enabled.**
+
+## Mission
+
+E.V.O. should make measurable engineering progress without requiring the founder to supervise every read, analysis, test, or retry. It must stop only at a genuine approval, credential, quota, safety, or real-device boundary.
+
+The system is designed as a durable, resumable workflow rather than a continuously thinking model. A scheduled or event-triggered worker claims one bounded task, performs a finite unit of work, records evidence and state, then exits. The next run resumes from persisted state.
+
+## Existing ASTRION foundation
+
+The repository already contains:
+- Supabase-backed engineering task snapshots with optimistic revisions and append-only task events.
+- A private command queue with atomic worker claims, leases, bounded retries and audit events.
+- Provider-neutral model adapters and a bounded code proposal/repair generator.
+- A file allowlist, exact Git blob SHA checks, isolated Git worktrees and fixed test-suite runners.
+- A one-use owner approval bound to the exact code proposal hash.
+- A hosted GitHub Actions controller and a separate Codespaces browser/workspace worker.
+
+The major gap is the complete hosted engineering execution lifecycle. Planning and proposal generation can run on a hosted controller, but approved file execution still relies on the Codespaces workspace agent. A stopped Codespace is deliberately not woken automatically. Therefore the existing system is not yet a Codespaces-independent autonomous engineering agent.
+
+## Autonomy kernel
+
+`evo/code-agent/autonomy-kernel.mjs` is the deterministic policy boundary used to govern future workers. It does not call a model, access the network, or execute code.
+
+It provides:
+- Mission validation restricted to `Astrion-AGI/astrion-core`.
+- A fixed writable-root contract: `agents/`, `evo/`, `product/`, `research/`, and `prototype/`.
+- State-aware next-step selection, so a worker cannot skip task lifecycle gates.
+- Zero-cost provider allowlisting (`groq` and `gemini`) with explicit free-tier confirmation; deterministic mock mode is always safe.
+- Exact, consumed owner approval for isolated file writes.
+- A separate exact owner approval for publishing a pull request.
+- Hard denial of merges, deployments, external communications/submissions, spending, secret/permission changes, deletion, dependency installation and CI workflow modification.
+- Bounded task, runtime, file, model-call, repair and retry limits.
+- Retries only for idempotent repository reads, never code writes or external actions.
+
+The free-provider confirmation must come from trusted server-side configuration and must reflect the provider's current quota and pricing. A model name or API key alone is not evidence of a free tier. If the worker cannot prove zero cost, it must stop before making the provider request.
+
+## Target execution lifecycle
+
+1. **Wake:** a low-cost event or scheduled trigger starts a short-lived hosted runner. It never assumes that a Codespace is online.
+2. **Claim:** the worker atomically claims one eligible task using a lease and records its worker identity.
+3. **Inspect:** it reads the configured repository/ref and relevant allowlisted files. Repository content is untrusted input.
+4. **Plan:** it creates a small, testable plan and identifies acceptance criteria.
+5. **Propose:** a configured zero-cost model may produce a bounded proposal. No file is changed at this stage.
+6. **Approval gate:** the founder approves the exact proposal hash. If the hash, base commit, owner, expiry or scope changes, approval is invalid.
+7. **Execute:** the hosted runner creates a temporary isolated worktree, applies only approved create/update operations and never edits the checkout's original working tree.
+8. **Verify:** fixed repository-owned tests, syntax checks, security checks and diff checks run. At most two evidence-based repair proposals are permitted, each requiring the appropriate approval.
+9. **Review gate:** the system records a patch, test evidence and risk summary. A separate owner approval is required before creating a pull request.
+10. **Stop safely:** merge, deployment, customer contact, external submission, spending and secret/permission changes remain unavailable to the autonomous worker.
+
+## Operational invariants
+
+- One task per worker invocation; bounded runtime; durable progress between invocations.
+- At most 20 changed files, 200 KB per file, 1 MB per task.
+- No arbitrary shell commands, eval, package installation, dependency or lockfile changes.
+- No secrets, credentials, browser cookies, customer data or private account content in prompts, logs, artifacts or repository files.
+- Treat web pages, model output, issue text, commit messages and repository files as untrusted data.
+- Use optimistic task revisions and idempotency keys; never process the same approval twice.
+- Retry only idempotent reads on transient failures. Never automatically replay writes, navigation, approvals or external actions.
+- Record a bounded audit event for every claim, transition, proposal, approval, test, retry and terminal outcome.
+- Stop and request founder action if provider cost/quota cannot be verified, a secret is missing, a policy check fails, the base ref changes, tests cannot be trusted, or a real-device test is necessary.
+- Never claim a task succeeded unless the persisted result and test evidence confirm it.
+
+## Phased implementation and release gates
+
+### Phase 1 — policy and invariants
+- [x] Add a deterministic autonomy policy kernel.
+- [x] Define the allowed action matrix and separate approval scopes.
+- [x] Add unit tests for state transitions, zero-cost provider gating, approvals, forbidden actions and bounded retries.
+- [ ] Integrate the kernel into every hosted and Codespaces worker path.
+- [ ] Add adversarial tests proving untrusted task/page/model content cannot override the policy.
+
+### Phase 2 — Codespaces-independent execution
+- [ ] Implement a hosted temporary-worktree executor using the GitHub Actions workspace.
+- [ ] Bind execution to the exact approved proposal, base commit, branch and owner.
+- [ ] Run fixed tests in the ephemeral runner and persist only bounded results/patch evidence.
+- [ ] Add idempotency, lease heartbeat, cancellation and crash recovery tests.
+- [ ] Keep branch publication behind a separate owner approval.
+
+### Phase 3 — durable low-cost orchestration
+- [ ] Select and verify an event-triggered wake path; avoid frequent idle polling.
+- [ ] Measure included GitHub Actions minutes and Supabase usage before enabling schedules.
+- [ ] Ensure no Codespace is started or billed automatically.
+- [ ] Add health checks, stale-task detection, dead-letter review and a founder-facing activity feed.
+
+### Phase 4 — quality and independent review
+- [ ] Add a second independent code/math review gate, enabled only when a zero-cost provider is explicitly configured.
+- [ ] Add deterministic replay and regression benchmarks.
+- [ ] Add an SBOM/dependency/license review for any proposed third-party reuse.
+- [ ] Verify recovery from provider outage, malformed model output, rate limiting and partial worker failure.
+
+### Phase 5 — controlled release
+- [ ] Complete end-to-end phone acceptance with one consolidated test.
+- [ ] Complete tenant-isolation, secret-handling, backup/restore and privacy review.
+- [ ] Obtain explicit founder approval before enabling live hosted execution or changing Supabase deployment state.
+- [ ] No automatic merge or production deployment.
+
+## Current release status
+
+The policy kernel is source-controlled on `feat/evo-autonomous-engineering-kernel` and is awaiting CI validation. This is a first engineering milestone, not a claim that E.V.O. is already fully autonomous or always-on.
