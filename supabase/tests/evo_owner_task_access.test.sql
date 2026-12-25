@@ -42,6 +42,45 @@ INSERT INTO private.evo_engineering_tasks (
   )
 );
 
+-- A testing task is used to verify the service-role-only idempotent finalization enqueue.
+INSERT INTO private.evo_engineering_tasks (
+  task_id, requested_by, repository, base_ref, state, revision, snapshot
+) VALUES (
+  'task-finalize-queue-001',
+  '31111111-1111-4111-8111-111111111111',
+  'Astrion-AGI/astrion-core',
+  'main',
+  'testing',
+  0,
+  jsonb_build_object(
+    'taskId', 'task-finalize-queue-001',
+    'requestedBy', '31111111-1111-4111-8111-111111111111',
+    'repository', 'Astrion-AGI/astrion-core',
+    'baseRef', 'main',
+    'state', 'testing',
+    'revision', 0,
+    'result', jsonb_build_object('commitSha', repeat('a', 40)),
+    'events', jsonb_build_array(jsonb_build_object('revision', 0, 'to', 'testing'))
+  )
+);
+
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
+DO $service_enqueue$
+DECLARE
+  first_id uuid;
+  second_id uuid;
+BEGIN
+  first_id := public.evo_enqueue_engineering_finalize('task-finalize-queue-001');
+  second_id := public.evo_enqueue_engineering_finalize('task-finalize-queue-001');
+  IF first_id IS NULL OR second_id IS DISTINCT FROM first_id THEN
+    RAISE EXCEPTION 'Internal finalization enqueue is not idempotent.';
+  END IF;
+  PERFORM set_config('test.internal_finalize_command_id', first_id::text, true);
+END;
+$service_enqueue$;
+RESET ROLE;
+
 SET LOCAL ROLE authenticated;
 DO $owner_enqueue$
 DECLARE
@@ -121,6 +160,12 @@ BEGIN
      OR command_result->>'status' <> 'completed'
      OR command_result->'result'->>'readyForOwnerReview' <> 'true' THEN
     RAISE EXCEPTION 'Owner A could not read their engineering finalization result.';
+  END IF;
+  command_id := current_setting('test.internal_finalize_command_id')::uuid;
+  command_result := public.evo_get_workspace_command(command_id);
+  IF command_result->>'command' <> 'engineering_task_finalize'
+     OR command_result->>'status' <> 'queued' THEN
+    RAISE EXCEPTION 'Owner A could not read the automatically queued finalization command.';
   END IF;
 
   -- Owner B cannot read owner A's task or command, even knowing their IDs.
