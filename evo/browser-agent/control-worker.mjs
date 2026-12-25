@@ -98,7 +98,13 @@ async function readEngineeringTaskSnapshots(payload, requestedBy) {
   }
   const currentBaseSha = await resolveHostedBaseSha(task.baseRef);
   if (currentBaseSha !== task.baseSha) {
-    throw new Error("The task base ref has moved since registration. Create a fresh task before generating a proposal.");
+    const blocked = transitionEngineeringTask(task, {
+      to: "blocked",
+      actor: "evo-hosted-worker",
+      message: "The task base ref moved after registration; a fresh task is required before generating or repairing a proposal."
+    });
+    await engineeringTaskStore.save(blocked, stored.revision);
+    throw new Error("The task base ref has moved since registration. Refresh the saved task and create a fresh task.");
   }
   const files = [];
   for (const filePath of paths) {
