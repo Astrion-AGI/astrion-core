@@ -1,3 +1,6 @@
+-- Forward-only routing update: keep the latest persistent-browser and browser-health
+-- command lanes intact while routing pinned engineering source reads to the hosted controller.
+
 -- Route stateful browser commands to the Codespaces worker so Chromium's
 -- persistent profile and authenticated browser context survive between queue
 -- commands and workflow runs. The GitHub Actions controller remains responsible
@@ -190,7 +193,7 @@ grant execute on function public.evo_claim_controller_command() to service_role;
 comment on function public.evo_claim_command() is
   'Service-role-only Codespace worker lane. Claims workspace and stateful browser commands so browser profile state persists in the Codespace; excludes hosted-controller commands.';
 comment on function public.evo_claim_controller_command() is
-  'Service-role-only hosted controller lane. Claims Codespaces lifecycle, read-only GitHub, code proposal and engineering task commands; never claims stateful browser commands.';
+  'Service-role-only hosted controller lane. Claims Codespaces lifecycle, read-only GitHub, pinned engineering source reads, code proposals and engineering task commands; never claims stateful browser commands.';
 
 -- Add a read-only browser health probe that runs only inside the persistent Codespace worker.
 -- It must not wake a stopped Codespace or be consumed by the hosted lifecycle controller.
