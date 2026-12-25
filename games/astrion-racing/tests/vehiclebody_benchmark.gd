@@ -1,19 +1,26 @@
-extends SceneTree
+extends Node3D
 
 ## Isolated Godot VehicleBody3D baseline. This never touches the production car.
 const PHYSICS_FRAMES := 60
 const TEST_MASS := 1350.0
+const SETTLE_FRAMES := 90
+const ACCEL_FRAMES := 180
+const BRAKE_FRAMES := 120
+const STEER_FRAMES := 120
 
-func _initialize() -> void:
-	call_deferred("_run_benchmark")
+var vehicle: VehicleBody3D
+var frame_count := 0
+var acceleration_speed := 0.0
+var braking_speed := 0.0
+var steering_yaw_rate := 0.0
 
-func _run_benchmark() -> void:
+func _ready() -> void:
 	Engine.physics_ticks_per_second = PHYSICS_FRAMES
-	var test_world := Node3D.new()
-	root.add_child(test_world)
+	_build_test_world()
 
+func _build_test_world() -> void:
 	var ground := StaticBody3D.new()
-	test_world.add_child(ground)
+	add_child(ground)
 	var ground_shape := CollisionShape3D.new()
 	var ground_box := BoxShape3D.new()
 	ground_box.size = Vector3(200.0, 1.0, 200.0)
@@ -21,10 +28,10 @@ func _run_benchmark() -> void:
 	ground_shape.position.y = -0.5
 	ground.add_child(ground_shape)
 
-	var vehicle := VehicleBody3D.new()
+	vehicle = VehicleBody3D.new()
 	vehicle.mass = TEST_MASS
 	vehicle.position = Vector3(0.0, 0.9, 0.0)
-	test_world.add_child(vehicle)
+	add_child(vehicle)
 
 	var chassis_shape := CollisionShape3D.new()
 	var chassis_box := BoxShape3D.new()
@@ -46,51 +53,46 @@ func _run_benchmark() -> void:
 			wheel.use_as_traction = axle == 1
 			vehicle.add_child(wheel)
 
-	# Allow suspension to settle before measuring.
-	for frame in range(90):
-		await process_frame
-
-	# Acceleration test.
-	vehicle.engine_force = 45.0
-	vehicle.brake = 0.0
-	vehicle.steering = 0.0
-	for frame in range(180):
-		await process_frame
-	var acceleration_speed := vehicle.linear_velocity.length()
-
-	# Braking test from the attained speed.
+func _physics_process(_delta: float) -> void:
+	frame_count += 1
+	if frame_count <= SETTLE_FRAMES:
+		return
+	if frame_count <= SETTLE_FRAMES + ACCEL_FRAMES:
+		vehicle.engine_force = 45.0
+		vehicle.brake = 0.0
+		vehicle.steering = 0.0
+		return
+	if frame_count == SETTLE_FRAMES + ACCEL_FRAMES + 1:
+		acceleration_speed = vehicle.linear_velocity.length()
 	vehicle.engine_force = 0.0
-	vehicle.brake = 30.0
-	for frame in range(120):
-		await process_frame
-	var braking_speed := vehicle.linear_velocity.length()
-
-	# Steering response test at low throttle.
+	if frame_count <= SETTLE_FRAMES + ACCEL_FRAMES + BRAKE_FRAMES:
+		vehicle.brake = 30.0
+		return
+	if frame_count == SETTLE_FRAMES + ACCEL_FRAMES + BRAKE_FRAMES + 1:
+		braking_speed = vehicle.linear_velocity.length()
 	vehicle.brake = 0.0
 	vehicle.engine_force = 25.0
 	vehicle.steering = 0.28
-	for frame in range(120):
-		await process_frame
-	var steering_yaw_rate := absf(vehicle.angular_velocity.y)
+	if frame_count <= SETTLE_FRAMES + ACCEL_FRAMES + BRAKE_FRAMES + STEER_FRAMES:
+		return
+	steering_yaw_rate = absf(vehicle.angular_velocity.y)
+	_finish_benchmark()
 
+func _finish_benchmark() -> void:
 	print("ASTRION VehicleBody3D baseline: accel_speed=%.3f m/s brake_speed=%.3f m/s yaw_rate=%.4f rad/s" % [
 		acceleration_speed, braking_speed, steering_yaw_rate
 	])
-
 	if acceleration_speed < 1.0:
 		push_error("ASTRION VehicleBody3D benchmark failed: insufficient acceleration.")
-		quit(1)
+		get_tree().quit(1)
 		return
 	if braking_speed > acceleration_speed * 0.85:
 		push_error("ASTRION VehicleBody3D benchmark failed: brakes did not reduce speed sufficiently.")
-		quit(1)
+		get_tree().quit(1)
 		return
 	if steering_yaw_rate < 0.01:
 		push_error("ASTRION VehicleBody3D benchmark failed: front steering produced no measurable yaw.")
-		quit(1)
+		get_tree().quit(1)
 		return
-
 	print("ASTRION VehicleBody3D benchmark passed: acceleration, braking and steering response.")
-	vehicle.queue_free()
-	test_world.queue_free()
-	quit(0)
+	get_tree().quit(0)
