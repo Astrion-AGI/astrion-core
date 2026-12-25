@@ -1,0 +1,132 @@
+import { createHash } from "node:crypto";
+import { consumeEngineeringApproval, transitionEngineeringTask } from "./engineering-orchestrator.mjs";
+import { validateCodeTask, validateCodeBranch } from "./write-policy.mjs";
+
+function gitBlobSha(content) {
+  const size = Buffer.byteLength(content, "utf8");
+  return createHash("sha1").update("blob " + size + "\0").update(content, "utf8").digest("hex");
+}
+
+function assertSha(value, label) {
+  if (typeof value !== "string" || !/^[a-f0-9]{40}$/i.test(value)) {
+    throw new Error(label + " must be a 40-character Git SHA.");
+  }
+  return value.toLowerCase();
+}
+
+function assertAdapter(adapter) {
+  const required = ["resolveRef", "readFile", "createTree", "createCommit", "createBranch"];
+  for (const method of required) {
+    if (typeof adapter?.[method] !== "function") throw new Error("Execution adapter is missing " + method + "().");
+  }
+}
+
+export async function applyApprovedEngineeringProposal({
+  task,
+  approvedBy,
+  baseCommitSha,
+  baseTreeSha,
+  adapter,
+  now = Date.now()
+} = {}) {
+  assertAdapter(adapter);
+  if (!task || task.schemaVersion !== 1 || task.state !== "awaiting_approval") {
+    throw new Error("Only a task awaiting exact owner approval can enter the code executor.");
+  }
+  if (approvedBy !== task.requestedBy) throw new Error("Only the requesting owner can execute this task.");
+  if (!task.proposal || !/^[a-f0-9]{64}$/.test(task.proposalHash || "")) {
+    throw new Error("An exact hashed code proposal is required.");
+  }
+  const proposal = validateCodeTask(task.proposal);
+  const actualProposalHash = createHash("sha256").update(JSON.stringify(proposal)).digest("hex");
+  if (actualProposalHash !== task.proposalHash) throw new Error("The approved proposal hash does not match the current proposal.");
+  const branchName = validateCodeBranch("evo/task-" + task.taskId);
+  const expectedBaseSha = assertSha(baseCommitSha, "Base commit SHA");
+  const expectedTreeSha = assertSha(baseTreeSha, "Base tree SHA");
+
+  const resolvedBase = await adapter.resolveRef(task.repository, task.baseRef);
+  if (!resolvedBase || assertSha(resolvedBase.sha, "Resolved base commit SHA") !== expectedBaseSha ||
+      assertSha(resolvedBase.treeSha, "Resolved base tree SHA") !== expectedTreeSha) {
+    throw new Error("The repository base ref changed; re-inspect and regenerate the proposal before execution.");
+  }
+
+  const preflight = [];
+  for (const file of proposal.files) {
+    const current = await adapter.readFile(task.repository, task.baseRef, file.path);
+    if (file.operation === "create") {
+      if (current !== null) throw new Error("Create target already exists; execution stopped before any write: " + file.path);
+    } else {
+      if (!current || assertSha(current.sha, "Current file blob SHA") !== file.expectedSha.toLowerCase()) {
+        throw new Error("Update target changed since inspection; execution stopped before any write: " + file.path);
+      }
+      if (gitBlobSha(current.content) !== current.sha.toLowerCase()) {
+        throw new Error("Repository returned content that does not match its Git blob SHA: " + file.path);
+      }
+    }
+    preflight.push(file);
+  }
+
+  const consumedTask = consumeEngineeringApproval(task, {
+    approvedBy,
+    taskHash: task.proposalHash,
+    now
+  });
+  const executingTask = transitionEngineeringTask(consumedTask, {
+    to: "executing",
+    actor: approvedBy,
+    message: "Exact approved proposal passed repository preflight; applying one atomic Git tree commit."
+  });
+
+  const treeElements = preflight.map(file => ({
+    path: file.path,
+    mode: "100644",
+    type: "blob",
+    content: file.content
+  }));
+  const tree = await adapter.createTree(task.repository, treeElements, expectedTreeSha);
+  const treeSha = assertSha(tree?.sha, "Created tree SHA");
+  const commit = await adapter.createCommit(
+    task.repository,
+    "evo: " + proposal.objective.slice(0, 60),
+    treeSha,
+    expectedBaseSha
+  );
+  const commitSha = assertSha(commit?.sha, "Created commit SHA");
+
+  // Branch creation is the sole repository ref mutation. It occurs only after
+  // all files have passed preflight and one atomic tree/commit has been built.
+  await adapter.createBranch(task.repository, branchName, commitSha);
+
+  return Object.freeze({
+    task: executingTask,
+    repository: task.repository,
+    baseRef: task.baseRef,
+    baseCommitSha: expectedBaseSha,
+    branch: branchName,
+    commitSha,
+    treeSha,
+    changedFiles: preflight.map(file => ({ path: file.path, operation: file.operation })),
+    approvalConsumed: true,
+    writesPerformed: true,
+    testsExecuted: false,
+    pullRequestCreated: false,
+    merged: false,
+    deployed: false
+  });
+}
+
+export const APPROVED_EXECUTION_POLICY = Object.freeze({
+  approvalScope: "exact-code-task",
+  approvalOneTime: true,
+  approvalTtlMaxMinutes: 15,
+  maxFiles: 20,
+  maxFileBytes: 200_000,
+  maxTaskBytes: 1_000_000,
+  writeMethod: "single-git-tree-commit",
+  branchPattern: "evo/task-<task-id>",
+  mayDelete: false,
+  mayRunCommands: false,
+  mayCreatePullRequest: false,
+  mayMerge: false,
+  mayDeploy: false
+});
