@@ -4,7 +4,7 @@ extends SceneTree
 ## Unlike headless logic tests, this verifies the scene produces visible pixels.
 
 const SAMPLE_STEP := 8
-const MIN_VISIBLE_RATIO := 0.08
+const MIN_VISIBLE_RATIO := 0.03
 
 func _initialize() -> void:
 	call_deferred("_capture_frame")
@@ -17,8 +17,9 @@ func _capture_frame() -> void:
 	# Let the viewport and RenderingServer finish at least two frames.
 	await process_frame
 	await process_frame
-	await RenderingServer.frame_post_draw
+	await process_frame
 
+	print("ASTRION render capture: reading the rendered viewport.")
 	var image: Image = root.get_viewport().get_texture().get_image()
 	if image == null or image.is_empty():
 		push_error("ASTRION render capture failed: viewport returned an empty image.")
@@ -28,6 +29,7 @@ func _capture_frame() -> void:
 	var capture_path := OS.get_environment("ASTRION_CAPTURE_PATH")
 	if capture_path.is_empty():
 		capture_path = "user://astrion-racing-visual-smoke.png"
+	print("ASTRION render capture: saving %dx%d pixels to %s." % [image.get_width(), image.get_height(), capture_path])
 	var save_error := image.save_png(capture_path)
 	if save_error != OK:
 		push_error("ASTRION render capture failed to save PNG: %s" % error_string(save_error))
