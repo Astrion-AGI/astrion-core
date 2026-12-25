@@ -98,6 +98,15 @@ export class EngineeringTaskStore {
     return this.rpc("evo_claim_engineering_task", { p_worker: workerId });
   }
 
+  async requeueBlocked(taskId, ownerId, reason) {
+    const stored = await this.get(taskId);
+    if (!stored || stored.requested_by !== ownerId || stored.snapshot?.requestedBy !== ownerId) {
+      throw new Error("Only the requesting owner can requeue this E.V.O. task.");
+    }
+    const next = requeueBlockedEngineeringTask(stored.snapshot, { ownerId, reason });
+    return this.save(next, stored.revision, { ownerId });
+  }
+
   async heartbeat(taskId, workerId, leaseToken) {
     if (typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId) ||
         typeof workerId !== "string" || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(workerId) ||
@@ -149,7 +158,7 @@ export class EngineeringTaskStore {
 
 export const ENGINEERING_TASK_STORE_LIMITS = Object.freeze({
   maxSnapshotBytes: MAX_BODY_BYTES,
-  operations: ["checkSchemaCompatibility", "create", "get", "save", "claimNext", "heartbeat", "release"],
+  operations: ["checkSchemaCompatibility", "create", "get", "save", "requeueBlocked", "claimNext", "heartbeat", "release"],
   taskUpdatesRequireVerifiedActor: true,
   leasedWorkerUpdatesRequirePerClaimToken: true,
   leasedWorkerUpdatesRequireActiveLease: true,
