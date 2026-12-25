@@ -41,6 +41,20 @@ export function createGitHubCiEvidenceReader({
   }
 
   return Object.freeze({
+    async findLatestQualityRun({ repository, commitSha } = {}) {
+      if (typeof commitSha !== "string" || !/^[a-f0-9]{40}$/i.test(commitSha)) throw new Error("A valid execution commit SHA is required to find CI evidence.");
+      const repo = repoPath(repository);
+      const payload = await get("/repos/" + repo + "/actions/runs?head_sha=" + encodeURIComponent(commitSha) + "&per_page=100");
+      if (!Array.isArray(payload?.workflow_runs) || payload.workflow_runs.length > 100) throw new Error("GitHub returned an invalid workflow run list.");
+      const matches = payload.workflow_runs.filter(run =>
+        run && run.name === "ASTRION quality checks" &&
+        typeof run.head_sha === "string" && run.head_sha.toLowerCase() === commitSha.toLowerCase() &&
+        ["push", "pull_request"].includes(run.event)
+      );
+      if (!matches.length) throw new Error("No ASTRION quality workflow run exists yet for the exact execution commit.");
+      matches.sort((a,b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+      return { runId: matches[0].id, status: matches[0].status, conclusion: matches[0].conclusion };
+    },
     async fetchEvidence({ repository, runId } = {}) {
       if (!Number.isSafeInteger(runId) || runId < 1) throw new Error("A valid GitHub Actions run ID is required.");
       const repo = repoPath(repository);
