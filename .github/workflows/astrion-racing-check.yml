@@ -69,7 +69,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/astrion-debug.keystore
+      GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/.android/astrion-debug.keystore
       GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
       GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
     steps:
