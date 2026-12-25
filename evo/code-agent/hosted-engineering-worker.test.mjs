@@ -304,6 +304,33 @@ test("blocks an ambiguous write interruption without invoking the executor", asy
   assert.equal(result.recovery.automaticWriteReplay, false);
 });
 
+test("still releases the lease when heartbeat cleanup and warning callbacks throw", async () => {
+  const h = harness();
+  const result = await processOneLeasedEngineeringTask({
+    store: h.store, workerId, workspace, runTests,
+    resolveBaseSha: async () => baseSha,
+    startHeartbeat: () => () => { throw new Error("timer cleanup failed"); },
+    executeTask: async () => ({ status: "ready_for_review" }),
+    onWarning() { throw new Error("logger unavailable"); },
+    onResult: h.onResult
+  });
+  assert.equal(result.status, "ready_for_review");
+  assert.equal(result.leaseReleased, true);
+  assert.deepEqual(h.calls.release, [{ id: taskId, owner: workerId, token: leaseToken }]);
+});
+
+test("warning callback failure cannot mask an execution error or prevent lease release", async () => {
+  const h = harness();
+  await assert.rejects(processOneLeasedEngineeringTask({
+    store: h.store, workerId, workspace, runTests,
+    resolveBaseSha: async () => baseSha,
+    startHeartbeat: h.startHeartbeat,
+    executeTask: async () => { throw new Error("executor failed"); },
+    onWarning() { throw new Error("logger unavailable"); }
+  }), /executor failed/);
+  assert.equal(h.calls.release.length, 1);
+});
+
 test("publishes a one-task, Codespaces-independent worker contract", () => {
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.maxTasksPerInvocation, 1);
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.usesCodespaces, false);

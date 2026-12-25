@@ -55,11 +55,14 @@ export async function processOneLeasedEngineeringTask({
   const leasedStore = {
     save: (snapshot, expectedRevision) => store.save(snapshot, expectedRevision, { workerId, leaseToken: claim.lease_token })
   };
+  const warn = (...args) => {
+    try { onWarning(...args); } catch { /* Observability must never compromise lease cleanup. */ }
+  };
   const leaseController = new AbortController();
   const leaseLost = reason => {
     if (!leaseController.signal.aborted) {
       leaseController.abort(reason instanceof Error ? reason : new Error("Hosted engineering task lease was lost."));
-      onWarning("task_lease_lost", taskId, String(reason?.message || reason || "lease heartbeat failed").slice(0, 200));
+      warn("task_lease_lost", taskId, String(reason?.message || reason || "lease heartbeat failed").slice(0, 200));
     }
   };
   let stopHeartbeat = noop;
@@ -128,7 +131,7 @@ export async function processOneLeasedEngineeringTask({
         try {
           baseSha = await resolveBaseSha(stored.snapshot.baseRef, { signal: leaseController.signal });
         } catch (error) {
-          onWarning("base_ref_resolution_failed", taskId, String(error?.message || error).slice(0, 200));
+          warn("base_ref_resolution_failed", taskId, String(error?.message || error).slice(0, 200));
         }
       }
       if (leaseController.signal.aborted) throw leaseController.signal.reason;
@@ -174,13 +177,17 @@ export async function processOneLeasedEngineeringTask({
     processingError = error;
     throw error;
   } finally {
-    stopHeartbeat();
+    try {
+      stopHeartbeat();
+    } catch (error) {
+      warn("task_heartbeat_stop_failed", taskId, String(error?.message || error).slice(0, 200));
+    }
     try {
       const released = await store.release(taskId, workerId, claim.lease_token);
       leaseReleased = released === true;
-      if (!leaseReleased) onWarning("task_lease_release_refused", taskId);
+      if (!leaseReleased) warn("task_lease_release_refused", taskId);
     } catch (error) {
-      onWarning("task_lease_release_failed", taskId, String(error?.message || error).slice(0, 200));
+      warn("task_lease_release_failed", taskId, String(error?.message || error).slice(0, 200));
       if (!processingError) leaseReleased = false;
     }
   }
