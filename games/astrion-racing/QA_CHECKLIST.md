@@ -17,6 +17,7 @@ Record before each test:
 - [ ] GO accelerates while held and stops accelerating on release.
 - [ ] Brake slows the car and supports reverse.
 - [ ] Left and right steering move the car across the road without leaving the track.
+- [ ] Contact with either track barrier reduces speed and does not allow the car to clip through the barrier.
 - [ ] Steering and accelerator can be held simultaneously.
 - [ ] Pause freezes driving; Resume continues.
 - [ ] Restart returns to the initial position and resets lap progress.
