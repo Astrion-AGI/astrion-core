@@ -23,6 +23,15 @@ test("accepts an update only when an exact Git blob SHA is supplied", () => {
   ] }), /40-character/);
 });
 
+test("allows new tests but prevents autonomous proposals from editing existing tests", () => {
+  assert.doesNotThrow(() => validateCodeTask({ objective: "Add a new regression test", files: [
+    { path: "evo/code-agent/new-regression.test.mjs", operation: "create", content: "import test from 'node:test';" }
+  ] }));
+  assert.throws(() => validateCodeTask({ objective: "Weaken existing tests", files: [
+    { path: "evo/code-agent/evo-dashboard.test.mjs", operation: "update", expectedSha: "a".repeat(40), content: "import test from 'node:test';" }
+  ] }), /Existing repository tests are immutable/);
+});
+
 test("rejects path traversal, hidden configuration, workflows and dependency manifests", () => {
   for (const path of ["../README.md", "evo/../../.env", ".github/workflows/release.yml",
     "evo/.env.local", "evo/code-agent/package.json", "evo/code-agent/package-lock.json",
