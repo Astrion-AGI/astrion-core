@@ -37,6 +37,7 @@
 <label for="workspaceObjective">Code task objective</label><input id="workspaceObjective" class="field" maxlength="1000" placeholder="Describe the code change">
 <div class="actions"><button id="workspaceTaskRegister" class="btn secondary">Register persistent E.V.O. task</button><button id="workspaceTaskRefresh" class="btn secondary" disabled>Refresh saved task</button></div>
 <p id="workspaceTaskStatus" class="muted" role="status">Engineering task history is saved separately from the temporary browser session.</p>
+<div class="item"><b>Task activity</b><div id="workspaceTaskActivity" class="muted" aria-live="polite">Register or refresh a task to load its persisted activity.</div></div>
 <label for="workspaceSourcePaths">Repository files E.V.O. should inspect (one path per line)</label><textarea id="workspaceSourcePaths" class="field" rows="3">evo/code-agent/autonomous-agent.mjs
 evo/code-agent/autonomous-agent.test.mjs</textarea>
 <div class="actions"><button id="workspaceGenerate" class="btn primary">Generate code with E.V.O.</button><button id="workspaceRepair" class="btn secondary" disabled>Repair from test failure</button></div>
@@ -333,6 +334,37 @@ $("codespacesStart").onclick = runCodespacesStart;
 $("codespacesStop").onclick = () => runCodespacesStopOrRestart("codespaces_stop");
 $("codespacesRestart").onclick = () => runCodespacesStopOrRestart("codespaces_restart");
 
+function renderEngineeringActivity(task) {
+  const host = $("workspaceTaskActivity");
+  if (!host) return;
+  host.replaceChildren();
+  const events = Array.isArray(task?.events) ? task.events.slice(-25) : [];
+  if (!events.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "No persisted activity events are available. Refresh the saved task to retrieve its audit history.";
+    host.append(empty);
+    return;
+  }
+  for (const event of events) {
+    const item = document.createElement("div");
+    item.className = "item";
+    const heading = document.createElement("b");
+    const from = typeof event.from === "string" ? event.from : "created";
+    const to = typeof event.to === "string" ? event.to : "unknown";
+    heading.textContent = from + " → " + to;
+    const detail = document.createElement("div");
+    detail.textContent = typeof event.message === "string" ? event.message.slice(0, 500) : "State event recorded.";
+    const meta = document.createElement("small");
+    const actor = typeof event.actor === "string" ? event.actor.slice(0, 80) : "system";
+    const time = typeof event.at === "string" && Number.isFinite(Date.parse(event.at))
+      ? new Date(event.at).toLocaleString()
+      : "Time unavailable";
+    meta.textContent = "Revision " + (Number.isInteger(event.revision) ? event.revision : "?") + " · " + actor + " · " + time;
+    item.append(heading, detail, meta);
+    host.append(item);
+  }
+}
 async function readCodeSnapshots(taskId = lastEngineeringTaskId, extraPaths = []) {
   if (!taskId) throw new Error("Register a persistent engineering task before reading source snapshots.");
   const paths = [...new Set([...$("workspaceSourcePaths").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean), ...extraPaths])];
@@ -426,6 +458,7 @@ $("workspaceTaskRefresh").onclick = async () => {
     const row = await waitWorkspaceCommand("engineering_task_get", { taskId: lastEngineeringTaskId });
     const task = row.result?.task;
     if (!task) throw new Error("The persistent task snapshot was not returned.");
+    renderEngineeringActivity(task);
     lastEngineeringTaskState = task.state;
     lastEngineeringTaskObjective = task.objective;
     lastEngineeringTaskProposalHash = task.proposalHash || null;
