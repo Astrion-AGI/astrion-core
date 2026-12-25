@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, rm, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { buildIsolatedTestEnvironment, runUntrustedTestsInSandbox } from "./test-sandbox.mjs";
@@ -20,6 +20,30 @@ test("isolated test environment contains only explicit non-secret variables", ()
   assert.equal(env.ASTRION_CODESPACES_TOKEN, undefined);
 });
 
+test("rejects a symlink as the untrusted test source root", async t => {
+  if (process.platform !== "linux") {
+    t.skip("The Linux sandbox boundary is enforced only on Linux.");
+    return;
+  }
+  const root = await mkdtemp(path.join(os.tmpdir(), "astrion-evo-sandbox-link-test-"));
+  const source = path.join(root, "source");
+  const alias = path.join(root, "source-link");
+  try {
+    await mkdir(source, { recursive: true });
+    await symlink(source, alias, "dir");
+    await assert.rejects(
+      () => runUntrustedTestsInSandbox({
+        sourceDirectory: alias,
+        taskId: "task-sandbox-symlink-01",
+        testFiles: ["untrusted.test.mjs"]
+      }),
+      /real directory, not a symlink/
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("runs untrusted test files as nobody without access to a protected runner file", async t => {
   if (process.platform !== "linux" || process.getuid?.() === 65534) {
     t.skip("The integration test runs only from a privileged Linux CI/worker parent.");
@@ -33,6 +57,10 @@ test("runs untrusted test files as nobody without access to a protected runner f
     await mkdir(source, { recursive: true });
     await mkdir(protectedDirectory, { recursive: true, mode: 0o700 });
     await writeFile(protectedFile, "never expose this", { mode: 0o600 });
+    await writeFile(path.join(source, ".npmrc"), "//registry.example/:_authToken=do-not-copy");
+    await writeFile(path.join(source, "credentials.json"), JSON.stringify({ token: "do-not-copy" }));
+    await mkdir(path.join(source, ".github", "workflows"), { recursive: true });
+    await writeFile(path.join(source, ".github", "workflows", "deploy.yml"), "do-not-copy");
     const testSource = [
       'import test from "node:test";',
       'import assert from "node:assert/strict";',
@@ -44,6 +72,9 @@ test("runs untrusted test files as nobody without access to a protected runner f
       '  assert.equal(process.env.ASTRION_GROQ_API_KEY, undefined);',
       '  assert.equal(process.env.ASTRION_CODESPACES_TOKEN, undefined);',
       '  await assert.rejects(readFile(' + JSON.stringify(protectedFile) + '), { code: "EACCES" });',
+      '  await assert.rejects(readFile(".npmrc"), { code: "ENOENT" });',
+      '  await assert.rejects(readFile("credentials.json"), { code: "ENOENT" });',
+      '  await assert.rejects(readFile(".github/workflows/deploy.yml"), { code: "ENOENT" });',
       '  await assert.rejects(new Promise((resolve, reject) => {',
       '    const socket = createConnection({ host: "1.1.1.1", port: 443 });',
       '    socket.setTimeout(500);',
