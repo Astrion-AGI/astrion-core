@@ -131,3 +131,10 @@ The production catalog does not yet contain the new per-claim fencing columns or
 2. Continue using the existing GitHub CI PostgreSQL reliability workflow to test the full migration chain and fenced RPC invariants.
 3. Before any production migration, obtain a separate staging environment with a confirmed zero-cost option or explicit owner approval of the quoted hourly charge.
 4. Re-run this baseline audit immediately before a future staging/production change; never rely on this dated snapshot as current state.
+
+## PostgreSQL 17 CI alignment (25 December 2026)
+
+- The autonomous-engineering workflow's ephemeral PostgreSQL service now uses `postgres:17`, matching the connected Supabase production project's PostgreSQL major version.
+- Pushes to `feat/astrion-racing-foundation` now run the same engineering/database validation workflow, not only pull requests targeting that branch.
+- The database reliability job now also executes `evo_owner_task_access.test.sql` and `tenant_isolation.test.sql`, covering owner-scoped task/command result reads and cross-tenant RLS behavior alongside queue, command fencing, engineering task fencing, legacy command shutdown and worker wake tests.
+- This improves major-version and SQL regression coverage. It remains an ephemeral CI database, not a replacement for Supabase Auth/PostgREST staging.
