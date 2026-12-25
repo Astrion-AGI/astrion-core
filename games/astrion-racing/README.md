@@ -13,11 +13,11 @@ An original Android-first 3D arcade racing game, with a higher-fidelity PC targe
 - Device strategy: the game renders on the target Android device. The current Galaxy A07 is a test target, not the maximum graphics target.
 
 ## Current milestone: touch-playable prototype
-The project contains a procedural 3D driving scene, keyboard controls, on-screen hold controls, pause/restart, and an initial graphics preset selector. The car and road are still primitive placeholders; there is no complete circuit, collision model, race AI, audio, or Android export validation yet.
+The project now contains a generated oval circuit with road edges, barriers, center markings and a start/finish stripe; a placeholder car follows the circuit and the HUD counts laps. Keyboard and on-screen hold controls, pause/restart, and an initial graphics preset selector are included. The vehicle is still a primitive placeholder; there is no physics-based handling, collision damage, race AI, audio, or Android export validation yet.
 
 ## Milestones
 1. **Foundation:** isolated Godot project, procedural scene, basic keyboard driving and CI smoke test. Complete.
-2. **Touch-playable prototype:** on-screen driving controls, pause/restart, initial graphics presets. Implemented; headless Godot CI passed. Real-device validation remains open.
+2. **Touch-playable prototype:** on-screen driving controls, pause/restart, initial graphics presets, procedural oval circuit and lap progression. Implemented; headless Godot CI passed. Real-device validation remains open.
 3. **Playable vertical slice:** reliable vehicle handling, one complete test circuit, lap/restart flow, collision boundaries.
 4. **Visual production:** original vehicle model, track art direction, materials, lighting, particles, post-processing.
 5. **Adaptive performance:** device profiling, frame-time monitoring, dynamic quality and resolution scaling.
