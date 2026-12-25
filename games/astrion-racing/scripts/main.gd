@@ -116,9 +116,9 @@ func _make_barrier_mesh() -> ArrayMesh:
 		for index in range(TRACK_SEGMENTS):
 			var angle := TAU * float(index) / float(TRACK_SEGMENTS)
 			var next_angle := TAU * float(index + 1) / float(TRACK_SEGMENTS)
-			var edge_a := _oval_point(angle) + _oval_side(angle) * side_sign * ROAD_WIDTH * 0.5
-			var edge_b := _oval_point(next_angle) + _oval_side(next_angle) * side_sign * ROAD_WIDTH * 0.5
-			var inward := -_oval_side(angle) * side_sign
+			var edge_a: Vector3 = _oval_point(angle) + _oval_side(angle) * side_sign * ROAD_WIDTH * 0.5
+			var edge_b: Vector3 = _oval_point(next_angle) + _oval_side(next_angle) * side_sign * ROAD_WIDTH * 0.5
+			var inward: Vector3 = -_oval_side(angle) * side_sign
 			var base := vertices.size()
 			vertices.append(edge_a + Vector3.UP * 0.03)
 			vertices.append(edge_b + Vector3.UP * 0.03)
@@ -214,7 +214,7 @@ func _build_scenery() -> void:
 	for index in range(0, TRACK_SEGMENTS, 2):
 		var angle := TAU * float(index) / float(TRACK_SEGMENTS)
 		for side_sign in [-1.0, 1.0]:
-			var tree_position := _oval_point(angle) + _oval_side(angle) * side_sign * (ROAD_WIDTH * 0.5 + 22.0)
+			var tree_position: Vector3 = _oval_point(angle) + _oval_side(angle) * side_sign * (ROAD_WIDTH * 0.5 + 22.0)
 			var scale_factor := 1.0 + float((index + instance_index) % 3) * 0.08
 			var trunk_transform := Transform3D(Basis().scaled(Vector3(scale_factor, scale_factor, scale_factor)), tree_position + Vector3.UP * 2.0)
 			var crown_transform := Transform3D(Basis().scaled(Vector3(scale_factor, scale_factor, scale_factor)), tree_position + Vector3.UP * 5.0)
@@ -236,8 +236,6 @@ func _build_car() -> void:
 	car = Node3D.new()
 	add_child(car)
 
-	var body_material := _material(Color(0.035, 0.28, 0.82), 0.24)
-	body_material.metallic = 0.62
 	_add_box_part(car, Vector3(2.08, 0.52, 4.55), Vector3(0.0, 0.14, 0.0), Color(0.035, 0.28, 0.82), 0.24, 0.62)
 	_add_box_part(car, Vector3(1.98, 0.22, 4.25), Vector3(0.0, -0.12, 0.05), Color(0.025, 0.03, 0.045), 0.62)
 	_add_box_part(car, Vector3(1.92, 0.14, 1.25), Vector3(0.0, 0.47, -1.48), Color(0.035, 0.28, 0.82), 0.24, 0.62)
