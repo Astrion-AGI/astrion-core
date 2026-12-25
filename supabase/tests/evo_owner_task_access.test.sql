@@ -334,14 +334,14 @@ BEGIN
   original := result->'snapshot';
   candidate := jsonb_set(original, '{approvals,0,approvedBy}',
     to_jsonb('32222222-2222-4222-8222-222222222222'::text));
-  candidate := jsonb_set(candidate, '{revision}', '5'::jsonb);
+  candidate := jsonb_set(candidate, '{revision}', '6'::jsonb);
   candidate := jsonb_set(candidate, '{events}',
     (original->'events') || jsonb_build_array(
-      jsonb_build_object('revision', 5, 'from', 'executing', 'to', 'executing',
+      jsonb_build_object('revision', 6, 'from', 'executing', 'to', 'executing',
         'actor', '31111111-1111-4111-8111-111111111111')));
   rejected := false;
   BEGIN
-    PERFORM public.evo_update_engineering_task('task-owner-read-001', 4, candidate);
+    PERFORM public.evo_update_engineering_task('task-owner-read-001', 5, candidate);
   EXCEPTION WHEN SQLSTATE '22023' THEN
     rejected := true;
   END;
