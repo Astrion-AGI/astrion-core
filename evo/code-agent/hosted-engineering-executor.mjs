@@ -100,7 +100,9 @@ export async function executeApprovedEngineeringTask({
   // A crash after test evidence was saved must not force a second write.
   if (task.state === "testing") {
     const evidence = task.result?.hostedExecution;
-    if (!evidence || typeof evidence.testsPassed !== "boolean" || !Array.isArray(evidence.tests)) {
+    if (!evidence || evidence.status === "execution_started" ||
+        typeof evidence.testsPassed !== "boolean" || !Array.isArray(evidence.tests) ||
+        evidence.tests.length === 0) {
       const blocked = await saveTransition(
         store, task, "blocked",
         "Hosted execution was interrupted before verifiable test evidence was persisted.",
