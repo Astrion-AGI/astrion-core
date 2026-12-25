@@ -68,7 +68,7 @@ func _physics_process(_delta: float) -> void:
 	if frame_count <= SETTLE_FRAMES:
 		return
 	if frame_count <= SETTLE_FRAMES + ACCEL_FRAMES:
-		vehicle.engine_force = 45.0
+		vehicle.engine_force = 4500.0
 		vehicle.brake = 0.0
 		vehicle.steering = 0.0
 		return
@@ -76,12 +76,12 @@ func _physics_process(_delta: float) -> void:
 		acceleration_speed = vehicle.linear_velocity.length()
 	vehicle.engine_force = 0.0
 	if frame_count <= SETTLE_FRAMES + ACCEL_FRAMES + BRAKE_FRAMES:
-		vehicle.brake = 30.0
+		vehicle.brake = 6000.0
 		return
 	if frame_count == SETTLE_FRAMES + ACCEL_FRAMES + BRAKE_FRAMES + 1:
 		braking_speed = vehicle.linear_velocity.length()
 	vehicle.brake = 0.0
-	vehicle.engine_force = 25.0
+	vehicle.engine_force = 4500.0
 	vehicle.steering = 0.28
 	if frame_count <= SETTLE_FRAMES + ACCEL_FRAMES + BRAKE_FRAMES + STEER_FRAMES:
 		return
