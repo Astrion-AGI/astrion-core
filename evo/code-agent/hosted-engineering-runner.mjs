@@ -103,10 +103,13 @@ export function createHostedLifecycleAdapter({
   execFileImpl = execFile,
   cwd = env.ASTRION_WORKSPACE_ROOT || env.GITHUB_WORKSPACE || process.cwd()
 } = {}) {
-  if (!store || typeof store.get !== "function") throw new Error("Hosted lifecycle adapter requires durable task reads.");
+  if (!store) throw new Error("Hosted lifecycle adapter requires durable task storage.");
   return async ({ stored, store: leasedStore, readStore = store, signal } = {}) => {
     const readOnlyStore = {
-      get: taskId => readStore.get(taskId),
+      get: taskId => {
+        if (typeof readStore?.get !== "function") throw new Error("Durable task reads are unavailable for source verification.");
+        return readStore.get(taskId);
+      },
       save: (snapshot, expectedRevision) => leasedStore.save(snapshot, expectedRevision)
     };
     return advanceEngineeringTask({
