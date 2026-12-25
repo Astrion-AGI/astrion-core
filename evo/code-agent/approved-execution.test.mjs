@@ -74,6 +74,17 @@ test("applies exact approved proposal as one atomic commit on a task branch", as
   assert.equal(result.task.state, "executing");
 });
 
+test("derives a bounded deterministic task branch for long task IDs", async () => {
+  const task = approvedTask();
+  task.taskId = "x".repeat(60);
+  const adapter = mockAdapter();
+  const result = await applyApprovedEngineeringProposal({
+    task, approvedBy: owner, baseCommitSha: baseSha, baseTreeSha: treeSha, adapter, now
+  });
+  assert.match(result.branch, /^evo\/task-x{39}-[a-f0-9]{8}$/);
+  assert.ok(result.branch.length <= 57);
+});
+
 test("rejects wrong owner and unapproved proposal before adapter writes", async () => {
   const adapter = mockAdapter();
   await assert.rejects(applyApprovedEngineeringProposal({
