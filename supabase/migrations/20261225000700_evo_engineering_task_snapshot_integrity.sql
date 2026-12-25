@@ -48,7 +48,7 @@ BEGIN
   IF (p_snapshot->>'requestedBy')::uuid IS DISTINCT FROM v_row.requested_by
      OR p_snapshot->>'repository' IS DISTINCT FROM v_row.repository
      OR p_snapshot->>'baseRef' IS DISTINCT FROM v_row.base_ref
-     OR p_snapshot->>'objective' IS DISTINCT FROM v_row.snapshot->>'objective' THEN
+     OR (p_snapshot->>'objective') IS DISTINCT FROM (v_row.snapshot->>'objective') THEN
     RAISE EXCEPTION 'task owner, repository, base ref, and objective are immutable' USING ERRCODE = '22023';
   END IF;
 
