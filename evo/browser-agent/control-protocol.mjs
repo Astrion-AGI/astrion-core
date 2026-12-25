@@ -157,8 +157,8 @@ const RETRYABLE_READ_COMMANDS = new Set([
 ]);
 
 export function isRetryableControlFailure(command, error) {
-  if (command === "engineering_task_finalize") {
-    if (error?.code === "ASTRION_CI_PENDING") return true;
+  if (command === "engineering_task_finalize" && error?.code === "ASTRION_CI_PENDING") return true;
+  if (command === "engineering_task_finalize" || command === "engineering_task_approve") {
     const status = Number(error?.statusCode ?? error?.status);
     if ([408, 425, 429].includes(status) || (status >= 500 && status <= 599)) return true;
     if (error?.name === "AbortError" || error?.name === "TimeoutError") return true;
