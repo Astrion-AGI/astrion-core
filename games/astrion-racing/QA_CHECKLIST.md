@@ -18,6 +18,8 @@ Record before each test:
 - [ ] Brake slows the car without unintended reverse motion.
 - [ ] DRIFT reduces lateral grip and produces a longer, controllable slide; release it to regain grip.
 - [ ] NITRO with throttle increases acceleration and temporarily raises the speed cap.
+- [ ] Twin blue exhaust plumes appear only while nitro is active and disappear when it is released.
+- [ ] Chase-camera field of view widens smoothly with speed and widens further during nitro without distracting distortion.
 - [ ] Nitro charge decreases while boosting and recharges after release.
 - [ ] Barrier contact increases the damage meter and damaged vehicles have reduced engine output.
 - [ ] Contact with an AI opponent causes a controlled impact, speed loss and damage without trapping cars together.
@@ -43,7 +45,7 @@ Record before each test:
 - [ ] Test the desktop Forward+ renderer separately; Android Compatibility results do not validate PC visuals.
 
 ## Current acceptance posture
-- CI Godot import, scene startup, steering regressions, full three-lap race simulation, bicycle/AI benchmarks and rendered-frame visual check: passed on commit `35cc6c19c3815d8222fc863a7335bede8c309cda`.
+- CI Godot import, scene startup, steering regressions, full three-lap race simulation, bicycle/AI benchmarks and rendered-frame visual check: last verified on the earlier racing milestone; the nitro-visual regression suite is awaiting a fresh run.
 - Android install, touch input, screen layout, frame-rate and thermal tests: not yet run.
 - Android ARM64 debug APK export: passed in GitHub Actions run #128; APK signature, ZIP integrity and package ID verified. On-device installation and runtime checks remain open.
 - Do not describe this prototype as release-ready until the open checks above have evidence.
