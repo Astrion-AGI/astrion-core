@@ -560,6 +560,26 @@ $("workspaceApply").onclick = async () => {
     status("workspaceCommandStatus", e.message, true);
   }
 };
+$("workspacePublishPr").onclick = async () => {
+  try {
+    if (!lastEngineeringTaskId || lastEngineeringTaskState !== "ready_for_review") throw new Error("Only a fully tested task can be published as a draft PR.");
+    if (!lastEngineeringTaskProposalHash || !lastEngineeringTaskBaseRef || !lastEngineeringTaskBaseSha) throw new Error("Refresh the saved task to verify its exact proposal and base commit.");
+    if (!confirm("Separately approve publication of this exact tested proposal as a draft GitHub pull request?\n\nTask: " + lastEngineeringTaskId + "\nProposal SHA-256: " + lastEngineeringTaskProposalHash + "\nBase: " + lastEngineeringTaskBaseRef + "@" + lastEngineeringTaskBaseSha + "\n\nE.V.O. will create a branch and draft PR only. It will not merge or deploy.")) return;
+    $("workspacePublishPr").disabled = true;
+    const row = await waitWorkspaceCommand("engineering_task_publish_pr", {
+      taskId: lastEngineeringTaskId, taskHash: lastEngineeringTaskProposalHash
+    }, 420000);
+    const publication = row.result?.publication;
+    if (!publication?.url) throw new Error("The hosted controller did not return a verified GitHub pull request.");
+    renderPublishedPullRequest(publication);
+    status("workspaceCommandStatus", "Draft pull request #" + publication.number + " created. It is not merged; human review remains required.");
+    workspaceOutput(row);
+  } catch (e) {
+    status("workspaceCommandStatus", e.message, true);
+  } finally {
+    if (!lastEngineeringTaskId || lastEngineeringTaskState !== "ready_for_review") $("workspacePublishPr").disabled = true;
+  }
+};
 $("exportData").onclick = () => {
  const backup={version:1,exported_at:new Date().toISOString(),tenant_id:activeTenantId,records};
  const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
