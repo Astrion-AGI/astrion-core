@@ -5,7 +5,7 @@ CREATE SCHEMA IF NOT EXISTS supabase_migrations;
 DROP TABLE IF EXISTS supabase_migrations.schema_migrations;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
 
-DO $
+DO $compat$
 DECLARE
   result jsonb;
 BEGIN
@@ -16,13 +16,13 @@ BEGIN
     RAISE EXCEPTION 'unavailable migration registry must fail closed';
   END IF;
 END;
-$;
+$compat$;
 
 CREATE TABLE supabase_migrations.schema_migrations (
   version text PRIMARY KEY
 );
 
-DO $
+DO $compat$
 DECLARE
   result jsonb;
 BEGIN
@@ -33,7 +33,7 @@ BEGIN
     RAISE EXCEPTION 'empty migration registry must report four missing versions';
   END IF;
 END;
-$;
+$compat$;
 
 INSERT INTO supabase_migrations.schema_migrations(version) VALUES
   ('20261225153000'),
