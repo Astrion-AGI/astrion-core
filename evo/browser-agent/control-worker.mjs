@@ -277,7 +277,7 @@ async function stop() {
 async function execute(row, signal) {
   signal?.throwIfAborted();
   const payload = validateControlCommand(row);
-  const codespacesResult = await handleCodespacesCommand(row.command, row.requested_by);
+  const codespacesResult = await handleCodespacesCommand(row.command, row.requested_by, signal);
   signal?.throwIfAborted();
   if (codespacesResult !== null) return codespacesResult;
   if (row.command === "start") return start();
