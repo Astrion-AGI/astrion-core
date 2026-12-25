@@ -69,8 +69,8 @@ export function createEngineeringTaskCommandHandler({
       throw new Error("Autonomous planning is disabled. It requires both ASTRION_EVO_AUTOPREPARE_ENABLED=true and ASTRION_EVO_FREE_PROVIDER_CONFIRMED=true.");
     }
     const provider = String(env.ASTRION_EVO_PROVIDER || "groq").toLowerCase();
-    if (!["groq", "gemini"].includes(provider)) {
-      throw new Error("Autonomous preparation is restricted to the approved free Groq or Gemini provider options.");
+    if (provider !== "groq") {
+      throw new Error("Autonomous preparation currently supports only the configured Groq provider; other providers are not wired into this runtime.");
     }
     const token = getGitHubToken();
     if (!token) throw new Error("A GitHub token with repository Contents read permission is required for autonomous inspection.");
