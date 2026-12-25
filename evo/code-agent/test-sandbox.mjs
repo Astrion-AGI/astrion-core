@@ -82,8 +82,8 @@ export async function runUntrustedTestsInSandbox({
   let created = false;
 
   try {
-    await copyUntrustedWorkspace(sourceDirectory, sandboxDirectory);
     created = true;
+    await copyUntrustedWorkspace(sourceDirectory, sandboxDirectory);
     await mkdir(home, { recursive: true, mode: 0o700 });
     await mkdir(tmp, { recursive: true, mode: 0o700 });
 
@@ -116,7 +116,7 @@ export async function runUntrustedTestsInSandbox({
       identity: "uid:65534"
     };
   } catch (error) {
-    if (error.code === "ENOENT" && error.path === "sudo") {
+    if (error.code === "ENOENT" && /sudo/.test(String(error.message || ""))) {
       throw new Error("E.V.O. cannot find sudo; proposed tests are blocked rather than run with worker credentials.");
     }
     return {
