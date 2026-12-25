@@ -22,6 +22,7 @@ export function createGitHubCiEvidenceReader({
   async function get(path) {
     const response = await fetchImpl(API_ROOT + path, {
       method: "GET",
+      redirect: "error",
       headers: {
         Accept: "application/vnd.github+json",
         Authorization: "Bearer " + token,
