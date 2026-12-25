@@ -59,10 +59,10 @@ jobs:
           fi
           body="$(mktemp)"
           trap 'rm -f "$body"' EXIT
-          status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' \
-            --header "Accept: application/vnd.github+json" \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header "X-GitHub-Api-Version: 2026-03-10" \
+          status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' \\
+            --header "Accept: application/vnd.github+json" \\
+            --header "Authorization: Bearer $GH_TOKEN" \\
+            --header "X-GitHub-Api-Version: 2026-03-10" \\
             "https://api.github.com/users/$username/settings/billing/usage/summary?year=$(date -u +%Y)&month=$(date -u +%-m)")"
           if [[ "$status" != "200" ]]; then
             echo "Codespaces usage visibility: unavailable (HTTP $status); automatic wake remains disabled."
@@ -105,4 +105,4 @@ jobs:
           ASTRION_WORKER_KIND: hosted_controller
         run: node control-worker.mjs
 
-# Owner-approved wake: this file's push trigger starts one bounded controller run.
+# Owner-approved wake: trigger controller to process the approved Codespace restart.
