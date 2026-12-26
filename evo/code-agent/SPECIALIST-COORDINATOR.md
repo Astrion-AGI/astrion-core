@@ -33,3 +33,10 @@ gemini-provider.mjs uses Google's fixed Generative Language API host, the server
 - Connect the already-existing provider adapters after checking their actual availability, pricing/free limits and server-secret configuration. Keep providers disabled by default.
 - Bind SENTRY evidence recording to the real host persistence-success event.
 - Run the new Node tests and inspect CI results before considering acceptance. The PR remains a draft until the stacked provider-adapter prerequisite and SENTRY/engineering integration dependencies are reviewed.
+
+
+## Free-tier provider adapters
+- `createGroqSpecialistInvoker` is an opt-in adapter using the fixed Groq OpenAI-compatible endpoint and the server-only `ASTRION_GROQ_API_KEY`. Its default model is `openai/gpt-oss-20b`; free-plan quotas and model availability are controlled by Groq and must be checked in the account console.
+- `createOpenRouterFreeSpecialistInvoker` is an opt-in adapter using `ASTRION_OPENROUTER_API_KEY`. It defaults to `openrouter/free`, which routes only among free models. The shared provider layer rejects OpenRouter model IDs unless they are exactly `openrouter/free` or end in `:free`, preventing accidental paid-model selection. The documented free-model quota is 50 requests/day and 20 requests/minute for accounts that have not purchased credits; failed requests may count toward the daily limit.
+- Neither adapter retries, falls back to a paid model, or activates itself. Providers remain disabled until the authenticated host explicitly injects the invoker and the corresponding secret exists in trusted server-side storage.
+- Free-tier terms, model catalogues and quotas can change. Verify the provider console before activation. Do not send confidential customer data to free-tier services without reviewing each provider's data-use terms.
