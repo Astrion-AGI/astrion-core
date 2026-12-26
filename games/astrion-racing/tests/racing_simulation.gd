@@ -46,6 +46,9 @@ func _run_simulation() -> void:
 	_assert(mountains != null and mountains.multimesh.instance_count == 24, "A layered distant mountain ring must frame the circuit.")
 	_assert(circuit_lights != null and circuit_lights.multimesh.instance_count == 16, "The circuit must include paired trackside light poles.")
 	_assert(start_arch != null and start_arch.get_child_count() >= 5, "The start/finish line must have a complete overhead arch.")
+	_assert(start_arch.find_child("StartFinishBranding", true, false) is Label3D, "The start/finish gantry must carry original ASTRION racing identity.")
+	var pit_complex := race.find_child("ASTRIONPitComplex", true, false) as Node3D
+	_assert(pit_complex != null and pit_complex.find_child("VenueBranding", true, false) is Label3D, "The pit complex must display original ASTRION venue branding.")
 
 	var red_kerb := race.find_child("TrackKerbRed", true, false) as MeshInstance3D
 	var white_kerb := race.find_child("TrackKerbWhite", true, false) as MeshInstance3D
