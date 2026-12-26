@@ -255,12 +255,14 @@ export async function generateReviewedCodeProposal({
       objective: safeTask.objective
     }, safeSnapshot);
     const sourceSnapshotHash = createHash("sha256").update(JSON.stringify(safeSnapshot)).digest("hex");
+    const evidenceHash = createHash("sha256").update(JSON.stringify(safeTask.evidence)).digest("hex");
     const proposalHash = createHash("sha256").update(JSON.stringify(proposal)).digest("hex");
     const reviewedArtifactHash = createHash("sha256").update(JSON.stringify({
       repository: safeSnapshot.repository,
       baseRef: safeSnapshot.baseRef,
       baseSha: safeSnapshot.baseSha,
       sourceSnapshotHash,
+      evidenceHash,
       planHash,
       proposalHash
     })).digest("hex");
@@ -410,7 +412,7 @@ export const COORDINATED_CODE_LIMITS = Object.freeze({
   requiresExactGitBlobSha: true,
   requiresExactBaseCommit: true,
   requiresCompleteEngineeringPlan: true,
-  bindsPlanSourceAndProposalHash: true,
+  bindsPlanSourceAndProposalHash: true,\n  bindsEvidenceHash: true,
   blocksMissingEvidence: true,
   createsUninspectedFiles: false,
   reviewersRunConcurrently: true,
