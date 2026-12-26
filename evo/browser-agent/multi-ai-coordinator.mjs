@@ -146,7 +146,7 @@ function normalizePlannerOutput(raw) {
     if (!Object.hasOwn(value, "evidenceNeeded")) value.evidenceNeeded = ["Complete planner response with all required fields."];
     if (!Object.hasOwn(value, "proposal")) value.proposal = "No complete proposal supplied; do not execute or implement.";
   }
-  return value;
+  return { plan: value, missingFields: missing };
 }
 function validateWorkerOutput(raw, name, fields, booleanFields = []) {
   const value = parseObject(raw, name, fields);
@@ -258,7 +258,7 @@ export function createCoordinatorStore({ filePath = path.join(os.homedir(), ".as
   });
 }
 
-export function resolveCoordinatorDecision({ review, audit, finalAudit } = {}) {
+export function resolveCoordinatorDecision({ review, audit, finalAudit, plannerMissingFields = [] } = {}) {
   const reviewers = [
     { provider: "openrouter", output: review },
     { provider: "clod", output: audit },
@@ -266,6 +266,12 @@ export function resolveCoordinatorDecision({ review, audit, finalAudit } = {}) {
   ];
   const blockingFindings = [];
   const evidenceGaps = [];
+  if (plannerMissingFields.length) {
+    blockingFindings.push({
+      provider: "groq", type: "incomplete_planner_schema",
+      findings: ["Required planner fields were omitted: " + plannerMissingFields.join(", ") + ". Re-run planning with a complete schema before owner review."]
+    });
+  }
   for (const reviewer of reviewers) {
     const output = reviewer.output;
     if (output.approvedForHumanReview !== true) {
@@ -339,12 +345,14 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
       maxOutputTokens: 4096, env
     });
     const planGuard = guarded(planRaw, "groq", "model");
-    const plan = normalizePlannerOutput(planGuard);
+    const normalizedPlanner = normalizePlannerOutput(planGuard);
+    const plan = normalizedPlanner.plan;
+    const plannerMissingFields = normalizedPlanner.missingFields;
     validateWorkerOutput(JSON.stringify(plan), "Groq planner",
       ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"]);
     const reviewRaw = await requestModelPlan({
       provider: "openrouter", model: openrouter.model, instructions: REVIEW_INSTRUCTIONS,
-      input: { task: safeTask, groqProposal: plan }, fetchImpl: timedFetch, signal: controller.signal,
+      input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields } }, fetchImpl: timedFetch, signal: controller.signal,
       maxOutputTokens: 4096, env
     });
     const reviewGuard = guarded(reviewRaw, "openrouter", "model");
@@ -375,12 +383,13 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     const finalAudit = validateWorkerOutput(cloudflareGuard, "Cloudflare auditor",
       ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"],
       ["approvedForHumanReview"]);
-    const decision = resolveCoordinatorDecision({ review, audit, finalAudit });
+    const decision = resolveCoordinatorDecision({ review, audit, finalAudit, plannerMissingFields });
     const record = {
       id: randomUUID(), createdAt: startedAt, completedAt: now().toISOString(),
       domain: persistedTask.domain, objective: persistedTask.objective,
       context: persistedTask.context, evidence: persistedTask.evidence,
       status: decision.status,
+      plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields },
       decision,
       workers: {
         planner: { provider: "groq", model: groq.model, output: plan },
