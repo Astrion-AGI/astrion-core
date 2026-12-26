@@ -156,3 +156,20 @@ test("failed, cancelled, or skipped evidence cannot substantiate factual claims"
   assert.equal(result.decision, "correct");
   assert.ok(result.findings.some(item => item.code === "UNSUPPORTED_CLAIM"));
 });
+
+test("does not accept a reviewed response when factual claim extraction was not confirmed", () => {
+  const unchecked = evaluateSentry({
+    responseText: "The operation completed successfully.",
+    claims: [],
+    trustedEvidence: []
+  });
+  assert.equal(unchecked.decision, "correct");
+  assert.ok(unchecked.findings.some(item => item.code === "CLAIM_INVENTORY_UNVERIFIED"));
+  const reviewed = evaluateSentry({
+    responseText: "Good morning.",
+    claimInventoryComplete: true,
+    claims: [],
+    trustedEvidence: []
+  });
+  assert.equal(reviewed.decision, "accept");
+});
