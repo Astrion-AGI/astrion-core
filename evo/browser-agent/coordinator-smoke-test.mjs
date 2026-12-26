@@ -63,6 +63,13 @@ try {
         : []
     },
     workers,
+    reviewDecisions: Object.fromEntries(
+      Object.entries(record.workers).map(([role, worker]) => [role, {
+        approvedForHumanReview: worker.output?.approvedForHumanReview === true,
+        corrections: Array.isArray(worker.output?.corrections) ? worker.output.corrections.slice(0, 3) : [],
+        recommendedNextSteps: Array.isArray(worker.output?.recommendedNextSteps) ? worker.output.recommendedNextSteps.slice(0, 3) : []
+      }])
+    ),
     authority: record.authority
   }, null, 2));
 } catch (error) {
