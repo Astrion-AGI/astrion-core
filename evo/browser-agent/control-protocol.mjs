@@ -63,7 +63,7 @@ export function validateControlCommand(row) {
         !["engineering", "racing"].includes(payload.domain) ||
         !Array.isArray(paths) || paths.length < 1 || paths.length > 8 ||
         paths.some(filePath => typeof filePath !== "string" ||
-          !/^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/.test(filePath) ||
+          !/^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(filePath) ||
           filePath.startsWith("/") || filePath.includes("\\") ||
           filePath.split("/").some(part => !part || part === "." || part === "..") ||
           /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(filePath) ||
@@ -88,7 +88,7 @@ export function validateControlCommand(row) {
   } else if (row.command === "workspace_read") {
     exact("taskId", "path");
     if (payload.taskId !== undefined && (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId))) throw new Error("workspace_read taskId is invalid.");
-    if (typeof payload.path !== "string" || !/^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/.test(payload.path) ||
+    if (typeof payload.path !== "string" || !/^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(payload.path) ||
         payload.path.split("/").some(part => !part || part === "." || part === "..") ||
         payload.path.includes("\\") || /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(payload.path) ||
         ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(payload.path.split("/").at(-1))) {
