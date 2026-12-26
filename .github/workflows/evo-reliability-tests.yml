@@ -27,7 +27,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
-      - name: Check controller syntax
-        run: node --check evo/reliability/controller.mjs
-      - name: Run reliability and engineering orchestrator regression tests
+      - name: Check reliability module syntax
+        run: |
+          node --check evo/reliability/controller.mjs
+          node --check evo/reliability/sentry.mjs
+      - name: Run SENTRY, reliability, and engineering orchestrator regression tests
         run: node --test evo/reliability/*.test.mjs evo/code-agent/engineering-orchestrator.test.mjs
