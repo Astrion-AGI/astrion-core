@@ -1,3 +1,5 @@
+import { nextHostTimestamp, observeHostTimestamp } from "./host-clock.mjs";
+
 const ALLOWED_KINDS = new Set([
   "web_source", "document_source", "file_source", "database_record",
   "tool_result", "action_result", "artifact", "commit", "pull_request",
@@ -29,13 +31,14 @@ export class SentryEvidenceRegistry {
     const registry = new SentryEvidenceRegistry();
     for (const record of records) {
       if (!record || typeof record !== "object") throw new TypeError("SENTRY evidence snapshot record is malformed.");
+      if (record.recordedAt !== undefined) observeHostTimestamp(record.recordedAt);
       registry.#recordObservedResult({ ref: record.ref, kind: record.kind, observer: record.observer, outcome: record.outcome }, record.recordedAt);
     }
     return registry;
   }
 
   /** @param {{ref?: string, kind?: string, observer?: string, outcome?: string}} input */
-  #recordObservedResult({ ref, kind, observer, outcome = "observed" } = {}, recordedAt = new Date().toISOString()) {
+  #recordObservedResult({ ref, kind, observer, outcome = "observed" } = {}, recordedAt = nextHostTimestamp()) {
     const key = required(ref, "Evidence reference");
     const evidenceKind = required(kind, "Evidence kind", 80);
     const observedBy = required(observer, "Evidence observer", 120);
