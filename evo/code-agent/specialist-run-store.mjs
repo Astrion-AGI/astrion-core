@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
-import { chmod, mkdir, open, readFile, rename, unlink } from "node:fs/promises";
+import { createHash, randomBytes } from "node:crypto";
+import { chmod, link, mkdir, open, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 
 const MAX_RECORD_BYTES = 2_000_000;
@@ -69,20 +69,25 @@ export class OwnerScopedSpecialistRunStore {
     const directory = path.dirname(filePath);
     await mkdir(directory, { recursive: true, mode: 0o700 });
     await chmod(directory, 0o700);
+    const temporary = filePath + "." + randomBytes(8).toString("hex") + ".tmp";
     let handle;
     try {
-      handle = await open(filePath, "wx", 0o600);
+      handle = await open(temporary, "wx", 0o600);
       await handle.writeFile(serialized, "utf8");
       await handle.sync();
       await handle.close();
       handle = undefined;
+      // link() publishes the fully written file atomically and fails if the
+      // immutable run ID already exists; unlike rename(), it cannot overwrite.
+      await link(temporary, filePath);
+      await unlink(temporary);
       const directoryHandle = await open(directory, "r");
       try { await directoryHandle.sync(); } finally { await directoryHandle.close(); }
       return { saved: true, ownerScoped: true, runId: record.runId };
     } catch (error) {
       await handle?.close().catch(() => {});
+      await unlink(temporary).catch(() => {});
       if (error?.code === "EEXIST") throw new Error("Specialist run records are immutable and cannot be overwritten.");
-      await unlink(filePath).catch(() => {});
       throw error;
     }
   }
@@ -127,7 +132,8 @@ export async function persistSpecialistRun({ ownerId, runId, brief, assignments,
   required(runId, "Run ID", MAX_RUN_ID_BYTES);
   if (!store || typeof store.save !== "function") throw new TypeError("An owner-scoped specialist run store is required.");
   if (!brief || brief.contextHash !== result?.contextHash) throw new Error("Specialist brief and result context hashes do not match.");
-  if (!Array.isArray(assignments) || !Array.isArray(provenance) || provenance.length !== assignments.length) {
+  if (!Array.isArray(assignments) || !Array.isArray(provenance) || provenance.length !== assignments.length ||
+      !Array.isArray(reviewerDecisions) || reviewerDecisions.length > 30) {
     throw new TypeError("Every specialist requires explicit model and prompt provenance.");
   }
   const metadata = assignments.map(assignment => {
