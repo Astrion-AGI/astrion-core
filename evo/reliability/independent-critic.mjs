@@ -155,10 +155,11 @@ export async function reviewWithIndependentCritic({
     ...result,
     independentReview: Object.freeze({
       criticModelId: secondary,
-      separateFromPrimary: true,
+      declaredDistinctFromPrimary: true,
+      independenceVerified: false,
       unsupportedClaimCount: unsupportedIds.length,
       contradictionCount: consistencySignals.length,
-      note: "Critic output is an untrusted review signal; it is never accepted as factual evidence."
+      note: "Critic output is an untrusted review signal; it is never accepted as factual evidence. Distinct model identifiers do not prove independent weights, provider, execution, or context."
     })
   });
 }
