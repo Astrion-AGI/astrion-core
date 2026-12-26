@@ -30,7 +30,8 @@
 <button id="browserHealth" class="btn secondary">Check E.V.O. browser health</button>
 <button id="codespacesStart" class="btn primary">Start mainline Codespace</button>
 <button id="codespacesStop" class="btn secondary">Stop Codespace</button>
-<button id="codespacesRestart" class="btn secondary">Restart Codespace</button>\n<button id="githubDispatchRacingProposal" class="btn primary">Run four-AI Racing proposal</button>
+<button id="codespacesRestart" class="btn secondary">Restart Codespace</button>
+<button id="githubDispatchRacingProposal" class="btn primary">Run four-AI Racing proposal</button>
 </div>
 <p class="muted">Lifecycle controls target only the configured mainline Codespace. Each action requires confirmation. Start is sent through the independent hosted controller; it may take several minutes to be picked up. GitHub usage may incur charges if included quota is exhausted. The backup Codespace is not targeted.</p>
 <label for="workspaceReadPath">Read a project file</label><div class="actions"><input id="workspaceReadPath" class="field" style="flex:1;min-width:180px" value="evo/index.html"><button id="workspaceRead" class="btn secondary">Read file</button></div>
@@ -313,7 +314,17 @@ $("codespacesStatus").onclick = runCodespacesStatus;
 $("browserHealth").onclick = runBrowserHealth;
 $("codespacesStart").onclick = runCodespacesStart;
 $("codespacesStop").onclick = () => runCodespacesStopOrRestart("codespaces_stop");
-$("codespacesRestart").onclick = () => runCodespacesStopOrRestart("codespaces_restart");\nasync function runRacingProposalDispatch() {\n  if (!confirm("Ask E.V.O. to launch the four-provider Racing proposal review on GitHub Actions? This uses the configured free-tier provider quotas. It is read-only: no files are written, no PR is created, and no changes are applied.")) return;\n  try {\n    const row = await waitWorkspaceCommand("github_dispatch_racing_proposal", { sourceRef: "feat/astrion-racing-foundation" }, 45000);\n    workspaceOutput(row);\n    if (!row.result?.accepted) throw new Error("GitHub did not confirm the workflow dispatch.");\n    status("workspaceCommandStatus", "E.V.O. dispatched the four-AI Racing review. GitHub accepted the request; monitor the Actions run for provider and reviewer results.");\n  } catch (e) { status("workspaceCommandStatus", e.message, true); }\n}\n$("githubDispatchRacingProposal").onclick = runRacingProposalDispatch;
+$("codespacesRestart").onclick = () => runCodespacesStopOrRestart("codespaces_restart");
+async function runRacingProposalDispatch() {
+  if (!confirm("Ask E.V.O. to launch the four-provider Racing proposal review on GitHub Actions? This uses the configured free-tier provider quotas. It is read-only: no files are written, no PR is created, and no changes are applied.")) return;
+  try {
+    const row = await waitWorkspaceCommand("github_dispatch_racing_proposal", { sourceRef: "feat/astrion-racing-foundation" }, 45000);
+    workspaceOutput(row);
+    if (!row.result?.accepted) throw new Error("GitHub did not confirm the workflow dispatch.");
+    status("workspaceCommandStatus", "E.V.O. dispatched the four-AI Racing review. GitHub accepted the request; monitor the Actions run for provider and reviewer results.");
+  } catch (e) { status("workspaceCommandStatus", e.message, true); }
+}
+$("githubDispatchRacingProposal").onclick = runRacingProposalDispatch;
 
 async function readCodeSnapshots(taskId = null, extraPaths = []) {
   const paths = [...new Set([...$("workspaceSourcePaths").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean), ...extraPaths])];
