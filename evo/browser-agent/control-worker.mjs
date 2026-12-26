@@ -7,7 +7,7 @@ import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRe
 import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
-import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, recordEngineeringFailure, recordEngineeringEvidence } from "../code-agent/engineering-orchestrator.mjs";
+import { createEngineeringTask, transitionEngineeringTask, assertEngineeringWorkspaceApply, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, recordEngineeringFailure, recordEngineeringEvidence } from "../code-agent/engineering-orchestrator.mjs";
 import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
 import { SentryFailureMemory } from "../reliability/failure-memory.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
@@ -244,6 +244,7 @@ async function execute(row) {
   if (request?.workspace === "apply") {
     const linkedTask = payload.engineeringTaskId ? await engineeringTaskStore.get(payload.engineeringTaskId) : null;
     if (payload.engineeringTaskId && (!linkedTask || linkedTask.requested_by !== row.requested_by)) throw new Error("Engineering task was not found for this owner.");
+    if (payload.engineeringTaskId) assertEngineeringWorkspaceApply(linkedTask.snapshot, { requestedBy: row.requested_by, taskHash: payload.approval?.taskHash });
     const result = payload.approval?.existingTask === true
       ? await applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
       : await createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
