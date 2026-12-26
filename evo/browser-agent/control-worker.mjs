@@ -316,10 +316,19 @@ async function execute(row) {
         throw new Error("The isolated repair worktree contains changes outside the previously approved proposal.");
       }
     }
-    const files = await Promise.all(payload.paths.map(filePath => readWorkspaceFile({
+    const rawFiles = await Promise.all(payload.paths.map(filePath => readWorkspaceFile({
       taskId: isRepair ? payload.taskId : undefined,
       filePath
     })));
+    let reviewBudget = 6_500;
+    const excerptsByPath = new Map();
+    for (const file of [...rawFiles].sort((a, b) => Buffer.byteLength(a.content, "utf8") - Buffer.byteLength(b.content, "utf8"))) {
+      const reviewContent = extractReviewExcerpts(file.content, stored.snapshot.objective, reviewBudget);
+      const used = reviewContent.reduce((sum, excerpt) => sum + Buffer.byteLength(excerpt, "utf8"), 0);
+      reviewBudget -= used;
+      excerptsByPath.set(file.path, reviewContent);
+    }
+    const files = rawFiles.map(file => ({ ...file, reviewContent: excerptsByPath.get(file.path) }));
     if (isRepair) {
       const previousByPath = new Map(payload.previousProposal.files.map(file => [file.path, file.content]));
       if (files.some(file => file.content !== previousByPath.get(file.path))) {
