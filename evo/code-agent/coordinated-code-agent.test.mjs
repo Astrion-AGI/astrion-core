@@ -342,3 +342,20 @@ test("large-file patches bind the full blob while reviewers inspect exact excerp
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test("rejects reviewer excerpts that are not exact substrings of the full source", async () => {
+  const { dir, store } = await makeStore();
+  const mock = mockFetch();
+  const invalid = snapshot();
+  invalid.files[0].reviewContent = ["func hidden_code():\\n    return 99\\n"];
+  try {
+    await assert.rejects(generateReviewedCodeProposal({
+      task: { domain: "racing", objective: "Inspect Racing code." },
+      sourceSnapshot: invalid, env, store, fetchImpl: mock.fetchImpl
+    }), /exact substrings of the full source file/);
+    assert.equal(mock.calls.length, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
