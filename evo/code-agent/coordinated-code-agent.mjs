@@ -13,7 +13,8 @@ const PROVIDERS = Object.freeze({
   clod: { key: "ASTRION_CLOD_API_KEY", confirmation: "ASTRION_CLOD_FREE_TIER_CONFIRMED", model: "clod/gemma-4-31b-it" },
   cloudflare: { key: "ASTRION_CLOUDFLARE_API_TOKEN", confirmation: "ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED", account: "ASTRION_CLOUDFLARE_ACCOUNT_ID", model: "@cf/zai-org/glm-4.7-flash" }
 });
-const MAX_SOURCE_BYTES = 120_000;\nconst MAX_REVIEW_SOURCE_BYTES = 6_500;
+const MAX_SOURCE_BYTES = 120_000;
+const MAX_REVIEW_SOURCE_BYTES = 6_500;
 const MAX_REVIEW_INPUT_CHARS = 11_500;
 const REVIEW_FIELDS = ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"];
 const SOURCE_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml", ".gd", ".tscn", ".tres", ".gdshader"]);
