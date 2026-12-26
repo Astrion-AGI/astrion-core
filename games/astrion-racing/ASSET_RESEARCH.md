@@ -47,3 +47,17 @@ Before adding any third-party asset:
 ## Current decision
 
 Use Kenney Car Kit only as a possible prototype placeholder after original-page licence verification. Use Poly Haven selectively for environment assets. The eventual hero car and signature track should be original ASTRION designs, authored in Blender or sourced only from assets whose licences and technical quality are verified.
+
+
+## Verified Poly Haven road materials — 2026-12-27
+
+The official Poly Haven catalogue and licence page were checked live on 2026-12-27:
+- Official texture catalogue: https://polyhaven.com/textures
+- Official licence: https://polyhaven.com/license — Poly Haven states that its HDRIs, textures and 3D models are CC0, including commercial use and redistribution.
+- Official road-texture API: https://api.polyhaven.com/assets?categories=road&type=textures
+- **Asphalt Pit Lane**: https://polyhaven.com/a/asphalt_pit_lane — official API lists 1K/2K/4K/8K diffuse, normal, roughness and ARM maps; strong candidate for pit lane and track service roads.
+- **Asphalt 02**: https://polyhaven.com/a/asphalt_02 — weathered grey asphalt with gritty coarse aggregate and cracks; candidate for racing surface.
+- **Aerial Asphalt 01**: https://polyhaven.com/a/aerial_asphalt_01 — worn road with subtle cracks and tire marks; candidate for distant/large-scale road variation.
+- API file manifests: https://api.polyhaven.com/files/asphalt_pit_lane and https://api.polyhaven.com/files/asphalt_02.
+
+No texture files have yet been committed to the game. The current mobile shader remains a procedural fallback until compact 1K/2K maps can be imported and validated in the Android export. Never ship an external runtime download dependency.
