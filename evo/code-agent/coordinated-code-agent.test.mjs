@@ -117,9 +117,12 @@ test("four providers review the exact code proposal and bind it into owner appro
       .map(call => call.body.messages[1].content);
     assert.equal(new Set(reviewerInputs).size, 1, "all reviewers must inspect identical source and proposal bytes");
     const input = JSON.parse(reviewerInputs[0]);
-    assert.equal(input.proposalHash, record.proposalHash);\n    assert.equal(input.planHash, record.planHash);\n    assert.equal(input.reviewedArtifactHash, record.reviewedArtifactHash);
+    assert.equal(input.proposalHash, record.proposalHash);
+    assert.equal(input.planHash, record.planHash);
+    assert.equal(input.reviewedArtifactHash, record.reviewedArtifactHash);
     assert.equal(input.sourceSnapshotHash, record.sourceSnapshotHash);
-    assert.equal(record.status, "reviewed_pending_owner");\n    assert.equal(record.plan.length, 4);
+    assert.equal(record.status, "reviewed_pending_owner");
+    assert.equal(record.plan.length, 4);
     assert.equal(record.authority.mayWriteFiles, false);
     assert.equal(record.authority.mayExecute, false);
     assert.equal(record.authority.mayApprove, false);
@@ -127,7 +130,8 @@ test("four providers review the exact code proposal and bind it into owner appro
     let task = attachReviewedProposal(planningTask(), record, { actor: "evo-worker" });
     assert.equal(task.proposalHash, record.proposalHash);
     assert.equal(task.sourceSnapshotHash, record.sourceSnapshotHash);
-    assert.equal(task.proposalBaseSha, record.baseSha);\n    assert.equal(task.reviewedArtifactHash, record.reviewedArtifactHash);
+    assert.equal(task.proposalBaseSha, record.baseSha);
+    assert.equal(task.reviewedArtifactHash, record.reviewedArtifactHash);
     assert.equal(task.reviewRecordId, record.id);
     assert.equal(getEngineeringTaskCapabilities(task).canRequestApproval, true);
     task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "evo-worker", message: "Reviewed proposal ready for owner." });
@@ -140,7 +144,8 @@ test("four providers review the exact code proposal and bind it into owner appro
       expiresAt: Date.now() + 60_000
     });
     task = consumeEngineeringApproval(task, { approvedBy: "owner-123", taskHash: task.proposalHash });
-    assert.equal(task.approvals[0].baseSha, record.baseSha);\n    assert.equal(task.approvals[0].reviewedArtifactHash, record.reviewedArtifactHash);
+    assert.equal(task.approvals[0].baseSha, record.baseSha);
+    assert.equal(task.approvals[0].reviewedArtifactHash, record.reviewedArtifactHash);
     assert.equal(getEngineeringTaskCapabilities(task).canExecuteCode, false, "one-use approval is consumed");
     task = transitionEngineeringTask(task, { to: "executing", actor: "owner-123", message: "Owner approved exact proposal." });
     assert.equal(task.state, "executing");
