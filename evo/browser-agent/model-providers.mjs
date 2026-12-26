@@ -229,6 +229,14 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
   }
   const data = await response.json();
   const output = extractProviderText(provider, data);
+  const choice = data?.choices?.[0];
+  if (choice?.finish_reason === "length") {
+    const error = new Error(provider + " response was truncated (finish_reason=length; output_length=" +
+      output.length + "; completion_tokens=" + String(data?.usage?.completion_tokens ?? "unknown") + ").");
+    error.provider = provider;
+    error.statusCode = 502;
+    throw error;
+  }
   if (!output) {
     const choice = data?.choices?.[0];
     const message = choice?.message;
