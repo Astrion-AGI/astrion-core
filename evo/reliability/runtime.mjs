@@ -1,6 +1,8 @@
 import { SentryEvidenceRegistry } from "./evidence-registry.mjs";
 import { SentryFailureMemory } from "./failure-memory.mjs";
 import { reviewModelResponse } from "./response-gate.mjs";
+import { reviewWithIndependentCritic as runIndependentCritic } from "./independent-critic.mjs";
+import { evaluateSentry } from "./sentry.mjs";
 import { evaluateConfidenceCalibration } from "./calibration.mjs";
 import { SentryCalibrationLedger } from "./calibration-ledger.mjs";
 
@@ -89,6 +91,19 @@ export class SentryRuntime {
       ...options,
       predictions,
       trustedEvidence: this.evidenceRegistry.snapshot()
+    });
+  }
+
+  reviewWithIndependentCritic(input = {}) {
+    if (input.proposedStrategy !== undefined) {
+      const strategyReview = evaluateSentry({ failureMemory: this.failureMemory, proposedStrategy: input.proposedStrategy });
+      if (strategyReview.decision !== "accept") throw new Error("E.V.O. SENTRY blocked independent review strategy: " + strategyReview.findings.map(item => item.code).join(", "));
+    }
+    return runIndependentCritic({
+      ...input,
+      evidenceRegistry: this.evidenceRegistry,
+      failureMemory: this.failureMemory,
+      calibration: this.calibrationReport()
     });
   }
 
