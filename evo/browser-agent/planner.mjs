@@ -6,7 +6,12 @@ import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
 import { SentryRuntime } from "../reliability/runtime.mjs";
 
 // Host-owned runtime: model output can be reviewed, never register trusted evidence.
-export const browserSentryRuntime = new SentryRuntime();
+export let browserSentryRuntime = new SentryRuntime();
+
+export function restoreBrowserSentryRuntime(snapshot) {
+  browserSentryRuntime = SentryRuntime.restore({ snapshot, verifiedByHost: true });
+  return browserSentryRuntime;
+}
 
 const MAX_GOAL_CHARS = 1000;
 
