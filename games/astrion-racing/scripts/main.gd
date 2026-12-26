@@ -181,10 +181,18 @@ func _build_track() -> void:
 	barriers.material_override = barrier_material
 	add_child(barriers)
 
-	var markings := MeshInstance3D.new()
-	markings.mesh = _make_center_markings_mesh()
-	markings.material_override = _material(Color(0.92, 0.91, 0.82), 0.65)
-	add_child(markings)
+	# Racing circuits use clear edge references and grid boxes rather than a road-style center line.
+	var edge_lines := MeshInstance3D.new()
+	edge_lines.name = "TrackEdgeLines"
+	edge_lines.mesh = _make_track_edge_lines_mesh()
+	edge_lines.material_override = _material(Color(0.94, 0.94, 0.88), 0.58)
+	add_child(edge_lines)
+
+	var start_grid := MeshInstance3D.new()
+	start_grid.name = "StartGridMarkings"
+	start_grid.mesh = _make_start_grid_mesh()
+	start_grid.material_override = _material(Color(0.96, 0.96, 0.9), 0.52)
+	add_child(start_grid)
 
 	var finish_line := MeshInstance3D.new()
 	finish_line.mesh = _make_finish_line_mesh()
@@ -277,6 +285,55 @@ func _make_center_markings_mesh() -> ArrayMesh:
 		for unused in range(4):
 			normals.append(Vector3.UP)
 		indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
+	return _array_mesh(vertices, normals, indices)
+
+func _make_track_edge_lines_mesh() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for index in range(TRACK_SEGMENTS):
+		var angle_a := TAU * float(index) / float(TRACK_SEGMENTS)
+		var angle_b := TAU * float(index + 1) / float(TRACK_SEGMENTS)
+		for side_sign in [-1.0, 1.0]:
+			var side_a := _oval_side(angle_a)
+			var side_b := _oval_side(angle_b)
+			var center_a := _oval_point(angle_a) + side_a * side_sign * (ROAD_WIDTH * 0.5 - 0.32) + Vector3.UP * 0.06
+			var center_b := _oval_point(angle_b) + side_b * side_sign * (ROAD_WIDTH * 0.5 - 0.32) + Vector3.UP * 0.06
+			var base := vertices.size()
+			vertices.append_array(PackedVector3Array([
+				center_a + side_a * 0.075, center_a - side_a * 0.075,
+				center_b + side_b * 0.075, center_b - side_b * 0.075
+			]))
+			for unused in range(4):
+				normals.append(Vector3.UP)
+			indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
+	return _array_mesh(vertices, normals, indices)
+
+func _make_start_grid_mesh() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var angle := -PI * 0.5
+	var center := _oval_point(angle) + Vector3.UP * 0.065
+	var tangent := _oval_tangent(angle)
+	var side := _oval_side(angle)
+	# Six staggered starting boxes: two lanes across, three rows deep.
+	for row_index in range(3):
+		for lane_index in range(2):
+			var lane_offset := -4.0 if lane_index == 0 else 4.0
+			var box_center := center - tangent * (2.8 + float(row_index) * 3.1) + side * lane_offset
+			var half_width := side * 1.18
+			var half_length := tangent * 0.62
+			var base := vertices.size()
+			vertices.append_array(PackedVector3Array([
+				box_center + half_width + half_length,
+				box_center - half_width + half_length,
+				box_center + half_width - half_length,
+				box_center - half_width - half_length
+			]))
+			for unused in range(4):
+				normals.append(Vector3.UP)
+			indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
 	return _array_mesh(vertices, normals, indices)
 
 func _make_finish_line_mesh() -> ArrayMesh:
