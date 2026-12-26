@@ -9,7 +9,7 @@ function text(value, label, max = MAX_TEXT) {
 }
 
 function normalized(value) {
-  return value.toLowerCase().replace(/\\s+/g, " ").trim();
+  return value.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 function list(value, label) {
