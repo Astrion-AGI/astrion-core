@@ -66,10 +66,14 @@ function parseRepair(raw) {
 }
 
 export async function generateCodeTask({
-  goal, files, provider, model, apiKey, env = process.env, fetchImpl = fetch
+  goal, files, provider, model, apiKey, failureMemory, proposedStrategy, env = process.env, fetchImpl = fetch
 } = {}) {
   if (typeof goal !== "string" || !goal.trim() || goal.length > 1000) {
     throw new Error("Enter a coding objective between 1 and 1000 characters.");
+  }
+  if (failureMemory !== undefined || proposedStrategy !== undefined) {
+    const strategyReview = evaluateSentry({ failureMemory, proposedStrategy });
+    if (strategyReview.decision !== "accept") throw new Error("E.V.O. SENTRY blocked a repeated coding strategy: " + strategyReview.findings.map(item => item.code).join(", "));
   }
   const snapshots = boundFiles(files);
   const guardedGoal = evaluateAiProposal({ provider: "code-agent", action: "propose_code", source: "user", content: goal.trim() });
@@ -97,13 +101,18 @@ export async function generateCodeTask({
 
 export async function repairCodeTask({
   goal, previousTask, files, testOutput, attempt = 1,
-  provider, model, apiKey, env = process.env, fetchImpl = fetch
+  provider, model, apiKey, failureMemory, proposedStrategy, env = process.env, fetchImpl = fetch
 } = {}) {
   if (!Number.isInteger(attempt) || attempt < 1 || attempt > MAX_REPAIR_ATTEMPTS) {
     throw new Error("Automatic repair attempt limit reached.");
   }
   if (typeof testOutput !== "string" || !testOutput.trim()) {
     throw new Error("Test failure output is required for a repair.");
+  }
+  const repairObjective = typeof goal === "string" && goal.trim() ? goal.trim().slice(0, 1000) : validateCodeTask(previousTask).objective;
+  if (failureMemory !== undefined || proposedStrategy !== undefined) {
+    const strategyReview = evaluateSentry({ failureMemory, proposedStrategy });
+    if (strategyReview.decision !== "accept") throw new Error("E.V.O. SENTRY blocked a repeated repair strategy: " + strategyReview.findings.map(item => item.code).join(", "));
   }
   const snapshots = boundFiles(files);
   const safeOutput = testOutput.slice(-MAX_TEST_OUTPUT);
