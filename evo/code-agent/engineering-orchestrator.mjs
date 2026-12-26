@@ -87,6 +87,12 @@ export function validateEngineeringPlan(plan) {
 export function attachEngineeringProposal(task, proposal, { actor, at = new Date().toISOString(), repairAttempt = 0, proposedStrategy } = {}) {
   if (!task || task.state !== "planning") throw new Error("A task must be in planning state before attaching a code proposal.");
   const validated = validateCodeTask(proposal);
+  if (proposedStrategy !== undefined) {
+    const memory = SentryFailureMemory.restore({ events: task.sentryFailureEvents || [], trustedEvidence: task.sentryEvidence || [], verifiedByHost: true });
+    const prior = memory.priorFailuresFor(proposedStrategy);
+    const evaluation = evaluateSentry({ proposedStrategy, priorFailures: prior });
+    if (evaluation.decision !== "accept") throw new Error("E.V.O. SENTRY " + evaluation.decision + ": " + evaluation.findings.map(item => item.code).join(", "));
+  }
   if (!Number.isInteger(repairAttempt) || repairAttempt < 0 || repairAttempt > 2) throw new Error("Repair attempt must be between zero and two.");
   const proposalHash = createHash("sha256").update(JSON.stringify(validated)).digest("hex");
   const next = clone(task);
