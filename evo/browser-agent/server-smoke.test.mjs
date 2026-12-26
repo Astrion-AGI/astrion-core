@@ -29,7 +29,6 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       CODESPACES: "true",
       CODESPACE_NAME: `astrion-ci-${port}`,
       GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev",
-      ASTRION_EVO_PROVIDER: "openrouter",
       ASTRION_OPENROUTER_API_KEY: "test-openrouter-secret-never-return-this",
       ASTRION_EVO_FREE_PROVIDER: "openrouter",
       ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true"
