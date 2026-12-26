@@ -1,20 +1,32 @@
-# E.V.O. specialist coordinator (draft)
+# E.V.O. specialist coordinator (draft integration)
 
-This module is an advisory, provider-neutral orchestration layer. It accepts a single bounded, immutable task brief and an injected provider adapter; it never reads credentials, contacts a provider by itself, writes repositories, or changes task state.
+This is a provider-neutral, host-injected specialist team for bounded engineering and research reviews. It is not a chatbot wrapper and does not activate providers by itself.
 
-## Safety defaults
-- Provider invocation occurs only when a caller explicitly supplies an adapter and assignments.
-- Maximum four specialists, four concurrent calls, 20-second default deadline, 48 KB context and 12 KB response limits.
-- No retry, automatic failover, or paid fallback.
-- Provider failures and partial results remain visible; disagreements are preserved.
-- Synthesis is advisory only. It cannot authorize writes or certify completion.
-- Code proposals must continue through the existing exact-owner-approval execution pipeline.
+## Execution flow
+1. The host creates one versioned, immutable task brief with a SHA-256 context hash, bounded context, source references, constraints and untrusted-input boundaries.
+2. Up to four configured specialists independently review the same brief: security (Anthropic), research (Gemini), architecture (DeepSeek), and challenger/test review (Qwen). Provider mapping remains configurable; different names do not prove independent model weights.
+3. The challenger receives a second, bounded cross-review packet containing peer findings. Peer text is explicitly untrusted; disagreement is retained.
+4. A deterministic coordinator aggregates findings, dissent, evidence gaps, confidence and limitations. It never converts model output into trusted evidence.
+5. The host persists the exact result, context/run hashes, provider/model IDs, prompt versions/hashes, failures and reviewer decisions through an owner-scoped store. The supplied local store partitions records by a SHA-256 owner key, uses private directory/file permissions, fsync + atomic writes, immutable run IDs and a 2 MB record limit. A production host may implement the same save/get contract with its already-authorized owner-scoped database.
+6. A host may record a SENTRY tool_result only after it has observed the run persistence succeed. That record proves run execution metadata only; specialist findings remain untrusted model output.
 
-## Roles
-Security (Anthropic), research (Gemini), architecture (DeepSeek), challenger/test review (Qwen). Provider mapping is configurable and should not be treated as proof of model independence. The coordinator role is the final synthesis step, not an additional provider call.
+## Safety and cost boundaries
+- All provider calls are disabled unless a host explicitly injects an adapter and invokes the team runner. No credentials are created or read by the coordinator.
+- Maximum four first-pass calls plus one challenger cross-review call; concurrency is at most four; default deadline is 20 seconds per call; context is at most 48 KB; each response is at most 12 KB.
+- No retries, silent failover, or paid fallback. Provider failures and partial results remain visible.
+- Credentials are not accepted in persisted metadata. Provider credentials belong only in trusted server-side secret storage.
+- Synthesis and cross-review are advisory. They cannot authorize repository writes, mark tasks complete, merge, deploy, send, purchase, or make external commitments. Code proposals must continue through the exact-owner-approval and isolated execution pipeline.
 
-## Replay and persistence
-The task brief is canonicalized and SHA-256 hashed. Outcomes include the context hash and ordered role/provider records. A fully deterministic replay requires the host to persist exact provider responses and adapter/model metadata in the owner-scoped run store; this draft module does not persist data and marks runs as not replayable.
+## Replay and evidence
+replaySpecialistRun reads the owner-scoped immutable record, checks owner/context/run hashes, returns the exact stored result and makes zero provider calls. The local store is an implementation option; hosted activation must use the existing authenticated owner-scoped persistence boundary and must not introduce a parallel tenant model.
+
+SENTRY integration is deliberately narrow: recordSpecialistRunInSentry requires explicit host observation and records only that a persisted run occurred. It does not register specialist claims as evidence, and it does not certify correctness.
 
 ## Gemini adapter
-`gemini-provider.mjs` uses Google's fixed Generative Language API host, a server-only `ASTRION_GEMINI_API_KEY`, bounded input/output, JSON response mode, and mocked-fetch-compatible injection. It is not wired into live provider execution by this draft. No provider calls or credential setup are enabled.
+gemini-provider.mjs uses Google's fixed Generative Language API host, the server-only ASTRION_GEMINI_API_KEY, bounded request/response handling, JSON response mode and injectable fetch for tests. It is not wired to automatic/live execution. No provider calls, credential setup, Supabase migration, hosted-worker activation, deployment or merge are part of this draft.
+
+## Remaining activation work
+- Wire the host's authenticated owner identity and existing engineering-task store to executeAndPersistSpecialistTeam; do not trust caller-supplied owner IDs.
+- Connect the already-existing provider adapters after checking their actual availability, pricing/free limits and server-secret configuration. Keep providers disabled by default.
+- Bind SENTRY evidence recording to the real host persistence-success event.
+- Run the new Node tests and inspect CI results before considering acceptance. The PR remains a draft until the stacked provider-adapter prerequisite and SENTRY/engineering integration dependencies are reviewed.
