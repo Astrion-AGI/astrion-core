@@ -252,3 +252,14 @@
 ## 2026-12-27 — Skyline vertical-coordinate regression instrumentation
 - Replaced a renderer-level MultiMesh transform assertion with explicit generation-boundary evidence: the skyline builder now records the minimum and maximum intended world-space window heights, and the deterministic test checks the full floor span.
 - This keeps the test focused on the actual generated placement data rather than relying on a MultiMesh getter that returned an unexpected transform in the headless scene test.
+
+
+## 2026-12-27 — Production hero vehicle asset integrated
+- Integrated the original unbranded Spectral GT RS game-ready GLB under CC0 1.0 from source commit `34499c501908818a2b08e589a7aecf963343cee7`.
+- The GLB contains 258 mesh parts, 23 named PBR materials and four animation clips, including clearcoat paint, smoked glass, carbon weave, cockpit details, mechanical components, brake hardware and emissive lights.
+- Reconstructed the locally bundled GLB from five offline resource chunks using Godot 4.4's documented GLTFDocument.append_from_buffer/generate_scene API; no runtime network dependency is introduced.
+- Replaced the player's procedural blockout with the detailed imported vehicle while preserving the procedural fallback if the asset cannot load.
+- Reoriented the source +X-forward model to ASTRION's -Z-forward convention.
+- Grouped each front/rear tire, sidewall, brake disc, caliper, rim, spokes, hub and tread components under four wheel pivots; front pivots steer and all four spin from travelled distance.
+- Added reactive nitro plumes at the imported car's rear and extended regression coverage for the 200+ mesh hero car, clearcoat body material, four brake assemblies and wheel pivots.
+- Asset is CC0 and unbranded. The imported high-detail model is a first production base, not final ASTRION-exclusive vehicle design; livery, draw-call consolidation, mobile LOD and A07 profiling remain.
