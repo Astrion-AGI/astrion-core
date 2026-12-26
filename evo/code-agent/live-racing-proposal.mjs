@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -63,6 +63,20 @@ const sourceSnapshot = {
   baseSha,
   files: rawFiles.map(file => ({ ...file, reviewContent: excerpts.get(file.path) }))
 };
+
+const usageDir = path.resolve(".evo-usage");
+await mkdir(usageDir, { recursive: true, mode: 0o700 });
+const utcDate = new Date().toISOString().slice(0, 10);
+for (const usageFile of ["clod-usage.jsonl", "cloudflare-usage.jsonl"]) {
+  const usagePath = path.join(usageDir, usageFile);
+  let rows = [];
+  try { rows = (await readFile(usagePath, "utf8")).split("\\n").filter(Boolean); }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
+  const currentDay = rows.filter(row => {
+    try { return JSON.parse(row).date === utcDate; } catch { return false; }
+  });
+  await writeFile(usagePath, currentDay.length ? currentDay.join("\\n") + "\\n" : "", { mode: 0o600 });
+}
 
 const tempDir = await mkdtemp(path.join(os.tmpdir(), "astrion-racing-live-review-"));
 try {
