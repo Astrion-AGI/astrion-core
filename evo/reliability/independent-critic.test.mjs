@@ -23,7 +23,8 @@ test("combines independent claim extraction and critic warnings", async () => {
     evidenceRegistry: registry()
   });
   assert.equal(result.decision, "accept");
-  assert.equal(result.independentReview.separateFromPrimary, true);
+  assert.equal(result.independentReview.declaredDistinctFromPrimary, true);
+  assert.equal(result.independentReview.independenceVerified, false);
 });
 
 test("critic can flag unsupported claims but cannot supply evidence", async () => {
