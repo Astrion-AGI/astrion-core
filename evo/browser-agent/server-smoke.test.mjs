@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import path from "node:path";
-import { readFile, unlink } from "node:fs/promises";
+import { readFile, rm, unlink } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Script } from "node:vm";
 
@@ -20,8 +20,9 @@ async function freePort() {
 test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF proof and rejects hostile origins", async () => {
   const port = await freePort();
   const origin = `https://astrion-ci-${port}-${port}.app.github.dev`;
-  const sentryStateFile = `/tmp/astrion-sentry-server-smoke-${port}.json`;
-  await unlink(sentryStateFile).catch(() => {});
+  const sentryStateDir = `/tmp/astrion-sentry-server-smoke-${port}`;
+  const sentryStateFile = `${sentryStateDir}/runtime.json`;
+  await rm(sentryStateDir, { recursive: true, force: true });
   const child = spawn(process.execPath, ["server.mjs"], {
     cwd: here,
     env: {
@@ -294,6 +295,6 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));
-    await unlink(sentryStateFile).catch(() => {});
+    await rm(sentryStateDir, { recursive: true, force: true });
   }
 });
