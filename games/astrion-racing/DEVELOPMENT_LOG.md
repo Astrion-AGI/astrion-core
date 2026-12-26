@@ -199,3 +199,11 @@
 - Reworked the asphalt shader with irregular puddle masks, variable roughness, stronger specular response and darker rubbered-in racing lines to establish a wet-night track surface.
 - This is the first substantial environment/material increment, not yet an Asphalt 8 visual match. Hero vehicle production, authored environment assets, reflections, post-processing and real A07 profiling remain in the production sequence.
 - Validation required against this branch: Godot 4.4.1 parser/import, full deterministic race suite, render capture inspection and ARM64 APK export. Do not claim visual or device performance success until those checks are complete.
+
+
+## 2026-12-27 — Original continuous hypercar body production pass
+- Replaced the player's single ellipsoid body shell with an original continuous ArrayMesh built from eight longitudinal cross-sections and 24 circumferential segments per section.
+- The new body profile tapers the nose, shapes the cabin/shoulder transition and broadens the rear haunch; generated smooth normals and a metallic clearcoat finish replace the primitive sphere appearance.
+- Kept wheel assemblies, steering pivots, aero attachments and driving physics intact.
+- Updated deterministic regression coverage to require the custom continuous body mesh and metallic clearcoat material.
+- Requires fresh Godot parser/render validation and a visual capture inspection; this is a geometry foundation, not final Blender-authored production topology.
