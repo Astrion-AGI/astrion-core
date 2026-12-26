@@ -72,6 +72,7 @@ export async function generateCodeTask({
     throw new Error("Enter a coding objective between 1 and 1000 characters.");
   }
   if (failureMemory !== undefined || proposedStrategy !== undefined) {
+    if (!failureMemory || typeof proposedStrategy !== "string" || !proposedStrategy.trim()) throw new Error("A host-owned SENTRY failure memory and proposed strategy are both required.");
     const strategyReview = evaluateSentry({ failureMemory, proposedStrategy });
     if (strategyReview.decision !== "accept") throw new Error("E.V.O. SENTRY blocked a repeated coding strategy: " + strategyReview.findings.map(item => item.code).join(", "));
   }
@@ -116,7 +117,6 @@ export async function repairCodeTask({
   }
   const snapshots = boundFiles(files);
   const safeOutput = testOutput.slice(-MAX_TEST_OUTPUT);
-  const repairObjective = typeof goal === "string" && goal.trim() ? goal.trim().slice(0, 1000) : validateCodeTask(previousTask).objective;
   const guardedGoal = evaluateAiProposal({ provider: "code-agent", action: "propose_code", source: "user", content: repairObjective });
   if (guardedGoal.decision !== "allow_untrusted_data") throw new Error("AI Security Guardian blocked repair objective: " + guardedGoal.reason + ".");
   const guardedSources = evaluateAiProposal({ provider: "code-agent", action: "propose_code", source: "repository", content: JSON.stringify({ previousTask, snapshots, testOutput: safeOutput }) });
