@@ -31,7 +31,7 @@
 <button id="codespacesStart" class="btn primary">Start mainline Codespace</button>
 <button id="codespacesStop" class="btn secondary">Stop Codespace</button>
 <button id="codespacesRestart" class="btn secondary">Restart Codespace</button>
-<button id="githubDispatchRacingProposal" class="btn primary">Run four-AI Racing proposal</button>
+<button id="githubDispatchRacingProposal" class="btn primary">Run four-AI Racing proposal</button>\n<button id="githubRacingProposalStatus" class="btn secondary">Check proposal run</button>
 </div>
 <p class="muted">Lifecycle controls target only the configured mainline Codespace. Each action requires confirmation. Start is sent through the independent hosted controller; it may take several minutes to be picked up. GitHub usage may incur charges if included quota is exhausted. The backup Codespace is not targeted.</p>
 <label for="workspaceReadPath">Read a project file</label><div class="actions"><input id="workspaceReadPath" class="field" style="flex:1;min-width:180px" value="evo/index.html"><button id="workspaceRead" class="btn secondary">Read file</button></div>
@@ -324,7 +324,7 @@ async function runRacingProposalDispatch() {
     status("workspaceCommandStatus", "E.V.O. dispatched the four-AI Racing review. GitHub accepted the request; monitor the Actions run for provider and reviewer results.");
   } catch (e) { status("workspaceCommandStatus", e.message, true); }
 }
-$("githubDispatchRacingProposal").onclick = runRacingProposalDispatch;
+$("githubDispatchRacingProposal").onclick = runRacingProposalDispatch;\nasync function checkRacingProposalStatus() {\n  try {\n    const row = await waitWorkspaceCommand("github_racing_proposal_status", {}, 45000);\n    workspaceOutput(row);\n    const runs = row.result?.runs || [];\n    if (!runs.length) { status("workspaceCommandStatus", "No manual Racing proposal run is visible yet."); return; }\n    const latest = runs[0];\n    status("workspaceCommandStatus", "Latest Racing proposal run #" + latest.id + " · " + latest.status + (latest.conclusion ? " · " + latest.conclusion : "") + " · " + latest.url, latest.conclusion === "failure");\n  } catch (e) { status("workspaceCommandStatus", e.message, true); }\n}\n$("githubRacingProposalStatus").onclick = checkRacingProposalStatus;
 
 async function readCodeSnapshots(taskId = null, extraPaths = []) {
   const paths = [...new Set([...$("workspaceSourcePaths").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean), ...extraPaths])];
