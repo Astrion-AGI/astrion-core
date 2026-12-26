@@ -7,7 +7,7 @@ import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
 
 const PROVIDER_PROFILES = Object.freeze({
   groq: { key: "ASTRION_GROQ_API_KEY", confirmation: "ASTRION_GROQ_FREE_TIER_CONFIRMED", model: "openai/gpt-oss-20b" },
-  openrouter: { key: "ASTRION_OPENROUTER_API_KEY", confirmation: "ASTRION_OPENROUTER_FREE_TIER_CONFIRMED", model: "openrouter/free" },
+  openrouter: { key: "ASTRION_OPENROUTER_API_KEY", confirmation: "ASTRION_OPENROUTER_FREE_TIER_CONFIRMED", model: "google/gemma-4-31b-it:free" },
   clod: { key: "ASTRION_CLOD_API_KEY", confirmation: "ASTRION_CLOD_FREE_TIER_CONFIRMED", model: "clod/gemma-4-31b-it" },
   cloudflare: { key: "ASTRION_CLOUDFLARE_API_TOKEN", confirmation: "ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED", account: "ASTRION_CLOUDFLARE_ACCOUNT_ID", model: "@cf/zai-org/glm-4.7-flash" }
 });
