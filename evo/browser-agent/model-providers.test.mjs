@@ -225,3 +225,21 @@ test("reports the effective free-tier provider and requires its explicit confirm
     model: "openrouter/free", credentialVariable: "ASTRION_OPENROUTER_API_KEY"
   });
 });
+
+test("includes provider identity and safe API error detail without exposing credentials", async () => {
+  await assert.rejects(requestModelPlan({
+    provider: "cloudflare",
+    apiKey: "private-test-secret",
+    instructions: "s",
+    input: "u",
+    env: { ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true" },
+    fetchImpl: async () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ success: false, errors: [{ code: 1000 }], error: { message: "Invalid model parameter" } })
+    })
+  }), error => error.provider === "cloudflare" &&
+    error.message.includes("cloudflare provider request failed (HTTP 400)") &&
+    error.message.includes("Invalid model parameter") &&
+    !error.message.includes("private-test-secret"));
+});
