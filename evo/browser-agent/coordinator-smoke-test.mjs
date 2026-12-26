@@ -56,6 +56,12 @@ try {
     result: "PASS",
     durationMs: Date.now() - startedAt,
     status: record.status,
+    plannerCompleteness: {
+      complete: record.plannerCompleteness?.complete === true,
+      missingFields: Array.isArray(record.plannerCompleteness?.missingFields)
+        ? record.plannerCompleteness.missingFields.slice(0, 12)
+        : []
+    },
     workers,
     authority: record.authority
   }, null, 2));
