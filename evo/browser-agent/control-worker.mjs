@@ -176,12 +176,13 @@ async function execute(row) {
   if (request?.workspace === "status") return getWorkspaceStatus(payload.taskId);
   if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
   if (request?.workspace === "apply") {
+    const linkedTask = payload.engineeringTaskId ? await engineeringTaskStore.get(payload.engineeringTaskId) : null;
+    if (payload.engineeringTaskId && (!linkedTask || linkedTask.requested_by !== row.requested_by)) throw new Error("Engineering task was not found for this owner.");
     const result = payload.approval?.existingTask === true
       ? await applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
       : await createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
     if (payload.engineeringTaskId) {
-      const stored = await engineeringTaskStore.get(payload.engineeringTaskId);
-      if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+      const stored = linkedTask;
       const evidenceRegistry = new SentryEvidenceRegistry();
       const artifact = evidenceRegistry.recordArtifact({
         ref: "evo-artifact:" + payload.engineeringTaskId + ":" + result.taskHash,
@@ -195,10 +196,11 @@ async function execute(row) {
     return result;
   }
   if (request?.workspace === "test") {
+    const linkedTask = payload.engineeringTaskId ? await engineeringTaskStore.get(payload.engineeringTaskId) : null;
+    if (payload.engineeringTaskId && (!linkedTask || linkedTask.requested_by !== row.requested_by)) throw new Error("Engineering task was not found for this owner.");
     const result = await runWorkspaceTests(payload);
     if (payload.engineeringTaskId) {
-      const stored = await engineeringTaskStore.get(payload.engineeringTaskId);
-      if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+      const stored = linkedTask;
       const evidenceRegistry = new SentryEvidenceRegistry();
       const evidence = evidenceRegistry.recordTestResult({
         ref: "evo-test:" + payload.engineeringTaskId + ":" + crypto.randomUUID(),
