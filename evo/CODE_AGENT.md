@@ -66,7 +66,8 @@ The live Supabase project migration is applied. That alone does not update an al
 - The GitHub App installation must grant **Actions: write** for this repository. Existing App ID, private key and installation ID must be available as Codespaces secrets: `ASTRION_GITHUB_APP_ID`, `ASTRION_GITHUB_PRIVATE_KEY`, and `ASTRION_GITHUB_INSTALLATION_ID`. No credential is exposed to the browser or Supabase queue.
 - The E.V.O. dashboard asks for confirmation before queueing the dispatch. The worker reports only GitHub's 204 acceptance; a separate run monitor is still required to report provider results.
 - This capability does not create PRs, write source files, approve proposals, merge, publish or deploy. The workflow itself remains read-only and preserves the four-provider free-tier caps.
-\n## Explicit limitations
+
+## Explicit limitations
 
 - This is not an arbitrary terminal. No `bash -c`, `sh -c`, `eval`, package installation, dependency changes, or user-supplied executable is allowed.
 - Test suites may fail; E.V.O. reports output but does not auto-retry test execution. Repairs are capped at two and require another complete four-provider review.
