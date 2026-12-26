@@ -39,7 +39,7 @@ export class SentryRuntime {
     if (snapshot.schemaVersion >= 2 && !Array.isArray(snapshot.calibration)) throw new TypeError("SENTRY calibration snapshot is missing.");
     const calibrationLedger = SentryCalibrationLedger.restore({
       events: Array.isArray(snapshot.calibration) ? snapshot.calibration : [],
-      trustedEvidence: evidenceRegistry.snapshot(),
+      trustedEvidence: evidenceRegistry.auditSnapshot(),
       verifiedByHost: true
     });
     return new SentryRuntime({ evidenceRegistry, failureMemory, calibrationLedger });
@@ -74,7 +74,7 @@ export class SentryRuntime {
   resolveConfidencePrediction(input) {
     return this.calibrationLedger.resolvePrediction({
       ...input,
-      trustedEvidence: this.evidenceRegistry.snapshot(),
+      trustedEvidence: this.evidenceRegistry.auditSnapshot(),
       verifiedByHost: true
     });
   }
