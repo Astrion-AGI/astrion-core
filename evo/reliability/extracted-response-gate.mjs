@@ -67,7 +67,7 @@ export async function reviewExtractedResponse({
  * This is the safe adapter for routes where a model returns structured claims:
  * the claims can be checked, but completeness remains explicitly unverified
  * until a separate host-controlled extractor reviews the complete response.
- * @param {{responseText: string, claims: Array<{id: string, text: string, evidenceRefs: string[]}>, modelClaimedComplete?: boolean, trustedEvidence?: Array<{ref: string, kind: string, outcome?: string}>}} options
+ * @param {{responseText: string, claims: Array<{id: string, text: string, evidenceRefs: string[]}>, modelClaimedComplete?: boolean, trustedEvidence?: ReadonlyArray<{ref: string, kind: string, outcome?: string}>}} options
  */
 export function reviewModelDeclaredClaims({
   responseText,
