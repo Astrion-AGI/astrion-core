@@ -137,11 +137,11 @@ test("four providers review the exact code proposal and bind it into owner appro
     assert.equal(getEngineeringTaskCapabilities(task).canRequestApproval, true);
     task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "evo-worker", message: "Reviewed proposal ready for owner." });
     assert.throws(() => recordEngineeringApproval(task, {
-      approvedBy: "owner-123", taskHash: task.proposalHash, baseSha: "c".repeat(40),
+      approvedBy: "owner-123", taskHash: task.proposalHash, baseSha: "c".repeat(40), reviewedArtifactHash: record.reviewedArtifactHash,
       expiresAt: Date.now() + 60_000
     }), /exact reviewed base commit/);
     task = recordEngineeringApproval(task, {
-      approvedBy: "owner-123", taskHash: task.proposalHash, baseSha: record.baseSha,
+      approvedBy: "owner-123", taskHash: task.proposalHash, baseSha: record.baseSha, reviewedArtifactHash: record.reviewedArtifactHash,
       expiresAt: Date.now() + 60_000
     });
     task = consumeEngineeringApproval(task, { approvedBy: "owner-123", taskHash: task.proposalHash });
