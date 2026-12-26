@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reviewExtractedResponse } from "./extracted-response-gate.mjs";
+import { reviewExtractedResponse, reviewModelDeclaredClaims } from "./extracted-response-gate.mjs";
 
 const trustedEvidence = [{ ref: "source:1", kind: "web_source" }];
 
@@ -60,4 +60,32 @@ test("keeps incomplete extraction visible even when extracted claims have eviden
   });
   assert.equal(result.evaluation.decision, "correct");
   assert.ok(result.evaluation.findings.some(item => item.code === "CLAIM_INVENTORY_UNVERIFIED"));
+});
+
+
+test("never trusts a model's own claim-inventory completeness assertion", () => {
+  const result = reviewModelDeclaredClaims({
+    responseText: "A model says its inventory is complete.",
+    claims: [{ id: "fact-1", text: "A model says its inventory is complete.", evidenceRefs: ["source:1"] }],
+    modelClaimedComplete: true,
+    trustedEvidence
+  });
+  assert.equal(result.extraction.authority, "model_declared_unverified");
+  assert.equal(result.extraction.complete, false);
+  assert.equal(result.extraction.modelClaimedComplete, true);
+  assert.equal(result.evaluation.decision, "correct");
+  assert.ok(result.evaluation.findings.some(item => item.code === "CLAIM_INVENTORY_UNVERIFIED"));
+});
+
+test("rejects malformed model-declared claim inventories", () => {
+  assert.throws(() => reviewModelDeclaredClaims({
+    responseText: "Fact.",
+    claims: "all claims",
+    modelClaimedComplete: true
+  }), /must be an array/);
+  assert.throws(() => reviewModelDeclaredClaims({
+    responseText: "Fact.",
+    claims: [],
+    modelClaimedComplete: "yes"
+  }), /must be a boolean/);
 });
