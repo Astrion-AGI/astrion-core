@@ -74,7 +74,7 @@ export function getProviderConfiguration({ env = process.env } = {}) {
   const confirmationEnv = { groq: "ASTRION_GROQ_FREE_TIER_CONFIRMED", openrouter: "ASTRION_OPENROUTER_FREE_TIER_CONFIRMED", cloudflare: "ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED", clod: "ASTRION_CLOD_FREE_TIER_CONFIRMED" }[provider];
   const freeTierConfirmed = provider === "cloudflare"
     ? env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED === "true" && /^[a-f0-9]{32}$/i.test(env.ASTRION_CLOUDFLARE_ACCOUNT_ID || "")
-    : !freeProvider || !confirmationEnv || env[confirmationEnv] === "true";
+    : !confirmationEnv || env[confirmationEnv] === "true";
   const model = freeProvider === "groq" ? "openai/gpt-oss-20b"
     : freeProvider === "openrouter" ? "openrouter/free"
       : (config.modelEnv && env[config.modelEnv]) || env.ASTRION_EVO_MODEL || config.defaultModel;
@@ -101,6 +101,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
     if (selectedModel !== "@cf/zai-org/glm-4.7-flash") throw new TypeError("Cloudflare coordinator is pinned to the free-plan GLM-4.7-Flash model.");
     return { url: config.endpoint.replace("{ACCOUNT_ID}", accountId).replace("{MODEL}", selectedModel), options: { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ messages: [{ role: "system", content: instructions }, { role: "user", content: prompt }], max_tokens: maxOutputTokens }), signal } };
   }
+  if (provider === "clod" && env.ASTRION_CLOD_FREE_TIER_CONFIRMED !== "true") throw new Error("CLōD free-tier use is not explicitly confirmed; no provider request was sent.");
   if (provider === "clod" && selectedModel !== "clod/gemma-4-31b-it") throw new TypeError("CLōD coordinator is pinned to the free Gemma 4 31B IT model.");
   if (provider === "clod" && (prompt.length > 12000 || maxOutputTokens > 2000)) throw new TypeError("CLōD free-tier request exceeds the local input/output safety bounds.");
   if (config.freeOnly && selectedModel !== "openrouter/free" && !selectedModel.endsWith(":free")) {
