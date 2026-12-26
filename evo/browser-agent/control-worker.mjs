@@ -174,9 +174,19 @@ async function execute(row) {
   const request = createBrowserApiRequest(row.command, payload);
   if (request?.workspace === "status") return getWorkspaceStatus(payload.taskId);
   if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
-  if (request?.workspace === "apply") return payload.approval?.existingTask === true
-    ? applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
-    : createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
+  if (request?.workspace === "apply") {
+    if (!row.requested_by) throw new Error("An authenticated owner is required to apply engineering changes.");
+    const stored = await engineeringTaskStore.get(payload.taskId);
+    if (!stored || stored.requested_by !== row.requested_by ||
+        stored.snapshot.state !== "executing" ||
+        stored.snapshot.proposalHash !== payload.approval?.taskHash ||
+        (stored.snapshot.proposalBaseSha && stored.snapshot.proposalBaseSha !== payload.approval?.baseSha)) {
+      throw new Error("Workspace writes require the owner's consumed approval for this exact proposal and reviewed base commit.");
+    }
+    return payload.approval?.existingTask === true
+      ? applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
+      : createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
+  }
   if (request?.workspace === "test") return runWorkspaceTests(payload);
   if (request?.workspace === "engineering-task-create") {
     if (!row.requested_by) throw new Error("An authenticated owner is required to create an engineering task.");
