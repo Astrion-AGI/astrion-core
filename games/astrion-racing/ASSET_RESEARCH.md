@@ -76,7 +76,7 @@ No texture files have yet been committed to the game. The current mobile shader 
 
 - Source repository: https://github.com/JaronKBragg7337/spectral-gt-rs
 - Source commit pinned at integration: `34499c501908818a2b08e589a7aecf963343cee7`
-- Asset: `spectral_gt_rs_game_ready.glb` (4,688,844 bytes), stored as five local base64 resource chunks and reconstructed offline by Godot's GLTFDocument.
+- Asset: `spectral_gt_rs_game_ready.glb` (4,688,844 bytes), stored as six local base64 resource chunks and reconstructed offline by Godot's GLTFDocument.
 - Licence: CC0 1.0 Universal, public domain dedication: https://creativecommons.org/publicdomain/zero/1.0/
 - The model is unbranded and includes 258 meshes, 23 named PBR materials, and four animation clips. The GLB uses KHR_materials_clearcoat, KHR_materials_transmission and KHR_materials_emissive_strength.
 - The asset author documents a Blender source scene, separate body/glass/aero/wheel/brake/cockpit/light components and a game-oriented GLB export. The ASTRION integration rotates its +X-forward source orientation to the game's -Z-forward convention and groups all four wheel assemblies for steering and spin animation.
