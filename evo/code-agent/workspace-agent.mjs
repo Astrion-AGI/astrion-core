@@ -104,8 +104,8 @@ function applyExactReplacement(file, current) {
       !/^[a-f0-9]{40}$/.test(file.resultSha || "")) {
     throw new Error("An exact replacement requires current file content and a pre-reviewed result SHA.");
   }
-  const occurrences = current.split(file.search).length - 1;
-  if (occurrences !== 1) throw new Error("Exact replacement must match once in the current file.");
+  const firstMatch = current.indexOf(file.search);
+  if (firstMatch < 0 || current.indexOf(file.search, firstMatch + 1) >= 0) throw new Error("Exact replacement must match once in the current file.");
   const updated = current.replace(file.search, file.replace);
   if (blobSha(updated) !== file.resultSha) throw new Error("Exact replacement result does not match its reviewed result SHA.");
   return updated;
