@@ -121,3 +121,8 @@
 - Added `VISUAL_PRODUCTION_ROADMAP.md` to define the original ASTRION art direction, asset/licence gates, hero-car/track production, adaptive performance and acceptance evidence.
 - This is a rendering-foundation increment, not a claim that the game already matches Asphalt-level art quality.
 - Validation pending: GitHub Actions Godot import, parser, simulation, render-capture and Android export checks. Real-device FPS/thermal profiling remains pending.
+
+## 2026-12-26 — Procedural asphalt surface pass
+- Added a world-space procedural asphalt shader with broad surface variation, fine aggregate grain and a high-roughness road response; no external texture dependency or paid asset.
+- Applied it to the oval road mesh without changing track geometry or driving physics.
+- CI import/parser, render capture and full regression suite are required before accepting the material; inspect the captured frame for obvious tiling, aliasing or contrast issues.
