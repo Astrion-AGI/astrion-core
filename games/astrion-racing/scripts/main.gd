@@ -58,6 +58,7 @@ var nitro_label: Label
 var damage_label: Label
 var nitro_flames: Array[MeshInstance3D] = []
 var player_wheel_meshes: Array[MeshInstance3D] = []
+var player_wheel_spin_pivots: Array[Node3D] = []
 var player_front_wheel_pivots: Array[Node3D] = []
 var opponent_wheel_meshes: Array[Array] = []
 var race_finished := false
@@ -883,6 +884,78 @@ func _build_start_arch() -> void:
 
 
 
+func _load_spectral_vehicle() -> Node3D:
+	# The CC0 GLB is stored as five local base64 resource chunks to keep each
+	# Git blob upload manageable; this reconstructs it offline with no network.
+	var encoded_glb := ""
+	for part_index in range(5):
+		var part_path := "res://assets/vehicles/spectral_gt_rs_game_ready.part%02d.b64" % (part_index + 1)
+		var part_text := FileAccess.get_file_as_string(part_path)
+		if part_text.is_empty():
+			push_warning("ASTRION hero vehicle data chunk missing: " + part_path)
+			return null
+		encoded_glb += part_text
+	var glb_bytes := Marshalls.base64_to_raw(encoded_glb)
+	if glb_bytes.is_empty():
+		push_warning("ASTRION hero vehicle data could not be decoded.")
+		return null
+	var document := GLTFDocument.new()
+	var state := GLTFState.new()
+	var parse_error := document.append_from_buffer(glb_bytes, "res://assets/vehicles/", state)
+	if parse_error != OK:
+		push_warning("ASTRION hero vehicle GLB import failed: " + error_string(parse_error))
+		return null
+	return document.generate_scene(state) as Node3D
+
+func _configure_spectral_vehicle_wheels(model: Node3D) -> void:
+	_group_spectral_wheel(model, "FrontLeftWheelPivot", "Front_Left_", true)
+	_group_spectral_wheel(model, "FrontRightWheelPivot", "Front_Right_", true)
+	_group_spectral_wheel(model, "RearLeftWheelPivot", "Rear_Left_", false)
+	_group_spectral_wheel(model, "RearRightWheelPivot", "Rear_Right_", false)
+
+func _group_spectral_wheel(model: Node3D, pivot_name: String, prefix: String, is_front: bool) -> void:
+	var tire := model.find_child(prefix + "Tire", true, false) as Node3D
+	if tire == null:
+		push_warning("ASTRION hero vehicle wheel component missing: " + prefix)
+		return
+	var pivot := Node3D.new()
+	pivot.name = pivot_name
+	pivot.position = tire.position
+	model.add_child(pivot)
+	var component_suffixes: Array[String] = [
+		"Tire", "Sidewall_Bead", "Brake_Disc", "Brake_Hat", "Brake_Caliper",
+		"Rim_Base", "Spoke_1", "Spoke_2", "Spoke_3", "Spoke_4", "Spoke_5", "Spoke_6",
+		"Hub", "Hub_Cap", "Tire_Block_1", "Tire_Block_2", "Tire_Block_3", "Tire_Block_4"
+	]
+	for suffix in component_suffixes:
+		var component := model.find_child(prefix + suffix, true, false) as Node3D
+		if component != null:
+			component.reparent(pivot, true)
+	player_wheel_spin_pivots.append(pivot)
+	if is_front:
+		player_front_wheel_pivots.append(pivot)
+
+func _build_spectral_nitro_flames() -> void:
+	var flame_material := _material(Color(0.12, 0.62, 1.0), 0.22)
+	flame_material.emission_enabled = true
+	flame_material.emission = Color(0.08, 0.48, 1.0)
+	flame_material.emission_energy_multiplier = 3.0
+	for x in [-0.44, 0.44]:
+		var flame := MeshInstance3D.new()
+		flame.name = "NitroFlame"
+		var flame_mesh := CylinderMesh.new()
+		flame_mesh.top_radius = 0.015
+		flame_mesh.bottom_radius = 0.16
+		flame_mesh.height = 0.72
+		flame_mesh.radial_segments = 10
+		flame.mesh = flame_mesh
+		flame.rotation_degrees.x = 90.0
+		flame.position = Vector3(x, 0.28, 2.55)
+		flame.material_override = flame_material
+		flame.visible = false
+		car.add_child(flame)
+		nitro_flames.append(flame)
+
 func _make_hypercar_canopy_mesh() -> ArrayMesh:
 	# Cross-sections shape the low windscreen, wide shoulder, roof and tapered rear.
 	var profile: Array[Vector3] = [
@@ -953,6 +1026,19 @@ func _make_hypercar_body_mesh() -> ArrayMesh:
 func _build_car() -> void:
 	car = Node3D.new()
 	add_child(car)
+
+	# Production hero vehicle: original, unbranded CC0 sports-car asset with
+	# separate paint, glass, aero, cockpit, brake and wheel materials.
+	var spectral_model := _load_spectral_vehicle()
+	if spectral_model != null:
+		spectral_model.name = "ASTRION_SPECTRAL_GT_RS"
+		# The source asset faces +X; ASTRION's driving convention is -Z.
+		spectral_model.rotation.y = PI * 0.5
+		car.add_child(spectral_model)
+		_configure_spectral_vehicle_wheels(spectral_model)
+		_build_spectral_nitro_flames()
+		return
+	# The procedural vehicle below remains a safe fallback if the CC0 asset cannot load.
 
 	# Original continuous multi-section hypercar shell with a tapered nose,
 	# sculpted shoulder volume and a wide rear haunch; no primitive sphere body.
@@ -1606,8 +1692,12 @@ func _process(delta: float) -> void:
 		flame.visible = nitro_active
 	# Rotate the wheel meshes from travelled distance; no animation nodes or physics bodies needed.
 	var player_wheel_step := speed * delta / 0.39
-	for wheel in player_wheel_meshes:
-		wheel.rotation.x += player_wheel_step
+	if not player_wheel_spin_pivots.is_empty():
+		for wheel_pivot in player_wheel_spin_pivots:
+			wheel_pivot.rotation.z += player_wheel_step
+	else:
+		for wheel in player_wheel_meshes:
+			wheel.rotation.x += player_wheel_step
 	_update_opponent_poses(delta)
 	_resolve_vehicle_collisions(delta)
 	var crossed_lap := int(floor(maxf(track_angle, 0.0) / TAU))
