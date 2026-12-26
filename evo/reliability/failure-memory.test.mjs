@@ -6,7 +6,7 @@ const failedEvidence = [
   { ref: "ci:run-1", kind: "ci_run", outcome: "failure" },
   { ref: "test:run-2", kind: "test_result", outcome: "failed" }
 ];
-const successfulEvidence = [
+const repeatFailureEvidence = [\n  { ref: "ci:run-4", kind: "ci_run", outcome: "failure" }\n];\nconst successfulEvidence = [
   { ref: "ci:run-3", kind: "ci_run", outcome: "success" }
 ];
 
@@ -28,7 +28,7 @@ test("stores only host-verified failures backed by trusted failed execution evid
   assert.equal(memory.size, 1);
 });
 
-test("fingerprints normalized strategy and failure code to prevent duplicate lessons", () => {
+test("fingerprints normalized strategy and failure code while counting repeated attempts", () => {
   const memory = new SentryFailureMemory();
   const input = {
     strategy: "Retry same provider", failureCode: "TIMEOUT", summary: "Timed out",
@@ -137,4 +137,20 @@ test("rejects tampered restored failure fingerprints and duplicate correction ev
     strategy: "Retry same provider", failureCode: "TIMEOUT", correction: "Use bounded backoff",
     evidenceRefs: ["ci:run-3"], trustedEvidence: [...successfulEvidence, successfulEvidence[0]], verifiedByHost: true
   }), /Duplicate trusted evidence reference/);
+});
+test("restores repeated identical failure occurrences from the append-only event log", () => {
+  const memory = new SentryFailureMemory();
+  memory.recordVerifiedFailure({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", summary: "First timeout",
+    evidenceRefs: ["ci:run-1"], trustedEvidence: failedEvidence, verifiedByHost: true
+  });
+  memory.recordVerifiedFailure({
+    strategy: "retry same provider", failureCode: "TIMEOUT", summary: "Second timeout",
+    evidenceRefs: ["ci:run-4"], trustedEvidence: repeatFailureEvidence, verifiedByHost: true
+  });
+  const restored = SentryFailureMemory.restore({
+    events: memory.snapshot(), trustedEvidence: [...failedEvidence, ...repeatFailureEvidence], verifiedByHost: true
+  });
+  assert.equal(restored.size, 1);
+  assert.equal(restored.priorFailuresFor("retry same provider").length, 2);
 });
