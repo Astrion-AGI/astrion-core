@@ -63,11 +63,54 @@ function boundedString(value, name, max) {
   return value.trim();
 }
 function parseObject(raw, name, fields) {
-  let value;
-  try { value = JSON.parse(raw); } catch { throw new Error(name + " returned invalid JSON."); }
-  if (!value || typeof value !== "object" || Array.isArray(value) ||
-      Object.keys(value).length !== fields.length || fields.some(key => !(key in value))) {
-    const keys = value && typeof value === "object" && !Array.isArray(value) ? Object.keys(value).slice(0, 16) : [];
+  const source = typeof raw === "string" ? raw.trim().slice(0, 50000) : "";
+  const candidates = [source];
+  const fencePattern = /```(?:json)?\s*([\s\S]*?)\s*```/gi;
+  for (const match of source.matchAll(fencePattern)) candidates.push(match[1].trim());
+
+  // Some compatible models wrap a JSON object in a short preamble or code fence.
+  // Extract balanced objects without treating braces inside JSON strings as structure.
+  for (let start = 0; start < source.length; start++) {
+    if (source[start] !== "{") continue;
+    let depth = 0, inString = false, escaped = false;
+    for (let end = start; end < source.length; end++) {
+      const ch = source[end];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') inString = true;
+      else if (ch === "{") depth++;
+      else if (ch === "}" && --depth === 0) {
+        candidates.push(source.slice(start, end + 1));
+        start = end;
+        break;
+      }
+    }
+  }
+
+  let value = null;
+  let lastObject = null;
+  for (const candidate of candidates.reverse()) {
+    try {
+      const parsed = JSON.parse(candidate);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+      lastObject = parsed;
+      const keys = Object.keys(parsed);
+      if (keys.length === fields.length && fields.every(key => Object.hasOwn(parsed, key))) {
+        value = parsed;
+        break;
+      }
+    } catch { /* Try the next bounded JSON candidate. */ }
+  }
+  if (!value) {
+    if (!lastObject) throw new Error(name + " returned invalid JSON.");
+    value = lastObject;
+  }
+  if (Object.keys(value).length !== fields.length || fields.some(key => !Object.hasOwn(value, key))) {
+    const keys = Object.keys(value).slice(0, 16);
     const missing = fields.filter(key => !keys.includes(key));
     const extra = keys.filter(key => !fields.includes(key));
     throw new Error(name + " returned an invalid response shape (keys=" + keys.join(",") +
