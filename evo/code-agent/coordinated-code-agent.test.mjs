@@ -122,6 +122,7 @@ test("four providers review the exact code proposal and bind it into owner appro
     assert.equal(input.reviewedArtifactHash, record.reviewedArtifactHash);
     assert.equal(input.sourceSnapshotHash, record.sourceSnapshotHash);
     assert.equal(record.status, "reviewed_pending_owner");
+    assert.throws(() => attachReviewedProposal(planningTask(), { ...record, evidence: ["altered evidence"] }, { actor: "evo-worker" }), /evidence hash/);
     assert.equal(record.plan.length, 4);
     assert.equal(record.authority.mayWriteFiles, false);
     assert.equal(record.authority.mayExecute, false);
