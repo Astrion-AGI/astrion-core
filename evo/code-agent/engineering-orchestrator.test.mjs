@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
 import {
   createEngineeringTask, validateEngineeringPlan, attachEngineeringPlan, attachEngineeringProposal,
   transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval,
