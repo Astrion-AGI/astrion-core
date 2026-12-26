@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { createCoordinatorStore } from "../browser-agent/multi-ai-coordinator.mjs";
 import { extractReviewExcerpts } from "./source-excerpts.mjs";
 import { generateReviewedCodeProposal } from "./coordinated-code-agent.mjs";
+import { selectLatestRacingValidationRuns } from "./racing-ci-evidence.mjs";
 
 const repository = "Astrion-AGI/astrion-core";
 const sourceDir = process.env.ASTRION_RACING_SOURCE_DIR || "racing-source";
@@ -28,11 +29,8 @@ const checksResponse = await fetch(checkUrl, {
 });
 if (!checksResponse.ok) throw new Error("Could not verify Racing source CI checks (HTTP " + checksResponse.status + ").");
 const checkData = await checksResponse.json();
-const racingChecks = (checkData.check_runs || []).filter(item => /ASTRION Racing.*Godot validation/i.test(item.name));
-if (!racingChecks.length || racingChecks.some(item => item.status !== "completed" || item.conclusion !== "success")) {
-  throw new Error("The exact Racing source commit has no completed successful Godot validation check; refusing to ask the models to review unverified source.");
-}
-const evidence = racingChecks.slice(0, 4).map(item =>
+const racingChecks = selectLatestRacingValidationRuns(checkData.check_runs || []);
+const evidence = racingChecks.map(item =>
   item.name + ": " + item.conclusion + " — " + item.html_url + " (source " + baseSha + ")"
 );
 
