@@ -104,8 +104,8 @@ func _build_camera() -> void:
 	camera.name = "PlayerChaseCamera"
 	# A tighter chase framing gives the original hero car more screen presence
 	# while retaining enough road visibility for high-speed corner entry.
-	camera.position = Vector3(0.0, 6.8, 13.2)
-	camera.fov = 68.0
+	camera.position = Vector3(0.0, 5.8, 10.8)
+	camera.fov = 64.0
 	car.add_child(camera)
 	camera.look_at(car.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
 	camera.current = true
