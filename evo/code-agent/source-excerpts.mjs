@@ -13,7 +13,7 @@ export function extractReviewExcerpts(content, objective, maxBytes = 6_500) {
   const header = content.slice(0, headerEnd >= 0 ? headerEnd + 1 : Math.min(firstFunction, 1_500));
   if (header.trim()) candidates.push({ score: 100, text: header });
 
-  const racingDeclarations = [...content.matchAll(/^(?:const|var)[^\\r\\n]*(?:AI_|OPPONENT|DIFFICULTY|RACE_POSITION|SPEED)[^\\r\\n]*(?:\\r?\\n|$)/gmi)].slice(0, 4);
+  const racingDeclarations = [...content.matchAll(/^(?:const|var)[^\r\n]*(?:AI_|OPPONENT|DIFFICULTY|RACE_POSITION|SPEED)[^\r\n]*(?:\r?\n|$)/gmi)].slice(0, 4);
   for (const declaration of racingDeclarations) candidates.push({ score: 95, text: declaration[0] });
 
   const blocks = functionMatches.map((match, index) => {
