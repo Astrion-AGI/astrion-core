@@ -79,18 +79,36 @@ export function validateEngineeringPlan(plan) {
   });
 }
 
-export function attachEngineeringProposal(task, proposal, { actor, at = new Date().toISOString(), repairAttempt = 0 } = {}) {
+export function attachEngineeringProposal(task, proposal, {
+  actor, at = new Date().toISOString(), repairAttempt = 0,
+  sourceSnapshotHash = null, baseSha = null, reviewRecordId = null
+} = {}) {
   if (!task || task.state !== "planning") throw new Error("A task must be in planning state before attaching a code proposal.");
   const validated = validateCodeTask(proposal);
   if (!Number.isInteger(repairAttempt) || repairAttempt < 0 || repairAttempt > 2) throw new Error("Repair attempt must be between zero and two.");
+  const hasReviewBinding = sourceSnapshotHash !== null || baseSha !== null || reviewRecordId !== null;
+  if (hasReviewBinding && (!/^[a-f0-9]{64}$/.test(sourceSnapshotHash || "") ||
+      !/^[a-f0-9]{40}$/.test(baseSha || "") || !/^[a-f0-9]{32}$/.test(reviewRecordId || ""))) {
+    throw new Error("A reviewed proposal must include its exact source snapshot hash, base commit and review record ID.");
+  }
   const proposalHash = createHash("sha256").update(JSON.stringify(validated)).digest("hex");
   const next = clone(task);
   next.proposal = validated;
   next.proposalHash = proposalHash;
+  if (hasReviewBinding) {
+    next.sourceSnapshotHash = sourceSnapshotHash;
+    next.proposalBaseSha = baseSha;
+    next.reviewRecordId = reviewRecordId;
+  }
   next.result = { ...(next.result && typeof next.result === "object" ? next.result : {}), repairAttempt };
   next.revision += 1;
   next.updatedAt = at;
-  next.events.push({ revision: next.revision, from: "planning", to: "planning", actor: text(actor, "Proposal author", 128), message: "Attached exact code proposal " + proposalHash + ".", at });
+  next.events.push({
+    revision: next.revision, from: "planning", to: "planning",
+    actor: text(actor, "Proposal author", 128),
+    message: "Attached exact code proposal " + proposalHash + (hasReviewBinding ? " against reviewed base " + baseSha + " (snapshot " + sourceSnapshotHash + ")." : "."),
+    at
+  });
   if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
   return next;
 }
@@ -103,10 +121,19 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   const who = text(actor, "Transition actor", 128);
   const note = text(message, "Transition message");
   if (to === "executing" && who !== task.requestedBy) throw new Error("Only the requesting owner may authorize the execution transition.");
-  if (to === "executing" && !task.approvals.some(item => item.scope === "exact-code-task" && item.approvedBy === who && item.taskHash === task.proposalHash && item.consumed === true && item.expiresAt > Date.now())) {
-    throw new Error("A consumed, unexpired exact code-task approval from the requesting owner is required before execution.");
+  if (to === "executing" && !task.approvals.some(item =>
+      item.scope === "exact-code-task" && item.approvedBy === who &&
+      item.taskHash === task.proposalHash && item.consumed === true &&
+      item.expiresAt > Date.now() && (!task.proposalBaseSha || item.baseSha === task.proposalBaseSha))) {
+    throw new Error("A consumed, unexpired owner approval bound to the exact code proposal and reviewed base is required before execution.");
   }
   if (to === "awaiting_approval" && (!Array.isArray(task.plan) || task.plan.length < 1 || !/^[a-f0-9]{64}$/.test(task.proposalHash || ""))) throw new Error("A reviewed plan and exact code proposal are required before approval.");
+  if (to === "awaiting_approval" && (task.sourceSnapshotHash || task.proposalBaseSha || task.reviewRecordId) &&
+      (!/^[a-f0-9]{64}$/.test(task.sourceSnapshotHash || "") ||
+       !/^[a-f0-9]{40}$/.test(task.proposalBaseSha || "") ||
+       !/^[a-f0-9]{32}$/.test(task.reviewRecordId || ""))) {
+    throw new Error("The reviewed proposal source binding is incomplete or invalid.");
+  }
   const next = clone(task);
   const from = next.state;
   next.state = to;
@@ -130,16 +157,18 @@ export function attachEngineeringPlan(task, plan, { actor, at = new Date().toISO
   return next;
 }
 
-export function recordEngineeringApproval(task, { approvedBy, taskHash, expiresAt, at = new Date().toISOString() }) {
+export function recordEngineeringApproval(task, { approvedBy, taskHash, baseSha, expiresAt, at = new Date().toISOString() }) {
   if (!task || task.state !== "awaiting_approval") throw new Error("The task is not awaiting owner approval.");
   const owner = text(approvedBy, "Approving owner", 128);
   if (owner !== task.requestedBy) throw new Error("Only the requesting owner may approve this engineering task.");
   if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash) || taskHash !== task.proposalHash) throw new Error("Approval must bind to the exact SHA-256 code proposal attached to this task.");
+  if (task.proposalBaseSha && baseSha !== task.proposalBaseSha) throw new Error("Approval must also bind to the exact reviewed base commit.");
+  if (baseSha && (!/^[a-f0-9]{40}$/.test(baseSha) || baseSha !== task.proposalBaseSha)) throw new Error("Approval base commit does not match the reviewed source snapshot.");
   if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() || expiresAt > Date.now() + 15 * 60_000) {
     throw new Error("Approval must expire within 15 minutes.");
   }
   const next = clone(task);
-  next.approvals.push({ scope: "exact-code-task", approvedBy: owner, taskHash, expiresAt, at, consumed: false });
+  next.approvals.push({ scope: "exact-code-task", approvedBy: owner, taskHash, ...(task.proposalBaseSha ? { baseSha: task.proposalBaseSha } : {}), expiresAt, at, consumed: false });
   next.revision += 1;
   next.updatedAt = at;
   next.events.push({ revision: next.revision, from: "awaiting_approval", to: "awaiting_approval", actor: owner, message: "Owner approved the exact code proposal; approval is one-time and expiring.", at });
@@ -158,6 +187,7 @@ export function consumeEngineeringApproval(task, { approvedBy, taskHash, now = D
     item.scope === "exact-code-task" &&
     item.approvedBy === task.requestedBy &&
     item.taskHash === task.proposalHash &&
+    (!task.proposalBaseSha || item.baseSha === task.proposalBaseSha) &&
     !item.consumed &&
     Number.isFinite(item.expiresAt) &&
     item.expiresAt > now
@@ -178,6 +208,7 @@ export function getEngineeringTaskCapabilities(task) {
       a.scope === "exact-code-task" &&
       a.approvedBy === task.requestedBy &&
       a.taskHash === task.proposalHash &&
+      (!task.proposalBaseSha || a.baseSha === task.proposalBaseSha) &&
       !a.consumed &&
       Number.isFinite(a.expiresAt) &&
       a.expiresAt > Date.now()
