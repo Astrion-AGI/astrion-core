@@ -46,3 +46,7 @@ Use `reviewModelResponse()` to evaluate a completed model response before delive
 ## Optional independent critic
 
 `reviewWithIndependentCritic()` provides a provider-neutral adapter for a separately configured critic model and claim extractor. It makes no network calls and does not select or pay for a provider. Critic findings can flag a response for correction, but never count as trusted evidence. The host must verify genuine model separation and decide which free/approved provider to inject.
+ 
+## Confidence calibration
+
+`evaluateConfidenceCalibration()` measures confidence calibration using verified tool, test, and CI outcomes. It reports Brier score and expected calibration error, and avoids conclusions from undersized samples. It does not alter model weights.
