@@ -235,10 +235,23 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 120_000);
   const startedAt = now().toISOString();
+  const timedFetch = async (url, options) => {
+    const host = new URL(url).hostname;
+    const requestStartedAt = Date.now();
+    console.info("[E.V.O. coordinator] provider request started: " + host);
+    try {
+      const response = await fetchImpl(url, options);
+      console.info("[E.V.O. coordinator] provider response received: " + host + " HTTP " + response.status + " in " + (Date.now() - requestStartedAt) + "ms");
+      return response;
+    } catch (error) {
+      console.info("[E.V.O. coordinator] provider request ended: " + host + " " + (error?.name || "Error") + " in " + (Date.now() - requestStartedAt) + "ms");
+      throw error;
+    }
+  };
   try {
     const planRaw = await requestModelPlan({
       provider: "groq", model: groq.model, instructions: PLANNER_INSTRUCTIONS,
-      input: { task: safeTask, role: "planner" }, fetchImpl, signal: controller.signal,
+      input: { task: safeTask, role: "planner" }, fetchImpl: timedFetch, signal: controller.signal,
       maxOutputTokens: 4096, env
     });
     const planGuard = guarded(planRaw, "groq", "model");
@@ -246,7 +259,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
       ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"]);
     const reviewRaw = await requestModelPlan({
       provider: "openrouter", model: openrouter.model, instructions: REVIEW_INSTRUCTIONS,
-      input: { task: safeTask, groqProposal: plan }, fetchImpl, signal: controller.signal,
+      input: { task: safeTask, groqProposal: plan }, fetchImpl: timedFetch, signal: controller.signal,
       maxOutputTokens: 4096, env
     });
     const reviewGuard = guarded(reviewRaw, "openrouter", "model");
@@ -258,7 +271,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     }
     const auditRaw = await requestModelPlan({
       provider: "sambanova", model: sambanova.model, instructions: AUDIT_INSTRUCTIONS,
-      input: { task: safeTask, groqProposal: plan, openrouterReview: review }, fetchImpl, signal: controller.signal,
+      input: { task: safeTask, groqProposal: plan, openrouterReview: review }, fetchImpl: timedFetch, signal: controller.signal,
       maxOutputTokens: 1200, env
     });
     const auditGuard = guarded(auditRaw, "sambanova", "model");
@@ -271,7 +284,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     const cloudflareRaw = await requestModelPlan({
       provider: "cloudflare", model: cloudflare.model, instructions: CLOUDFLARE_AUDIT_INSTRUCTIONS,
       input: { task: safeTask, groqProposal: plan, openrouterReview: review, sambaNovaAudit: audit },
-      fetchImpl, signal: controller.signal, env, maxOutputTokens: 1200
+      fetchImpl: timedFetch, signal: controller.signal, env, maxOutputTokens: 1200
     });
     const cloudflareGuard = guarded(cloudflareRaw, "cloudflare", "model");
     const finalAudit = validateWorkerOutput(cloudflareGuard, "Cloudflare auditor",
