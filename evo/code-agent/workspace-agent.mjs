@@ -37,7 +37,7 @@ function blobSha(content) {
 function safeRelativePath(value) {
   if (typeof value !== "string" || !value || value.length > 300 || value.startsWith("/") || value.includes("\\") ||
       value.split("/").some(part => !part || part === "." || part === "..")) throw new Error("Workspace file path is unsafe.");
-  const allowed = /^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/;
+  const allowed = /^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/;
   const blocked = /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i;
   if (!allowed.test(value) || blocked.test(value) || ["package.json","package-lock.json","pnpm-lock.yaml","yarn.lock"].includes(path.basename(value))) throw new Error("Workspace path is outside the coding allowlist.");
   const ext = path.extname(value);
