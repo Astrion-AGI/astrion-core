@@ -33,7 +33,7 @@ export class SentryRuntime {
     const evidenceRegistry = SentryEvidenceRegistry.restore({ records: snapshot.evidence, verifiedByHost: true });
     const failureMemory = SentryFailureMemory.restore({
       events: snapshot.failures,
-      trustedEvidence: evidenceRegistry.snapshot(),
+      trustedEvidence: evidenceRegistry.auditSnapshot(),
       verifiedByHost: true
     });
     if (snapshot.schemaVersion >= 2 && !Array.isArray(snapshot.calibration)) throw new TypeError("SENTRY calibration snapshot is missing.");
@@ -54,7 +54,7 @@ export class SentryRuntime {
   recordVerifiedFailure({ strategy, failureCode, summary, evidenceRefs } = {}) {
     return this.failureMemory.recordVerifiedFailure({
       strategy, failureCode, summary, evidenceRefs,
-      trustedEvidence: this.evidenceRegistry.snapshot(),
+      trustedEvidence: this.evidenceRegistry.auditSnapshot(),
       verifiedByHost: true
     });
   }
@@ -82,7 +82,7 @@ export class SentryRuntime {
   calibrationReport(options = {}) {
     return this.calibrationLedger.evaluate({
       ...options,
-      trustedEvidence: this.evidenceRegistry.snapshot()
+      trustedEvidence: this.evidenceRegistry.auditSnapshot()
     });
   }
 
