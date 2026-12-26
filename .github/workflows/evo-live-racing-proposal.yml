@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   reviewed-racing-proposal:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
