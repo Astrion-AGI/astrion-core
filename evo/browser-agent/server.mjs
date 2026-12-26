@@ -478,7 +478,7 @@ const server = http.createServer(async (req, res) => {
       const now = Date.now();
       while (coordinatorRequests.length && coordinatorRequests[0] < now - 5 * 60_000) coordinatorRequests.shift();
       if (coordinatorRequests.length >= 3) {
-        const error = new Error("E.V.O. coordinator limit reached. Wait five minutes before another dual-provider run.");
+        const error = new Error("E.V.O. coordinator limit reached. Wait five minutes before another four-provider run.");
         error.statusCode = 429;
         throw error;
       }
