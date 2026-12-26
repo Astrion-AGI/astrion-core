@@ -65,7 +65,7 @@ function boundedString(value, name, max) {
 function parseObject(raw, name, fields) {
   const source = typeof raw === "string" ? raw.trim().slice(0, 50000) : "";
   const candidates = [source];
-  const fencePattern = /```(?:json)?\\s*([\\s\\S]*?)\\s*```/gi;
+  const fencePattern = /```(?:json)?\s*([\s\S]*?)\s*```/gi;
   for (const match of source.matchAll(fencePattern)) candidates.push(match[1].trim());
 
   // Some compatible models wrap a JSON object in a short preamble or code fence.
@@ -77,7 +77,7 @@ function parseObject(raw, name, fields) {
       const ch = source[end];
       if (inString) {
         if (escaped) escaped = false;
-        else if (ch === "\\\\") escaped = true;
+        else if (ch === "\\") escaped = true;
         else if (ch === '"') inString = false;
         continue;
       }
