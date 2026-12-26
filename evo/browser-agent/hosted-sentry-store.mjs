@@ -51,7 +51,7 @@ export class HostedSentryStore {
       signal: AbortSignal.timeout(15000)
     });
     if (!response.ok) {
-      const detail = (await response.text().catch(() => "")).replace(/\\s+/g, " ").slice(0, 300);
+      const detail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 300);
       throw new Error("Hosted SENTRY storage failed (HTTP " + response.status + ")" + (detail ? ": " + detail : ""));
     }
     return response.json();
