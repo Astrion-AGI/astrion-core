@@ -27,6 +27,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Validate coordinator syntax
+        run: node --check evo/browser-agent/multi-ai-coordinator.mjs
+
       - name: Run isolated four-provider live test
         working-directory: evo/browser-agent
         env:
