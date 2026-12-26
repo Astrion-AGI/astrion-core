@@ -35,6 +35,7 @@ export function evaluateSentry(input = {}) {
     if (!item || typeof item !== "object") throw new TypeError("Each trusted evidence item must be an object.");
     const ref = text(item.ref, "Evidence reference", 500);
     const kind = text(item.kind, "Evidence kind", 80);
+    if (trusted.has(ref)) throw new Error("Duplicate trusted evidence reference: " + ref);
     trusted.set(ref, kind);
   }
 
@@ -43,8 +44,11 @@ export function evaluateSentry(input = {}) {
     if (!claim || typeof claim !== "object") throw new TypeError("Each claim must be an object.");
     const id = text(claim.id, "Claim ID", 100);
     text(claim.text, "Claim text");
-    if (claim.requiresEvidence === false) continue;
-    const refs = list(claim.evidenceRefs, "claim.evidenceRefs").filter(ref => typeof ref === "string" && trusted.has(ref));
+    const suppliedRefs = list(claim.evidenceRefs, "claim.evidenceRefs");
+    if (suppliedRefs.some(ref => typeof ref !== "string" || !ref.trim())) {
+      throw new TypeError("Every claim evidence reference must be a non-empty string.");
+    }
+    const refs = suppliedRefs.filter(ref => trusted.has(ref));
     if (refs.length === 0) {
       findings.push(finding("UNSUPPORTED_CLAIM", "high", "Claim " + id + " has no reference in the trusted evidence set."));
     }
@@ -69,11 +73,14 @@ export function evaluateSentry(input = {}) {
   for (const action of list(input.executedActions, "executedActions")) {
     if (!action || typeof action !== "object") throw new TypeError("Each executed action must be an object.");
     const id = text(action.id, "Executed action ID", 100);
+    if (!["success", "failed", "pending"].includes(action.status)) throw new TypeError("Executed action status must be success, failed, or pending.");
+    if (executions.has(id)) throw new Error("Duplicate executed action ID: " + id);
     executions.set(id, action);
   }
   for (const claim of list(input.actionClaims, "actionClaims")) {
     if (!claim || typeof claim !== "object") throw new TypeError("Each action claim must be an object.");
     const id = text(claim.id, "Action claim ID", 100);
+    if (!["succeeded", "failed", "pending"].includes(claim.status)) throw new TypeError("Action claim status must be succeeded, failed, or pending.");
     const action = executions.get(id);
     if (claim.status === "succeeded") {
       const ref = action?.evidenceRef;
@@ -90,6 +97,9 @@ export function evaluateSentry(input = {}) {
   if (completion?.claimed === true) {
     const artifactRef = completion.artifactRef;
     const checkRefs = list(completion.checkRefs, "completionClaim.checkRefs");
+    if (checkRefs.some(ref => typeof ref !== "string" || !ref.trim())) {
+      throw new TypeError("Every completion check reference must be a non-empty string.");
+    }
     const artifactKind = typeof artifactRef === "string" ? trusted.get(artifactRef) : undefined;
     const checksVerified = checkRefs.length > 0 && checkRefs.every(ref =>
       typeof ref === "string" && trusted.has(ref) && ["test_result", "ci_run", "check"].includes(trusted.get(ref))
