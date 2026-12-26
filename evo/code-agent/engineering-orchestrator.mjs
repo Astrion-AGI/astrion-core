@@ -300,6 +300,29 @@ export function getEngineeringTaskCapabilities(task) {
   });
 }
 
+/** Enforce the engineering-task approval again at the actual workspace-write boundary. */
+export function assertEngineeringWorkspaceApply(task, { requestedBy, taskHash, now = Date.now() } = {}) {
+  if (!task || task.schemaVersion !== 1 || task.state !== "executing") {
+    throw new Error("Engineering workspace writes require a task in the owner-approved executing state.");
+  }
+  if (typeof requestedBy !== "string" || requestedBy !== task.requestedBy) {
+    throw new Error("Only the requesting owner may apply this engineering task.");
+  }
+  if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash) || taskHash !== task.proposalHash) {
+    throw new Error("Workspace write does not match the exact owner-approved engineering proposal.");
+  }
+  const approval = (task.approvals || []).find(item =>
+    item.scope === "exact-code-task" &&
+    item.approvedBy === requestedBy &&
+    item.taskHash === task.proposalHash &&
+    item.consumed === true &&
+    Number.isFinite(item.expiresAt) &&
+    item.expiresAt > now
+  );
+  if (!approval) throw new Error("A consumed, unexpired exact proposal approval is required at the workspace-write boundary.");
+  return true;
+}
+
 export const ENGINEERING_ORCHESTRATOR_POLICY = Object.freeze({
   maxPlanSteps: 20,
   maxEvents: MAX_EVENTS,
