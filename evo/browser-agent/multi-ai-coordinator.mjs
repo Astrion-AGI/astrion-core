@@ -62,7 +62,7 @@ function boundedString(value, name, max) {
   }
   return value.trim();
 }
-function parseObject(raw, name, fields) {
+function parseObject(raw, name, fields, { allowSubset = false, required = [] } = {}) {
   const source = typeof raw === "string" ? raw.trim().slice(0, 50000) : "";
   const candidates = [source];
   const fencePattern = /```(?:json)?\s*([\s\S]*?)\s*```/gi;
@@ -99,7 +99,7 @@ function parseObject(raw, name, fields) {
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
       lastObject = parsed;
       const keys = Object.keys(parsed);
-      if (keys.length === fields.length && fields.every(key => Object.hasOwn(parsed, key))) {
+      if ((keys.length === fields.length && fields.every(key => Object.hasOwn(parsed, key))) ||\n          (allowSubset && required.every(key => Object.hasOwn(parsed, key)) && keys.every(key => fields.includes(key)))) {
         value = parsed;
         break;
       }
@@ -125,6 +125,22 @@ function parseObject(raw, name, fields) {
     const extra = keys.filter(key => !fields.includes(key));
     throw new Error(name + " returned an invalid response shape (keys=" + keys.join(",") +
       "; missing=" + missing.join(",") + "; extra=" + extra.join(",") + ").");
+  }
+  return value;
+}
+function normalizePlannerOutput(raw) {
+  const fields = ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"];
+  const value = parseObject(raw, "Groq planner", fields, { allowSubset: true, required: ["summary", "findings"] });
+  const missing = fields.filter(key => !Object.hasOwn(value, key));
+  if (missing.length) {
+    if (!Array.isArray(value.findings)) throw new Error("Groq planner returned invalid findings.");
+    const note = "Groq omitted required planning fields: " + missing.join(", ") + ". Treat this plan as incomplete.";
+    if (!Object.hasOwn(value, "assumptions")) value.assumptions = [];
+    if (!Object.hasOwn(value, "unknowns")) value.unknowns = [note];
+    if (!Object.hasOwn(value, "risks")) value.risks = ["Incomplete planner output; no execution or implementation is authorized."];
+    if (!Object.hasOwn(value, "nextSteps")) value.nextSteps = ["Repeat planning with the full required schema before relying on this proposal."];
+    if (!Object.hasOwn(value, "evidenceNeeded")) value.evidenceNeeded = ["Complete planner response with all required fields."];
+    if (!Object.hasOwn(value, "proposal")) value.proposal = "No complete proposal supplied; do not execute or implement.";
   }
   return value;
 }
@@ -286,7 +302,8 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
       maxOutputTokens: 4096, env
     });
     const planGuard = guarded(planRaw, "groq", "model");
-    const plan = validateWorkerOutput(planGuard, "Groq planner",
+    const plan = normalizePlannerOutput(planGuard);
+    validateWorkerOutput(JSON.stringify(plan), "Groq planner",
       ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"]);
     const reviewRaw = await requestModelPlan({
       provider: "openrouter", model: openrouter.model, instructions: REVIEW_INSTRUCTIONS,
@@ -314,7 +331,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     }
     const cloudflareRaw = await requestModelPlan({
       provider: "cloudflare", model: cloudflare.model, instructions: CLOUDFLARE_AUDIT_INSTRUCTIONS,
-      input: { task: safeTask, groqProposal: plan, openrouterReview: review, sambaNovaAudit: audit },
+      input: { task: safeTask, groqProposal: plan, openrouterReview: review, clodAudit: audit },
       fetchImpl: timedFetch, signal: controller.signal, env, maxOutputTokens: 1200
     });
     const cloudflareGuard = guarded(cloudflareRaw, "cloudflare", "model");
