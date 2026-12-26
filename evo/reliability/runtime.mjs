@@ -96,6 +96,7 @@ export class SentryRuntime {
     return reviewModelResponse({
       ...input,
       failureMemory: this.failureMemory,
+      calibration: this.calibrationReport(),
       evidenceRegistry: this.evidenceRegistry
     });
   }
