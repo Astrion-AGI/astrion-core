@@ -63,7 +63,7 @@ The live Supabase project migration is applied. That alone does not update an al
 - It requires an authenticated workspace owner and uses the installed ASTRION GitHub App credentials already configured for the worker.
 - The command can dispatch only `.github/workflows/evo-live-racing-proposal.yml` on `main`, with source ref fixed to `feat/astrion-racing-foundation`. Caller-supplied workflow names, refs, methods, tokens and arbitrary inputs are rejected.
 - A ten-minute in-process cooldown limits duplicate dispatches. GitHub Actions concurrency remains enabled as a second guard.
-- The GitHub App installation must grant **Actions: write** for this repository. Existing App ID, private key and installation ID must be available as Codespaces secrets: `ASTRION_GITHUB_APP_ID`, `ASTRION_GITHUB_PRIVATE_KEY`, and `ASTRION_GITHUB_INSTALLATION_ID`. No credential is exposed to the browser or Supabase queue.
+- The hosted control workflow grants its short-lived `GITHUB_TOKEN` **Actions: write** for this repository and passes it only to the hosted queue consumer. No additional GitHub App secrets are required for dispatch, and the token is never exposed to the browser or Supabase queue.
 - The E.V.O. dashboard asks for confirmation before queueing the dispatch. The worker reports only GitHub's 204 acceptance; a separate run monitor is still required to report provider results.
 - This capability does not create PRs, write source files, approve proposals, merge, publish or deploy. The workflow itself remains read-only and preserves the four-provider free-tier caps.
 
