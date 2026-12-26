@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { SentryRuntime } from "./runtime.mjs";
 
-const waitForNextMillisecond = () => new Promise(resolve => setTimeout(resolve, 3));
 
 test("SENTRY runtime persists and restores trusted evidence and verified failure lessons", () => {
   const runtime = new SentryRuntime();
@@ -69,11 +68,10 @@ test("runtime calibration accepts only distinct trusted final outcomes", () => {
     { id: "prediction-2", confidence: 0.8, evidenceRef: "calibration:success" }
   ]), /distinct outcome evidence reference/);
 });
-test("runtime persists confidence predictions and resolves them against trusted final outcomes", async () => {
+test("runtime persists confidence predictions and resolves them against trusted final outcomes", () => {
   const runtime = new SentryRuntime();
   runtime.recordConfidencePrediction({ id: "prediction-success", confidence: 0.9, modelId: "provider-a", taskRef: "task-1" });
   runtime.recordConfidencePrediction({ id: "prediction-failure", confidence: 0.8, modelId: "provider-a", taskRef: "task-2" });
-  await waitForNextMillisecond();
   runtime.recordTestResult({ ref: "outcome:success", testName: "task one validation", status: "success" });
   runtime.recordCiRun({ ref: "outcome:failure", workflow: "task two validation", conclusion: "failure" });
   runtime.resolveConfidencePrediction({ id: "prediction-success", evidenceRef: "outcome:success" });
@@ -85,7 +83,7 @@ test("runtime persists confidence predictions and resolves them against trusted 
   assert.equal(restored.calibrationReport().sampleSize, 2);
 });
 
-test("calibration ledger requires a distinct trusted outcome for every prediction", async () => {
+test("calibration ledger requires a distinct trusted outcome for every prediction", () => {
   const runtime = new SentryRuntime();
   runtime.recordConfidencePrediction({ id: "prediction-one", confidence: 0.7, modelId: "provider-a" });
   runtime.recordConfidencePrediction({ id: "prediction-two", confidence: 0.6, modelId: "provider-a" });
@@ -94,7 +92,7 @@ test("calibration ledger requires a distinct trusted outcome for every predictio
   runtime.resolveConfidencePrediction({ id: "prediction-one", evidenceRef: "outcome:one" });
   assert.throws(() => runtime.resolveConfidencePrediction({ id: "prediction-two", evidenceRef: "outcome:one" }), /distinct final outcome reference/);
 });
-test("poor verified calibration automatically warns on high-confidence response review", async () => {
+test("poor verified calibration automatically warns on high-confidence response review", () => {
   const runtime = new SentryRuntime();
   for (let index = 0; index < 20; index++) {
     const id = "calibration-prediction-" + index;
@@ -168,7 +166,7 @@ test("runtime refuses to emit snapshots beyond the durable storage size limit", 
   assert.throws(() => runtime.snapshot(), /exceeds the size limit/);
 });
 
-test("calibration refuses to resolve a prediction against evidence recorded beforehand", async () => {
+test("calibration refuses to resolve a prediction against evidence recorded beforehand", () => {
   const runtime = new SentryRuntime();
   runtime.recordTestResult({
     ref: "outcome:preexisting", testName: "prior validation", status: "success"
@@ -180,7 +178,7 @@ test("calibration refuses to resolve a prediction against evidence recorded befo
   }), /recorded after its confidence prediction/);
 });
 
-test("calibration preserves original evidence timestamps across snapshot restore", async () => {
+test("calibration preserves original evidence timestamps across snapshot restore", () => {
   const runtime = new SentryRuntime();
   runtime.recordConfidencePrediction({ id: "prediction-before", confidence: 0.9, modelId: "provider-a" });
   await waitForNextMillisecond();
