@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { chmod, mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 
@@ -35,11 +35,19 @@ export class SentrySnapshotStore {
       // mkdir mode is ignored for an existing directory; enforce private state storage.
       await chmod(path.dirname(this.filePath), 0o700);
       const temporary = this.filePath + "." + crypto.randomBytes(8).toString("hex") + ".tmp";
+      let fileHandle;
       try {
-        await writeFile(temporary, serialized, { mode: 0o600, flag: "wx" });
+        fileHandle = await open(temporary, "wx", 0o600);
+        await fileHandle.writeFile(serialized, "utf8");
+        await fileHandle.sync();
+        await fileHandle.close();
+        fileHandle = undefined;
         await rename(temporary, this.filePath);
+        // Persist the rename itself, not just the snapshot bytes.
+        const directoryHandle = await open(path.dirname(this.filePath), "r");
+        try { await directoryHandle.sync(); } finally { await directoryHandle.close(); }
       } catch (error) {
-        const { unlink } = await import("node:fs/promises");
+        await fileHandle?.close().catch(() => {});
         await unlink(temporary).catch(() => {});
         throw error;
       }
