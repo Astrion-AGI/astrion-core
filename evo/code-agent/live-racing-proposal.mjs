@@ -18,7 +18,7 @@ if (!/^[A-Za-z0-9._/-]{1,120}$/.test(sourceRef) || sourceRef.includes("..") || s
 if (!process.env.GITHUB_TOKEN) throw new Error("GitHub read-only token is required to verify source CI evidence.");
 
 const baseSha = execFileSync("git", ["-C", sourceDir, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-const checkUrl = "https://api.github.com/repos/" + repository + "/commits/" + baseSha + "/check-runs";
+const checkUrl = "https://api.github.com/repos/" + repository + "/commits/" + baseSha + "/check-runs?per_page=100";
 const checksResponse = await fetch(checkUrl, {
   headers: {
     authorization: "Bearer " + process.env.GITHUB_TOKEN,
