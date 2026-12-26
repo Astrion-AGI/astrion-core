@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSpecialistAssignments, createSpecialistBrief, runSpecialistReview, buildSpecialistSynthesis, executeAndPersistSpecialistTeam, synthesizeSpecialistRun } from "./specialist-coordinator.mjs";
+import { buildSpecialistAssignments, createSpecialistBrief, runSpecialistReview, buildSpecialistSynthesis, executeAndPersistSpecialistTeam, synthesizeSpecialistRun, createDeepSeekSpecialistInvoker } from "./specialist-coordinator.mjs";
 
 const brief = () => createSpecialistBrief({ taskId: "task-12345678", objective: "Review a bounded engineering proposal",
   constraints: ["No writes", "No paid fallback"], sources: [{ ref: "PR-50" }],
@@ -122,4 +122,26 @@ test("pre-aborted task never invokes a specialist provider", async () => {
     invokeSpecialist: async () => { calls++; return answer(); } });
   assert.equal(calls, 0);
   assert.equal(run.outcomes[0].outcome, "cancelled");
+});
+
+test("DeepSeek specialist invoker uses the trusted env key and fixed provider endpoint", async () => {
+  let observed;
+  const invoke = createDeepSeekSpecialistInvoker({
+    env: { ASTRION_DEEPSEEK_API_KEY: "mock-deepseek-secret" },
+    fetchImpl: async (url, options) => {
+      observed = { url, options };
+      return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(answer("architecture reviewed")) } }] }) };
+    }
+  });
+  const output = await invoke({ role: "architecture", provider: "deepseek", brief: brief(), signal: undefined });
+  assert.equal(observed.url, "https://api.deepseek.com/chat/completions");
+  assert.equal(observed.options.headers.authorization, "Bearer mock-deepseek-secret");
+  assert.equal(JSON.parse(output).findings[0], "architecture reviewed");
+  assert.equal(observed.options.body.includes("mock-deepseek-secret"), false);
+});
+
+test("DeepSeek specialist invoker refuses non-DeepSeek roles/providers", async () => {
+  const invoke = createDeepSeekSpecialistInvoker({ env: {} });
+  await assert.rejects(() => invoke({ role: "security", provider: "deepseek", brief: brief() }), /only serve configured/);
+  await assert.rejects(() => invoke({ role: "architecture", provider: "anthropic", brief: brief() }), /only accepts the DeepSeek/);
 });
