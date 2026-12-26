@@ -99,7 +99,8 @@ function parseObject(raw, name, fields, { allowSubset = false, required = [] } =
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
       lastObject = parsed;
       const keys = Object.keys(parsed);
-      if ((keys.length === fields.length && fields.every(key => Object.hasOwn(parsed, key))) ||\n          (allowSubset && required.every(key => Object.hasOwn(parsed, key)) && keys.every(key => fields.includes(key)))) {
+      if ((keys.length === fields.length && fields.every(key => Object.hasOwn(parsed, key))) ||
+          (allowSubset && required.every(key => Object.hasOwn(parsed, key)) && keys.every(key => fields.includes(key)))) {
         value = parsed;
         break;
       }
