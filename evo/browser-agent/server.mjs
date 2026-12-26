@@ -461,12 +461,14 @@ const server = http.createServer(async (req, res) => {
       const groqReady = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_GROQ_API_KEY?.trim());
       const openrouterReady = process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_OPENROUTER_API_KEY?.trim());
       const sambanovaReady = process.env.ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_SAMBANOVA_API_KEY?.trim());
+      const cloudflareReady = process.env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_CLOUDFLARE_API_TOKEN?.trim()) && /^[a-f0-9]{32}$/i.test(process.env.ASTRION_CLOUDFLARE_ACCOUNT_ID || "");
       return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: planner.configured, aiProvider: planner.provider, aiProviderSupported: planner.supported, aiModel: planner.model, aiCredentialVariable: planner.credentialVariable, coordinator: { ready: groqReady && openrouterReady && sambanovaReady && cloudflareReady, groqReady, openrouterReady, sambanovaReady, cloudflareReady, mode: "groq-planner_then_openrouter-review_then_sambanova-audit_then-cloudflare-final-audit" } });
     }
     if (req.url === "/coordinator/status" && req.method === "GET") {
       const groqReady = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_GROQ_API_KEY?.trim());
       const openrouterReady = process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_OPENROUTER_API_KEY?.trim());
       const sambanovaReady = process.env.ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_SAMBANOVA_API_KEY?.trim());
+      const cloudflareReady = process.env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_CLOUDFLARE_API_TOKEN?.trim()) && /^[a-f0-9]{32}$/i.test(process.env.ASTRION_CLOUDFLARE_ACCOUNT_ID || "");
       return json(res, 200, { ready: groqReady && openrouterReady && sambanovaReady && cloudflareReady, groqReady, openrouterReady, sambanovaReady, cloudflareReady, providers: { planner: "groq/openai-gpt-oss-20b", reviewer: "openrouter/openrouter-free", auditor: "sambanova/gpt-oss-120b", finalAuditor: "cloudflare/@cf/zai-org/glm-4.7-flash" }, executionEnabled: false, ownerApprovalRequired: true, sambanovaDailySafetyCap: 18, cloudflareDailySafetyCap: 10 });
     }
     if (req.url === "/coordinator/history" && req.method === "GET") {
