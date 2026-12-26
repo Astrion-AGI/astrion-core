@@ -622,11 +622,12 @@ func _build_track_lighting() -> void:
 
 func _build_circuit_reflection_probe() -> void:
 	# One low-resolution, one-shot cubemap gives metallic bodywork environment reflections.
-	var probe := ReflectionProbe3D.new()
+	var probe := ReflectionProbe.new()
 	probe.name = "ASTRIONCircuitReflectionProbe"
 	probe.position = Vector3(0.0, 10.0, 0.0)
 	probe.size = Vector3(300.0, 64.0, 400.0)
-	probe.resolution = ReflectionProbe.RESOLUTION_128
+	probe.mesh_lod_threshold = 1.5
+	probe.max_distance = 260.0
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	probe.box_projection = true
 	probe.enable_shadows = false
