@@ -26,6 +26,7 @@ SET search_path = pg_catalog, private, auth
 AS $$
 DECLARE
   v_row private.evo_browser_sentry_state;
+  v_saved boolean := false;
 BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
@@ -69,9 +70,10 @@ BEGIN
     VALUES (p_requested_by, 1, p_snapshot)
     ON CONFLICT (requested_by) DO NOTHING
     RETURNING * INTO v_row;
+    v_saved := FOUND;
   END IF;
 
-  IF NOT FOUND THEN
+  IF NOT v_saved THEN
     UPDATE private.evo_browser_sentry_state
        SET revision = revision + 1,
            snapshot = p_snapshot,
@@ -79,9 +81,10 @@ BEGIN
      WHERE requested_by = p_requested_by
        AND revision = p_expected_revision
      RETURNING * INTO v_row;
+    v_saved := FOUND;
   END IF;
 
-  IF NOT FOUND THEN
+  IF NOT v_saved THEN
     RAISE EXCEPTION 'SENTRY snapshot revision conflict' USING ERRCODE = '40001';
   END IF;
   RETURN jsonb_build_object('revision', v_row.revision, 'snapshot', v_row.snapshot);
