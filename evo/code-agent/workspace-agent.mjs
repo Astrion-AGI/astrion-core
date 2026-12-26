@@ -99,9 +99,21 @@ export async function readWorkspaceFile({ taskId, filePath }) {
   return { path: relative, sizeBytes: info.size, sha: blobSha(content), content };
 }
 
+function applyExactReplacement(file, current) {
+  if (typeof current !== "string" || typeof file.search !== "string" || typeof file.replace !== "string" ||
+      !/^[a-f0-9]{40}$/.test(file.resultSha || "")) {
+    throw new Error("An exact replacement requires current file content and a pre-reviewed result SHA.");
+  }
+  const occurrences = current.split(file.search).length - 1;
+  if (occurrences !== 1) throw new Error("Exact replacement must match once in the current file.");
+  const updated = current.replace(file.search, file.replace);
+  if (blobSha(updated) !== file.resultSha) throw new Error("Exact replacement result does not match its reviewed result SHA.");
+  return updated;
+}
+
 export async function createWorkspaceTask({ taskId, task, approval, requestedBy }) {
   const validated = validateCodeTask(task);
-  const totalBytes = validated.files.reduce((sum, file) => sum + Buffer.byteLength(file.content, "utf8"), 0);
+  const totalBytes = validated.files.reduce((sum, file) => sum + Buffer.byteLength(file.content ?? (file.search + file.replace), "utf8"), 0);
   if (totalBytes > CODE_AGENT_LIMITS.maxTaskBytes) throw new Error("Task exceeds the 1 MB aggregate content limit.");
   const branch = validateCodeBranch(approval?.branch);
   const digest = taskDigest(validated);
@@ -136,10 +148,11 @@ export async function createWorkspaceTask({ taskId, task, approval, requestedBy 
         currentSha = blobSha(current);
       } catch (error) { if (error.code !== "ENOENT") throw error; }
       if (file.operation === "create" && currentSha !== null) throw new Error("Create refused because the file already exists: " + relative);
-      if (file.operation === "update" && currentSha !== file.expectedSha) throw new Error("Update refused because the file changed since review: " + relative);
+      if (["update", "replace"].includes(file.operation) && currentSha !== file.expectedSha) throw new Error("Update refused because the file changed since review: " + relative);
+      const content = file.operation === "replace" ? applyExactReplacement(file, current) : file.content;
       await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
       const temp = target + ".evo-" + approval.nonce + ".tmp";
-      await writeFile(temp, file.content, { encoding: "utf8", flag: "wx", mode: 0o600 });
+      await writeFile(temp, content, { encoding: "utf8", flag: "wx", mode: 0o600 });
       await rename(temp, target);
     }
     consumedApprovals.add(approval.nonce);
@@ -261,12 +274,13 @@ export async function applyWorkspaceTaskChanges({ taskId, task, approval, reques
     catch (error) { if (error.code !== "ENOENT") throw error; }
     const currentSha = current === null ? null : blobSha(current);
     if (file.operation === "create" && currentSha !== null) throw new Error("Create refused because the file already exists: " + relative);
-    if (file.operation === "update" && currentSha !== file.expectedSha) throw new Error("Update refused because the file changed since review: " + relative);
+    if (["update", "replace"].includes(file.operation) && currentSha !== file.expectedSha) throw new Error("Update refused because the file changed since review: " + relative);
+    const content = file.operation === "replace" ? applyExactReplacement(file, current) : file.content;
     originals.push({ target, content: current });
     await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
     const temp = target + ".evo-" + approval.nonce + ".tmp";
-    await writeFile(temp, file.content, { encoding: "utf8", flag: "wx", mode: 0o600 });
-    staged.push({ target, temp, content: file.content });
+    await writeFile(temp, content, { encoding: "utf8", flag: "wx", mode: 0o600 });
+    staged.push({ target, temp, content });
     }
   } catch (error) {
     for (const item of staged) await unlink(item.temp).catch(() => {});
