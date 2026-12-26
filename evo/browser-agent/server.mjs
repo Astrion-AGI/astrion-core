@@ -460,12 +460,14 @@ const server = http.createServer(async (req, res) => {
       const planner = getProviderConfiguration();
       const groqReady = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_GROQ_API_KEY?.trim());
       const openrouterReady = process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_OPENROUTER_API_KEY?.trim());
-      return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: planner.configured, aiProvider: planner.provider, aiProviderSupported: planner.supported, aiModel: planner.model, aiCredentialVariable: planner.credentialVariable, coordinator: { ready: groqReady && openrouterReady, groqReady, openrouterReady, mode: "groq-planner_then_openrouter-review" } });
+      const sambanovaReady = process.env.ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_SAMBANOVA_API_KEY?.trim());
+      return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: planner.configured, aiProvider: planner.provider, aiProviderSupported: planner.supported, aiModel: planner.model, aiCredentialVariable: planner.credentialVariable, coordinator: { ready: groqReady && openrouterReady && sambanovaReady, groqReady, openrouterReady, sambanovaReady, mode: "groq-planner_then_openrouter-review_then_sambanova-audit" } });
     }
     if (req.url === "/coordinator/status" && req.method === "GET") {
       const groqReady = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_GROQ_API_KEY?.trim());
       const openrouterReady = process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_OPENROUTER_API_KEY?.trim());
-      return json(res, 200, { ready: groqReady && openrouterReady, groqReady, openrouterReady, providers: { planner: "groq/openai-gpt-oss-20b", reviewer: "openrouter/openrouter-free" }, executionEnabled: false, ownerApprovalRequired: true });
+      const sambanovaReady = process.env.ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_SAMBANOVA_API_KEY?.trim());
+      return json(res, 200, { ready: groqReady && openrouterReady && sambanovaReady, groqReady, openrouterReady, sambanovaReady, providers: { planner: "groq/openai-gpt-oss-20b", reviewer: "openrouter/openrouter-free", auditor: "sambanova/gpt-oss-120b" }, executionEnabled: false, ownerApprovalRequired: true, sambanovaDailySafetyCap: 18 });
     }
     if (req.url === "/coordinator/history" && req.method === "GET") {
       return json(res, 200, { records: await coordinatorStore.list(20) });
