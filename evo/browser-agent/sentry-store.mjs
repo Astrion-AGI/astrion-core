@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 
@@ -32,6 +32,8 @@ export class SentrySnapshotStore {
     }
     this.#queue = this.#queue.catch(() => {}).then(async () => {
       await mkdir(path.dirname(this.filePath), { recursive: true, mode: 0o700 });
+      // mkdir mode is ignored for an existing directory; enforce private state storage.
+      await chmod(path.dirname(this.filePath), 0o700);
       const temporary = this.filePath + "." + crypto.randomBytes(8).toString("hex") + ".tmp";
       try {
         await writeFile(temporary, serialized, { mode: 0o600, flag: "wx" });
