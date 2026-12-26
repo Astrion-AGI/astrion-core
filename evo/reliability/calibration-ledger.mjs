@@ -77,7 +77,7 @@ export class SentryCalibrationLedger {
     if (prior.recordedAt !== null) {
       const predictionTime = Date.parse(prior.recordedAt);
       const outcomeTime = Date.parse(outcome.recordedAt);
-      if (!Number.isFinite(outcomeTime) || outcomeTime < predictionTime) {
+      if (!Number.isFinite(outcomeTime) || outcomeTime <= predictionTime) {
         throw new Error("Calibration outcome must be host-recorded after its confidence prediction.");
       }
     }
