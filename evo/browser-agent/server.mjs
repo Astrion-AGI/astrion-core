@@ -9,6 +9,7 @@ import { validateAction, isBlockedButton, isBlockedLink, isSensitiveInput, asser
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 import { generateNextAction } from "./planner.mjs";
 import { getProviderConfiguration } from "./model-providers.mjs";
+import { coordinateTask, createCoordinatorStore } from "./multi-ai-coordinator.mjs";
 import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
 import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-policy.mjs";
 import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
@@ -40,6 +41,8 @@ const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), "
 const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
 const plannerRequests = [];
+const coordinatorRequests = [];
+const coordinatorStore = createCoordinatorStore();
 let context;
 let page;
 let pinnedProxy;
@@ -324,7 +327,23 @@ const server = http.createServer(async (req, res) => {
     uptimeSeconds: Math.floor(process.uptime()),
     browserOpen: !!(page && !page.isClosed()),
     currentUrl: page && !page.isClosed() ? page.url() : null,
-    plannerConfigured: planner.configured,
+    plannerConfigured: planner.configured || (
+      process.env.ASTRION_EVO_FREE_PROVIDER === "openrouter" &&
+      process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" &&
+      Boolean(process.env.ASTRION_OPENROUTER_API_KEY?.trim())?.trim()
+    ) || (
+      process.env.ASTRION_EVO_FREE_PROVIDER === "groq" &&
+      process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" &&
+      Boolean(process.env.ASTRION_GROQ_API_KEY?.trim())?.trim()
+    ),
+    freeTierPlanner: {
+      provider: ["groq", "openrouter"].includes(process.env.ASTRION_EVO_FREE_PROVIDER) ? process.env.ASTRION_EVO_FREE_PROVIDER : null,
+      ready: process.env.ASTRION_EVO_FREE_PROVIDER === "openrouter"
+        ? process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_OPENROUTER_API_KEY?.trim())
+        : process.env.ASTRION_EVO_FREE_PROVIDER === "groq"
+          ? process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_GROQ_API_KEY?.trim())
+          : false
+    },
     plannerProvider: planner.provider,
     plannerProviderSupported: planner.supported,
     plannerModel: planner.model,
@@ -439,7 +458,37 @@ const server = http.createServer(async (req, res) => {
     if (req.url === "/csrf" && req.method === "GET") return json(res, 200, { csrfToken: createCsrfToken(TOKEN) });
     if (req.url === "/status" && req.method === "GET") {
       const planner = getProviderConfiguration();
-      return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: planner.configured, aiProvider: planner.provider, aiProviderSupported: planner.supported, aiModel: planner.model, aiCredentialVariable: planner.credentialVariable });
+      const groqReady = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_GROQ_API_KEY?.trim());
+      const openrouterReady = process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_OPENROUTER_API_KEY?.trim());
+      const sambanovaReady = process.env.ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_SAMBANOVA_API_KEY?.trim());
+      const cloudflareReady = process.env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_CLOUDFLARE_API_TOKEN?.trim()) && /^[a-f0-9]{32}$/i.test(process.env.ASTRION_CLOUDFLARE_ACCOUNT_ID || "");
+      return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: planner.configured, aiProvider: planner.provider, aiProviderSupported: planner.supported, aiModel: planner.model, aiCredentialVariable: planner.credentialVariable, coordinator: { ready: groqReady && openrouterReady && sambanovaReady && cloudflareReady, groqReady, openrouterReady, sambanovaReady, cloudflareReady, mode: "groq-planner_then_openrouter-review_then_sambanova-audit_then-cloudflare-final-audit" } });
+    }
+    if (req.url === "/coordinator/status" && req.method === "GET") {
+      const groqReady = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_GROQ_API_KEY?.trim());
+      const openrouterReady = process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_OPENROUTER_API_KEY?.trim());
+      const sambanovaReady = process.env.ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_SAMBANOVA_API_KEY?.trim());
+      const cloudflareReady = process.env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_CLOUDFLARE_API_TOKEN?.trim()) && /^[a-f0-9]{32}$/i.test(process.env.ASTRION_CLOUDFLARE_ACCOUNT_ID || "");
+      return json(res, 200, { ready: groqReady && openrouterReady && sambanovaReady && cloudflareReady, groqReady, openrouterReady, sambanovaReady, cloudflareReady, providers: { planner: "groq/openai-gpt-oss-20b", reviewer: "openrouter/openrouter-free", auditor: "sambanova/gpt-oss-120b", finalAuditor: "cloudflare/@cf/zai-org/glm-4.7-flash" }, executionEnabled: false, ownerApprovalRequired: true, sambanovaDailySafetyCap: 18, cloudflareDailySafetyCap: 10 });
+    }
+    if (req.url === "/coordinator/history" && req.method === "GET") {
+      return json(res, 200, { records: await coordinatorStore.list(20) });
+    }
+    if (req.url === "/coordinator" && req.method === "POST") {
+      const now = Date.now();
+      while (coordinatorRequests.length && coordinatorRequests[0] < now - 5 * 60_000) coordinatorRequests.shift();
+      if (coordinatorRequests.length >= 3) {
+        const error = new Error("E.V.O. coordinator limit reached. Wait five minutes before another four-provider run.");
+        error.statusCode = 429;
+        throw error;
+      }
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => key !== "task")) {
+        throw new Error("Coordinator request must contain only a task object.");
+      }
+      coordinatorRequests.push(now);
+      const result = await coordinateTask({ task: input.task, store: coordinatorStore });
+      return json(res, 200, result);
     }
     if (req.url === "/navigate" && req.method === "POST") {
       const { url } = await body(req), target = validatePublicUrl(url);

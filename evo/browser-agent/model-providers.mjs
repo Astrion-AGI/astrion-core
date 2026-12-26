@@ -36,6 +36,25 @@ const PROVIDERS = Object.freeze({
     modelEnv: "ASTRION_GROQ_MODEL",
     defaultModel: "openai/gpt-oss-20b",
     kind: "chat"
+  },
+  openrouter: {
+    endpoint: "https://openrouter.ai/api/v1/chat/completions",
+    keyEnv: "ASTRION_OPENROUTER_API_KEY",
+    defaultModel: "openrouter/free",
+    kind: "chat",
+    freeOnly: true
+  },
+  sambanova: {
+    endpoint: "https://api.sambanova.ai/v1/chat/completions",
+    keyEnv: "ASTRION_SAMBANOVA_API_KEY",
+    defaultModel: "gpt-oss-120b",
+    kind: "chat"
+  },
+  cloudflare: {
+    endpoint: "https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/run/{MODEL}",
+    keyEnv: "ASTRION_CLOUDFLARE_API_TOKEN",
+    defaultModel: "@cf/zai-org/glm-4.7-flash",
+    kind: "cloudflare"
   }
 });
 
@@ -45,14 +64,21 @@ export function listSupportedProviders() {
 
 // Report safe configuration metadata only; never expose credential values.
 export function getProviderConfiguration({ env = process.env } = {}) {
-  const provider = env.ASTRION_EVO_PROVIDER || "openai";
+  const freeProvider = env.ASTRION_EVO_FREE_PROVIDER;
+  const provider = freeProvider || env.ASTRION_EVO_PROVIDER || "openai";
   const config = PROVIDERS[provider];
   if (!config) return { provider, supported: false, configured: false, model: null, credentialVariable: null };
   const primaryKey = typeof env[config.keyEnv] === "string" ? env[config.keyEnv].trim() : "";
   const fallbackKey = config.fallbackKeyEnv && typeof env[config.fallbackKeyEnv] === "string" ? env[config.fallbackKeyEnv].trim() : "";
   const credentialVariable = primaryKey ? config.keyEnv : fallbackKey ? config.fallbackKeyEnv : config.keyEnv;
-  const model = (config.modelEnv && env[config.modelEnv]) || env.ASTRION_EVO_MODEL || config.defaultModel;
-  return { provider, supported: true, configured: Boolean(primaryKey || fallbackKey), model, credentialVariable };
+  const confirmationEnv = { groq: "ASTRION_GROQ_FREE_TIER_CONFIRMED", openrouter: "ASTRION_OPENROUTER_FREE_TIER_CONFIRMED", cloudflare: "ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED" }[provider];
+  const freeTierConfirmed = provider === "cloudflare"
+    ? env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED === "true" && /^[a-f0-9]{32}$/i.test(env.ASTRION_CLOUDFLARE_ACCOUNT_ID || "")
+    : !freeProvider || !confirmationEnv || env[confirmationEnv] === "true";
+  const model = freeProvider === "groq" ? "openai/gpt-oss-20b"
+    : freeProvider === "openrouter" ? "openrouter/free"
+      : (config.modelEnv && env[config.modelEnv]) || env.ASTRION_EVO_MODEL || config.defaultModel;
+  return { provider, supported: true, configured: Boolean(primaryKey || fallbackKey) && freeTierConfirmed, model, credentialVariable };
 }
 
 export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, maxOutputTokens = 350, env = process.env } = {}) {
@@ -66,8 +92,18 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
     error.statusCode = 503;
     throw error;
   }
-  const selectedModel = model || (config.modelEnv ? env[config.modelEnv] : "") || env.ASTRION_EVO_MODEL || config.defaultModel;
+  const selectedModel = model || (provider === "openrouter" ? env.ASTRION_OPENROUTER_MODEL : (config.modelEnv ? env[config.modelEnv] : "")) || env.ASTRION_EVO_MODEL || config.defaultModel;
   const prompt = typeof input === "string" ? input : JSON.stringify(input);
+  if (provider === "cloudflare") {
+    if (env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED !== "true") throw new Error("Cloudflare free-tier use is not explicitly confirmed; no provider request was sent.");
+    const accountId = typeof env.ASTRION_CLOUDFLARE_ACCOUNT_ID === "string" ? env.ASTRION_CLOUDFLARE_ACCOUNT_ID.trim() : "";
+    if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("Cloudflare Account ID is missing or invalid; no provider request was sent.");
+    if (selectedModel !== "@cf/zai-org/glm-4.7-flash") throw new TypeError("Cloudflare coordinator is pinned to the free-plan GLM-4.7-Flash model.");
+    return { url: config.endpoint.replace("{ACCOUNT_ID}", accountId).replace("{MODEL}", selectedModel), options: { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ messages: [{ role: "system", content: instructions }, { role: "user", content: prompt }], max_tokens: maxOutputTokens }), signal } };
+  }
+  if (config.freeOnly && selectedModel !== "openrouter/free" && !selectedModel.endsWith(":free")) {
+    throw new TypeError("OpenRouter is restricted to explicitly free models; use openrouter/free or a :free model ID.");
+  }
   let headers;
   let body;
   if (config.kind === "responses") {
@@ -110,6 +146,11 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
 }
 
 export function extractProviderText(provider, data) {
+  if (provider === "cloudflare") {
+    if (typeof data?.result?.response === "string") return data.result.response.trim();
+    const cloudflareContent = data?.result?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.message?.content;
+    return typeof cloudflareContent === "string" ? cloudflareContent.trim() : "";
+  }
   if (provider === "openai") {
     if (typeof data?.output_text === "string" && data.output_text.trim()) return data.output_text;
     const parts = [];

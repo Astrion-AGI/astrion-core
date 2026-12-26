@@ -155,3 +155,17 @@ Automatic retry is deliberately limited to transient failures on idempotent read
 The event table records claims, completions, retry scheduling, lease recovery, failures and dead-letter outcomes. It does not copy command payloads, page content or credentials. The event table is not exposed to anon/authenticated roles.
 
 **Deployment status:** this migration and worker update are proposed code until merged and applied to Supabase. The existing live queue does not gain these fields or behaviors merely because this code is in Git. The worker still runs in Codespaces; a durable Codespaces-independent queue consumer remains a separate release gate.
+
+## E.V.O. multi-AI coordinator
+
+The authenticated dashboard includes a bounded four-provider coordinator for three workstreams: **research**, **skills**, and **engineering**. Groq (pinned to `openai/gpt-oss-20b`) creates the evidence-first proposal. OpenRouter (pinned to `openrouter/free`) independently challenges it. SambaNova (pinned to `gpt-oss-120b`) performs an independent audit. Cloudflare Workers AI (pinned to `@cf/zai-org/glm-4.7-flash`) performs the final independent audit through the account-scoped REST API. The coordinator stores all four outputs in an append-only JSONL ledger under `~/.astrion/coordinator/ledger.jsonl` in the Codespace or local home directory.
+
+All four workers must be explicitly enabled in the trusted server environment:
+
+- `ASTRION_GROQ_API_KEY` and `ASTRION_GROQ_FREE_TIER_CONFIRMED=true`
+- `ASTRION_OPENROUTER_API_KEY` and `ASTRION_OPENROUTER_FREE_TIER_CONFIRMED=true`
+- `ASTRION_SAMBANOVA_API_KEY` and `ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED=true`\n- `ASTRION_CLOUDFLARE_API_TOKEN`, `ASTRION_CLOUDFLARE_ACCOUNT_ID`, and `ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED=true`
+
+The dashboard exposes readiness booleans only. The coordinator refuses to run if any provider is missing or not explicitly confirmed. SambaNova requests are capped locally at 18 per UTC day and Cloudflare at 10 per UTC day; each attempted audit reserves a slot before its provider request, including failed requests. Cloudflare uses the documented Workers Free model `@cf/zai-org/glm-4.7-flash`, not paid-only DeepSeek V4.1 Flash. The 10-call cap is a conservative local guard, not a meter of Cloudflare Neurons; monitor the Cloudflare usage dashboard and keep the account on Workers Free. Cloudflare documents 10,000 free Neurons per day and states that over-limit requests on Workers Free fail rather than being billed. It does not switch providers, retry against paid models, or execute code. It is rate-limited to three runs per five minutes. AI outputs remain untrusted proposals: positive reviews mean **ready for owner review only**. File writes, engineering task approval, commits, merges and deployments remain outside the coordinator and require their existing explicit owner gates.
+
+Authenticated API routes: `GET /coordinator/status`, `GET /coordinator/history`, and `POST /coordinator` with a JSON body containing a `task` object (`domain`, `objective`, optional `context`, optional `evidence`). The dashboard is the preferred interface.

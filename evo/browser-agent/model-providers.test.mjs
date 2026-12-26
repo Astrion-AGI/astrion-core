@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildProviderRequest, extractProviderText, getProviderConfiguration, listSupportedProviders, requestModelPlan } from "./model-providers.mjs";
 
 test("exposes the four core providers plus optional Groq execution backend", () => {
-  assert.deepEqual(listSupportedProviders(), ["openai", "anthropic", "deepseek", "qwen", "groq"]);
+  assert.deepEqual(listSupportedProviders(), ["openai", "anthropic", "deepseek", "qwen", "groq", "openrouter", "sambanova", "cloudflare"]);
 });
 
 test("builds OpenAI Responses requests without storing prompts", () => {
@@ -47,12 +47,26 @@ test("requires provider-specific server credentials and rejects unknown provider
   assert.throws(() => buildProviderRequest({ provider: "other", apiKey: "x" }), /Unsupported/);
 });
 
+test("builds Cloudflare REST requests with a pinned Workers Free model and account-scoped endpoint", () => {
+  const request = buildProviderRequest({
+    provider: "cloudflare", apiKey: "cf-token", instructions: "system", input: "task",
+    env: { ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true" }
+  });
+  assert.equal(request.url, "https://api.cloudflare.com/client/v4/accounts/" + "a".repeat(32) + "/ai/run/@cf/zai-org/glm-4.7-flash");
+  assert.equal(request.options.headers.authorization, "Bearer cf-token");
+  assert.deepEqual(JSON.parse(request.options.body).messages, [{ role: "system", content: "system" }, { role: "user", content: "task" }]);
+  assert.throws(() => buildProviderRequest({ provider: "cloudflare", apiKey: "cf-token", instructions: "s", input: "u", env: { ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32) } }), /not explicitly confirmed/);
+  assert.throws(() => buildProviderRequest({ provider: "cloudflare", apiKey: "cf-token", instructions: "s", input: "u", env: { ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true" } }), /Account ID is missing or invalid/);
+  assert.throws(() => buildProviderRequest({ provider: "cloudflare", apiKey: "cf-token", model: "@cf/deepseek-ai/deepseek-v4.1-flash-1017", instructions: "s", input: "u", env: { ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true" } }), /pinned to the free-plan/);
+});
+
 test("extracts provider-specific text response formats", () => {
   assert.equal(extractProviderText("openai", { output_text: "{\"status\":\"done\"}" }), "{\"status\":\"done\"}");
   assert.equal(extractProviderText("anthropic", { content: [{ type: "text", text: "claude output" }] }), "claude output");
   assert.equal(extractProviderText("deepseek", { choices: [{ message: { content: "{\"status\":\"ask\"}" } }] }), "{\"status\":\"ask\"}");
   assert.equal(extractProviderText("qwen", { choices: [{ message: { content: [{ type: "text", text: "qwen output" }] } }] }), "qwen output");
   assert.equal(extractProviderText("groq", { choices: [{ message: { content: "groq output" } }] }), "groq output");
+  assert.equal(extractProviderText("cloudflare", { result: { response: "cloudflare output" } }), "cloudflare output");
 });
 
 test("sends requests only to fixed provider endpoints", async () => {
@@ -173,4 +187,41 @@ test("shared provider boundary rejects missing trusted instructions and unserial
     fetchImpl: async () => { calls++; throw new Error("provider must not be called"); }
   }), /Model input must be serializable/);
   assert.equal(calls, 0);
+});
+
+
+test("OpenRouter uses its fixed endpoint and free router, rejecting paid model IDs", () => {
+  const request = buildProviderRequest({ provider: "openrouter", apiKey: "router-test", instructions: "system", input: "task", env: {} });
+  assert.equal(request.url, "https://openrouter.ai/api/v1/chat/completions");
+  assert.equal(request.options.headers.authorization, "Bearer router-test");
+  assert.equal(JSON.parse(request.options.body).model, "openrouter/free");
+  assert.throws(() => buildProviderRequest({ provider: "openrouter", apiKey: "router-test", model: "openai/gpt-4o", instructions: "s", input: "u", env: {} }), /restricted to explicitly free/);
+  const freeModel = buildProviderRequest({ provider: "openrouter", apiKey: "router-test", model: "google/gemma-4-31b-it:free", instructions: "s", input: "u", env: {} });
+  assert.equal(JSON.parse(freeModel.options.body).model, "google/gemma-4-31b-it:free");
+});
+
+test("OpenRouter requires its trusted server credential", () => {
+  assert.throws(() => buildProviderRequest({ provider: "openrouter", env: {} }), /ASTRION_OPENROUTER_API_KEY/);
+});
+
+
+test("reports the effective free-tier provider and requires its explicit confirmation", () => {
+  assert.deepEqual(getProviderConfiguration({ env: {
+    ASTRION_EVO_PROVIDER: "openai",
+    ASTRION_EVO_FREE_PROVIDER: "groq",
+    ASTRION_GROQ_API_KEY: "groq-secret",
+    ASTRION_GROQ_FREE_TIER_CONFIRMED: "true",
+    ASTRION_GROQ_MODEL: "ignored-paid-or-custom-model"
+  }}), {
+    provider: "groq", supported: true, configured: true,
+    model: "openai/gpt-oss-20b", credentialVariable: "ASTRION_GROQ_API_KEY"
+  });
+  assert.deepEqual(getProviderConfiguration({ env: {
+    ASTRION_EVO_PROVIDER: "openai",
+    ASTRION_EVO_FREE_PROVIDER: "openrouter",
+    ASTRION_OPENROUTER_API_KEY: "router-secret"
+  }}), {
+    provider: "openrouter", supported: true, configured: false,
+    model: "openrouter/free", credentialVariable: "ASTRION_OPENROUTER_API_KEY"
+  });
 });

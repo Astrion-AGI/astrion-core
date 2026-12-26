@@ -66,12 +66,27 @@ export async function generateNextAction({
   goal,
   page,
   env = process.env,
-  provider = env.ASTRION_EVO_PROVIDER || "openai",
+  provider = undefined,
   apiKey,
   model,
   fetchImpl = fetch,
   reviewProviders = env.ASTRION_EVO_REVIEW_PROVIDERS || ""
 } = {}) {
+  let selectedProvider = provider || env.ASTRION_EVO_PROVIDER || "openai";
+  let selectedModel = model;
+  const freeProvider = env.ASTRION_EVO_FREE_PROVIDER;
+  if (freeProvider !== undefined && freeProvider !== "") {
+    const profiles = {
+      groq: { key: "ASTRION_GROQ_API_KEY", confirmation: "ASTRION_GROQ_FREE_TIER_CONFIRMED", model: "openai/gpt-oss-20b" },
+      openrouter: { key: "ASTRION_OPENROUTER_API_KEY", confirmation: "ASTRION_OPENROUTER_FREE_TIER_CONFIRMED", model: "openrouter/free" }
+    };
+    const profile = profiles[freeProvider];
+    if (!profile) throw new Error("Unsupported free-tier E.V.O. provider. Choose groq or openrouter.");
+    if (env[profile.confirmation] !== "true") throw new Error("Free-tier use is not enabled for this provider; no AI request was sent.");
+    if (!(apiKey || env[profile.key])) throw new Error("The selected free-tier provider has no server-side API key; no AI request was sent.");
+    selectedProvider = freeProvider;
+    selectedModel = profile.model;
+  }
   if (typeof goal !== "string" || !goal.trim() || goal.length > MAX_GOAL_CHARS) {
     throw new Error("Enter a task between 1 and 1000 characters.");
   }
@@ -104,14 +119,14 @@ export async function generateNextAction({
   if (guardedPage.decision !== "allow_untrusted_data") {
     throw new Error("AI Security Guardian blocked browser page content: " + guardedPage.reason + ".");
   }
-  const reviewers = parseReviewProviders(reviewProviders, provider);
+  const reviewers = parseReviewProviders(reviewProviders, selectedProvider);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25_000);
   try {
     const output = await requestModelPlan({
-      provider,
+      provider: selectedProvider,
       apiKey,
-      model,
+      model: selectedModel,
       env,
       instructions: SYSTEM_INSTRUCTIONS,
       input: {
@@ -129,7 +144,7 @@ export async function generateNextAction({
       signal: controller.signal
     });
     const guardedOutput = evaluateAiProposal({
-      provider,
+      provider: selectedProvider,
       action: "classify",
       source: "model",
       content: output,

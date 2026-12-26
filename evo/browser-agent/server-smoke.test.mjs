@@ -29,9 +29,9 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       CODESPACES: "true",
       CODESPACE_NAME: `astrion-ci-${port}`,
       GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev",
-      ASTRION_EVO_PROVIDER: "groq",
-      ASTRION_GROQ_API_KEY: "test-groq-secret-never-return-this",
-      ASTRION_GROQ_MODEL: "openai/gpt-oss-20b"
+      ASTRION_OPENROUTER_API_KEY: "test-openrouter-secret-never-return-this",
+      ASTRION_EVO_FREE_PROVIDER: "openrouter",
+      ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true"
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -53,12 +53,12 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(healthInfo.service, "ASTRION E.V.O. Browser Agent");
     assert.equal(healthInfo.version, "0.3.6");
     assert.deepEqual(healthInfo.planner, {
-      provider: "groq",
+      provider: "openrouter",
       supported: true,
       configured: true,
-      model: "openai/gpt-oss-20b"
+      model: "openrouter/free"
     }, "public health should expose only non-sensitive provider readiness metadata");
-    assert.doesNotMatch(JSON.stringify(healthInfo), /test-groq-secret-never-return-this/, "public health must never expose provider secrets");
+    assert.doesNotMatch(JSON.stringify(healthInfo), /test-openrouter-secret-never-return-this/, "public health must never expose provider secrets");
     assert.equal((await fetch(base + "/diagnostics")).status, 401);
     const internal = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim();
     const diagnosticsResponse = await fetch(base + "/diagnostics", { headers: { authorization: "Bearer " + internal } });
@@ -74,10 +74,12 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(diagnostics.dashboardOriginConfigured, true);
     assert.equal(diagnostics.portListening, true);
     assert.equal(diagnostics.plannerConfigured, true);
-    assert.equal(diagnostics.plannerProvider, "groq");
+    assert.deepEqual(diagnostics.freeTierPlanner, { provider: "openrouter", ready: true });
+    assert.doesNotMatch(JSON.stringify(diagnostics), /test-openrouter-secret-never-return-this/);
+    assert.equal(diagnostics.plannerProvider, "openrouter");
     assert.equal(diagnostics.plannerProviderSupported, true);
-    assert.equal(diagnostics.plannerModel, "openai/gpt-oss-20b");
-    assert.equal(diagnostics.plannerCredentialVariable, "ASTRION_GROQ_API_KEY");
+    assert.equal(diagnostics.plannerModel, "openrouter/free");
+    assert.equal(diagnostics.plannerCredentialVariable, "ASTRION_OPENROUTER_API_KEY");
     let token;
     for (let i = 0; i < 20 && !token; i++) {
       try { token = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim(); } catch {}
@@ -140,15 +142,39 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const cookieStatusBody = await cookieStatus.json();
     assert.equal(cookieStatusBody.status, "ready");
     assert.equal(cookieStatusBody.aiPlannerConfigured, true);
-    assert.equal(cookieStatusBody.aiProvider, "groq");
+    assert.equal(cookieStatusBody.aiProvider, "openrouter");
     assert.equal(cookieStatusBody.aiProviderSupported, true);
-    assert.equal(cookieStatusBody.aiModel, "openai/gpt-oss-20b");
-    assert.equal(cookieStatusBody.aiCredentialVariable, "ASTRION_GROQ_API_KEY");
-    assert.doesNotMatch(JSON.stringify({ diagnostics, cookieStatusBody }), /test-groq-secret-never-return-this/);
+    assert.equal(cookieStatusBody.aiModel, "openrouter/free");
+    assert.equal(cookieStatusBody.aiCredentialVariable, "ASTRION_OPENROUTER_API_KEY");
+    assert.doesNotMatch(JSON.stringify({ diagnostics, cookieStatusBody }), /test-openrouter-secret-never-return-this/);
 
     const csrfResponse = await fetch(base + "/csrf", { headers: { Cookie: `evo_session=${sessionCookie}` } });
     assert.equal(csrfResponse.status, 200);
     const sessionCsrf = (await csrfResponse.json()).csrfToken;
+    const coordinatorStatusResponse = await fetch(base + "/coordinator/status", { headers: { Cookie: `evo_session=${sessionCookie}` } });
+    assert.equal(coordinatorStatusResponse.status, 200);
+    const coordinatorStatus = await coordinatorStatusResponse.json();
+    assert.equal(coordinatorStatus.ready, false, "all four free-tier workers must be configured before coordination");
+    assert.equal(coordinatorStatus.groqReady, false);
+    assert.equal(coordinatorStatus.openrouterReady, true);
+    assert.equal(coordinatorStatus.sambanovaReady, false);
+    assert.equal(coordinatorStatus.cloudflareReady, false);
+    assert.equal(coordinatorStatus.sambanovaDailySafetyCap, 18);
+    assert.equal(coordinatorStatus.cloudflareDailySafetyCap, 10);
+    assert.equal(coordinatorStatus.executionEnabled, false);
+    const coordinatorHistory = await fetch(base + "/coordinator/history", { headers: { Cookie: `evo_session=${sessionCookie}` } });
+    assert.deepEqual((await coordinatorHistory.json()).records, []);
+    const coordinatorWithoutCsrf = await fetch(base + "/coordinator", {
+      method: "POST", headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ task: { domain: "research", objective: "test" } })
+    });
+    assert.equal(coordinatorWithoutCsrf.status, 403, "coordinator mutations must require the same CSRF protection as other writes");
+    const coordinatorLocked = await fetch(base + "/coordinator", {
+      method: "POST", headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
+      body: JSON.stringify({ task: { domain: "research", objective: "test" } })
+    });
+    assert.equal(coordinatorLocked.status, 400, "coordinator must fail closed when the Groq worker is not confirmed");
+    assert.match((await coordinatorLocked.json()).error, /not explicitly confirmed/);
     assert.equal(sessionCsrf, loginBody.csrfToken, "CSRF token must be bound to the authenticated session");
     const missingMutationCsrf = await fetch(base + "/navigate", {
       method: "POST", headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
