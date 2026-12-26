@@ -334,7 +334,7 @@ test("large-file patches bind the full blob while reviewers inspect exact excerp
     assert.equal(reviewInput.sourceSnapshot.files[0].fullContentSha, sha);
     assert.match(reviewInput.sourceSnapshot.files[0].content, /opponent_speed := 10.0/);
     const groqInput = JSON.parse(mock.calls.filter(call => call.host === "api.groq.com").at(-1).body.messages[1].content);
-    assert.deepEqual(groqInput.files[0].reviewContent, [excerpt]);
+    assert.deepEqual(groqInput.repositoryFiles[0].reviewContent, [excerpt]);
     const attached = attachReviewedProposal(planningTask(), record, { actor: "evo-worker" });
     assert.equal(attached.proposal.files[0].operation, "replace");
     assert.equal(attached.proposal.files[0].resultSha, record.proposal.files[0].resultSha);
