@@ -63,3 +63,7 @@ A trusted-evidence registry is a host responsibility. If the host allows the mod
 Use `SentryEvidenceRegistry` from `evidence-registry.mjs` to keep a host-controlled, append-only index of observed tool results, CI outcomes, and host-verified artifacts. Its `snapshot()` can be passed to `evaluateSentry()`; outcome metadata ensures failed tool calls and failed/skipped CI runs cannot establish success.
 
 Keep the registry and its mutation methods private to the application host. This module does not authenticate its caller; exposing it to a model or accepting model-authored records would invalidate the trust boundary. See [EVIDENCE-REGISTRY.md](./EVIDENCE-REGISTRY.md).
+
+## Model response gate
+
+`reviewModelResponse()` in [response-gate.mjs](./response-gate.mjs) is the host-facing wrapper for evaluating a completed model response. It requires the host's private `SentryEvidenceRegistry`, a response text, and an explicit claim-inventory completeness signal. It obtains trusted evidence from the registry itself; callers cannot pass a substitute evidence array through this API. Use `assertModelResponseAcceptable()` when the host wants a non-accept decision to throw and block delivery.
