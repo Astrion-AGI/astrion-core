@@ -38,7 +38,7 @@ Do not claim independent verification without supplied sources. Separate facts, 
 Output exactly one valid JSON object. Copy this exact key structure and include every key:
 {"summary":"one concise sentence","findings":["supported observation"],"assumptions":[],"unknowns":["what cannot be established"],"risks":["material risk"],"nextSteps":["specific next action"],"evidenceNeeded":["evidence needed to verify"],"proposal":"bounded proposed work"}
 All 8 keys are mandatory and must have the specified types. Use [] when an array has no items. Do not omit keys, rename keys, add keys, use null, or wrap JSON in markdown.
-Keep each array to at most 2 short strings (each <= 160 characters); summary <= 300 characters; proposal <= 600 characters. If evidence is absent, explicitly say so in unknowns/evidenceNeeded rather than inventing facts. Do not repeat the task. Stay strictly within the stated objective: do not expand a small validation or analysis request into a deployment lifecycle, compliance programme, pilot, external research, outreach, or implementation unless explicitly requested. Propose the smallest useful next step; label optional follow-on work separately and never present it as required.`;
+Keep each array to at most 2 short strings (each <= 600 characters); summary <= 300 characters; proposal <= 600 characters. If evidence is absent, explicitly say so in unknowns/evidenceNeeded rather than inventing facts. Do not repeat the task. Stay strictly within the stated objective: do not expand a small validation or analysis request into a deployment lifecycle, compliance programme, pilot, external research, outreach, or implementation unless explicitly requested. Propose the smallest useful next step; label optional follow-on work separately and never present it as required.`;
 
 const REVIEW_INSTRUCTIONS = `You are the independent OpenRouter challenge/review worker inside ASTRION E.V.O.
 Critically review the Groq proposal against the original objective, domain and supplied evidence.
@@ -140,7 +140,7 @@ function normalizePlannerOutput(raw) {
   const boundedViolations = [];
   for (const key of ["findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded"]) {
     if (!Array.isArray(value[key])) continue;
-    const validItems = value[key].filter(item => typeof item === "string" && item.length <= 160);
+    const validItems = value[key].filter(item => typeof item === "string" && item.length <= 600);
     if (value[key].length > 2 || validItems.length !== value[key].length) {
       value[key] = validItems.slice(0, 2);
       boundedViolations.push(key);
