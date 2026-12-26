@@ -209,6 +209,15 @@ test("coordinated engineering proposals accept only exact allowlisted source pat
     attempt: 1
   };
   assert.deepEqual(validateControlCommand({ command: "engineering_task_coordinate_proposal", payload: repair }), repair);
+  const patchRepair = {
+    ...repair,
+    previousProposal: { objective: "Tune pursuit steering.", files: [{
+      path: "games/astrion-racing/scripts/lab/pure_pursuit_driver.gd",
+      operation: "replace", expectedSha: "a".repeat(40), search: "steer := 1.0",
+      replace: "steer := 0.9", resultSha: "b".repeat(40)
+    }] }
+  };
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_coordinate_proposal", payload: patchRepair }), patchRepair);
   assert.throws(() => validateControlCommand({
     command: "engineering_task_coordinate_proposal", payload: { ...repair, attempt: 3 }
   }), /allowlisted source paths/i);
