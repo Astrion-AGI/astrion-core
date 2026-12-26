@@ -49,6 +49,12 @@ const PROVIDERS = Object.freeze({
     keyEnv: "ASTRION_SAMBANOVA_API_KEY",
     defaultModel: "gpt-oss-120b",
     kind: "chat"
+  },
+  cloudflare: {
+    endpoint: "https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/run/{MODEL}",
+    keyEnv: "ASTRION_CLOUDFLARE_API_TOKEN",
+    defaultModel: "@cf/zai-org/glm-4.7-flash",
+    kind: "cloudflare"
   }
 });
 
@@ -65,7 +71,8 @@ export function getProviderConfiguration({ env = process.env } = {}) {
   const primaryKey = typeof env[config.keyEnv] === "string" ? env[config.keyEnv].trim() : "";
   const fallbackKey = config.fallbackKeyEnv && typeof env[config.fallbackKeyEnv] === "string" ? env[config.fallbackKeyEnv].trim() : "";
   const credentialVariable = primaryKey ? config.keyEnv : fallbackKey ? config.fallbackKeyEnv : config.keyEnv;
-  const freeTierConfirmed = !freeProvider || env[provider === "groq" ? "ASTRION_GROQ_FREE_TIER_CONFIRMED" : "ASTRION_OPENROUTER_FREE_TIER_CONFIRMED"] === "true";
+  const confirmationEnv = { groq: "ASTRION_GROQ_FREE_TIER_CONFIRMED", openrouter: "ASTRION_OPENROUTER_FREE_TIER_CONFIRMED", cloudflare: "ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED" }[provider];
+  const freeTierConfirmed = !freeProvider || !confirmationEnv || env[confirmationEnv] === "true";
   const model = freeProvider === "groq" ? "openai/gpt-oss-20b"
     : freeProvider === "openrouter" ? "openrouter/free"
       : (config.modelEnv && env[config.modelEnv]) || env.ASTRION_EVO_MODEL || config.defaultModel;
@@ -84,6 +91,12 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
     throw error;
   }
   const selectedModel = model || (provider === "openrouter" ? env.ASTRION_OPENROUTER_MODEL : (config.modelEnv ? env[config.modelEnv] : "")) || env.ASTRION_EVO_MODEL || config.defaultModel;
+  if (provider === "cloudflare") {
+    const accountId = typeof env.ASTRION_CLOUDFLARE_ACCOUNT_ID === "string" ? env.ASTRION_CLOUDFLARE_ACCOUNT_ID.trim() : "";
+    if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("Cloudflare Account ID is missing or invalid; no provider request was sent.");
+    if (selectedModel !== "@cf/zai-org/glm-4.7-flash") throw new TypeError("Cloudflare coordinator is pinned to the free-plan GLM-4.7-Flash model.");
+    return { url: config.endpoint.replace("{ACCOUNT_ID}", accountId).replace("{MODEL}", encodeURIComponent(selectedModel)), options: { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ messages: [{ role: "system", content: instructions }, { role: "user", content: prompt }], max_tokens: maxOutputTokens }), signal } };
+  }
   if (config.freeOnly && selectedModel !== "openrouter/free" && !selectedModel.endsWith(":free")) {
     throw new TypeError("OpenRouter is restricted to explicitly free models; use openrouter/free or a :free model ID.");
   }
