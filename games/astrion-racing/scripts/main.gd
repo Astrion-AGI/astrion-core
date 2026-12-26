@@ -888,7 +888,7 @@ func _load_spectral_vehicle() -> Node3D:
 	# The CC0 GLB is stored as five local base64 resource chunks to keep each
 	# Git blob upload manageable; this reconstructs it offline with no network.
 	var encoded_glb := ""
-	for part_index in range(5):
+	for part_index in range(6):
 		var part_path := "res://assets/vehicles/spectral_gt_rs_game_ready.part%02d.b64" % (part_index + 1)
 		var part_text := FileAccess.get_file_as_string(part_path)
 		if part_text.is_empty():
