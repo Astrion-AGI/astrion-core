@@ -6,6 +6,7 @@ import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRe
 import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
+import { generateReviewedCodeProposal, attachReviewedProposal } from "../code-agent/coordinated-code-agent.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
@@ -203,12 +204,64 @@ async function execute(row) {
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
     return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
   }
+  if (request?.workspace === "engineering-task-coordinate-proposal") {
+    if (!row.requested_by) throw new Error("An authenticated owner is required to request a coordinated code proposal.");
+    const stored = await engineeringTaskStore.get(payload.taskId);
+    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    if (stored.snapshot.state !== "planning") throw new Error("The engineering task must be in planning state before coordinated code generation.");
+    const allowedRepository = (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core");
+    if (stored.snapshot.repository !== allowedRepository) throw new Error("Coordinated code proposals are restricted to the configured ASTRION repository.");
+    const workspace = await getWorkspaceStatus();
+    if (workspace.branch !== stored.snapshot.baseRef) throw new Error("The active Codespace branch does not match the engineering task base ref.");
+    if (!workspace.clean) throw new Error("The Codespace working tree must be clean so the reviewed source snapshot matches the isolated worktree base.");
+    const files = await Promise.all(payload.paths.map(filePath => readWorkspaceFile({ filePath })));
+    const review = await generateReviewedCodeProposal({
+      task: {
+        domain: payload.domain,
+        objective: stored.snapshot.objective,
+        context: payload.context ?? "",
+        evidence: payload.evidence ?? []
+      },
+      sourceSnapshot: {
+        repository: stored.snapshot.repository,
+        baseRef: workspace.branch,
+        baseSha: workspace.headSha,
+        files
+      }
+    });
+    if (review.status !== "reviewed_pending_owner") {
+      return {
+        attached: false,
+        requiresOwnerApproval: true,
+        task: stored.snapshot,
+        revision: stored.revision,
+        review,
+        message: "At least one reviewer raised a blocking issue. No proposal was attached and no code was written."
+      };
+    }
+    let next = attachReviewedProposal(stored.snapshot, review, { actor: "evo-worker" });
+    let saved = await engineeringTaskStore.save(next, stored.revision);
+    next = transitionEngineeringTask(saved?.snapshot || next, {
+      to: "awaiting_approval",
+      actor: "evo-worker",
+      message: "All three independent reviewers accepted the exact source-bound code proposal; owner approval is now required."
+    });
+    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
+    return {
+      attached: true,
+      requiresOwnerApproval: true,
+      task: saved?.snapshot || next,
+      revision: saved?.revision ?? next.revision,
+      review,
+      message: "The exact proposal and source snapshot are attached. No files were written; the owner must approve the proposal hash."
+    };
+  }
   if (request?.workspace === "engineering-task-approve") {
     if (!row.requested_by) throw new Error("An authenticated owner is required to approve engineering work.");
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
     let next = recordEngineeringApproval(stored.snapshot, {
-      approvedBy: row.requested_by, taskHash: payload.taskHash, expiresAt: Date.now() + 5 * 60_000
+      approvedBy: row.requested_by, taskHash: payload.taskHash, baseSha: stored.snapshot.proposalBaseSha, expiresAt: Date.now() + 5 * 60_000
     });
     let saved = await engineeringTaskStore.save(next, stored.revision);
     next = consumeEngineeringApproval(saved?.snapshot || next, { approvedBy: row.requested_by, taskHash: payload.taskHash });
