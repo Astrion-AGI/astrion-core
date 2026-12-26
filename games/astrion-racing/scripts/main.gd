@@ -530,6 +530,8 @@ func _build_city_skyline() -> void:
 	window_mesh.size = Vector3(1.02, 1.12, 0.09)
 	var warm_transforms: Array[Transform3D] = []
 	var cool_transforms: Array[Transform3D] = []
+	var minimum_window_height := INF
+	var maximum_window_height := -INF
 	for index in range(BUILDING_COUNT):
 		var angle := TAU * float(index) / float(BUILDING_COUNT)
 		var radius := 224.0 + float((index * 13) % 7) * 8.0
@@ -557,6 +559,8 @@ func _build_city_skyline() -> void:
 					1.7 + float(floor_index) * 2.45,
 					center.z + window_offset.z
 				)
+				minimum_window_height = minf(minimum_window_height, window_position.y)
+				maximum_window_height = maxf(maximum_window_height, window_position.y)
 				var window_transform := Transform3D(facing, window_position)
 				if (index + floor_index + column_index) % 4 == 0:
 					cool_transforms.append(window_transform)
@@ -586,6 +590,8 @@ func _build_city_skyline() -> void:
 	warm_windows.name = "CityWindowsWarm"
 	warm_windows.multimesh = warm_batch
 	warm_windows.material_override = warm_material
+	warm_windows.set_meta("minimum_window_height", minimum_window_height)
+	warm_windows.set_meta("maximum_window_height", maximum_window_height)
 	add_child(warm_windows)
 
 	var cool_batch := MultiMesh.new()
