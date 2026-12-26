@@ -56,7 +56,17 @@ Keep these as Codespaces secrets, never in Git or browser JavaScript. The worker
 
 The live Supabase project migration is applied. That alone does not update an already-running Codespace: its worker must be restarted from this branch before it understands the new workspace commands.
 
-## Explicit limitations
+
+## Supervised GitHub Actions dispatch
+
+- The E.V.O. Codespace controller exposes one narrow GitHub Actions mutation: `github_dispatch_racing_proposal`.
+- It requires an authenticated workspace owner and uses the installed ASTRION GitHub App credentials already configured for the worker.
+- The command can dispatch only `.github/workflows/evo-live-racing-proposal.yml` on `main`, with source ref fixed to `feat/astrion-racing-foundation`. Caller-supplied workflow names, refs, methods, tokens and arbitrary inputs are rejected.
+- A ten-minute in-process cooldown limits duplicate dispatches. GitHub Actions concurrency remains enabled as a second guard.
+- The GitHub App installation must grant **Actions: write** for this repository. Existing App ID, private key and installation ID must be available as Codespaces secrets: `ASTRION_GITHUB_APP_ID`, `ASTRION_GITHUB_PRIVATE_KEY`, and `ASTRION_GITHUB_INSTALLATION_ID`. No credential is exposed to the browser or Supabase queue.
+- The E.V.O. dashboard asks for confirmation before queueing the dispatch. The worker reports only GitHub's 204 acceptance; a separate run monitor is still required to report provider results.
+- This capability does not create PRs, write source files, approve proposals, merge, publish or deploy. The workflow itself remains read-only and preserves the four-provider free-tier caps.
+\n## Explicit limitations
 
 - This is not an arbitrary terminal. No `bash -c`, `sh -c`, `eval`, package installation, dependency changes, or user-supplied executable is allowed.
 - Test suites may fail; E.V.O. reports output but does not auto-retry test execution. Repairs are capped at two and require another complete four-provider review.
