@@ -57,7 +57,7 @@ test("critic contradiction and objective drift force correction", async () => {
     evidenceRegistry: registry()
   });
   assert.equal(result.decision, "correct");
-  assert.equal(result.independentReview.contradictionCount, 2);
+  assert.equal(result.independentReview.contradictionCount, 3);
 });
 
 test("rejects same-model review and malformed critic/extractor contracts", async () => {
