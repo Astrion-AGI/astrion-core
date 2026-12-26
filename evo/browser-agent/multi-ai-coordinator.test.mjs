@@ -239,3 +239,57 @@ test("routes ASTRION Racing tasks to all four providers with Galaxy A07 and dete
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test("starts all three independent reviewers concurrently after the Groq plan", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-parallel-reviewers-"));
+  const store = createCoordinatorStore({
+    filePath: path.join(dir, "ledger.jsonl"),
+    usagePath: path.join(dir, "clod-usage.jsonl"),
+    cloudflareUsagePath: path.join(dir, "cloudflare-usage.jsonl")
+  });
+  const started = [];
+  const releases = [];
+  let signalStarted;
+  const allStarted = new Promise(resolve => { signalStarted = resolve; });
+  const outputs = new Map([
+    ["openrouter.ai", review],
+    ["api.clod.io", audit],
+    ["api.cloudflare.com", finalAudit]
+  ]);
+  const fetchImpl = async url => {
+    const host = new URL(url).hostname;
+    started.push(host);
+    if (host === "api.groq.com") {
+      return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(plan) } }] }) };
+    }
+    return await new Promise(resolve => {
+      releases.push(() => resolve({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: JSON.stringify(outputs.get(host)) } }] })
+      }));
+      if (releases.length === 3) signalStarted();
+    });
+  };
+  try {
+    const resultPromise = coordinateTask({
+      task: { domain: "engineering", objective: "Review one bounded engineering change" },
+      env, store, fetchImpl
+    });
+    await Promise.race([
+      allStarted,
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Reviewers were not all started concurrently")), 1500))
+    ]);
+    assert.equal(started.length, 4);
+    assert.deepEqual(started.slice(1).sort(), ["api.clod.io", "api.cloudflare.com", "openrouter.ai"].sort());
+    for (const release of releases) release();
+    const result = await resultPromise;
+    assert.equal(result.workers.reviewer.provider, "openrouter");
+    assert.equal(result.workers.auditor.provider, "clod");
+    assert.equal(result.workers.finalAuditor.provider, "cloudflare");
+    assert.equal(result.authority.mayExecute, false);
+  } finally {
+    for (const release of releases) release();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
