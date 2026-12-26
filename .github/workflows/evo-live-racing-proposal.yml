@@ -12,6 +12,10 @@ permissions:
   contents: read
   checks: read
 
+concurrency:
+  group: astrion-racing-live-free-tier-review
+  cancel-in-progress: false
+
 jobs:
   reviewed-racing-proposal:
     runs-on: ubuntu-latest
@@ -29,6 +33,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Restore persistent free-tier usage counters
+        uses: actions/cache@v4
+        with:
+          path: .evo-usage
+          key: astrion-racing-free-tier-usage-${{ github.run_id }}
+          restore-keys: |
+            astrion-racing-free-tier-usage-
       - name: Generate and independently review a Racing code proposal
         run: node evo/code-agent/live-racing-proposal.mjs
         env:
