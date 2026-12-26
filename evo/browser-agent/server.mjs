@@ -330,18 +330,18 @@ const server = http.createServer(async (req, res) => {
     plannerConfigured: planner.configured || (
       process.env.ASTRION_EVO_FREE_PROVIDER === "openrouter" &&
       process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" &&
-      !!process.env.ASTRION_OPENROUTER_API_KEY?.trim()
+      Boolean(process.env.ASTRION_OPENROUTER_API_KEY?.trim())?.trim()
     ) || (
       process.env.ASTRION_EVO_FREE_PROVIDER === "groq" &&
       process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" &&
-      !!process.env.ASTRION_GROQ_API_KEY?.trim()
+      Boolean(process.env.ASTRION_GROQ_API_KEY?.trim())?.trim()
     ),
     freeTierPlanner: {
       provider: ["groq", "openrouter"].includes(process.env.ASTRION_EVO_FREE_PROVIDER) ? process.env.ASTRION_EVO_FREE_PROVIDER : null,
       ready: process.env.ASTRION_EVO_FREE_PROVIDER === "openrouter"
-        ? process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && !!process.env.ASTRION_OPENROUTER_API_KEY
+        ? process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_OPENROUTER_API_KEY?.trim())
         : process.env.ASTRION_EVO_FREE_PROVIDER === "groq"
-          ? process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && !!process.env.ASTRION_GROQ_API_KEY
+          ? process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_GROQ_API_KEY?.trim())
           : false
     },
     plannerProvider: planner.provider,
@@ -458,13 +458,13 @@ const server = http.createServer(async (req, res) => {
     if (req.url === "/csrf" && req.method === "GET") return json(res, 200, { csrfToken: createCsrfToken(TOKEN) });
     if (req.url === "/status" && req.method === "GET") {
       const planner = getProviderConfiguration();
-      const groqReady = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && !!process.env.ASTRION_GROQ_API_KEY;
-      const openrouterReady = process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && !!process.env.ASTRION_OPENROUTER_API_KEY;
+      const groqReady = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_GROQ_API_KEY?.trim());
+      const openrouterReady = process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_OPENROUTER_API_KEY?.trim());
       return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: planner.configured, aiProvider: planner.provider, aiProviderSupported: planner.supported, aiModel: planner.model, aiCredentialVariable: planner.credentialVariable, coordinator: { ready: groqReady && openrouterReady, groqReady, openrouterReady, mode: "groq-planner_then_openrouter-review" } });
     }
     if (req.url === "/coordinator/status" && req.method === "GET") {
-      const groqReady = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && !!process.env.ASTRION_GROQ_API_KEY;
-      const openrouterReady = process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && !!process.env.ASTRION_OPENROUTER_API_KEY;
+      const groqReady = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_GROQ_API_KEY?.trim());
+      const openrouterReady = process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_OPENROUTER_API_KEY?.trim());
       return json(res, 200, { ready: groqReady && openrouterReady, groqReady, openrouterReady, providers: { planner: "groq/openai-gpt-oss-20b", reviewer: "openrouter/openrouter-free" }, executionEnabled: false, ownerApprovalRequired: true });
     }
     if (req.url === "/coordinator/history" && req.method === "GET") {
