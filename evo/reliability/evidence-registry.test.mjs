@@ -73,3 +73,10 @@ test("registry rejects arbitrary evidence outcome strings", () => {
     ref: "source:bad", kind: "web_source", observer: "host", outcome: "model-says-verified"
   }), /Unsupported trusted evidence outcome/);
 });
+
+test("registry refuses model-authored observers even for otherwise allowed evidence kinds", () => {
+  const registry = new SentryEvidenceRegistry();
+  assert.throws(() => registry.recordObservedResult({
+    ref: "source:model", kind: "web_source", observer: "assistant", outcome: "observed"
+  }), /Model-authored evidence cannot be registered/);
+});
