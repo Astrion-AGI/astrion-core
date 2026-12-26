@@ -76,3 +76,24 @@ test("publishes conservative default limits", () => {
   assert.equal(CODE_AGENT_LIMITS.maxTaskBytes, 1_000_000);
   assert.ok(CODE_AGENT_LIMITS.forbiddenOperations.includes("merge"));
 });
+
+
+test("allows only bounded Godot source, scene, resource and shader file types", () => {
+  for (const path of [
+    "games/astrion-racing/scripts/main.gd",
+    "games/astrion-racing/scenes/race.tscn",
+    "games/astrion-racing/scenes/vehicle.tres",
+    "games/astrion-racing/shaders/track.gdshader"
+  ]) {
+    assert.equal(validateCodeTask({
+      objective: "Update an inspected Godot project file.",
+      files: [{ path, operation: "create", content: "extends Node\n" }]
+    }).files[0].path, path);
+  }
+  for (const path of ["games/astrion-racing/project.godot", "games/astrion-racing/package.json"]) {
+    assert.throws(() => validateCodeTask({
+      objective: "Change protected project configuration.",
+      files: [{ path, operation: "create", content: "x" }]
+    }));
+  }
+});
