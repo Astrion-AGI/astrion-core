@@ -228,7 +228,7 @@ export async function generateReviewedCodeProposal({
     const domainGuidance = safeTask.domain === "racing"
       ? "ASTRION Racing: original Godot Android game; optimize for Samsung Galaxy A07, deterministic vehicle/race simulation and headless regression; do not copy Asphalt branding, assets, tracks or UI."
       : "Use bounded, evidence-backed engineering changes and preserve existing behavior.";
-    const codeGoal = [safeTask.objective, domainGuidance, safeTask.context].filter(Boolean).join("\n").slice(0, 1000);
+    const codeGoal = [safeTask.objective, domainGuidance, "Modify only the supplied inspected files; do not create new files. Keep the combined proposal within 2.5 KB and use exact replace patches when full-file updates exceed that bound.", safeTask.context].filter(Boolean).join("\n").slice(0, 1000);
     const generatedProposal = safeTask.repair
       ? await repairCodeTask({
           goal: codeGoal,
