@@ -10,8 +10,8 @@ const env = {
   ASTRION_GROQ_FREE_TIER_CONFIRMED: "true",
   ASTRION_OPENROUTER_API_KEY: "openrouter-test-secret",
   ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
-  ASTRION_SAMBANOVA_API_KEY: "sambanova-test-secret",
-  ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED: "true",
+  ASTRION_CLOD_API_KEY: "clod-test-secret",
+  ASTRION_CLOD_FREE_TIER_CONFIRMED: "true",
   ASTRION_CLOUDFLARE_API_TOKEN: "cloudflare-test-secret",
   ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
   ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true"
@@ -34,9 +34,9 @@ const finalAudit = {
   corrections: [], missingEvidence: [], safetyConcerns: [], recommendedNextSteps: ["Owner verifies source"]
 };
 
-test("coordinates Groq planning, OpenRouter review and SambaNova audit; persists owner-gated artifact", async () => {
+test("coordinates Groq planning, OpenRouter review and CLōD audit; persists owner-gated artifact", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-coordinator-"));
-  const store = createCoordinatorStore({ filePath: path.join(dir, "ledger.jsonl"), usagePath: path.join(dir, "sambanova-usage.jsonl"), cloudflareUsagePath: path.join(dir, "cloudflare-usage.jsonl") });
+  const store = createCoordinatorStore({ filePath: path.join(dir, "ledger.jsonl"), usagePath: path.join(dir, "clod-usage.jsonl"), cloudflareUsagePath: path.join(dir, "cloudflare-usage.jsonl") });
   const calls = [];
   try {
     const result = await coordinateTask({
@@ -56,10 +56,10 @@ test("coordinates Groq planning, OpenRouter review and SambaNova audit; persists
     assert.match(calls[1].url, /openrouter.ai/);
     assert.equal(calls[0].body.model, "openai/gpt-oss-20b");
     assert.equal(calls[1].body.model, "openrouter/free");
-    assert.match(calls[2].url, /api.sambanova.ai/);
-    assert.equal(calls[2].body.model, "gpt-oss-120b");
+    assert.match(calls[2].url, /api.clod.io/);
+    assert.equal(calls[2].body.model, "clod/gemma-4-31b-it");
     assert.equal(calls[2].body.messages[1].content.includes("openrouterReview"), true);
-    assert.equal(result.workers.auditor.provider, "sambanova");
+    assert.equal(result.workers.auditor.provider, "clod");
     assert.match(calls[3].url, /api\.cloudflare\.com/);
     assert.match(calls[3].url, /glm-4\.7-flash/);
     assert.equal(calls[3].body.max_tokens, 1200);
@@ -71,7 +71,7 @@ test("coordinates Groq planning, OpenRouter review and SambaNova audit; persists
     assert.deepEqual(result.authority, { mayExecute: false, mayWriteFiles: false, mayApprove: false, requiresOwnerApproval: true });
     assert.equal((await store.list())[0].id, result.id);
     const saved = await readFile(path.join(dir, "ledger.jsonl"), "utf8");
-    assert.doesNotMatch(saved, /groq-test-secret|openrouter-test-secret|sambanova-test-secret|cloudflare-test-secret/);
+    assert.doesNotMatch(saved, /groq-test-secret|openrouter-test-secret|clod-test-secret|cloudflare-test-secret/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
@@ -121,10 +121,10 @@ test("does not persist or approve when the second worker returns invalid data", 
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test("fails closed if SambaNova or Cloudflare is not confirmed or key/account ID is missing", async () => {
+test("fails closed if CLōD or Cloudflare is not confirmed or key/account ID is missing", async () => {
   let calls = 0;
-  await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED: "false" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /not explicitly confirmed/);
-  await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_SAMBANOVA_API_KEY: "" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /API key is missing/);
+  await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_CLOD_FREE_TIER_CONFIRMED: "false" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /not explicitly confirmed/);
+  await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_CLOD_API_KEY: "" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /API key is missing/);
   await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /not explicitly confirmed/);
   await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_CLOUDFLARE_API_TOKEN: "" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /API key is missing/);
   await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_CLOUDFLARE_ACCOUNT_ID: "invalid" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /Account ID is missing or invalid/);
