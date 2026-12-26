@@ -69,10 +69,12 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
     assert.deepEqual(calls[3].body.chat_template_kwargs, { enable_thinking: false });
     assert.equal(result.workers.finalAuditor.provider, "cloudflare");
     assert.equal(calls[1].body.messages[1].content.includes("groqProposal"), true);
-    assert.equal(result.status, "reviewed_pending_owner");
+    assert.equal(result.status, "revision_required", "reviewer votes cannot override an incomplete planner schema");
     assert.equal(result.decision.unanimousModelVote, true);
     assert.equal(result.decision.reviewerCount, 3);
-    assert.deepEqual(result.decision.blockingFindings, []);
+    assert.equal(result.plannerCompleteness.complete, false);
+    assert.deepEqual(result.plannerCompleteness.missingFields, ["assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"]);
+    assert.equal(result.decision.blockingFindings[0].type, "incomplete_planner_schema");
     assert.equal(result.decision.evidenceGaps.length, 1);
     assert.equal(result.context, "Compare evidence and constraints");
     assert.match(result.evidence[1], /REDACTED_EMAIL/);
@@ -177,4 +179,13 @@ test("missing evidence remains visible as a caveat without being mislabeled as m
   assert.deepEqual(decision.evidenceGaps, [{
     provider: "openrouter", findings: ["Primary source"]
   }]);
+});
+
+
+test("incomplete planner schema blocks owner review even when all three reviewers vote yes", () => {
+  const decision = resolveCoordinatorDecision({ review: { ...review, missingEvidence: [] }, audit, finalAudit, plannerMissingFields: ["proposal", "risks"] });
+  assert.equal(decision.status, "revision_required");
+  assert.equal(decision.unanimousModelVote, true);
+  assert.equal(decision.blockingFindings[0].provider, "groq");
+  assert.equal(decision.blockingFindings[0].type, "incomplete_planner_schema");
 });
