@@ -190,3 +190,12 @@
 - Added a separate 104 m pit-lane surface parallel to the start straight, with twin yellow boundary lines and an original 60 km/h pit-lane sign.
 - Kept the lane outside the racing surface and between the circuit and pit complex; the feature uses four child nodes and shared materials.
 - Added deterministic scene checks for placement and required lane details. CI render capture must verify sightlines and separation before visual acceptance.
+
+
+## 2026-12-27 — Asphalt-grade visual rebuild, first environment increment
+- Reframed the target around the user's real-device evidence: Asphalt 8 runs at high quality on the Galaxy A07. The A07 is now the target to measure against, not a reason to default to low-poly graphics.
+- Replaced the bright daylight sky and sun with a deep cinematic night palette and restrained cool moonlight.
+- Added 42 original high-rise building silhouettes around the circuit, with batched warm and cyan emissive window grids. Buildings and windows use MultiMesh batching rather than hundreds of independent scene nodes.
+- Reworked the asphalt shader with irregular puddle masks, variable roughness, stronger specular response and darker rubbered-in racing lines to establish a wet-night track surface.
+- This is the first substantial environment/material increment, not yet an Asphalt 8 visual match. Hero vehicle production, authored environment assets, reflections, post-processing and real A07 profiling remain in the production sequence.
+- Validation required against this branch: Godot 4.4.1 parser/import, full deterministic race suite, render capture inspection and ARM64 APK export. Do not claim visual or device performance success until those checks are complete.
