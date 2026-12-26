@@ -26,7 +26,6 @@ SET search_path = pg_catalog, private, auth
 AS $$
 DECLARE
   v_row private.evo_browser_sentry_state;
-  v_saved boolean := false;
 BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
@@ -51,6 +50,7 @@ SET search_path = pg_catalog, private, auth
 AS $$
 DECLARE
   v_row private.evo_browser_sentry_state;
+  v_saved boolean := false;
 BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
