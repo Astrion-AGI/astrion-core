@@ -217,3 +217,11 @@
 - Tightened the chase camera from 10.8m to 7.8m and reduced FOV to 58 degrees so the hero car has more screen presence.
 - Live asset research verified Poly Haven's CC0 licence and identified Asphalt Pit Lane, Asphalt 02 and Aerial Asphalt 01 as free original-source PBR candidates. Asset provenance is documented; binary textures are not yet imported.
 - Required evidence: Godot import/parser, deterministic race suite, render capture inspection and Android ARM64 export. Galaxy A07 frame-time/thermal profiling remains a separate physical-device gate.
+
+
+## 2026-12-27 — Hero vehicle glasshouse and brake hardware
+- Replaced the smooth ellipsoid cabin with a tapered multi-section custom mesh, lowering the nose and rear glasshouse while retaining a wider central roof.
+- Added separate sloped front/rear laminated-glass panels and a narrow cyan roof spine.
+- Added four metallic brake discs and four contrasting brake calipers to the original wheel assemblies.
+- Extended whole-race structural regression tests to require the custom canopy and all four brake assemblies.
+- Requires fresh parser, render capture and Android export validation. These are original procedural assets; a final Blender-authored vehicle and production UV/material pass remains necessary.
