@@ -74,35 +74,45 @@ test("live Racing workflow is manual-only, read-only and preserves daily free-ti
   assert.match(workflow, /contents: read/);
   assert.match(workflow, /checks: read/);
   assert.match(workflow, /cancel-in-progress: false/);
-  assert.match(workflow, /actions\/cache@v4/);
+  assert.match(workflow, /actions\/cache@[a-f0-9]{40}/);
   assert.match(workflow, /astrion-racing-free-tier-usage-/);
   assert.doesNotMatch(workflow, /contents: write|pull-requests: write|deployments: write/);
 });
 
 
-test("Racing CI evidence uses the latest attempt instead of stale failed reruns", () => {
+test("Racing CI evidence requires both actual Godot validation and Android export jobs", () => {
   const latest = selectLatestRacingValidationRuns([
-    { name: "ASTRION Racing — Godot validation", status: "completed", conclusion: "failure", started_at: "2026-12-26T18:00:00Z" },
-    { name: "ASTRION Racing — Godot validation", status: "completed", conclusion: "success", started_at: "2026-12-26T18:05:00Z" },
+    { name: "Import and headless scene smoke test", status: "completed", conclusion: "success", started_at: "2026-12-26T18:00:00Z" },
+    { name: "Build Android debug APK", status: "completed", conclusion: "success", started_at: "2026-12-26T18:05:00Z" },
     { name: "Unrelated workflow", status: "completed", conclusion: "failure", started_at: "2026-12-26T18:06:00Z" }
   ]);
-  assert.equal(latest.length, 1);
+  assert.deepEqual(latest.map(run => run.name), [
+    "Import and headless scene smoke test", "Build Android debug APK"
+  ]);
+});
+
+test("Racing CI evidence uses the latest attempt instead of stale failed reruns", () => {
+  const latest = selectLatestRacingValidationRuns([
+    { name: "Import and headless scene smoke test", status: "completed", conclusion: "failure", started_at: "2026-12-26T18:00:00Z" },
+    { name: "Import and headless scene smoke test", status: "completed", conclusion: "success", started_at: "2026-12-26T18:05:00Z" },
+    { name: "Build Android debug APK", status: "completed", conclusion: "success", started_at: "2026-12-26T18:04:00Z" }
+  ]);
   assert.equal(latest[0].conclusion, "success");
 });
 
 test("Racing CI evidence fails closed while the latest validation attempt is running", () => {
   assert.throws(() => selectLatestRacingValidationRuns([
-    { name: "ASTRION Racing — Godot validation", status: "completed", conclusion: "success", started_at: "2026-12-26T18:00:00Z" },
-    { name: "ASTRION Racing — Godot validation", status: "in_progress", conclusion: null, started_at: "2026-12-26T18:05:00Z" }
-  ]), /latest completed successful Godot validation/);
+    { name: "Import and headless scene smoke test", status: "completed", conclusion: "success", started_at: "2026-12-26T18:00:00Z" },
+    { name: "Import and headless scene smoke test", status: "in_progress", conclusion: null, started_at: "2026-12-26T18:05:00Z" },
+    { name: "Build Android debug APK", status: "completed", conclusion: "success", started_at: "2026-12-26T18:04:00Z" }
+  ]), /lacks both latest completed successful checks/);
 });
 
-test("Racing CI evidence rejects a source commit with no matching validation", () => {
+test("Racing CI evidence rejects a source commit missing either required job", () => {
   assert.throws(() => selectLatestRacingValidationRuns([
-    { name: "Unrelated workflow", status: "completed", conclusion: "success", started_at: "2026-12-26T18:00:00Z" }
-  ]), /latest completed successful Godot validation/);
+    { name: "Import and headless scene smoke test", status: "completed", conclusion: "success", started_at: "2026-12-26T18:00:00Z" }
+  ]), /lacks both latest completed successful checks/);
 });
-
 
 test("live Racing runner requests a bounded full page of check-run evidence", async () => {
   const runnerPath = fileURLToPath(new URL("./live-racing-proposal.mjs", import.meta.url));
