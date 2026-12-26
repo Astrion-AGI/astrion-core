@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSpecialistAssignments, createSpecialistBrief, runSpecialistReview, buildSpecialistSynthesis, executeAndPersistSpecialistTeam, synthesizeSpecialistRun, createDeepSeekSpecialistInvoker } from "./specialist-coordinator.mjs";
+import { buildSpecialistAssignments, createSpecialistBrief, runSpecialistReview, buildSpecialistSynthesis, executeAndPersistSpecialistTeam, synthesizeSpecialistRun, createDeepSeekSpecialistInvoker, createGroqSpecialistInvoker, createOpenRouterFreeSpecialistInvoker } from "./specialist-coordinator.mjs";
 
 const brief = () => createSpecialistBrief({ taskId: "task-12345678", objective: "Review a bounded engineering proposal",
   constraints: ["No writes", "No paid fallback"], sources: [{ ref: "PR-50" }],
@@ -144,4 +144,34 @@ test("DeepSeek specialist invoker refuses non-DeepSeek roles/providers", async (
   const invoke = createDeepSeekSpecialistInvoker({ env: {} });
   await assert.rejects(() => invoke({ role: "security", provider: "deepseek", brief: brief() }), /only serve configured/);
   await assert.rejects(() => invoke({ role: "architecture", provider: "anthropic", brief: brief() }), /only accepts the DeepSeek/);
+});
+
+
+test("Groq specialist invoker uses the trusted server key and fixed Groq endpoint", async () => {
+  let seen;
+  const invoke = createGroqSpecialistInvoker({ env: { ASTRION_GROQ_API_KEY: "mock-groq-secret" },
+    fetchImpl: async (url, options) => {
+      seen = { url, options };
+      return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(answer("Groq review")) } }] }) };
+    }});
+  const output = await invoke({ role: "architecture", provider: "groq", brief: brief() });
+  assert.equal(seen.url, "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(seen.options.headers.authorization, "Bearer mock-groq-secret");
+  assert.equal(JSON.parse(output).findings[0], "Groq review");
+  assert.equal(seen.options.body.includes("mock-groq-secret"), false);
+});
+
+test("OpenRouter specialist invoker defaults to the free router and refuses mismatched providers", async () => {
+  let seen;
+  const invoke = createOpenRouterFreeSpecialistInvoker({ env: { ASTRION_OPENROUTER_API_KEY: "mock-openrouter-secret" },
+    fetchImpl: async (url, options) => {
+      seen = { url, options };
+      return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(answer("free model review")) } }] }) };
+    }});
+  const output = await invoke({ role: "research", provider: "openrouter", brief: brief() });
+  assert.equal(seen.url, "https://openrouter.ai/api/v1/chat/completions");
+  assert.equal(JSON.parse(seen.options.body).model, "openrouter/free");
+  assert.equal(JSON.parse(output).findings[0], "free model review");
+  assert.equal(seen.options.body.includes("mock-openrouter-secret"), false);
+  await assert.rejects(() => invoke({ role: "research", provider: "deepseek", brief: brief() }), /different provider/);
 });
