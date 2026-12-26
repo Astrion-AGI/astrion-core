@@ -70,3 +70,15 @@ No texture files have yet been committed to the game. The current mobile shader 
 - Arm's official Mali-G57 page lists Vulkan 1.1 and OpenGL ES 3.2 support: https://cms.developer.arm.com/ip-products/graphics-and-multimedia/mali-gpus/mali-g57-gpu
 - Godot documents Mobile as Vulkan-based and intended for newer mobile hardware; Compatibility uses OpenGL for wider support: https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html
 - Decision: Android targets Godot Mobile with OpenGL Compatibility fallback enabled. This is evidence-informed, not proof of the A07's active driver or actual frame rate.
+
+
+## Integrated original hero vehicle — Spectral GT RS (CC0)
+
+- Source repository: https://github.com/JaronKBragg7337/spectral-gt-rs
+- Source commit pinned at integration: `34499c501908818a2b08e589a7aecf963343cee7`
+- Asset: `spectral_gt_rs_game_ready.glb` (4,688,844 bytes), stored as five local base64 resource chunks and reconstructed offline by Godot's GLTFDocument.
+- Licence: CC0 1.0 Universal, public domain dedication: https://creativecommons.org/publicdomain/zero/1.0/
+- The model is unbranded and includes 258 meshes, 23 named PBR materials, and four animation clips. The GLB uses KHR_materials_clearcoat, KHR_materials_transmission and KHR_materials_emissive_strength.
+- The asset author documents a Blender source scene, separate body/glass/aero/wheel/brake/cockpit/light components and a game-oriented GLB export. The ASTRION integration rotates its +X-forward source orientation to the game's -Z-forward convention and groups all four wheel assemblies for steering and spin animation.
+- No Ferrari, Lamborghini, or other third-party brand model is used as the ASTRION hero vehicle. The included CC0 asset is a generic original sports-car design; credit is retained even though CC0 does not require it.
+- Mobile optimization is still required: the model's detailed geometry is retained for the hero-car quality pass, and draw-call consolidation/LOD profiling is the next engineering step.
