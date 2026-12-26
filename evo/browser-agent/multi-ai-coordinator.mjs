@@ -371,22 +371,33 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
       input: { task: safeTask, role: "planner" }, fetchImpl: timedFetch, signal: controller.signal,
       maxOutputTokens: 4096, env
     });
-    let normalizedPlanner = normalizePlannerOutput(guarded(planRaw, "groq", "model"));
-    // One bounded repair attempt prevents a compact GPT-OSS response from silently
-    // becoming a usable proposal. The retry must supply the entire required schema.
-    if (normalizedPlanner.missingFields.length) {
+    let normalizedPlanner;
+    let plannerRepairAttempted = false;
+    const repairPlanner = async (reason) => {
+      const previousOutput = String(planRaw).slice(0, 5000);
       planRaw = await requestModelPlan({
         provider: "groq", model: groq.model,
         instructions: PLANNER_INSTRUCTIONS + domainGuidance +
-          "\n\nREPAIR RETRY: Your previous response omitted required fields: " +
-          normalizedPlanner.missingFields.join(", ") +
-          ". Return a complete replacement JSON object with all 8 required keys. Do not summarize or omit any key.",
-        input: { task: safeTask, role: "planner_repair", requiredFields: [
-          "summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"
-        ], priorOutput: normalizedPlanner.plan },
+          "\n\nREPAIR RETRY: Your previous response was invalid or incomplete (" +
+          String(reason).slice(0, 300) +
+          "). Return a complete replacement JSON object with all 8 required keys, valid JSON syntax, and every stated length limit. Do not summarize or omit any key.",
+        input: { task: safeTask, role: "planner_repair", repairReason: String(reason).slice(0, 300),
+          requiredFields: ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"],
+          priorOutput: previousOutput },
         fetchImpl: timedFetch, signal: controller.signal, maxOutputTokens: 4096, env
       });
+      plannerRepairAttempted = true;
       normalizedPlanner = normalizePlannerOutput(guarded(planRaw, "groq", "model"));
+    };
+    try {
+      normalizedPlanner = normalizePlannerOutput(guarded(planRaw, "groq", "model"));
+    } catch (error) {
+      if (!/Groq planner returned invalid JSON|Groq planner returned an invalid response shape/.test(String(error?.message || error))) throw error;
+      await repairPlanner(error.message);
+    }
+    // One bounded repair attempt handles either malformed JSON or an incomplete schema.
+    if (normalizedPlanner.missingFields.length && !plannerRepairAttempted) {
+      await repairPlanner("omitted or over-limit fields: " + normalizedPlanner.missingFields.join(", "));
     }
     const plan = normalizedPlanner.plan;
     const plannerMissingFields = normalizedPlanner.missingFields;
