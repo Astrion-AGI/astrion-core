@@ -39,6 +39,7 @@
 <p id="workspaceTaskStatus" class="muted" role="status">Engineering task history is saved separately from the temporary browser session.</p>
 <label for="workspaceSourcePaths">Repository files E.V.O. should inspect (one path per line)</label><textarea id="workspaceSourcePaths" class="field" rows="3">games/astrion-racing/scripts/lab/pure_pursuit_driver.gd
 games/astrion-racing/tests/pure_pursuit_track_regression.gd</textarea>
+<label for="workspaceEvidence">Existing test / CI evidence (optional, one item per line)</label><textarea id="workspaceEvidence" class="field" rows="2" placeholder="Paste a short test result or GitHub Actions run URL"></textarea>
 <div class="actions"><button id="workspaceGenerate" class="btn primary">Generate + independent AI review</button><button id="workspaceRepair" class="btn secondary" disabled>Repair from test failure</button></div>
 <label for="workspaceBranch">Isolated branch</label><input id="workspaceBranch" class="field" maxlength="80" value="evo/task-codespace-change">
 <label for="workspaceFiles">Proposed file changes (JSON array)</label><textarea id="workspaceFiles" class="field" rows="7" placeholder='[{"path":"evo/code-agent/example.mjs","operation":"create","content":"export const answer = 42;\n"}]'></textarea>
@@ -473,7 +474,7 @@ $("workspaceGenerate").onclick = async () => {
     }
     status("workspaceCommandStatus", "Groq is generating a bounded proposal; OpenRouter, CLōD and Cloudflare will independently review the exact source and proposal.");
     const row = await waitWorkspaceCommand("engineering_task_coordinate_proposal", {
-      taskId: lastEngineeringTaskId, domain, paths, context: "", evidence: []
+      taskId: lastEngineeringTaskId, domain, paths, context: "", evidence: $("workspaceEvidence").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean).slice(0, 12)
     }, 240000);
     const result = row.result || {};
     if (result.attached !== true || !result.task?.proposal?.files?.length) {
