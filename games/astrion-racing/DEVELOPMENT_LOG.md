@@ -159,3 +159,9 @@
 - Corrected the oval's lateral side vector to use world-up cross forward, so positive lateral offset is physically the driver's left rather than the right.
 - This aligns the on-screen left/right touch arrows, vehicle yaw and track-coordinate movement without changing throttle, speed or race progression.
 - Updated the deterministic whole-race test to assert the correct handedness; fresh CI render and Android export are required before accepting the correction.
+
+
+## 2026-12-26 — Original circuit identity and venue signage
+- Added original ASTRION MOTORSPORT lettering to the pit-complex fascia and ASTRION RACING identity to the start/finish gantry.
+- Kept signage procedural and font-based, avoiding external assets and additional texture downloads.
+- Extended the deterministic scene-construction regression to require both venue identity elements.
