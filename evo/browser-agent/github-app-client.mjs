@@ -112,6 +112,25 @@ export class GitHubAppReadOnlyClient {
     return this.request(path, { token });
   }
 
+  async dispatchRacingProposal(sourceRef = "feat/astrion-racing-foundation") {
+    if (sourceRef !== "feat/astrion-racing-foundation") {
+      throw new Error("E.V.O. may dispatch only the allowlisted ASTRION Racing source branch.");
+    }
+    const token = await this.getInstallationToken();
+    const result = await this.request(
+      "/repos/Astrion-AGI/astrion-core/actions/workflows/evo-live-racing-proposal.yml/dispatches",
+      { method: "POST", token, body: { ref: "main", inputs: { source_ref: sourceRef } } },
+    );
+    return {
+      accepted: true,
+      workflow: "E.V.O. Live ASTRION Racing Proposal",
+      sourceRef,
+      dispatchRef: "main",
+      acceptedAt: new Date(this.clock()).toISOString(),
+      note: "GitHub accepted the dispatch request; E.V.O. must monitor the resulting run before reporting its outcome."
+    };
+  }
+
   async listRepositories() {
     const data = await this.get("/installation/repositories?per_page=" + MAX_PAGE_SIZE);
     return {
