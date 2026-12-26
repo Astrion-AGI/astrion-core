@@ -77,3 +77,13 @@ The critic adapter treats its own goal/constraint assertions as untrusted. When 
 
 
 The general `reviewModelResponse()` boundary also binds every supplied host-extracted claim to a normalized literal span in the exact response text before evaluating its evidence references. This prevents unrelated or fabricated claim text from entering the review inventory, while semantic completeness remains the responsibility of the independently validated host extractor.
+
+## Live E.V.O. browser and engineering workers
+
+The browser planner reviews each proposed action against the host-owned SENTRY runtime before it can be prepared for approval. The browser executor records success or failure only after an approved action is actually attempted; policy denials, expired approvals, and pre-execution validation failures are not treated as failed strategies. A later successful execution of the same strategy records a separately evidenced correction.
+
+The browser server persists its versioned SENTRY snapshot under the user's protected `.astrion/browser-sentry-runtime.json` state path by default (overridable with `ASTRION_SENTRY_STATE_FILE`). Writes are serialized and atomic; a transient write failure does not permanently poison the persistence queue. Startup refuses to silently reset a malformed existing snapshot. The authenticated diagnostics endpoint reports SENTRY activation, evidence/failure counts, and calibration sample status.
+
+The hosted control worker links engineering tasks to host-run workspace tests and approved isolated workspace artifacts. It records failed test evidence in the task's durable SENTRY history, blocks repeat strategies before code generation/repair provider calls, and attaches later successful test evidence as a verified correction. The engineering completion transition restores the task's host-verified evidence and refuses `ready_for_review` unless the artifact and successful checks satisfy SENTRY. These records remain bound to the owner-scoped task store and exact task revisions.
+
+All of these integrations remain inside existing E.V.O. approval boundaries: SENTRY can block a proposal or completion claim, but it cannot authorize code writes, external submissions, commits, merges, or deployments.
