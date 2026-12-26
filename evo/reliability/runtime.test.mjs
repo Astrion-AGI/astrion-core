@@ -183,3 +183,15 @@ test("calibration preserves original evidence timestamps across snapshot restore
   const restored = SentryRuntime.restore({ snapshot: runtime.snapshot(), verifiedByHost: true });
   assert.equal(restored.calibrationReport().sampleSize, 1);
 });
+
+
+test("confidence prediction timestamps are host-assigned, not model-supplied", () => {
+  const runtime = new SentryRuntime();
+  runtime.recordConfidencePrediction({
+    id: "host-timed-prediction", confidence: 0.8, modelId: "provider-a",
+    recordedAt: "2000-01-01T00:00:00.000Z"
+  });
+  const event = runtime.snapshot().calibration[0];
+  assert.notEqual(event.recordedAt, "2000-01-01T00:00:00.000Z");
+  assert.ok(Number.isFinite(Date.parse(event.recordedAt)));
+});
