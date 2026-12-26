@@ -51,3 +51,19 @@ test("runtime cannot register a correction without separate successful execution
 test("runtime rejects oversized or malformed snapshots", () => {
   assert.throws(() => SentryRuntime.restore({ snapshot: {}, verifiedByHost: true }), /malformed/);
 });
+
+test("runtime calibration accepts only distinct trusted final outcomes", () => {
+  const runtime = new SentryRuntime();
+  runtime.recordTestResult({ ref: "calibration:success", testName: "verified outcome one", status: "success" });
+  runtime.recordCiRun({ ref: "calibration:failure", workflow: "verified outcome two", conclusion: "failure" });
+  const result = runtime.evaluateCalibration([
+    { id: "prediction-1", confidence: 0.9, evidenceRef: "calibration:success" },
+    { id: "prediction-2", confidence: 0.8, evidenceRef: "calibration:failure" }
+  ]);
+  assert.equal(result.sampleSize, 2);
+  assert.equal(result.status, "insufficient_data");
+  assert.throws(() => runtime.evaluateCalibration([
+    { id: "prediction-1", confidence: 0.9, evidenceRef: "calibration:success" },
+    { id: "prediction-2", confidence: 0.8, evidenceRef: "calibration:success" }
+  ]), /distinct outcome evidence reference/);
+});
