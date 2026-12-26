@@ -7,14 +7,13 @@ import { chromium } from "playwright";
 import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs";
 import { validateAction, isBlockedButton, isBlockedLink, isSensitiveInput, assertApprovalPage } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
-import { generateNextAction } from "./planner.mjs";
+import { generateNextAction, browserSentryRuntime, restoreBrowserSentryRuntime } from "./planner.mjs";
 import { getProviderConfiguration } from "./model-providers.mjs";
 import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
 import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-policy.mjs";
 import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
 import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
-import { SentryRuntime } from "../reliability/runtime.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -39,11 +38,10 @@ const loginAttempts = [];
 const LOGIN_CSRF_TOKEN = crypto.randomBytes(32).toString("hex");
 const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
 const SENTRY_FILE = process.env.ASTRION_SENTRY_STATE_FILE || path.join(os.homedir(), ".astrion", "browser-sentry-runtime.json");
-let browserSentryRuntime = new SentryRuntime();
 let sentryPersistQueue = Promise.resolve();
 try {
   const stored = JSON.parse(await readFile(SENTRY_FILE, "utf8"));
-  browserSentryRuntime = SentryRuntime.restore({ snapshot: stored, verifiedByHost: true });
+  restoreBrowserSentryRuntime(stored);
 } catch (error) {
   if (error?.code !== "ENOENT") throw new Error("Stored browser SENTRY state is invalid; refusing unsafe reset: " + String(error?.message || error));
 }
