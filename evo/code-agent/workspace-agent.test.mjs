@@ -36,8 +36,9 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   assert.equal(before.clean, false);
   assert.match(before.headSha, /^[a-f0-9]{40}$/);
   const taskId = "task-workspace-001";
-  const task = { objective: "Add a small generated helper", files: [
-    { path: "evo/code-agent/generated.mjs", operation: "create", content: "export const generated = 42;\n" }
+  const task = { objective: "Add a small generated helper and Godot source file", files: [
+    { path: "evo/code-agent/generated.mjs", operation: "create", content: "export const generated = 42;\n" },
+    { path: "games/astrion-racing/scripts/lab/generated_test.gd", operation: "create", content: "extends Node\\nvar generated_value := 42\\n" }
   ] };
   const normalized = { objective: task.objective, files: task.files };
   const ownerId = "00000000-0000-4000-8000-000000000001";
@@ -58,6 +59,8 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   assert.equal(await readFile(dirtyFile, "utf8"), "export const userChange = true;\n");
   const created = await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" });
   assert.match(created.content, /generated = 42/);
+  const godotCreated = await readWorkspaceFile({ taskId, filePath: "games/astrion-racing/scripts/lab/generated_test.gd" });
+  assert.match(godotCreated.content, /generated_value := 42/);
   const repairTask = { objective: "Repair generated helper", files: [
     { path: "evo/code-agent/generated.mjs", operation: "update", content: "export const generated = 43;\\n", expectedSha: created.sha }
   ] };
