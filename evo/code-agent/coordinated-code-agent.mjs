@@ -172,6 +172,9 @@ export async function generateReviewedCodeProposal({
   });
   try {
     const repositoryContext = JSON.stringify({
+      domain: safeTask.domain,
+      taskContext: safeTask.context.slice(0, 1200),
+      evidence: safeTask.evidence.slice(0, 4).map(item => item.slice(0, 350)),
       baseSha: safeSnapshot.baseSha,
       sourceFiles: safeSnapshot.files.map(file => ({ path: file.path, sha: file.sha, content: file.content }))
     });
@@ -188,7 +191,10 @@ export async function generateReviewedCodeProposal({
     const plan = validateEngineeringPlan(engineeringPlan.steps);
     const planHash = createHash("sha256").update(JSON.stringify(plan)).digest("hex");
 
-    const codeGoal = (safeTask.objective + (safeTask.context ? "\n" + safeTask.context : "")).slice(0, 1000);
+    const domainGuidance = safeTask.domain === "racing"
+      ? "ASTRION Racing: original Godot Android game; optimize for Samsung Galaxy A07, deterministic vehicle/race simulation and headless regression; do not copy Asphalt branding, assets, tracks or UI."
+      : "Use bounded, evidence-backed engineering changes and preserve existing behavior.";
+    const codeGoal = [safeTask.objective, domainGuidance, safeTask.context].filter(Boolean).join("\n").slice(0, 1000);
     const generatedProposal = safeTask.repair
       ? await repairCodeTask({
           goal: codeGoal,
