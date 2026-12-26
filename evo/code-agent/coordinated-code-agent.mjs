@@ -325,7 +325,7 @@ export async function generateReviewedCodeProposal({
 
 export function attachReviewedProposal(task, reviewRecord, { actor, at = new Date().toISOString() } = {}) {
   if (!reviewRecord || reviewRecord.status !== "reviewed_pending_owner") {
-    throw new Error("Only a unanimous, non-blocked four-provider review can be attached for owner review.");
+    throw new Error("Only a unanimous, evidence-complete four-provider review can be attached for owner review.");
   }
   if (!task || task.state !== "planning" || task.repository !== reviewRecord.repository || task.baseRef !== reviewRecord.baseRef) {
     throw new Error("The engineering task must be planning on the exact reviewed repository and base ref.");
@@ -335,20 +335,29 @@ export function attachReviewedProposal(task, reviewRecord, { actor, at = new Dat
   if (sourceSnapshotHash !== reviewRecord.sourceSnapshotHash || snapshot.baseSha !== reviewRecord.baseSha) {
     throw new Error("Reviewed source snapshot hash or base commit does not match the audit record.");
   }
+  const plan = validateEngineeringPlan(reviewRecord.plan);
+  const planHash = createHash("sha256").update(JSON.stringify(plan)).digest("hex");
+  if (planHash !== reviewRecord.planHash) throw new Error("Reviewed engineering plan hash does not match the audit record.");
   const proposal = validateProposalAgainstSnapshot(reviewRecord.proposal, snapshot);
   const proposalHash = createHash("sha256").update(JSON.stringify(proposal)).digest("hex");
   if (proposalHash !== reviewRecord.proposalHash) throw new Error("Reviewed code proposal hash does not match the audit record.");
+  const reviewedArtifactHash = createHash("sha256").update(JSON.stringify({
+    repository: reviewRecord.repository,
+    baseRef: reviewRecord.baseRef,
+    baseSha: snapshot.baseSha,
+    sourceSnapshotHash,
+    planHash,
+    proposalHash
+  })).digest("hex");
+  if (reviewedArtifactHash !== reviewRecord.reviewedArtifactHash) {
+    throw new Error("Reviewed plan, source and code proposal are not bound to the same audit hash.");
+  }
 
-  const plan = [
-    { id: "inspect-reviewed-base", kind: "inspect", description: "Reconfirm repository HEAD matches reviewed base commit " + snapshot.baseSha + "." },
-    { id: "apply-reviewed-code", kind: "code_generate", description: "Apply only the exact four-provider-reviewed proposal after separate owner approval." },
-    { id: "run-regressions", kind: "test", description: "Run fixed code-agent and relevant racing headless regression suites; record the results." },
-    { id: "inspect-final-diff", kind: "review", description: "Inspect the isolated worktree diff against the reviewed proposal and test evidence." }
-  ];
   let next = attachEngineeringPlan(task, plan, { actor, at });
   next = attachEngineeringProposal(next, proposal, {
     actor, at, repairAttempt: reviewRecord.repairAttempt ?? 0,
-    sourceSnapshotHash, baseSha: snapshot.baseSha, reviewRecordId: reviewRecord.id
+    sourceSnapshotHash, baseSha: snapshot.baseSha,
+    reviewRecordId: reviewRecord.id, reviewedArtifactHash
   });
   return next;
 }
