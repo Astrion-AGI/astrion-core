@@ -46,6 +46,17 @@ try {
 } catch (error) {
   if (error?.code !== "ENOENT") throw new Error("Stored browser SENTRY state is invalid; refusing unsafe reset: " + String(error?.message || error));
 }
+function browserSentryStatus() {
+  const calibration = browserSentryRuntime.calibrationReport();
+  return {
+    active: true,
+    failurePatterns: browserSentryRuntime.failureMemory.size,
+    trustedEvidenceRecords: browserSentryRuntime.evidenceRegistry.size,
+    calibrationStatus: calibration.status,
+    calibrationSamples: calibration.sampleSize
+  };
+}
+
 async function persistBrowserSentry() {
   const snapshot = browserSentryRuntime.snapshot();
   sentryPersistQueue = sentryPersistQueue.then(async () => {
@@ -379,7 +390,8 @@ const server = http.createServer(async (req, res) => {
     dashboardOriginConfigured: !!REMOTE_ORIGIN,
     dashboardOriginMatchesRequest: origin ? origin === REMOTE_ORIGIN : null,
     dashboardOriginCheck: origin ? (origin === REMOTE_ORIGIN ? "matched" : "mismatch") : "not-provided",
-    portListening: !!server.address()
+    portListening: !!server.address(),
+    sentry: browserSentryStatus()
     });
   }
   if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
@@ -480,7 +492,7 @@ const server = http.createServer(async (req, res) => {
     if (req.url === "/csrf" && req.method === "GET") return json(res, 200, { csrfToken: createCsrfToken(TOKEN) });
     if (req.url === "/status" && req.method === "GET") {
       const planner = getProviderConfiguration();
-      return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: planner.configured, aiProvider: planner.provider, aiProviderSupported: planner.supported, aiModel: planner.model, aiCredentialVariable: planner.credentialVariable });
+      return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: planner.configured, aiProvider: planner.provider, aiProviderSupported: planner.supported, aiModel: planner.model, aiCredentialVariable: planner.credentialVariable, sentry: browserSentryStatus() });
     }
     if (req.url === "/navigate" && req.method === "POST") {
       const { url } = await body(req), target = validatePublicUrl(url);
