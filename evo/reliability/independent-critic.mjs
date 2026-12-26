@@ -22,7 +22,9 @@ export async function reviewWithIndependentCritic({
   evidenceRegistry,
   expectedGoal,
   requiredConstraints = [],
-  priorFailures = []
+  priorFailures = [],
+  failureMemory,
+  proposedStrategy
 } = {}) {
   required(responseText, "Response text", 100_000);
   const primary = required(primaryModelId, "Primary model identifier", 200);
@@ -110,6 +112,8 @@ export async function reviewWithIndependentCritic({
     responseConstraints: Array.isArray(review.responseConstraints) ? review.responseConstraints : requiredConstraints,
     confidence: Number.isFinite(review.confidence) ? review.confidence : undefined,
     priorFailures,
+    failureMemory,
+    proposedStrategy,
     consistencySignals,
     evidenceRegistry
   });
