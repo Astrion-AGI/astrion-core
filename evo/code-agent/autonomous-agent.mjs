@@ -112,6 +112,7 @@ export async function repairCodeTask({
   }
   const repairObjective = typeof goal === "string" && goal.trim() ? goal.trim().slice(0, 1000) : validateCodeTask(previousTask).objective;
   if (failureMemory !== undefined || proposedStrategy !== undefined) {
+    if (!failureMemory || typeof proposedStrategy !== "string" || !proposedStrategy.trim()) throw new Error("A host-owned SENTRY failure memory and proposed strategy are both required.");
     const strategyReview = evaluateSentry({ failureMemory, proposedStrategy });
     if (strategyReview.decision !== "accept") throw new Error("E.V.O. SENTRY blocked a repeated repair strategy: " + strategyReview.findings.map(item => item.code).join(", "));
   }
