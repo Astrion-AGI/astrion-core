@@ -1,3 +1,4 @@
+import { nextHostTimestamp, observeHostTimestamp } from "./host-clock.mjs";
 import { evaluateConfidenceCalibration } from "./calibration.mjs";
 
 const MAX_PREDICTIONS = 10_000;
@@ -33,6 +34,7 @@ export class SentryCalibrationLedger {
     for (const event of events) {
       if (!event || typeof event !== "object") throw new TypeError("Calibration event is malformed.");
       if (event.type === "prediction_recorded") {
+        if (event.recordedAt !== undefined && event.recordedAt !== null) observeHostTimestamp(event.recordedAt);
         ledger.#recordPrediction({ id: event.id, confidence: event.confidence, modelId: event.modelId, taskRef: event.taskRef }, event.recordedAt ?? null);
       } else if (event.type === "prediction_resolved") {
         ledger.resolvePrediction({ id: event.id, evidenceRef: event.evidenceRef, trustedEvidence, verifiedByHost: true });
@@ -43,7 +45,7 @@ export class SentryCalibrationLedger {
     return ledger;
   }
 
-  #recordPrediction({ id, confidence, modelId, taskRef = "" } = {}, recordedAt = new Date().toISOString()) {
+  #recordPrediction({ id, confidence, modelId, taskRef = "" } = {}, recordedAt = nextHostTimestamp()) {
     const key = required(id, "Prediction ID", 100);
     const model = required(modelId, "Model identifier", 200);
     if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) throw new RangeError("Prediction confidence must be between 0 and 1.");
