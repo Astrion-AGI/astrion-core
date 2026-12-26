@@ -137,13 +137,30 @@ function normalizePlannerOutput(raw) {
   const fields = ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"];
   const value = parseObject(raw, "Groq planner", fields, { allowSubset: true, required: ["summary", "findings"] });
   const missing = fields.filter(key => !Object.hasOwn(value, key));
-  const overflow = Array.isArray(value.findings) && value.findings.length > 8;
-  if (overflow) {
-    value.findings = value.findings.slice(0, 8);
-    const note = "Groq returned more than 8 findings; excess findings were withheld and the plan is incomplete. Retry with the required concise schema.";
-    if (!Array.isArray(value.unknowns)) value.unknowns = [];
-    value.unknowns.push(note);
-    missing.push("findings_limit");
+  const boundedViolations = [];
+  for (const key of ["findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded"]) {
+    if (!Array.isArray(value[key])) continue;
+    const validItems = value[key].filter(item => typeof item === "string" && item.length <= 160);
+    if (value[key].length > 2 || validItems.length !== value[key].length) {
+      value[key] = validItems.slice(0, 2);
+      boundedViolations.push(key);
+      missing.push(key + "_limit");
+    }
+  }
+  if (typeof value.summary === "string" && value.summary.length > 300) {
+    value.summary = "Groq summary withheld because it exceeded the 300-character planner limit.";
+    boundedViolations.push("summary");
+    missing.push("summary_limit");
+  }
+  if (typeof value.proposal === "string" && value.proposal.length > 600) {
+    value.proposal = "Groq proposal withheld because it exceeded the 600-character planner limit; retry required.";
+    boundedViolations.push("proposal");
+    missing.push("proposal_limit");
+  }
+  if (boundedViolations.length) {
+    const note = "Planner output exceeded limits for: " + boundedViolations.join(", ") + ". Excess content was withheld; treat this plan as incomplete.";
+    const priorUnknowns = Array.isArray(value.unknowns) ? value.unknowns : [];
+    value.unknowns = [...priorUnknowns.slice(0, 1), note];
   }
   if (missing.length) {
     if (!Array.isArray(value.findings)) throw new Error("Groq planner returned invalid findings.");
