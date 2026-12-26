@@ -50,3 +50,7 @@ Use `reviewModelResponse()` to evaluate a completed model response before delive
 ## Confidence calibration
 
 `evaluateConfidenceCalibration()` measures confidence calibration using verified tool, test, and CI outcomes. It reports Brier score and expected calibration error, and avoids conclusions from undersized samples. It does not alter model weights.
+
+## Verified failure memory
+
+`SentryFailureMemory` stores append-only, fingerprinted failure patterns only after the host confirms failed execution evidence in the trusted evidence snapshot. A correction can be attached only after separate trusted successful execution evidence. The model cannot write lessons or certify its own recovery. The class is in-memory: the host must persist snapshots in its own protected durable store if lessons must survive restarts. Do not expose mutation methods to model-facing code.
