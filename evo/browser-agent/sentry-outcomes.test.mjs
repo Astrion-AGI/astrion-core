@@ -51,3 +51,15 @@ test("browser SENTRY failure history survives a trusted runtime snapshot restore
   assert.equal(result.decision, "correct");
   assert.ok(result.findings.some(item => item.code === "REPEATED_FAILED_STRATEGY"));
 });
+
+test("a later verified browser success records a correction against prior failures", () => {
+  const runtime = new SentryRuntime();
+  recordBrowserActionOutcome(runtime, { strategy: "click:Save draft", outcome: "failed" });
+  const success = recordBrowserActionOutcome(runtime, { strategy: "click:Save draft", outcome: "success" });
+  assert.equal(success.corrections.length, 1);
+  assert.equal(success.corrections[0].correctionCount, 1);
+  const [lesson] = runtime.failureMemory.findRepeatedStrategy("click:Save draft");
+  assert.equal(lesson.occurrenceCount, 1);
+  assert.equal(lesson.correctionCount, 1);
+  assert.ok(lesson.correctionEvidenceRefs.includes(success.evidenceRef));
+});
