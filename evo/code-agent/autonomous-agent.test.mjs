@@ -31,7 +31,7 @@ const source = [{ path: "evo/code-agent/example.mjs", sha, content: "export cons
 
 test("generates a bounded code task using exact source snapshots", async () => {
   const proposal = {
-    objective: "Update example",
+    objective: "Update the example module",
     files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const newValue = 2;\n" }]
   };
   const task = await generateCodeTask({
@@ -62,7 +62,7 @@ test("repairs a failed task using bounded test evidence", async () => {
     files: [{ path: "evo/code-agent/example.mjs", operation: "update", expectedSha: sha, content: "export const result = 1;\n" }]
   };
   const repair = {
-    objective: "Fix helper assertion",
+    objective: "Add helper",
     files: [{ path: "evo/code-agent/example.mjs", operation: "update", expectedSha: sha, content: "export const result = 2;\n" }]
   };
   const result = await repairCodeTask({
@@ -126,4 +126,33 @@ test("repair agent blocks prompt-injected test evidence before provider invocati
     fetchImpl: async () => { calls++; throw new Error("provider must not be called"); }
   }), /Guardian blocked repair context: possible_prompt_injection/);
   assert.equal(calls, 0);
+});
+
+test("SENTRY rejects a code proposal that drifts from the requested objective", async () => {
+  const proposal = {
+    objective: "Replace the requested feature with an unrelated task",
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const changed = true;\\n" }]
+  };
+  await assert.rejects(generateCodeTask({
+    goal: "Implement the requested feature",
+    files: source,
+    env,
+    fetchImpl: fetchFor(proposal)
+  }), /SENTRY blocked a code proposal for objective drift/);
+});
+
+test("SENTRY rejects a repair proposal that changes the original objective", async () => {
+  const previousTask = {
+    objective: "Add helper",
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const result = 1;\\n" }]
+  };
+  const repair = {
+    objective: "Do a different task",
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const result = 2;\\n" }]
+  };
+  await assert.rejects(repairCodeTask({
+    goal: "Add helper", previousTask, files: source,
+    testOutput: "AssertionError: mismatch", attempt: 1, env,
+    fetchImpl: fetchFor(repair)
+  }), /SENTRY blocked a repair proposal for objective drift/);
 });
