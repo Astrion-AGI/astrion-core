@@ -178,7 +178,7 @@ test("coordinated engineering proposals accept only exact allowlisted source pat
   const payload = {
     taskId: "racing-task-001",
     domain: "racing",
-    paths: ["evo/racing/vehicle-controller.gd", "evo/racing/race-scene.tscn"],
+    paths: ["games/astrion-racing/scripts/main.gd", "games/astrion-racing/scenes/race.tscn"],
     context: "Godot Android racing project; prioritize deterministic tests and Galaxy A07.",
     evidence: ["Founder observed inverted left/right touch steering."]
   };
@@ -190,7 +190,7 @@ test("coordinated engineering proposals accept only exact allowlisted source pat
     command: "engineering_task_coordinate_proposal", payload: { ...payload, paths: ["../.env"] }
   }), /allowlisted source paths/i);
   assert.throws(() => validateControlCommand({
-    command: "engineering_task_coordinate_proposal", payload: { ...payload, paths: ["evo/racing/vehicle-controller.gd", "evo/racing/vehicle-controller.gd"] }
+    command: "engineering_task_coordinate_proposal", payload: { ...payload, paths: ["games/astrion-racing/scripts/main.gd", "games/astrion-racing/scripts/main.gd"] }
   }), /allowlisted source paths/i);
   assert.throws(() => validateControlCommand({
     command: "engineering_task_coordinate_proposal", payload: { ...payload, domain: "research" }
