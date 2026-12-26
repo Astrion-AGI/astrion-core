@@ -330,11 +330,11 @@ const server = http.createServer(async (req, res) => {
     plannerConfigured: planner.configured || (
       process.env.ASTRION_EVO_FREE_PROVIDER === "openrouter" &&
       process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" &&
-      !!process.env.ASTRION_OPENROUTER_API_KEY
+      !!process.env.ASTRION_OPENROUTER_API_KEY?.trim()
     ) || (
       process.env.ASTRION_EVO_FREE_PROVIDER === "groq" &&
       process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" &&
-      !!process.env.ASTRION_GROQ_API_KEY
+      !!process.env.ASTRION_GROQ_API_KEY?.trim()
     ),
     freeTierPlanner: {
       provider: ["groq", "openrouter"].includes(process.env.ASTRION_EVO_FREE_PROVIDER) ? process.env.ASTRION_EVO_FREE_PROVIDER : null,
