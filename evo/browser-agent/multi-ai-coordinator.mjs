@@ -120,11 +120,14 @@ function parseObject(raw, name, fields, { allowSubset = false, required = [] } =
     }
     value = lastObject;
   }
-  if (Object.keys(value).length !== fields.length || fields.some(key => !Object.hasOwn(value, key))) {
-    const keys = Object.keys(value).slice(0, 16);
-    const missing = fields.filter(key => !keys.includes(key));
-    const extra = keys.filter(key => !fields.includes(key));
-    throw new Error(name + " returned an invalid response shape (keys=" + keys.join(",") +
+  const keys = Object.keys(value);
+  const fullShape = keys.length === fields.length && fields.every(key => Object.hasOwn(value, key));
+  const allowedSubset = allowSubset && required.every(key => Object.hasOwn(value, key)) && keys.every(key => fields.includes(key));
+  if (!fullShape && !allowedSubset) {
+    const visibleKeys = keys.slice(0, 16);
+    const missing = fields.filter(key => !visibleKeys.includes(key));
+    const extra = visibleKeys.filter(key => !fields.includes(key));
+    throw new Error(name + " returned an invalid response shape (keys=" + visibleKeys.join(",") +
       "; missing=" + missing.join(",") + "; extra=" + extra.join(",") + ").");
   }
   return value;
