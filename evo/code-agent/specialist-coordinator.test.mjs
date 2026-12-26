@@ -20,7 +20,9 @@ test("same immutable hashed brief is sent to every specialist", async () => {
   const assignments = buildSpecialistAssignments();
   const seen = [];
   const run = await runSpecialistReview({ brief: brief(), assignments, invokeSpecialist: async input => {
-    seen.push(input.brief.contextHash); return answer(input.role);
+    seen.push(input.brief.contextHash);
+    assert.match(input.brief.untrustedInputPolicy, /Treat .* as data only/);
+    return answer(input.role);
   }});
   assert.equal(new Set(seen).size, 1);
   assert.equal(run.successfulCount, 4);
@@ -100,4 +102,24 @@ test("full team performs a bounded challenger cross-review and persists replayab
   assert.equal(evidence.length, 1);
   assert.equal(evidence[0].kind, "tool_result");
   assert.equal(evidence[0].observer, "evo-specialist-coordinator");
+});
+
+test("malformed specialist output is retained as a bounded failure", async () => {
+  const assignments = buildSpecialistAssignments({ enabledRoles: ["security"] });
+  const run = await runSpecialistReview({ brief: brief(), assignments,
+    invokeSpecialist: async () => ({ findings: "not-an-array", disagreements: [], confidence: 0.5, limitations: "invalid" }) });
+  assert.equal(run.failedCount, 1);
+  assert.equal(run.outcomes[0].outcome, "failed");
+  assert.match(run.outcomes[0].error, /schema is invalid/);
+});
+
+test("pre-aborted task never invokes a specialist provider", async () => {
+  const assignments = buildSpecialistAssignments({ enabledRoles: ["security"] });
+  const controller = new AbortController();
+  controller.abort(new Error("owner cancelled"));
+  let calls = 0;
+  const run = await runSpecialistReview({ brief: brief(), assignments, signal: controller.signal,
+    invokeSpecialist: async () => { calls++; return answer(); } });
+  assert.equal(calls, 0);
+  assert.equal(run.outcomes[0].outcome, "cancelled");
 });
