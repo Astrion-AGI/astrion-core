@@ -222,3 +222,23 @@ test("coordinated engineering proposals accept only exact allowlisted source pat
     command: "engineering_task_coordinate_proposal", payload: { ...repair, attempt: 3 }
   }), /allowlisted source paths/i);
 });
+
+
+test("Racing workflow dispatch is a single owner-scoped allowlisted command", () => {
+  assert.ok(CONTROL_COMMANDS.includes("github_dispatch_racing_proposal"));
+  assert.deepEqual(validateControlCommand({ command: "github_dispatch_racing_proposal", payload: {} }), {
+    sourceRef: "feat/astrion-racing-foundation"
+  });
+  assert.deepEqual(validateControlCommand({ command: "github_dispatch_racing_proposal", payload: {
+    sourceRef: "feat/astrion-racing-foundation"
+  } }), { sourceRef: "feat/astrion-racing-foundation" });
+  assert.throws(() => validateControlCommand({ command: "github_dispatch_racing_proposal", payload: {
+    sourceRef: "main"
+  } }), /allowlisted/i);
+  assert.throws(() => validateControlCommand({ command: "github_dispatch_racing_proposal", payload: {
+    sourceRef: "feat/astrion-racing-foundation", method: "DELETE"
+  } }), /unsupported/i);
+  assert.deepEqual(createBrowserApiRequest("github_dispatch_racing_proposal", {
+    sourceRef: "feat/astrion-racing-foundation"
+  }), { githubAction: "dispatch-racing-proposal", payload: { sourceRef: "feat/astrion-racing-foundation" } });
+});
