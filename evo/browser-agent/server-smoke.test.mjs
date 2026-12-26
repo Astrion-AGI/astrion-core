@@ -28,7 +28,10 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       ASTRION_BROWSER_PORT: String(port),
       CODESPACES: "true",
       CODESPACE_NAME: `astrion-ci-${port}`,
-      GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev"
+      GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev",
+      ASTRION_EVO_FREE_PROVIDER: "groq",
+      ASTRION_GROQ_FREE_TIER_CONFIRMED: "true",
+      ASTRION_GROQ_API_KEY: "test-only-not-a-real-key"
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -55,6 +58,9 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(diagnosticsResponse.status, 200);
     const diagnostics = await diagnosticsResponse.json();
     assert.equal(diagnostics.status, "online");
+    assert.equal(diagnostics.plannerConfigured, true);
+    assert.deepEqual(diagnostics.freeTierPlanner, { provider: "groq", ready: true });
+    assert.equal(JSON.stringify(diagnostics).includes("test-only-not-a-real-key"), false);
     assert.equal(diagnostics.mode, "codespaces");
     assert.equal(diagnostics.host, "0.0.0.0");
     assert.equal(diagnostics.port, port);

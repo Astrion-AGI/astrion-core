@@ -12,6 +12,19 @@ const PROVIDERS = Object.freeze({
     defaultModel: "claude-sonnet-5-6",
     kind: "anthropic"
   },
+  groq: {
+    endpoint: "https://api.groq.com/openai/v1/chat/completions",
+    keyEnv: "ASTRION_GROQ_API_KEY",
+    defaultModel: "openai/gpt-oss-20b",
+    kind: "chat"
+  },
+  openrouter: {
+    endpoint: "https://openrouter.ai/api/v1/chat/completions",
+    keyEnv: "ASTRION_OPENROUTER_API_KEY",
+    defaultModel: "openrouter/free",
+    kind: "chat",
+    freeOnly: true
+  },
   deepseek: {
     endpoint: "https://api.deepseek.com/chat/completions",
     keyEnv: "ASTRION_DEEPSEEK_API_KEY",
@@ -39,7 +52,10 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
     error.statusCode = 503;
     throw error;
   }
-  const selectedModel = model || env.ASTRION_EVO_MODEL || config.defaultModel;
+  const selectedModel = model || (provider === "openrouter" ? env.ASTRION_OPENROUTER_MODEL : env.ASTRION_EVO_MODEL) || config.defaultModel;
+  if (config.freeOnly && selectedModel !== "openrouter/free" && !selectedModel.endsWith(":free")) {
+    throw new TypeError("OpenRouter is restricted to explicitly free models; use openrouter/free or a :free model ID.");
+  }
   const prompt = typeof input === "string" ? input : JSON.stringify(input);
   let headers;
   let body;
