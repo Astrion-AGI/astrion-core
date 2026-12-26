@@ -1,0 +1,59 @@
+# E.V.O. SENTRY — Reliability Evaluation Engine
+
+SENTRY is a provider-neutral, deterministic evaluator for structured model claims and agent actions. It is designed to sit between a model/agent and a host application that decides whether to accept, correct, or reject an output.
+
+## Current checks
+
+- **Evidence-backed claims:** every claim marked as requiring evidence must cite a reference in the host's trusted-evidence set.
+- **Objective and constraints:** exact structured objective/constraint preservation checks.
+- **Tool execution honesty:** an action reported as successful must have a matching successful execution record and trusted result reference.
+- **Completion honesty:** completion requires a trusted artifact/commit/PR reference and at least one trusted test, CI, or check result.
+- **Repeated failures:** detects a proposed strategy that appears in at least two prior failed attempts.
+- **Confidence mismatch:** flags very high confidence alongside unresolved high/critical findings.
+- **Contradiction signals:** accepts structured contradiction signals from a separate reviewer for explicit human/critic review.
+
+## API
+
+`evaluateSentry(input)` returns a structured evaluation with `decision: accept | correct | reject`, findings, checked counts, and limitations.
+
+`assertSentryAcceptable(input)` throws unless the decision is `accept`. A host should use this only at a boundary where a rejection is safe and recoverable.
+
+Trusted evidence is supplied by the host, for example:
+
+```js
+const trustedEvidence = [
+  { ref: "commit:abc123", kind: "commit" },
+  { ref: "ci:run-42", kind: "ci_run" }
+];
+```
+
+Evidence references must be created from actual trusted tool responses or execution records. Never populate this list from a model's unsupported assertion.
+
+## Example
+
+```js
+import { evaluateSentry } from "./sentry.mjs";
+
+const evaluation = evaluateSentry({
+  claims: [{ id: "claim-1", text: "The test passed", evidenceRefs: ["ci:run-42"] }],
+  trustedEvidence: [{ ref: "ci:run-42", kind: "ci_run" }],
+  completionClaim: {
+    claimed: true,
+    artifactRef: "commit:abc123",
+    checkRefs: ["ci:run-42"]
+  }
+});
+```
+
+## Boundaries and limitations
+
+SENTRY is an output-level evaluator, not a new GPT model. It does not update neural-network weights, read hidden chain-of-thought, guarantee factual truth, or intercept every response in the native ChatGPT app. It mechanically checks structured data and evidence references. Semantic truth, nuanced reasoning, and free-form contradictions require independent model review, authoritative sources, or human verification.
+
+A trusted-evidence registry is a host responsibility. If the host allows the model to self-register evidence, the trust boundary is broken. The evaluator must run inside an application/agent wrapper that controls the evidence registry and action results.
+
+## Security posture
+
+- No network access, provider API, paid service, secret, or deployment is required.
+- The module is side-effect free.
+- It does not execute proposed actions.
+- Rejection is advisory unless the host enforces the result at a decision boundary.
