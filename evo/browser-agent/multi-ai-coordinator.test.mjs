@@ -60,7 +60,7 @@ test("coordinates Groq planning, OpenRouter review and SambaNova audit; persists
     assert.equal(result.workers.auditor.provider, "sambanova");
     assert.match(calls[3].url, /api\.cloudflare\.com/);
     assert.match(calls[3].url, /glm-4\.7-flash/);
-    assert.equal(calls[3].body.max_tokens, 350);
+    assert.equal(calls[3].body.max_tokens, 1200);
     assert.equal(result.workers.finalAuditor.provider, "cloudflare");
     assert.equal(calls[1].body.messages[1].content.includes("groqProposal"), true);
     assert.equal(result.status, "reviewed_pending_owner");
