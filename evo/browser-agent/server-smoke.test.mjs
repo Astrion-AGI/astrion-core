@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import path from "node:path";
-import { readFile } from "node:fs/promises";
+import { readFile, unlink } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Script } from "node:vm";
 
@@ -20,12 +20,15 @@ async function freePort() {
 test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF proof and rejects hostile origins", async () => {
   const port = await freePort();
   const origin = `https://astrion-ci-${port}-${port}.app.github.dev`;
+  const sentryStateFile = `/tmp/astrion-sentry-server-smoke-${port}.json`;
+  await unlink(sentryStateFile).catch(() => {});
   const child = spawn(process.execPath, ["server.mjs"], {
     cwd: here,
     env: {
       ...process.env,
       ASTRION_BROWSER_REMOTE: "1",
       ASTRION_BROWSER_PORT: String(port),
+      ASTRION_SENTRY_STATE_FILE: sentryStateFile,
       CODESPACES: "true",
       CODESPACE_NAME: `astrion-ci-${port}`,
       GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev",
@@ -213,6 +216,18 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(executedUrl.hostname.endsWith("iana.org"), true, "approved link should navigate to its validated public HTTPS destination");
     assert.equal(executedUrl.pathname, "/help/example-domains");
 
+    // The real HTTP prepare/execute path must record host-observed browser evidence
+    // and durably persist the SENTRY snapshot, not merely report an action result.
+    const sentryStatusResponse = await fetch(base + "/status", { headers: { authorization: "Bearer " + internal } });
+    assert.equal(sentryStatusResponse.status, 200);
+    const sentryStatus = (await sentryStatusResponse.json()).sentry;
+    assert.equal(sentryStatus.active, true);
+    assert.equal(sentryStatus.trustedEvidenceRecords, 1, "a successfully executed browser action must create trusted host evidence");
+    const persistedSentry = JSON.parse(await readFile(sentryStateFile, "utf8"));
+    assert.equal(persistedSentry.schemaVersion, 2);
+    assert.equal(persistedSentry.evidence.length, 1, "the real browser action evidence must be present in the persisted SENTRY snapshot");
+
+
     const legacyPrepare = await fetch(base + "/prepare", {
       method: "POST",
       headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
@@ -279,5 +294,6 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));
+    await unlink(sentryStateFile).catch(() => {});
   }
 });
