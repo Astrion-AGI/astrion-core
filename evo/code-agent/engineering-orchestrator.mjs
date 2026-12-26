@@ -151,7 +151,7 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   return next;
 }
 
-function assertReviewedArtifactBinding(task) {
+export function assertReviewedArtifactBinding(task) {
   if (!task?.reviewedArtifactHash) return true;
   const plan = validateEngineeringPlan(task.plan);
   const proposal = validateCodeTask(task.proposal);
