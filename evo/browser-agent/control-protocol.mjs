@@ -50,10 +50,11 @@ export function validateControlCommand(row) {
       throw new Error("engineering_task_transition requires a valid task ID, allowed state, bounded message and optional bounded evidence object.");
     }
   } else if (row.command === "engineering_task_attach") {
-    exact("taskId", "plan", "proposal", "repairAttempt");
+    exact("taskId", "plan", "proposal", "repairAttempt", "proposedStrategy");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
         !Array.isArray(payload.plan) || !payload.proposal || typeof payload.proposal !== "object" || Array.isArray(payload.proposal) ||
         (payload.repairAttempt !== undefined && (!Number.isInteger(payload.repairAttempt) || payload.repairAttempt < 0 || payload.repairAttempt > 2)) ||
+        (payload.proposedStrategy !== undefined && (typeof payload.proposedStrategy !== "string" || !payload.proposedStrategy.trim() || payload.proposedStrategy.length > 300)) ||
         JSON.stringify(payload).length > 2_000_000) throw new Error("engineering_task_attach requires a bounded plan, code proposal and repair count.");
   } else if (row.command === "engineering_task_approve") {
     exact("taskId", "taskHash");
@@ -86,9 +87,11 @@ export function validateControlCommand(row) {
     exact("goal", "previousTask", "files", "testOutput", "attempt");
     if (typeof payload.goal !== "string" || payload.goal.length > 1000 || !Array.isArray(payload.files) || typeof payload.testOutput !== "string" || payload.testOutput.length > 24000 || !Number.isInteger(payload.attempt) || payload.attempt < 1 || payload.attempt > 2) throw new Error("code_repair requires bounded task, source and test-failure evidence.");
   } else if (row.command === "workspace_test") {
-    exact("taskId", "suite");
+    exact("taskId", "suite", "engineeringTaskId", "strategy");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
-        !["code-agent", "browser-agent"].includes(payload.suite)) throw new Error("workspace_test requires a valid task ID and approved test suite.");
+        !["code-agent", "browser-agent"].includes(payload.suite) ||
+        ((payload.engineeringTaskId === undefined) !== (payload.strategy === undefined)) ||
+        (payload.engineeringTaskId !== undefined && (typeof payload.engineeringTaskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.engineeringTaskId) || typeof payload.strategy !== "string" || !payload.strategy.trim() || payload.strategy.length > 300))) throw new Error("workspace_test requires a valid task ID and approved test suite; linking an engineering task also requires its proposed strategy.");
   } else if (row.command === "navigate") {
     exact("url");
     if (typeof payload.url !== "string" || !payload.url.trim() || payload.url.length > 2048) {
