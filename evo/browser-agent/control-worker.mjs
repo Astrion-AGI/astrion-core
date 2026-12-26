@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
@@ -6,7 +7,10 @@ import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRe
 import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
-import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
+import { generateReviewedCodeProposal, attachReviewedProposal } from "../code-agent/coordinated-code-agent.mjs";
+import { validateCodeTask } from "../code-agent/write-policy.mjs";
+import { extractReviewExcerpts } from "../code-agent/source-excerpts.mjs";
+import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, assertReviewedArtifactBinding } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
@@ -173,9 +177,21 @@ async function execute(row) {
   const request = createBrowserApiRequest(row.command, payload);
   if (request?.workspace === "status") return getWorkspaceStatus(payload.taskId);
   if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
-  if (request?.workspace === "apply") return payload.approval?.existingTask === true
-    ? applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
-    : createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
+  if (request?.workspace === "apply") {
+    if (!row.requested_by) throw new Error("An authenticated owner is required to apply engineering changes.");
+    const stored = await engineeringTaskStore.get(payload.taskId);
+    if (stored?.snapshot) assertReviewedArtifactBinding(stored.snapshot);
+    if (!stored || stored.requested_by !== row.requested_by ||
+        stored.snapshot.state !== "executing" ||
+        stored.snapshot.proposalHash !== payload.approval?.taskHash ||
+        (stored.snapshot.proposalBaseSha && stored.snapshot.proposalBaseSha !== payload.approval?.baseSha) ||
+        (stored.snapshot.reviewedArtifactHash && stored.snapshot.reviewedArtifactHash !== payload.approval?.reviewedArtifactHash)) {
+      throw new Error("Workspace writes require the owner's consumed approval for this exact proposal and reviewed base commit.");
+    }
+    return payload.approval?.existingTask === true
+      ? applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
+      : createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
+  }
   if (request?.workspace === "test") return runWorkspaceTests(payload);
   if (request?.workspace === "engineering-task-create") {
     if (!row.requested_by) throw new Error("An authenticated owner is required to create an engineering task.");
@@ -203,12 +219,108 @@ async function execute(row) {
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
     return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
   }
+  if (request?.workspace === "engineering-task-coordinate-proposal") {
+    if (!row.requested_by) throw new Error("An authenticated owner is required to request a coordinated code proposal.");
+    const stored = await engineeringTaskStore.get(payload.taskId);
+    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    if (stored.snapshot.state !== "planning") throw new Error("The engineering task must be in planning state before coordinated code generation.");
+    const allowedRepository = (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core");
+    if (stored.snapshot.repository !== allowedRepository) throw new Error("Coordinated code proposals are restricted to the configured ASTRION repository.");
+    const isRepair = payload.previousProposal !== undefined;
+    const workspace = await getWorkspaceStatus(isRepair ? payload.taskId : undefined);
+    if (!isRepair) {
+      if (workspace.branch !== stored.snapshot.baseRef) throw new Error("The active Codespace branch does not match the engineering task base ref.");
+      if (!workspace.clean) throw new Error("The Codespace working tree must be clean so the reviewed source snapshot matches the isolated worktree base.");
+    } else {
+      const previousHash = createHash("sha256").update(JSON.stringify(validateCodeTask(payload.previousProposal))).digest("hex");
+      if (previousHash !== stored.snapshot.proposalHash) throw new Error("Repair input does not match the exact previously approved proposal hash.");
+      const expectedBranch = "evo/task-" + payload.taskId.slice(5);
+      if (workspace.workspace !== "isolated-task-worktree" || workspace.branch !== expectedBranch ||
+          workspace.headSha !== stored.snapshot.proposalBaseSha) {
+        throw new Error("The isolated repair worktree no longer matches the exact approved base commit.");
+      }
+      const changedPaths = workspace.status.split(/\r?\n/).filter(Boolean).map(line => line.slice(3).trim()).sort();
+      const expectedPaths = payload.previousProposal.files.map(file => file.path).sort();
+      if (JSON.stringify(changedPaths) !== JSON.stringify(expectedPaths)) {
+        throw new Error("The isolated repair worktree contains changes outside the previously approved proposal.");
+      }
+    }
+    const rawFiles = await Promise.all(payload.paths.map(filePath => readWorkspaceFile({
+      taskId: isRepair ? payload.taskId : undefined,
+      filePath
+    })));
+    let reviewBudget = 6_500;
+    const excerptsByPath = new Map();
+    for (const file of [...rawFiles].sort((a, b) => Buffer.byteLength(a.content, "utf8") - Buffer.byteLength(b.content, "utf8"))) {
+      const reviewContent = extractReviewExcerpts(file.content, stored.snapshot.objective, reviewBudget);
+      const used = reviewContent.reduce((sum, excerpt) => sum + Buffer.byteLength(excerpt, "utf8"), 0);
+      reviewBudget -= used;
+      excerptsByPath.set(file.path, reviewContent);
+    }
+    const files = rawFiles.map(file => ({ ...file, reviewContent: excerptsByPath.get(file.path) }));
+    if (isRepair) {
+      const previousByPath = new Map(payload.previousProposal.files.map(file => [file.path, file]));
+      if (files.some(file => {
+        const previous = previousByPath.get(file.path);
+        return !previous || (previous.operation === "replace"
+          ? file.sha !== previous.resultSha
+          : file.content !== previous.content);
+      })) {
+        throw new Error("The isolated repair source differs from the exact previously approved proposal result; re-inspect before repair.");
+      }
+    }
+    const review = await generateReviewedCodeProposal({
+      task: {
+        domain: payload.domain,
+        objective: stored.snapshot.objective,
+        context: payload.context ?? "",
+        evidence: payload.evidence ?? [],
+        ...(isRepair ? { repair: {
+          previousProposal: payload.previousProposal,
+          testOutput: payload.testOutput,
+          attempt: payload.attempt
+        } } : {})
+      },
+      sourceSnapshot: {
+        repository: stored.snapshot.repository,
+        baseRef: stored.snapshot.baseRef,
+        baseSha: workspace.headSha,
+        files
+      }
+    });
+    if (review.status !== "reviewed_pending_owner") {
+      return {
+        attached: false,
+        requiresOwnerApproval: true,
+        task: stored.snapshot,
+        revision: stored.revision,
+        review,
+        message: "At least one reviewer raised a blocking issue. No proposal was attached and no code was written."
+      };
+    }
+    let next = attachReviewedProposal(stored.snapshot, review, { actor: "evo-worker" });
+    let saved = await engineeringTaskStore.save(next, stored.revision);
+    next = transitionEngineeringTask(saved?.snapshot || next, {
+      to: "awaiting_approval",
+      actor: "evo-worker",
+      message: "All three independent reviewers accepted the exact source-bound code proposal; owner approval is now required."
+    });
+    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
+    return {
+      attached: true,
+      requiresOwnerApproval: true,
+      task: saved?.snapshot || next,
+      revision: saved?.revision ?? next.revision,
+      review,
+      message: "The exact proposal and source snapshot are attached. No files were written; the owner must approve the proposal hash."
+    };
+  }
   if (request?.workspace === "engineering-task-approve") {
     if (!row.requested_by) throw new Error("An authenticated owner is required to approve engineering work.");
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
     let next = recordEngineeringApproval(stored.snapshot, {
-      approvedBy: row.requested_by, taskHash: payload.taskHash, expiresAt: Date.now() + 5 * 60_000
+      approvedBy: row.requested_by, taskHash: payload.taskHash, baseSha: stored.snapshot.proposalBaseSha, reviewedArtifactHash: stored.snapshot.reviewedArtifactHash, expiresAt: Date.now() + 5 * 60_000
     });
     let saved = await engineeringTaskStore.save(next, stored.revision);
     next = consumeEngineeringApproval(saved?.snapshot || next, { approvedBy: row.requested_by, taskHash: payload.taskHash });

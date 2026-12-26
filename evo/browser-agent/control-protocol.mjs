@@ -4,7 +4,7 @@ const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","browser_health","github_status","github_repositories","codespaces_status","codespaces_start","codespaces_stop","codespaces_restart"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
-const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_approve"]);
+const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_approve"]);
 const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
@@ -55,6 +55,37 @@ export function validateControlCommand(row) {
         !Array.isArray(payload.plan) || !payload.proposal || typeof payload.proposal !== "object" || Array.isArray(payload.proposal) ||
         (payload.repairAttempt !== undefined && (!Number.isInteger(payload.repairAttempt) || payload.repairAttempt < 0 || payload.repairAttempt > 2)) ||
         JSON.stringify(payload).length > 2_000_000) throw new Error("engineering_task_attach requires a bounded plan, code proposal and repair count.");
+  } else if (row.command === "engineering_task_coordinate_proposal") {
+    exact("taskId", "domain", "paths", "context", "evidence", "previousProposal", "testOutput", "attempt");
+    const allowedExtensions = new Set([".gd", ".tscn", ".tres", ".gdshader", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml"]);
+    const paths = payload.paths;
+    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+        !["engineering", "racing"].includes(payload.domain) ||
+        !Array.isArray(paths) || paths.length < 1 || paths.length > 8 ||
+        paths.some(filePath => typeof filePath !== "string" ||
+          !/^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(filePath) ||
+          filePath.startsWith("/") || filePath.includes("\\") ||
+          filePath.split("/").some(part => !part || part === "." || part === "..") ||
+          /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(filePath) ||
+          !allowedExtensions.has(filePath.slice(filePath.lastIndexOf("."))) ||
+          ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(filePath.split("/").at(-1))) ||
+        new Set(paths).size !== paths.length ||
+        (payload.domain === "racing" && paths.some(filePath => !filePath.startsWith("games/astrion-racing/"))) ||
+        (payload.context !== undefined && (typeof payload.context !== "string" || payload.context.length > 2500)) ||
+        (payload.evidence !== undefined && (!Array.isArray(payload.evidence) || payload.evidence.length > 12 ||
+          payload.evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 700))) ||
+        ((payload.previousProposal !== undefined || payload.testOutput !== undefined || payload.attempt !== undefined) &&
+          (!payload.previousProposal || typeof payload.previousProposal !== "object" || Array.isArray(payload.previousProposal) ||
+           !Array.isArray(payload.previousProposal.files) || payload.previousProposal.files.length < 1 || payload.previousProposal.files.length > 20 ||
+           payload.previousProposal.files.some(file => !file || typeof file.path !== "string" || !paths.includes(file.path) ||
+             !["update", "replace"].includes(file.operation) || (file.operation === "update" && typeof file.content !== "string") || (file.operation === "replace" && (typeof file.search !== "string" || !file.search.trim() || typeof file.replace !== "string" || !file.replace.trim() || typeof file.resultSha !== "string" || !/^[a-f0-9]{40}$/i.test(file.resultSha))) || typeof file.expectedSha !== "string" || !/^[a-f0-9]{40}$/i.test(file.expectedSha)) ||
+           typeof payload.testOutput !== "string" || !payload.testOutput.trim() || payload.testOutput.length > 24000 ||
+           !Number.isInteger(payload.attempt) || payload.attempt < 1 || payload.attempt > 2 ||
+           new Set(payload.previousProposal.files.map(file => file.path)).size !== payload.previousProposal.files.length ||
+           payload.previousProposal.files.length !== paths.length)) ||
+        JSON.stringify(payload).length > 1_100_000) {
+      throw new Error("engineering_task_coordinate_proposal requires a valid task ID, domain, 1–8 allowlisted source paths and bounded context/evidence.");
+    }
   } else if (row.command === "engineering_task_approve") {
     exact("taskId", "taskHash");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
@@ -67,7 +98,7 @@ export function validateControlCommand(row) {
   } else if (row.command === "workspace_read") {
     exact("taskId", "path");
     if (payload.taskId !== undefined && (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId))) throw new Error("workspace_read taskId is invalid.");
-    if (typeof payload.path !== "string" || !/^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/.test(payload.path) ||
+    if (typeof payload.path !== "string" || !/^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(payload.path) ||
         payload.path.split("/").some(part => !part || part === "." || part === "..") ||
         payload.path.includes("\\") || /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(payload.path) ||
         ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(payload.path.split("/").at(-1))) {
@@ -119,6 +150,7 @@ export function createBrowserApiRequest(command, payload) {
   if (command === "engineering_task_get") return { workspace: "engineering-task-get", payload };
   if (command === "engineering_task_transition") return { workspace: "engineering-task-transition", payload };
   if (command === "engineering_task_attach") return { workspace: "engineering-task-attach", payload };
+  if (command === "engineering_task_coordinate_proposal") return { workspace: "engineering-task-coordinate-proposal", payload };
   if (command === "engineering_task_approve") return { workspace: "engineering-task-approve", payload };
   if (command === "workspace_status") return { workspace: "status", payload };
   if (command === "workspace_read") return { workspace: "read", payload };

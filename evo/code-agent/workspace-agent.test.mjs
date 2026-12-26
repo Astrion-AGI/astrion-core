@@ -13,6 +13,11 @@ const repo = path.join(temp, "repo");
 process.env.ASTRION_WORKSPACE_ROOT = repo;
 const { createWorkspaceTask, applyWorkspaceTaskChanges, getWorkspaceStatus, readWorkspaceFile } = await import("./workspace-agent.mjs");
 
+function blobSha(content) {
+  const body = Buffer.from(content, "utf8");
+  return createHash("sha1").update(Buffer.concat([Buffer.from("blob " + body.length + "\0"), body])).digest("hex");
+}
+
 async function git(args) {
   return execFile("git", args, { cwd: repo, encoding: "utf8" });
 }
@@ -22,6 +27,8 @@ async function initRepo() {
   await git(["config", "user.email", "evo-test@example.invalid"]);
   await git(["config", "user.name", "EVO Test"]);
   await writeFile(path.join(repo, "evo", "code-agent", "base.mjs"), "export const base = true;\n");
+  await mkdir(path.join(repo, "games", "astrion-racing", "scripts"), { recursive: true });
+  await writeFile(path.join(repo, "games", "astrion-racing", "scripts", "main.gd"), "extends Node3D\nvar steering_sign := 1.0\n");
   await git(["add", "."]);
   await git(["commit", "-m", "test baseline"]);
 }
@@ -36,8 +43,10 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   assert.equal(before.clean, false);
   assert.match(before.headSha, /^[a-f0-9]{40}$/);
   const taskId = "task-workspace-001";
-  const task = { objective: "Add a small generated helper", files: [
-    { path: "evo/code-agent/generated.mjs", operation: "create", content: "export const generated = 42;\n" }
+  const task = { objective: "Add a small generated helper and Godot source file", files: [
+    { path: "evo/code-agent/generated.mjs", operation: "create", content: "export const generated = 42;\n" },
+    { path: "games/astrion-racing/scripts/lab/generated_test.gd", operation: "create", content: "extends Node\nvar generated_value := 42\n" },
+    { path: "games/astrion-racing/scripts/main.gd", operation: "replace", expectedSha: blobSha("extends Node3D\nvar steering_sign := 1.0\n"), search: "var steering_sign := 1.0", replace: "var steering_sign := 0.9", resultSha: blobSha("extends Node3D\nvar steering_sign := 0.9\n") }
   ] };
   const normalized = { objective: task.objective, files: task.files };
   const ownerId = "00000000-0000-4000-8000-000000000001";
@@ -58,8 +67,15 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   assert.equal(await readFile(dirtyFile, "utf8"), "export const userChange = true;\n");
   const created = await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" });
   assert.match(created.content, /generated = 42/);
-  const repairTask = { objective: "Repair generated helper", files: [
-    { path: "evo/code-agent/generated.mjs", operation: "update", content: "export const generated = 43;\\n", expectedSha: created.sha }
+  const godotCreated = await readWorkspaceFile({ taskId, filePath: "games/astrion-racing/scripts/lab/generated_test.gd" });
+  assert.match(godotCreated.content, /generated_value := 42/);
+  const patched = await readWorkspaceFile({ taskId, filePath: "games/astrion-racing/scripts/main.gd" });
+  assert.match(patched.content, /steering_sign := 0.9/);
+  const repairTask = { objective: "Repair generated helper and Godot tuning", files: [
+    { path: "evo/code-agent/generated.mjs", operation: "update", content: "export const generated = 43;\n", expectedSha: created.sha },
+    { path: "games/astrion-racing/scripts/lab/generated_test.gd", operation: "replace",
+      expectedSha: godotCreated.sha, search: "generated_value := 42", replace: "generated_value := 43",
+      resultSha: blobSha("extends Node\nvar generated_value := 43\n") }
   ] };
   const repairApproval = {
     taskId, branch: approval.branch, baseSha: result.baseSha,
@@ -70,6 +86,21 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   const repaired = await applyWorkspaceTaskChanges({ taskId, task: repairTask, approval: repairApproval, requestedBy: ownerId });
   assert.equal(repaired.updatedExistingTask, true);
   assert.match((await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" })).content, /generated = 43/);
+  assert.match((await readWorkspaceFile({ taskId, filePath: "games/astrion-racing/scripts/lab/generated_test.gd" })).content, /generated_value := 43/);
+  const currentPatchFile = await readWorkspaceFile({ taskId, filePath: "games/astrion-racing/scripts/lab/generated_test.gd" });
+  const badPatchTask = { objective: "Reject an incorrect deterministic patch hash", files: [{
+    path: "games/astrion-racing/scripts/lab/generated_test.gd", operation: "replace",
+    expectedSha: currentPatchFile.sha, search: "generated_value := 43", replace: "generated_value := 44",
+    resultSha: "0".repeat(40)
+  }] };
+  const badPatchApproval = {
+    taskId, branch: approval.branch, baseSha: result.baseSha,
+    taskHash: createHash("sha256").update(JSON.stringify(badPatchTask)).digest("hex"),
+    approvedBy: ownerId, expiresAt: Date.now() + 60_000,
+    nonce: randomBytes(16).toString("hex"), existingTask: true
+  };
+  await assert.rejects(() => applyWorkspaceTaskChanges({ taskId, task: badPatchTask, approval: badPatchApproval, requestedBy: ownerId }), /reviewed result SHA/);
+  assert.match((await readWorkspaceFile({ taskId, filePath: "games/astrion-racing/scripts/lab/generated_test.gd" })).content, /generated_value := 43/);
   await assert.rejects(() => createWorkspaceTask({ taskId, task, approval, requestedBy: ownerId }), /already exists|already been consumed/i);
   await execFile("git", ["worktree", "remove", "--force", result.workspacePath], { cwd: repo });
   await git(["branch", "-D", approval.branch]);

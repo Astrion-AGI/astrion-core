@@ -1,8 +1,8 @@
 const MAX_FILE_BYTES = 200_000;
 const MAX_TASK_BYTES = 1_000_000;
 const SAFE_BRANCH = /^evo\/task-[a-z0-9][a-z0-9-]{0,47}$/;
-const SAFE_PATH = /^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/;
-const ALLOWED_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml"]);
+const SAFE_PATH = /^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/;
+const ALLOWED_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml", ".gd", ".tscn", ".tres", ".gdshader"]);
 const BLOCKED_PATH = /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i;
 const BLOCKED_FILES = new Set(["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "supabase/config.toml"]);
 
@@ -33,7 +33,29 @@ export function validateCodeTask(task) {
     if (seen.has(path)) throw new Error("A task cannot change the same path more than once.");
     seen.add(path);
     const operation = file.operation;
-    if (!["create", "update"].includes(operation)) throw new Error("Only create and update operations are allowed.");
+    if (operation === "replace") {
+      if (typeof file.expectedSha !== "string" || !/^[a-f0-9]{40}$/i.test(file.expectedSha)) {
+        throw new Error("Expected file SHA must be a 40-character Git blob SHA.");
+      }
+      if (typeof file.search !== "string" || !file.search.trim() || file.search.length > MAX_FILE_BYTES ||
+          typeof file.replace !== "string" || !file.replace.trim() || file.replace.length > MAX_FILE_BYTES ||
+          file.search === file.replace) {
+        throw new Error("A replace operation requires bounded, distinct exact search and replacement text.");
+      }
+      const searchBytes = Buffer.byteLength(file.search, "utf8");
+      const replaceBytes = Buffer.byteLength(file.replace, "utf8");
+      totalBytes += searchBytes + replaceBytes;
+      if (totalBytes > MAX_TASK_BYTES) throw new Error("Task content exceeds the 1 MB aggregate limit.");
+      if (file.resultSha !== undefined && (typeof file.resultSha !== "string" || !/^[a-f0-9]{40}$/i.test(file.resultSha))) {
+        throw new Error("Patch result SHA must be a 40-character Git blob SHA.");
+      }
+      return {
+        path, operation, expectedSha: file.expectedSha.toLowerCase(),
+        search: file.search, replace: file.replace,
+        ...(file.resultSha ? { resultSha: file.resultSha.toLowerCase() } : {})
+      };
+    }
+    if (!["create", "update"].includes(operation)) throw new Error("Only create, update and exact replace operations are allowed.");
     if (typeof file.content !== "string" || !file.content.trim()) throw new Error("File content is missing or invalid.");
     if (file.content.length > MAX_FILE_BYTES) throw new Error("File content exceeds the 200 KB limit.");
     const content = file.content;
@@ -42,7 +64,7 @@ export function validateCodeTask(task) {
     totalBytes += size;
     if (totalBytes > MAX_TASK_BYTES) throw new Error("Task content exceeds the 1 MB aggregate limit.");
     if (operation === "update" && (typeof file.expectedSha !== "string" || !/^[a-f0-9]{40}$/i.test(file.expectedSha))) throw new Error("Expected file SHA must be a 40-character Git blob SHA.");
-    return { path, operation, content, ...(operation === "update" ? { expectedSha: file.expectedSha } : {}) };
+    return { path, operation, content, ...(operation === "update" ? { expectedSha: file.expectedSha.toLowerCase() } : {}) };
   });
   return { objective, files };
 }
@@ -67,6 +89,6 @@ export const CODE_AGENT_LIMITS = Object.freeze({
   maxFileBytes: MAX_FILE_BYTES,
   maxTaskBytes: MAX_TASK_BYTES,
   branchPrefix: "evo/task-",
-  allowedOperations: ["create", "update"],
+  allowedOperations: ["create", "update", "replace"],
   forbiddenOperations: ["delete", "merge", "deploy", "workflow_dispatch", "secret_write", "permission_change"],
 });

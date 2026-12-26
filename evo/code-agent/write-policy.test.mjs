@@ -36,7 +36,7 @@ test("rejects path traversal, hidden configuration, workflows and dependency man
 test("rejects delete operations, duplicate paths, excessive files and oversized content", () => {
   assert.throws(() => validateCodeTask({ objective: "Delete file", files: [
     { path: "evo/code-agent/old.mjs", operation: "delete", content: "x" },
-  ] }), /Only create and update/);
+  ] }), /Only create, update and exact replace/);
   assert.throws(() => validateCodeTask({ objective: "Duplicate", files: [
     { path: "evo/code-agent/a.mjs", operation: "create", content: "a" },
     { path: "evo/code-agent/a.mjs", operation: "create", content: "b" },
@@ -75,4 +75,48 @@ test("publishes conservative default limits", () => {
   assert.equal(CODE_AGENT_LIMITS.maxFiles, 20);
   assert.equal(CODE_AGENT_LIMITS.maxTaskBytes, 1_000_000);
   assert.ok(CODE_AGENT_LIMITS.forbiddenOperations.includes("merge"));
+});
+
+
+test("allows only bounded Godot source, scene, resource and shader file types", () => {
+  for (const path of [
+    "games/astrion-racing/scripts/main.gd",
+    "games/astrion-racing/scenes/race.tscn",
+    "games/astrion-racing/scenes/vehicle.tres",
+    "games/astrion-racing/shaders/track.gdshader"
+  ]) {
+    assert.equal(validateCodeTask({
+      objective: "Update an inspected Godot project file.",
+      files: [{ path, operation: "create", content: "extends Node\n" }]
+    }).files[0].path, path);
+  }
+  for (const path of ["games/astrion-racing/project.godot", "games/astrion-racing/package.json"]) {
+    assert.throws(() => validateCodeTask({
+      objective: "Change protected project configuration.",
+      files: [{ path, operation: "create", content: "x" }]
+    }));
+  }
+});
+
+
+test("accepts exact SHA-bound replacement patches with deterministic result hashes", () => {
+  const task = validateCodeTask({ objective: "Tune a production GDScript function", files: [{
+    path: "games/astrion-racing/scripts/main.gd",
+    operation: "replace",
+    expectedSha: "a".repeat(40),
+    search: "func update_ai():\\n    return 1",
+    replace: "func update_ai():\\n    return 2",
+    resultSha: "b".repeat(40)
+  }] });
+  assert.equal(task.files[0].operation, "replace");
+  assert.equal(task.files[0].expectedSha, "a".repeat(40));
+  assert.equal(task.files[0].resultSha, "b".repeat(40));
+  assert.throws(() => validateCodeTask({ objective: "Unsafe patch", files: [{
+    path: "games/astrion-racing/scripts/main.gd", operation: "replace",
+    expectedSha: "a".repeat(40), search: "", replace: "new"
+  }] }), /bounded, distinct exact search and replacement/);
+  assert.throws(() => validateCodeTask({ objective: "Missing base", files: [{
+    path: "games/astrion-racing/scripts/main.gd", operation: "replace",
+    search: "old", replace: "new", resultSha: "b".repeat(40)
+  }] }), /Expected file SHA/);
 });
