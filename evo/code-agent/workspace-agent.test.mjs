@@ -75,7 +75,7 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
     { path: "evo/code-agent/generated.mjs", operation: "update", content: "export const generated = 43;\n", expectedSha: created.sha },
     { path: "games/astrion-racing/scripts/lab/generated_test.gd", operation: "replace",
       expectedSha: godotCreated.sha, search: "generated_value := 42", replace: "generated_value := 43",
-      resultSha: blobSha("extends Node\nvar generated_value := 43;\n") }
+      resultSha: blobSha("extends Node\nvar generated_value := 43\n") }
   ] };
   const repairApproval = {
     taskId, branch: approval.branch, baseSha: result.baseSha,
