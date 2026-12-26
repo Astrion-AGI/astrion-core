@@ -23,6 +23,7 @@ function required(value, label, max = MAX_REF) {
 export class SentryEvidenceRegistry {
   #records = new Map();
 
+  /** @param {{ref?: string, kind?: string, observer?: string, outcome?: string}} input */
   recordObservedResult({ ref, kind, observer, outcome = "observed" } = {}) {
     const key = required(ref, "Evidence reference");
     const evidenceKind = required(kind, "Evidence kind", 80);
@@ -44,6 +45,7 @@ export class SentryEvidenceRegistry {
     return record;
   }
 
+  /** @param {{ref?: string, toolName?: string, status?: string}} input */
   recordToolResult({ ref, toolName, status } = {}) {
     if (status !== "success" && status !== "failed") throw new TypeError("Tool result status must be success or failed.");
     return this.recordObservedResult({
@@ -51,6 +53,7 @@ export class SentryEvidenceRegistry {
     });
   }
 
+  /** @param {{ref?: string, workflow?: string, conclusion?: string}} input */
   recordCiRun({ ref, workflow, conclusion } = {}) {
     if (!["success", "failure", "cancelled", "skipped"].includes(conclusion)) {
       throw new TypeError("CI conclusion must be success, failure, cancelled, or skipped.");
@@ -60,6 +63,7 @@ export class SentryEvidenceRegistry {
     });
   }
 
+  /** @param {{ref?: string, testName?: string, status?: string}} input */
   recordTestResult({ ref, testName, status } = {}) {
     if (status !== "success" && status !== "failed") throw new TypeError("Test result status must be success or failed.");
     return this.recordObservedResult({
@@ -67,6 +71,7 @@ export class SentryEvidenceRegistry {
     });
   }
 
+  /** @param {{ref?: string, checkName?: string, status?: string}} input */
   recordCheckResult({ ref, checkName, status } = {}) {
     if (status !== "success" && status !== "failed") throw new TypeError("Check result status must be success or failed.");
     return this.recordObservedResult({
@@ -74,6 +79,7 @@ export class SentryEvidenceRegistry {
     });
   }
 
+  /** @param {{ref?: string, artifactType?: string, verifiedByHost?: boolean}} input */
   recordArtifact({ ref, artifactType, verifiedByHost } = {}) {
     if (verifiedByHost !== true) throw new Error("An artifact can be registered only after host-side verification.");
     return this.recordObservedResult({
