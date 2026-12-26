@@ -73,3 +73,7 @@ Keep the registry and its mutation methods private to the application host. This
 `reviewWithIndependentCritic()` accepts host-injected `extractClaims` and `critic` callbacks. It requires distinct primary/critic model identifiers, combines extracted claims with critic-reported unsupported claims and contradictions, and sends the result through the same response gate. Critic output can only add warnings; it cannot register evidence or certify a fact.
 
 No model provider is selected and no network/API call is made by this adapter. The host must supply and verify genuinely independent model endpoints and decide whether a free provider/quota is available. Distinct identifier strings alone do not prove model independence.
+
+## Confidence calibration
+
+`evaluateConfidenceCalibration()` computes Brier score, expected calibration error, and reliability bins from predictions paired with host-trusted final outcomes. It reports `insufficient_data` until the configured sample threshold is reached, and flags high calibration error. This measures observed calibration; it does not train or modify model weights.
