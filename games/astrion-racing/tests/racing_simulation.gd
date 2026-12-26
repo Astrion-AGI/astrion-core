@@ -31,9 +31,11 @@ func _run_simulation() -> void:
 	_assert(race.opponent_speeds == [54.0, 58.0, 62.0] and race.difficulty_button.text == "AI: HARD", "Hard difficulty must raise all opponent speeds and update the HUD.")
 	race._set_difficulty(1)
 	_assert(race.player_wheel_meshes.size() == 8, "The player car must build four tires and four rims for rolling animation.")
+	var player_finish := sculpted_body.material_override as StandardMaterial3D
+	_assert(player_finish != null and player_finish.metallic > 0.6 and player_finish.clearcoat_enabled, "The hero car must use a high-gloss metallic clearcoat finish.")
 	_assert(race.player_front_wheel_pivots.size() == 2, "The front wheels must use steering pivot assemblies.")
 	var sculpted_body := race.find_child("PlayerSculptedBody", true, false) as MeshInstance3D
-	_assert(sculpted_body != null and sculpted_body.mesh is SphereMesh, "The player car must use a rounded sculpted body shell.")
+	_assert(sculpted_body != null and sculpted_body.mesh is ArrayMesh and sculpted_body.mesh.get_surface_count() == 1, "The player car must use a continuous custom multi-section body shell.")
 	_assert(race.player_wheel_meshes[1].mesh is TorusMesh, "The player car must use ring-shaped alloy wheel faces.")
 	_assert(race.opponent_wheel_meshes.size() == 3, "Each opponent must have an animated wheel set.")
 	_assert(race.opponent_wheel_meshes[0].size() == 8, "Opponent wheel sets must include four tires and four rims.")
