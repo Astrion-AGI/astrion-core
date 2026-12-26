@@ -39,14 +39,15 @@ export class HostedSentryStore {
     if (!["evo_get_browser_sentry_state", "evo_save_browser_sentry_state"].includes(name)) {
       throw new Error("Unsupported hosted SENTRY storage operation.");
     }
+    const headers = {
+      apikey: this.key,
+      "content-type": "application/json",
+      accept: "application/json"
+    };
+    if (!this.key.startsWith("sb_secret_")) headers.authorization = "Bearer " + this.key;
     const response = await this.fetchImpl(this.base + "/rest/v1/rpc/" + name, {
       method: "POST",
-      headers: {
-        apikey: this.key,
-        authorization: "Bearer " + this.key,
-        "content-type": "application/json",
-        accept: "application/json"
-      },
+      headers,
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(15000)
     });
