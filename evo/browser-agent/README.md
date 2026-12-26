@@ -158,13 +158,14 @@ The event table records claims, completions, retry scheduling, lease recovery, f
 
 ## E.V.O. multi-AI coordinator
 
-The authenticated dashboard includes a bounded dual-provider coordinator for three workstreams: **research**, **skills**, and **engineering**. Groq (pinned to `openai/gpt-oss-20b`) creates the first evidence-first proposal. OpenRouter (pinned to `openrouter/free`) independently challenges that proposal. The coordinator stores the two outputs in an append-only JSONL ledger under `~/.astrion/coordinator/ledger.jsonl` in the Codespace or local home directory.
+The authenticated dashboard includes a bounded three-provider coordinator for three workstreams: **research**, **skills**, and **engineering**. Groq (pinned to `openai/gpt-oss-20b`) creates the evidence-first proposal. OpenRouter (pinned to `openrouter/free`) independently challenges it. SambaNova (pinned to `gpt-oss-120b`) performs a final independent audit. The coordinator stores all three outputs in an append-only JSONL ledger under `~/.astrion/coordinator/ledger.jsonl` in the Codespace or local home directory.
 
 Both workers must be explicitly enabled in the trusted server environment:
 
 - `ASTRION_GROQ_API_KEY` and `ASTRION_GROQ_FREE_TIER_CONFIRMED=true`
 - `ASTRION_OPENROUTER_API_KEY` and `ASTRION_OPENROUTER_FREE_TIER_CONFIRMED=true`
+- `ASTRION_SAMBANOVA_API_KEY` and `ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED=true`
 
-The dashboard exposes readiness booleans only. The coordinator refuses to run if either provider is missing or not explicitly confirmed. It does not switch providers, retry against paid models, or execute code. It is rate-limited to three dual-provider runs per five minutes. AI outputs remain untrusted proposals: even a positive OpenRouter review means **ready for owner review only**. File writes, engineering task approval, commits, merges and deployments remain outside the coordinator and require their existing explicit owner gates.
+The dashboard exposes readiness booleans only. The coordinator refuses to run if any provider is missing or not explicitly confirmed. SambaNova requests are additionally capped locally at 18 per UTC day; each attempted audit reserves a slot before the provider request, including failed requests. It does not switch providers, retry against paid models, or execute code. It is rate-limited to three runs per five minutes. AI outputs remain untrusted proposals: positive reviews mean **ready for owner review only**. File writes, engineering task approval, commits, merges and deployments remain outside the coordinator and require their existing explicit owner gates.
 
 Authenticated API routes: `GET /coordinator/status`, `GET /coordinator/history`, and `POST /coordinator` with a JSON body containing a `task` object (`domain`, `objective`, optional `context`, optional `evidence`). The dashboard is the preferred interface.
