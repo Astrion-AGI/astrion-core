@@ -220,6 +220,7 @@ test("OpenRouter uses its fixed endpoint and free router, rejecting paid model I
   assert.equal(request.url, "https://openrouter.ai/api/v1/chat/completions");
   assert.equal(request.options.headers.authorization, "Bearer router-test");
   assert.equal(JSON.parse(request.options.body).model, "openrouter/free");
+  assert.deepEqual(JSON.parse(request.options.body).reasoning, { effort: "minimal" });
   assert.throws(() => buildProviderRequest({ provider: "openrouter", apiKey: "router-test", model: "openai/gpt-4o", instructions: "s", input: "u", env: {} }), /restricted to explicitly free/);
   const freeModel = buildProviderRequest({ provider: "openrouter", apiKey: "router-test", model: "google/gemma-4-31b-it:free", instructions: "s", input: "u", env: {} });
   assert.equal(JSON.parse(freeModel.options.body).model, "google/gemma-4-31b-it:free");
