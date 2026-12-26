@@ -276,12 +276,12 @@ Deno.serve(async (request: Request) => {
               ? " You are the independent skeptical reviewer: prioritize counterarguments, missing evidence, and failure modes."
               : " You are an independent primary analyst: prioritize a practical recommendation and measurable experiment."),
             untrustedInput,
-            maxOutputTokens: 550,
+            maxOutputTokens: 850,
             estimatedMaxCostUsd: 0,
           });
           const parsed = JSON.parse(result.text);
           if (!parsed || ["recommendation","rationale","experiment","risks","context_summary"].some((key) => typeof parsed[key] !== "string") ||
-            typeof parsed.claim_inventory_complete !== "boolean" || !Array.isArray(parsed.claims) || parsed.claims.length > 100) {
+            typeof parsed.claim_inventory_complete !== "boolean" || !Array.isArray(parsed.claims) || parsed.claims.length > 30) {
             throw new Error("An agent response did not match E.V.O.'s required analysis and claim-inventory structure.");
           }
           const claims = parsed.claims.map((claim: any, index: number) => {
