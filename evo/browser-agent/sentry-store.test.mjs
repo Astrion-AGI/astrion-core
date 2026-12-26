@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { SentryRuntime } from "../reliability/runtime.mjs";
@@ -31,6 +31,8 @@ test("SENTRY store restores trusted browser failure history after a fresh store 
     assert.ok(review.findings.some(item => item.code === "REPEATED_FAILED_STRATEGY"));
     assert.equal(restoredRuntime.failureMemory.size, 0);
     assert.match(await readFile(file, "utf8"), /"schemaVersion":2/);
+    assert.equal((await stat(path.dirname(file))).mode & 0o777, 0o700);
+    assert.equal((await stat(file)).mode & 0o777, 0o600);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
