@@ -2,7 +2,7 @@
 
 **Target:** original arcade-racing presentation with Asphalt-level visual ambition, without copying another game's vehicles, tracks, branding, artwork, audio, or code.
 
-**Device strategy:** Asphalt 8 is the user's confirmed high-quality performance reference on the Samsung Galaxy A07. Target a similarly ambitious mobile presentation; use Godot Compatibility only as an implementation constraint to measure and optimize, never as a reason to default to primitive/low-poly art. Validate actual frame time, thermal and memory behavior on the A07.
+**Device strategy:** Asphalt 8 is the user's confirmed high-quality performance reference on the Samsung Galaxy A07. The A07 4G is reported to use MediaTek Helio G99 with Mali-G57 MC2; Arm lists Vulkan 1.1 support for Mali-G57. Android now targets Godot Mobile (Vulkan), with Compatibility fallback retained. This is a hardware-informed configuration, not proof of A07 runtime behavior. Validate actual frame time, thermal and memory behavior on the A07.
 
 ## Current evidence and limits
 
@@ -26,7 +26,8 @@ ASTRION's own identity: a premium blue-and-graphite motorsport world, crisp cyan
 2. **Cinematic rendering foundation — in progress**
    - Preserve filmic tone mapping and a coherent daylight palette.
    - Add real quality-tier differences: desktop glow for emissive light sources and desktop Ultra ambient occlusion; calibrated shadow quality; conservative Android path.
-   - Keep all advanced effects opt-in by profile and never assume the Compatibility renderer supports Forward+ effects.
+   - Use Godot Mobile on Vulkan-capable Android devices; retain automatic OpenGL Compatibility fallback.
+   - Use a bounded one-shot ReflectionProbe for vehicle/environment reflections and mobile-safe glow; keep SSAO/SSR and Forward+-only effects desktop-only.
 3. **Track surface and environment**
    - Add authored asphalt/paint/kerb materials with scale-correct surface variation, roughness and wear.
    - Build a signature original circuit with pit buildings, grandstands, barriers, runoff, signage, terrain and horizon depth.
