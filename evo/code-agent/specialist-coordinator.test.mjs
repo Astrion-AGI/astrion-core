@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSpecialistAssignments, createSpecialistBrief, runSpecialistReview, buildSpecialistSynthesis, executeAndPersistSpecialistTeam, synthesizeSpecialistRun, createDeepSeekSpecialistInvoker, createGroqSpecialistInvoker, createOpenRouterFreeSpecialistInvoker } from "./specialist-coordinator.mjs";
+import { buildSpecialistAssignments, createSpecialistBrief, runSpecialistReview, buildSpecialistSynthesis, executeAndPersistSpecialistTeam, synthesizeSpecialistRun, createDeepSeekSpecialistInvoker, createGroqSpecialistInvoker, createOpenRouterFreeSpecialistInvoker, createFreeTierSpecialistInvokerRouter } from "./specialist-coordinator.mjs";
 
 const brief = () => createSpecialistBrief({ taskId: "task-12345678", objective: "Review a bounded engineering proposal",
   constraints: ["No writes", "No paid fallback"], sources: [{ ref: "PR-50" }],
@@ -185,4 +185,24 @@ test("free-tier specialist invokers fail closed without confirmation or a server
   await assert.rejects(() => groq({ role: "research", provider: "groq", brief: brief() }), /not explicitly confirmed/);
   await assert.rejects(() => openrouter({ role: "research", provider: "openrouter", brief: brief() }), /API key is missing/);
   assert.equal(calls, 0);
+});
+
+
+test("free-tier specialist router dispatches only explicitly assigned Groq and OpenRouter roles", async () => {
+  const seen = [];
+  const router = createFreeTierSpecialistInvokerRouter({
+    env: { ASTRION_GROQ_API_KEY: "mock-groq", ASTRION_GROQ_FREE_TIER_CONFIRMED: "true",
+      ASTRION_OPENROUTER_API_KEY: "mock-router", ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true" },
+    fetchImpl: async (url, options) => {
+      seen.push({ url, model: JSON.parse(options.body).model });
+      return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(answer("routed")) } }] }) };
+    }
+  });
+  await router({ role: "architecture", provider: "groq", brief: brief() });
+  await router({ role: "security", provider: "openrouter", brief: brief() });
+  assert.deepEqual(seen, [
+    { url: "https://api.groq.com/openai/v1/chat/completions", model: "openai/gpt-oss-20b" },
+    { url: "https://openrouter.ai/api/v1/chat/completions", model: "openrouter/free" }
+  ]);
+  await assert.rejects(() => router({ role: "research", provider: "deepseek", brief: brief() }), /No free-tier specialist adapter/);
 });
