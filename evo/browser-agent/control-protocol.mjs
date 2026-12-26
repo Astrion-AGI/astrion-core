@@ -20,6 +20,7 @@ export function validateControlCommand(row) {
   if (EMPTY_COMMANDS.has(row.command)) {
     exact();
   } else if (GITHUB_ACTION_COMMANDS.has(row.command)) {
+    if (row.command === "github_racing_proposal_status") { exact(); return {}; }
     exact("sourceRef");
     if (payload.sourceRef !== undefined && payload.sourceRef !== "feat/astrion-racing-foundation") {
       throw new Error("E.V.O. may dispatch only the allowlisted ASTRION Racing source branch.");
