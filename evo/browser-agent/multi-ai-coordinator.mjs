@@ -137,8 +137,12 @@ function validateWorkerOutput(raw, name, fields, booleanFields = []) {
     if (typeof value[key] === "string") {
       if (value[key].length > (key === "proposal" ? 4000 : 1000)) throw new Error(name + " returned oversized " + key + ".");
     } else if (Array.isArray(value[key])) {
-      if (value[key].length > 8 || value[key].some(item => typeof item !== "string" || item.length > 500)) {
-        throw new Error(name + " returned invalid " + key + ".");
+      const invalidItem = value[key].find(item => typeof item !== "string" || item.length > 500);
+      if (value[key].length > 8 || invalidItem !== undefined) {
+        const itemType = invalidItem === undefined ? "none" : Array.isArray(invalidItem) ? "array" : typeof invalidItem;
+        const itemLength = typeof invalidItem === "string" ? invalidItem.length : "n/a";
+        throw new Error(name + " returned invalid " + key + " (count=" + value[key].length +
+          "; invalid_item_type=" + itemType + "; invalid_item_length=" + itemLength + ").");
       }
     } else throw new Error(name + " returned invalid " + key + ".");
   }
