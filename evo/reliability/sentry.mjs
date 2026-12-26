@@ -152,6 +152,18 @@ export function evaluateSentry(input = {}) {
     findings.push(finding("OVERCONFIDENCE", "medium", "High confidence is inconsistent with unresolved reliability findings."));
   }
 
+  if (input.calibration !== undefined) {
+    const calibration = input.calibration;
+    if (!calibration || typeof calibration !== "object" || !["insufficient_data", "acceptable", "recalibration_needed"].includes(calibration.status) ||
+        !Number.isInteger(calibration.sampleSize) || calibration.sampleSize < 0 ||
+        calibration.expectedCalibrationError !== null && (!Number.isFinite(calibration.expectedCalibrationError) || calibration.expectedCalibrationError < 0 || calibration.expectedCalibrationError > 1)) {
+      throw new TypeError("SENTRY calibration status must be a valid host-generated calibration report.");
+    }
+    if (calibration.status === "recalibration_needed" && confidence >= 0.8) {
+      findings.push(finding("CALIBRATION_WARNING", "medium", "Recent verified confidence outcomes are poorly calibrated; reduce confidence and increase verification."));
+    }
+  }
+
   for (const signal of list(input.consistencySignals, "consistencySignals")) {
     if (signal?.type === "contradiction") {
       findings.push(finding("CONTRADICTION_REVIEW", "high", text(signal.description, "Contradiction description", 1000), list(signal.claimIds, "contradiction claim IDs")));
