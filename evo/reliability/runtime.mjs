@@ -22,7 +22,7 @@ export class SentryRuntime {
     if (!snapshot || snapshot.schemaVersion !== 1 || !Array.isArray(snapshot.evidence) || !Array.isArray(snapshot.failures)) {
       throw new TypeError("SENTRY runtime snapshot is malformed or unsupported.");
     }
-    const bytes = Buffer.byteLength(JSON.stringify(snapshot), "utf8");
+    const bytes = new TextEncoder().encode(JSON.stringify(snapshot)).byteLength;
     if (bytes > MAX_SNAPSHOT_BYTES) throw new RangeError("SENTRY runtime snapshot exceeds the size limit.");
     const evidenceRegistry = SentryEvidenceRegistry.restore({ records: snapshot.evidence, verifiedByHost: true });
     const failureMemory = SentryFailureMemory.restore({
