@@ -178,3 +178,9 @@
 - The first CI attempt caught two GDScript inference errors in the new track-edge mesh because loop-side values are Variants; the affected vectors now have explicit `Vector3` types.
 - Godot 4.4.1 confirmed `surface_get_array_len()` is the documented vertex-count API used by the six-grid-box regression.
 - A fresh validation run against the corrected branch head is required; the earlier failure is not treated as a pass.
+
+
+## 2026-12-26 — Grandstand sightline composition
+- Repositioned the 504-seat grandstand beside the start straight instead of directly behind the pit complex, so the camera approach can read both venue structures as distinct landmarks.
+- Added a deterministic placement assertion; the next real rendered-frame capture must verify that the stand is actually visible and does not obstruct the circuit.
+- No extra meshes, materials, draw calls or external assets were added by this placement change.
