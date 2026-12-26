@@ -70,5 +70,5 @@ test("rejects same-model review and malformed critic/extractor contracts", async
   await assert.rejects(reviewWithIndependentCritic(base), /different from the primary model/);
   await assert.rejects(reviewWithIndependentCritic({
     ...base, criticModelId: "other", extractClaims: async () => ({ claims: [] })
-  }), /claim extractor must return/);
+  }), /Claim extractor must return/);
 });
