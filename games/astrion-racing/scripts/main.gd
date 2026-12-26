@@ -742,6 +742,43 @@ func _build_car() -> void:
 			player_wheel_meshes.append(rim)
 
 
+
+	# Original ASTRION hypercar detailing pass: layered shoulder surfacing,
+	# functional-looking side intakes, hood channels and aero edge elements.
+	var carbon_material := Color(0.012, 0.018, 0.026)
+	var accent_material := Color(0.015, 0.72, 0.94)
+	for side_sign in [-1.0, 1.0]:
+		# Raised fender shoulders visually connect the body to each wheel arch.
+		for wheel_z in [-1.38, 1.38]:
+			_add_ellipsoid_part(car, "FenderShoulder", Vector3(0.34, 0.22, 1.08), Vector3(side_sign * 0.91, 0.43, wheel_z), Color(0.035, 0.28, 0.82), 0.22, 0.58)
+		# Deep sidepod inlet and its thin cyan perimeter blade.
+		_add_ellipsoid_part(car, "SidepodIntakeShadow", Vector3(0.045, 0.22, 0.78), Vector3(side_sign * 1.045, 0.22, 0.42), carbon_material, 0.34, 0.25)
+		_add_box_part(car, Vector3(0.045, 0.035, 0.62), Vector3(side_sign * 1.055, 0.36, 0.42), accent_material, 0.28, 0.42, Vector3(0.0, 0.0, side_sign * -8.0))
+		# Door shut-line and lower sill highlight.
+		_add_box_part(car, Vector3(0.025, 0.018, 1.12), Vector3(side_sign * 1.02, 0.19, 0.12), carbon_material, 0.55)
+		_add_box_part(car, Vector3(0.035, 0.045, 2.72), Vector3(side_sign * 1.015, -0.235, 0.02), accent_material, 0.3, 0.45)
+		# Front corner canard and rear diffuser strake.
+		_add_box_part(car, Vector3(0.42, 0.055, 0.22), Vector3(side_sign * 0.82, -0.13, -2.18), carbon_material, 0.42, 0.25, Vector3(0.0, side_sign * 12.0, 0.0))
+		_add_box_part(car, Vector3(0.055, 0.16, 0.48), Vector3(side_sign * 0.68, -0.2, 2.32), carbon_material, 0.5, 0.35)
+	# Two recessed hood channels and a narrow centre spine catch the sunlight.
+	for x in [-0.58, 0.58]:
+		_add_box_part(car, Vector3(0.055, 0.018, 1.12), Vector3(x, 0.535, -1.48), Color(0.018, 0.09, 0.2), 0.36, 0.3)
+	_add_box_part(car, Vector3(0.035, 0.022, 1.34), Vector3(0.0, 0.548, -1.45), accent_material, 0.28, 0.52)
+	# Wing endplates and support stays make the rear aero assembly legible.
+	for x in [-0.99, 0.99]:
+		_add_box_part(car, Vector3(0.055, 0.28, 0.42), Vector3(x, 0.94, 1.82), carbon_material, 0.38, 0.45)
+		_add_box_part(car, Vector3(0.07, 0.42, 0.08), Vector3(x * 0.62, 0.72, 1.82), carbon_material, 0.38, 0.5)
+	_add_box_part(car, Vector3(1.52, 0.025, 0.045), Vector3(0.0, 0.995, 1.82), accent_material, 0.24, 0.55)
+
+	# Five slim metallic spokes per wheel give the rims a machined multi-piece look.
+	var spoke_material := Color(0.66, 0.73, 0.82)
+	for wheel_mount in car.get_children():
+		if not wheel_mount is Node3D or not String(wheel_mount.name).contains("Wheel"):
+			continue
+		for spoke_index in range(5):
+			var spoke := _add_box_part(wheel_mount, Vector3(0.035, 0.29, 0.055), Vector3(0.0, 0.0, 0.0), spoke_material, 0.22, 0.92)
+			spoke.rotation.x = TAU * float(spoke_index) / 5.0
+
 	# Twin reactive nitro plumes: emissive cones are cheap enough for mobile and
 	# make the boost state readable from the chase camera.
 	var flame_material := _material(Color(0.12, 0.62, 1.0), 0.22)
