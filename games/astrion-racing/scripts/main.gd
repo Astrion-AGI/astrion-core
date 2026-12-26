@@ -128,7 +128,7 @@ func _build_world() -> void:
 	world_environment.sky.sky_material = sky_material
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	world_environment.ambient_light_color = Color(0.20, 0.27, 0.42)
+	world_environment.ambient_light_color = Color(0.42, 0.52, 0.72)
 	world_environment.ambient_light_energy = 0.42
 	world.environment = world_environment
 	add_child(world)
@@ -548,7 +548,7 @@ func _build_city_skyline() -> void:
 					continue
 				var local_window := Vector3(
 					(float(column_index) - 1.0) * width * 0.27,
-					-floor_index * 2.45 - height * 0.5 + 2.2,
+					floor_index * 2.45 - height * 0.5 + 2.2,
 					-depth * 0.5 - 0.06
 				)
 				var window_transform := Transform3D(facing, center + facing * local_window)
@@ -607,14 +607,14 @@ func _build_track_lighting() -> void:
 	var lighting := Node3D.new()
 	lighting.name = "ASTRIONTrackLighting"
 	add_child(lighting)
-	for index in range(4):
-		var angle := TAU * float(index) / 4.0 + PI * 0.25
+	for index in range(8):
+		var angle := TAU * float(index) / 8.0
 		var light := OmniLight3D.new()
 		light.name = "CircuitFloodlight" + str(index + 1)
 		light.position = _oval_point(angle) + Vector3.UP * 10.5
 		light.light_color = Color(0.72, 0.82, 1.0)
-		light.light_energy = 2.6
-		light.omni_range = 48.0
+		light.light_energy = 3.5
+		light.omni_range = 58.0
 		light.omni_attenuation = 1.25
 		light.shadow_enabled = false
 		lighting.add_child(light)
@@ -1445,7 +1445,7 @@ func _apply_quality(profile: int) -> void:
 	sun.shadow_normal_bias = 1.2 if selected_profile >= 3 else 1.8
 	sun.light_energy = 1.15 if selected_profile == 1 else 1.25 if selected_profile == 2 else 1.35
 
-	world_environment.ambient_light_energy = 0.78 if selected_profile == 1 else 0.68 if selected_profile == 2 else 0.62
+	world_environment.ambient_light_energy = 0.92 if selected_profile == 1 else 0.86 if selected_profile == 2 else 0.8
 	world_environment.tonemap_exposure = 1.0 if selected_profile == 1 else 1.05 if selected_profile == 2 else 1.1
 	world_environment.tonemap_white = 1.0 if selected_profile == 1 else 1.15
 
