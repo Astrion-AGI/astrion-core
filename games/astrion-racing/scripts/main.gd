@@ -773,7 +773,7 @@ func _build_car() -> void:
 	# Five slim metallic spokes per wheel give the rims a machined multi-piece look.
 	var spoke_material := Color(0.66, 0.73, 0.82)
 	for wheel_mount in car.get_children():
-		if not wheel_mount is Node3D or not String(wheel_mount.name).contains("Wheel"):
+		if not wheel_mount is Node3D or not (String(wheel_mount.name).contains("Wheel") or String(wheel_mount.name).contains("Pivot")):
 			continue
 		for spoke_index in range(5):
 			var spoke := _add_box_part(wheel_mount, Vector3(0.035, 0.29, 0.055), Vector3(0.0, 0.0, 0.0), spoke_material, 0.22, 0.92)
