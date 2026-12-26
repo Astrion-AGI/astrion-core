@@ -20,6 +20,9 @@ func _run_simulation() -> void:
 	_assert(race.car != null, "Player vehicle must be constructed.")
 	_assert(race.camera != null and race.camera.current, "A live chase camera must be active.")
 	_assert(race.opponent_cars.size() == 3, "The baseline race must contain three opponents.")
+	var forward_at_zero: Vector3 = race._oval_tangent(0.0)
+	var left_at_zero: Vector3 = race._oval_side(0.0)
+	_assert(left_at_zero.dot(forward_at_zero.cross(Vector3.UP)) > 0.99, "The track side vector must point to the driver's left.")
 	_assert(race.difficulty_button != null and race.difficulty_button.text == "AI: NORMAL", "The default AI difficulty must be clearly shown.")
 	_assert(race.opponent_speeds == [48.0, 52.0, 56.0], "The default AI difficulty must preserve standard opponent speeds.")
 	race._set_difficulty(0)
@@ -81,6 +84,12 @@ func _run_simulation() -> void:
 	race.touch_left = false
 	_assert(race.lateral_offset > previous_offset, "Left steering must move the car toward the left side.")
 	_assert(race.player_front_wheel_pivots[0].rotation.y < 0.0, "Front wheel assemblies must visibly steer with player input.")
+	var left_offset: float = race.lateral_offset
+	race.touch_right = true
+	for frame in range(90):
+		race._process(STEP)
+	race.touch_right = false
+	_assert(race.lateral_offset < left_offset, "Right steering must reverse the lateral response from left steering.")
 
 	# Verify a sustained brake input slows the car without reversing it.
 	var speed_before_braking: float = race.speed
