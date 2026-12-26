@@ -7,7 +7,7 @@ The `SentryEvidenceRegistry` is a host-side append-only index. The controlled ap
 - `recordArtifact`: requires an explicit host-side verification flag.
 - `snapshot`: exposes only reference and evidence kind to the evaluator.
 - `auditSnapshot`: exposes observer, outcome, and host-assigned recording timestamp for audit logs.
-- Recording timestamps are assigned inside the registry; caller-supplied timestamps are ignored. Authenticated snapshot restoration preserves the original host timestamps.
+- Recording timestamps are assigned inside the registry by a shared monotonic host clock; caller-supplied timestamps are ignored. This keeps evidence recorded immediately after a prediction strictly later even within the same wall-clock millisecond. Authenticated snapshot restoration preserves original timestamps and advances the host clock.
 
 The registry rejects duplicate references, unsupported evidence kinds, unverified artifacts, and capacity overflow. Failed CI is retained as evidence but is not accepted as successful completion evidence.
 
