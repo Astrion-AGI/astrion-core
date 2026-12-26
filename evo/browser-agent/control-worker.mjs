@@ -182,7 +182,7 @@ async function execute(row) {
     if (!stored || stored.requested_by !== row.requested_by ||
         stored.snapshot.state !== "executing" ||
         stored.snapshot.proposalHash !== payload.approval?.taskHash ||
-        (stored.snapshot.proposalBaseSha && stored.snapshot.proposalBaseSha !== payload.approval?.baseSha)) {
+        (stored.snapshot.proposalBaseSha && stored.snapshot.proposalBaseSha !== payload.approval?.baseSha) ||\n        (stored.snapshot.reviewedArtifactHash && stored.snapshot.reviewedArtifactHash !== payload.approval?.reviewedArtifactHash)) {
       throw new Error("Workspace writes require the owner's consumed approval for this exact proposal and reviewed base commit.");
     }
     return payload.approval?.existingTask === true
@@ -303,7 +303,7 @@ async function execute(row) {
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
     let next = recordEngineeringApproval(stored.snapshot, {
-      approvedBy: row.requested_by, taskHash: payload.taskHash, baseSha: stored.snapshot.proposalBaseSha, expiresAt: Date.now() + 5 * 60_000
+      approvedBy: row.requested_by, taskHash: payload.taskHash, baseSha: stored.snapshot.proposalBaseSha, reviewedArtifactHash: stored.snapshot.reviewedArtifactHash, expiresAt: Date.now() + 5 * 60_000
     });
     let saved = await engineeringTaskStore.save(next, stored.revision);
     next = consumeEngineeringApproval(saved?.snapshot || next, { approvedBy: row.requested_by, taskHash: payload.taskHash });
