@@ -160,3 +160,26 @@ test("restores repeated identical failure occurrences from the append-only event
   assert.equal(restored.size, 1);
   assert.equal(restored.priorFailuresFor("retry same provider").length, 2);
 });
+test("a verified correction resolves only the failures it covers", () => {
+  const memory = new SentryFailureMemory();
+  memory.recordVerifiedFailure({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", summary: "First timeout",
+    evidenceRefs: ["ci:run-1"], trustedEvidence: failedEvidence, verifiedByHost: true
+  });
+  memory.recordVerifiedFailure({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", summary: "Second timeout",
+    evidenceRefs: ["ci:run-4"], trustedEvidence: repeatFailureEvidence, verifiedByHost: true
+  });
+  const firstCorrectionEvidence = [{ ref: "ci:run-5", kind: "ci_run", outcome: "success" }];
+  memory.recordVerifiedCorrection({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", correction: "Use bounded backoff",
+    evidenceRefs: ["ci:run-5"], trustedEvidence: firstCorrectionEvidence, verifiedByHost: true
+  });
+  assert.deepEqual(memory.priorFailuresFor("Retry same provider").map(item => item.outcome), ["corrected", "failed"]);
+  const secondCorrectionEvidence = [{ ref: "ci:run-6", kind: "ci_run", outcome: "success" }];
+  memory.recordVerifiedCorrection({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", correction: "Use bounded backoff with circuit breaker",
+    evidenceRefs: ["ci:run-6"], trustedEvidence: secondCorrectionEvidence, verifiedByHost: true
+  });
+  assert.deepEqual(memory.priorFailuresFor("Retry same provider").map(item => item.outcome), ["corrected", "corrected"]);
+});
