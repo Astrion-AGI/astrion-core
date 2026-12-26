@@ -60,6 +60,20 @@ export class SentryEvidenceRegistry {
     });
   }
 
+  recordTestResult({ ref, testName, status } = {}) {
+    if (status !== "success" && status !== "failed") throw new TypeError("Test result status must be success or failed.");
+    return this.recordObservedResult({
+      ref, kind: "test_result", observer: required(testName, "Test name", 120), outcome: status
+    });
+  }
+
+  recordCheckResult({ ref, checkName, status } = {}) {
+    if (status !== "success" && status !== "failed") throw new TypeError("Check result status must be success or failed.");
+    return this.recordObservedResult({
+      ref, kind: "check", observer: required(checkName, "Check name", 120), outcome: status
+    });
+  }
+
   recordArtifact({ ref, artifactType, verifiedByHost } = {}) {
     if (verifiedByHost !== true) throw new Error("An artifact can be registered only after host-side verification.");
     return this.recordObservedResult({
