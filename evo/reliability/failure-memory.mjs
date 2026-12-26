@@ -37,7 +37,7 @@ function trustedEvidenceMap(value) {
 }
 function fingerprint(strategy, failureCode) {
   return createHash("sha256")
-    .update(normalize(strategy) + "\u0000" + failureCode)
+    .update(normalize(strategy) + "\u0000" + normalize(failureCode))
     .digest("hex");
 }
 
@@ -84,7 +84,7 @@ export class SentryFailureMemory {
   } = {}) {
     if (verifiedByHost !== true) throw new Error("A failure lesson requires host-side verification.");
     const key = required(strategy, "Strategy", 300);
-    const code = required(failureCode, "Failure code", 100);
+    const code = required(failureCode, "Failure code", 100).toUpperCase();
     const description = required(summary, "Failure summary", 1000);
     const sourceRefs = refs(evidenceRefs, "Failure evidence references");
     const trusted = trustedEvidenceMap(trustedEvidence);
