@@ -36,3 +36,18 @@ test("does not accept unattempted or malformed browser outcomes as evidence", ()
   assert.equal(runtime.evidenceRegistry.size, 0);
   assert.equal(runtime.failureMemory.size, 0);
 });
+
+test("browser SENTRY failure history survives a trusted runtime snapshot restore", () => {
+  const runtime = new SentryRuntime();
+  recordBrowserActionOutcome(runtime, { strategy: "open_link:Learn more", outcome: "failed" });
+  recordBrowserActionOutcome(runtime, { strategy: "open_link:Learn more", outcome: "failed" });
+  const restored = SentryRuntime.restore({ snapshot: JSON.parse(JSON.stringify(runtime.snapshot())), verifiedByHost: true });
+  const result = restored.review({
+    responseText: "Open Learn more",
+    claimInventoryComplete: true,
+    claims: [],
+    proposedStrategy: "open_link:Learn more"
+  });
+  assert.equal(result.decision, "correct");
+  assert.ok(result.findings.some(item => item.code === "REPEATED_FAILED_STRATEGY"));
+});
