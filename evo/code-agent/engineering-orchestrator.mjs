@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { validateCodeTask } from "./write-policy.mjs";
 import { evaluateSentry } from "../reliability/sentry.mjs";
 import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
+import { SentryFailureMemory } from "../reliability/failure-memory.mjs";
 const TASK_ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const STATES = new Set([
   "queued", "inspecting", "planning", "awaiting_approval", "executing",
@@ -56,6 +57,8 @@ export function createEngineeringTask({ taskId, objective, requestedBy, reposito
     approvals: [],
     result: null,
     error: null,
+    sentryEvidence: [],
+    sentryFailureEvents: [],
     events: [{ revision: 0, from: null, to: "queued", actor: "owner", message: "Task accepted.", at: createdAt }]
   };
 }
@@ -81,7 +84,7 @@ export function validateEngineeringPlan(plan) {
   });
 }
 
-export function attachEngineeringProposal(task, proposal, { actor, at = new Date().toISOString(), repairAttempt = 0 } = {}) {
+export function attachEngineeringProposal(task, proposal, { actor, at = new Date().toISOString(), repairAttempt = 0, proposedStrategy } = {}) {
   if (!task || task.state !== "planning") throw new Error("A task must be in planning state before attaching a code proposal.");
   const validated = validateCodeTask(proposal);
   if (!Number.isInteger(repairAttempt) || repairAttempt < 0 || repairAttempt > 2) throw new Error("Repair attempt must be between zero and two.");
@@ -93,6 +96,32 @@ export function attachEngineeringProposal(task, proposal, { actor, at = new Date
   next.revision += 1;
   next.updatedAt = at;
   next.events.push({ revision: next.revision, from: "planning", to: "planning", actor: text(actor, "Proposal author", 128), message: "Attached exact code proposal " + proposalHash + ".", at });
+  if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  return next;
+}
+
+
+/** Record a failed engineering strategy only from host-observed failed execution evidence. */
+export function recordEngineeringFailure(task, { strategy, failureCode, summary, evidenceRefs, evidenceRegistry, actor, at = new Date().toISOString() } = {}) {
+  if (!task || task.schemaVersion !== 1 || TERMINAL.has(task.state)) throw new Error("A live engineering task is required to record a failure.");
+  if (!(evidenceRegistry instanceof SentryEvidenceRegistry)) throw new Error("A host-controlled SENTRY evidence registry is required.");
+  const combined = new Map();
+  for (const item of [...(task.sentryEvidence || []), ...evidenceRegistry.snapshot()]) {
+    const prior = combined.get(item.ref);
+    if (prior && (prior.kind !== item.kind || prior.outcome !== item.outcome)) throw new Error("Conflicting SENTRY evidence history reference: " + item.ref);
+    combined.set(item.ref, item);
+  }
+  const trustedEvidence = [...combined.values()];
+  const memory = SentryFailureMemory.restore({
+    events: task.sentryFailureEvents || [], trustedEvidence, verifiedByHost: true
+  });
+  memory.recordVerifiedFailure({ strategy, failureCode, summary, evidenceRefs, trustedEvidence, verifiedByHost: true });
+  const next = clone(task);
+  next.sentryEvidence = trustedEvidence;
+  next.sentryFailureEvents = memory.snapshot();
+  next.revision += 1;
+  next.updatedAt = at;
+  next.events.push({ revision: next.revision, from: task.state, to: task.state, actor: text(actor, "Failure recorder", 128), message: "Recorded host-verified SENTRY failure pattern " + failureCode + ".", at });
   if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
   return next;
 }
