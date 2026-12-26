@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
 import { SentryFailureMemory } from "../reliability/failure-memory.mjs";
 import {
-  createEngineeringTask, validateEngineeringPlan, attachEngineeringPlan, attachEngineeringProposal,
+  createEngineeringTask, validateEngineeringPlan, attachEngineeringPlan, attachEngineeringProposal, assertEngineeringWorkspaceApply,
   transitionEngineeringTask, failEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval,
   getEngineeringTaskCapabilities, recordEngineeringFailure, recordEngineeringEvidence, ENGINEERING_ORCHESTRATOR_POLICY
 } from "./engineering-orchestrator.mjs";
@@ -305,4 +305,26 @@ test("end-to-end SENTRY lifecycle persists artifact and test evidence before rev
   assert.equal(getEngineeringTaskCapabilities(completed).mayCommit, false);
   assert.equal(getEngineeringTaskCapabilities(completed).mayMerge, false);
   assert.equal(getEngineeringTaskCapabilities(completed).mayDeploy, false);
+});
+
+
+test("rechecks exact owner approval at the actual workspace-write boundary", () => {
+  let task = planningTask();
+  task = attachEngineeringPlan(task, plan, { actor: "worker", at });
+  task = attachEngineeringProposal(task, proposal, { actor: "worker", at, proposedStrategy: "implement:bounded-supervised-change" });
+  task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "worker", message: "Exact proposal ready.", at });
+  const taskHash = task.proposalHash;
+  assert.throws(() => assertEngineeringWorkspaceApply(task, { requestedBy: owner, taskHash }), /executing state/);
+
+  task = recordEngineeringApproval(task, { approvedBy: owner, taskHash, expiresAt: Date.now() + 60_000, at });
+  task = consumeEngineeringApproval(task, { approvedBy: owner, taskHash });
+  task = transitionEngineeringTask(task, { to: "executing", actor: owner, message: "Owner approved exact proposal.", at });
+
+  assert.equal(assertEngineeringWorkspaceApply(task, { requestedBy: owner, taskHash }), true);
+  assert.throws(() => assertEngineeringWorkspaceApply(task, { requestedBy: "other-owner", taskHash }), /requesting owner/);
+  assert.throws(() => assertEngineeringWorkspaceApply(task, { requestedBy: owner, taskHash: "b".repeat(64) }), /exact owner-approved/);
+  assert.throws(() => assertEngineeringWorkspaceApply(task, { requestedBy: owner, taskHash, now: Date.now() + 10 * 60_000 }), /consumed, unexpired/);
+
+  const unconsumed = { ...task, approvals: task.approvals.map(item => ({ ...item, consumed: false })) };
+  assert.throws(() => assertEngineeringWorkspaceApply(unconsumed, { requestedBy: owner, taskHash }), /consumed, unexpired/);
 });
