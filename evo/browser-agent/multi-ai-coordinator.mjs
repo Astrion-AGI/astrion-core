@@ -252,7 +252,24 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     try {
       const response = await fetchImpl(url, options);
       console.info("[E.V.O. coordinator] provider response received: " + host + " HTTP " + response.status + " in " + (Date.now() - requestStartedAt) + "ms");
-      return response;
+      return new Proxy(response, {
+        get(target, property) {
+          if (property === "json") return async () => {
+            const bodyStartedAt = Date.now();
+            console.info("[E.V.O. coordinator] provider response body parsing started: " + host);
+            try {
+              const data = await target.json();
+              console.info("[E.V.O. coordinator] provider response body parsed: " + host + " in " + (Date.now() - bodyStartedAt) + "ms");
+              return data;
+            } catch (error) {
+              console.info("[E.V.O. coordinator] provider response body parsing ended: " + host + " " + (error?.name || "Error") + " in " + (Date.now() - bodyStartedAt) + "ms");
+              throw error;
+            }
+          };
+          const value = Reflect.get(target, property, target);
+          return typeof value === "function" ? value.bind(target) : value;
+        }
+      });
     } catch (error) {
       console.info("[E.V.O. coordinator] provider request ended: " + host + " " + (error?.name || "Error") + " in " + (Date.now() - requestStartedAt) + "ms");
       throw error;
