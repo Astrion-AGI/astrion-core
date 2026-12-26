@@ -165,3 +165,10 @@
 - Added original ASTRION MOTORSPORT lettering to the pit-complex fascia and ASTRION RACING identity to the start/finish gantry.
 - Kept signage procedural and font-based, avoiding external assets and additional texture downloads.
 - Extended the deterministic scene-construction regression to require both venue identity elements.
+
+
+## 2026-12-26 — Circuit marking language
+- Replaced the road-like dashed centre stripe with continuous white track-edge reference lines and six staggered starting-grid boxes across two lanes.
+- Kept the markings as one combined mesh per feature, with no added per-segment scene nodes or external textures.
+- Added deterministic scene assertions for the edge-line mesh and all six grid boxes.
+- Validation is required on the current PR head; visual capture must confirm correct winding and placement before acceptance.
