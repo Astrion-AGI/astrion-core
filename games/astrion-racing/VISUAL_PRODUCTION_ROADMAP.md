@@ -2,7 +2,7 @@
 
 **Target:** original arcade-racing presentation with Asphalt-level visual ambition, without copying another game's vehicles, tracks, branding, artwork, audio, or code.
 
-**Device strategy:** high-fidelity desktop reference on Godot Forward+; scalable Android presentation on Godot Compatibility, with the Galaxy A07 treated as a constrained validation device rather than the ceiling for the art direction.
+**Device strategy:** Asphalt 8 is the user's confirmed high-quality performance reference on the Samsung Galaxy A07. Target a similarly ambitious mobile presentation; use Godot Compatibility only as an implementation constraint to measure and optimize, never as a reason to default to primitive/low-poly art. Validate actual frame time, thermal and memory behavior on the A07.
 
 ## Current evidence and limits
 
@@ -18,24 +18,29 @@ ASTRION's own identity: a premium blue-and-graphite motorsport world, crisp cyan
 
 ## Delivery sequence
 
-1. **Cinematic rendering foundation — in progress**
+1. **Production night-city and wet-track pass — in progress**
+   - Establish a night-race art direction with a deep cinematic sky, cool ambient fill and original high-rise skyline.
+   - Batch building silhouettes and warm/cyan emissive window grids to keep scene-node and draw-call counts controlled.
+   - Give asphalt scale-aware rubber variation and irregular wet patches with lower roughness and stronger specular response.
+   - Capture and inspect the real render; emissive windows and shader response must be visually checked, not accepted from parser success alone.
+2. **Cinematic rendering foundation — in progress**
    - Preserve filmic tone mapping and a coherent daylight palette.
    - Add real quality-tier differences: desktop glow for emissive light sources and desktop Ultra ambient occlusion; calibrated shadow quality; conservative Android path.
    - Keep all advanced effects opt-in by profile and never assume the Compatibility renderer supports Forward+ effects.
-2. **Track surface and environment**
+3. **Track surface and environment**
    - Add authored asphalt/paint/kerb materials with scale-correct surface variation, roughness and wear.
    - Build a signature original circuit with pit buildings, grandstands, barriers, runoff, signage, terrain and horizon depth.
    - Use instancing, LODs, occlusion and texture budgets to control draw calls and memory.
-3. **Hero vehicle production**
+4. **Hero vehicle production**
    - Replace the procedural blockout with an original Blender-authored sports car: coherent body topology, glass, lights, wheels, brakes, cockpit details, aero surfaces and material separation.
    - Add LOD meshes and compressed texture variants; keep a high-detail desktop asset and optimized mobile asset.
-4. **Motion and effects**
+5. **Motion and effects**
    - Improve suspension/body response, wheel rotation, steering articulation, brake lights, exhaust, nitro, tire smoke, sparks and impact feedback.
    - Add original audio only after the visual/physics loop is stable.
-5. **Adaptive performance**
+6. **Adaptive performance**
    - Measure frame time, GPU/CPU load, memory, thermal behaviour and battery on representative Android devices.
    - Introduce dynamic resolution/effect scaling only from measured thresholds; keep manual override and a stable low tier.
-6. **Release-quality verification**
+7. **Release-quality verification**
    - Automated import/parser checks, deterministic race simulation, rendering capture and regression checks on every change.
    - Batch Android acceptance testing at meaningful milestones; do not require repeated APK installs for every small change.
 
@@ -61,5 +66,5 @@ The four configured provider routes (Groq, OpenRouter, CLōD and Cloudflare Work
 - No unlicensed, trademark-infringing or paid assets enter the repository.
 - Desktop Ultra effects are isolated from the Android Compatibility path.
 - Android performance claims require measured device evidence.
-- The Galaxy A07 must remain playable and readable; it is not required to render the desktop Ultra tier.
+- The Galaxy A07 is the user's demonstrated high-quality mobile target (Asphalt 8 runs perfectly); measure and optimize ASTRION against this device instead of assuming a low-poly ceiling.
 - No merge, release signing, public deployment, purchase or external submission without the applicable owner approval.
