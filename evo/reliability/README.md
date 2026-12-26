@@ -54,3 +54,7 @@ Use `reviewModelResponse()` to evaluate a completed model response before delive
 ## Verified failure memory
 
 `SentryFailureMemory` stores append-only, fingerprinted failure patterns only after the host confirms failed execution evidence in the trusted evidence snapshot. A correction can be attached only after separate trusted successful execution evidence. The model cannot write lessons or certify its own recovery. The class supports host-authorized snapshot restoration against a fresh trusted-evidence set. reviewModelResponse() accepts the host-owned memory and automatically checks a proposed strategy against its verified history. Persist snapshot() in a protected durable store and restore it with SentryFailureMemory.restore({ events, trustedEvidence, verifiedByHost: true }); never expose mutation or restore authority to model-facing code.
+
+## Unified SENTRY runtime
+
+SentryRuntime combines the host-controlled evidence registry, verified failure memory, response gate, and snapshot/restore lifecycle. The host can persist runtime.snapshot() in its protected task store and restore it with SentryRuntime.restore({ snapshot, verifiedByHost: true }) after authenticating the stored record. A restored runtime revalidates every failure and correction against its trusted evidence snapshot. Keep runtime mutation methods outside model-facing code.
