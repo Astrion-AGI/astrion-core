@@ -87,7 +87,6 @@ test("calibration ledger requires a distinct trusted outcome for every predictio
   const runtime = new SentryRuntime();
   runtime.recordConfidencePrediction({ id: "prediction-one", confidence: 0.7, modelId: "provider-a" });
   runtime.recordConfidencePrediction({ id: "prediction-two", confidence: 0.6, modelId: "provider-a" });
-  await waitForNextMillisecond();
   runtime.recordTestResult({ ref: "outcome:one", testName: "first outcome", status: "success" });
   runtime.resolveConfidencePrediction({ id: "prediction-one", evidenceRef: "outcome:one" });
   assert.throws(() => runtime.resolveConfidencePrediction({ id: "prediction-two", evidenceRef: "outcome:one" }), /distinct final outcome reference/);
@@ -98,7 +97,6 @@ test("poor verified calibration automatically warns on high-confidence response 
     const id = "calibration-prediction-" + index;
     const ref = "calibration-outcome-" + index;
     runtime.recordConfidencePrediction({ id, confidence: 0.99, modelId: "provider-a" });
-    await waitForNextMillisecond();
     runtime.recordTestResult({ ref, testName: "verified failed outcome " + index, status: "failed" });
     runtime.resolveConfidencePrediction({ id, evidenceRef: ref });
   }
@@ -171,7 +169,6 @@ test("calibration refuses to resolve a prediction against evidence recorded befo
   runtime.recordTestResult({
     ref: "outcome:preexisting", testName: "prior validation", status: "success"
   });
-  await new Promise(resolve => setTimeout(resolve, 5));
   runtime.recordConfidencePrediction({ id: "prediction-after", confidence: 0.9, modelId: "provider-a" });
   assert.throws(() => runtime.resolveConfidencePrediction({
     id: "prediction-after", evidenceRef: "outcome:preexisting"
@@ -181,7 +178,6 @@ test("calibration refuses to resolve a prediction against evidence recorded befo
 test("calibration preserves original evidence timestamps across snapshot restore", () => {
   const runtime = new SentryRuntime();
   runtime.recordConfidencePrediction({ id: "prediction-before", confidence: 0.9, modelId: "provider-a" });
-  await waitForNextMillisecond();
   runtime.recordTestResult({ ref: "outcome:after", testName: "subsequent validation", status: "success" });
   runtime.resolveConfidencePrediction({ id: "prediction-before", evidenceRef: "outcome:after" });
   const restored = SentryRuntime.restore({ snapshot: runtime.snapshot(), verifiedByHost: true });
