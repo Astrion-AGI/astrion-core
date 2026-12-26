@@ -20,6 +20,13 @@ func _run_simulation() -> void:
 	_assert(race.car != null, "Player vehicle must be constructed.")
 	_assert(race.camera != null and race.camera.current, "A live chase camera must be active.")
 	_assert(race.opponent_cars.size() == 3, "The baseline race must contain three opponents.")
+	_assert(race.difficulty_button != null and race.difficulty_button.text == "AI: NORMAL", "The default AI difficulty must be clearly shown.")
+	_assert(race.opponent_speeds == [48.0, 52.0, 56.0], "The default AI difficulty must preserve standard opponent speeds.")
+	race._set_difficulty(0)
+	_assert(race.opponent_speeds == [40.0, 44.0, 48.0] and race.difficulty_button.text == "AI: EASY", "Easy difficulty must lower all opponent speeds and update the HUD.")
+	race._set_difficulty(2)
+	_assert(race.opponent_speeds == [54.0, 58.0, 62.0] and race.difficulty_button.text == "AI: HARD", "Hard difficulty must raise all opponent speeds and update the HUD.")
+	race._set_difficulty(1)
 	_assert(race.player_wheel_meshes.size() == 8, "The player car must build four tires and four rims for rolling animation.")
 	_assert(race.player_front_wheel_pivots.size() == 2, "The front wheels must use steering pivot assemblies.")
 	var sculpted_body := race.find_child("PlayerSculptedBody", true, false) as MeshInstance3D

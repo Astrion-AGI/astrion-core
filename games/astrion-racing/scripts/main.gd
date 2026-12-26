@@ -39,6 +39,8 @@ var best_lap_time := -1.0
 var world_environment: Environment
 var sun: DirectionalLight3D
 var pause_button: Button
+var difficulty_button: Button
+var difficulty_level := 1
 var paused := false
 var touch_accelerate := false
 var touch_brake := false
@@ -49,6 +51,7 @@ var touch_nitro := false
 var opponent_cars: Array[Node3D] = []
 var opponent_angles: Array[float] = []
 var opponent_speeds: Array[float] = [48.0, 52.0, 56.0]
+const AI_SPEED_PRESETS: Array[Array] = [[40.0, 44.0, 48.0], [48.0, 52.0, 56.0], [54.0, 58.0, 62.0]]
 var opponent_offsets: Array[float] = [-3.4, 0.0, 3.4]
 var race_position_label: Label
 var nitro_label: Label
@@ -763,12 +766,12 @@ func _build_hud() -> void:
 
 	var top_bar := HBoxContainer.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_bar.position = Vector2(-390.0, 24.0)
-	top_bar.size = Vector2(366.0, 48.0)
+	top_bar.position = Vector2(-424.0, 24.0)
+	top_bar.size = Vector2(400.0, 48.0)
 	hud.add_child(top_bar)
 
 	var quality_selector := OptionButton.new()
-	quality_selector.custom_minimum_size = Vector2(150.0, 44.0)
+	quality_selector.custom_minimum_size = Vector2(112.0, 44.0)
 	quality_selector.add_item("Auto quality", 0)
 	quality_selector.add_item("Performance", 1)
 	quality_selector.add_item("Balanced", 2)
@@ -777,15 +780,21 @@ func _build_hud() -> void:
 	quality_selector.item_selected.connect(_on_quality_selected)
 	top_bar.add_child(quality_selector)
 
+	difficulty_button = Button.new()
+	difficulty_button.text = "AI: NORMAL"
+	difficulty_button.custom_minimum_size = Vector2(100.0, 44.0)
+	difficulty_button.pressed.connect(_cycle_difficulty)
+	top_bar.add_child(difficulty_button)
+
 	pause_button = Button.new()
 	pause_button.text = "Pause"
-	pause_button.custom_minimum_size = Vector2(92.0, 44.0)
+	pause_button.custom_minimum_size = Vector2(84.0, 44.0)
 	pause_button.pressed.connect(_toggle_pause)
 	top_bar.add_child(pause_button)
 
 	var restart_button := Button.new()
 	restart_button.text = "Restart"
-	restart_button.custom_minimum_size = Vector2(92.0, 44.0)
+	restart_button.custom_minimum_size = Vector2(84.0, 44.0)
 	restart_button.pressed.connect(_restart_race)
 	top_bar.add_child(restart_button)
 
@@ -864,6 +873,16 @@ func _set_touch_nitro(value: bool) -> void:
 
 func _on_quality_selected(index: int) -> void:
 	_apply_quality(_resolve_auto_quality() if index == 0 else index)
+
+func _cycle_difficulty() -> void:
+	_set_difficulty((difficulty_level + 1) % AI_SPEED_PRESETS.size())
+
+func _set_difficulty(index: int) -> void:
+	difficulty_level = clampi(index, 0, AI_SPEED_PRESETS.size() - 1)
+	opponent_speeds.assign(AI_SPEED_PRESETS[difficulty_level])
+	if difficulty_button != null:
+		var names := ["EASY", "NORMAL", "HARD"]
+		difficulty_button.text = "AI: " + names[difficulty_level]
 
 func _resolve_auto_quality() -> int:
 	# Conservative mobile default; the A07 is a test target, not a graphics ceiling.
