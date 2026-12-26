@@ -39,7 +39,7 @@ test("fingerprints normalized strategy and failure code while counting repeated 
   };
   memory.recordVerifiedFailure(input);
   const repeated = memory.recordVerifiedFailure({
-    ...input, strategy: "  retry   SAME provider ", evidenceRefs: ["ci:run-4"], trustedEvidence: repeatFailureEvidence
+    ...input, strategy: "  retry   SAME provider ", failureCode: "timeout", evidenceRefs: ["ci:run-4"], trustedEvidence: repeatFailureEvidence
   });
   assert.equal(memory.size, 1);
   assert.equal(repeated.occurrenceCount, 2);
