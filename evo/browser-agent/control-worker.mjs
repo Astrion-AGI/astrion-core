@@ -232,7 +232,7 @@ async function execute(row) {
           workspace.headSha !== stored.snapshot.proposalBaseSha) {
         throw new Error("The isolated repair worktree no longer matches the exact approved base commit.");
       }
-      const changedPaths = workspace.status.split(/\\r?\\n/).filter(Boolean).map(line => line.slice(3).trim()).sort();
+      const changedPaths = workspace.status.split(/\r?\n/).filter(Boolean).map(line => line.slice(3).trim()).sort();
       const expectedPaths = payload.previousProposal.files.map(file => file.path).sort();
       if (JSON.stringify(changedPaths) !== JSON.stringify(expectedPaths)) {
         throw new Error("The isolated repair worktree contains changes outside the previously approved proposal.");
