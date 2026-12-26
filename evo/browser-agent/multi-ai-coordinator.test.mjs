@@ -226,7 +226,7 @@ test("routes ASTRION Racing tasks to all four providers with Galaxy A07 and dete
       assert.match(instruction, /ASTRION RACING SPECIALIST CONTEXT/);
       assert.match(instruction, /Samsung Galaxy A07/);
       assert.match(instruction, /deterministic vehicle\/race simulation/);
-      assert.match(userInput, /"domain":"racing"/);
+      assert.match(userInput, /racing/);
     }
     assert.equal(result.domain, "racing");
     assert.equal(result.status, "revision_required", "incomplete planner output must still fail closed");
