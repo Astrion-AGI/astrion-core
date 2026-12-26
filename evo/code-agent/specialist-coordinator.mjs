@@ -157,7 +157,7 @@ export async function executeAndPersistSpecialistTeam({ ownerId, runId, brief, a
   maxConcurrency = 4, maxProviderCalls = 5, reviewerDecisions = [] } = {}) {
   if (!Array.isArray(assignments) || assignments.length > 4) throw new TypeError("At most four specialist assignments are supported.");
   const challenger = assignments.find(item => item.role === "challenger");
-  const canCrossReview = Boolean(challenger && assignments.length > 0);
+  const canCrossReview = Boolean(challenger && assignments.length > 1);
   if (!Number.isInteger(maxProviderCalls) || maxProviderCalls < assignments.length + (canCrossReview ? 1 : 0) || maxProviderCalls > 5) {
     throw new Error("Provider-call budget must reserve one bounded call for challenger cross-review.");
   }
