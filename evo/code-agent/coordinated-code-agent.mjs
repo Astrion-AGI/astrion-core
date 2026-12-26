@@ -265,7 +265,7 @@ export async function generateReviewedCodeProposal({
     })).digest("hex");
     const reviewInput = {
       task: safeTask,
-      sourceSnapshot: safeSnapshot,
+      sourceSnapshot: reviewSnapshot,
       sourceSnapshotHash,
       plan,
       planHash,
