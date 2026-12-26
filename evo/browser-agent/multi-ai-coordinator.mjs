@@ -309,6 +309,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 120_000);
   const startedAt = now().toISOString();
+  const domainGuidance = persistedTask.domain === "racing" ? "\n\n" + RACING_DOMAIN_GUIDANCE : "";
   const timedFetch = async (url, options) => {
     const host = new URL(url).hostname;
     const requestStartedAt = Date.now();
@@ -349,7 +350,6 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     const normalizedPlanner = normalizePlannerOutput(planGuard);
     const plan = normalizedPlanner.plan;
     const plannerMissingFields = normalizedPlanner.missingFields;
-    const domainGuidance = persistedTask.domain === "racing" ? "\n\n" + RACING_DOMAIN_GUIDANCE : "";
     validateWorkerOutput(JSON.stringify(plan), "Groq planner",
       ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"]);
     const reviewRaw = await requestModelPlan({
