@@ -12,3 +12,4 @@ export {
 
 export { SentryEvidenceRegistry } from "./evidence-registry.mjs";
 export { reviewModelResponse, assertModelResponseAcceptable } from "./response-gate.mjs";
+export { reviewWithIndependentCritic } from "./independent-critic.mjs";
