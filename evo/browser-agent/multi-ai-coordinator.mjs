@@ -11,8 +11,9 @@ const PROVIDER_PROFILES = Object.freeze({
   clod: { key: "ASTRION_CLOD_API_KEY", confirmation: "ASTRION_CLOD_FREE_TIER_CONFIRMED", model: "clod/gemma-4-31b-it" },
   cloudflare: { key: "ASTRION_CLOUDFLARE_API_TOKEN", confirmation: "ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED", account: "ASTRION_CLOUDFLARE_ACCOUNT_ID", model: "@cf/zai-org/glm-4.7-flash" }
 });
-const DOMAINS = new Set(["research", "skills", "engineering"]);
+const DOMAINS = new Set(["research", "skills", "engineering", "racing"]);
 const MAX_TASK_CHARS = 6000;
+const RACING_DOMAIN_GUIDANCE = `ASTRION RACING SPECIALIST CONTEXT: The target is ASTRION Racing, an original Godot-based Android racing game. Treat the current repository and supplied test results as the source of truth. Prioritize deterministic vehicle/race simulation, responsive touch controls, readable mobile HUD, stable frame time and memory on the Samsung Galaxy A07 low-end Android target. Batch fixes and headless/regression checks; do not request repeated APK installs or physical-device tests unless a milestone cannot be verified otherwise. Do not copy Asphalt assets, branding, tracks, UI or protected content. Preserve open-source asset licenses. Propose bounded engineering work and measurable tests only; never claim implementation or authorize writes, commits, merges, APK publication or deployment.`;
 const MAX_HISTORY = 50;
 
 const GROQ_PLANNER_SCHEMA = Object.freeze({
@@ -194,7 +195,7 @@ function validateTask(task) {
       Object.keys(task).some(key => !["domain", "objective", "context", "evidence"].includes(key))) {
     throw new TypeError("Coordinator task contains unsupported fields.");
   }
-  if (!DOMAINS.has(task.domain)) throw new TypeError("Coordinator domain must be research, skills or engineering.");
+  if (!DOMAINS.has(task.domain)) throw new TypeError("Coordinator domain must be research, skills, engineering or racing.");
   const objective = boundedString(task.objective, "Objective", 1000);
   const context = task.context === undefined ? "" : boundedString(task.context, "Context", 2500);
   const evidence = task.evidence === undefined ? [] : task.evidence;
@@ -340,7 +341,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
   };
   try {
     const planRaw = await requestModelPlan({
-      provider: "groq", model: groq.model, instructions: PLANNER_INSTRUCTIONS,
+      provider: "groq", model: groq.model, instructions: PLANNER_INSTRUCTIONS + domainGuidance,
       input: { task: safeTask, role: "planner" }, fetchImpl: timedFetch, signal: controller.signal,
       maxOutputTokens: 4096, env
     });
@@ -348,10 +349,11 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     const normalizedPlanner = normalizePlannerOutput(planGuard);
     const plan = normalizedPlanner.plan;
     const plannerMissingFields = normalizedPlanner.missingFields;
+    const domainGuidance = persistedTask.domain === "racing" ? "\\n\\n" + RACING_DOMAIN_GUIDANCE : "";
     validateWorkerOutput(JSON.stringify(plan), "Groq planner",
       ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"]);
     const reviewRaw = await requestModelPlan({
-      provider: "openrouter", model: openrouter.model, instructions: REVIEW_INSTRUCTIONS,
+      provider: "openrouter", model: openrouter.model, instructions: REVIEW_INSTRUCTIONS + domainGuidance,
       input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields } }, fetchImpl: timedFetch, signal: controller.signal,
       maxOutputTokens: 4096, env
     });
@@ -363,7 +365,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
       throw new Error("CLōD local free-tier safety cap reached (10 requests per UTC day); no CLōD request was sent.");
     }
     const auditRaw = await requestModelPlan({
-      provider: "clod", model: clod.model, instructions: CLOD_AUDIT_INSTRUCTIONS,
+      provider: "clod", model: clod.model, instructions: CLOD_AUDIT_INSTRUCTIONS + domainGuidance,
       input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields }, openrouterReview: review }, fetchImpl: timedFetch, signal: controller.signal,
       maxOutputTokens: 1200, env
     });
@@ -375,7 +377,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
       throw new Error("Cloudflare local safety cap reached (10 requests per UTC day); no Cloudflare request was sent.");
     }
     const cloudflareRaw = await requestModelPlan({
-      provider: "cloudflare", model: cloudflare.model, instructions: CLOUDFLARE_AUDIT_INSTRUCTIONS,
+      provider: "cloudflare", model: cloudflare.model, instructions: CLOUDFLARE_AUDIT_INSTRUCTIONS + domainGuidance,
       input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields }, openrouterReview: review, clodAudit: audit },
       fetchImpl: timedFetch, signal: controller.signal, env, maxOutputTokens: 1200
     });
