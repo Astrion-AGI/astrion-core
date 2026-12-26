@@ -69,5 +69,19 @@ test("findRepeatedStrategy returns evidence-backed lessons without exposing muta
   });
   assert.equal(memory.findRepeatedStrategy(" retry  same provider ").length, 1);
   assert.equal(memory.findRepeatedStrategy("different approach").length, 0);
-  assert.equal(typeof memory.snapshot()[0].evidenceRefs.push, "undefined");
+  assert.equal(Object.isFrozen(memory.snapshot()[0].evidenceRefs), true);
+});
+
+test("failure and correction are retained as separate immutable audit events", () => {
+  const memory = new SentryFailureMemory();
+  memory.recordVerifiedFailure({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", summary: "Timed out",
+    evidenceRefs: ["ci:run-1"], trustedEvidence: failedEvidence, verifiedByHost: true
+  });
+  memory.recordVerifiedCorrection({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", correction: "Use bounded backoff",
+    evidenceRefs: ["ci:run-3"], trustedEvidence: successfulEvidence, verifiedByHost: true
+  });
+  assert.deepEqual(memory.snapshot().map(event => event.type), ["verified_failure", "verified_correction"]);
+  assert.equal(memory.size, 1);
 });
