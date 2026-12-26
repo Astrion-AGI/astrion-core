@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
 import {
   createEngineeringTask, validateEngineeringPlan, attachEngineeringPlan, attachEngineeringProposal,
-  transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval,
+  transitionEngineeringTask, failEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval,
   getEngineeringTaskCapabilities, recordEngineeringFailure, ENGINEERING_ORCHESTRATOR_POLICY
 } from "./engineering-orchestrator.mjs";
 
@@ -183,4 +183,17 @@ test("refuses to store engineering failures without trusted failed execution evi
     strategy: "retry provider", failureCode: "TIMEOUT", summary: "It failed.",
     evidenceRefs: ["test:passed"], evidenceRegistry: registry, actor: "host", at
   }), /trusted, observed failed execution results/);
+});
+test("failed-task transition atomically records trusted failure history", () => {
+  const task = planningTask();
+  const registry = new SentryEvidenceRegistry();
+  registry.recordCheckResult({ ref: "check:failed-task", checkName: "implementation validation", status: "failed" });
+  const failed = failEngineeringTask(task, {
+    strategy: "reuse the failing implementation", failureCode: "VALIDATION_FAILED",
+    summary: "Implementation validation failed.", evidenceRefs: ["check:failed-task"],
+    evidenceRegistry: registry, actor: "host", message: "Validation failed.", at
+  });
+  assert.equal(failed.state, "failed");
+  assert.equal(failed.sentryFailureEvents.length, 1);
+  assert.equal(failed.sentryEvidence[0].outcome, "failed");
 });
