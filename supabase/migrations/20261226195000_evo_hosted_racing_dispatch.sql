@@ -106,7 +106,7 @@ declare
   hosted_commands text[] := array[
     'code_generate','code_repair','engineering_task_create','engineering_task_get',
     'engineering_task_transition','engineering_task_attach','engineering_task_approve',
-    'github_dispatch_racing_proposal'
+    'github_dispatch_racing_proposal','github_racing_proposal_status'
   ]::text[];
 begin
   if caller is null then
