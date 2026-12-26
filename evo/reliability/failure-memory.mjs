@@ -151,6 +151,8 @@ export class SentryFailureMemory {
     const prior = this.#entries.get(id);
     if (!prior) throw new Error("A verified failure lesson must exist before its correction can be recorded.");
     if (prior.correctionCount >= prior.occurrenceCount) throw new Error("Every recorded failure occurrence already has an immutable verified correction.");
+    const alreadyUsed = new Set([...prior.evidenceRefs, ...prior.correctionEvidenceRefs]);
+    if (sourceRefs.some(ref => alreadyUsed.has(ref))) throw new Error("A verified correction requires new, distinct successful execution evidence.");
     const updated = Object.freeze({
       ...prior,
       correction: advice,
