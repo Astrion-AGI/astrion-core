@@ -3,6 +3,7 @@ import { requestModelPlan } from "../browser-agent/model-providers.mjs";
 import { createCoordinatorStore, resolveCoordinatorDecision } from "../browser-agent/multi-ai-coordinator.mjs";
 import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
 import { generateCodeTask } from "./autonomous-agent.mjs";
+import { attachEngineeringPlan, attachEngineeringProposal } from "./engineering-orchestrator.mjs";
 import { validateCodeTask } from "./write-policy.mjs";
 
 const PROVIDERS = Object.freeze({
@@ -208,6 +209,7 @@ export async function generateReviewedCodeProposal({
       baseSha: safeSnapshot.baseSha,
       sourceSnapshotHash,
       proposalHash,
+      sourceSnapshot: safeSnapshot,
       proposal,
       decision,
       status: decision.status,
@@ -227,6 +229,35 @@ export async function generateReviewedCodeProposal({
   } finally {
     clearTimeout(timeout);
   }
+}
+
+export function attachReviewedProposal(task, reviewRecord, { actor, at = new Date().toISOString() } = {}) {
+  if (!reviewRecord || reviewRecord.status !== "reviewed_pending_owner") {
+    throw new Error("Only a unanimous, non-blocked four-provider review can be attached for owner review.");
+  }
+  if (!task || task.state !== "planning" || task.repository !== reviewRecord.repository || task.baseRef !== reviewRecord.baseRef) {
+    throw new Error("The engineering task must be planning on the exact reviewed repository and base ref.");
+  }
+  const snapshot = validateSourceSnapshot(reviewRecord.sourceSnapshot);
+  const sourceSnapshotHash = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
+  if (sourceSnapshotHash !== reviewRecord.sourceSnapshotHash || snapshot.baseSha !== reviewRecord.baseSha) {
+    throw new Error("Reviewed source snapshot hash or base commit does not match the audit record.");
+  }
+  const proposal = validateProposalAgainstSnapshot(reviewRecord.proposal, snapshot);
+  const proposalHash = createHash("sha256").update(JSON.stringify(proposal)).digest("hex");
+  if (proposalHash !== reviewRecord.proposalHash) throw new Error("Reviewed code proposal hash does not match the audit record.");
+
+  const plan = [
+    { id: "inspect-reviewed-base", kind: "inspect", description: "Reconfirm repository HEAD matches reviewed base commit " + snapshot.baseSha + "." },
+    { id: "apply-reviewed-code", kind: "code_generate", description: "Apply only the exact four-provider-reviewed proposal after separate owner approval." },
+    { id: "run-regressions", kind: "test", description: "Run fixed code-agent and relevant racing headless regression suites; record the results." },
+    { id: "inspect-final-diff", kind: "review", description: "Inspect the isolated worktree diff against the reviewed proposal and test evidence." }
+  ];
+  let next = attachEngineeringPlan(task, plan, { actor, at });
+  next = attachEngineeringProposal(next, proposal, {
+    actor, at, sourceSnapshotHash, baseSha: snapshot.baseSha, reviewRecordId: reviewRecord.id
+  });
+  return next;
 }
 
 export const COORDINATED_CODE_LIMITS = Object.freeze({
