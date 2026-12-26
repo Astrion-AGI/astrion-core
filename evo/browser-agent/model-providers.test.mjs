@@ -189,3 +189,25 @@ test("OpenRouter uses its fixed endpoint and free router, rejecting paid model I
 test("OpenRouter requires its trusted server credential", () => {
   assert.throws(() => buildProviderRequest({ provider: "openrouter", env: {} }), /ASTRION_OPENROUTER_API_KEY/);
 });
+
+
+test("reports the effective free-tier provider and requires its explicit confirmation", () => {
+  assert.deepEqual(getProviderConfiguration({ env: {
+    ASTRION_EVO_PROVIDER: "openai",
+    ASTRION_EVO_FREE_PROVIDER: "groq",
+    ASTRION_GROQ_API_KEY: "groq-secret",
+    ASTRION_GROQ_FREE_TIER_CONFIRMED: "true",
+    ASTRION_GROQ_MODEL: "ignored-paid-or-custom-model"
+  }}), {
+    provider: "groq", supported: true, configured: true,
+    model: "openai/gpt-oss-20b", credentialVariable: "ASTRION_GROQ_API_KEY"
+  });
+  assert.deepEqual(getProviderConfiguration({ env: {
+    ASTRION_EVO_PROVIDER: "openai",
+    ASTRION_EVO_FREE_PROVIDER: "openrouter",
+    ASTRION_OPENROUTER_API_KEY: "router-secret"
+  }}), {
+    provider: "openrouter", supported: true, configured: false,
+    model: "openrouter/free", credentialVariable: "ASTRION_OPENROUTER_API_KEY"
+  });
+});
