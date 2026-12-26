@@ -3,6 +3,10 @@ import { requestModelPlan } from "./model-providers.mjs";
 import { parseReviewProviders, reviewProposedAction } from "./model-review.mjs";
 import { validatePublicUrl } from "./network-policy.mjs";
 import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
+import { SentryRuntime } from "../reliability/runtime.mjs";
+
+// Host-owned runtime: model output can be reviewed, never register trusted evidence.
+export const browserSentryRuntime = new SentryRuntime();
 
 const MAX_GOAL_CHARS = 1000;
 
@@ -138,7 +142,16 @@ export async function generateNextAction({
       throw new Error("AI Security Guardian blocked browser planner output: " + guardedOutput.reason + ".");
     }
     const plan = validatePlannerResult(guardedOutput.content, page);
-    if (plan.status !== "action" || reviewers.length === 0) return plan;
+    const sentryReview = browserSentryRuntime.review({
+      responseText: plan.message,
+      claimInventoryComplete: true,
+      claims: [],
+      ...(plan.status === "action" ? { proposedStrategy: `${plan.action.type}:${plan.action.target}` } : {})
+    });
+    if (sentryReview.decision !== "accept") {
+      return { status: "ask", message: ("E.V.O. SENTRY blocked this proposed browser step: " + sentryReview.findings.map(item => item.code).join(", ")).slice(0, 500), action: null, sentry: sentryReview };
+    }
+    if (plan.status !== "action" || reviewers.length === 0) return { ...plan, sentry: sentryReview };
     const review = await reviewProposedAction({
       goal, page, plan, providers: reviewers, fetchImpl, signal: controller.signal, env
     });
@@ -146,7 +159,7 @@ export async function generateNextAction({
       const concern = review.reviews.at(-1)?.concerns || "An independent reviewer rejected this action.";
       return { status: "ask", message: ("Independent review blocked this action: " + concern).slice(0, 500), action: null };
     }
-    return plan;
+    return { ...plan, sentry: sentryReview };
   } catch (error) {
     if (error.name === "AbortError") throw new Error("AI planning timed out. Try again.");
     throw error;
