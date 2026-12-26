@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_create","engineering_task_get","engineering_task_transition","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_create","engineering_task_get","engineering_task_transition","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary","workspace_shell","workspace_exec"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
@@ -171,4 +171,31 @@ test("persistent engineering task queue commands validate bounded owner-scoped i
   assert.throws(() => validateControlCommand({ command: "engineering_task_transition", payload: { taskId: create.taskId, to: "executing", message: "Skip owner approval." } }), /allowed state/i);
   assert.deepEqual(validateControlCommand({ command: "engineering_task_attach", payload: { taskId: create.taskId, plan: [{ id: "inspect", kind: "inspect", description: "Inspect." }], proposal: { objective: "Test", files: [] } } }).taskId, create.taskId);
   assert.deepEqual(validateControlCommand({ command: "engineering_task_approve", payload: { taskId: create.taskId, taskHash: "a".repeat(64) } }).taskHash, "a".repeat(64));
+});
+
+
+test("coordinated engineering proposals accept only exact allowlisted source paths and bounded evidence", () => {
+  const payload = {
+    taskId: "racing-task-001",
+    domain: "racing",
+    paths: ["evo/racing/vehicle-controller.gd", "evo/racing/race-scene.tscn"],
+    context: "Godot Android racing project; prioritize deterministic tests and Galaxy A07.",
+    evidence: ["Founder observed inverted left/right touch steering."]
+  };
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_coordinate_proposal", payload }), payload);
+  assert.deepEqual(createBrowserApiRequest("engineering_task_coordinate_proposal", payload), {
+    workspace: "engineering-task-coordinate-proposal", payload
+  });
+  assert.throws(() => validateControlCommand({
+    command: "engineering_task_coordinate_proposal", payload: { ...payload, paths: ["../.env"] }
+  }), /allowlisted source paths/i);
+  assert.throws(() => validateControlCommand({
+    command: "engineering_task_coordinate_proposal", payload: { ...payload, paths: ["evo/racing/vehicle-controller.gd", "evo/racing/vehicle-controller.gd"] }
+  }), /allowlisted source paths/i);
+  assert.throws(() => validateControlCommand({
+    command: "engineering_task_coordinate_proposal", payload: { ...payload, domain: "research" }
+  }), /allowlisted source paths/i);
+  assert.throws(() => validateControlCommand({
+    command: "engineering_task_coordinate_proposal", payload: { ...payload, paths: ["evo/browser-agent/server.mjs"] }
+  }), /allowlisted source paths/i);
 });
