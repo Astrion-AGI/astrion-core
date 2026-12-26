@@ -13,7 +13,7 @@ const PROVIDERS = Object.freeze({
   clod: { key: "ASTRION_CLOD_API_KEY", confirmation: "ASTRION_CLOD_FREE_TIER_CONFIRMED", model: "clod/gemma-4-31b-it" },
   cloudflare: { key: "ASTRION_CLOUDFLARE_API_TOKEN", confirmation: "ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED", account: "ASTRION_CLOUDFLARE_ACCOUNT_ID", model: "@cf/zai-org/glm-4.7-flash" }
 });
-const MAX_SOURCE_BYTES = 110_000;
+const MAX_SOURCE_BYTES = 60_000;
 const MAX_REVIEW_SOURCE_BYTES = 6_500;
 const MAX_REVIEW_INPUT_CHARS = 11_500;
 const REVIEW_FIELDS = ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"];
@@ -116,7 +116,7 @@ function validateSourceSnapshot(snapshot, domain = null) {
     }
     totalBytes += Buffer.byteLength(file.content, "utf8");
     reviewBytes += excerpts.reduce((sum, item) => sum + Buffer.byteLength(item, "utf8"), 0);
-    if (totalBytes > MAX_SOURCE_BYTES) throw new Error("Full source snapshot exceeds the 110 KB code-generation bound.");
+    if (totalBytes > MAX_SOURCE_BYTES) throw new Error("Full source snapshot exceeds the 60 KB code-generation bound.");
     if (reviewBytes > MAX_REVIEW_SOURCE_BYTES) throw new Error("Exact review excerpts exceed the 6.5 KB independent-review bound.");
     return { path: file.path, sha: file.sha.toLowerCase(), content: file.content, reviewContent: excerpts };
   }).sort((a, b) => a.path.localeCompare(b.path));
