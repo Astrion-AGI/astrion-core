@@ -113,7 +113,7 @@ test("accepts exact SHA-bound replacement patches with deterministic result hash
   assert.equal(task.files[0].resultSha, "b".repeat(40));
   assert.throws(() => validateCodeTask({ objective: "Unsafe patch", files: [{
     path: "games/astrion-racing/scripts/main.gd", operation: "replace",
-    expectedSha: "a".repeat(40), search: "old", replace: "new"
+    expectedSha: "a".repeat(40), search: "", replace: "new"
   }] }), /bounded, distinct exact search and replacement/);
   assert.throws(() => validateCodeTask({ objective: "Missing base", files: [{
     path: "games/astrion-racing/scripts/main.gd", operation: "replace",
