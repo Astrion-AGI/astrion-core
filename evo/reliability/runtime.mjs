@@ -1,0 +1,77 @@
+import { SentryEvidenceRegistry } from "./evidence-registry.mjs";
+import { SentryFailureMemory } from "./failure-memory.mjs";
+import { reviewModelResponse } from "./response-gate.mjs";
+
+const MAX_SNAPSHOT_BYTES = 2_000_000;
+
+/**
+ * Host-owned SENTRY runtime. Keep this object and all mutation methods inside
+ * the trusted application boundary. Persist snapshot() in protected storage;
+ * restore only after the host has authenticated that stored snapshot.
+ */
+export class SentryRuntime {
+  constructor({ evidenceRegistry = new SentryEvidenceRegistry(), failureMemory = new SentryFailureMemory() } = {}) {
+    if (!(evidenceRegistry instanceof SentryEvidenceRegistry)) throw new TypeError("A SENTRY evidence registry is required.");
+    if (!(failureMemory instanceof SentryFailureMemory)) throw new TypeError("A SENTRY failure memory is required.");
+    this.evidenceRegistry = evidenceRegistry;
+    this.failureMemory = failureMemory;
+  }
+
+  static restore({ snapshot, verifiedByHost } = {}) {
+    if (verifiedByHost !== true) throw new Error("Restoring SENTRY runtime requires host-side authorization.");
+    if (!snapshot || snapshot.schemaVersion !== 1 || !Array.isArray(snapshot.evidence) || !Array.isArray(snapshot.failures)) {
+      throw new TypeError("SENTRY runtime snapshot is malformed or unsupported.");
+    }
+    const bytes = Buffer.byteLength(JSON.stringify(snapshot), "utf8");
+    if (bytes > MAX_SNAPSHOT_BYTES) throw new RangeError("SENTRY runtime snapshot exceeds the size limit.");
+    const evidenceRegistry = SentryEvidenceRegistry.restore({ records: snapshot.evidence, verifiedByHost: true });
+    const failureMemory = SentryFailureMemory.restore({
+      events: snapshot.failures,
+      trustedEvidence: evidenceRegistry.snapshot(),
+      verifiedByHost: true
+    });
+    return new SentryRuntime({ evidenceRegistry, failureMemory });
+  }
+
+  recordToolResult(result) { return this.evidenceRegistry.recordToolResult(result); }
+  recordCiRun(result) { return this.evidenceRegistry.recordCiRun(result); }
+  recordTestResult(result) { return this.evidenceRegistry.recordTestResult(result); }
+  recordCheckResult(result) { return this.evidenceRegistry.recordCheckResult(result); }
+  recordArtifact(result) { return this.evidenceRegistry.recordArtifact(result); }
+
+  recordVerifiedFailure({ strategy, failureCode, summary, evidenceRefs } = {}) {
+    return this.failureMemory.recordVerifiedFailure({
+      strategy, failureCode, summary, evidenceRefs,
+      trustedEvidence: this.evidenceRegistry.snapshot(),
+      verifiedByHost: true
+    });
+  }
+
+  recordVerifiedCorrection({ strategy, failureCode, correction, evidenceRefs } = {}) {
+    return this.failureMemory.recordVerifiedCorrection({
+      strategy, failureCode, correction, evidenceRefs,
+      trustedEvidence: this.evidenceRegistry.snapshot(),
+      verifiedByHost: true
+    });
+  }
+
+  review(input = {}) {
+    return reviewModelResponse({
+      ...input,
+      failureMemory: this.failureMemory,
+      evidenceRegistry: this.evidenceRegistry
+    });
+  }
+
+  snapshot() {
+    const snapshot = {
+      schemaVersion: 1,
+      evidence: this.evidenceRegistry.auditSnapshot(),
+      failures: this.failureMemory.snapshot()
+    };
+    if (Buffer.byteLength(JSON.stringify(snapshot), "utf8") > MAX_SNAPSHOT_BYTES) {
+      throw new RangeError("SENTRY runtime snapshot exceeds the size limit.");
+    }
+    return Object.freeze(snapshot);
+  }
+}
