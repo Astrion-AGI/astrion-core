@@ -178,6 +178,8 @@ jobs:
         run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_queue_reliability.test.sql
       - name: Verify owner-scoped E.V.O. task and command result access
         run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_owner_task_access.test.sql
+      - name: Verify owner-isolated durable browser SENTRY storage
+        run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_browser_sentry_state.test.sql
       - name: Verify tenant isolation and membership privileges
         run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/tenant_isolation.test.sql
 
