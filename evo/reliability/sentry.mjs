@@ -1,5 +1,6 @@
 const MAX_ITEMS = 100;
 const MAX_TEXT = 4000;
+const MAX_RESPONSE_TEXT = 100_000;
 const TRUSTED_KINDS = new Set(["web_source", "document_source", "file_source", "database_record", "tool_result", "action_result", "artifact", "commit", "pull_request", "test_result", "ci_run", "check"]);
 const EVIDENCE_OUTCOMES = new Set(["success", "failed", "failure", "cancelled", "skipped", "observed", "verified", "completed"]);
 
@@ -44,7 +45,7 @@ export function evaluateSentry(input = {}) {
   }
 
   if (input.responseText !== undefined) {
-    text(input.responseText, "Response text");
+    text(input.responseText, "Response text", MAX_RESPONSE_TEXT);
     if (input.claimInventoryComplete !== true) {
       findings.push(finding("CLAIM_INVENTORY_UNVERIFIED", "high", "A response was supplied without confirmation that its factual claim inventory was independently extracted."));
     }
