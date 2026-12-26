@@ -26,17 +26,21 @@ void vertex() {
 
 void fragment() {
 	vec2 road_space = world_position.xz;
-	float broad_variation = value_noise(road_space * 0.075);
-	float aggregate = value_noise(road_space * 1.8);
-	float fine_grain = hash21(floor(road_space * 18.0));
-	float puddle_noise = value_noise(road_space * 0.42 + vec2(13.7, 4.2));
-	float puddle_mask = smoothstep(0.57, 0.78, puddle_noise);
-	float rubber_streak = smoothstep(0.68, 0.91, value_noise(vec2(road_space.x * 0.22, road_space.y * 1.7)));
-	float surface_value = 0.88 + broad_variation * 0.09 + aggregate * 0.045 + fine_grain * 0.025;
-	vec3 asphalt_base = vec3(0.025, 0.034, 0.048);
-	vec3 rubber = vec3(0.012, 0.016, 0.023);
-	ALBEDO = mix(asphalt_base * surface_value, rubber, rubber_streak * 0.32);
-	ROUGHNESS = mix(0.86, 0.2, puddle_mask * 0.82);
-	METALLIC = mix(0.04, 0.28, puddle_mask);
-	SPECULAR = 0.62;
+	float broad_variation = value_noise(road_space * 0.11);
+	float aggregate = value_noise(road_space * 2.6);
+	float micro_grain = hash21(floor(road_space * 24.0));
+	float wear = value_noise(vec2(road_space.x * 0.13, road_space.y * 2.1));
+	float rubber_streak = smoothstep(0.61, 0.82, wear);
+	float puddle_noise = value_noise(road_space * 0.19 + vec2(17.3, 8.1));
+	float puddle_mask = smoothstep(0.73, 0.91, puddle_noise) * 0.42;
+	float aggregate_detail = (aggregate - 0.5) * 0.16 + (micro_grain - 0.5) * 0.035;
+	float surface_value = 0.91 + broad_variation * 0.16 + aggregate_detail;
+	vec3 asphalt_base = vec3(0.105, 0.12, 0.145) * surface_value;
+	vec3 rubber = vec3(0.052, 0.061, 0.078) * surface_value;
+	vec3 wet_surface = vec3(0.105, 0.125, 0.155) * surface_value;
+	vec3 dry_road = mix(asphalt_base, rubber, rubber_streak * 0.28);
+	ALBEDO = mix(dry_road, wet_surface, puddle_mask);
+	ROUGHNESS = mix(0.76 - aggregate * 0.12, 0.2, puddle_mask);
+	METALLIC = mix(0.035, 0.12, puddle_mask);
+	SPECULAR = 0.82;
 }
