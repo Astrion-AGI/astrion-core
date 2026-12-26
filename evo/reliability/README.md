@@ -28,3 +28,9 @@ This is a deterministic guard library, not an autonomous agent or a neural-netwo
 ## Engineering task integration
 
 The E.V.O. engineering orchestrator imports `validateCompletion` from this controller and applies it before transitioning a task to `ready_for_review`. A task cannot be presented as review-ready without `verified: true`, a non-empty artifact reference, and at least one recorded check. This is a deterministic completion gate; it does not prove that a test is trustworthy unless the host supplies genuine execution evidence.
+
+## E.V.O. SENTRY
+
+The broader output/action evaluation engine is documented in [SENTRY.md](./SENTRY.md) and exported from [sentry.mjs](./sentry.mjs). It evaluates structured claims, host-trusted evidence references, tool execution reports, completion claims, objective/constraint preservation, repeated failures, and confidence mismatch.
+
+The E.V.O. autonomous code agent uses SENTRY to reject generated or repaired proposals whose declared objective differs from the original task objective. General evidence/action enforcement still requires a host-controlled trusted-evidence registry and integration at each relevant execution boundary.
