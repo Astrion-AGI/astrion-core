@@ -192,7 +192,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     const planRaw = await requestModelPlan({
       provider: "groq", model: groq.model, instructions: PLANNER_INSTRUCTIONS,
       input: { task: safeTask, role: "planner" }, fetchImpl, signal: controller.signal,
-      maxOutputTokens: 1200, responseSchema: GROQ_PLANNER_SCHEMA, env
+      maxOutputTokens: 4096, responseSchema: GROQ_PLANNER_SCHEMA, env
     });
     const planGuard = guarded(planRaw, "groq", "model");
     const plan = validateWorkerOutput(planGuard, "Groq planner",
