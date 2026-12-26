@@ -133,9 +133,10 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
     throw new Error("A consumed, unexpired owner approval bound to the exact code proposal and reviewed base is required before execution.");
   }
   if (to === "awaiting_approval" && (!Array.isArray(task.plan) || task.plan.length < 1 || !/^[a-f0-9]{64}$/.test(task.proposalHash || ""))) throw new Error("A reviewed plan and exact code proposal are required before approval.");
-  if (to === "awaiting_approval" && (task.sourceSnapshotHash || task.proposalBaseSha || task.reviewRecordId || task.reviewedArtifactHash) &&
+  if (to === "awaiting_approval" && (task.sourceSnapshotHash || task.proposalBaseSha || task.reviewEvidenceHash || task.reviewRecordId || task.reviewedArtifactHash) &&
       (!/^[a-f0-9]{64}$/.test(task.sourceSnapshotHash || "") ||
        !/^[a-f0-9]{40}$/.test(task.proposalBaseSha || "") ||
+       !/^[a-f0-9]{64}$/.test(task.reviewEvidenceHash || "") ||
        !/^[a-f0-9]{32}$/.test(task.reviewRecordId || "") ||
        !/^[a-f0-9]{64}$/.test(task.reviewedArtifactHash || ""))) {
     throw new Error("The reviewed proposal source binding is incomplete or invalid.");
