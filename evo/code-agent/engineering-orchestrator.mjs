@@ -132,6 +132,12 @@ export function recordEngineeringFailure(task, { strategy, failureCode, summary,
   return next;
 }
 
+
+export function failEngineeringTask(task, { strategy, failureCode, summary, evidenceRefs, evidenceRegistry, actor, message, at = new Date().toISOString() } = {}) {
+  const recorded = recordEngineeringFailure(task, { strategy, failureCode, summary, evidenceRefs, evidenceRegistry, actor, at });
+  return transitionEngineeringTask(recorded, { to: "failed", actor, message: message || summary, at });
+}
+
 export function transitionEngineeringTask(task, { to, actor, message, at = new Date().toISOString(), evidence = null, evidenceRegistry = null }) {
   if (!task || task.schemaVersion !== 1 || !STATES.has(task.state)) throw new Error("A valid E.V.O. engineering task snapshot is required.");
   if (!STATES.has(to) || !TRANSITIONS[task.state].has(to)) {
