@@ -2,6 +2,7 @@ import { SentryEvidenceRegistry } from "./evidence-registry.mjs";
 import { SentryFailureMemory } from "./failure-memory.mjs";
 import { reviewModelResponse } from "./response-gate.mjs";
 import { evaluateConfidenceCalibration } from "./calibration.mjs";
+import { SentryCalibrationLedger } from "./calibration-ledger.mjs";
 
 const MAX_SNAPSHOT_BYTES = 2_000_000;
 
@@ -11,11 +12,13 @@ const MAX_SNAPSHOT_BYTES = 2_000_000;
  * restore only after the host has authenticated that stored snapshot.
  */
 export class SentryRuntime {
-  constructor({ evidenceRegistry = new SentryEvidenceRegistry(), failureMemory = new SentryFailureMemory() } = {}) {
+  constructor({ evidenceRegistry = new SentryEvidenceRegistry(), failureMemory = new SentryFailureMemory(), calibrationLedger = new SentryCalibrationLedger() } = {}) {
     if (!(evidenceRegistry instanceof SentryEvidenceRegistry)) throw new TypeError("A SENTRY evidence registry is required.");
     if (!(failureMemory instanceof SentryFailureMemory)) throw new TypeError("A SENTRY failure memory is required.");
+    if (!(calibrationLedger instanceof SentryCalibrationLedger)) throw new TypeError("A SENTRY calibration ledger is required.");
     this.evidenceRegistry = evidenceRegistry;
     this.failureMemory = failureMemory;
+    this.calibrationLedger = calibrationLedger;
   }
 
   static restore({ snapshot, verifiedByHost } = {}) {
@@ -31,7 +34,13 @@ export class SentryRuntime {
       trustedEvidence: evidenceRegistry.snapshot(),
       verifiedByHost: true
     });
-    return new SentryRuntime({ evidenceRegistry, failureMemory });
+    if (!Array.isArray(snapshot.calibration)) throw new TypeError("SENTRY calibration snapshot is missing.");
+    const calibrationLedger = SentryCalibrationLedger.restore({
+      events: snapshot.calibration,
+      trustedEvidence: evidenceRegistry.snapshot(),
+      verifiedByHost: true
+    });
+    return new SentryRuntime({ evidenceRegistry, failureMemory, calibrationLedger });
   }
 
   recordToolResult(result) { return this.evidenceRegistry.recordToolResult(result); }
@@ -56,6 +65,25 @@ export class SentryRuntime {
     });
   }
 
+  recordConfidencePrediction(input) {
+    return this.calibrationLedger.recordPrediction(input);
+  }
+
+  resolveConfidencePrediction(input) {
+    return this.calibrationLedger.resolvePrediction({
+      ...input,
+      trustedEvidence: this.evidenceRegistry.snapshot(),
+      verifiedByHost: true
+    });
+  }
+
+  calibrationReport(options = {}) {
+    return this.calibrationLedger.evaluate({
+      ...options,
+      trustedEvidence: this.evidenceRegistry.snapshot()
+    });
+  }
+
   evaluateCalibration(predictions, options = {}) {
     return evaluateConfidenceCalibration({
       ...options,
@@ -76,7 +104,8 @@ export class SentryRuntime {
     const snapshot = {
       schemaVersion: 1,
       evidence: this.evidenceRegistry.auditSnapshot(),
-      failures: this.failureMemory.snapshot()
+      failures: this.failureMemory.snapshot(),
+      calibration: this.calibrationLedger.snapshot()
     };
     if (Buffer.byteLength(JSON.stringify(snapshot), "utf8") > MAX_SNAPSHOT_BYTES) {
       throw new RangeError("SENTRY runtime snapshot exceeds the size limit.");
