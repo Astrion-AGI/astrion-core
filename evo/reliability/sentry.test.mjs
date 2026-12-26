@@ -173,3 +173,15 @@ test("does not accept a reviewed response when factual claim extraction was not 
   });
   assert.equal(reviewed.decision, "accept");
 });
+
+test("failed or unverified artifact records cannot establish completion", () => {
+  const result = evaluateSentry({
+    completionClaim: { claimed: true, artifactRef: "artifact:failed", checkRefs: ["ci:run-1"] },
+    trustedEvidence: [
+      { ref: "artifact:failed", kind: "commit", outcome: "failure" },
+      { ref: "ci:run-1", kind: "ci_run", outcome: "success" }
+    ]
+  });
+  assert.equal(result.decision, "reject");
+  assert.ok(result.findings.some(item => item.code === "FALSE_COMPLETION"));
+});
