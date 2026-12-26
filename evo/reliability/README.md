@@ -34,3 +34,7 @@ The E.V.O. engineering orchestrator imports `validateCompletion` from this contr
 The broader output/action evaluation engine is documented in [SENTRY.md](./SENTRY.md) and exported from [sentry.mjs](./sentry.mjs). It evaluates structured claims, host-trusted evidence references, tool execution reports, completion claims, objective/constraint preservation, repeated failures, and confidence mismatch.
 
 The E.V.O. autonomous code agent uses SENTRY to reject generated or repaired proposals whose declared objective differs from the original task objective. General evidence/action enforcement still requires a host-controlled trusted-evidence registry and integration at each relevant execution boundary.
+
+## Evidence trust boundary
+
+The host-side append-only registry is exported as `SentryEvidenceRegistry`. It records observed tool results, CI outcomes, and host-verified artifacts. See [EVIDENCE-REGISTRY.md](./EVIDENCE-REGISTRY.md). The registry object must remain private to the application host; this code does not authenticate callers.
