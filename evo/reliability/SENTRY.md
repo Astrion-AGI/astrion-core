@@ -67,3 +67,9 @@ Keep the registry and its mutation methods private to the application host. This
 ## Model response gate
 
 `reviewModelResponse()` in [response-gate.mjs](./response-gate.mjs) is the host-facing wrapper for evaluating a completed model response. It requires the host's private `SentryEvidenceRegistry`, a response text, and an explicit claim-inventory completeness signal. It obtains trusted evidence from the registry itself; callers cannot pass a substitute evidence array through this API. Use `assertModelResponseAcceptable()` when the host wants a non-accept decision to throw and block delivery.
+
+## Independent critic adapter
+
+`reviewWithIndependentCritic()` accepts host-injected `extractClaims` and `critic` callbacks. It requires distinct primary/critic model identifiers, combines extracted claims with critic-reported unsupported claims and contradictions, and sends the result through the same response gate. Critic output can only add warnings; it cannot register evidence or certify a fact.
+
+No model provider is selected and no network/API call is made by this adapter. The host must supply and verify genuinely independent model endpoints and decide whether a free provider/quota is available. Distinct identifier strings alone do not prove model independence.
