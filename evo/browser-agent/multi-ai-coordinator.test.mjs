@@ -9,7 +9,9 @@ const env = {
   ASTRION_GROQ_API_KEY: "groq-test-secret",
   ASTRION_GROQ_FREE_TIER_CONFIRMED: "true",
   ASTRION_OPENROUTER_API_KEY: "openrouter-test-secret",
-  ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true"
+  ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
+  ASTRION_SAMBANOVA_API_KEY: "sambanova-test-secret",
+  ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED: "true"
 };
 const plan = {
   summary: "Evidence-first plan", findings: ["One grounded finding"], assumptions: ["Assumption"],
@@ -20,8 +22,12 @@ const review = {
   approvedForHumanReview: true, summary: "Suitable for owner review", disagreements: [],
   corrections: [], missingEvidence: ["Primary source"], safetyConcerns: [], recommendedNextSteps: ["Collect source"]
 };
+const audit = {
+  approvedForHumanReview: true, summary: "Independent audit supports owner review", disagreements: [],
+  corrections: [], missingEvidence: [], safetyConcerns: [], recommendedNextSteps: ["Owner verifies source"]
+};
 
-test("coordinates Groq planning then independent OpenRouter review and persists owner-gated artifact", async () => {
+test("coordinates Groq planning, OpenRouter review and SambaNova audit; persists owner-gated artifact", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-coordinator-"));
   const store = createCoordinatorStore({ filePath: path.join(dir, "ledger.jsonl") });
   const calls = [];
@@ -32,15 +38,19 @@ test("coordinates Groq planning then independent OpenRouter review and persists 
       fetchImpl: async (url, options) => {
         const body = JSON.parse(options.body);
         calls.push({ url, body });
-        const content = calls.length === 1 ? plan : review;
+        const content = calls.length === 1 ? plan : calls.length === 2 ? review : audit;
         return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(content) } }] }) };
       }
     });
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
     assert.match(calls[0].url, /api.groq.com/);
     assert.match(calls[1].url, /openrouter.ai/);
     assert.equal(calls[0].body.model, "openai/gpt-oss-20b");
     assert.equal(calls[1].body.model, "openrouter/free");
+    assert.match(calls[2].url, /api.sambanova.ai/);
+    assert.equal(calls[2].body.model, "gpt-oss-120b");
+    assert.equal(calls[2].body.messages[1].content.includes("openrouterReview"), true);
+    assert.equal(result.workers.auditor.provider, "sambanova");
     assert.equal(calls[1].body.messages[1].content.includes("groqProposal"), true);
     assert.equal(result.status, "reviewed_pending_owner");
     assert.equal(result.context, "Compare evidence and constraints");
@@ -48,7 +58,7 @@ test("coordinates Groq planning then independent OpenRouter review and persists 
     assert.deepEqual(result.authority, { mayExecute: false, mayWriteFiles: false, mayApprove: false, requiresOwnerApproval: true });
     assert.equal((await store.list())[0].id, result.id);
     const saved = await readFile(path.join(dir, "ledger.jsonl"), "utf8");
-    assert.doesNotMatch(saved, /groq-test-secret|openrouter-test-secret/);
+    assert.doesNotMatch(saved, /groq-test-secret|openrouter-test-secret|sambanova-test-secret/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
@@ -96,6 +106,13 @@ test("does not persist or approve when the second worker returns invalid data", 
     }), /invalid approvedForHumanReview/);
     assert.deepEqual(await store.list(), []);
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("fails closed if SambaNova is not confirmed or key is missing", async () => {
+  let calls = 0;
+  await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED: "false" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /not explicitly confirmed/);
+  await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_SAMBANOVA_API_KEY: "" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /API key is missing/);
+  assert.equal(calls, 0);
 });
 
 test("returns empty coordinator history before the first run", async () => {
