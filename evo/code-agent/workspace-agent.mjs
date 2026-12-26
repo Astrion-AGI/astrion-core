@@ -143,8 +143,9 @@ export async function createWorkspaceTask({ taskId, task, approval, requestedBy 
       const target = path.resolve(directory, relative);
       if (!target.startsWith(directory + path.sep)) throw new Error("Workspace path escaped its root.");
       let currentSha = null;
+      let current = null;
       try {
-        const current = await readFile(target, "utf8");
+        current = await readFile(target, "utf8");
         currentSha = blobSha(current);
       } catch (error) { if (error.code !== "ENOENT") throw error; }
       if (file.operation === "create" && currentSha !== null) throw new Error("Create refused because the file already exists: " + relative);
