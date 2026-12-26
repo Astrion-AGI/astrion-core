@@ -61,3 +61,4 @@ SentryRuntime combines the host-controlled evidence registry, verified failure m
 ## Engineering orchestrator integration
 
 The engineering orchestrator stores trusted SENTRY evidence and failure events in each serializable task snapshot. recordEngineeringFailure() records a failure only from an existing failed CI/test/check/tool result; failEngineeringTask() records the evidence and transitions the task together. attachEngineeringProposal() can receive proposedStrategy and rejects a strategy found in at least two verified failed occurrences. The autonomous code generator and repairer also accept a host-owned failureMemory plus proposedStrategy and block repeats before making a provider request.
+Calibration-aware response review: once the ledger has enough resolved outcomes, SentryRuntime automatically adds a CALIBRATION_WARNING to high-confidence responses when empirical calibration requires recalibration. Insufficient samples do not produce this warning.
