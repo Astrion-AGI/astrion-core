@@ -151,6 +151,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
         max_completion_tokens: maxOutputTokens,
         ...(selectedModel === "openai/gpt-oss-20b" ? { reasoning_effort: "low", include_reasoning: false } : {})
       } : { max_tokens: maxOutputTokens }),
+      ...(provider === "openrouter" ? { reasoning: { effort: "minimal" } } : {}),
       stream: false
     };
   }
