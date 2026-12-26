@@ -1,6 +1,7 @@
 import { requestModelPlan } from "../browser-agent/model-providers.mjs";
 import { validateCodeTask } from "./write-policy.mjs";
 import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
+import { evaluateSentry } from "../reliability/sentry.mjs";
 
 const MAX_CONTEXT_BYTES = 120_000;
 const MAX_TEST_OUTPUT = 24_000;
@@ -86,7 +87,12 @@ export async function generateCodeTask({
   if (guardedOutput.decision !== "allow_untrusted_data" || !("content" in guardedOutput) || typeof guardedOutput.content !== "string") {
     throw new Error("AI Security Guardian blocked code proposal: " + guardedOutput.reason + ".");
   }
-  return parseTask(guardedOutput.content);
+  const proposal = parseTask(guardedOutput.content);
+  const sentry = evaluateSentry({ expectedGoal: goal.trim(), responseGoal: proposal.objective });
+  if (sentry.decision !== "accept") {
+    throw new Error("E.V.O. SENTRY blocked a code proposal for objective drift: " + sentry.findings.map(item => item.code).join(", "));
+  }
+  return proposal;
 }
 
 export async function repairCodeTask({
@@ -101,7 +107,8 @@ export async function repairCodeTask({
   }
   const snapshots = boundFiles(files);
   const safeOutput = testOutput.slice(-MAX_TEST_OUTPUT);
-  const guardedGoal = evaluateAiProposal({ provider: "code-agent", action: "propose_code", source: "user", content: String(goal || "").slice(0, 1000) || "Repair the supplied task." });
+  const repairObjective = typeof goal === "string" && goal.trim() ? goal.trim().slice(0, 1000) : validateCodeTask(previousTask).objective;
+  const guardedGoal = evaluateAiProposal({ provider: "code-agent", action: "propose_code", source: "user", content: repairObjective });
   if (guardedGoal.decision !== "allow_untrusted_data") throw new Error("AI Security Guardian blocked repair objective: " + guardedGoal.reason + ".");
   const guardedSources = evaluateAiProposal({ provider: "code-agent", action: "propose_code", source: "repository", content: JSON.stringify({ previousTask, snapshots, testOutput: safeOutput }) });
   if (guardedSources.decision !== "allow_untrusted_data") throw new Error("AI Security Guardian blocked repair context: " + guardedSources.reason + ".");
@@ -110,7 +117,7 @@ export async function repairCodeTask({
     model, apiKey, env, fetchImpl,
     instructions: REPAIR_INSTRUCTIONS,
     input: {
-      objective: String(goal || "").slice(0, 1000),
+      objective: repairObjective,
       attempt,
       previousProposal: validateCodeTask(previousTask),
       currentRepositoryFiles: snapshots,
@@ -122,7 +129,14 @@ export async function repairCodeTask({
   if (guardedOutput.decision !== "allow_untrusted_data" || !("content" in guardedOutput) || typeof guardedOutput.content !== "string") {
     throw new Error("AI Security Guardian blocked repair proposal: " + guardedOutput.reason + ".");
   }
-  return parseRepair(guardedOutput.content);
+  const proposal = parseRepair(guardedOutput.content);
+  if (proposal) {
+    const sentry = evaluateSentry({ expectedGoal: repairObjective, responseGoal: proposal.objective });
+    if (sentry.decision !== "accept") {
+      throw new Error("E.V.O. SENTRY blocked a repair proposal for objective drift: " + sentry.findings.map(item => item.code).join(", "));
+    }
+  }
+  return proposal;
 }
 
 export const AUTONOMOUS_CODING_LIMITS = Object.freeze({
