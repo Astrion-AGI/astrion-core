@@ -56,6 +56,7 @@ export class SentryFailureMemory {
     for (const event of events) {
       if (!event || typeof event !== "object") throw new TypeError("SENTRY snapshot event is malformed.");
       if (event.type === "verified_failure") {
+        if (event.id !== fingerprint(required(event.strategy, "Strategy", 300), required(event.failureCode, "Failure code", 100))) throw new Error("SENTRY snapshot failure fingerprint is invalid.");
         memory.recordVerifiedFailure({ strategy: event.strategy, failureCode: event.failureCode, summary: event.summary, evidenceRefs: event.evidenceRefs, trustedEvidence, verifiedByHost: true });
       } else if (event.type === "verified_correction") {
         const failure = memory.#entries.get(event.id);
