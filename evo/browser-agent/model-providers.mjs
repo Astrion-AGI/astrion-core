@@ -137,17 +137,15 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
         { role: "system", content: instructions },
         { role: "user", content: prompt }
       ],
-      response_format: { type: "json_object" },
+      ...(provider === "groq" && selectedModel === "openai/gpt-oss-20b" ? {} : {
+        response_format: responseSchema && provider === "groq"
+          ? { type: "json_schema", json_schema: { name: "astrion_evo_response", strict: true, schema: responseSchema } }
+          : { type: "json_object" }
+      }),
       ...(provider === "groq" ? {
         max_completion_tokens: maxOutputTokens,
         ...(selectedModel === "openai/gpt-oss-20b" ? { reasoning_effort: "low", include_reasoning: false } : {})
       } : { max_tokens: maxOutputTokens }),
-      ...(responseSchema && provider === "groq" ? {
-        response_format: {
-          type: "json_schema",
-          json_schema: { name: "astrion_evo_response", strict: true, schema: responseSchema }
-        }
-      } : {}),
       stream: false
     };
   }
