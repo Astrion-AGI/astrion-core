@@ -220,9 +220,12 @@ async function execute(row) {
         const saved = await engineeringTaskStore.save(next, stored.revision);
         return { ...result, sentry: { failureRecorded: true, strategy: payload.strategy, evidenceRef: evidence.ref }, taskRevision: saved?.revision ?? next.revision };
       }
-      const next = recordEngineeringEvidence(stored.snapshot, { evidenceRegistry, actor: "evo-worker" });
+      const next = recordEngineeringEvidence(stored.snapshot, {
+        evidenceRegistry, actor: "evo-worker", strategy: payload.strategy,
+        correctionEvidenceRefs: [evidence.ref]
+      });
       const saved = await engineeringTaskStore.save(next, stored.revision);
-      return { ...result, sentry: { failureRecorded: false, testEvidenceRef: evidence.ref }, taskRevision: saved?.revision ?? next.revision };
+      return { ...result, sentry: { failureRecorded: false, testEvidenceRef: evidence.ref, correctedPriorFailures: (next.sentryFailureEvents || []).filter(event => event.type === "verified_correction").length }, taskRevision: saved?.revision ?? next.revision };
     }
     return result;
   }
