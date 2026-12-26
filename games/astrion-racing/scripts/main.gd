@@ -313,7 +313,8 @@ func _oval_tangent(angle: float) -> Vector3:
 func _oval_side(angle: float) -> Vector3:
 	var tangent := _oval_tangent(angle)
 	# Positive lateral offset and positive steering both mean the driver's left.
-	return Vector3(-tangent.z, 0.0, tangent.x)
+	# Up cross forward is the driver's left in Godot's world basis.
+	return Vector3(tangent.z, 0.0, -tangent.x)
 
 func _build_scenery() -> void:
 	# Instanced low-poly trees keep scenery draw calls low on mobile.
