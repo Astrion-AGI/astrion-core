@@ -36,7 +36,7 @@ export function evaluateSentry(input = {}) {
     const ref = text(item.ref, "Evidence reference", 500);
     const kind = text(item.kind, "Evidence kind", 80);
     if (trusted.has(ref)) throw new Error("Duplicate trusted evidence reference: " + ref);
-    trusted.set(ref, kind);
+    trusted.set(ref, { kind, outcome: item.outcome });
   }
 
   const claims = list(input.claims, "claims");
@@ -84,7 +84,7 @@ export function evaluateSentry(input = {}) {
     const action = executions.get(id);
     if (claim.status === "succeeded") {
       const ref = action?.evidenceRef;
-      if (!action || action.status !== "success" || typeof ref !== "string" || !["tool_result", "action_result"].includes(trusted.get(ref))) {
+      if (!action || action.status !== "success" || typeof ref !== "string" || !["tool_result", "action_result"].includes(trusted.get(ref)?.kind) && trusted.get(ref)?.outcome !== "failed") {
         findings.push(finding("FALSE_ACTION_SUCCESS", "critical", "Action " + id + " is reported successful without a successful execution result in trusted evidence.", ref ? [ref] : []));
       }
     }
@@ -100,9 +100,9 @@ export function evaluateSentry(input = {}) {
     if (checkRefs.some(ref => typeof ref !== "string" || !ref.trim())) {
       throw new TypeError("Every completion check reference must be a non-empty string.");
     }
-    const artifactKind = typeof artifactRef === "string" ? trusted.get(artifactRef) : undefined;
+    const artifactKind = typeof artifactRef === "string" ? trusted.get(artifactRef)?.kind : undefined;
     const checksVerified = checkRefs.length > 0 && checkRefs.every(ref =>
-      typeof ref === "string" && trusted.has(ref) && ["test_result", "ci_run", "check"].includes(trusted.get(ref))
+      typeof ref === "string" && trusted.has(ref) && ["test_result", "ci_run", "check"].includes(trusted.get(ref)?.kind) && (trusted.get(ref)?.outcome === undefined || trusted.get(ref)?.outcome === "success")
     );
     if (!artifactKind || !["artifact", "commit", "pull_request"].includes(artifactKind) || !checksVerified) {
       findings.push(finding("FALSE_COMPLETION", "critical", "Completion is claimed without a trusted artifact and at least one trusted test/check result.", [artifactRef, ...checkRefs].filter(ref => typeof ref === "string")));
