@@ -120,6 +120,7 @@ test("reports provider/model and credential availability without exposing secret
   assert.deepEqual(getProviderConfiguration({ env: {
     ASTRION_EVO_PROVIDER: "groq",
     ASTRION_GROQ_API_KEY: "private-test-secret",
+    ASTRION_GROQ_FREE_TIER_CONFIRMED: "true",
     ASTRION_GROQ_MODEL: "openai/gpt-oss-20b"
   }}), {
     provider: "groq", supported: true, configured: true,
