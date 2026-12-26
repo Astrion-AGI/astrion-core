@@ -643,12 +643,13 @@ func _build_start_arch() -> void:
 	var arch_title := Label3D.new()
 	arch_title.name = "StartFinishBranding"
 	arch_title.text = "ASTRION  •  RACING"
-	arch_title.font_size = 42
-	arch_title.pixel_size = 0.018
+	arch_title.font_size = 34
+	arch_title.pixel_size = 0.014
 	arch_title.modulate = Color(0.9, 0.97, 1.0)
 	arch_title.outline_size = 7
 	arch_title.outline_modulate = Color(0.01, 0.025, 0.05)
-	arch_title.position = Vector3(-0.78, 8.0, 0.0)
+	# Keep the fascia branding inside the chase camera safe area.
+	arch_title.position = Vector3(-0.78, 7.15, 0.0)
 	arch_title.rotation.y = -PI * 0.5
 	arch.add_child(arch_title)
 
