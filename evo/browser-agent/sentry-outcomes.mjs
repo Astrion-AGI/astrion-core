@@ -12,7 +12,23 @@ export function recordBrowserActionOutcome(runtime, { strategy, outcome } = {}) 
     observer: "evo-browser-agent",
     outcome
   });
-  if (outcome === "success") return { recorded: true, outcome, evidenceRef: evidence.ref };
+  if (outcome === "success") {
+    const corrections = [];
+    const trustedEvidence = runtime.evidenceRegistry.auditSnapshot();
+    for (const prior of runtime.failureMemory.findRepeatedStrategy(strategy)) {
+      if (prior.correctionCount >= prior.occurrenceCount) continue;
+      const corrected = runtime.failureMemory.recordVerifiedCorrection({
+        strategy: prior.strategy,
+        failureCode: prior.failureCode,
+        correction: "The same browser action later completed successfully under host execution.",
+        evidenceRefs: [evidence.ref],
+        trustedEvidence,
+        verifiedByHost: true
+      });
+      corrections.push({ failureCode: prior.failureCode, correctionCount: corrected.correctionCount });
+    }
+    return { recorded: true, outcome, evidenceRef: evidence.ref, corrections };
+  }
   const failure = runtime.recordVerifiedFailure({
     strategy,
     failureCode: "BROWSER_ACTION_FAILED",
