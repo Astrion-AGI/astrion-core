@@ -90,3 +90,25 @@ test("records test and check outcomes with strict success states", () => {
     ref: "test:2", testName: "node test suite", status: "maybe"
   }), /Test result status/);
 });
+
+
+test("evidence timestamps are host-assigned and cannot be caller-forged", () => {
+  const registry = new SentryEvidenceRegistry();
+  const record = registry.recordObservedResult({
+    ref: "test:timestamp", kind: "test_result", observer: "host test runner",
+    outcome: "success", recordedAt: "2000-01-01T00:00:00.000Z"
+  });
+  assert.notEqual(record.recordedAt, "2000-01-01T00:00:00.000Z");
+  assert.ok(Number.isFinite(Date.parse(record.recordedAt)));
+});
+
+test("host evidence timestamps survive authenticated snapshot restoration", () => {
+  const registry = new SentryEvidenceRegistry();
+  const original = registry.recordTestResult({
+    ref: "test:restore-time", testName: "host test runner", status: "success"
+  });
+  const restored = SentryEvidenceRegistry.restore({
+    records: registry.auditSnapshot(), verifiedByHost: true
+  });
+  assert.equal(restored.auditSnapshot()[0].recordedAt, original.recordedAt);
+});
