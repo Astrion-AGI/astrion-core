@@ -173,9 +173,9 @@ test("repairs a compact Groq plan once and permits review only after the full sc
     cloudflareUsagePath: path.join(dir, "cloudflare-usage.jsonl")
   });
   const completePlan = {
-    summary: "Evidence-first plan", findings: ["One grounded finding"], assumptions: [],
+    summary: "Evidence-first plan", findings: ["One grounded finding", "Second grounded observation", "Third grounded observation"], assumptions: [],
     unknowns: ["Exact source cause remains unknown"], risks: ["Avoid unverified code changes"],
-    nextSteps: ["Inspect the touch input mapping and trace the action mapping from the Godot input event through the vehicle steering handler; compare left/right sign conventions and add a deterministic regression test that asserts the expected direction for each control. "], evidenceNeeded: ["Relevant input script and deterministic test"],
+    nextSteps: ["Inspect the touch input mapping and trace the action mapping from the Godot input event through the vehicle steering handler; compare left/right sign conventions and add a deterministic regression test that asserts the expected direction for each control. ", "Check the vehicle controller's steering sign convention.", "Keep physical device confirmation to one milestone test."], evidenceNeeded: ["Relevant input script and deterministic test"],
     proposal: "Inspect the input mapping and add a deterministic regression test; do not change code until verified."
   };
   const calls = [];
@@ -223,7 +223,7 @@ test("bounds oversized Groq findings and marks the planner incomplete", async ()
       }
     });
     assert.equal(calls, 5);
-    assert.equal(result.workers.planner.output.findings.length, 2);
+    assert.equal(result.workers.planner.output.findings.length, 8);
     assert.equal(result.plannerCompleteness.complete, false);
     assert.ok(result.plannerCompleteness.missingFields.includes("findings_limit"));
     assert.match(result.workers.planner.output.unknowns.join(" "), /Planner output exceeded limits for: findings/);
