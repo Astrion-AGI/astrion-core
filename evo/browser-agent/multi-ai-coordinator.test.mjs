@@ -93,6 +93,44 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
+test("repairs a compact Groq plan once and permits review only after the full schema is present", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-planner-repair-"));
+  const store = createCoordinatorStore({
+    filePath: path.join(dir, "ledger.jsonl"),
+    usagePath: path.join(dir, "clod-usage.jsonl"),
+    cloudflareUsagePath: path.join(dir, "cloudflare-usage.jsonl")
+  });
+  const completePlan = {
+    summary: "Evidence-first plan", findings: ["One grounded finding"], assumptions: [],
+    unknowns: ["Exact source cause remains unknown"], risks: ["Avoid unverified code changes"],
+    nextSteps: ["Inspect the touch input mapping"], evidenceNeeded: ["Relevant input script and deterministic test"],
+    proposal: "Inspect the input mapping and add a deterministic regression test; do not change code until verified."
+  };
+  const calls = [];
+  try {
+    const result = await coordinateTask({
+      task: { domain: "engineering", objective: "Investigate one bounded input issue" },
+      env, store,
+      fetchImpl: async (url, options) => {
+        calls.push({ url, body: JSON.parse(options.body) });
+        const index = calls.length;
+        const output = index === 1 ? plan : index === 2 ? completePlan : index === 3 ? review : index === 4 ? audit : finalAudit;
+        return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] }) };
+      }
+    });
+    assert.equal(calls.length, 5);
+    assert.match(calls[1].body.messages[0].content, /REPAIR RETRY/);
+    assert.equal(result.plannerCompleteness.complete, true);
+    assert.deepEqual(result.plannerCompleteness.missingFields, []);
+    assert.equal(result.workers.planner.output.proposal, completePlan.proposal);
+    assert.equal(result.status, "reviewed_pending_owner");
+    assert.equal(result.authority.mayExecute, false);
+    assert.equal(result.authority.mayWriteFiles, false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("bounds oversized Groq findings and marks the planner incomplete", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-planner-overflow-"));
   const store = createCoordinatorStore({
