@@ -240,3 +240,10 @@
 - Godot 4.4 uses the ReflectionProbe class (not ReflectionProbe3D) and does not expose a resolution property.
 - Corrected the implementation to use the documented ReflectionProbe API, retained UPDATE_ONCE and box projection, and set a bounded LOD threshold and maximum reflection distance to control capture cost.
 - Updated the regression to assert supported properties only.
+
+
+## 2026-12-27 — Skyline placement and road illumination correction
+- Render inspection exposed a city-window coordinate sign error: upper floors were being placed below ground. Corrected the vertical transform so every floor rises from street level; added regression assertions for first and last generated window positions.
+- Increased the circuit lighting to eight shadowless floodlights distributed around the oval, ensuring the start sector is illuminated instead of placing every lamp far from the starting camera.
+- Raised the wet asphalt albedo and ambient fill to keep the graphite road readable in the night palette without relying on unsupported screen-space reflections.
+- This correction is driven by the actual CI-rendered frame, not a speculative art tweak.
