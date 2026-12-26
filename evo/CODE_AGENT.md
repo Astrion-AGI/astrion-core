@@ -22,6 +22,7 @@ This is a controlled workspace agent, not an unrestricted shell agent and not ye
 
 - `code-agent/write-policy.mjs`: path/type allowlist, create/update-only policy, 20-file cap, 200 KB per-file cap, 1 MB aggregate cap, protected manifests, expected Git blob SHA checks.
 - `code-agent/workspace-agent.mjs`: isolated Git worktrees, symlink/path checks, task-hash approval, one-use nonce, atomic file replacement, bounded reads, fixed test suite runner.
+- `code-agent/coordinated-code-agent.mjs`: Groq code generation followed by independent OpenRouter, CLōD and Cloudflare review of the exact source snapshot and proposal hash; owner approval remains required.
 - `code-agent/workspace-agent.test.mjs`: verifies dirty original workspace preservation, isolated task branch creation, approved file writes and rejection of stale approval.
 - `browser-agent/control-protocol.mjs`: fixed command allowlist; no shell, eval, arbitrary scripts or caller-selected executable.
 - `browser-agent/control-worker.mjs`: connects the authenticated Supabase queue to workspace operations.
@@ -34,7 +35,7 @@ This is a controlled workspace agent, not an unrestricted shell agent and not ye
 - The original dirty working tree is preserved; it is not reset, stashed, cleaned, or switched to another branch.
 - Each task uses a separate `evo/task-<slug>` branch. Existing branch names are never overwritten.
 - File writes are create/update only. Updates require the exact expected Git blob SHA.
-- Paths are restricted to `agents/`, `evo/`, `product/`, `research/`, and `prototype/`; hidden configuration, Git metadata, workflows, devcontainer files, dependencies, secrets and package manifests are blocked.
+- Paths are restricted to `agents/`, `evo/`, `product/`, `research/`, `prototype/`, and the dedicated `games/` source tree. Godot `.gd`, `.tscn`, `.tres`, and `.gdshader` files are supported; project settings, hidden configuration, Git metadata, workflows, devcontainer files, dependencies, secrets and package manifests remain blocked.
 - Each task is limited to 20 files, 200 KB per file and 1 MB total.
 - Approval is bound to the exact normalized task hash, branch, task ID, owner identity, expiry and one-use nonce.
 - Tests run only as `node --test` against repository-owned test files from the fixed `code-agent` or `browser-agent` suites. No arbitrary shell commands or model-generated command strings are accepted.
