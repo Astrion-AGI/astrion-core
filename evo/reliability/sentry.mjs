@@ -136,10 +136,11 @@ export function evaluateSentry(input = {}) {
     throw new TypeError("failureMemory must be a host-controlled SENTRY failure memory.");
   }
   if (strategy !== null) {
-    if (!(input.failureMemory instanceof SentryFailureMemory)) {
-      throw new TypeError("A host-controlled SENTRY failure memory is required when proposedStrategy is supplied.");
+    if (input.failureMemory instanceof SentryFailureMemory) {
+      failures.push(...input.failureMemory.priorFailuresFor(strategy));
+    } else if (input.priorFailures === undefined) {
+      throw new TypeError("Host-verified priorFailures or a SENTRY failure memory is required when proposedStrategy is supplied.");
     }
-    failures.push(...input.failureMemory.priorFailuresFor(strategy));
   }
   const repeated = strategy !== null && failures.filter(item => {
     if (typeof item === "string") return normalized(item) === strategy;
