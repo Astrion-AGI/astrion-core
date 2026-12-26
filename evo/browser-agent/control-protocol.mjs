@@ -78,7 +78,7 @@ export function validateControlCommand(row) {
           (!payload.previousProposal || typeof payload.previousProposal !== "object" || Array.isArray(payload.previousProposal) ||
            !Array.isArray(payload.previousProposal.files) || payload.previousProposal.files.length < 1 || payload.previousProposal.files.length > 20 ||
            payload.previousProposal.files.some(file => !file || typeof file.path !== "string" || !paths.includes(file.path) ||
-             file.operation !== "update" || typeof file.content !== "string" || typeof file.expectedSha !== "string" || !/^[a-f0-9]{40}$/i.test(file.expectedSha)) ||
+             !["update", "replace"].includes(file.operation) || (file.operation === "update" && typeof file.content !== "string") || (file.operation === "replace" && (typeof file.search !== "string" || !file.search.trim() || typeof file.replace !== "string" || !file.replace.trim() || typeof file.resultSha !== "string" || !/^[a-f0-9]{40}$/i.test(file.resultSha))) || typeof file.expectedSha !== "string" || !/^[a-f0-9]{40}$/i.test(file.expectedSha)) ||
            typeof payload.testOutput !== "string" || !payload.testOutput.trim() || payload.testOutput.length > 24000 ||
            !Number.isInteger(payload.attempt) || payload.attempt < 1 || payload.attempt > 2 ||
            new Set(payload.previousProposal.files.map(file => file.path)).size !== payload.previousProposal.files.length ||
