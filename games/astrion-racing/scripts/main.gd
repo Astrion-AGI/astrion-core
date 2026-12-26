@@ -548,10 +548,16 @@ func _build_city_skyline() -> void:
 					continue
 				var local_window := Vector3(
 					(float(column_index) - 1.0) * width * 0.27,
-					floor_index * 2.45 - height * 0.5 + 2.2,
+					0.0,
 					-depth * 0.5 - 0.06
 				)
-				var window_transform := Transform3D(facing, center + facing * local_window)
+				var window_offset := facing * local_window
+				var window_position := Vector3(
+					center.x + window_offset.x,
+					1.7 + float(floor_index) * 2.45,
+					center.z + window_offset.z
+				)
+				var window_transform := Transform3D(facing, window_position)
 				if (index + floor_index + column_index) % 4 == 0:
 					cool_transforms.append(window_transform)
 				else:
