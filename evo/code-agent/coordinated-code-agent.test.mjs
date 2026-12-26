@@ -68,7 +68,7 @@ async function makeStore() {
     })
   };
 }
-function mockFetch(reviewOverrides = {}, groqProposal = proposal) {
+function mockFetch(reviewOverrides = {}, groqProposal = proposal, planner = engineeringPlan) {
   const calls = [];
   return {
     calls,
@@ -77,7 +77,7 @@ function mockFetch(reviewOverrides = {}, groqProposal = proposal) {
       calls.push({ host, body: JSON.parse(options.body) });
       if (host === "api.groq.com") {
         const system = options.body ? JSON.parse(options.body).messages[0].content : "";
-        return response(system.includes("engineering task planner") ? engineeringPlan : groqProposal);
+        return response(system.includes("engineering task planner") ? planner : groqProposal);
       }
       const output = { ...approvedReview, ...(reviewOverrides[host] || {}) };
       return response(output);
@@ -140,6 +140,10 @@ test("four providers review the exact code proposal and bind it into owner appro
       approvedBy: "owner-123", taskHash: task.proposalHash, baseSha: "c".repeat(40), reviewedArtifactHash: record.reviewedArtifactHash,
       expiresAt: Date.now() + 60_000
     }), /exact reviewed base commit/);
+    assert.throws(() => recordEngineeringApproval(task, {
+      approvedBy: "owner-123", taskHash: task.proposalHash, baseSha: record.baseSha,
+      reviewedArtifactHash: "c".repeat(64), expiresAt: Date.now() + 60_000
+    }), /exact reviewed plan, source and code artifact/);
     task = recordEngineeringApproval(task, {
       approvedBy: "owner-123", taskHash: task.proposalHash, baseSha: record.baseSha, reviewedArtifactHash: record.reviewedArtifactHash,
       expiresAt: Date.now() + 60_000
@@ -227,6 +231,58 @@ test("repairs are regenerated from exact current worktree files and reviewed by 
     const attached = attachReviewedProposal(planningTask(), record, { actor: "evo-worker" });
     assert.equal(attached.result.repairAttempt, 1);
     assert.equal(attached.proposal.files[0].expectedSha, currentSha);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("incomplete Groq engineering plans fail closed before code generation or review", async () => {
+  const { dir, store } = await makeStore();
+  const incompletePlan = { steps: [
+    { id: "generate", kind: "code_generate", description: "Generate a change." },
+    { id: "review", kind: "review", description: "Review the change." }
+  ] };
+  const mock = mockFetch({}, proposal, incompletePlan);
+  try {
+    await assert.rejects(generateReviewedCodeProposal({
+      task: { domain: "racing", objective: "Improve the Racing AI." },
+      sourceSnapshot: snapshot(), env, store, fetchImpl: mock.fetchImpl
+    }), /3–12 steps/);
+    assert.equal(mock.calls.length, 1, "only the incomplete Groq planning request should run");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("free-tier quota exhaustion blocks reviewer dispatch and proposal attachment", async () => {
+  const { dir, store } = await makeStore();
+  store.reserveClodDailySlot = async () => false;
+  const mock = mockFetch();
+  try {
+    await assert.rejects(generateReviewedCodeProposal({
+      task: { domain: "racing", objective: "Improve the Racing AI." },
+      sourceSnapshot: snapshot(), env, store, fetchImpl: mock.fetchImpl
+    }), /CLōD local free-tier safety cap reached/);
+    assert.equal(mock.calls.length, 2, "Groq planning and code proposal may complete, but no reviewer request is sent");
+    assert.equal(mock.calls.some(call => call.host !== "api.groq.com"), false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("missing reviewer evidence blocks owner attachment even when all reviewers vote yes", async () => {
+  const { dir, store } = await makeStore();
+  const mock = mockFetch({ "api.clod.io": { missingEvidence: ["A deterministic regression result is required."] } });
+  try {
+    const record = await generateReviewedCodeProposal({
+      task: { domain: "racing", objective: "Improve the Racing AI." },
+      sourceSnapshot: snapshot(), env, store, fetchImpl: mock.fetchImpl
+    });
+    assert.equal(record.decision.unanimousModelVote, true);
+    assert.equal(record.status, "revision_required");
+    assert.ok(record.decision.blockingFindings.some(item => item.type === "missing_evidence"));
+    assert.throws(() => attachReviewedProposal(planningTask(), record, { actor: "evo-worker" }), /unanimous, evidence-complete/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
