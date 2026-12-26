@@ -170,6 +170,7 @@ test("persists host-verified failed strategies and blocks the same strategy in l
   });
   assert.equal(task.sentryFailureEvents.length, 2);
   assert.equal(task.sentryEvidence.length, 2);
+  assert.throws(() => attachEngineeringProposal(task, proposal, { actor: "worker", at }), /proposed strategy is required/);
   assert.throws(() => attachEngineeringProposal(task, proposal, { actor: "worker", at, proposedStrategy: "Retry the same provider" }), /REPEATED_FAILED_STRATEGY/);
   const alternate = attachEngineeringProposal(task, proposal, { actor: "worker", at, proposedStrategy: "use a different provider" });
   assert.equal(alternate.state, "planning");
