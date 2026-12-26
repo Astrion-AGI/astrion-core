@@ -35,6 +35,7 @@ function fingerprint(strategy, failureCode) {
  */
 export class SentryFailureMemory {
   #entries = new Map();
+  #events = [];
 
   recordVerifiedFailure({
     strategy,
@@ -71,6 +72,7 @@ export class SentryFailureMemory {
       recordedAt: new Date().toISOString()
     });
     this.#entries.set(id, entry);
+    this.#events.push(Object.freeze({ type: "verified_failure", ...entry }));
     return entry;
   }
 
@@ -98,6 +100,13 @@ export class SentryFailureMemory {
       correctedAt: new Date().toISOString()
     });
     this.#entries.set(id, updated);
+    this.#events.push(Object.freeze({
+      type: "verified_correction",
+      id,
+      correction: advice,
+      evidenceRefs: Object.freeze(sourceRefs),
+      recordedAt: updated.correctedAt
+    }));
     return updated;
   }
 
@@ -117,7 +126,7 @@ export class SentryFailureMemory {
   }
 
   snapshot() {
-    return Object.freeze([...this.#entries.values()]);
+    return Object.freeze([...this.#events]);
   }
 
   get size() {
