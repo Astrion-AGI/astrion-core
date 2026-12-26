@@ -4,7 +4,7 @@ const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","browser_health","github_status","github_repositories","codespaces_status","codespaces_start","codespaces_stop","codespaces_restart"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
-const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_approve"]);
+const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_approve"]);
 const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
@@ -55,6 +55,27 @@ export function validateControlCommand(row) {
         !Array.isArray(payload.plan) || !payload.proposal || typeof payload.proposal !== "object" || Array.isArray(payload.proposal) ||
         (payload.repairAttempt !== undefined && (!Number.isInteger(payload.repairAttempt) || payload.repairAttempt < 0 || payload.repairAttempt > 2)) ||
         JSON.stringify(payload).length > 2_000_000) throw new Error("engineering_task_attach requires a bounded plan, code proposal and repair count.");
+  } else if (row.command === "engineering_task_coordinate_proposal") {
+    exact("taskId", "domain", "paths", "context", "evidence");
+    const allowedExtensions = new Set([".gd", ".tscn", ".tres", ".gdshader", ".js", ".mjs", ".ts", ".json", ".md", ".html", ".css", ".yml", ".yaml"]);
+    const paths = payload.paths;
+    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+        !["engineering", "racing"].includes(payload.domain) ||
+        !Array.isArray(paths) || paths.length < 1 || paths.length > 8 ||
+        paths.some(filePath => typeof filePath !== "string" ||
+          !/^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/.test(filePath) ||
+          filePath.startsWith("/") || filePath.includes("\\") ||
+          filePath.split("/").some(part => !part || part === "." || part === "..") ||
+          /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(filePath) ||
+          !allowedExtensions.has(filePath.slice(filePath.lastIndexOf("."))) ||
+          ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(filePath.split("/").at(-1))) ||
+        new Set(paths).size !== paths.length ||
+        (payload.context !== undefined && (typeof payload.context !== "string" || payload.context.length > 2500)) ||
+        (payload.evidence !== undefined && (!Array.isArray(payload.evidence) || payload.evidence.length > 12 ||
+          payload.evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 700))) ||
+        JSON.stringify(payload).length > 8000) {
+      throw new Error("engineering_task_coordinate_proposal requires a valid task ID, domain, 1–8 allowlisted source paths and bounded context/evidence.");
+    }
   } else if (row.command === "engineering_task_approve") {
     exact("taskId", "taskHash");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
@@ -119,6 +140,7 @@ export function createBrowserApiRequest(command, payload) {
   if (command === "engineering_task_get") return { workspace: "engineering-task-get", payload };
   if (command === "engineering_task_transition") return { workspace: "engineering-task-transition", payload };
   if (command === "engineering_task_attach") return { workspace: "engineering-task-attach", payload };
+  if (command === "engineering_task_coordinate_proposal") return { workspace: "engineering-task-coordinate-proposal", payload };
   if (command === "engineering_task_approve") return { workspace: "engineering-task-approve", payload };
   if (command === "workspace_status") return { workspace: "status", payload };
   if (command === "workspace_read") return { workspace: "read", payload };
