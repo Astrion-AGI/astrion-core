@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSpecialistAssignments, createSpecialistBrief, runSpecialistReview, buildSpecialistSynthesis } from "./specialist-coordinator.mjs";
+import { buildSpecialistAssignments, createSpecialistBrief, runSpecialistReview, buildSpecialistSynthesis, executeAndPersistSpecialistTeam, synthesizeSpecialistRun } from "./specialist-coordinator.mjs";
 
 const brief = () => createSpecialistBrief({ taskId: "task-12345678", objective: "Review a bounded engineering proposal",
   constraints: ["No writes", "No paid fallback"], sources: [{ ref: "PR-50" }],
@@ -63,8 +63,6 @@ test("synthesis remains advisory and cannot authorize completion or writes", asy
 });
 
 
-import { executeAndPersistSpecialistTeam } from "./specialist-coordinator.mjs";
-
 test("full team performs a bounded challenger cross-review and persists replayable owner-scoped output", async () => {
   const assignments = buildSpecialistAssignments();
   const records = new Map();
@@ -94,6 +92,8 @@ test("full team performs a bounded challenger cross-review and persists replayab
   assert.equal(reviewPacketSeen, true);
   assert.equal(result.crossReviewPerformed, true);
   assert.equal(result.result.replayable, true);
+  assert.equal(result.result.coordinatorSynthesis.authority, "advisory_only");
+  assert.equal(result.result.coordinatorSynthesis.mayAuthorizeWrites, false);
   assert.equal(result.authority, "advisory_only");
   assert.equal(result.mayAuthorizeWrites, false);
   assert.equal(records.get("owner-123:run-123").result.runHash, result.result.runHash);
