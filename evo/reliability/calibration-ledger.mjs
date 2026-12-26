@@ -33,7 +33,7 @@ export class SentryCalibrationLedger {
     for (const event of events) {
       if (!event || typeof event !== "object") throw new TypeError("Calibration event is malformed.");
       if (event.type === "prediction_recorded") {
-        ledger.recordPrediction({ id: event.id, confidence: event.confidence, modelId: event.modelId, taskRef: event.taskRef });
+        ledger.#recordPrediction({ id: event.id, confidence: event.confidence, modelId: event.modelId, taskRef: event.taskRef }, event.recordedAt ?? null);
       } else if (event.type === "prediction_resolved") {
         ledger.resolvePrediction({ id: event.id, evidenceRef: event.evidenceRef, trustedEvidence, verifiedByHost: true });
       } else {
@@ -43,17 +43,22 @@ export class SentryCalibrationLedger {
     return ledger;
   }
 
-  recordPrediction({ id, confidence, modelId, taskRef = "" } = {}) {
+  #recordPrediction({ id, confidence, modelId, taskRef = "" } = {}, recordedAt = new Date().toISOString()) {
     const key = required(id, "Prediction ID", 100);
     const model = required(modelId, "Model identifier", 200);
     if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) throw new RangeError("Prediction confidence must be between 0 and 1.");
     if (this.#predictions.has(key)) throw new Error("Prediction IDs are unique and append-only.");
     if (this.#predictions.size >= MAX_PREDICTIONS) throw new RangeError("SENTRY calibration ledger is full.");
     const task = taskRef === "" ? "" : required(taskRef, "Task reference", 200);
-    const prediction = Object.freeze({ id: key, confidence, modelId: model, taskRef: task, evidenceRef: null });
+    if (recordedAt !== null && (typeof recordedAt !== "string" || !Number.isFinite(Date.parse(recordedAt)))) throw new TypeError("Prediction timestamp is invalid.");
+    const prediction = Object.freeze({ id: key, confidence, modelId: model, taskRef: task, recordedAt, evidenceRef: null });
     this.#predictions.set(key, prediction);
-    this.#events.push(Object.freeze({ type: "prediction_recorded", id: key, confidence, modelId: model, taskRef: task }));
+    this.#events.push(Object.freeze({ type: "prediction_recorded", id: key, confidence, modelId: model, taskRef: task, recordedAt }));
     return prediction;
+  }
+
+  recordPrediction(input = {}) {
+    return this.#recordPrediction(input);
   }
 
   resolvePrediction({ id, evidenceRef, trustedEvidence, verifiedByHost } = {}) {
@@ -68,6 +73,13 @@ export class SentryCalibrationLedger {
     const outcome = evidence.get(ref);
     if (!outcome || !OUTCOME_KINDS.has(outcome.kind) || !FINAL_OUTCOMES.has(outcome.outcome)) {
       throw new Error("Calibration requires a trusted final test, CI, check, or tool outcome.");
+    }
+    if (prior.recordedAt !== null) {
+      const predictionTime = Date.parse(prior.recordedAt);
+      const outcomeTime = Date.parse(outcome.recordedAt);
+      if (!Number.isFinite(outcomeTime) || outcomeTime < predictionTime) {
+        throw new Error("Calibration outcome must be host-recorded after its confidence prediction.");
+      }
     }
     const resolved = Object.freeze({ ...prior, evidenceRef: ref });
     this.#predictions.set(key, resolved);
