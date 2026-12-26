@@ -102,8 +102,10 @@ func _build_camera() -> void:
 	# Parent it to the player car so the chase view follows the circuit automatically.
 	camera = Camera3D.new()
 	camera.name = "PlayerChaseCamera"
-	camera.position = Vector3(0.0, 8.5, 18.0)
-	camera.fov = 72.0
+	# A tighter chase framing gives the original hero car more screen presence
+	# while retaining enough road visibility for high-speed corner entry.
+	camera.position = Vector3(0.0, 6.8, 13.2)
+	camera.fov = 68.0
 	car.add_child(camera)
 	camera.look_at(car.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
 	camera.current = true
@@ -141,7 +143,10 @@ func _build_track() -> void:
 	ground_mesh.size = Vector2(600.0, 600.0)
 	ground.mesh = ground_mesh
 	ground.position.y = -0.45
-	ground.material_override = _material(Color(0.075, 0.22, 0.12), 0.95)
+	var terrain_shader := load("res://materials/terrain.gdshader") as Shader
+	var terrain_material := ShaderMaterial.new()
+	terrain_material.shader = terrain_shader
+	ground.material_override = terrain_material
 	add_child(ground)
 
 	var road := MeshInstance3D.new()
@@ -373,11 +378,13 @@ func _build_scenery() -> void:
 func _build_distant_landscape() -> void:
 	# Layered low-poly mountains give the circuit a real horizon instead of an empty green plane.
 	var mountain_mesh := CylinderMesh.new()
-	mountain_mesh.top_radius = 0.0
-	mountain_mesh.bottom_radius = 28.0
-	mountain_mesh.height = 48.0
-	mountain_mesh.radial_segments = 7
-	mountain_mesh.rings = 1
+	# Faceted, broad-shouldered peaks read as a distant mountain range rather
+	# than a row of identical sharp cones in the chase-camera horizon.
+	mountain_mesh.top_radius = 5.5
+	mountain_mesh.bottom_radius = 31.0
+	mountain_mesh.height = 44.0
+	mountain_mesh.radial_segments = 9
+	mountain_mesh.rings = 4
 	var mountain_instances := MultiMesh.new()
 	mountain_instances.transform_format = MultiMesh.TRANSFORM_3D
 	mountain_instances.use_colors = true
