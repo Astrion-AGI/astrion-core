@@ -170,14 +170,14 @@ function extractReviewExcerpts(content, objective) {
   if (/steer|handling|turn|control/.test(objectiveText)) terms.push("steer", "physics", "collision", "oval_side");
   if (/hud|interface|mobile|touch/.test(objectiveText)) terms.push("hud", "touch", "quality", "difficulty");
   const uniqueTerms = [...new Set(terms)];
-  const functionMatches = [...content.matchAll(/^(?:static\\s+)?func\\s+([A-Za-z0-9_]+)[^\\r\\n]*$/gm)];
+  const functionMatches = [...content.matchAll(/^(?:static\s+)?func\s+([A-Za-z0-9_]+)[^\r\n]*$/gm)];
   const candidates = [];
   const firstFunction = functionMatches[0]?.index ?? Math.min(content.length, 1_500);
-  const headerEnd = content.indexOf("\\n", Math.min(firstFunction, 1_500));
+  const headerEnd = content.indexOf("\n", Math.min(firstFunction, 1_500));
   const header = content.slice(0, headerEnd >= 0 ? headerEnd + 1 : Math.min(firstFunction, 1_500));
   if (header.trim()) candidates.push({ score: 100, text: header });
 
-  const aiPreset = [...content.matchAll(/^(?:const|var)[^\\r\\n]*(?:AI_|OPPONENT|DIFFICULTY)[^\\r\\n]*(?:\\r?\\n|$)/gmi)][0];
+  const aiPreset = [...content.matchAll(/^(?:const|var)[^\r\n]*(?:AI_|OPPONENT|DIFFICULTY)[^\r\n]*(?:\r?\n|$)/gmi)][0];
   if (aiPreset) candidates.push({ score: 95, text: aiPreset[0] });
 
   const blocks = functionMatches.map((match, index) => {
@@ -203,7 +203,7 @@ function extractReviewExcerpts(content, objective) {
       candidates.push({ score: item.score, text: item.block });
       continue;
     }
-    const lines = item.block.split(/(?<=\\n)/);
+    const lines = item.block.split(/(?<=\n)/);
     const windows = [];
     for (let index = 0; index < lines.length; index++) {
       if (!uniqueTerms.some(term => lines[index].toLowerCase().includes(term))) continue;
