@@ -1,26 +1,13 @@
-import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
-
 const COMMANDS = new Set(["github_dispatch_racing_proposal"]);
 const SOURCE_REF = "feat/astrion-racing-foundation";
+const DISPATCH_URL = "https://api.github.com/repos/Astrion-AGI/astrion-core/actions/workflows/evo-live-racing-proposal.yml/dispatches";
 
 export function createGitHubActionsCommandHandler({
   env = process.env,
-  clientFactory = options => new GitHubAppReadOnlyClient(options),
+  fetchImpl = fetch,
   clock = () => Date.now()
 } = {}) {
-  let client;
   let lastDispatchAt = 0;
-  function getClient() {
-    if (client) return client;
-    const appId = env.ASTRION_GITHUB_APP_ID || "";
-    const privateKey = env.ASTRION_GITHUB_PRIVATE_KEY || "";
-    const installationId = env.ASTRION_GITHUB_INSTALLATION_ID || "";
-    if (!appId || !privateKey || !installationId) {
-      throw new Error("E.V.O. GitHub App credentials are not configured in the Codespaces worker.");
-    }
-    client = clientFactory({ appId, privateKey, installationId });
-    return client;
-  }
   return async function handleGitHubActionsCommand(command, payload = {}, requestedBy) {
     if (!COMMANDS.has(command)) return null;
     if (!requestedBy) throw new Error("An authenticated owner is required to dispatch a GitHub workflow.");
@@ -28,8 +15,30 @@ export function createGitHubActionsCommandHandler({
     if (clock() - lastDispatchAt < 10 * 60_000) {
       throw new Error("E.V.O. dispatch safety cooldown is active; wait before requesting another Racing review.");
     }
-    const result = await getClient().dispatchRacingProposal(SOURCE_REF);
+    const token = env.GITHUB_TOKEN || "";
+    if (!token.trim()) throw new Error("The hosted E.V.O. controller GitHub token is unavailable.");
+    const response = await fetchImpl(DISPATCH_URL, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ ref: "main", inputs: { source_ref: SOURCE_REF } }),
+      signal: AbortSignal.timeout(15_000)
+    });
+    if (response.status !== 204) {
+      throw new Error("GitHub workflow dispatch was not accepted (HTTP " + response.status + ").");
+    }
     lastDispatchAt = clock();
-    return { ...result, requestedBy };
+    return {
+      accepted: true,
+      workflow: "E.V.O. Live ASTRION Racing Proposal",
+      sourceRef: SOURCE_REF,
+      dispatchRef: "main",
+      acceptedAt: new Date(clock()).toISOString(),
+      note: "GitHub accepted the dispatch. E.V.O. should inspect the Actions run before reporting provider results."
+    };
   };
 }
