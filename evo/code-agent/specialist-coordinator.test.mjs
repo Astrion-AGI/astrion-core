@@ -149,7 +149,7 @@ test("DeepSeek specialist invoker refuses non-DeepSeek roles/providers", async (
 
 test("Groq specialist invoker uses the trusted server key and fixed Groq endpoint", async () => {
   let seen;
-  const invoke = createGroqSpecialistInvoker({ env: { ASTRION_GROQ_API_KEY: "mock-groq-secret" },
+  const invoke = createGroqSpecialistInvoker({ env: { ASTRION_GROQ_API_KEY: "mock-groq-secret", ASTRION_GROQ_FREE_TIER_CONFIRMED: "true" },
     fetchImpl: async (url, options) => {
       seen = { url, options };
       return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(answer("Groq review")) } }] }) };
@@ -163,7 +163,7 @@ test("Groq specialist invoker uses the trusted server key and fixed Groq endpoin
 
 test("OpenRouter specialist invoker defaults to the free router and refuses mismatched providers", async () => {
   let seen;
-  const invoke = createOpenRouterFreeSpecialistInvoker({ env: { ASTRION_OPENROUTER_API_KEY: "mock-openrouter-secret" },
+  const invoke = createOpenRouterFreeSpecialistInvoker({ env: { ASTRION_OPENROUTER_API_KEY: "mock-openrouter-secret", ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true" },
     fetchImpl: async (url, options) => {
       seen = { url, options };
       return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(answer("free model review")) } }] }) };
@@ -174,4 +174,15 @@ test("OpenRouter specialist invoker defaults to the free router and refuses mism
   assert.equal(JSON.parse(output).findings[0], "free model review");
   assert.equal(seen.options.body.includes("mock-openrouter-secret"), false);
   await assert.rejects(() => invoke({ role: "research", provider: "deepseek", brief: brief() }), /different provider/);
+});
+
+
+test("free-tier specialist invokers fail closed without confirmation or a server-side key", async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls++; throw new Error("provider must not be called"); };
+  const groq = createGroqSpecialistInvoker({ env: { ASTRION_GROQ_API_KEY: "mock" }, fetchImpl });
+  const openrouter = createOpenRouterFreeSpecialistInvoker({ env: { ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true" }, fetchImpl });
+  await assert.rejects(() => groq({ role: "research", provider: "groq", brief: brief() }), /not explicitly confirmed/);
+  await assert.rejects(() => openrouter({ role: "research", provider: "openrouter", brief: brief() }), /API key is missing/);
+  assert.equal(calls, 0);
 });
