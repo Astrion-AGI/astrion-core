@@ -34,12 +34,12 @@ export function reviewModelResponse({
   if (!Array.isArray(claims) || claims.length > 100) {
     throw new TypeError("The host claim inventory must be an array of at most 100 entries.");
   }
-  const normalizedResponse = responseText.toLowerCase().replace(/\\s+/g, " ").trim();
+  const normalizedResponse = responseText.toLowerCase().replace(/\s+/g, " ").trim();
   for (const claim of claims) {
     if (!claim || typeof claim.text !== "string" || !claim.text.trim()) {
       throw new TypeError("Every host-extracted claim must include non-empty text.");
     }
-    if (!normalizedResponse.includes(claim.text.toLowerCase().replace(/\\s+/g, " ").trim())) {
+    if (!normalizedResponse.includes(claim.text.toLowerCase().replace(/\s+/g, " ").trim())) {
       throw new Error("Every host-extracted claim must quote a normalized span from the reviewed response.");
     }
   }
