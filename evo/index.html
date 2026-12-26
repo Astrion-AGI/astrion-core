@@ -472,9 +472,11 @@ $("workspaceGenerate").onclick = async () => {
     if (domain === "racing" && paths.some(filePath => !filePath.startsWith("games/astrion-racing/"))) {
       throw new Error("ASTRION Racing review accepts only files inside games/astrion-racing.");
     }
-    status("workspaceCommandStatus", "Groq is generating a bounded proposal; OpenRouter, CLōD and Cloudflare will independently review the exact source and proposal.");
+    const evidence = $("workspaceEvidence").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean).slice(0, 12);
+    if (evidence.some(item => item.length > 700)) throw new Error("Keep each test/CI evidence item under 700 characters.");
+    status("workspaceCommandStatus", "Groq is generating a bounded plan and code proposal; OpenRouter, CLōD and Cloudflare will independently review the exact source, plan and proposal.");
     const row = await waitWorkspaceCommand("engineering_task_coordinate_proposal", {
-      taskId: lastEngineeringTaskId, domain, paths, context: "", evidence: $("workspaceEvidence").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean).slice(0, 12)
+      taskId: lastEngineeringTaskId, domain, paths, context: "", evidence
     }, 240000);
     const result = row.result || {};
     if (result.attached !== true || !result.task?.proposal?.files?.length) {
