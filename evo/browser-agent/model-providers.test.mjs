@@ -260,3 +260,38 @@ test("includes provider identity and safe API error detail without exposing cred
     error.message.includes("Invalid model parameter") &&
     !error.message.includes("private-test-secret"));
 });
+
+
+test("pins CLōD to the free Gemma model and enforces no-card free-tier bounds", () => {
+  const env = { ASTRION_CLOD_FREE_TIER_CONFIRMED: "true" };
+  const request = buildProviderRequest({
+    provider: "clod", apiKey: "clod-test", instructions: "system", input: "task",
+    maxOutputTokens: 1200, env
+  });
+  assert.equal(request.url, "https://api.clod.io/v1/chat/completions");
+  assert.equal(JSON.parse(request.options.body).model, "clod/gemma-4-31b-it");
+  assert.equal(JSON.parse(request.options.body).max_tokens, 1200);
+  assert.throws(() => buildProviderRequest({
+    provider: "clod", apiKey: "clod-test", instructions: "system", input: "task",
+    env: {}
+  }), /not explicitly confirmed/);
+  assert.throws(() => buildProviderRequest({
+    provider: "clod", apiKey: "clod-test", model: "clod/deepseek-v4-pro",
+    instructions: "system", input: "task", env
+  }), /pinned to the free Gemma/);
+  assert.throws(() => buildProviderRequest({
+    provider: "clod", apiKey: "clod-test", instructions: "system", input: "x".repeat(12001), env
+  }), /local input\/output safety bounds/);
+  assert.throws(() => buildProviderRequest({
+    provider: "clod", apiKey: "clod-test", instructions: "system", input: "task",
+    maxOutputTokens: 2001, env
+  }), /local input\/output safety bounds/);
+  assert.equal(getProviderConfiguration({ env: {
+    ASTRION_EVO_PROVIDER: "clod", ASTRION_CLOD_API_KEY: "clod-test",
+    ASTRION_CLOD_FREE_TIER_CONFIRMED: "false"
+  }}).configured, false);
+  assert.equal(getProviderConfiguration({ env: {
+    ASTRION_EVO_PROVIDER: "clod", ASTRION_CLOD_API_KEY: "clod-test",
+    ASTRION_CLOD_FREE_TIER_CONFIRMED: "true"
+  }}).configured, true);
+});
