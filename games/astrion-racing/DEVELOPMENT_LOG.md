@@ -126,3 +126,10 @@
 - Added a world-space procedural asphalt shader with broad surface variation, fine aggregate grain and a high-roughness road response; no external texture dependency or paid asset.
 - Applied it to the oval road mesh without changing track geometry or driving physics.
 - CI import/parser, render capture and full regression suite are required before accepting the material; inspect the captured frame for obvious tiling, aliasing or contrast issues.
+
+## 2026-12-26 — Procedural motorsport venue blockout
+- Added an original pit complex with roof/fascia accents, a continuous glazed upper band and eight garage bays.
+- Added an elevated grandstand with 504 batched seat instances, stepped terraces and a cantilevered canopy.
+- Seat geometry is batched through MultiMesh to avoid hundreds of individual draw calls.
+- This is a venue blockout and scale/readability pass, not final photoreal architecture or crowd animation.
+- Godot CI for the venue integration is running; visual capture inspection and Android frame-time profiling remain required.
