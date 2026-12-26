@@ -78,7 +78,13 @@ export async function reviewWithIndependentCritic({
   if (review.unsupportedClaimIds !== undefined && !Array.isArray(review.unsupportedClaimIds)) throw new TypeError("Critic unsupportedClaimIds must be an array.");
   if (review.contradictions !== undefined && !Array.isArray(review.contradictions)) throw new TypeError("Critic contradictions must be an array.");
   if (review.objectiveDrift !== undefined && typeof review.objectiveDrift !== "boolean") throw new TypeError("Critic objectiveDrift must be a boolean.");
+  if (Array.isArray(review.unsupportedClaimIds) && review.unsupportedClaimIds.length > 100) throw new RangeError("Critic returned too many unsupported claim IDs.");
+  if (Array.isArray(review.contradictions) && review.contradictions.length > 100) throw new RangeError("Critic returned too many contradiction findings.");
+  if (!Array.isArray(requiredConstraints) || requiredConstraints.length > 100 || requiredConstraints.some(item => typeof item !== "string")) {
+    throw new TypeError("Required constraints must be an array of at most 100 strings.");
+  }
   const unsupportedIds = Array.isArray(review.unsupportedClaimIds) ? review.unsupportedClaimIds : [];
+  if (new Set(unsupportedIds).size !== unsupportedIds.length) throw new Error("Critic returned duplicate unsupported claim IDs.");
   for (const id of unsupportedIds) {
     if (typeof id !== "string" || !id.trim()) throw new TypeError("Critic unsupported claim IDs must be non-empty strings.");
     const claim = claims.find(item => item.id === id);
@@ -89,10 +95,14 @@ export async function reviewWithIndependentCritic({
   if (Array.isArray(review.contradictions)) {
     for (const item of review.contradictions) {
       if (!item || typeof item !== "object") throw new TypeError("Critic contradiction entries must be objects.");
+      const claimIds = item.claimIds === undefined ? [] : item.claimIds;
+      if (!Array.isArray(claimIds) || claimIds.length > 100 || claimIds.some(id => typeof id !== "string" || !id.trim())) {
+        throw new TypeError("Critic contradiction claim IDs must be an array of at most 100 non-empty strings.");
+      }
       consistencySignals.push({
         type: "contradiction",
         description: required(item.description, "Critic contradiction", 1000),
-        claimIds: Array.isArray(item.claimIds) ? item.claimIds : []
+        claimIds
       });
     }
   }
