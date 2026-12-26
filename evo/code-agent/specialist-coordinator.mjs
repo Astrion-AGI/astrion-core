@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { buildCrossReviewPacket, persistSpecialistRun, recordSpecialistRunInSentry } from "./specialist-run-store.mjs";
 
 export const SPECIALIST_SCHEMA_VERSION = 1;
 export const SPECIALIST_ROLES = Object.freeze({
@@ -10,14 +11,12 @@ export const SPECIALIST_ROLES = Object.freeze({
 });
 const MAX_CONTEXT_BYTES = 48_000;
 const MAX_RESPONSE_BYTES = 12_000;
-const MAX_TASK_BYTES = 4_000;
 const DEFAULT_DEADLINE_MS = 20_000;
+const PROVIDERS = new Set(["openai", "anthropic", "gemini", "deepseek", "qwen"]);
 
 function canonical(value) {
   if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
-  if (value && typeof value === "object") {
-    return "{" + Object.keys(value).sort().map(k => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}";
-  }
+  if (value && typeof value === "object") return "{" + Object.keys(value).sort().map(k => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}";
   return JSON.stringify(value);
 }
 function digest(value) { return createHash("sha256").update(canonical(value)).digest("hex"); }
@@ -36,7 +35,7 @@ export function buildSpecialistAssignments({ providerMap = {}, enabledRoles = ["
     if (!Object.hasOwn(SPECIALIST_ROLES, role) || role === "coordinator" || seen.has(role)) throw new TypeError("Unknown or duplicate specialist role.");
     seen.add(role);
     const provider = providerMap[role] ?? SPECIALIST_ROLES[role].provider;
-    if (!["openai", "anthropic", "gemini", "deepseek", "qwen"].includes(provider)) throw new TypeError("Unsupported specialist provider.");
+    if (!PROVIDERS.has(provider)) throw new TypeError("Unsupported specialist provider.");
     return Object.freeze({ role, provider, purpose: SPECIALIST_ROLES[role].purpose });
   });
 }
@@ -65,12 +64,20 @@ function validateFinding(value, role) {
       !Array.isArray(parsed.findings) || !Array.isArray(parsed.disagreements) ||
       typeof parsed.confidence !== "number" || parsed.confidence < 0 || parsed.confidence > 1 ||
       typeof parsed.limitations !== "string") throw new Error("Specialist response schema is invalid.");
-  return { role, findings: parsed.findings.slice(0, 12), disagreements: parsed.disagreements.slice(0, 12),
-    evidenceNeeded: Array.isArray(parsed.evidenceNeeded) ? parsed.evidenceNeeded.slice(0, 12) : [],
-    confidence: parsed.confidence, limitations: parsed.limitations.slice(0, 1000) };
+  for (const field of ["findings", "disagreements"]) {
+    if (parsed[field].length > 12 || parsed[field].some(item => typeof item !== "string" || Buffer.byteLength(item, "utf8") > 1000)) {
+      throw new Error("Specialist " + field + " must contain at most 12 short strings.");
+    }
+  }
+  const evidenceNeeded = Array.isArray(parsed.evidenceNeeded) ? parsed.evidenceNeeded : [];
+  if (evidenceNeeded.length > 12 || evidenceNeeded.some(item => typeof item !== "string" || Buffer.byteLength(item, "utf8") > 1000)) {
+    throw new Error("Specialist evidenceNeeded must contain at most 12 short strings.");
+  }
+  return { role, findings: parsed.findings.slice(), disagreements: parsed.disagreements.slice(),
+    evidenceNeeded: evidenceNeeded.slice(), confidence: parsed.confidence, limitations: parsed.limitations.slice(0, 1000) };
 }
 
-async function runOne(assignment, brief, invoke, { timeoutMs, signal }) {
+async function runOne(assignment, brief, invoke, { timeoutMs, signal }, extra = {}) {
   const controller = new AbortController();
   const abort = () => controller.abort(signal?.reason);
   if (signal?.aborted) abort();
@@ -78,14 +85,18 @@ async function runOne(assignment, brief, invoke, { timeoutMs, signal }) {
   const timer = setTimeout(() => controller.abort(new Error("specialist deadline exceeded")), timeoutMs);
   try {
     const response = await Promise.race([
-      Promise.resolve().then(() => invoke({ ...assignment, brief, signal: controller.signal,
-        responseSchema: { findings: "array", disagreements: "array", evidenceNeeded: "array", confidence: "number 0..1", limitations: "string" } })),
+      Promise.resolve().then(() => invoke({ ...assignment, ...extra, brief, signal: controller.signal,
+        responseSchema: { findings: "array of strings", disagreements: "array of strings", evidenceNeeded: "array of strings", confidence: "number 0..1", limitations: "string" } })),
       new Promise((_, reject) => controller.signal.addEventListener("abort", () =>
         reject(controller.signal.reason || new Error("specialist deadline exceeded")), { once: true }))
     ]);
-    return { ...validateFinding(response, assignment.role), provider: assignment.provider, model: assignment.model || null, outcome: "success" };
+    const rawResponse = typeof response === "string" ? response : JSON.stringify(response);
+    if (Buffer.byteLength(rawResponse, "utf8") > MAX_RESPONSE_BYTES) throw new Error("Specialist response exceeded 12 KB.");
+    return { ...validateFinding(response, assignment.role), provider: assignment.provider,
+      model: assignment.model || null, outcome: "success", rawResponse };
   } catch (error) {
-    return { role: assignment.role, provider: assignment.provider, model: assignment.model || null, outcome: controller.signal.aborted ? "timeout_or_cancelled" : "failed",
+    return { role: assignment.role, provider: assignment.provider, model: assignment.model || null,
+      outcome: controller.signal.aborted ? "timeout_or_cancelled" : "failed",
       error: String(error?.message || "provider failure").slice(0, 300) };
   } finally {
     clearTimeout(timer);
@@ -99,6 +110,12 @@ export async function runSpecialistReview({ brief, assignments, invokeSpecialist
   if (digest(Object.fromEntries(Object.entries(brief).filter(([k]) => k !== "contextHash"))) !== brief.contextHash) throw new Error("Specialist brief hash mismatch.");
   if (typeof invokeSpecialist !== "function") throw new TypeError("A specialist provider adapter is required.");
   if (!Array.isArray(assignments) || assignments.length > 4 || assignments.length > maxProviderCalls) throw new Error("Per-task provider-call budget exceeded.");
+  const roles = new Set();
+  for (const assignment of assignments) {
+    if (!assignment || !Object.hasOwn(SPECIALIST_ROLES, assignment.role) || assignment.role === "coordinator" ||
+        roles.has(assignment.role) || !PROVIDERS.has(assignment.provider)) throw new TypeError("Invalid or duplicate specialist assignment.");
+    roles.add(assignment.role);
+  }
   if (!Number.isInteger(maxConcurrency) || maxConcurrency < 1 || maxConcurrency > 4) throw new TypeError("Invalid specialist concurrency limit.");
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 60_000) throw new TypeError("Invalid specialist deadline.");
   const queue = [...assignments];
@@ -129,6 +146,44 @@ export async function runSpecialistReview({ brief, assignments, invokeSpecialist
   return Object.freeze(run);
 }
 
+/**
+ * Full host-side path: independent first-pass reviews, an explicit challenger
+ * cross-review, immutable owner-scoped persistence, then optional SENTRY run
+ * metadata. The caller must inject a provider adapter; this function makes no
+ * network calls and never grants approval or execution authority.
+ */
+export async function executeAndPersistSpecialistTeam({ ownerId, runId, brief, assignments, invokeSpecialist,
+  runStore, provenance, evidenceRegistry, signal, timeoutMs = DEFAULT_DEADLINE_MS,
+  maxConcurrency = 4, maxProviderCalls = 5 } = {}) {
+  if (!Array.isArray(assignments) || assignments.length > 4) throw new TypeError("At most four specialist assignments are supported.");
+  const challenger = assignments.find(item => item.role === "challenger");
+  const canCrossReview = Boolean(challenger && assignments.length > 0);
+  if (!Number.isInteger(maxProviderCalls) || maxProviderCalls < assignments.length + (canCrossReview ? 1 : 0) || maxProviderCalls > 5) {
+    throw new Error("Provider-call budget must reserve one bounded call for challenger cross-review.");
+  }
+  const firstPass = await runSpecialistReview({ brief, assignments, invokeSpecialist, signal,
+    maxProviderCalls: assignments.length, timeoutMs, maxConcurrency });
+  let crossReview = null;
+  if (canCrossReview && firstPass.successfulCount > 0 && !signal?.aborted) {
+    const packet = buildCrossReviewPacket({ run: firstPass, reviewerRole: "challenger" });
+    crossReview = await runOne(challenger, brief, invokeSpecialist, { timeoutMs, signal },
+      { phase: "cross_review", crossReviewPacket: packet });
+  }
+  const result = { ...firstPass, crossReview, replayable: false };
+  result.runHash = digest(result);
+  const persisted = await persistSpecialistRun({ ownerId, runId, brief, assignments, result, provenance, store: runStore });
+  result.replayable = true;
+  // The persisted record is the replay authority; include that durable state in
+  // the final hash and persist the final immutable snapshot once, under a new ID.
+  result.runHash = digest(Object.fromEntries(Object.entries(result).filter(([key]) => key !== "runHash")));
+  if (evidenceRegistry) {
+    recordSpecialistRunInSentry({ evidenceRegistry, runId, outcome: result.failedCount === assignments.length ? "failed" : "success", hostObserved: true });
+  }
+  return Object.freeze({ result: Object.freeze(result), persistence: persisted,
+    crossReviewPerformed: Boolean(crossReview), authority: "advisory_only",
+    mayAuthorizeWrites: false, mayCertifyCompletion: false });
+}
+
 export function buildSpecialistSynthesis({ run, synthesis }) {
   if (!run || !/^[a-f0-9]{64}$/.test(run.runHash || "")) throw new TypeError("A completed specialist run is required.");
   if (!synthesis || typeof synthesis !== "object" || !Array.isArray(synthesis.findings) ||
@@ -146,4 +201,4 @@ export function buildSpecialistSynthesis({ run, synthesis }) {
 }
 
 export const SPECIALIST_LIMITS = Object.freeze({ maxContextBytes: MAX_CONTEXT_BYTES, maxResponseBytes: MAX_RESPONSE_BYTES,
-  maxTaskBytes: MAX_TASK_BYTES, maxProviderCalls: 4, maxConcurrency: 4, defaultDeadlineMs: DEFAULT_DEADLINE_MS });
+  maxProviderCalls: 5, maxConcurrency: 4, defaultDeadlineMs: DEFAULT_DEADLINE_MS });
