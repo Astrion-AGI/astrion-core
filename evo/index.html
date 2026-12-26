@@ -213,6 +213,7 @@ let lastEngineeringTaskId = null;
 let lastEngineeringTaskState = null;
 let lastEngineeringTaskObjective = "";
 let lastEngineeringTaskProposalHash = null;
+let lastEngineeringTaskReviewHash = null;
 let lastWorkspaceTaskId = null;
 let lastWorkspaceHeadSha = null;
 const lastTestSuitesPassed = new Set();
@@ -339,6 +340,8 @@ async function registerEngineeringTask(objective) {
   const taskId = "task-" + crypto.randomUUID();
   lastWorkspaceTaskId = null;
   lastProposedTask = null;
+  lastEngineeringTaskProposalHash = null;
+  lastEngineeringTaskReviewHash = null;
   lastTestOutput = "";
   lastRepairAttempt = 0;
   lastTestSuitesPassed.clear();
@@ -404,6 +407,7 @@ $("workspaceTaskRefresh").onclick = async () => {
     lastEngineeringTaskState = task.state;
     lastEngineeringTaskObjective = task.objective;
     lastEngineeringTaskProposalHash = task.proposalHash || null;
+    lastEngineeringTaskReviewHash = task.reviewedArtifactHash || null;
     lastWorkspaceHeadSha = task.proposalBaseSha || lastWorkspaceHeadSha;
     lastProposedGoal = task.objective;
     lastProposedTask = task.proposal || null;
@@ -580,7 +584,7 @@ $("workspaceApply").onclick = async () => {
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
     const ownerId = auth.currentUser()?.id;
     if (!ownerId) throw new Error("The authenticated workspace owner ID is unavailable.");
-    const approval = { taskId, branch, baseSha, taskHash, approvedBy: ownerId, expiresAt: Date.now() + 300000, nonce, ...(existingTask ? { existingTask: true } : {}) };
+    const approval = { taskId, branch, baseSha, taskHash, approvedBy: ownerId, expiresAt: Date.now() + 300000, nonce, ...(lastEngineeringTaskReviewHash ? { reviewedArtifactHash: lastEngineeringTaskReviewHash } : {}), ...(existingTask ? { existingTask: true } : {}) };
     if (!confirm("Approve these " + files.length + " file change(s) for " + (existingTask ? "the existing isolated task" : "a new isolated Codespace worktree") + " on " + branch + "? Your original Codespace files remain untouched. No commit, merge or deployment will occur.")) return;
     await waitWorkspaceCommand("engineering_task_approve", { taskId, taskHash });
     lastEngineeringTaskState = "executing";
