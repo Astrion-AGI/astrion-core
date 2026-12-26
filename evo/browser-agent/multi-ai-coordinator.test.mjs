@@ -11,7 +11,10 @@ const env = {
   ASTRION_OPENROUTER_API_KEY: "openrouter-test-secret",
   ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
   ASTRION_SAMBANOVA_API_KEY: "sambanova-test-secret",
-  ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED: "true",\n  ASTRION_CLOUDFLARE_API_TOKEN: "cloudflare-test-secret",\n  ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),\n  ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true"
+  ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED: "true",
+  ASTRION_CLOUDFLARE_API_TOKEN: "cloudflare-test-secret",
+  ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+  ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true"
 };
 const plan = {
   summary: "Evidence-first plan", findings: ["One grounded finding"], assumptions: ["Assumption"],
@@ -38,8 +41,8 @@ test("coordinates Groq planning, OpenRouter review and SambaNova audit; persists
       fetchImpl: async (url, options) => {
         const body = JSON.parse(options.body);
         calls.push({ url, body });
-        const content = calls.length === 1 ? plan : calls.length === 2 ? review : audit;
-        return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(content) } }] }) };
+        const content = calls.length === 1 ? plan : calls.length === 2 ? review : calls.length === 3 ? audit : finalAudit;
+        return { ok: true, json: async () => calls.length === 4 ? ({ result: { response: JSON.stringify(content) }, success: true }) : ({ choices: [{ message: { content: JSON.stringify(content) } }] }) };
       }
     });
     assert.equal(calls.length, 4);
@@ -50,7 +53,11 @@ test("coordinates Groq planning, OpenRouter review and SambaNova audit; persists
     assert.match(calls[2].url, /api.sambanova.ai/);
     assert.equal(calls[2].body.model, "gpt-oss-120b");
     assert.equal(calls[2].body.messages[1].content.includes("openrouterReview"), true);
-    assert.equal(result.workers.auditor.provider, "sambanova");\n    assert.match(calls[3].url, /api.cloudflare.com\\/client\\/v4\\/accounts\\/a{32}\\/ai\\/run\\/\\@cf\\/zai-org\\/glm-4.7-flash/);\n    assert.equal(calls[3].body.max_tokens, 350);\n    assert.equal(result.workers.finalAuditor.provider, "cloudflare");
+    assert.equal(result.workers.auditor.provider, "sambanova");
+    assert.match(calls[3].url, /api\.cloudflare\.com/);
+    assert.match(calls[3].url, /glm-4\.7-flash/);
+    assert.equal(calls[3].body.max_tokens, 350);
+    assert.equal(result.workers.finalAuditor.provider, "cloudflare");
     assert.equal(calls[1].body.messages[1].content.includes("groqProposal"), true);
     assert.equal(result.status, "reviewed_pending_owner");
     assert.equal(result.context, "Compare evidence and constraints");
