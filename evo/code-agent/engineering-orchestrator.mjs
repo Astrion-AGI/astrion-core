@@ -81,12 +81,12 @@ export function validateEngineeringPlan(plan) {
 
 export function attachEngineeringProposal(task, proposal, {
   actor, at = new Date().toISOString(), repairAttempt = 0,
-  sourceSnapshotHash = null, baseSha = null, reviewRecordId = null, reviewedArtifactHash = null
+  sourceSnapshotHash = null, baseSha = null, reviewEvidenceHash = null, reviewRecordId = null, reviewedArtifactHash = null
 } = {}) {
   if (!task || task.state !== "planning") throw new Error("A task must be in planning state before attaching a code proposal.");
   const validated = validateCodeTask(proposal);
   if (!Number.isInteger(repairAttempt) || repairAttempt < 0 || repairAttempt > 2) throw new Error("Repair attempt must be between zero and two.");
-  const hasReviewBinding = sourceSnapshotHash !== null || baseSha !== null || reviewRecordId !== null || reviewedArtifactHash !== null;
+  const hasReviewBinding = sourceSnapshotHash !== null || baseSha !== null || reviewEvidenceHash !== null || reviewRecordId !== null || reviewedArtifactHash !== null;
   if (hasReviewBinding && (!/^[a-f0-9]{64}$/.test(sourceSnapshotHash || "") ||
       !/^[a-f0-9]{40}$/.test(baseSha || "") || !/^[a-f0-9]{32}$/.test(reviewRecordId || "") || !/^[a-f0-9]{64}$/.test(reviewedArtifactHash || ""))) {
     throw new Error("A reviewed proposal must include its exact source snapshot, base commit, review record and combined artifact hashes.");
@@ -98,6 +98,7 @@ export function attachEngineeringProposal(task, proposal, {
   if (hasReviewBinding) {
     next.sourceSnapshotHash = sourceSnapshotHash;
     next.proposalBaseSha = baseSha;
+    next.reviewEvidenceHash = reviewEvidenceHash;
     next.reviewRecordId = reviewRecordId;
     next.reviewedArtifactHash = reviewedArtifactHash;
   }
@@ -163,6 +164,7 @@ export function assertReviewedArtifactBinding(task) {
     baseRef: task.baseRef,
     baseSha: task.proposalBaseSha,
     sourceSnapshotHash: task.sourceSnapshotHash,
+    evidenceHash: task.reviewEvidenceHash,
     planHash,
     proposalHash
   })).digest("hex");
