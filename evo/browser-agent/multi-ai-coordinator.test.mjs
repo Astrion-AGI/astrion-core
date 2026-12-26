@@ -11,7 +11,7 @@ const env = {
   ASTRION_OPENROUTER_API_KEY: "openrouter-test-secret",
   ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
   ASTRION_SAMBANOVA_API_KEY: "sambanova-test-secret",
-  ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED: "true"
+  ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED: "true",\n  ASTRION_CLOUDFLARE_API_TOKEN: "cloudflare-test-secret",\n  ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),\n  ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true"
 };
 const plan = {
   summary: "Evidence-first plan", findings: ["One grounded finding"], assumptions: ["Assumption"],
@@ -29,7 +29,7 @@ const audit = {
 
 test("coordinates Groq planning, OpenRouter review and SambaNova audit; persists owner-gated artifact", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-coordinator-"));
-  const store = createCoordinatorStore({ filePath: path.join(dir, "ledger.jsonl") });
+  const store = createCoordinatorStore({ filePath: path.join(dir, "ledger.jsonl"), usagePath: path.join(dir, "sambanova-usage.jsonl"), cloudflareUsagePath: path.join(dir, "cloudflare-usage.jsonl") });
   const calls = [];
   try {
     const result = await coordinateTask({
@@ -42,7 +42,7 @@ test("coordinates Groq planning, OpenRouter review and SambaNova audit; persists
         return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(content) } }] }) };
       }
     });
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 4);
     assert.match(calls[0].url, /api.groq.com/);
     assert.match(calls[1].url, /openrouter.ai/);
     assert.equal(calls[0].body.model, "openai/gpt-oss-20b");
@@ -50,7 +50,7 @@ test("coordinates Groq planning, OpenRouter review and SambaNova audit; persists
     assert.match(calls[2].url, /api.sambanova.ai/);
     assert.equal(calls[2].body.model, "gpt-oss-120b");
     assert.equal(calls[2].body.messages[1].content.includes("openrouterReview"), true);
-    assert.equal(result.workers.auditor.provider, "sambanova");
+    assert.equal(result.workers.auditor.provider, "sambanova");\n    assert.match(calls[3].url, /api.cloudflare.com\\/client\\/v4\\/accounts\\/a{32}\\/ai\\/run\\/\\@cf\\/zai-org\\/glm-4.7-flash/);\n    assert.equal(calls[3].body.max_tokens, 350);\n    assert.equal(result.workers.finalAuditor.provider, "cloudflare");
     assert.equal(calls[1].body.messages[1].content.includes("groqProposal"), true);
     assert.equal(result.status, "reviewed_pending_owner");
     assert.equal(result.context, "Compare evidence and constraints");
@@ -58,7 +58,7 @@ test("coordinates Groq planning, OpenRouter review and SambaNova audit; persists
     assert.deepEqual(result.authority, { mayExecute: false, mayWriteFiles: false, mayApprove: false, requiresOwnerApproval: true });
     assert.equal((await store.list())[0].id, result.id);
     const saved = await readFile(path.join(dir, "ledger.jsonl"), "utf8");
-    assert.doesNotMatch(saved, /groq-test-secret|openrouter-test-secret|sambanova-test-secret/);
+    assert.doesNotMatch(saved, /groq-test-secret|openrouter-test-secret|sambanova-test-secret|cloudflare-test-secret/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
@@ -108,7 +108,7 @@ test("does not persist or approve when the second worker returns invalid data", 
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test("fails closed if SambaNova is not confirmed or key is missing", async () => {
+test("fails closed if SambaNova or Cloudflare is not confirmed or key/account ID is missing", async () => {
   let calls = 0;
   await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED: "false" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /not explicitly confirmed/);
   await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_SAMBANOVA_API_KEY: "" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /API key is missing/);
