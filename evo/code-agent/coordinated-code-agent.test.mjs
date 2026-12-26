@@ -133,6 +133,7 @@ test("four providers review the exact code proposal and bind it into owner appro
     assert.equal(task.proposalBaseSha, record.baseSha);
     assert.equal(task.reviewedArtifactHash, record.reviewedArtifactHash);
     assert.equal(task.reviewRecordId, record.id);
+    assert.throws(() => getEngineeringTaskCapabilities({ ...task, plan: task.plan.map((step, index) => index === 0 ? { ...step, description: "Changed after review." } : step) }), /reviewed artifact hash/);
     assert.throws(() => attachReviewedProposal({ ...planningTask(), baseRef: "main" }, record, { actor: "evo-worker" }), /exact reviewed repository and base ref/);
     assert.equal(getEngineeringTaskCapabilities(task).canRequestApproval, true);
     task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "evo-worker", message: "Reviewed proposal ready for owner." });
