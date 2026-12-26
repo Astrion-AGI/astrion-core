@@ -196,11 +196,28 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
   const response = await fetchImpl(request.url, request.options);
   if (!response.ok) {
     const status = response.status;
+    let providerDetail = "";
+    try {
+      const payload = typeof response.json === "function" ? await response.json() : null;
+      const providerError = payload?.error ?? payload;
+      const rawDetail = typeof providerError?.message === "string" ? providerError.message
+        : typeof providerError?.code === "string" ? providerError.code
+          : typeof providerError?.type === "string" ? providerError.type : "";
+      providerDetail = rawDetail
+        .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [redacted]")
+        .replace(/(?:sk-|key-|token-)[A-Za-z0-9_-]{12,}/gi, "[redacted]")
+        .replace(/[\r\n\t]+/g, " ")
+        .slice(0, 240);
+    } catch {
+      // Provider error bodies are optional; never let diagnostics mask the HTTP failure.
+    }
+    const prefix = `${provider} provider request failed (HTTP ${status})`;
     const error = new Error(status === 401 || status === 403
-      ? "The AI provider rejected the configured API key."
-      : status === 429 ? "AI provider rate limit or quota reached."
-      : `AI provider request failed (HTTP ${status}).`);
+      ? `${prefix}: the configured API key was rejected.`
+      : status === 429 ? `${prefix}: rate limit or quota reached.`
+      : `${prefix}.${providerDetail ? ` Provider detail: ${providerDetail}` : ""}`);
     error.statusCode = status === 429 ? 429 : 502;
+    error.provider = provider;
     throw error;
   }
   const data = await response.json();
