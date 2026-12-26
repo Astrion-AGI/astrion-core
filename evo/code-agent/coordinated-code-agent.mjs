@@ -15,6 +15,7 @@ const PROVIDERS = Object.freeze({
 const MAX_SOURCE_BYTES = 6_500;
 const MAX_REVIEW_INPUT_CHARS = 11_500;
 const REVIEW_FIELDS = ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"];
+const SOURCE_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml", ".gd", ".tscn", ".tres", ".gdshader"]);
 const REVIEW_INSTRUCTIONS = `You are an independent code reviewer for ASTRION E.V.O.
 Review the exact proposed code changes against the supplied source snapshot and task. The input includes sourceSnapshotHash and proposalHash; review the supplied bytes, not an imagined or newer repository state.
 Verify every update expectedSha matches the exact source file SHA, changed paths remain within the allowlist, the change is bounded, tests are appropriate, and no unsupported behavior or scope expansion is introduced.
@@ -95,7 +96,8 @@ function validateSourceSnapshot(snapshot, domain = null) {
     if (!file || typeof file !== "object" || Array.isArray(file) ||
         typeof file.path !== "string" || typeof file.sha !== "string" || !/^[a-f0-9]{40}$/i.test(file.sha) ||
         typeof file.content !== "string") throw new Error("Each source file requires its path, exact Git blob SHA and content.");
-    const safePath = /^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(file.path) &&
+    const safePath = SOURCE_EXTENSIONS.has(file.path.slice(file.path.lastIndexOf("."))) &&
+      /^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(file.path) &&
       !file.path.startsWith("/") && !file.path.includes("\\") &&
       !file.path.split("/").some(part => !part || part === "." || part === "..") &&
       !/(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(file.path) &&
