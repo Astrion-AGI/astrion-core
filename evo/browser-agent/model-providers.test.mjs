@@ -37,7 +37,22 @@ test("builds DeepSeek, Qwen and Groq OpenAI-compatible requests", () => {
   assert.equal(groq.url, "https://api.groq.com/openai/v1/chat/completions");
   assert.equal(JSON.parse(groq.options.body).model, "openai/gpt-oss-20b");
   assert.equal(JSON.parse(groq.options.body).max_completion_tokens, 350);
+  assert.equal(JSON.parse(groq.options.body).reasoning_effort, "low");
+  assert.equal(JSON.parse(groq.options.body).reasoning_format, "hidden");
   assert.equal("max_tokens" in JSON.parse(groq.options.body), false);
+  const strictGroq = buildProviderRequest({
+    provider: "groq", apiKey: "gq", instructions: "Return JSON", input: "task", maxOutputTokens: 1200,
+    responseSchema: { type: "object", properties: { summary: { type: "string" } }, required: ["summary"], additionalProperties: false },
+    env: {}
+  });
+  assert.deepEqual(JSON.parse(strictGroq.options.body).response_format, {
+    type: "json_schema",
+    json_schema: {
+      name: "astrion_evo_response", strict: true,
+      schema: { type: "object", properties: { summary: { type: "string" } }, required: ["summary"], additionalProperties: false }
+    }
+  });
+  assert.equal(JSON.parse(strictGroq.options.body).max_completion_tokens, 1200);
   assert.deepEqual(JSON.parse(qwen.options.body).response_format, { type: "json_object" });
 });
 
