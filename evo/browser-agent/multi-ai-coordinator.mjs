@@ -415,7 +415,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
       requestModelPlan({
         provider: "openrouter", model: openrouter.model, instructions: REVIEW_INSTRUCTIONS + domainGuidance,
         input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields } },
-        fetchImpl: timedFetch, signal: controller.signal, maxOutputTokens: 1800, env
+        fetchImpl: timedFetch, signal: controller.signal, maxOutputTokens: 3000, env
       }),
       requestModelPlan({
         provider: "clod", model: clod.model, instructions: CLOD_AUDIT_INSTRUCTIONS + domainGuidance,
