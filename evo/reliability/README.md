@@ -66,3 +66,8 @@ Calibration-aware response review: once the ledger has enough resolved outcomes,
 ## Host-controlled claim extraction gate
 
 reviewExtractedResponse() is the stricter response boundary for integrations that can provide a host-owned claim extractor. It obtains the claim inventory from that callback, not from a model-declared claims field or a caller-supplied completeness flag, then runs the normal SENTRY evidence checks. The callback must be implemented and controlled by trusted host code; do not pass a model tool, request payload, or user-selected callback as the extractor. An explicit complete: false always raises CLAIM_INVENTORY_UNVERIFIED, even if every extracted claim has evidence. This interface makes extraction provenance enforceable but cannot guarantee semantic completeness: the extractor itself must be independently validated and tested. Exported from index.mjs.
+
+
+### Model-declared claim inventories are never trusted as complete
+
+Routes that receive structured claims from a model must use `reviewModelDeclaredClaims()`, not pass the model's completeness boolean directly to `evaluateSentry()`. This adapter checks the supplied claims against host evidence but always records the inventory as incomplete, preserving the model's assertion only as diagnostic metadata. The E.V.O. improvement API uses this fail-closed path. Only a separately validated host-controlled extractor may use `reviewExtractedResponse()` to assert inventory completeness.
