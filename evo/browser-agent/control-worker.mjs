@@ -7,7 +7,7 @@ import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRe
 import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
-import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, recordEngineeringFailure } from "../code-agent/engineering-orchestrator.mjs";
+import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, recordEngineeringFailure, recordEngineeringEvidence } from "../code-agent/engineering-orchestrator.mjs";
 import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
@@ -175,9 +175,25 @@ async function execute(row) {
   const request = createBrowserApiRequest(row.command, payload);
   if (request?.workspace === "status") return getWorkspaceStatus(payload.taskId);
   if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
-  if (request?.workspace === "apply") return payload.approval?.existingTask === true
-    ? applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
-    : createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
+  if (request?.workspace === "apply") {
+    const result = payload.approval?.existingTask === true
+      ? await applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
+      : await createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
+    if (payload.engineeringTaskId) {
+      const stored = await engineeringTaskStore.get(payload.engineeringTaskId);
+      if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+      const evidenceRegistry = new SentryEvidenceRegistry();
+      const artifact = evidenceRegistry.recordArtifact({
+        ref: "evo-artifact:" + payload.engineeringTaskId + ":" + result.taskHash,
+        artifactType: "approved isolated workspace update",
+        verifiedByHost: true
+      });
+      const next = recordEngineeringEvidence(stored.snapshot, { evidenceRegistry, actor: "evo-worker" });
+      const saved = await engineeringTaskStore.save(next, stored.revision);
+      return { ...result, sentryArtifactRef: artifact.ref, taskRevision: saved?.revision ?? next.revision };
+    }
+    return result;
+  }
   if (request?.workspace === "test") {
     const result = await runWorkspaceTests(payload);
     if (payload.engineeringTaskId) {
@@ -201,7 +217,9 @@ async function execute(row) {
         const saved = await engineeringTaskStore.save(next, stored.revision);
         return { ...result, sentry: { failureRecorded: true, strategy: payload.strategy, evidenceRef: evidence.ref }, taskRevision: saved?.revision ?? next.revision };
       }
-      return { ...result, sentry: { failureRecorded: false, testEvidenceRef: evidence.ref } };
+      const next = recordEngineeringEvidence(stored.snapshot, { evidenceRegistry, actor: "evo-worker" });
+      const saved = await engineeringTaskStore.save(next, stored.revision);
+      return { ...result, sentry: { failureRecorded: false, testEvidenceRef: evidence.ref }, taskRevision: saved?.revision ?? next.revision };
     }
     return result;
   }
@@ -216,7 +234,19 @@ async function execute(row) {
   if (request?.workspace === "engineering-task-transition") {
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    const next = transitionEngineeringTask(stored.snapshot, { to: payload.to, actor: "evo-worker", message: payload.message, evidence: payload.evidence ?? null });
+    const evidenceRegistry = payload.to === "ready_for_review"
+      ? SentryEvidenceRegistry.restore({
+          records: (stored.snapshot.sentryEvidence || []).map(item => ({
+            ...item,
+            observer: item.observer || "evo-engineering-task-history"
+          })),
+          verifiedByHost: true
+        })
+      : null;
+    const next = transitionEngineeringTask(stored.snapshot, {
+      to: payload.to, actor: "evo-worker", message: payload.message,
+      evidence: payload.evidence ?? null, evidenceRegistry
+    });
     const saved = await engineeringTaskStore.save(next, stored.revision);
     return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
   }
