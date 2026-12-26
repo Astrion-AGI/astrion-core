@@ -186,6 +186,9 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
         body: { p_id: commandId },
       });
     },
+    async getApiHealth() {
+      return request("/functions/v1/api/health");
+    },
     async runGeminiSyntheticTest(tenantId) {
       if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
       return request("/functions/v1/api/evo/synthetic-test", {
@@ -194,6 +197,10 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
       });
     },
 
+    async runGroqSyntheticTest(tenantId) {
+      if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
+      return request("/functions/v1/api/evo/synthetic-groq-test", { method: "POST", authenticated: true, body: { tenant_id: tenantId, confirm_free_test: true } });
+    },
     async generateGeminiSyntheticDraft(tenantId, enquiryId) {
       if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
       return request("/functions/v1/api/evo/synthetic-draft", {
