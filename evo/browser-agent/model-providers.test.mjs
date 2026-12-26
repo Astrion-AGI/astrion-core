@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildProviderRequest, extractProviderText, getProviderConfiguration, listSupportedProviders, requestModelPlan } from "./model-providers.mjs";
 
 test("exposes the four core providers plus optional Groq execution backend", () => {
-  assert.deepEqual(listSupportedProviders(), ["openai", "anthropic", "deepseek", "qwen", "groq", "openrouter"]);
+  assert.deepEqual(listSupportedProviders(), ["openai", "anthropic", "deepseek", "qwen", "groq", "openrouter", "sambanova", "cloudflare"]);
 });
 
 test("builds OpenAI Responses requests without storing prompts", () => {
@@ -47,12 +47,25 @@ test("requires provider-specific server credentials and rejects unknown provider
   assert.throws(() => buildProviderRequest({ provider: "other", apiKey: "x" }), /Unsupported/);
 });
 
+test("builds Cloudflare REST requests with a pinned Workers Free model and account-scoped endpoint", () => {
+  const request = buildProviderRequest({
+    provider: "cloudflare", apiKey: "cf-token", instructions: "system", input: "task",
+    env: { ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true" }
+  });
+  assert.equal(request.url, "https://api.cloudflare.com/client/v4/accounts/" + "a".repeat(32) + "/ai/run/@cf/zai-org/glm-4.7-flash");
+  assert.equal(request.options.headers.authorization, "Bearer cf-token");
+  assert.deepEqual(JSON.parse(request.options.body).messages, [{ role: "system", content: "system" }, { role: "user", content: "task" }]);
+  assert.throws(() => buildProviderRequest({ provider: "cloudflare", apiKey: "cf-token", instructions: "s", input: "u", env: { ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32) } }), /not explicitly confirmed/);
+  assert.throws(() => buildProviderRequest({ provider: "cloudflare", apiKey: "cf-token", instructions: "s", input: "u", env: { ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true" } }), /Account ID is missing or invalid/);
+  assert.throws(() => buildProviderRequest({ provider: "cloudflare", apiKey: "cf-token", model: "@cf/deepseek-ai/deepseek-v4.1-flash-1017", instructions: "s", input: "u", env: { ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true" } }), /pinned to the free-plan/);
+});
+
 test("extracts provider-specific text response formats", () => {
   assert.equal(extractProviderText("openai", { output_text: "{\"status\":\"done\"}" }), "{\"status\":\"done\"}");
   assert.equal(extractProviderText("anthropic", { content: [{ type: "text", text: "claude output" }] }), "claude output");
   assert.equal(extractProviderText("deepseek", { choices: [{ message: { content: "{\"status\":\"ask\"}" } }] }), "{\"status\":\"ask\"}");
   assert.equal(extractProviderText("qwen", { choices: [{ message: { content: [{ type: "text", text: "qwen output" }] } }] }), "qwen output");
-  assert.equal(extractProviderText("groq", { choices: [{ message: { content: "groq output" } }] }), "groq output");
+  assert.equal(extractProviderText("groq", { choices: [{ message: { content: "groq output" } }] }), "groq output");\n  assert.equal(extractProviderText("cloudflare", { result: { response: "cloudflare output" } }), "cloudflare output");
 });
 
 test("sends requests only to fixed provider endpoints", async () => {
