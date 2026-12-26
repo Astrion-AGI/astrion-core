@@ -1,0 +1,26 @@
+# E.V.O. Reliability Controller
+
+A deterministic, provider-independent guard for model-driven work. It does not retrain model weights or guarantee correct reasoning. It makes several failure modes observable and enforces a stricter reporting/attempt contract around an agent.
+
+## Contract
+- Preserve the declared goal and constraints in task state.
+- A success state requires a verified artifact reference and at least one recorded check.
+- Failed attempts are recorded with a normalized strategy key.
+- Repeating the same failed strategy produces a `change_strategy` directive.
+- Explicit blockers and attempt limits stop the task instead of allowing endless retries.
+- Communication rules prioritize evidence and concise blocker reporting.
+
+## Use
+Import `createReliabilityState`, `recordAttempt`, and `validateCompletion` from `controller.mjs`. Keep the returned state as the durable task record in the host application. Persist each state transition before starting the next attempt.
+
+Example evidence:
+```js
+{
+  verified: true,
+  artifact: "https://github.com/org/repo/commit/<sha>",
+  checks: ["CI workflow run <id>: passed", "targeted regression suite: passed"]
+}
+```
+
+## Important limits
+This is a deterministic guard library, not an autonomous agent or a neural-network modification. A host must integrate it into its task lifecycle and persist state across restarts. Evidence must come from trusted execution systems; a model's own assertion is not independent verification. Production integration and CI verification are separate steps.
