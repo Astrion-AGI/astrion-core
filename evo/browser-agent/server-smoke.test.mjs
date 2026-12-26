@@ -36,7 +36,9 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     stdio: ["ignore", "pipe", "pipe"]
   });
   let stdout = "";
+  let stderr = "";
   child.stdout.on("data", chunk => { stdout += chunk.toString(); });
+  child.stderr.on("data", chunk => { stderr += chunk.toString(); });
 
   const base = `http://127.0.0.1:${port}`;
   try {
@@ -48,7 +50,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       } catch {}
       await new Promise(resolve => setTimeout(resolve, 250));
     }
-    assert.ok(health?.ok, "server should start and answer its health endpoint");
+    assert.ok(health?.ok, "server should start and answer its health endpoint; stderr=" + stderr.slice(-2000) + "; stdout=" + stdout.slice(-1000));
     const healthInfo = await health.json();
     assert.equal(healthInfo.service, "ASTRION E.V.O. Browser Agent");
     assert.equal(healthInfo.version, "0.3.6");
@@ -157,9 +159,10 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(coordinatorStatus.ready, false, "all four free-tier workers must be configured before coordination");
     assert.equal(coordinatorStatus.groqReady, false);
     assert.equal(coordinatorStatus.openrouterReady, true);
-    assert.equal(coordinatorStatus.sambanovaReady, false);
+    assert.equal(coordinatorStatus.clodReady, false);
     assert.equal(coordinatorStatus.cloudflareReady, false);
-    assert.equal(coordinatorStatus.sambanovaDailySafetyCap, 18);
+    assert.equal(coordinatorStatus.clodDailySafetyCap, 10);
+    assert.equal(coordinatorStatus.providers.auditor, "clod/gemma-4-31b-it");
     assert.equal(coordinatorStatus.cloudflareDailySafetyCap, 10);
     assert.equal(coordinatorStatus.executionEnabled, false);
     const coordinatorHistory = await fetch(base + "/coordinator/history", { headers: { Cookie: `evo_session=${sessionCookie}` } });
@@ -297,7 +300,10 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(recoveredExecute.status, 400);
     assert.match((await recoveredExecute.json()).error, /Approval is missing or expired/);
   } finally {
-    child.kill("SIGTERM");
-    await new Promise(resolve => child.once("exit", resolve));
+    if (child.exitCode === null && child.signalCode === null) {
+      const exited = new Promise(resolve => child.once("exit", resolve));
+      child.kill("SIGTERM");
+      await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 2000))]);
+    }
   }
 });

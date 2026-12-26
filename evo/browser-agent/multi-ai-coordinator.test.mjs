@@ -16,10 +16,9 @@ const env = {
   ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
   ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true"
 };
+// GPT-OSS may return its compact legacy shape; the coordinator must normalize omissions explicitly.
 const plan = {
-  summary: "Evidence-first plan", findings: ["One grounded finding"], assumptions: ["Assumption"],
-  unknowns: ["Unknown"], risks: ["Risk"], nextSteps: ["Verify source"], evidenceNeeded: ["Primary source"],
-  proposal: "Draft proposal only"
+  summary: "Evidence-first plan", findings: ["One grounded finding"]
 };
 const review = {
   approvedForHumanReview: true, summary: "Suitable for owner review", disagreements: [],
@@ -60,6 +59,8 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
     assert.equal(calls[2].body.model, "clod/gemma-4-31b-it");
     assert.equal(calls[2].body.messages[1].content.includes("openrouterReview"), true);
     assert.equal(result.workers.auditor.provider, "clod");
+    assert.match(result.workers.planner.output.unknowns[0], /Groq omitted required planning fields/);
+    assert.match(result.workers.planner.output.proposal, /No complete proposal supplied/);
     assert.match(calls[3].url, /api\.cloudflare\.com/);
     assert.equal(calls[3].url.endsWith("/ai/v1/chat/completions"), true);
     assert.equal(calls[3].body.model, "@cf/zai-org/glm-4.7-flash");
