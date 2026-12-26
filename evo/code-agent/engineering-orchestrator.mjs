@@ -87,6 +87,7 @@ export function validateEngineeringPlan(plan) {
 export function attachEngineeringProposal(task, proposal, { actor, at = new Date().toISOString(), repairAttempt = 0, proposedStrategy } = {}) {
   if (!task || task.state !== "planning") throw new Error("A task must be in planning state before attaching a code proposal.");
   const validated = validateCodeTask(proposal);
+  if ((task.sentryFailureEvents || []).length > 0 && proposedStrategy === undefined) throw new Error("A proposed strategy is required when this task has verified SENTRY failure history.");
   if (proposedStrategy !== undefined) {
     const memory = SentryFailureMemory.restore({ events: task.sentryFailureEvents || [], trustedEvidence: task.sentryEvidence || [], verifiedByHost: true });
     const prior = memory.priorFailuresFor(proposedStrategy);
