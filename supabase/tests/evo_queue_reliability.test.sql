@@ -144,6 +144,63 @@ begin
     raise exception 'Exhausted command was not moved to dead_letter.';
   end if;
 
+  -- Engineering CI finalization is accepted by the queue and routed only to the hosted controller.
+  insert into private.evo_control_commands(command, payload)
+  values ('engineering_task_approve', '{"taskId":"task-finalize-0001","taskHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","phase":"finalize"}'::jsonb)
+  returning id into v_id;
+
+  v_claim := public.evo_claim_command();
+  if v_claim is not null then
+    raise exception 'Codespace worker claimed the hosted engineering finalization phase command.';
+  end if;
+  v_claim := public.evo_claim_controller_command();
+  if v_claim is null or (v_claim->>'id')::uuid <> v_id then
+    raise exception 'Hosted controller did not claim the engineering finalization command.';
+  end if;
+  if not public.evo_complete_command(v_id, null, 'CI still running', true) then
+    raise exception 'Pending CI finalization was not scheduled for a bounded retry.';
+  end if;
+  select status, attempt_count into v_status, v_attempts
+  from private.evo_control_commands where id = v_id;
+  if v_status <> 'queued' or v_attempts <> 1 then
+    raise exception 'Pending CI finalization was not safely requeued.';
+  end if;
+  update private.evo_control_commands
+  set available_at = now() - interval '1 second'
+  where id = v_id;
+  v_claim := public.evo_claim_controller_command();
+  if v_claim is null or (v_claim->>'id')::uuid <> v_id or (v_claim->>'attempt_count')::integer <> 2 then
+    raise exception 'Pending CI finalization did not retry on the hosted controller.';
+  end if;
+  if not public.evo_complete_command(v_id, '{"readyForOwnerReview":true}'::jsonb, null, false) then
+    raise exception 'Engineering finalization phase command could not complete.';
+  end if;
+
+  -- Owner-scoped task history is a hosted-controller read, never a Codespace command.
+  -- A lease expiry must fail closed rather than silently replaying a dashboard read.
+  insert into private.evo_control_commands(command, payload)
+  values ('engineering_task_list', '{"limit":20}'::jsonb)
+  returning id into v_id;
+
+  v_claim := public.evo_claim_command();
+  if v_claim is not null then
+    raise exception 'Codespace worker claimed an owner task-history command.';
+  end if;
+  v_claim := public.evo_claim_controller_command();
+  if v_claim is null or (v_claim->>'id')::uuid <> v_id then
+    raise exception 'Hosted controller did not claim owner task-history command.';
+  end if;
+
+  update private.evo_control_commands
+  set claimed_at = now() - interval '3 minutes',
+      lease_expires_at = now() - interval '3 minutes'
+  where id = v_id;
+  perform public.evo_claim_controller_command();
+  select status into v_status from private.evo_control_commands where id = v_id;
+  if v_status <> 'failed' then
+    raise exception 'Owner task-history command was incorrectly replayed after lease expiry.';
+  end if;
+
   -- Workspace filesystem commands remain exclusive to the Codespace worker.
   insert into private.evo_control_commands(command, payload)
   values ('workspace_status', '{}'::jsonb)

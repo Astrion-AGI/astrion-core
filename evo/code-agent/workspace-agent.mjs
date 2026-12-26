@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
-import { cp, mkdir, readFile, rename, stat, lstat, writeFile, readdir } from "node:fs/promises";
+import { cp, mkdir, readFile, rename, stat, lstat, writeFile, readdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { validateCodeTask, validateCodeBranch, CODE_AGENT_LIMITS } from "./write-policy.mjs";

@@ -42,3 +42,21 @@ test("rejects stale revisions, malformed task IDs and unsupported states", async
   await assert.rejects(() => store.save(task, 0), /next exact revision/);
   await assert.rejects(() => store.create({ ...task, state: "executing" }), /new queued/);
 });
+
+test("lists only bounded owner-scoped task history through the allowlisted RPC", async () => {
+  const calls = [];
+  const store = new EngineeringTaskStore({
+    supabaseUrl: "https://example.supabase.co", serviceKey: "test-service-key",
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      return new Response(JSON.stringify([{ task_id: "task-store-0001", state: "queued" }]), { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+  const ownerId = "00000000-0000-4000-8000-000000000001";
+  const result = await store.listForOwner(ownerId, 20);
+  assert.equal(result[0].task_id, "task-store-0001");
+  assert.equal(calls[0].url.endsWith("/rpc/evo_list_engineering_tasks"), true);
+  assert.deepEqual(JSON.parse(calls[0].options.body), { p_owner_id: ownerId, p_limit: 20 });
+  await assert.rejects(() => store.listForOwner("../owner"), /authenticated owner ID/);
+  await assert.rejects(() => store.listForOwner(ownerId, 51), /between 1 and 50/);
+});

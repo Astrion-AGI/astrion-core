@@ -6,8 +6,8 @@ import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRe
 import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
-import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
+import { createEngineeringTaskCommandHandler } from "../code-agent/engineering-command-handler.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
@@ -30,6 +30,14 @@ if (!BASE.startsWith("https://") || !KEY) {
 }
 
 const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
+
+const handleEngineeringTaskCommand = createEngineeringTaskCommandHandler({
+  store: engineeringTaskStore,
+  getGitHubToken: () => process.env.ASTRION_GITHUB_TOKEN || process.env.GITHUB_TOKEN,
+  allowedRepository: (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core"),
+  enqueueFinalization: taskId => request("rpc/evo_enqueue_engineering_finalize", { p_task_id: taskId })
+});
+
 const handleCodespacesCommand = createCodespacesCommandHandler();
 
 await writeFile(WORKER_PIDFILE, String(process.pid), { mode: 0o600 });
@@ -171,57 +179,14 @@ async function execute(row) {
     return { ...state, worker: "codespace", checkedAt: new Date().toISOString() };
   }
   const request = createBrowserApiRequest(row.command, payload);
+  const engineeringResult = await handleEngineeringTaskCommand(request?.workspace, payload, row.requested_by);
+  if (engineeringResult !== null) return engineeringResult;
   if (request?.workspace === "status") return getWorkspaceStatus(payload.taskId);
   if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
   if (request?.workspace === "apply") return payload.approval?.existingTask === true
     ? applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
     : createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
   if (request?.workspace === "test") return runWorkspaceTests(payload);
-  if (request?.workspace === "engineering-task-create") {
-    if (!row.requested_by) throw new Error("An authenticated owner is required to create an engineering task.");
-    const allowedRepository = (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core");
-    if (payload.repository !== allowedRepository) throw new Error("Engineering tasks are restricted to the configured ASTRION repository.");
-    const task = createEngineeringTask({ ...payload, requestedBy: row.requested_by });
-    const stored = await engineeringTaskStore.create(task);
-    return { task: stored?.snapshot || task, revision: stored?.revision ?? task.revision };
-  }
-  if (request?.workspace === "engineering-task-transition") {
-    const stored = await engineeringTaskStore.get(payload.taskId);
-    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    const next = transitionEngineeringTask(stored.snapshot, { to: payload.to, actor: "evo-worker", message: payload.message, evidence: payload.evidence ?? null });
-    const saved = await engineeringTaskStore.save(next, stored.revision);
-    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
-  }
-  if (request?.workspace === "engineering-task-attach") {
-    const stored = await engineeringTaskStore.get(payload.taskId);
-    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    let next = attachEngineeringPlan(stored.snapshot, payload.plan, { actor: "evo-worker" });
-    let saved = await engineeringTaskStore.save(next, stored.revision);
-    next = attachEngineeringProposal(saved?.snapshot || next, payload.proposal, { actor: "evo-worker", repairAttempt: payload.repairAttempt ?? 0 });
-    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
-    next = transitionEngineeringTask(saved?.snapshot || next, { to: "awaiting_approval", actor: "evo-worker", message: "Validated plan and exact code proposal are ready for owner approval." });
-    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
-    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
-  }
-  if (request?.workspace === "engineering-task-approve") {
-    if (!row.requested_by) throw new Error("An authenticated owner is required to approve engineering work.");
-    const stored = await engineeringTaskStore.get(payload.taskId);
-    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    let next = recordEngineeringApproval(stored.snapshot, {
-      approvedBy: row.requested_by, taskHash: payload.taskHash, expiresAt: Date.now() + 5 * 60_000
-    });
-    let saved = await engineeringTaskStore.save(next, stored.revision);
-    next = consumeEngineeringApproval(saved?.snapshot || next, { approvedBy: row.requested_by, taskHash: payload.taskHash });
-    next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal for isolated execution." });
-    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
-    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
-  }
-  if (request?.workspace === "engineering-task-get") {
-    const stored = await engineeringTaskStore.get(payload.taskId);
-    if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    return { task: stored.snapshot, revision: stored.revision };
-  }
-
   if (request?.workspace === "code-generate") return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." };
   if (request?.workspace === "code-repair") return { proposal: await repairCodeTask(payload), requiresOwnerApproval: true, message: "Generated repair proposal only. Review it and approve the exact task before any files are written." };
   if (request) {
@@ -252,10 +217,10 @@ try {
       }
       try {
         const result = await execute(row);
-        await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
+        await request("rpc/evo_complete_command", { p_id: row.id, p_claim_token: row.claim_token, p_result: result, p_error: null, p_retryable: false });
       } catch (error) {
         const message = String(error?.message || error).slice(0, 500);
-        await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
+        await request("rpc/evo_complete_command", { p_id: row.id, p_claim_token: row.claim_token, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
       }
     } catch (error) {
       console.error("E.V.O. control poll failed:", String(error?.message || error).slice(0, 200));

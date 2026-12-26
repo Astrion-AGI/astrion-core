@@ -35,8 +35,8 @@
 <p class="muted">Lifecycle controls target only the configured mainline Codespace. Each action requires confirmation. Start is sent through the independent hosted controller; it may take several minutes to be picked up. GitHub usage may incur charges if included quota is exhausted. The backup Codespace is not targeted.</p>
 <label for="workspaceReadPath">Read a project file</label><div class="actions"><input id="workspaceReadPath" class="field" style="flex:1;min-width:180px" value="evo/index.html"><button id="workspaceRead" class="btn secondary">Read file</button></div>
 <label for="workspaceObjective">Code task objective</label><input id="workspaceObjective" class="field" maxlength="1000" placeholder="Describe the code change">
-<div class="actions"><button id="workspaceTaskRegister" class="btn secondary">Register persistent E.V.O. task</button><button id="workspaceTaskRefresh" class="btn secondary" disabled>Refresh saved task</button></div>
-<p id="workspaceTaskStatus" class="muted" role="status">Engineering task history is saved separately from the temporary browser session.</p>
+<div class="actions"><button id="workspaceTaskRegister" class="btn secondary">Register persistent E.V.O. task</button><button id="workspaceTaskRefresh" class="btn secondary" disabled>Refresh saved task</button><button id="workspaceTaskHistory" class="btn secondary">Load task history</button></div><div id="workspaceTaskHistoryList" class="muted" aria-live="polite"></div><label for="workspaceTaskId">Recover a saved task on this or another device</label><div class="actions"><input id="workspaceTaskId" class="field" style="flex:1;min-width:180px" maxlength="64" autocomplete="off" placeholder="Paste E.V.O. task ID"><button id="workspaceTaskLoad" class="btn secondary">Load task</button></div>
+<p id="workspaceTaskStatus" class="muted" role="status">Engineering task history is saved separately from the temporary browser session.</p><section aria-labelledby="workspaceTaskTimelineTitle"><h3 id="workspaceTaskTimelineTitle">Task activity</h3><ol id="workspaceTaskTimeline" class="muted"><li>Load a saved task to inspect its activity history.</li></ol></section>
 <label for="workspaceSourcePaths">Repository files E.V.O. should inspect (one path per line)</label><textarea id="workspaceSourcePaths" class="field" rows="3">evo/code-agent/autonomous-agent.mjs
 evo/code-agent/autonomous-agent.test.mjs</textarea>
 <div class="actions"><button id="workspaceGenerate" class="btn primary">Generate code with E.V.O.</button><button id="workspaceRepair" class="btn secondary" disabled>Repair from test failure</button></div>
@@ -394,6 +394,26 @@ $("workspaceTaskRegister").onclick = async () => {
   } catch (e) { status("workspaceTaskStatus", e.message, true); }
   finally { $("workspaceTaskRegister").disabled = false; }
 };
+function renderEngineeringTaskTimeline(task) {
+  const timeline = $("workspaceTaskTimeline");
+  timeline.replaceChildren();
+  const events = Array.isArray(task?.events) ? task.events.slice(-100) : [];
+  if (!events.length) {
+    const empty = document.createElement("li");
+    empty.textContent = "No recorded task events are available.";
+    timeline.append(empty);
+    return;
+  }
+  for (const event of events) {
+    const item = document.createElement("li");
+    const transition = [event.from || "created", event.to || "unknown"].join(" → ");
+    const timestamp = typeof event.at === "string" ? event.at : "time unavailable";
+    const actor = typeof event.actor === "string" ? event.actor : "unknown actor";
+    const message = typeof event.message === "string" ? event.message : "";
+    item.textContent = timestamp + " · " + transition + " · " + actor + (message ? " · " + message : "");
+    timeline.append(item);
+  }
+}
 $("workspaceTaskRefresh").onclick = async () => {
   if (!lastEngineeringTaskId) return;
   try {
@@ -402,6 +422,7 @@ $("workspaceTaskRefresh").onclick = async () => {
     const task = row.result?.task;
     if (!task) throw new Error("The persistent task snapshot was not returned.");
     lastEngineeringTaskState = task.state;
+    renderEngineeringTaskTimeline(task);
     lastEngineeringTaskObjective = task.objective;
     lastEngineeringTaskProposalHash = task.proposalHash || null;
     lastProposedGoal = task.objective;
@@ -437,6 +458,47 @@ $("workspaceTaskRefresh").onclick = async () => {
     workspaceOutput(row);
     status("workspaceTaskStatus", "Saved task loaded · " + lastEngineeringTaskId + " · " + lastEngineeringTaskState + " · revision " + (row.result?.revision ?? "unknown"));
   } catch (e) { status("workspaceTaskStatus", e.message, true); }
+};
+$("workspaceTaskHistory").onclick = async () => {
+  $("workspaceTaskHistory").disabled = true;
+  try {
+    const row = await waitWorkspaceCommand("engineering_task_list", { limit: 25 });
+    const tasks = row.result?.tasks;
+    if (!Array.isArray(tasks)) throw new Error("The owner-scoped task history response is invalid.");
+    const list = $("workspaceTaskHistoryList");
+    list.replaceChildren();
+    if (!tasks.length) list.textContent = "No saved engineering tasks yet.";
+    for (const task of tasks) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn secondary";
+      button.style.margin = "4px";
+      button.textContent = (task.state || "unknown") + " · " + (task.objective || task.task_id) + " · r" + task.revision;
+      button.addEventListener("click", async () => {
+        $("workspaceTaskId").value = task.task_id;
+        lastEngineeringTaskId = task.task_id;
+        lastWorkspaceTaskId = null;
+        $("workspaceTaskRefresh").disabled = false;
+        try { localStorage.setItem("astrion-evo-last-task-id", task.task_id); } catch {}
+        await $("workspaceTaskRefresh").onclick();
+      });
+      list.append(button);
+    }
+    status("workspaceTaskStatus", "Loaded " + tasks.length + " saved tasks. Select one to restore its full task record.");
+  } catch (e) { status("workspaceTaskStatus", e.message, true); }
+  finally { $("workspaceTaskHistory").disabled = false; }
+};
+$("workspaceTaskLoad").onclick = async () => {
+  const taskId = $("workspaceTaskId").value.trim();
+  if (!/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId)) {
+    status("workspaceTaskStatus", "Enter a valid saved E.V.O. task ID (8–64 lowercase letters, numbers or hyphens).", true);
+    return;
+  }
+  lastEngineeringTaskId = taskId;
+  lastWorkspaceTaskId = null;
+  $("workspaceTaskRefresh").disabled = false;
+  try { localStorage.setItem("astrion-evo-last-task-id", taskId); } catch {}
+  await $("workspaceTaskRefresh").onclick();
 };
 $("workspaceInspect").onclick = async () => {
   try {

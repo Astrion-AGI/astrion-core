@@ -2,7 +2,7 @@ name: ASTRION quality checks
 
 on:
   push:
-    branches: [main, feat/evo-supervised-code-agent]
+    branches: [main, feat/evo-supervised-code-agent, "evo/task-*"]
   pull_request:
     branches: [main]
 
@@ -167,6 +167,13 @@ jobs:
           $$;
           GRANT USAGE ON SCHEMA auth TO authenticated;
           GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+          CREATE FUNCTION auth.role() RETURNS text
+          LANGUAGE sql STABLE
+          AS $function$
+            SELECT nullif(current_setting('request.jwt.claim.role', true), '')
+          $function$;
+          GRANT USAGE ON SCHEMA auth TO service_role;
+          GRANT EXECUTE ON FUNCTION auth.role() TO service_role;
           SQL
       - name: Apply tenant schema migrations
         run: |

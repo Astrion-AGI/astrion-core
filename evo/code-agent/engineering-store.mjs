@@ -19,7 +19,7 @@ export class EngineeringTaskStore {
   }
 
   async rpc(name, payload) {
-    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_engineering_task"].includes(name)) {
+    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_engineering_task", "evo_list_engineering_tasks"].includes(name)) {
       throw new Error("Unsupported E.V.O. task storage operation.");
     }
     const body = JSON.stringify(payload);
@@ -37,7 +37,9 @@ export class EngineeringTaskStore {
     });
     if (!response.ok) {
       const status = response.status;
-      throw new Error("E.V.O. task storage failed (HTTP " + status + ").");
+      const error = new Error("E.V.O. task storage failed (HTTP " + status + ").");
+      error.statusCode = status;
+      throw error;
     }
     return response.json();
   }
@@ -56,6 +58,14 @@ export class EngineeringTaskStore {
     return this.rpc("evo_get_engineering_task", { p_task_id: taskId });
   }
 
+  async listForOwner(ownerId, limit = 25) {
+    if (typeof ownerId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+      throw new Error("An authenticated owner ID is required to list E.V.O. tasks.");
+    }
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("E.V.O. task history limit must be between 1 and 50.");
+    return this.rpc("evo_list_engineering_tasks", { p_owner_id: ownerId, p_limit: limit });
+  }
+
   async save(task, expectedRevision) {
     if (!task || task.schemaVersion !== 1 || typeof task.taskId !== "string" ||
         !Number.isInteger(expectedRevision) || task.revision !== expectedRevision + 1) {
@@ -71,6 +81,6 @@ export class EngineeringTaskStore {
 
 export const ENGINEERING_TASK_STORE_LIMITS = Object.freeze({
   maxSnapshotBytes: MAX_BODY_BYTES,
-  operations: ["create", "get", "save"],
+  operations: ["create", "get", "listForOwner", "save"],
   concurrency: "optimistic-revision"
 });

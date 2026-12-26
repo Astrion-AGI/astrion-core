@@ -4,7 +4,7 @@ const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","browser_health","github_status","github_repositories","codespaces_status","codespaces_start","codespaces_stop","codespaces_restart"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
-const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_approve"]);
+const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_approve","engineering_task_list"]);
 const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
@@ -31,7 +31,10 @@ export function validateControlCommand(row) {
     }
     return { ...payload, owner, repo };
   } else if (row.command === "engineering_task_create") {
-    exact("taskId", "objective", "repository", "baseRef");
+    exact("taskId", "objective", "repository", "baseRef", "autoGenerate");
+    if (payload.autoGenerate !== undefined && typeof payload.autoGenerate !== "boolean") {
+      throw new Error("engineering_task_create autoGenerate must be a boolean.");
+    }
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
         typeof payload.objective !== "string" || !payload.objective.trim() || payload.objective.length > 1000 ||
         typeof payload.repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(payload.repository) ||
@@ -41,6 +44,11 @@ export function validateControlCommand(row) {
   } else if (row.command === "engineering_task_get") {
     exact("taskId");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId)) throw new Error("engineering_task_get requires a valid task ID.");
+  } else if (row.command === "engineering_task_list") {
+    exact("limit");
+    if (payload.limit !== undefined && (!Number.isInteger(payload.limit) || payload.limit < 1 || payload.limit > 50)) {
+      throw new Error("engineering_task_list limit must be an integer between 1 and 50.");
+    }
   } else if (row.command === "engineering_task_transition") {
     exact("taskId", "to", "message", "evidence");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
@@ -50,13 +58,21 @@ export function validateControlCommand(row) {
       throw new Error("engineering_task_transition requires a valid task ID, allowed state, bounded message and optional bounded evidence object.");
     }
   } else if (row.command === "engineering_task_attach") {
-    exact("taskId", "plan", "proposal", "repairAttempt");
-    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
-        !Array.isArray(payload.plan) || !payload.proposal || typeof payload.proposal !== "object" || Array.isArray(payload.proposal) ||
-        (payload.repairAttempt !== undefined && (!Number.isInteger(payload.repairAttempt) || payload.repairAttempt < 0 || payload.repairAttempt > 2)) ||
-        JSON.stringify(payload).length > 2_000_000) throw new Error("engineering_task_attach requires a bounded plan, code proposal and repair count.");
+    if (payload.autoGenerate === true) {
+      exact("taskId", "autoGenerate");
+      if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId)) {
+        throw new Error("engineering_task_attach auto-generation requires a valid task ID.");
+      }
+    } else {
+      exact("taskId", "plan", "proposal", "repairAttempt");
+      if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+          !Array.isArray(payload.plan) || !payload.proposal || typeof payload.proposal !== "object" || Array.isArray(payload.proposal) ||
+          (payload.repairAttempt !== undefined && (!Number.isInteger(payload.repairAttempt) || payload.repairAttempt < 0 || payload.repairAttempt > 2)) ||
+          JSON.stringify(payload).length > 2_000_000) throw new Error("engineering_task_attach requires a bounded plan, code proposal and repair count.");
+    }
   } else if (row.command === "engineering_task_approve") {
-    exact("taskId", "taskHash");
+    exact("taskId", "taskHash", "phase");
+    if (payload.phase !== undefined && payload.phase !== "finalize") throw new Error("engineering_task_approve phase is invalid.");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
         typeof payload.taskHash !== "string" || !/^[a-f0-9]{64}$/.test(payload.taskHash)) {
       throw new Error("engineering_task_approve requires a task ID and exact proposal hash.");
@@ -117,6 +133,7 @@ export function validateControlCommand(row) {
 export function createBrowserApiRequest(command, payload) {
   if (command === "engineering_task_create") return { workspace: "engineering-task-create", payload };
   if (command === "engineering_task_get") return { workspace: "engineering-task-get", payload };
+  if (command === "engineering_task_list") return { workspace: "engineering-task-list", payload };
   if (command === "engineering_task_transition") return { workspace: "engineering-task-transition", payload };
   if (command === "engineering_task_attach") return { workspace: "engineering-task-attach", payload };
   if (command === "engineering_task_approve") return { workspace: "engineering-task-approve", payload };
@@ -151,6 +168,14 @@ const RETRYABLE_READ_COMMANDS = new Set([
 ]);
 
 export function isRetryableControlFailure(command, error) {
+  if (command === "engineering_task_approve") {
+    if (error?.code === "ASTRION_CI_PENDING") return true;
+    const status = Number(error?.statusCode ?? error?.status);
+    if ([408, 425, 429].includes(status) || (status >= 500 && status <= 599)) return true;
+    if (error?.name === "AbortError" || error?.name === "TimeoutError") return true;
+    if (error instanceof TypeError) return /fetch|network|socket|connect|econn|enotfound|timed out/i.test(String(error.message || ""));
+    return false;
+  }
   if (!RETRYABLE_READ_COMMANDS.has(command)) return false;
   const status = Number(error?.statusCode);
   if ([408, 425, 429].includes(status) || (status >= 500 && status <= 599)) return true;

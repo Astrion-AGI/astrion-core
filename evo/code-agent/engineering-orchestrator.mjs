@@ -11,7 +11,7 @@ const TRANSITIONS = Object.freeze({
   inspecting: new Set(["planning", "blocked", "failed", "cancelled"]),
   planning: new Set(["awaiting_approval", "blocked", "failed", "cancelled"]),
   awaiting_approval: new Set(["executing", "planning", "cancelled"]),
-  executing: new Set(["testing", "blocked", "failed", "cancelled"]),
+  executing: new Set(["executing", "testing", "blocked", "failed", "cancelled"]),
   testing: new Set(["testing", "repairing", "ready_for_review", "blocked", "failed", "cancelled"]),
   repairing: new Set(["planning", "testing", "blocked", "failed", "cancelled"]),
   ready_for_review: new Set(),
@@ -36,7 +36,7 @@ function clone(value) {
 export function createEngineeringTask({ taskId, objective, requestedBy, repository, baseRef, createdAt = new Date().toISOString() }) {
   if (typeof taskId !== "string" || !TASK_ID.test(taskId)) throw new Error("A valid E.V.O. task ID is required.");
   const repo = text(repository, "Repository", 200);
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error("Repository must use owner/name form.");
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || repo.split("/").some(part => part === "." || part === "..")) throw new Error("Repository must use safe owner/name form.");
   const ref = text(baseRef, "Base ref", 120);
   if (!/^[A-Za-z0-9._/-]+$/.test(ref) || ref.includes("..") || ref.startsWith("-")) throw new Error("Base ref is unsafe.");
   return {
@@ -102,9 +102,43 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   }
   const who = text(actor, "Transition actor", 128);
   const note = text(message, "Transition message");
-  if (to === "executing" && who !== task.requestedBy) throw new Error("Only the requesting owner may authorize the execution transition.");
-  if (to === "executing" && !task.approvals.some(item => item.scope === "exact-code-task" && item.approvedBy === who && item.taskHash === task.proposalHash && item.consumed === true && item.expiresAt > Date.now())) {
-    throw new Error("A consumed, unexpired exact code-task approval from the requesting owner is required before execution.");
+  if (to === "executing" && task.state !== "executing" && who !== task.requestedBy) throw new Error("Only the requesting owner may authorize the execution transition.");
+  if (to === "executing" && task.state === "executing" && who !== "evo-worker") throw new Error("Only the E.V.O. worker may recover an expired execution claim.");
+  if (to === "executing" && !task.approvals.some(item =>
+    item.scope === "exact-code-task" &&
+    item.approvedBy === task.requestedBy &&
+    item.taskHash === task.proposalHash &&
+    item.consumed === true &&
+    Number.isFinite(item.expiresAt) &&
+    Number.isFinite(Date.parse(item.consumedAt)) &&
+    Date.parse(item.consumedAt) <= item.expiresAt
+  )) {
+    throw new Error("A consumed exact code-task approval from the requesting owner is required before execution.");
+  }
+  if (to === "testing") {
+    const checkpoint = evidence;
+    if (task.state !== "executing" || who !== "evo-ci-controller" ||
+        !checkpoint || typeof checkpoint !== "object" ||
+        checkpoint.branch !== "evo/task-" + task.taskId ||
+        !/^[a-f0-9]{40}$/.test(checkpoint.commitSha || "") ||
+        !/^[a-f0-9]{40}$/.test(checkpoint.treeSha || "") ||
+        !/^[a-f0-9]{40}$/.test(checkpoint.baseCommitSha || "") ||
+        checkpoint.approvalConsumed !== true ||
+        !task.approvals.some(item => item.scope === "exact-code-task" &&
+          item.approvedBy === task.requestedBy && item.taskHash === task.proposalHash &&
+          item.consumed === true)) {
+      throw new Error("Testing state requires the dedicated controller and a durable exact-owner-approved execution checkpoint.");
+    }
+  }
+  if (to === "ready_for_review") {
+    const ci = evidence?.ci;
+    if (task.state !== "testing" || who !== "evo-ci-verifier" ||
+        !ci || ci.verified !== true || ci.workflow !== "ASTRION quality checks" ||
+        ci.conclusion !== "success" || ci.commitSha !== task.result?.commitSha ||
+        ci.requiredJobCount !== 9 || !Array.isArray(ci.jobs) || ci.jobs.length !== 9 ||
+        !/^[a-f0-9]{64}$/.test(ci.evidenceSha256 || "")) {
+      throw new Error("Owner-review readiness requires verified nine-job CI evidence for the exact stored execution commit.");
+    }
   }
   if (to === "awaiting_approval" && (!Array.isArray(task.plan) || task.plan.length < 1 || !/^[a-f0-9]{64}$/.test(task.proposalHash || ""))) throw new Error("A reviewed plan and exact code proposal are required before approval.");
   const next = clone(task);
@@ -130,7 +164,7 @@ export function attachEngineeringPlan(task, plan, { actor, at = new Date().toISO
   return next;
 }
 
-export function recordEngineeringApproval(task, { approvedBy, taskHash, expiresAt, at = new Date().toISOString() }) {
+export function recordEngineeringApproval(task, { approvedBy, taskHash, expiresAt, at = new Date().toISOString(), advanceRevision = true }) {
   if (!task || task.state !== "awaiting_approval") throw new Error("The task is not awaiting owner approval.");
   const owner = text(approvedBy, "Approving owner", 128);
   if (owner !== task.requestedBy) throw new Error("Only the requesting owner may approve this engineering task.");
@@ -139,11 +173,14 @@ export function recordEngineeringApproval(task, { approvedBy, taskHash, expiresA
     throw new Error("Approval must expire within 15 minutes.");
   }
   const next = clone(task);
+  if (typeof advanceRevision !== "boolean") throw new Error("Approval revision behavior must be explicit.");
   next.approvals.push({ scope: "exact-code-task", approvedBy: owner, taskHash, expiresAt, at, consumed: false });
-  next.revision += 1;
-  next.updatedAt = at;
-  next.events.push({ revision: next.revision, from: "awaiting_approval", to: "awaiting_approval", actor: owner, message: "Owner approved the exact code proposal; approval is one-time and expiring.", at });
-  if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  if (advanceRevision) {
+    next.revision += 1;
+    next.updatedAt = at;
+    next.events.push({ revision: next.revision, from: "awaiting_approval", to: "awaiting_approval", actor: owner, message: "Owner approved the exact code proposal; approval is one-time and expiring.", at });
+    if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  }
   return next;
 }
 

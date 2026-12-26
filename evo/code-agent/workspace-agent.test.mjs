@@ -69,6 +69,21 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   };
   const repaired = await applyWorkspaceTaskChanges({ taskId, task: repairTask, approval: repairApproval, requestedBy: ownerId });
   assert.equal(repaired.updatedExistingTask, true);
+  const repairedFile = await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" });
+  assert.match(repairedFile.content, /generated = 43/);
+  const rollbackTask = { objective: "Verify atomic repair staging cleanup", files: [
+    { path: "evo/code-agent/generated.mjs", operation: "update", content: "export const generated = 44;\n", expectedSha: repairedFile.sha },
+    { path: "evo/code-agent/base.mjs/child.mjs", operation: "create", content: "export const invalid = true;\n" }
+  ] };
+  const rollbackApproval = {
+    taskId, branch: approval.branch, baseSha: result.baseSha,
+    taskHash: createHash("sha256").update(JSON.stringify(rollbackTask)).digest("hex"),
+    approvedBy: ownerId, expiresAt: Date.now() + 60_000,
+    nonce: randomBytes(16).toString("hex"), existingTask: true
+  };
+  await assert.rejects(() => applyWorkspaceTaskChanges({
+    taskId, task: rollbackTask, approval: rollbackApproval, requestedBy: ownerId
+  }), /Workspace parent path is not a directory/);
   assert.match((await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" })).content, /generated = 43/);
   await assert.rejects(() => createWorkspaceTask({ taskId, task, approval, requestedBy: ownerId }), /already exists|already been consumed/i);
   await execFile("git", ["worktree", "remove", "--force", result.workspacePath], { cwd: repo });
