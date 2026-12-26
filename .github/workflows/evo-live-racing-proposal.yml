@@ -23,19 +23,19 @@ jobs:
     timeout-minutes: 6
     steps:
       - name: Checkout E.V.O. coordinator
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Checkout Racing source snapshot
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ inputs.source_ref }}
           path: racing-source
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
       - name: Restore persistent free-tier usage counters
-        uses: actions/cache@v4
+        uses: actions/cache@0c45773b623bea8c8e75f6c82b208c3cf94ea4f9
         with:
           path: .evo-usage
           key: astrion-racing-free-tier-usage-${{ github.run_id }}
@@ -58,7 +58,7 @@ jobs:
           ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED }}
       - name: Preserve the reviewed proposal artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: astrion-racing-reviewed-proposal-${{ github.run_id }}
           path: astrion-racing-reviewed-proposal.json
