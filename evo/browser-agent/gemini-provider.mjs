@@ -1,7 +1,7 @@
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/";
 
 export function buildGeminiRequest({ apiKey, model = "gemini-2.5-flash", systemInstruction, input, signal, env = process.env } = {}) {
-  const key = apiKey ?? env.ASTRION_GEMINI_API_KEY;
+  const key = (apiKey ?? env.ASTRION_GEMINI_API_KEY)?.trim();
   if (typeof key !== "string" || !key.trim()) {
     const error = new Error("Gemini is not configured. Add ASTRION_GEMINI_API_KEY to the trusted server environment.");
     error.statusCode = 503;
@@ -9,6 +9,7 @@ export function buildGeminiRequest({ apiKey, model = "gemini-2.5-flash", systemI
   }
   if (!/^[a-zA-Z0-9._-]{1,100}$/.test(model)) throw new TypeError("Invalid Gemini model identifier.");
   const prompt = typeof input === "string" ? input : JSON.stringify(input);
+  if (typeof prompt !== "string") throw new TypeError("Gemini input must be serializable text or JSON.");
   if (Buffer.byteLength(prompt, "utf8") > 48_000) throw new TypeError("Gemini input exceeds 48 KB.");
   return { url: ENDPOINT + encodeURIComponent(model) + ":generateContent",
     options: { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
