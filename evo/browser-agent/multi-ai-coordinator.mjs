@@ -307,7 +307,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
   const clod = assertFreeWorker("clod", env);
   const cloudflare = assertFreeWorker("cloudflare", env);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 120_000);
+  const timeout = setTimeout(() => controller.abort(), 150_000);
   const startedAt = now().toISOString();
   const domainGuidance = persistedTask.domain === "racing" ? "\n\n" + RACING_DOMAIN_GUIDANCE : "";
   const timedFetch = async (url, options) => {
@@ -352,35 +352,42 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     const plannerMissingFields = normalizedPlanner.missingFields;
     validateWorkerOutput(JSON.stringify(plan), "Groq planner",
       ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"]);
-    const reviewRaw = await requestModelPlan({
-      provider: "openrouter", model: openrouter.model, instructions: REVIEW_INSTRUCTIONS + domainGuidance,
-      input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields } }, fetchImpl: timedFetch, signal: controller.signal,
-      maxOutputTokens: 4096, env
-    });
+    // Reserve both capped-provider slots before starting the three independent reviews.
+    // Reviewers receive the same task and planner artifact, never another reviewer's verdict.
+    if (!await store.reserveClodDailySlot({ limit: 10, date: now().toISOString().slice(0, 10) })) {
+      throw new Error("CLōD local free-tier safety cap reached (10 requests per UTC day); no CLōD request was sent.");
+    }
+    if (!await store.reserveCloudflareDailySlot({ limit: 10, date: now().toISOString().slice(0, 10) })) {
+      throw new Error("Cloudflare local safety cap reached (10 requests per UTC day); no Cloudflare request was sent.");
+    }
+    const reviewerResults = await Promise.allSettled([
+      requestModelPlan({
+        provider: "openrouter", model: openrouter.model, instructions: REVIEW_INSTRUCTIONS + domainGuidance,
+        input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields } },
+        fetchImpl: timedFetch, signal: controller.signal, maxOutputTokens: 1800, env
+      }),
+      requestModelPlan({
+        provider: "clod", model: clod.model, instructions: CLOD_AUDIT_INSTRUCTIONS + domainGuidance,
+        input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields } },
+        fetchImpl: timedFetch, signal: controller.signal, maxOutputTokens: 1200, env
+      }),
+      requestModelPlan({
+        provider: "cloudflare", model: cloudflare.model, instructions: CLOUDFLARE_AUDIT_INSTRUCTIONS + domainGuidance,
+        input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields } },
+        fetchImpl: timedFetch, signal: controller.signal, env, maxOutputTokens: 1200
+      })
+    ]);
+    const reviewerFailure = reviewerResults.find(result => result.status === "rejected");
+    if (reviewerFailure) throw reviewerFailure.reason;
+    const [reviewRaw, auditRaw, cloudflareRaw] = reviewerResults.map(result => result.value);
     const reviewGuard = guarded(reviewRaw, "openrouter", "model");
     const review = validateWorkerOutput(reviewGuard, "OpenRouter reviewer",
       ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"],
       ["approvedForHumanReview"]);
-    if (!await store.reserveClodDailySlot({ limit: 10, date: now().toISOString().slice(0, 10) })) {
-      throw new Error("CLōD local free-tier safety cap reached (10 requests per UTC day); no CLōD request was sent.");
-    }
-    const auditRaw = await requestModelPlan({
-      provider: "clod", model: clod.model, instructions: CLOD_AUDIT_INSTRUCTIONS + domainGuidance,
-      input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields }, openrouterReview: review }, fetchImpl: timedFetch, signal: controller.signal,
-      maxOutputTokens: 1200, env
-    });
     const auditGuard = guarded(auditRaw, "clod", "model");
     const audit = validateWorkerOutput(auditGuard, "CLōD auditor",
       ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"],
       ["approvedForHumanReview"]);
-    if (!await store.reserveCloudflareDailySlot({ limit: 10, date: now().toISOString().slice(0, 10) })) {
-      throw new Error("Cloudflare local safety cap reached (10 requests per UTC day); no Cloudflare request was sent.");
-    }
-    const cloudflareRaw = await requestModelPlan({
-      provider: "cloudflare", model: cloudflare.model, instructions: CLOUDFLARE_AUDIT_INSTRUCTIONS + domainGuidance,
-      input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields }, openrouterReview: review, clodAudit: audit },
-      fetchImpl: timedFetch, signal: controller.signal, env, maxOutputTokens: 1200
-    });
     const cloudflareGuard = guarded(cloudflareRaw, "cloudflare", "model");
     const finalAudit = validateWorkerOutput(cloudflareGuard, "Cloudflare auditor",
       ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"],
