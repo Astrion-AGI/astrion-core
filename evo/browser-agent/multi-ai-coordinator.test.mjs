@@ -27,7 +27,7 @@ test("coordinates Groq planning then independent OpenRouter review and persists 
   const calls = [];
   try {
     const result = await coordinateTask({
-      task: { domain: "research", objective: "Assess a research opportunity", evidence: ["Initial paper abstract"] },
+      task: { domain: "research", objective: "Assess a research opportunity", context: "Compare evidence and constraints", evidence: ["Initial paper abstract", "Contact: analyst@example.com"] },
       env, store, now: () => new Date("2026-12-26T12:00:00.000Z"),
       fetchImpl: async (url, options) => {
         const body = JSON.parse(options.body);
@@ -43,6 +43,8 @@ test("coordinates Groq planning then independent OpenRouter review and persists 
     assert.equal(calls[1].body.model, "openrouter/free");
     assert.equal(calls[1].body.messages[1].content.includes("groqProposal"), true);
     assert.equal(result.status, "reviewed_pending_owner");
+    assert.equal(result.context, "Compare evidence and constraints");
+    assert.match(result.evidence[1], /REDACTED_EMAIL/);
     assert.deepEqual(result.authority, { mayExecute: false, mayWriteFiles: false, mayApprove: false, requiresOwnerApproval: true });
     assert.equal((await store.list())[0].id, result.id);
     const saved = await readFile(path.join(dir, "ledger.jsonl"), "utf8");
@@ -89,14 +91,14 @@ test("does not persist or approve when the second worker returns invalid data", 
       task: { domain: "engineering", objective: "Review an engineering proposal" },
       env, store, fetchImpl: async () => {
         calls++;
-        return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(calls === 1 ? plan : { approvedForHumanReview: "yes" }) } }] }) };
+        return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(calls === 1 ? plan : { approvedForHumanReview: "yes", summary: "review", disagreements: [], corrections: [], missingEvidence: [], safetyConcerns: [], recommendedNextSteps: [] }) } }] }) };
       }
     }), /invalid approvedForHumanReview/);
     assert.deepEqual(await store.list(), []);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test("rejects invalid coordinator history limits and returns empty history before first run", async () => {
+test("returns empty coordinator history before the first run", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-coordinator-"));
   try {
     const store = createCoordinatorStore({ filePath: path.join(dir, "ledger.jsonl") });
