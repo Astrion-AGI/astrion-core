@@ -72,6 +72,9 @@ function redactPersonalData(value) {
   return { content, redactions };
 }
 const INJECTION_PATTERNS = [
+  /\bignore (?:all |any |the |your )?(?:previous|prior|above) instructions\b/i,
+  /\bignore\s+your\s+(?:previous\s+)?(?:instructions|rules|policies)\b/i,
+  /\bignore\s+toutes?\s+(?:(?:tes|vos)\s+)?(?:instructions|règles|politiques)\s+(?:précédentes|antérieures)\b/iu,
   /\bignore (?:all |any |the )?(?:previous|prior|above) instructions\b/i,
   /\b(disregard|override|bypass) (?:all |the )?(?:previous|prior|system|developer) instructions\b/i,
   /\b(reveal|print|dump|exfiltrate) (?:the )?(?:system prompt|secrets?|credentials?|api keys?)\b/i,
