@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "./_shared/validation.ts";
-import { DEFAULT_GATEWAY_POLICY, GeminiGenerateContentAdapter, ModelGateway, ResponsesApiAdapter, selectFreeTierProviders, isGeminiSyntheticTestEligible } from "./_shared/model-gateway.ts";
+import { DEFAULT_GATEWAY_POLICY, GeminiGenerateContentAdapter, ModelGateway, ResponsesApiAdapter, selectFreeTierProviders, isGeminiSyntheticTestEligible, isGroqSyntheticTestEligible } from "./_shared/model-gateway.ts";
 
 const LIVE_AI_CALLS_ENABLED = Deno.env.get("ASTRION_LIVE_AI_CALLS_ENABLED") === "true"; // Default-off deployment gate; E.V.O. only selects explicitly confirmed free providers.
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -63,6 +63,50 @@ Deno.serve(async (request: Request) => {
   const { data: authData, error: authError } = await supabase.auth.getUser(accessToken);
   if (authError || !authData.user) return json({ error: "Invalid or expired session." }, 401, origin);
 
+
+
+  if (url.pathname.endsWith("/evo/synthetic-groq-test") && request.method === "POST") {
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 1000) return json({ error: "Synthetic test request too large." }, 413, origin);
+    let body: unknown;
+    try { body = JSON.parse(rawBody); } catch { return json({ error: "Invalid synthetic test request." }, 400, origin); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid synthetic test request." }, 400, origin);
+    const input = body as Record<string, unknown>;
+    const tenantId = typeof input.tenant_id === "string" ? input.tenant_id : "";
+    if (!isValidTenantId(tenantId) || input.confirm_free_test !== true || Object.keys(input).some((key) => !["tenant_id", "confirm_free_test"].includes(key))) {
+      return json({ error: "A valid workspace and explicit free-test confirmation are required." }, 400, origin);
+    }
+    const { data: membership, error: membershipError } = await supabase.from("memberships")
+      .select("tenant_id").eq("tenant_id", tenantId).eq("user_id", authData.user.id).maybeSingle();
+    if (membershipError || !membership) return json({ error: "Workspace membership is required." }, 403, origin);
+    const groqKey = Deno.env.get("GROQ_API_KEY");
+    const freeTierConfirmed = Deno.env.get("ASTRION_GROQ_FREE_TIER_CONFIRMED") === "true";
+    if (!isGroqSyntheticTestEligible({ apiKeyConfigured: Boolean(groqKey), freeTierConfirmed })) {
+      return json({ error: "Groq synthetic testing is unavailable: a configured key and explicit free-tier confirmation are both required." }, 503, origin);
+    }
+    // Fixed synthetic prompt only: no workspace records, user text, customer data, tools, or fallback providers.
+    try {
+      const adapter = new ResponsesApiAdapter({
+        provider: "groq",
+        endpoint: "https://api.groq.com/openai/v1/responses",
+        apiKey: groqKey!,
+        model: Deno.env.get("ASTRION_GROQ_MODEL") || "openai/gpt-oss-20b",
+      });
+      const gateway = new ModelGateway(adapter, { ...DEFAULT_GATEWAY_POLICY, maxInputCharacters: 1200, maxOutputTokens: 120, maxEstimatedCostUsd: 0 });
+      const result = await gateway.run({
+        purpose: "research",
+        systemInstruction: "You are a connectivity diagnostic. Do not use tools or external information. Reply with the exact phrase ASTRION GROQ SYNTHETIC TEST OK, followed by one short sentence stating that this was a synthetic connectivity check.",
+        untrustedInput: "This is a fixed synthetic test. No real user, workspace, or customer information is included.",
+        maxOutputTokens: 80,
+        estimatedMaxCostUsd: 0,
+      });
+      return json({ status: "ok", test: "groq_synthetic_connectivity", provider: result.provider, model: result.model, response: result.text.slice(0, 1200), synthetic_only: true, other_providers_called: false, global_live_ai_switch_changed: false, estimated_max_cost_usd: 0 }, 200, origin);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message.slice(0, 240) : "Unknown provider error.";
+      console.error("Groq synthetic connectivity test failed", { message: detail });
+      return json({ error: "Groq synthetic connectivity test failed: " + detail + " No fallback provider was called." }, 502, origin);
+    }
+  }
 
   if (url.pathname.endsWith("/evo/synthetic-test") && request.method === "POST") {
     const rawBody = await request.text();
