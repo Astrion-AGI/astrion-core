@@ -292,3 +292,53 @@ test("missing reviewer evidence blocks owner attachment even when all reviewers 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test("large-file patches bind the full blob while reviewers inspect exact excerpts", async () => {
+  const { dir, store } = await makeStore();
+  const fullContent = "extends Node3D\\nfunc update_ai():\\n    var opponent_speed := 10.0\\n    return opponent_speed\\n";
+  const sha = createHash("sha1").update(Buffer.concat([
+    Buffer.from("blob " + Buffer.byteLength(fullContent, "utf8") + "\\0"),
+    Buffer.from(fullContent, "utf8")
+  ])).digest("hex");
+  const excerpt = "func update_ai():\\n    var opponent_speed := 10.0\\n    return opponent_speed\\n";
+  const patchProposal = {
+    objective: "Tune production AI opponent behavior.",
+    files: [{
+      path: "games/astrion-racing/scripts/main.gd",
+      operation: "replace",
+      expectedSha: sha,
+      search: "var opponent_speed := 10.0",
+      replace: "var opponent_speed := 11.0"
+    }]
+  };
+  const mock = mockFetch({}, patchProposal);
+  try {
+    const record = await generateReviewedCodeProposal({
+      task: { domain: "racing", objective: "Tune production AI opponent behavior." },
+      sourceSnapshot: {
+        repository: "Astrion-AGI/astrion-core",
+        baseRef: "feat/astrion-racing-foundation",
+        baseSha: "b".repeat(40),
+        files: [{ path: "games/astrion-racing/scripts/main.gd", sha, content: fullContent, reviewContent: [excerpt] }]
+      },
+      env, store, fetchImpl: mock.fetchImpl
+    });
+    assert.equal(record.status, "reviewed_pending_owner");
+    assert.equal(record.sourceSnapshot.files[0].content, fullContent);
+    assert.equal(record.proposal.files[0].resultSha, createHash("sha1").update(Buffer.concat([
+      Buffer.from("blob " + Buffer.byteLength(fullContent.replace("var opponent_speed := 10.0", "var opponent_speed := 11.0"), "utf8") + "\\0"),
+      Buffer.from(fullContent.replace("var opponent_speed := 10.0", "var opponent_speed := 11.0"), "utf8")
+    ])).digest("hex"));
+    const reviewInput = JSON.parse(mock.calls.find(call => call.host === "openrouter.ai").body.messages[1].content);
+    assert.equal(reviewInput.sourceSnapshot.files[0].fullContentSha, sha);
+    assert.match(reviewInput.sourceSnapshot.files[0].content, /opponent_speed := 10.0/);
+    const groqInput = JSON.parse(mock.calls.filter(call => call.host === "api.groq.com").at(-1).body.messages[1].content);
+    assert.deepEqual(groqInput.files[0].reviewContent, [excerpt]);
+    const attached = attachReviewedProposal(planningTask(), record, { actor: "evo-worker" });
+    assert.equal(attached.proposal.files[0].operation, "replace");
+    assert.equal(attached.proposal.files[0].resultSha, record.proposal.files[0].resultSha);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
