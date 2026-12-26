@@ -257,7 +257,7 @@
 ## 2026-12-27 — Production hero vehicle asset integrated
 - Integrated the original unbranded Spectral GT RS game-ready GLB under CC0 1.0 from source commit `34499c501908818a2b08e589a7aecf963343cee7`.
 - The GLB contains 258 mesh parts, 23 named PBR materials and four animation clips, including clearcoat paint, smoked glass, carbon weave, cockpit details, mechanical components, brake hardware and emissive lights.
-- Reconstructed the locally bundled GLB from five offline resource chunks using Godot 4.4's documented GLTFDocument.append_from_buffer/generate_scene API; no runtime network dependency is introduced.
+- Reconstructed the locally bundled GLB from six offline resource chunks using Godot 4.4's documented GLTFDocument.append_from_buffer/generate_scene API; no runtime network dependency is introduced.
 - Replaced the player's procedural blockout with the detailed imported vehicle while preserving the procedural fallback if the asset cannot load.
 - Reoriented the source +X-forward model to ASTRION's -Z-forward convention.
 - Grouped each front/rear tire, sidewall, brake disc, caliper, rim, spokes, hub and tread components under four wheel pivots; front pivots steer and all four spin from travelled distance.
