@@ -57,7 +57,7 @@ func _run_simulation() -> void:
 	_assert(sky_material != null and sky_material.sky_top_color != Color.BLACK, "The world must use a deliberate sky gradient.")
 	var canopies := race.find_child("TreeCanopies", true, false) as MultiMeshInstance3D
 	_assert(canopies != null and canopies.multimesh.use_colors, "Instanced tree canopies must support per-instance variation.")
-	_assert(race._box_material_cache.size() < 25, "Primitive vehicle parts must reuse shared PBR materials.")
+	_assert(race._box_material_cache.size() < 40, "Detailed player vehicle parts must remain within the expanded shared PBR material budget.")
 
 	var start_position: Vector3 = race.car.position
 	var start_opponents: Array = race.opponent_angles.duplicate()
