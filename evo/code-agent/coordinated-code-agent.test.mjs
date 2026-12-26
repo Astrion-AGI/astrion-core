@@ -1,0 +1,171 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { generateReviewedCodeProposal, attachReviewedProposal } from "./coordinated-code-agent.mjs";
+import {
+  createEngineeringTask, transitionEngineeringTask, recordEngineeringApproval,
+  consumeEngineeringApproval, getEngineeringTaskCapabilities
+} from "./engineering-orchestrator.mjs";
+
+const sourceContent = "export const steeringSign = 1;\n";
+const sourceSha = createHash("sha1").update(Buffer.concat([
+  Buffer.from("blob " + Buffer.byteLength(sourceContent, "utf8") + "\0"),
+  Buffer.from(sourceContent, "utf8")
+])).digest("hex");
+const proposal = {
+  objective: "Correct the driver-left steering basis.",
+  files: [{
+    path: "evo/racing/vehicle-controller.gd",
+    operation: "update",
+    expectedSha: sourceSha,
+    content: "export const steeringSign = -1;\n"
+  }]
+};
+const approvedReview = {
+  approvedForHumanReview: true,
+  summary: "The bounded change matches the inspected source and preserves the owner gate.",
+  disagreements: [], corrections: [], missingEvidence: [], safetyConcerns: [], recommendedNextSteps: []
+};
+const env = {
+  ASTRION_GROQ_API_KEY: "groq-test-key",
+  ASTRION_GROQ_FREE_TIER_CONFIRMED: "true",
+  ASTRION_OPENROUTER_API_KEY: "openrouter-test-key",
+  ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
+  ASTRION_CLOD_API_KEY: "clod-test-key",
+  ASTRION_CLOD_FREE_TIER_CONFIRMED: "true",
+  ASTRION_CLOUDFLARE_API_TOKEN: "cloudflare-test-token",
+  ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+  ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true"
+};
+function response(value) {
+  return { ok: true, async json() { return { choices: [{ message: { content: JSON.stringify(value) } }] }; } };
+}
+function snapshot() {
+  return {
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "feat/astrion-racing-foundation",
+    baseSha: "b".repeat(40),
+    files: [{ path: "evo/racing/vehicle-controller.gd", sha: sourceSha, content: sourceContent }]
+  };
+}
+async function makeStore() {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-reviewed-code-"));
+  return {
+    dir,
+    store: (await import("../browser-agent/multi-ai-coordinator.mjs")).createCoordinatorStore({
+      filePath: path.join(dir, "ledger.jsonl"),
+      usagePath: path.join(dir, "clod-usage.jsonl"),
+      cloudflareUsagePath: path.join(dir, "cloudflare-usage.jsonl")
+    })
+  };
+}
+function mockFetch(reviewOverrides = {}) {
+  const calls = [];
+  return {
+    calls,
+    fetchImpl: async (url, options) => {
+      const host = new URL(url).hostname;
+      calls.push({ host, body: JSON.parse(options.body) });
+      if (host === "api.groq.com") return response(proposal);
+      const output = { ...approvedReview, ...(reviewOverrides[host] || {}) };
+      return response(output);
+    }
+  };
+}
+function planningTask() {
+  let task = createEngineeringTask({
+    taskId: "racing-task-001",
+    objective: "Fix the reported steering direction in ASTRION Racing.",
+    requestedBy: "owner-123",
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "feat/astrion-racing-foundation"
+  });
+  task = transitionEngineeringTask(task, { to: "inspecting", actor: "evo-worker", message: "Inspected source." });
+  return transitionEngineeringTask(task, { to: "planning", actor: "evo-worker", message: "Planning complete." });
+}
+
+test("four providers review the exact code proposal and bind it into owner approval", async () => {
+  const { dir, store } = await makeStore();
+  const mock = mockFetch();
+  try {
+    const record = await generateReviewedCodeProposal({
+      task: {
+        domain: "racing",
+        objective: "Correct the left/right steering direction using the inspected source.",
+        context: "Godot Android racing game; preserve deterministic handling and Galaxy A07 performance.",
+        evidence: ["Founder reported inverted left/right touch steering."]
+      },
+      sourceSnapshot: snapshot(), env, store, fetchImpl: mock.fetchImpl
+    });
+    assert.equal(mock.calls.length, 4);
+    assert.deepEqual(mock.calls.map(call => call.host).sort(), [
+      "api.clod.io", "api.cloudflare.com", "api.groq.com", "openrouter.ai"
+    ].sort());
+    const reviewerInputs = mock.calls.filter(call => call.host !== "api.groq.com")
+      .map(call => call.body.messages[1].content);
+    assert.equal(new Set(reviewerInputs).size, 1, "all reviewers must inspect identical source and proposal bytes");
+    const input = JSON.parse(reviewerInputs[0]);
+    assert.equal(input.proposalHash, record.proposalHash);
+    assert.equal(input.sourceSnapshotHash, record.sourceSnapshotHash);
+    assert.equal(record.status, "reviewed_pending_owner");
+    assert.equal(record.authority.mayWriteFiles, false);
+    assert.equal(record.authority.mayExecute, false);
+    assert.equal(record.authority.mayApprove, false);
+
+    let task = attachReviewedProposal(planningTask(), record, { actor: "evo-worker" });
+    assert.equal(task.proposalHash, record.proposalHash);
+    assert.equal(task.sourceSnapshotHash, record.sourceSnapshotHash);
+    assert.equal(task.proposalBaseSha, record.baseSha);
+    assert.equal(task.reviewRecordId, record.id);
+    assert.equal(getEngineeringTaskCapabilities(task).canRequestApproval, true);
+    task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "evo-worker", message: "Reviewed proposal ready for owner." });
+    assert.throws(() => recordEngineeringApproval(task, {
+      approvedBy: "owner-123", taskHash: task.proposalHash, baseSha: "c".repeat(40),
+      expiresAt: Date.now() + 60_000
+    }), /exact reviewed base commit/);
+    task = recordEngineeringApproval(task, {
+      approvedBy: "owner-123", taskHash: task.proposalHash, baseSha: record.baseSha,
+      expiresAt: Date.now() + 60_000
+    });
+    task = consumeEngineeringApproval(task, { approvedBy: "owner-123", taskHash: task.proposalHash });
+    assert.equal(task.approvals[0].baseSha, record.baseSha);
+    assert.equal(getEngineeringTaskCapabilities(task).canExecuteCode, false, "one-use approval is consumed");
+    task = transitionEngineeringTask(task, { to: "executing", actor: "owner-123", message: "Owner approved exact proposal." });
+    assert.equal(task.state, "executing");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("rejects source snapshots whose Git blob SHA does not match their content before provider calls", async () => {
+  const { dir, store } = await makeStore();
+  let calls = 0;
+  try {
+    await assert.rejects(generateReviewedCodeProposal({
+      task: { domain: "racing", objective: "Inspect steering." },
+      sourceSnapshot: { ...snapshot(), files: [{ ...snapshot().files[0], sha: "c".repeat(40) }] },
+      env, store, fetchImpl: async () => { calls++; throw new Error("must not call providers"); }
+    }), /Git blob SHA does not match/);
+    assert.equal(calls, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("reviewer dissent prevents attachment to the engineering approval pipeline", async () => {
+  const { dir, store } = await makeStore();
+  const mock = mockFetch({ "api.clod.io": { approvedForHumanReview: false, safetyConcerns: ["The proposed change lacks a regression test."] } });
+  try {
+    const record = await generateReviewedCodeProposal({
+      task: { domain: "racing", objective: "Correct steering direction." },
+      sourceSnapshot: snapshot(), env, store, fetchImpl: mock.fetchImpl
+    });
+    assert.equal(record.status, "revision_required");
+    assert.throws(() => attachReviewedProposal(planningTask(), record, { actor: "evo-worker" }), /Only a unanimous/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
