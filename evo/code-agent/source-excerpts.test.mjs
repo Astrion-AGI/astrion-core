@@ -74,7 +74,7 @@ test("live Racing workflow is manual-only, read-only and preserves daily free-ti
   assert.match(workflow, /contents: read/);
   assert.match(workflow, /checks: read/);
   assert.match(workflow, /cancel-in-progress: false/);
-  assert.match(workflow, /actions\/cache@v4/);
+  assert.match(workflow, /actions\/cache@[a-f0-9]{40}/);
   assert.match(workflow, /astrion-racing-free-tier-usage-/);
   assert.doesNotMatch(workflow, /contents: write|pull-requests: write|deployments: write/);
 });
