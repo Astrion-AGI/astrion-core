@@ -185,3 +185,18 @@ test("failed or unverified artifact records cannot establish completion", () => 
   assert.equal(result.decision, "reject");
   assert.ok(result.findings.some(item => item.code === "FALSE_COMPLETION"));
 });
+
+test("rejects duplicate factual and action claim identifiers", () => {
+  assert.throws(() => evaluateSentry({
+    claims: [
+      { id: "same", text: "First assertion", evidenceRefs: ["claim:source-1"] },
+      { id: "same", text: "Second assertion", evidenceRefs: ["claim:source-1"] }
+    ], trustedEvidence: evidence
+  }), /Duplicate factual claim ID/);
+  assert.throws(() => evaluateSentry({
+    actionClaims: [
+      { id: "same-action", status: "pending" },
+      { id: "same-action", status: "succeeded" }
+    ], trustedEvidence: evidence
+  }), /Duplicate action claim ID/);
+});
