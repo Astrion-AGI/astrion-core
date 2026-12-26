@@ -35,9 +35,9 @@ void fragment() {
 	float puddle_mask = smoothstep(0.73, 0.91, puddle_noise) * 0.42;
 	float aggregate_detail = (aggregate - 0.5) * 0.16 + (micro_grain - 0.5) * 0.035;
 	float surface_value = 0.91 + broad_variation * 0.16 + aggregate_detail;
-	vec3 asphalt_base = vec3(0.105, 0.12, 0.145) * surface_value;
-	vec3 rubber = vec3(0.052, 0.061, 0.078) * surface_value;
-	vec3 wet_surface = vec3(0.105, 0.125, 0.155) * surface_value;
+	vec3 asphalt_base = vec3(0.16, 0.175, 0.20) * surface_value;
+	vec3 rubber = vec3(0.085, 0.095, 0.115) * surface_value;
+	vec3 wet_surface = vec3(0.15, 0.17, 0.20) * surface_value;
 	vec3 dry_road = mix(asphalt_base, rubber, rubber_streak * 0.28);
 	ALBEDO = mix(dry_road, wet_surface, puddle_mask);
 	ROUGHNESS = mix(0.76 - aggregate * 0.12, 0.2, puddle_mask);
