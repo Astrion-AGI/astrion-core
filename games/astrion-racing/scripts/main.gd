@@ -834,12 +834,59 @@ func _build_start_arch() -> void:
 	arch_title.rotation.y = -PI * 0.5
 	arch.add_child(arch_title)
 
+
+func _make_hypercar_body_mesh() -> ArrayMesh:
+	# Longitudinal profile: half-width, vertical radius and centre height,
+	# sampled from the pointed front splitter to the broad rear haunch.
+	var profile: Array[Vector3] = [
+		Vector3(0.36, 0.13, -2.38),
+		Vector3(0.72, 0.24, -2.08),
+		Vector3(0.98, 0.31, -1.48),
+		Vector3(1.04, 0.34, -0.72),
+		Vector3(1.02, 0.34, 0.42),
+		Vector3(0.98, 0.32, 1.35),
+		Vector3(0.88, 0.28, 2.02),
+		Vector3(0.62, 0.19, 2.36)
+	]
+	var ring_segments := 24
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring_index in range(profile.size() - 1):
+		var first: Vector3 = profile[ring_index]
+		var second: Vector3 = profile[ring_index + 1]
+		for segment_index in range(ring_segments):
+			var angle_a := TAU * float(segment_index) / float(ring_segments)
+			var angle_b := TAU * float(segment_index + 1) / float(ring_segments)
+			var a := Vector3(first.x * cos(angle_a), 0.20 + first.y * sin(angle_a), first.z)
+			var b := Vector3(first.x * cos(angle_b), 0.20 + first.y * sin(angle_b), first.z)
+			var c := Vector3(second.x * cos(angle_a), 0.20 + second.y * sin(angle_a), second.z)
+			var d := Vector3(second.x * cos(angle_b), 0.20 + second.y * sin(angle_b), second.z)
+			surface.add_vertex(a)
+			surface.add_vertex(b)
+			surface.add_vertex(c)
+			surface.add_vertex(b)
+			surface.add_vertex(d)
+			surface.add_vertex(c)
+	surface.generate_normals()
+	var result := surface.commit()
+	return result
+
 func _build_car() -> void:
 	car = Node3D.new()
 	add_child(car)
 
-	# Rounded continuous body shell replaces the old hard-edged rectangular slab.
-	_add_ellipsoid_part(car, "PlayerSculptedBody", Vector3(2.12, 0.58, 4.72), Vector3(0.0, 0.13, 0.0), Color(0.035, 0.28, 0.82), 0.22, 0.58)
+	# Original continuous multi-section hypercar shell with a tapered nose,
+	# sculpted shoulder volume and a wide rear haunch; no primitive sphere body.
+	var body_shell := MeshInstance3D.new()
+	body_shell.name = "PlayerSculptedBody"
+	body_shell.mesh = _make_hypercar_body_mesh()
+	var body_finish := _material(Color(0.025, 0.19, 0.68), 0.22)
+	body_finish.metallic = 0.72
+	body_finish.clearcoat_enabled = true
+	body_finish.clearcoat = 0.72
+	body_finish.clearcoat_roughness = 0.16
+	body_shell.material_override = body_finish
+	car.add_child(body_shell)
 	for x in [-0.94, 0.94]:
 		for z in [-1.38, 1.38]:
 			_add_ellipsoid_part(car, "WheelArch", Vector3(0.34, 0.34, 0.76), Vector3(x, 0.08, z), Color(0.035, 0.28, 0.82), 0.24, 0.58)
