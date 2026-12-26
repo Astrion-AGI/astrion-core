@@ -14,7 +14,7 @@ import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
-import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
+import { createCodespacesCommandHandler } from "./codespaces-command.mjs";\nimport { createGitHubActionsCommandHandler } from "./github-actions-command.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
@@ -34,7 +34,7 @@ if (!BASE.startsWith("https://") || !KEY) {
 }
 
 const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
-const handleCodespacesCommand = createCodespacesCommandHandler();
+const handleCodespacesCommand = createCodespacesCommandHandler();\nconst handleGitHubActionsCommand = createGitHubActionsCommandHandler();
 
 await writeFile(WORKER_PIDFILE, String(process.pid), { mode: 0o600 });
 
