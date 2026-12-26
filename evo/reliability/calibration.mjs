@@ -47,15 +47,21 @@ export function evaluateConfidenceCalibration({
   }));
   let squaredError = 0;
   let accepted = 0;
+  const predictionIds = new Set();
+  const usedEvidenceRefs = new Set();
 
   for (const prediction of predictions) {
     if (!prediction || typeof prediction !== "object") throw new TypeError("Each prediction must be an object.");
-    requiredText(prediction.id, "Prediction ID");
+    const predictionId = requiredText(prediction.id, "Prediction ID");
+    if (predictionIds.has(predictionId)) throw new Error("Duplicate prediction ID: " + predictionId);
+    predictionIds.add(predictionId);
     const confidence = prediction.confidence;
     if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
       throw new RangeError("Each prediction confidence must be between 0 and 1.");
     }
     const ref = requiredText(prediction.evidenceRef, "Prediction evidence reference");
+    if (usedEvidenceRefs.has(ref)) throw new Error("Each calibration prediction requires a distinct outcome evidence reference.");
+    usedEvidenceRefs.add(ref);
     if (!evidence.has(ref)) throw new Error("Prediction " + prediction.id + " has no trusted outcome evidence.");
     const outcome = evidence.get(ref);
     let actual;
