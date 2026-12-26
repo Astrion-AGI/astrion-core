@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SentryEvidenceRegistry } from "./evidence-registry.mjs";
+import { SentryFailureMemory } from "./failure-memory.mjs";
 import { reviewModelResponse, assertModelResponseAcceptable } from "./response-gate.mjs";
 
 function registryWithSource() {
@@ -56,4 +57,27 @@ test("requires actual response text before evaluation", () => {
     claimInventoryComplete: true,
     evidenceRegistry: registryWithSource()
   }), /completed model response is required/);
+});
+
+test("response gate blocks strategies repeated in host-verified failure memory", () => {
+  const registry = new SentryEvidenceRegistry();
+  registry.recordCheckResult({ ref: "check:timeout", checkName: "provider-timeout", status: "failed" });
+  registry.recordTestResult({ ref: "test:retry", testName: "provider-retry", status: "failed" });
+  const memory = new SentryFailureMemory();
+  memory.recordVerifiedFailure({
+    strategy: "retry same provider", failureCode: "TIMEOUT", summary: "Provider timed out",
+    evidenceRefs: ["check:timeout"], trustedEvidence: registry.snapshot(), verifiedByHost: true
+  });
+  memory.recordVerifiedFailure({
+    strategy: "retry same provider", failureCode: "RETRY_LOOP", summary: "Retry loop repeated",
+    evidenceRefs: ["test:retry"], trustedEvidence: registry.snapshot(), verifiedByHost: true
+  });
+  const result = reviewModelResponse({
+    responseText: "I will retry the same provider again.",
+    claimInventoryComplete: true, claims: [],
+    proposedStrategy: "retry same provider", failureMemory: memory,
+    evidenceRegistry: registry
+  });
+  assert.equal(result.decision, "correct");
+  assert.ok(result.findings.some(item => item.code === "REPEATED_FAILED_STRATEGY"));
 });
