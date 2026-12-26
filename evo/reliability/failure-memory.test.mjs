@@ -38,9 +38,12 @@ test("fingerprints normalized strategy and failure code while counting repeated 
     evidenceRefs: ["ci:run-1"], trustedEvidence: failedEvidence, verifiedByHost: true
   };
   memory.recordVerifiedFailure(input);
-  assert.throws(() => memory.recordVerifiedFailure({
-    ...input, strategy: "  retry   SAME provider "
-  }), /already recorded/);
+  const repeated = memory.recordVerifiedFailure({
+    ...input, strategy: "  retry   SAME provider ", evidenceRefs: ["ci:run-4"], trustedEvidence: repeatFailureEvidence
+  });
+  assert.equal(memory.size, 1);
+  assert.equal(repeated.occurrenceCount, 2);
+  assert.equal(memory.priorFailuresFor("Retry same provider").length, 2);
 });
 
 test("corrections require separate trusted success evidence and remain immutable", () => {
