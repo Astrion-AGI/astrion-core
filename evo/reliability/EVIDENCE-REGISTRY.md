@@ -6,7 +6,8 @@ The `SentryEvidenceRegistry` is a host-side append-only index. The controlled ap
 - `recordCiRun`: records the actual GitHub Actions conclusion.
 - `recordArtifact`: requires an explicit host-side verification flag.
 - `snapshot`: exposes only reference and evidence kind to the evaluator.
-- `auditSnapshot`: exposes observer, outcome, and recording timestamp for audit logs.
+- `auditSnapshot`: exposes observer, outcome, and host-assigned recording timestamp for audit logs.
+- Recording timestamps are assigned inside the registry; caller-supplied timestamps are ignored. Authenticated snapshot restoration preserves the original host timestamps.
 
 The registry rejects duplicate references, unsupported evidence kinds, unverified artifacts, and capacity overflow. Failed CI is retained as evidence but is not accepted as successful completion evidence.
 
