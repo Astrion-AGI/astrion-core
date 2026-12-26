@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { requestModelPlan } from "../browser-agent/model-providers.mjs";
 import { createCoordinatorStore, resolveCoordinatorDecision } from "../browser-agent/multi-ai-coordinator.mjs";
 import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
-import { generateCodeTask } from "./autonomous-agent.mjs";
+import { generateCodeTask, repairCodeTask } from "./autonomous-agent.mjs";
 import { attachEngineeringPlan, attachEngineeringProposal } from "./engineering-orchestrator.mjs";
 import { validateCodeTask } from "./write-policy.mjs";
 
@@ -46,7 +46,7 @@ function gitBlobSha(content) {
 
 function validateTask(task) {
   if (!task || typeof task !== "object" || Array.isArray(task) ||
-      Object.keys(task).some(key => !["domain", "objective", "context", "evidence"].includes(key))) {
+      Object.keys(task).some(key => !["domain", "objective", "context", "evidence", "repair"].includes(key))) {
     throw new Error("Code-review task contains unsupported fields.");
   }
   if (!["engineering", "racing"].includes(task.domain)) throw new Error("Coordinated code proposals support engineering or racing tasks only.");
@@ -57,7 +57,23 @@ function validateTask(task) {
   if (!Array.isArray(evidence) || evidence.length > 12 || evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 700)) {
     throw new Error("Code-review evidence must contain at most 12 bounded text items.");
   }
-  return { domain: task.domain, objective: task.objective.trim(), context: context.trim(), evidence: evidence.map(item => item.trim()) };
+  let repair = null;
+  if (task.repair !== undefined) {
+    const value = task.repair;
+    if (!value || typeof value !== "object" || Array.isArray(value) ||
+        Object.keys(value).some(key => !["previousProposal", "testOutput", "attempt"].includes(key)) ||
+        !value.previousProposal || typeof value.previousProposal !== "object" || Array.isArray(value.previousProposal) ||
+        typeof value.testOutput !== "string" || !value.testOutput.trim() || value.testOutput.length > 24_000 ||
+        !Number.isInteger(value.attempt) || value.attempt < 1 || value.attempt > 2) {
+      throw new Error("A coordinated repair requires the exact previous proposal, bounded test output and attempt 1–2.");
+    }
+    repair = {
+      previousProposal: validateCodeTask(value.previousProposal),
+      testOutput: value.testOutput.slice(-24_000),
+      attempt: value.attempt
+    };
+  }
+  return { domain: task.domain, objective: task.objective.trim(), context: context.trim(), evidence: evidence.map(item => item.trim()), ...(repair ? { repair } : {}) };
 }
 
 function validateSourceSnapshot(snapshot, domain = null) {
@@ -146,14 +162,27 @@ export async function generateReviewedCodeProposal({
   assertFreeProvider("cloudflare", env);
 
   const codeGoal = (safeTask.objective + (safeTask.context ? "\n" + safeTask.context : "")).slice(0, 1000);
-  const generatedProposal = await generateCodeTask({
-    goal: codeGoal,
-    files: safeSnapshot.files,
-    provider: "groq",
-    model: groq.model,
-    env,
-    fetchImpl
-  });
+  const generatedProposal = safeTask.repair
+    ? await repairCodeTask({
+        goal: codeGoal,
+        previousTask: safeTask.repair.previousProposal,
+        files: safeSnapshot.files,
+        testOutput: safeTask.repair.testOutput,
+        attempt: safeTask.repair.attempt,
+        provider: "groq",
+        model: groq.model,
+        env,
+        fetchImpl
+      })
+    : await generateCodeTask({
+        goal: codeGoal,
+        files: safeSnapshot.files,
+        provider: "groq",
+        model: groq.model,
+        env,
+        fetchImpl
+      });
+  if (!generatedProposal) throw new Error("Groq returned no safe repair proposal from the supplied test evidence.");
   const proposal = validateProposalAgainstSnapshot({
     ...generatedProposal,
     objective: safeTask.objective
@@ -165,7 +194,12 @@ export async function generateReviewedCodeProposal({
     sourceSnapshot: safeSnapshot,
     sourceSnapshotHash,
     proposal,
-    proposalHash
+    proposalHash,
+    repair: safeTask.repair ? {
+      attempt: safeTask.repair.attempt,
+      previousProposalHash: createHash("sha256").update(JSON.stringify(safeTask.repair.previousProposal)).digest("hex"),
+      testFailure: safeTask.repair.testOutput.slice(-1500)
+    } : null
   };
   const reviewInputText = JSON.stringify(reviewInput);
   if (reviewInputText.length > MAX_REVIEW_INPUT_CHARS) throw new Error("Exact source and code proposal exceed the 11.5 KB independent-review bound.");
@@ -219,6 +253,7 @@ export async function generateReviewedCodeProposal({
       proposalHash,
       sourceSnapshot: safeSnapshot,
       proposal,
+      repairAttempt: safeTask.repair?.attempt ?? 0,
       decision,
       status: decision.status,
       workers: {
@@ -263,7 +298,8 @@ export function attachReviewedProposal(task, reviewRecord, { actor, at = new Dat
   ];
   let next = attachEngineeringPlan(task, plan, { actor, at });
   next = attachEngineeringProposal(next, proposal, {
-    actor, at, sourceSnapshotHash, baseSha: snapshot.baseSha, reviewRecordId: reviewRecord.id
+    actor, at, repairAttempt: reviewRecord.repairAttempt ?? 0,
+    sourceSnapshotHash, baseSha: snapshot.baseSha, reviewRecordId: reviewRecord.id
   });
   return next;
 }
