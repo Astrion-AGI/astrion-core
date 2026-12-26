@@ -93,6 +93,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
     throw error;
   }
   const selectedModel = model || (provider === "openrouter" ? env.ASTRION_OPENROUTER_MODEL : (config.modelEnv ? env[config.modelEnv] : "")) || env.ASTRION_EVO_MODEL || config.defaultModel;
+  const prompt = typeof input === "string" ? input : JSON.stringify(input);
   if (provider === "cloudflare") {
     if (env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED !== "true") throw new Error("Cloudflare free-tier use is not explicitly confirmed; no provider request was sent.");
     const accountId = typeof env.ASTRION_CLOUDFLARE_ACCOUNT_ID === "string" ? env.ASTRION_CLOUDFLARE_ACCOUNT_ID.trim() : "";
@@ -103,7 +104,6 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
   if (config.freeOnly && selectedModel !== "openrouter/free" && !selectedModel.endsWith(":free")) {
     throw new TypeError("OpenRouter is restricted to explicitly free models; use openrouter/free or a :free model ID.");
   }
-  const prompt = typeof input === "string" ? input : JSON.stringify(input);
   let headers;
   let body;
   if (config.kind === "responses") {
@@ -146,6 +146,11 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
 }
 
 export function extractProviderText(provider, data) {
+  if (provider === "cloudflare") {
+    if (typeof data?.result?.response === "string") return data.result.response.trim();
+    const cloudflareContent = data?.result?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.message?.content;
+    return typeof cloudflareContent === "string" ? cloudflareContent.trim() : "";
+  }
   if (provider === "openai") {
     if (typeof data?.output_text === "string" && data.output_text.trim()) return data.output_text;
     const parts = [];
