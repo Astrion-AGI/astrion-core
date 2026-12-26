@@ -87,3 +87,6 @@ SentryRuntime combines evidence registration, append-only verified failure memor
 ## Engineering task enforcement
 
 The engineering orchestrator persists SENTRY evidence and failure events inside the serializable task state. A failed task can be recorded atomically with failEngineeringTask(); a proposal can be checked against the task's verified history by passing proposedStrategy to attachEngineeringProposal(). The autonomous code generator and repairer accept the same host-owned failure memory and reject a repeated strategy before invoking the model provider.
+## Calibration-aware confidence
+
+When a SENTRY runtime has enough resolved prediction/outcome samples, it automatically supplies the host-generated calibration report to response review. If recent verified outcomes show poor calibration, a high-confidence response receives a CALIBRATION_WARNING finding. Small samples remain marked insufficient_data and do not trigger this warning.
