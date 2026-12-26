@@ -4,7 +4,7 @@ import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
 import {
   createEngineeringTask, validateEngineeringPlan, attachEngineeringPlan, attachEngineeringProposal,
   transitionEngineeringTask, failEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval,
-  getEngineeringTaskCapabilities, recordEngineeringFailure, ENGINEERING_ORCHESTRATOR_POLICY
+  getEngineeringTaskCapabilities, recordEngineeringFailure, recordEngineeringEvidence, ENGINEERING_ORCHESTRATOR_POLICY
 } from "./engineering-orchestrator.mjs";
 
 const owner = "owner-123";
@@ -197,4 +197,27 @@ test("failed-task transition atomically records trusted failure history", () => 
   assert.equal(failed.state, "failed");
   assert.equal(failed.sentryFailureEvents.length, 1);
   assert.equal(failed.sentryEvidence[0].outcome, "failed");
+});
+test("persists complete trusted evidence so the host can restore the completion gate", () => {
+  let task = planningTask();
+  const registry = new SentryEvidenceRegistry();
+  registry.recordArtifact({ ref: "artifact:persisted-task", artifactType: "approved engineering workspace", verifiedByHost: true });
+  registry.recordTestResult({ ref: "test:persisted-task", testName: "engineering regression suite", status: "success" });
+  task = recordEngineeringEvidence(task, { evidenceRegistry: registry, actor: "host", at });
+  assert.equal(task.sentryEvidence.length, 2);
+  assert.ok(task.sentryEvidence.every(item => item.observer && item.recordedAt));
+  const restored = SentryEvidenceRegistry.restore({ records: task.sentryEvidence, verifiedByHost: true });
+  task = attachEngineeringPlan(task, plan, { actor: "worker", at });
+  task = attachEngineeringProposal(task, proposal, { actor: "worker", at });
+  task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "worker", message: "Ready.", at });
+  task = recordEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 60_000, at });
+  task = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash });
+  task = transitionEngineeringTask(task, { to: "executing", actor: owner, message: "Approved.", at });
+  task = transitionEngineeringTask(task, { to: "testing", actor: "worker", message: "Tests started.", at });
+  const completed = transitionEngineeringTask(task, {
+    to: "ready_for_review", actor: "worker", message: "Verified.",
+    evidence: { artifactRef: "artifact:persisted-task", checkRefs: ["test:persisted-task"] },
+    evidenceRegistry: restored, at
+  });
+  assert.equal(completed.result.sentryEvaluation.decision, "accept");
 });
