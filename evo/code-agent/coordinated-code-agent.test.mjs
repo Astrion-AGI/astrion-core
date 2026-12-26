@@ -257,8 +257,12 @@ test("incomplete Groq engineering plans fail closed before code generation or re
 });
 
 test("free-tier quota exhaustion blocks reviewer dispatch and proposal attachment", async () => {
-  const { dir, store } = await makeStore();
-  store.reserveClodDailySlot = async () => false;
+  const { dir } = await makeStore();
+  const store = {
+    reserveClodDailySlot: async () => false,
+    reserveCloudflareDailySlot: async () => true,
+    append: async () => {}
+  };
   const mock = mockFetch();
   try {
     await assert.rejects(generateReviewedCodeProposal({
