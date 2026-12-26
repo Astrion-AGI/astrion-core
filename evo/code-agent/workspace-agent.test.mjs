@@ -28,7 +28,7 @@ async function initRepo() {
   await git(["config", "user.name", "EVO Test"]);
   await writeFile(path.join(repo, "evo", "code-agent", "base.mjs"), "export const base = true;\n");
   await mkdir(path.join(repo, "games", "astrion-racing", "scripts"), { recursive: true });
-  await writeFile(path.join(repo, "games", "astrion-racing", "scripts", "main.gd"), "extends Node3D\\nvar steering_sign := 1.0\\n");
+  await writeFile(path.join(repo, "games", "astrion-racing", "scripts", "main.gd"), "extends Node3D\nvar steering_sign := 1.0\\n");
   await git(["add", "."]);
   await git(["commit", "-m", "test baseline"]);
 }
@@ -46,7 +46,7 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   const task = { objective: "Add a small generated helper and Godot source file", files: [
     { path: "evo/code-agent/generated.mjs", operation: "create", content: "export const generated = 42;\n" },
     { path: "games/astrion-racing/scripts/lab/generated_test.gd", operation: "create", content: "extends Node\nvar generated_value := 42\n" },
-    { path: "games/astrion-racing/scripts/main.gd", operation: "replace", expectedSha: blobSha("extends Node3D\\nvar steering_sign := 1.0\\n"), search: "var steering_sign := 1.0", replace: "var steering_sign := 0.9", resultSha: blobSha("extends Node3D\\nvar steering_sign := 0.9\\n") }
+    { path: "games/astrion-racing/scripts/main.gd", operation: "replace", expectedSha: blobSha("extends Node3D\nvar steering_sign := 1.0\\n"), search: "var steering_sign := 1.0", replace: "var steering_sign := 0.9", resultSha: blobSha("extends Node3D\nvar steering_sign := 0.9\\n") }
   ] };
   const normalized = { objective: task.objective, files: task.files };
   const ownerId = "00000000-0000-4000-8000-000000000001";
@@ -75,7 +75,7 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
     { path: "evo/code-agent/generated.mjs", operation: "update", content: "export const generated = 43;\\n", expectedSha: created.sha },
     { path: "games/astrion-racing/scripts/lab/generated_test.gd", operation: "replace",
       expectedSha: godotCreated.sha, search: "generated_value := 42", replace: "generated_value := 43",
-      resultSha: blobSha("extends Node\\nvar generated_value := 43\\n") }
+      resultSha: blobSha("extends Node\nvar generated_value := 43\\n") }
   ] };
   const repairApproval = {
     taskId, branch: approval.branch, baseSha: result.baseSha,
