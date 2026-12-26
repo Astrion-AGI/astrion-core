@@ -144,7 +144,7 @@ export function evaluateSentry(input = {}) {
   }
   const repeated = strategy !== null && failures.filter(item => {
     if (typeof item === "string") return normalized(item) === strategy;
-    return item && typeof item.strategy === "string" && normalized(item.strategy) === strategy && item.outcome !== "succeeded";
+    return item && typeof item.strategy === "string" && normalized(item.strategy) === strategy && item.outcome === "failed";
   }).length;
   if (repeated >= 2) findings.push(finding("REPEATED_FAILED_STRATEGY", "high", "The proposed strategy repeats an approach that has already failed at least twice."));
 
