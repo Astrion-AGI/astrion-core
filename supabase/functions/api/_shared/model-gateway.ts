@@ -120,15 +120,17 @@ export class ResponsesApiAdapter implements ModelAdapter {
       signal: AbortSignal.timeout(20000),
       });
     } catch (error) {
+      const providerLabel = this.provider === "groq" ? "Groq" : this.provider;
       const isTimeout = error instanceof Error &&
         (error.name === "TimeoutError" || error.name === "AbortError");
-      if (isTimeout) throw new Error(this.provider + " request timed out after 20 seconds. No retry or fallback was attempted.");
-      throw new Error(this.provider + " connection failed before a response was received.");
+      if (isTimeout) throw new Error(providerLabel + " request timed out after 20 seconds. No retry or fallback was attempted.");
+      throw new Error(providerLabel + " connection failed before a response was received.");
     }
     if (!response.ok) {
       if (this.provider === "groq" && response.status === 429) throw new Error("Groq free-tier quota or rate limit was exceeded (HTTP 429). No retry or fallback was attempted.");
       if (this.provider === "groq" && response.status === 503) throw new Error("Groq is temporarily overloaded (HTTP 503). No retry or fallback was attempted.");
-      throw new Error(this.provider + " could not complete the request (HTTP " + response.status + ").");
+      const providerLabel = this.provider === "groq" ? "Groq" : this.provider;
+      throw new Error(providerLabel + " could not complete the request (HTTP " + response.status + ").");
     }
     const result = await response.json() as Record<string, unknown>;
     const output = Array.isArray(result.output) ? result.output : [];
