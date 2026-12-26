@@ -17,7 +17,7 @@ test("reviews a response using only host-controlled evidence", () => {
   const result = reviewModelResponse({
     responseText: "The official documentation confirms the setting.",
     claimInventoryComplete: true,
-    claims: [{ id: "c1", text: "The documentation confirms the setting.", evidenceRefs: ["source:official"] }],
+    claims: [{ id: "c1", text: "The official documentation confirms the setting.", evidenceRefs: ["source:official"] }],
     evidenceRegistry: registry
   });
   assert.equal(result.decision, "accept");
