@@ -60,7 +60,7 @@ function validateTask(task) {
   return { domain: task.domain, objective: task.objective.trim(), context: context.trim(), evidence: evidence.map(item => item.trim()) };
 }
 
-function validateSourceSnapshot(snapshot) {
+function validateSourceSnapshot(snapshot, domain = null) {
   if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot) ||
       Object.keys(snapshot).some(key => !["repository", "baseRef", "baseSha", "files"].includes(key))) {
     throw new Error("An exact repository source snapshot is required.");
@@ -92,6 +92,9 @@ function validateSourceSnapshot(snapshot) {
     if (totalBytes > MAX_SOURCE_BYTES) throw new Error("Relevant source snapshot exceeds the 6.5 KB review bound.");
     return { path: file.path, sha: file.sha.toLowerCase(), content: file.content };
   }).sort((a, b) => a.path.localeCompare(b.path));
+  if (domain === "racing" && files.some(file => !file.path.startsWith("games/astrion-racing/"))) {
+    throw new Error("ASTRION Racing proposals are restricted to the games/astrion-racing source tree.");
+  }
   return { repository: snapshot.repository, baseRef: snapshot.baseRef, baseSha: snapshot.baseSha.toLowerCase(), files };
 }
 
@@ -135,8 +138,8 @@ export async function generateReviewedCodeProposal({
 } = {}) {
   const normalizedTask = validateTask(task);
   const safeTask = JSON.parse(guarded(normalizedTask, "evo-code-task", "user"));
-  const snapshot = validateSourceSnapshot(sourceSnapshot);
-  const safeSnapshot = JSON.parse(guarded(snapshot, "evo-code-source", "repository"));
+  const snapshot = validateSourceSnapshot(sourceSnapshot, normalizedTask.domain);
+  const safeSnapshot = validateSourceSnapshot(JSON.parse(guarded(snapshot, "evo-code-source", "repository")), normalizedTask.domain);
   const groq = assertFreeProvider("groq", env);
   assertFreeProvider("openrouter", env);
   assertFreeProvider("clod", env);
@@ -163,6 +166,7 @@ export async function generateReviewedCodeProposal({
   const reviewInputText = JSON.stringify(reviewInput);
   if (reviewInputText.length > MAX_REVIEW_INPUT_CHARS) throw new Error("Exact source and code proposal exceed the 11.5 KB independent-review bound.");
   const guardedReviewInput = guarded(reviewInputText, "evo-code-review", "document");
+  if (guardedReviewInput !== reviewInputText) throw new Error("Security Guardian altered the exact source or proposal bytes; review is blocked.");
   const clod = PROVIDERS.clod;
   const cloudflare = PROVIDERS.cloudflare;
   if (!await store.reserveClodDailySlot({ limit: 10, date: now().toISOString().slice(0, 10) })) {
@@ -238,7 +242,7 @@ export function attachReviewedProposal(task, reviewRecord, { actor, at = new Dat
   if (!task || task.state !== "planning" || task.repository !== reviewRecord.repository || task.baseRef !== reviewRecord.baseRef) {
     throw new Error("The engineering task must be planning on the exact reviewed repository and base ref.");
   }
-  const snapshot = validateSourceSnapshot(reviewRecord.sourceSnapshot);
+  const snapshot = validateSourceSnapshot(reviewRecord.sourceSnapshot, reviewRecord.domain);
   const sourceSnapshotHash = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
   if (sourceSnapshotHash !== reviewRecord.sourceSnapshotHash || snapshot.baseSha !== reviewRecord.baseSha) {
     throw new Error("Reviewed source snapshot hash or base commit does not match the audit record.");
