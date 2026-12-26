@@ -154,7 +154,7 @@ export async function runSpecialistReview({ brief, assignments, invokeSpecialist
  */
 export async function executeAndPersistSpecialistTeam({ ownerId, runId, brief, assignments, invokeSpecialist,
   runStore, provenance, evidenceRegistry, signal, timeoutMs = DEFAULT_DEADLINE_MS,
-  maxConcurrency = 4, maxProviderCalls = 5 } = {}) {
+  maxConcurrency = 4, maxProviderCalls = 5, reviewerDecisions = [] } = {}) {
   if (!Array.isArray(assignments) || assignments.length > 4) throw new TypeError("At most four specialist assignments are supported.");
   const challenger = assignments.find(item => item.role === "challenger");
   const canCrossReview = Boolean(challenger && assignments.length > 0);
@@ -169,9 +169,14 @@ export async function executeAndPersistSpecialistTeam({ ownerId, runId, brief, a
     crossReview = await runOne(challenger, brief, invokeSpecialist, { timeoutMs, signal },
       { phase: "cross_review", crossReviewPacket: packet });
   }
-  const result = { ...firstPass, crossReview, replayable: true };
+  const combined = { ...firstPass, crossReview,
+    disagreements: [...firstPass.disagreements, ...(crossReview?.disagreements || []).map(item => ({ role: "challenger_cross_review", item }))],
+    evidenceNeeded: [...firstPass.evidenceNeeded, ...(crossReview?.evidenceNeeded || [])] };
+  combined.runHash = digest(combined);
+  const coordinatorSynthesis = synthesizeSpecialistRun({ run: combined });
+  const result = { ...combined, coordinatorSynthesis, reviewerDecisions: safeClone(reviewerDecisions), replayable: true };
   result.runHash = digest(result);
-  const persisted = await persistSpecialistRun({ ownerId, runId, brief, assignments, result, provenance, store: runStore });
+  const persisted = await persistSpecialistRun({ ownerId, runId, brief, assignments, result, provenance, reviewerDecisions, store: runStore });
   if (evidenceRegistry) {
     recordSpecialistRunInSentry({ evidenceRegistry, runId, outcome: result.failedCount === assignments.length ? "failed" : "success", hostObserved: true });
   }
@@ -194,6 +199,28 @@ export function buildSpecialistSynthesis({ run, synthesis }) {
     recommendedNextStep: synthesis.recommendedNextStep.slice(0, 1000),
     confidence: synthesis.confidence, limitations: synthesis.limitations.slice(0, 2000),
     authority: "advisory_only", mayAuthorizeWrites: false, mayCertifyCompletion: false });
+}
+
+export function synthesizeSpecialistRun({ run } = {}) {
+  if (!run || !Array.isArray(run.synthesisInput) || !Array.isArray(run.disagreements) || !Array.isArray(run.evidenceNeeded)) {
+    throw new TypeError("A specialist run with normalized findings is required.");
+  }
+  const findings = run.synthesisInput.flatMap(item => item.findings.map(finding => ({
+    role: item.role, provider: item.provider, finding
+  })));
+  const confidence = run.synthesisInput.length
+    ? Math.min(...run.synthesisInput.map(item => Number.isFinite(item.confidence) ? item.confidence : 0))
+    : 0;
+  const recommendedNextStep = run.failedCount > 0
+    ? "Resolve provider failures and obtain missing specialist reviews before relying on this result."
+    : run.disagreements.length > 0
+      ? "Resolve the recorded disagreements and collect the missing evidence before proposing changes."
+      : "Validate the findings against host-observed evidence before preparing an owner-approval proposal.";
+  return buildSpecialistSynthesis({ run, synthesis: {
+    findings, disagreements: run.disagreements, evidenceNeeded: run.evidenceNeeded,
+    recommendedNextStep, confidence,
+    limitations: "Deterministic aggregation of advisory model outputs. No model finding is host-verified evidence."
+  }});
 }
 
 export const SPECIALIST_LIMITS = Object.freeze({ maxContextBytes: MAX_CONTEXT_BYTES, maxResponseBytes: MAX_RESPONSE_BYTES,
