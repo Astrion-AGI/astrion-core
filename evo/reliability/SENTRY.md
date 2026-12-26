@@ -94,3 +94,8 @@ When a SENTRY runtime has enough resolved prediction/outcome samples, it automat
 ## Model-declared claim inventories
 
 A model returning JSON such as `claims: [...]` and `claim_inventory_complete: true` has not independently verified that it listed every factual statement in its own response. Integrations must not forward that boolean as trusted completeness. Use `reviewModelDeclaredClaims()` for model-supplied structured inventories: SENTRY checks each supplied claim against host evidence but always marks the inventory incomplete and records the model's assertion as untrusted metadata. The E.V.O. improvement API follows this rule. Only `reviewExtractedResponse()`, backed by a separately validated host-controlled extractor, can report host extraction completeness. Even then, semantic completeness depends on the extractor's independently tested quality.
+
+
+## Independent critic trust boundary
+
+The optional critic is a warning source, not an authority. Its claims about objective preservation and constraint coverage are ignored. If these checks are requested, only a host-controlled `inspectResponse` callback may certify them; without that callback, SENTRY adds a review finding. Extracted claims must quote normalized literal spans from the reviewed response. Distinct primary/critic model identifiers are only declared metadata and do not prove independent weights, provider, execution, or context; the result exposes `independenceVerified: false` unless a future host verifier establishes it.
