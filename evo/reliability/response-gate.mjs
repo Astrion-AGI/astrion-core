@@ -19,6 +19,7 @@ export function reviewModelResponse({
   completionClaim,
   proposedStrategy,
   priorFailures = [],
+  failureMemory,
   confidence,
   consistencySignals = [],
   evidenceRegistry
@@ -42,6 +43,7 @@ export function reviewModelResponse({
     completionClaim,
     proposedStrategy,
     priorFailures,
+    failureMemory,
     confidence,
     consistencySignals,
     trustedEvidence: evidenceRegistry.snapshot()
