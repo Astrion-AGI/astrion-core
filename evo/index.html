@@ -551,6 +551,11 @@ $("workspaceApply").onclick = async () => {
       baseSha = current.result?.headSha;
       branch = current.result?.branch;
       if (!baseSha || !branch) throw new Error("Could not verify the existing isolated task before repair approval.");
+    } else {
+      const current = await waitWorkspaceCommand("workspace_status");
+      if (!current.result?.clean || current.result?.headSha !== baseSha) {
+        throw new Error("The Codespace changed after review. Re-inspect and generate a fresh source-bound proposal before approval.");
+      }
     }
     if (!baseSha) throw new Error("Inspect the Codespace first, then generate and approve a proposal.");
     const taskId = lastWorkspaceTaskId || lastEngineeringTaskId || ("task-" + crypto.randomUUID());
