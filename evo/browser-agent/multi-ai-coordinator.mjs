@@ -349,13 +349,28 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     }
   };
   try {
-    const planRaw = await requestModelPlan({
+    let planRaw = await requestModelPlan({
       provider: "groq", model: groq.model, instructions: PLANNER_INSTRUCTIONS + domainGuidance,
       input: { task: safeTask, role: "planner" }, fetchImpl: timedFetch, signal: controller.signal,
       maxOutputTokens: 4096, env
     });
-    const planGuard = guarded(planRaw, "groq", "model");
-    const normalizedPlanner = normalizePlannerOutput(planGuard);
+    let normalizedPlanner = normalizePlannerOutput(guarded(planRaw, "groq", "model"));
+    // One bounded repair attempt prevents a compact GPT-OSS response from silently
+    // becoming a usable proposal. The retry must supply the entire required schema.
+    if (normalizedPlanner.missingFields.length) {
+      planRaw = await requestModelPlan({
+        provider: "groq", model: groq.model,
+        instructions: PLANNER_INSTRUCTIONS + domainGuidance +
+          "\\n\\nREPAIR RETRY: Your previous response omitted required fields: " +
+          normalizedPlanner.missingFields.join(", ") +
+          ". Return a complete replacement JSON object with all 8 required keys. Do not summarize or omit any key.",
+        input: { task: safeTask, role: "planner_repair", requiredFields: [
+          "summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"
+        ], priorOutput: normalizedPlanner.plan },
+        fetchImpl: timedFetch, signal: controller.signal, maxOutputTokens: 4096, env
+      });
+      normalizedPlanner = normalizePlannerOutput(guarded(planRaw, "groq", "model"));
+    }
     const plan = normalizedPlanner.plan;
     const plannerMissingFields = normalizedPlanner.missingFields;
     validateWorkerOutput(JSON.stringify(plan), "Groq planner",
