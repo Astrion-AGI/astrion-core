@@ -200,3 +200,25 @@ test("rejects duplicate factual and action claim identifiers", () => {
     ], trustedEvidence: evidence
   }), /Duplicate action claim ID/);
 });
+
+test("verified corrections remove corrected occurrences from repeated-failure blocking", () => {
+  const result = evaluateSentry({
+    proposedStrategy: "retry the same workflow",
+    priorFailures: [
+      { strategy: "retry the same workflow", outcome: "corrected" },
+      { strategy: "retry the same workflow", outcome: "failed" }
+    ]
+  });
+  assert.equal(result.findings.some(item => item.code === "REPEATED_FAILED_STRATEGY"), false);
+});
+
+test("two still-uncorrected failures continue to block the repeated strategy", () => {
+  const result = evaluateSentry({
+    proposedStrategy: "retry the same workflow",
+    priorFailures: [
+      { strategy: "retry the same workflow", outcome: "failed" },
+      { strategy: "retry the same workflow", outcome: "failed" }
+    ]
+  });
+  assert.ok(result.findings.some(item => item.code === "REPEATED_FAILED_STRATEGY"));
+});
