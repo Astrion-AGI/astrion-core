@@ -69,7 +69,7 @@ export function validateControlCommand(row) {
           /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(filePath) ||
           !allowedExtensions.has(filePath.slice(filePath.lastIndexOf("."))) ||
           ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(filePath.split("/").at(-1))) ||
-        new Set(paths).size !== paths.length ||
+        new Set(paths).size !== paths.length ||\n        (payload.domain === "racing" && paths.some(filePath => !filePath.startsWith("games/astrion-racing/"))) ||
         (payload.context !== undefined && (typeof payload.context !== "string" || payload.context.length > 2500)) ||
         (payload.evidence !== undefined && (!Array.isArray(payload.evidence) || payload.evidence.length > 12 ||
           payload.evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 700))) ||
