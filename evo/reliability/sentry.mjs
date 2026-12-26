@@ -112,11 +112,13 @@ export function evaluateSentry(input = {}) {
     if (checkRefs.some(ref => typeof ref !== "string" || !ref.trim())) {
       throw new TypeError("Every completion check reference must be a non-empty string.");
     }
-    const artifactKind = typeof artifactRef === "string" ? trusted.get(artifactRef)?.kind : undefined;
+    const artifactEvidence = typeof artifactRef === "string" ? trusted.get(artifactRef) : undefined;
+    const artifactKind = artifactEvidence?.kind;
+    const artifactVerified = artifactEvidence && (artifactEvidence.outcome === undefined || ["success", "verified"].includes(artifactEvidence.outcome));
     const checksVerified = checkRefs.length > 0 && checkRefs.every(ref =>
       typeof ref === "string" && trusted.has(ref) && ["test_result", "ci_run", "check"].includes(trusted.get(ref)?.kind) && (trusted.get(ref)?.outcome === undefined || trusted.get(ref)?.outcome === "success")
     );
-    if (!artifactKind || !["artifact", "commit", "pull_request"].includes(artifactKind) || !checksVerified) {
+    if (!artifactVerified || !["artifact", "commit", "pull_request"].includes(artifactKind) || !checksVerified) {
       findings.push(finding("FALSE_COMPLETION", "critical", "Completion is claimed without a trusted artifact and at least one trusted test/check result.", [artifactRef, ...checkRefs].filter(ref => typeof ref === "string")));
     }
   }
