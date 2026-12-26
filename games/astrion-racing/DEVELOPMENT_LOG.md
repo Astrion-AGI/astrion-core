@@ -172,3 +172,9 @@
 - Kept the markings as one combined mesh per feature, with no added per-segment scene nodes or external textures.
 - Added deterministic scene assertions for the edge-line mesh and all six grid boxes.
 - Validation is required on the current PR head; visual capture must confirm correct winding and placement before acceptance.
+
+
+## 2026-12-26 — Circuit-marking parser correction
+- The first CI attempt caught two GDScript inference errors in the new track-edge mesh because loop-side values are Variants; the affected vectors now have explicit `Vector3` types.
+- Godot 4.4.1 confirmed `surface_get_array_len()` is the documented vertex-count API used by the six-grid-box regression.
+- A fresh validation run against the corrected branch head is required; the earlier failure is not treated as a pass.
