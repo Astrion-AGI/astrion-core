@@ -29,9 +29,10 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       CODESPACES: "true",
       CODESPACE_NAME: `astrion-ci-${port}`,
       GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev",
-      ASTRION_EVO_PROVIDER: "groq",
-      ASTRION_GROQ_API_KEY: "test-groq-secret-never-return-this",
-      ASTRION_GROQ_MODEL: "openai/gpt-oss-20b"
+      ASTRION_EVO_PROVIDER: "openrouter",
+      ASTRION_OPENROUTER_API_KEY: "test-openrouter-secret-never-return-this",
+      ASTRION_EVO_FREE_PROVIDER: "openrouter",
+      ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true"
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -56,7 +57,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       provider: "groq",
       supported: true,
       configured: true,
-      model: "openai/gpt-oss-20b"
+      model: "openrouter/free"
     }, "public health should expose only non-sensitive provider readiness metadata");
     assert.doesNotMatch(JSON.stringify(healthInfo), /test-groq-secret-never-return-this/, "public health must never expose provider secrets");
     assert.equal((await fetch(base + "/diagnostics")).status, 401);
@@ -74,10 +75,12 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(diagnostics.dashboardOriginConfigured, true);
     assert.equal(diagnostics.portListening, true);
     assert.equal(diagnostics.plannerConfigured, true);
-    assert.equal(diagnostics.plannerProvider, "groq");
+    assert.deepEqual(diagnostics.freeTierPlanner, { provider: "openrouter", ready: true });
+    assert.doesNotMatch(JSON.stringify(diagnostics), /test-openrouter-secret-never-return-this/);
+    assert.equal(diagnostics.plannerProvider, "openrouter");
     assert.equal(diagnostics.plannerProviderSupported, true);
     assert.equal(diagnostics.plannerModel, "openai/gpt-oss-20b");
-    assert.equal(diagnostics.plannerCredentialVariable, "ASTRION_GROQ_API_KEY");
+    assert.equal(diagnostics.plannerCredentialVariable, "ASTRION_OPENROUTER_API_KEY");
     let token;
     for (let i = 0; i < 20 && !token; i++) {
       try { token = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim(); } catch {}
