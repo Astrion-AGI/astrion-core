@@ -57,10 +57,13 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
     assert.equal(calls[1].body.model, "openrouter/free");
     assert.match(calls[2].url, /api.clod.io/);
     assert.equal(calls[2].body.model, "clod/gemma-4-31b-it");
-    assert.equal(calls[2].body.messages[1].content.includes("openrouterReview"), true);
+    assert.equal(calls[2].body.messages[1].content.includes("openrouterReview"), false);
+    assert.equal(calls[3].body.messages[1].content.includes("openrouterReview"), false);
+    assert.equal(calls[3].body.messages[1].content.includes("clodAudit"), false);
     assert.match(calls[1].body.messages[1].content, /plannerCompleteness/);
     assert.match(calls[2].body.messages[1].content, /plannerCompleteness/);
     assert.match(calls[3].body.messages[1].content, /plannerCompleteness/);
+    assert.equal(calls[1].body.max_tokens, 1800);
     assert.equal(result.workers.auditor.provider, "clod");
     assert.match(result.workers.planner.output.unknowns[0], /Groq omitted required planning fields/);
     assert.match(result.workers.planner.output.proposal, /No complete proposal supplied/);
