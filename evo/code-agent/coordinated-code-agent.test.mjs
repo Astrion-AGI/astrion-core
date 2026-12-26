@@ -24,6 +24,12 @@ const proposal = {
     content: "extends Node3D\nvar steering_sign := -1.0\n"
   }]
 };
+const engineeringPlan = { steps: [
+  { id: "inspect", kind: "inspect", description: "Inspect the exact Racing source snapshot and test evidence." },
+  { id: "generate", kind: "code_generate", description: "Generate one bounded source-bound code proposal." },
+  { id: "test", kind: "test", description: "Run deterministic Godot racing regressions for the changed files." },
+  { id: "review", kind: "review", description: "Review the final diff and test evidence before owner approval." }
+] };
 const approvedReview = {
   approvedForHumanReview: true,
   summary: "The bounded change matches the inspected source and preserves the owner gate.",
@@ -69,7 +75,7 @@ function mockFetch(reviewOverrides = {}, groqProposal = proposal) {
     fetchImpl: async (url, options) => {
       const host = new URL(url).hostname;
       calls.push({ host, body: JSON.parse(options.body) });
-      if (host === "api.groq.com") return response(groqProposal);
+      if (host === "api.groq.com") {\n        const system = options.body ? JSON.parse(options.body).messages[0].content : "";\n        return response(system.includes("engineering task planner") ? engineeringPlan : groqProposal);\n      }
       const output = { ...approvedReview, ...(reviewOverrides[host] || {}) };
       return response(output);
     }
@@ -100,7 +106,7 @@ test("four providers review the exact code proposal and bind it into owner appro
       },
       sourceSnapshot: snapshot(), env, store, fetchImpl: mock.fetchImpl
     });
-    assert.equal(mock.calls.length, 4);
+    assert.equal(mock.calls.length, 5);
     assert.deepEqual(mock.calls.map(call => call.host).sort(), [
       "api.clod.io", "api.cloudflare.com", "api.groq.com", "openrouter.ai"
     ].sort());
@@ -108,9 +114,9 @@ test("four providers review the exact code proposal and bind it into owner appro
       .map(call => call.body.messages[1].content);
     assert.equal(new Set(reviewerInputs).size, 1, "all reviewers must inspect identical source and proposal bytes");
     const input = JSON.parse(reviewerInputs[0]);
-    assert.equal(input.proposalHash, record.proposalHash);
+    assert.equal(input.proposalHash, record.proposalHash);\n    assert.equal(input.planHash, record.planHash);\n    assert.equal(input.reviewedArtifactHash, record.reviewedArtifactHash);
     assert.equal(input.sourceSnapshotHash, record.sourceSnapshotHash);
-    assert.equal(record.status, "reviewed_pending_owner");
+    assert.equal(record.status, "reviewed_pending_owner");\n    assert.equal(record.plan.length, 4);
     assert.equal(record.authority.mayWriteFiles, false);
     assert.equal(record.authority.mayExecute, false);
     assert.equal(record.authority.mayApprove, false);
@@ -118,7 +124,7 @@ test("four providers review the exact code proposal and bind it into owner appro
     let task = attachReviewedProposal(planningTask(), record, { actor: "evo-worker" });
     assert.equal(task.proposalHash, record.proposalHash);
     assert.equal(task.sourceSnapshotHash, record.sourceSnapshotHash);
-    assert.equal(task.proposalBaseSha, record.baseSha);
+    assert.equal(task.proposalBaseSha, record.baseSha);\n    assert.equal(task.reviewedArtifactHash, record.reviewedArtifactHash);
     assert.equal(task.reviewRecordId, record.id);
     assert.equal(getEngineeringTaskCapabilities(task).canRequestApproval, true);
     task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "evo-worker", message: "Reviewed proposal ready for owner." });
@@ -131,7 +137,7 @@ test("four providers review the exact code proposal and bind it into owner appro
       expiresAt: Date.now() + 60_000
     });
     task = consumeEngineeringApproval(task, { approvedBy: "owner-123", taskHash: task.proposalHash });
-    assert.equal(task.approvals[0].baseSha, record.baseSha);
+    assert.equal(task.approvals[0].baseSha, record.baseSha);\n    assert.equal(task.approvals[0].reviewedArtifactHash, record.reviewedArtifactHash);
     assert.equal(getEngineeringTaskCapabilities(task).canExecuteCode, false, "one-use approval is consumed");
     task = transitionEngineeringTask(task, { to: "executing", actor: "owner-123", message: "Owner approved exact proposal." });
     assert.equal(task.state, "executing");
@@ -203,8 +209,8 @@ test("repairs are regenerated from exact current worktree files and reviewed by 
     });
     assert.equal(record.status, "reviewed_pending_owner");
     assert.equal(record.repairAttempt, 1);
-    assert.equal(mock.calls.length, 4);
-    const groqInput = JSON.parse(mock.calls.find(call => call.host === "api.groq.com").body.messages[1].content);
+    assert.equal(mock.calls.length, 5);
+    const groqInput = JSON.parse(mock.calls.filter(call => call.host === "api.groq.com").at(-1).body.messages[1].content);
     assert.match(groqInput.testFailureOutput, /lateral response remained inverted/);
     const reviewInput = JSON.parse(mock.calls.find(call => call.host === "openrouter.ai").body.messages[1].content);
     assert.equal(reviewInput.repair.attempt, 1);
