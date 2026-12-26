@@ -15,6 +15,7 @@ import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
+import { createGitHubActionsCommandHandler } from "./github-actions-command.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
@@ -35,6 +36,7 @@ if (!BASE.startsWith("https://") || !KEY) {
 
 const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
 const handleCodespacesCommand = createCodespacesCommandHandler();
+const handleGitHubActionsCommand = createGitHubActionsCommandHandler();
 
 await writeFile(WORKER_PIDFILE, String(process.pid), { mode: 0o600 });
 
@@ -175,6 +177,9 @@ async function execute(row) {
     return { ...state, worker: "codespace", checkedAt: new Date().toISOString() };
   }
   const request = createBrowserApiRequest(row.command, payload);
+  if (request?.githubAction) {
+    return handleGitHubActionsCommand(row.command, payload, row.requested_by);
+  }
   if (request?.workspace === "status") return getWorkspaceStatus(payload.taskId);
   if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
   if (request?.workspace === "apply") {

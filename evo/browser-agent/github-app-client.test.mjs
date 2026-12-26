@@ -90,3 +90,4 @@ test("normalizes escaped LF and CRLF private-key environment values", () => {
   verifier.end();
   assert.equal(verifier.verify(publicKey, Buffer.from(signature, "base64url")), true);
 });
+

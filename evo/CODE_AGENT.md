@@ -56,6 +56,17 @@ Keep these as Codespaces secrets, never in Git or browser JavaScript. The worker
 
 The live Supabase project migration is applied. That alone does not update an already-running Codespace: its worker must be restarted from this branch before it understands the new workspace commands.
 
+
+## Supervised GitHub Actions dispatch
+
+- The E.V.O. hosted controller exposes one narrow GitHub Actions mutation (`github_dispatch_racing_proposal`) and one read-only run-status command (`github_racing_proposal_status`).
+- It requires an authenticated workspace owner and uses the installed ASTRION GitHub App credentials already configured for the worker.
+- The command can dispatch only `.github/workflows/evo-live-racing-proposal.yml` on `main`, with source ref fixed to `feat/astrion-racing-foundation`. Caller-supplied workflow names, refs, methods, tokens and arbitrary inputs are rejected.
+- A ten-minute in-process cooldown limits duplicate dispatches. GitHub Actions concurrency remains enabled as a second guard.
+- The hosted control workflow grants its short-lived `GITHUB_TOKEN` **Actions: write** for this repository and passes it only to the hosted queue consumer. No additional GitHub App secrets are required for dispatch, and the token is never exposed to the browser or Supabase queue.
+- The E.V.O. dashboard asks for confirmation before queueing the dispatch. The worker reports GitHub's 204 dispatch acceptance; the read-only status command retrieves the latest workflow run state and URL.
+- This capability does not create PRs, write source files, approve proposals, merge, publish or deploy. The workflow itself remains read-only and preserves the four-provider free-tier caps.
+
 ## Explicit limitations
 
 - This is not an arbitrary terminal. No `bash -c`, `sh -c`, `eval`, package installation, dependency changes, or user-supplied executable is allowed.
