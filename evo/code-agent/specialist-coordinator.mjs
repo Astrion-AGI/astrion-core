@@ -290,5 +290,18 @@ export function createOpenRouterFreeSpecialistInvoker({ env = process.env, fetch
     allowedRoles: ["security", "research", "architecture", "challenger"] });
 }
 
+/** One explicit dispatcher can be injected into executeAndPersistSpecialistTeam. */
+export function createFreeTierSpecialistInvokerRouter({ env = process.env, fetchImpl = fetch } = {}) {
+  const invokers = {
+    groq: createGroqSpecialistInvoker({ env, fetchImpl }),
+    openrouter: createOpenRouterFreeSpecialistInvoker({ env, fetchImpl })
+  };
+  return async input => {
+    const invoke = invokers[input?.provider];
+    if (!invoke) throw new TypeError("No free-tier specialist adapter is configured for this provider.");
+    return invoke(input);
+  };
+}
+
 export const SPECIALIST_LIMITS = Object.freeze({ maxContextBytes: MAX_CONTEXT_BYTES, maxResponseBytes: MAX_RESPONSE_BYTES,
   maxProviderCalls: 5, maxConcurrency: 4, defaultDeadlineMs: DEFAULT_DEADLINE_MS });
