@@ -133,3 +133,9 @@
 - Seat geometry is batched through MultiMesh to avoid hundreds of individual draw calls.
 - This is a venue blockout and scale/readability pass, not final photoreal architecture or crowd animation.
 - Godot CI for the venue integration is running; visual capture inspection and Android frame-time profiling remain required.
+
+## 2026-12-26 — Terrain and chase-camera presentation pass
+- Added a world-space procedural grass shader with broad color patches and fine surface variation, replacing the flat green ground material without external textures.
+- Tightened the chase-camera framing (lower height, shorter follow distance and narrower field of view) to give the existing original sports-coupe blockout more screen presence while preserving track visibility.
+- Reworked the distant mountain instances from sharp cones to broader, multi-ring faceted peaks.
+- Changes are committed in the open visual-foundation PR. The previous CI run passed on the venue commit, but this newer commit has no associated workflow run yet; parser/render/Android validation is therefore still pending. Do not treat the earlier pass as validation of these changes.
