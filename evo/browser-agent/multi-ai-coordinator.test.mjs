@@ -190,7 +190,7 @@ test("bounds oversized Groq findings and marks the planner incomplete", async ()
     assert.equal(result.workers.planner.output.findings.length, 2);
     assert.equal(result.plannerCompleteness.complete, false);
     assert.ok(result.plannerCompleteness.missingFields.includes("findings_limit"));
-    assert.match(result.workers.planner.output.unknowns.join(" "), /more than 8 findings/);
+    assert.match(result.workers.planner.output.unknowns.join(" "), /Planner output exceeded limits for: findings/);
     assert.equal(result.authority.mayExecute, false);
     assert.equal(result.authority.mayWriteFiles, false);
   } finally {
