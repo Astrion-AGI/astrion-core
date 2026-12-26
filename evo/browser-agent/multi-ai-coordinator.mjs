@@ -137,6 +137,14 @@ function normalizePlannerOutput(raw) {
   const fields = ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"];
   const value = parseObject(raw, "Groq planner", fields, { allowSubset: true, required: ["summary", "findings"] });
   const missing = fields.filter(key => !Object.hasOwn(value, key));
+  const overflow = Array.isArray(value.findings) && value.findings.length > 8;
+  if (overflow) {
+    value.findings = value.findings.slice(0, 8);
+    const note = "Groq returned more than 8 findings; excess findings were withheld and the plan is incomplete. Retry with the required concise schema.";
+    if (!Array.isArray(value.unknowns)) value.unknowns = [];
+    value.unknowns.push(note);
+    missing.push("findings_limit");
+  }
   if (missing.length) {
     if (!Array.isArray(value.findings)) throw new Error("Groq planner returned invalid findings.");
     const note = "Groq omitted required planning fields: " + missing.join(", ") + ". Treat this plan as incomplete.";

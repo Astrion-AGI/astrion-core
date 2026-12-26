@@ -91,6 +91,37 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
+test("bounds oversized Groq findings and marks the planner incomplete", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-planner-overflow-"));
+  const store = createCoordinatorStore({
+    filePath: path.join(dir, "ledger.jsonl"),
+    usagePath: path.join(dir, "clod-usage.jsonl"),
+    cloudflareUsagePath: path.join(dir, "cloudflare-usage.jsonl")
+  });
+  const oversizedPlan = { ...plan, findings: Array.from({ length: 9 }, (_, i) => "Finding " + (i + 1)) };
+  let calls = 0;
+  try {
+    const result = await coordinateTask({
+      task: { domain: "research", objective: "Test bounded planner output" },
+      env, store,
+      fetchImpl: async () => {
+        calls++;
+        const output = calls === 1 ? oversizedPlan : calls === 2 ? review : calls === 3 ? audit : finalAudit;
+        return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] }) };
+      }
+    });
+    assert.equal(calls, 4);
+    assert.equal(result.workers.planner.output.findings.length, 8);
+    assert.equal(result.plannerCompleteness.complete, false);
+    assert.ok(result.plannerCompleteness.missingFields.includes("findings_limit"));
+    assert.match(result.workers.planner.output.unknowns.join(" "), /more than 8 findings/);
+    assert.equal(result.authority.mayExecute, false);
+    assert.equal(result.authority.mayWriteFiles, false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("fails closed before provider calls when either free-tier confirmation or key is missing", async () => {
   let calls = 0;
   await assert.rejects(coordinateTask({
