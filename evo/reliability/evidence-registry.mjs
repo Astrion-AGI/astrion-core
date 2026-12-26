@@ -5,6 +5,7 @@ const ALLOWED_KINDS = new Set([
 ]);
 const MAX_RECORDS = 500;
 const MAX_REF = 500;
+const ALLOWED_OUTCOMES = new Set(["success", "failed", "failure", "cancelled", "skipped", "observed", "verified", "completed"]);
 
 function required(value, label, max = MAX_REF) {
   if (typeof value !== "string" || !value.trim() || value.length > max) {
@@ -28,6 +29,7 @@ export class SentryEvidenceRegistry {
     const observedBy = required(observer, "Evidence observer", 120);
     const result = required(outcome, "Evidence outcome", 80);
     if (!ALLOWED_KINDS.has(evidenceKind)) throw new TypeError("Unsupported trusted evidence kind: " + evidenceKind);
+    if (!ALLOWED_OUTCOMES.has(result)) throw new TypeError("Unsupported trusted evidence outcome: " + result);
     if (this.#records.has(key)) throw new Error("Evidence references are immutable and unique: " + key);
     if (this.#records.size >= MAX_RECORDS) throw new RangeError("SENTRY evidence registry is full.");
     const record = Object.freeze({
