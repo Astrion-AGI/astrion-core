@@ -46,7 +46,9 @@ test("coordinates Groq planning, OpenRouter review and SambaNova audit; persists
         const body = JSON.parse(options.body);
         calls.push({ url, body });
         const content = calls.length === 1 ? plan : calls.length === 2 ? review : calls.length === 3 ? audit : finalAudit;
-        return { ok: true, json: async () => calls.length === 4 ? ({ result: { response: JSON.stringify(content) }, success: true }) : ({ choices: [{ message: { content: JSON.stringify(content) } }] }) };
+        const serialized = JSON.stringify(content);
+        const responseText = calls.length === 1 ? "Planner result:\\n```json\\n" + serialized + "\\n```" : serialized;
+        return { ok: true, json: async () => calls.length === 4 ? ({ result: { response: serialized }, success: true }) : ({ choices: [{ message: { content: responseText } }] }) };
       }
     });
     assert.equal(calls.length, 4);
