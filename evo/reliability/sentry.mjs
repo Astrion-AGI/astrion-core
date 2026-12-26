@@ -43,6 +43,13 @@ export function evaluateSentry(input = {}) {
     trusted.set(ref, { kind, outcome: item.outcome });
   }
 
+  if (input.responseText !== undefined) {
+    text(input.responseText, "Response text");
+    if (input.claimInventoryComplete !== true) {
+      findings.push(finding("CLAIM_INVENTORY_UNVERIFIED", "high", "A response was supplied without confirmation that its factual claim inventory was independently extracted."));
+    }
+  }
+
   const claims = list(input.claims, "claims");
   for (const claim of claims) {
     if (!claim || typeof claim !== "object") throw new TypeError("Each claim must be an object.");
