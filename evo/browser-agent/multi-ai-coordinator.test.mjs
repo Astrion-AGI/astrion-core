@@ -65,7 +65,8 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
     assert.equal(calls[3].url.endsWith("/ai/v1/chat/completions"), true);
     assert.equal(calls[3].body.model, "@cf/zai-org/glm-4.7-flash");
     assert.deepEqual(calls[3].body.response_format, { type: "json_object" });
-    assert.equal(calls[3].body.max_tokens, 1200);
+    assert.equal(calls[3].body.max_completion_tokens, 1200);
+    assert.deepEqual(calls[3].body.chat_template_kwargs, { enable_thinking: false });
     assert.equal(result.workers.finalAuditor.provider, "cloudflare");
     assert.equal(calls[1].body.messages[1].content.includes("groqProposal"), true);
     assert.equal(result.status, "reviewed_pending_owner");
