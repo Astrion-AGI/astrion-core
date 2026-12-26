@@ -184,3 +184,9 @@
 - Repositioned the 504-seat grandstand beside the start straight instead of directly behind the pit complex, so the camera approach can read both venue structures as distinct landmarks.
 - Added a deterministic placement assertion; the next real rendered-frame capture must verify that the stand is actually visible and does not obstruct the circuit.
 - No extra meshes, materials, draw calls or external assets were added by this placement change.
+
+
+## 2026-12-26 — Dedicated pit-lane venue feature
+- Added a separate 104 m pit-lane surface parallel to the start straight, with twin yellow boundary lines and an original 60 km/h pit-lane sign.
+- Kept the lane outside the racing surface and between the circuit and pit complex; the feature uses four child nodes and shared materials.
+- Added deterministic scene checks for placement and required lane details. CI render capture must verify sightlines and separation before visual acceptance.
