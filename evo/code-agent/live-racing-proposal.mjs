@@ -68,8 +68,8 @@ const tempDir = await mkdtemp(path.join(os.tmpdir(), "astrion-racing-live-review
 try {
   const store = createCoordinatorStore({
     filePath: path.join(tempDir, "review-ledger.jsonl"),
-    usagePath: path.join(tempDir, "clod-usage.jsonl"),
-    cloudflareUsagePath: path.join(tempDir, "cloudflare-usage.jsonl")
+    usagePath: path.resolve(".evo-usage/clod-usage.jsonl"),
+    cloudflareUsagePath: path.resolve(".evo-usage/cloudflare-usage.jsonl")
   });
   const record = await generateReviewedCodeProposal({
     task: {
