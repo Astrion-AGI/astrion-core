@@ -50,3 +50,45 @@ export async function reviewExtractedResponse({
     evaluation
   });
 }
+
+
+/**
+ * Reviews a model-supplied claim list without trusting its completeness flag.
+ * This is the safe adapter for routes where a model returns structured claims:
+ * the claims can be checked, but completeness remains explicitly unverified
+ * until a separate host-controlled extractor reviews the complete response.
+ */
+export function reviewModelDeclaredClaims({
+  responseText,
+  claims,
+  modelClaimedComplete,
+  trustedEvidence = [],
+  ...reviewContext
+} = {}) {
+  if (typeof responseText !== "string" || !responseText.trim() || responseText.length > MAX_RESPONSE) {
+    throw new TypeError("responseText must be non-empty text within the SENTRY size limit.");
+  }
+  if (!Array.isArray(claims) || claims.length > 100) {
+    throw new TypeError("Model-declared claims must be an array of at most 100 entries.");
+  }
+  if (modelClaimedComplete !== undefined && typeof modelClaimedComplete !== "boolean") {
+    throw new TypeError("modelClaimedComplete must be a boolean when supplied.");
+  }
+  const evaluation = evaluateSentry({
+    ...reviewContext,
+    responseText,
+    claims,
+    claimInventoryComplete: false,
+    trustedEvidence
+  });
+  return Object.freeze({
+    engine: "E.V.O. SENTRY",
+    extraction: Object.freeze({
+      authority: "model_declared_unverified",
+      complete: false,
+      modelClaimedComplete: modelClaimedComplete === true,
+      claimCount: claims.length
+    }),
+    evaluation
+  });
+}
