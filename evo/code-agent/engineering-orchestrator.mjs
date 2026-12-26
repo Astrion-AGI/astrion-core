@@ -34,7 +34,7 @@ function clone(value) {
 }
 
 export function createEngineeringTask({ taskId, objective, requestedBy, repository, baseRef, createdAt = new Date().toISOString() }) {
-  if (typeof taskId !== "string" || !TASK_ID.test(taskId)) throw new Error("A valid E.V.O. task ID is required.");
+  if (typeof taskId !== "string" || !TASK_ID.test(taskId) || taskId.length > 48) throw new Error("A valid E.V.O. task ID of at most 48 characters is required for a safe branch name.");
   const repo = text(repository, "Repository", 200);
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error("Repository must use owner/name form.");
   const ref = text(baseRef, "Base ref", 120);

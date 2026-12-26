@@ -32,7 +32,7 @@ export function validateControlCommand(row) {
     return { ...payload, owner, repo };
   } else if (row.command === "engineering_task_create") {
     exact("taskId", "objective", "repository", "baseRef");
-    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,47}$/.test(payload.taskId) ||
         typeof payload.objective !== "string" || !payload.objective.trim() || payload.objective.length > 1000 ||
         typeof payload.repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(payload.repository) ||
         typeof payload.baseRef !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(payload.baseRef) || payload.baseRef.includes("..")) {

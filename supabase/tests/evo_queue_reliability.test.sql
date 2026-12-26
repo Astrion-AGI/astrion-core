@@ -159,6 +159,29 @@ begin
   end if;
   perform public.evo_complete_command(v_id, '{"clean":true}'::jsonb, null, false);
 
+
+  -- Approved apply receives a longer bounded lease for isolated worktree
+  -- creation and both test suites, but remains exclusive to the Codespace lane.
+  insert into private.evo_control_commands(command, payload)
+  values ('workspace_apply', jsonb_build_object(
+    'taskId', 'task-lease-0001',
+    'task', jsonb_build_object('objective', 'lease test', 'files', '[]'::jsonb),
+    'approval', jsonb_build_object('nonce', repeat('d', 32))
+  ))
+  returning id into v_id;
+  v_claim := public.evo_claim_controller_command();
+  if v_claim is not null then
+    raise exception 'Hosted controller claimed an approved workspace_apply command.';
+  end if;
+  v_claim := public.evo_claim_command();
+  if v_claim is null or (v_claim->>'id')::uuid <> v_id then
+    raise exception 'Codespace worker did not claim approved workspace_apply command.';
+  end if;
+  if (v_claim->>'lease_expires_at')::timestamptz - (v_claim->>'claimed_at')::timestamptz < interval '9 minutes' then
+    raise exception 'Approved workspace_apply did not receive its ten-minute bounded lease.';
+  end if;
+  perform public.evo_complete_command(v_id, '{"ok":true}'::jsonb, null, false);
+
   if has_function_privilege('anon', 'public.evo_claim_command()', 'EXECUTE')
      or has_function_privilege('authenticated', 'public.evo_claim_command()', 'EXECUTE')
      or not has_function_privilege('service_role', 'public.evo_claim_command()', 'EXECUTE')

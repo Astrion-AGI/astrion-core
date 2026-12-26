@@ -200,3 +200,20 @@ Recommended bridge:
 5. Only a verified applied result can move the task to `testing`; test results are persisted and only a passing test run can move it to `ready_for_review`.
 
 Do not add `workspace_apply` to the hosted-controller allowlist. Do not allow an owner-facing generic enqueue RPC to manufacture an approval envelope. The new bridge RPC must be a fixed, task-bound operation, not a generic command proxy. Duplicate requests must return the same existing queued/running/completed command instead of creating a second write.
+
+
+## 16. Approved apply bridge implementation staged for review
+
+PR #128 stages the first implementation of the cross-lane bridge (superseding duplicate draft PR #127). Its latest validated commit passed all 11 CI jobs:
+- New engineering tasks pin the hosted controller's checked-out `GITHUB_SHA` and deterministic `evo/task-<taskId>` branch before owner approval.
+- The owner approval remains bound to the exact proposal hash. The hosted controller consumes it once and creates a short-lived grant with owner UUID, base SHA, branch, expiry and a random 128-bit nonce.
+- A service-role-only SQL function locks the task row, validates the two expected task revisions (approval record + execution transition), inserts exactly one `workspace_apply` row, and persists both audit events in the same database transaction.
+- Authenticated owners are denied direct `workspace_apply` enqueue. A partial unique index prevents nonce reuse across apply commands.
+- The Codespace lane creates the isolated worktree at the pinned SHA, applies the exact proposal, runs the code-agent and browser-agent test suites, and only records `ready_for_review` if both pass. Commit, push, PR creation, merge and deployment remain disabled.
+- The Codespace apply command receives a ten-minute lease; expired write leases fail closed and are never automatically replayed.
+
+Important limits:
+- The migration is staged only; it has not been applied to the live Supabase project. CI uses an isolated PostgreSQL instance.
+- No automatic Codespaces wake is introduced. If the Codespace worker is stopped, the approved command waits in the queue; this avoids unexpected billing or usage.
+- If the Codespace checkout does not contain the pinned SHA, worktree creation fails closed. The worker does not fetch, reset or switch the existing checkout.
+- The database transaction makes task transition + queue insertion atomic, but it cannot make the filesystem and database one transaction. A process crash after worktree writes but before task-result persistence can leave a recoverable isolated worktree with task state still `executing` or `testing`; do not claim completion until reconciliation evidence is recorded. A durable filesystem receipt/reconciliation command is a remaining hardening item before enabling broad autonomous use.

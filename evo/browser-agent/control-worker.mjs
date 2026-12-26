@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
@@ -7,6 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
+import { createApprovedExecutionGrant } from "../code-agent/engineering-execution-bridge.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
@@ -173,15 +175,57 @@ async function execute(row) {
   const request = createBrowserApiRequest(row.command, payload);
   if (request?.workspace === "status") return getWorkspaceStatus(payload.taskId);
   if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
-  if (request?.workspace === "apply") return payload.approval?.existingTask === true
-    ? applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
-    : createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
+  if (request?.workspace === "apply") {
+    const applyResult = payload.approval?.existingTask === true
+      ? await applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
+      : await createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
+    if (payload.approval?.existingTask === true) return applyResult;
+
+    const stored = await engineeringTaskStore.get(payload.taskId);
+    if (!stored || stored.requested_by !== row.requested_by || stored.snapshot.state !== "executing" ||
+        stored.snapshot.proposalHash !== payload.approval?.taskHash) {
+      throw new Error("Applied worktree has no matching owner-bound executing engineering task; manual recovery is required.");
+    }
+    let nextTask = transitionEngineeringTask(stored.snapshot, {
+      to: "testing", actor: "evo-codespace-worker",
+      message: "Exact approved proposal was applied to its isolated worktree; bounded tests are starting.",
+      evidence: { apply: applyResult, testStatus: "running" }
+    });
+    let saved = await engineeringTaskStore.save(nextTask, stored.revision);
+    const testResults = [];
+    for (const suite of ["code-agent", "browser-agent"]) {
+      testResults.push(await runWorkspaceTests({ taskId: payload.taskId, suite }));
+    }
+    const latest = await engineeringTaskStore.get(payload.taskId);
+    if (!latest || latest.requested_by !== row.requested_by || latest.snapshot.state !== "testing") {
+      throw new Error("Workspace tests completed but the engineering task state changed unexpectedly.");
+    }
+    const allPassed = testResults.every(result => result.passed === true);
+    nextTask = transitionEngineeringTask(latest.snapshot, {
+      to: allPassed ? "ready_for_review" : "blocked",
+      actor: "evo-codespace-worker",
+      message: allPassed
+        ? "Both bounded test suites passed. Changes are ready for human review; no commit or push was created."
+        : "One or more bounded test suites failed. Changes remain isolated and require review or a new repair proposal.",
+      evidence: { apply: applyResult, tests: testResults, commitCreated: false, pushed: false }
+    });
+    saved = await engineeringTaskStore.save(nextTask, latest.revision);
+    return { task: saved?.snapshot || nextTask, revision: saved?.revision ?? nextTask.revision,
+      apply: applyResult, tests: testResults, readyForReview: allPassed,
+      mayCommit: false, mayPush: false, mayCreatePullRequest: false, mayMerge: false, mayDeploy: false };
+  }
   if (request?.workspace === "test") return runWorkspaceTests(payload);
   if (request?.workspace === "engineering-task-create") {
     if (!row.requested_by) throw new Error("An authenticated owner is required to create an engineering task.");
     const allowedRepository = (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core");
     if (payload.repository !== allowedRepository) throw new Error("Engineering tasks are restricted to the configured ASTRION repository.");
+    const baseSha = process.env.GITHUB_SHA || "";
+    if (!/^[a-f0-9]{40}$/i.test(baseSha)) {
+      throw new Error("Hosted controller did not provide a pinned 40-character checkout SHA; engineering task creation is blocked.");
+    }
     const task = createEngineeringTask({ ...payload, requestedBy: row.requested_by });
+    task.executionBaseSha = baseSha.toLowerCase();
+    task.executionBranch = "evo/task-" + task.taskId;
     const stored = await engineeringTaskStore.create(task);
     return { task: stored?.snapshot || task, revision: stored?.revision ?? task.revision };
   }
@@ -207,14 +251,35 @@ async function execute(row) {
     if (!row.requested_by) throw new Error("An authenticated owner is required to approve engineering work.");
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+    if (!/^[a-f0-9]{40}$/.test(stored.snapshot.executionBaseSha || "") ||
+        stored.snapshot.executionBranch !== "evo/task-" + stored.snapshot.taskId) {
+      throw new Error("This task predates pinned execution bases. Generate a fresh plan and proposal before approving.");
+    }
+    const now = Date.now();
     let next = recordEngineeringApproval(stored.snapshot, {
-      approvedBy: row.requested_by, taskHash: payload.taskHash, expiresAt: Date.now() + 5 * 60_000
+      approvedBy: row.requested_by, taskHash: payload.taskHash, expiresAt: now + 5 * 60_000
     });
-    let saved = await engineeringTaskStore.save(next, stored.revision);
-    next = consumeEngineeringApproval(saved?.snapshot || next, { approvedBy: row.requested_by, taskHash: payload.taskHash });
-    next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal for isolated execution." });
-    saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
-    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
+    next = consumeEngineeringApproval(next, { approvedBy: row.requested_by, taskHash: payload.taskHash, now });
+    next = transitionEngineeringTask(next, {
+      to: "executing", actor: row.requested_by,
+      message: "Owner approved the exact proposal; queueing one task-bound isolated-worktree application."
+    });
+    const grant = createApprovedExecutionGrant(next, {
+      approvedBy: row.requested_by,
+      baseSha: next.executionBaseSha,
+      branch: next.executionBranch,
+      nonce: randomBytes(16).toString("hex"),
+      now
+    });
+    next.executionGrant = grant;
+    const queued = await engineeringTaskStore.enqueueApprovedApply(next, stored.revision, grant);
+    return {
+      task: queued?.snapshot || next,
+      revision: queued?.revision ?? next.revision,
+      commandId: queued?.command_id,
+      executionQueued: true,
+      message: "Owner approval was consumed once and an exact workspace_apply command was queued for the Codespace worker."
+    };
   }
   if (request?.workspace === "engineering-task-get") {
     const stored = await engineeringTaskStore.get(payload.taskId);

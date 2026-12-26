@@ -35,6 +35,7 @@ test("creates a serializable owner-scoped task with an auditable initial event",
 
 test("rejects unsafe identifiers, refs and malformed objectives", () => {
   assert.throws(() => createEngineeringTask({ taskId: "../oops", objective: "x", requestedBy: owner, repository: "a/b", baseRef: "main" }), /task ID/);
+  assert.throws(() => createEngineeringTask({ taskId: "a".repeat(49), objective: "x", requestedBy: owner, repository: "a/b", baseRef: "main" }), /48 characters/);
   assert.throws(() => createEngineeringTask({ taskId, objective: "x", requestedBy: owner, repository: "a/b", baseRef: "../main" }), /unsafe/);
   assert.throws(() => createEngineeringTask({ taskId, objective: " ", requestedBy: owner, repository: "a/b", baseRef: "main" }), /Objective/);
 });

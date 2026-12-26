@@ -21,7 +21,7 @@ test("task store accepts only HTTPS Supabase origins and a server credential", (
   assert.throws(() => new EngineeringTaskStore({ supabaseUrl: "https://example.supabase.co", serviceKey: "" }), /credential/);
 });
 
-test("create/get/save use only the three allowlisted RPC operations", async () => {
+test("create/get/save and approved apply use only the four allowlisted RPC operations", async () => {
   const { store, calls } = fixture();
   const task = createEngineeringTask({ taskId: "task-store-0001", objective: "Persist task.", requestedBy: "00000000-0000-4000-8000-000000000001", repository: "Astrion-AGI/astrion-core", baseRef: "main" });
   await store.create(task);
@@ -33,6 +33,23 @@ test("create/get/save use only the three allowlisted RPC operations", async () =
   assert.match(calls[2].url, /rpc\/evo_update_engineering_task$/);
   assert.equal(calls[2].options.method, "POST");
   assert.equal(calls[2].options.headers.apikey, "test-service-key");
+
+  const owner = "00000000-0000-4000-8000-000000000001";
+  const hash = "a".repeat(64);
+  const approvedTask = {
+    schemaVersion: 1, taskId: "task-store-0003", requestedBy: owner, state: "executing", revision: 2,
+    proposalHash: hash, proposal: { objective: "Apply exact proposal", files: [{ path: "evo/example.mjs", operation: "create", content: "export const ok = true;" }] },
+    approvals: [], executionBaseSha: "b".repeat(40), executionBranch: "evo/task-task-store-0003"
+  };
+  const grant = {
+    taskId: approvedTask.taskId, taskHash: hash, approvedBy: owner,
+    baseSha: approvedTask.executionBaseSha, branch: approvedTask.executionBranch,
+    expiresAt: Date.now() + 60_000, nonce: "c".repeat(32)
+  };
+  await store.enqueueApprovedApply(approvedTask, 0, grant);
+  assert.ok(calls[3].url.endsWith("/rpc/evo_enqueue_approved_engineering_apply"));
+  assert.equal(calls[3].options.method, "POST");
+  assert.equal(JSON.parse(calls[3].options.body).p_grant.nonce, grant.nonce);
 });
 
 test("rejects stale revisions, malformed task IDs and unsupported states", async () => {
