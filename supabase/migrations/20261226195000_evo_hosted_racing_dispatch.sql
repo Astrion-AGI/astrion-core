@@ -12,7 +12,7 @@ declare
   controller_commands text[] := array[
     'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
     'status','github_status','github_repositories','github_issues',
-    'github_pulls','github_workflows','github_dispatch_racing_proposal','code_generate','code_repair',
+    'github_pulls','github_workflows','github_dispatch_racing_proposal','github_racing_proposal_status','code_generate','code_repair',
     'engineering_task_create','engineering_task_get','engineering_task_transition',
     'engineering_task_attach','engineering_task_approve'
   ]::text[];
@@ -120,7 +120,7 @@ begin
     'code_generate','code_repair',
     'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
     'engineering_task_create','engineering_task_get','engineering_task_transition',
-    'engineering_task_attach','engineering_task_approve','github_dispatch_racing_proposal'
+    'engineering_task_attach','engineering_task_approve','github_dispatch_racing_proposal','github_racing_proposal_status'
   ]::text[]) then
     raise exception 'Unsupported workspace command.' using errcode = '22023';
   end if;
