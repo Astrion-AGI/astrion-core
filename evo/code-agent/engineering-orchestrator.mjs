@@ -107,17 +107,44 @@ export function attachEngineeringProposal(task, proposal, { actor, at = new Date
 }
 
 
+function mergeTrustedEvidence(taskEvidence = [], evidenceRegistry) {
+  if (!(evidenceRegistry instanceof SentryEvidenceRegistry)) throw new Error("A host-controlled SENTRY evidence registry is required.");
+  const combined = new Map();
+  for (const item of [...taskEvidence, ...evidenceRegistry.auditSnapshot()]) {
+    const normalized = {
+      ...item,
+      observer: typeof item.observer === "string" && item.observer.trim() ? item.observer : "evo-engineering-task-history"
+    };
+    const prior = combined.get(normalized.ref);
+    if (prior && (prior.kind !== normalized.kind || prior.outcome !== normalized.outcome)) {
+      throw new Error("Conflicting SENTRY evidence history reference: " + normalized.ref);
+    }
+    combined.set(normalized.ref, normalized);
+  }
+  return [...combined.values()];
+}
+
+export function recordEngineeringEvidence(task, { evidenceRegistry, actor, at = new Date().toISOString() } = {}) {
+  if (!task || task.schemaVersion !== 1 || TERMINAL.has(task.state)) throw new Error("A live engineering task is required to record evidence.");
+  const trustedEvidence = mergeTrustedEvidence(task.sentryEvidence || [], evidenceRegistry);
+  const next = clone(task);
+  next.sentryEvidence = trustedEvidence;
+  next.revision += 1;
+  next.updatedAt = at;
+  next.events.push({
+    revision: next.revision, from: task.state, to: task.state,
+    actor: text(actor, "Evidence recorder", 128),
+    message: "Attached " + trustedEvidence.length + " host-verified SENTRY evidence records.", at
+  });
+  if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  return next;
+}
+
 /** Record a failed engineering strategy only from host-observed failed execution evidence. */
 export function recordEngineeringFailure(task, { strategy, failureCode, summary, evidenceRefs, evidenceRegistry, actor, at = new Date().toISOString() } = {}) {
   if (!task || task.schemaVersion !== 1 || TERMINAL.has(task.state)) throw new Error("A live engineering task is required to record a failure.");
   if (!(evidenceRegistry instanceof SentryEvidenceRegistry)) throw new Error("A host-controlled SENTRY evidence registry is required.");
-  const combined = new Map();
-  for (const item of [...(task.sentryEvidence || []), ...evidenceRegistry.snapshot()]) {
-    const prior = combined.get(item.ref);
-    if (prior && (prior.kind !== item.kind || prior.outcome !== item.outcome)) throw new Error("Conflicting SENTRY evidence history reference: " + item.ref);
-    combined.set(item.ref, item);
-  }
-  const trustedEvidence = [...combined.values()];
+  const trustedEvidence = mergeTrustedEvidence(task.sentryEvidence || [], evidenceRegistry);
   const memory = SentryFailureMemory.restore({
     events: task.sentryFailureEvents || [], trustedEvidence, verifiedByHost: true
   });
