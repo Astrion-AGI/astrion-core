@@ -85,3 +85,41 @@ test("failure and correction are retained as separate immutable audit events", (
   assert.deepEqual(memory.snapshot().map(event => event.type), ["verified_failure", "verified_correction"]);
   assert.equal(memory.size, 1);
 });
+
+test("restores append-only history only with host authorization and trusted evidence", () => {
+  const memory = new SentryFailureMemory();
+  memory.recordVerifiedFailure({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", summary: "Timed out",
+    evidenceRefs: ["ci:run-1"], trustedEvidence: failedEvidence, verifiedByHost: true
+  });
+  memory.recordVerifiedCorrection({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", correction: "Use bounded backoff",
+    evidenceRefs: ["ci:run-3"], trustedEvidence: successfulEvidence, verifiedByHost: true
+  });
+  const events = memory.snapshot();
+  assert.throws(() => SentryFailureMemory.restore({ events, trustedEvidence: [...failedEvidence, ...successfulEvidence] }), /host-side authorization/);
+  const restored = SentryFailureMemory.restore({
+    events, trustedEvidence: [...failedEvidence, ...successfulEvidence], verifiedByHost: true
+  });
+  assert.deepEqual(restored.snapshot().map(event => event.type), ["verified_failure", "verified_correction"]);
+  assert.equal(restored.findRepeatedStrategy("Retry same provider")[0].correction, "Use bounded backoff");
+});
+
+test("restored failure history feeds repeated-strategy detection", () => {
+  const memory = new SentryFailureMemory();
+  memory.recordVerifiedFailure({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", summary: "Timed out",
+    evidenceRefs: ["ci:run-1"], trustedEvidence: failedEvidence, verifiedByHost: true
+  });
+  const prior = memory.priorFailuresFor("retry same provider");
+  assert.equal(prior.length, 1);
+  assert.equal(prior[0].outcome, "failed");
+});
+
+test("rejects duplicate trusted evidence references", () => {
+  const memory = new SentryFailureMemory();
+  assert.throws(() => memory.recordVerifiedFailure({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", summary: "Timed out",
+    evidenceRefs: ["ci:run-1"], trustedEvidence: [...failedEvidence, failedEvidence[0]], verifiedByHost: true
+  }), /Duplicate trusted evidence reference/);
+});
