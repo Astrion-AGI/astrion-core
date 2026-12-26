@@ -61,3 +61,43 @@ test("synthesis remains advisory and cannot authorize completion or writes", asy
   assert.equal(synthesis.mayAuthorizeWrites, false);
   assert.equal(synthesis.mayCertifyCompletion, false);
 });
+
+
+import { executeAndPersistSpecialistTeam } from "./specialist-coordinator.mjs";
+
+test("full team performs a bounded challenger cross-review and persists replayable owner-scoped output", async () => {
+  const assignments = buildSpecialistAssignments();
+  const records = new Map();
+  const store = {
+    save: async record => { records.set(record.ownerId + ":" + record.runId, structuredClone(record)); return { saved: true }; },
+    get: async (ownerId, runId) => records.get(ownerId + ":" + runId) || null
+  };
+  const provenance = assignments.map(item => ({ role: item.role, provider: item.provider,
+    modelId: item.provider + "-mock", promptVersion: "test-v1", promptHash: "a".repeat(64) }));
+  let calls = 0;
+  let reviewPacketSeen = false;
+  const evidence = [];
+  const result = await executeAndPersistSpecialistTeam({
+    ownerId: "owner-123", runId: "run-123", brief: brief(), assignments,
+    invokeSpecialist: async input => {
+      calls++;
+      if (input.phase === "cross_review") {
+        reviewPacketSeen = input.crossReviewPacket.peerFindings.length > 0;
+        return answer("challenger cross-review");
+      }
+      return answer(input.role + " finding");
+    },
+    runStore: store, provenance,
+    evidenceRegistry: { recordObservedResult: item => (evidence.push(item), item) }
+  });
+  assert.equal(calls, 5);
+  assert.equal(reviewPacketSeen, true);
+  assert.equal(result.crossReviewPerformed, true);
+  assert.equal(result.result.replayable, true);
+  assert.equal(result.authority, "advisory_only");
+  assert.equal(result.mayAuthorizeWrites, false);
+  assert.equal(records.get("owner-123:run-123").result.runHash, result.result.runHash);
+  assert.equal(evidence.length, 1);
+  assert.equal(evidence[0].kind, "tool_result");
+  assert.equal(evidence[0].observer, "evo-specialist-coordinator");
+});
