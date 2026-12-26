@@ -96,3 +96,63 @@ test("independent critic gate also blocks repeated host-verified failed strategi
   assert.equal(result.decision, "correct");
   assert.ok(result.findings.some(item => item.code === "REPEATED_FAILED_STRATEGY"));
 });
+
+test("critic cannot certify objective or constraint compliance", async () => {
+  const result = await reviewWithIndependentCritic({
+    responseText: "The answer omits the required security condition.",
+    primaryModelId: "primary",
+    criticModelId: "critic",
+    expectedGoal: "Explain the safe deployment procedure",
+    requiredConstraints: ["include rollback instructions"],
+    extractClaims: async () => ({ complete: true, claims: [] }),
+    critic: async () => ({
+      unsupportedClaimIds: [],
+      contradictions: [],
+      objectiveDrift: false,
+      responseGoal: "Explain the safe deployment procedure",
+      responseConstraints: ["include rollback instructions"]
+    }),
+    evidenceRegistry: registry()
+  });
+  assert.ok(result.findings.some(item => item.code === "CONTRADICTION_REVIEW"));
+  assert.equal(result.independentReview.contradictionCount, 1);
+});
+
+test("only host response inspection can certify objective and constraints", async () => {
+  const result = await reviewWithIndependentCritic({
+    responseText: "The answer contains rollback instructions.",
+    primaryModelId: "primary",
+    criticModelId: "critic",
+    expectedGoal: "Explain the safe deployment procedure",
+    requiredConstraints: ["include rollback instructions"],
+    extractClaims: async () => ({ complete: true, claims: [] }),
+    inspectResponse: async () => ({
+      responseGoal: "Explain the safe deployment procedure",
+      responseConstraints: ["include rollback instructions"]
+    }),
+    critic: async () => ({
+      unsupportedClaimIds: [],
+      contradictions: [],
+      objectiveDrift: false,
+      responseGoal: "fabricated goal",
+      responseConstraints: []
+    }),
+    evidenceRegistry: registry()
+  });
+  assert.equal(result.decision, "accept");
+  assert.equal(result.findings.length, 0);
+});
+
+test("rejects extracted claims that do not quote the reviewed response", async () => {
+  await assert.rejects(() => reviewWithIndependentCritic({
+    responseText: "The answer is ready.",
+    primaryModelId: "primary",
+    criticModelId: "critic",
+    extractClaims: async () => ({
+      complete: true,
+      claims: [{ id: "c1", text: "The answer passed every test.", evidenceRefs: ["source:1"] }]
+    }),
+    critic: async () => ({}),
+    evidenceRegistry: registry()
+  }), /quote a normalized span/);
+});
