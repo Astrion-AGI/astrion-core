@@ -18,7 +18,7 @@ const sourceSha = createHash("sha1").update(Buffer.concat([
 const proposal = {
   objective: "Correct the driver-left steering basis.",
   files: [{
-    path: "evo/racing/vehicle-controller.gd",
+    path: "games/astrion-racing/scripts/lab/bicycle_dynamics.gd",
     operation: "update",
     expectedSha: sourceSha,
     content: "export const steeringSign = -1;\n"
@@ -48,7 +48,7 @@ function snapshot() {
     repository: "Astrion-AGI/astrion-core",
     baseRef: "feat/astrion-racing-foundation",
     baseSha: "b".repeat(40),
-    files: [{ path: "evo/racing/vehicle-controller.gd", sha: sourceSha, content: sourceContent }]
+    files: [{ path: "games/astrion-racing/scripts/lab/bicycle_dynamics.gd", sha: sourceSha, content: sourceContent }]
   };
 }
 async function makeStore() {
