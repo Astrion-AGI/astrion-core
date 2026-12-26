@@ -29,18 +29,19 @@ export class SentryEvidenceRegistry {
     const registry = new SentryEvidenceRegistry();
     for (const record of records) {
       if (!record || typeof record !== "object") throw new TypeError("SENTRY evidence snapshot record is malformed.");
-      registry.recordObservedResult({ ref: record.ref, kind: record.kind, observer: record.observer, outcome: record.outcome });
+      registry.recordObservedResult({ ref: record.ref, kind: record.kind, observer: record.observer, outcome: record.outcome, recordedAt: record.recordedAt });
     }
     return registry;
   }
 
   /** @param {{ref?: string, kind?: string, observer?: string, outcome?: string}} input */
-  recordObservedResult({ ref, kind, observer, outcome = "observed" } = {}) {
+  recordObservedResult({ ref, kind, observer, outcome = "observed", recordedAt = new Date().toISOString() } = {}) {
     const key = required(ref, "Evidence reference");
     const evidenceKind = required(kind, "Evidence kind", 80);
     const observedBy = required(observer, "Evidence observer", 120);
     if (["model", "assistant", "llm", "language-model"].includes(observedBy.toLowerCase())) throw new Error("Model-authored evidence cannot be registered as trusted.");
     const result = required(outcome, "Evidence outcome", 80);
+    if (typeof recordedAt !== "string" || !Number.isFinite(Date.parse(recordedAt))) throw new TypeError("Evidence timestamp is invalid.");
     if (!ALLOWED_KINDS.has(evidenceKind)) throw new TypeError("Unsupported trusted evidence kind: " + evidenceKind);
     if (!ALLOWED_OUTCOMES.has(result)) throw new TypeError("Unsupported trusted evidence outcome: " + result);
     if (this.#records.has(key)) throw new Error("Evidence references are immutable and unique: " + key);
@@ -50,7 +51,7 @@ export class SentryEvidenceRegistry {
       kind: evidenceKind,
       observer: observedBy,
       outcome: result,
-      recordedAt: new Date().toISOString()
+      recordedAt
     });
     this.#records.set(key, record);
     return record;
