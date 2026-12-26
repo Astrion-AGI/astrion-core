@@ -198,4 +198,18 @@ test("coordinated engineering proposals accept only exact allowlisted source pat
   assert.throws(() => validateControlCommand({
     command: "engineering_task_coordinate_proposal", payload: { ...payload, paths: ["evo/browser-agent/server.mjs"] }
   }), /allowlisted source paths/i);
+  const repair = {
+    ...payload,
+    paths: ["games/astrion-racing/scripts/lab/pure_pursuit_driver.gd"],
+    previousProposal: { objective: "Tune pursuit steering.", files: [{
+      path: "games/astrion-racing/scripts/lab/pure_pursuit_driver.gd",
+      operation: "update", expectedSha: "a".repeat(40), content: "extends Node\\n"
+    }] },
+    testOutput: "Assertion failed: steering response",
+    attempt: 1
+  };
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_coordinate_proposal", payload: repair }), repair);
+  assert.throws(() => validateControlCommand({
+    command: "engineering_task_coordinate_proposal", payload: { ...repair, attempt: 3 }
+  }), /allowlisted source paths/i);
 });
