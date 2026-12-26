@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildProviderRequest, extractProviderText, getProviderConfiguration, listSupportedProviders, requestModelPlan } from "./model-providers.mjs";
 
 test("exposes the four core providers plus optional Groq execution backend", () => {
-  assert.deepEqual(listSupportedProviders(), ["openai", "anthropic", "deepseek", "qwen", "groq", "openrouter", "sambanova", "cloudflare"]);
+  assert.deepEqual(listSupportedProviders(), ["openai", "anthropic", "deepseek", "qwen", "groq", "openrouter", "clod", "cloudflare"]);
 });
 
 test("builds OpenAI Responses requests without storing prompts", () => {
@@ -120,6 +120,7 @@ test("reports provider/model and credential availability without exposing secret
   assert.deepEqual(getProviderConfiguration({ env: {
     ASTRION_EVO_PROVIDER: "groq",
     ASTRION_GROQ_API_KEY: "private-test-secret",
+    ASTRION_GROQ_FREE_TIER_CONFIRMED: "true",
     ASTRION_GROQ_MODEL: "openai/gpt-oss-20b"
   }}), {
     provider: "groq", supported: true, configured: true,
@@ -259,4 +260,39 @@ test("includes provider identity and safe API error detail without exposing cred
     error.message.includes("cloudflare provider request failed (HTTP 400)") &&
     error.message.includes("Invalid model parameter") &&
     !error.message.includes("private-test-secret"));
+});
+
+
+test("pins CLōD to the free Gemma model and enforces no-card free-tier bounds", () => {
+  const env = { ASTRION_CLOD_FREE_TIER_CONFIRMED: "true" };
+  const request = buildProviderRequest({
+    provider: "clod", apiKey: "clod-test", instructions: "system", input: "task",
+    maxOutputTokens: 1200, env
+  });
+  assert.equal(request.url, "https://api.clod.io/v1/chat/completions");
+  assert.equal(JSON.parse(request.options.body).model, "clod/gemma-4-31b-it");
+  assert.equal(JSON.parse(request.options.body).max_tokens, 1200);
+  assert.throws(() => buildProviderRequest({
+    provider: "clod", apiKey: "clod-test", instructions: "system", input: "task",
+    env: {}
+  }), /not explicitly confirmed/);
+  assert.throws(() => buildProviderRequest({
+    provider: "clod", apiKey: "clod-test", model: "clod/deepseek-v4-pro",
+    instructions: "system", input: "task", env
+  }), /pinned to the free Gemma/);
+  assert.throws(() => buildProviderRequest({
+    provider: "clod", apiKey: "clod-test", instructions: "system", input: "x".repeat(12001), env
+  }), /local input\/output safety bounds/);
+  assert.throws(() => buildProviderRequest({
+    provider: "clod", apiKey: "clod-test", instructions: "system", input: "task",
+    maxOutputTokens: 2001, env
+  }), /local input\/output safety bounds/);
+  assert.equal(getProviderConfiguration({ env: {
+    ASTRION_EVO_PROVIDER: "clod", ASTRION_CLOD_API_KEY: "clod-test",
+    ASTRION_CLOD_FREE_TIER_CONFIRMED: "false"
+  }}).configured, false);
+  assert.equal(getProviderConfiguration({ env: {
+    ASTRION_EVO_PROVIDER: "clod", ASTRION_CLOD_API_KEY: "clod-test",
+    ASTRION_CLOD_FREE_TIER_CONFIRMED: "true"
+  }}).configured, true);
 });
