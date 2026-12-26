@@ -61,3 +61,12 @@ The official Poly Haven catalogue and licence page were checked live on 2026-12-
 - API file manifests: https://api.polyhaven.com/files/asphalt_pit_lane and https://api.polyhaven.com/files/asphalt_02.
 
 No texture files have yet been committed to the game. The current mobile shader remains a procedural fallback until compact 1K/2K maps can be imported and validated in the Android export. Never ship an external runtime download dependency.
+
+
+## Galaxy A07 renderer evidence — 2026-12-27
+
+- Samsung's official Galaxy A07 4G page identifies the 6 nm processor and memory configuration, but does not list the GPU model: https://www.samsung.com/ae/business/smartphones/galaxy-a/galaxy-a07-black-128gb-sm-a075fzkgmea/
+- Independent A07 4G specifications identify MediaTek Helio G99 and Arm Mali-G57 MC2: https://www.gsmarena.com/samsung_galaxy_a07-14066.php and https://www.devicespecifications.com/en/model/c15264e2
+- Arm's official Mali-G57 page lists Vulkan 1.1 and OpenGL ES 3.2 support: https://cms.developer.arm.com/ip-products/graphics-and-multimedia/mali-gpus/mali-g57-gpu
+- Godot documents Mobile as Vulkan-based and intended for newer mobile hardware; Compatibility uses OpenGL for wider support: https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html
+- Decision: Android targets Godot Mobile with OpenGL Compatibility fallback enabled. This is evidence-informed, not proof of the A07's active driver or actual frame rate.
