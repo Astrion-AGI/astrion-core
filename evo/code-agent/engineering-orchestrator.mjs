@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { validateCodeTask } from "./write-policy.mjs";
-import { validateCompletion } from "../reliability/controller.mjs";
+import { evaluateSentry } from "../reliability/sentry.mjs";
+import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
 const TASK_ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const STATES = new Set([
   "queued", "inspecting", "planning", "awaiting_approval", "executing",
@@ -96,7 +97,7 @@ export function attachEngineeringProposal(task, proposal, { actor, at = new Date
   return next;
 }
 
-export function transitionEngineeringTask(task, { to, actor, message, at = new Date().toISOString(), evidence = null }) {
+export function transitionEngineeringTask(task, { to, actor, message, at = new Date().toISOString(), evidence = null, evidenceRegistry = null }) {
   if (!task || task.schemaVersion !== 1 || !STATES.has(task.state)) throw new Error("A valid E.V.O. engineering task snapshot is required.");
   if (!STATES.has(to) || !TRANSITIONS[task.state].has(to)) {
     throw new Error("Illegal engineering task transition: " + task.state + " -> " + String(to));
@@ -108,9 +109,23 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
     throw new Error("A consumed, unexpired exact code-task approval from the requesting owner is required before execution.");
   }
   if (to === "awaiting_approval" && (!Array.isArray(task.plan) || task.plan.length < 1 || !/^[a-f0-9]{64}$/.test(task.proposalHash || ""))) throw new Error("A reviewed plan and exact code proposal are required before approval.");
+  let sentryEvaluation = null;
   if (to === "ready_for_review") {
-    const completion = validateCompletion({ goal: task.objective, result: note, evidence });
-    if (!completion.complete) throw new Error(completion.reason);
+    if (!(evidenceRegistry instanceof SentryEvidenceRegistry)) {
+      throw new Error("E.V.O. SENTRY reject: FALSE_COMPLETION (host evidence registry required).");
+    }
+    const refs = evidence && typeof evidence === "object" ? evidence : {};
+    sentryEvaluation = evaluateSentry({
+      completionClaim: {
+        claimed: true,
+        artifactRef: refs.artifactRef,
+        checkRefs: refs.checkRefs
+      },
+      trustedEvidence: evidenceRegistry.snapshot()
+    });
+    if (sentryEvaluation.decision !== "accept") {
+      throw new Error("E.V.O. SENTRY " + sentryEvaluation.decision + ": " + sentryEvaluation.findings.map(item => item.code).join(", "));
+    }
   }
   const next = clone(task);
   const from = next.state;
@@ -119,6 +134,7 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   next.updatedAt = at;
   next.error = to === "failed" || to === "blocked" ? note : null;
   if (evidence !== null) next.result = clone(evidence);
+  if (sentryEvaluation) next.result = { ...next.result, sentryEvaluation };
   next.events.push({ revision: next.revision, from, to, actor: who, message: note, at });
   if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
   return next;
