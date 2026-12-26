@@ -349,7 +349,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     const normalizedPlanner = normalizePlannerOutput(planGuard);
     const plan = normalizedPlanner.plan;
     const plannerMissingFields = normalizedPlanner.missingFields;
-    const domainGuidance = persistedTask.domain === "racing" ? "\\n\\n" + RACING_DOMAIN_GUIDANCE : "";
+    const domainGuidance = persistedTask.domain === "racing" ? "\n\n" + RACING_DOMAIN_GUIDANCE : "";
     validateWorkerOutput(JSON.stringify(plan), "Groq planner",
       ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"]);
     const reviewRaw = await requestModelPlan({
