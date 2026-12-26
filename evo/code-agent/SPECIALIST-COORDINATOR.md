@@ -22,6 +22,9 @@ replaySpecialistRun reads the owner-scoped immutable record, checks owner/contex
 
 SENTRY integration is deliberately narrow: recordSpecialistRunInSentry requires explicit host observation and records only that a persisted run occurred. It does not register specialist claims as evidence, and it does not certify correctness.
 
+## DeepSeek architecture specialist
+`createDeepSeekSpecialistInvoker` is an opt-in adapter for the architecture role (and challenger cross-review when explicitly assigned). It calls the existing OpenAI-compatible provider layer using `deepseek-flash` and reads `ASTRION_DEEPSEEK_API_KEY` only from the trusted server environment. The host must explicitly inject it; adding a key does not enable calls automatically. Mocked tests verify the fixed endpoint, bearer header and absence of the key in the request body.
+
 ## Gemini adapter
 gemini-provider.mjs uses Google's fixed Generative Language API host, the server-only ASTRION_GEMINI_API_KEY, bounded request/response handling, JSON response mode and injectable fetch for tests. It is not wired to automatic/live execution. No provider calls, credential setup, Supabase migration, hosted-worker activation, deployment or merge are part of this draft.
 
