@@ -16,3 +16,17 @@ test("production Groq credentials and Codespace provisioning require separate fr
   assert.ok(workflow.includes("vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_GROQ_API_KEY || ''"));
   assert.ok(workflow.includes("ASTRION_EVO_FREE_PROVIDER_CONFIRMED:"));
 });
+
+
+test("ephemeral hosted browser worker restores and persists owner-isolated SENTRY snapshots", async () => {
+  const worker = await readFile(new URL("./control-worker.mjs", import.meta.url), "utf8");
+  assert.ok(worker.includes('import { HostedSentryStore } from "./hosted-sentry-store.mjs"'));
+  assert.ok(worker.includes("async function loadHostedSentryState(ownerId)"));
+  assert.ok(worker.includes("async function persistHostedSentryState(ownerId)"));
+  assert.ok(worker.includes("await hostedSentryStore.load()"));
+  assert.ok(worker.includes("await hostedSentryStore.save(snapshot)"));
+  assert.ok(worker.includes("childEnv.ASTRION_SENTRY_STATE_FILE = HOSTED_SENTRY_FILE"));
+  assert.ok(worker.includes("await persistHostedSentryState(ownerId)"));
+  assert.ok(worker.includes("hostedSentryOwner !== ownerId"));
+  assert.ok(worker.includes("const stopped = await stop()"));
+});
