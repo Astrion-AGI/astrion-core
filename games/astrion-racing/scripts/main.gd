@@ -276,7 +276,7 @@ func _make_center_markings_mesh() -> ArrayMesh:
 		vertices.append(center_b - side_b)
 		for unused in range(4):
 			normals.append(Vector3.UP)
-		indices.append_array(PackedInt32Array([base, base + 1, base + 2, base + 1, base + 3, base + 2]))
+		indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
 	return _array_mesh(vertices, normals, indices)
 
 func _make_finish_line_mesh() -> ArrayMesh:
