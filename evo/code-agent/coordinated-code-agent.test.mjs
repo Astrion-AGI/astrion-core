@@ -62,14 +62,14 @@ async function makeStore() {
     })
   };
 }
-function mockFetch(reviewOverrides = {}) {
+function mockFetch(reviewOverrides = {}, groqProposal = proposal) {
   const calls = [];
   return {
     calls,
     fetchImpl: async (url, options) => {
       const host = new URL(url).hostname;
       calls.push({ host, body: JSON.parse(options.body) });
-      if (host === "api.groq.com") return response(proposal);
+      if (host === "api.groq.com") return response(groqProposal);
       const output = { ...approvedReview, ...(reviewOverrides[host] || {}) };
       return response(output);
     }
@@ -165,6 +165,53 @@ test("reviewer dissent prevents attachment to the engineering approval pipeline"
     });
     assert.equal(record.status, "revision_required");
     assert.throws(() => attachReviewedProposal(planningTask(), record, { actor: "evo-worker" }), /Only a unanimous/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("repairs are regenerated from exact current worktree files and reviewed by all three auditors", async () => {
+  const { dir, store } = await makeStore();
+  const currentContent = "extends Node3D\nvar steering_sign := -1.0\n";
+  const currentSha = createHash("sha1").update(Buffer.concat([
+    Buffer.from("blob " + Buffer.byteLength(currentContent, "utf8") + "\0"),
+    Buffer.from(currentContent, "utf8")
+  ])).digest("hex");
+  const repairProposal = {
+    objective: "Correct the driver-left steering basis.",
+    files: [{
+      path: "games/astrion-racing/scripts/lab/bicycle_dynamics.gd",
+      operation: "update",
+      expectedSha: currentSha,
+      content: "extends Node3D\nvar steering_sign := -0.8\n"
+    }]
+  };
+  const mock = mockFetch({}, repairProposal);
+  try {
+    const record = await generateReviewedCodeProposal({
+      task: {
+        domain: "racing",
+        objective: "Repair the steering change using the failed regression output.",
+        repair: { previousProposal: proposal, testOutput: "Assertion failed: lateral response remained inverted.", attempt: 1 }
+      },
+      sourceSnapshot: {
+        ...snapshot(),
+        files: [{ path: snapshot().files[0].path, sha: currentSha, content: currentContent }]
+      },
+      env, store, fetchImpl: mock.fetchImpl
+    });
+    assert.equal(record.status, "reviewed_pending_owner");
+    assert.equal(record.repairAttempt, 1);
+    assert.equal(mock.calls.length, 4);
+    const groqInput = JSON.parse(mock.calls.find(call => call.host === "api.groq.com").body.messages[1].content);
+    assert.match(groqInput.testFailureOutput, /lateral response remained inverted/);
+    const reviewInput = JSON.parse(mock.calls.find(call => call.host === "openrouter.ai").body.messages[1].content);
+    assert.equal(reviewInput.repair.attempt, 1);
+    assert.match(reviewInput.repair.testFailure, /lateral response remained inverted/);
+    const attached = attachReviewedProposal(planningTask(), record, { actor: "evo-worker" });
+    assert.equal(attached.result.repairAttempt, 1);
+    assert.equal(attached.proposal.files[0].expectedSha, currentSha);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
