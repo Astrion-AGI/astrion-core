@@ -58,7 +58,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       provider: "openrouter",
       supported: true,
       configured: true,
-      model: "openrouter/free"
+      model: "google/gemma-4-31b-it:free"
     }, "public health should expose only non-sensitive provider readiness metadata");
     assert.doesNotMatch(JSON.stringify(healthInfo), /test-openrouter-secret-never-return-this/, "public health must never expose provider secrets");
     assert.equal((await fetch(base + "/diagnostics")).status, 401);
@@ -80,7 +80,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.doesNotMatch(JSON.stringify(diagnostics), /test-openrouter-secret-never-return-this/);
     assert.equal(diagnostics.plannerProvider, "openrouter");
     assert.equal(diagnostics.plannerProviderSupported, true);
-    assert.equal(diagnostics.plannerModel, "openrouter/free");
+    assert.equal(diagnostics.plannerModel, "google/gemma-4-31b-it:free");
     assert.equal(diagnostics.plannerCredentialVariable, "ASTRION_OPENROUTER_API_KEY");
     let token;
     for (let i = 0; i < 20 && !token; i++) {
@@ -146,7 +146,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(cookieStatusBody.aiPlannerConfigured, true);
     assert.equal(cookieStatusBody.aiProvider, "openrouter");
     assert.equal(cookieStatusBody.aiProviderSupported, true);
-    assert.equal(cookieStatusBody.aiModel, "openrouter/free");
+    assert.equal(cookieStatusBody.aiModel, "google/gemma-4-31b-it:free");
     assert.equal(cookieStatusBody.aiCredentialVariable, "ASTRION_OPENROUTER_API_KEY");
     assert.doesNotMatch(JSON.stringify({ diagnostics, cookieStatusBody }), /test-openrouter-secret-never-return-this/);
 
