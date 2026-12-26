@@ -146,14 +146,18 @@ export async function generateReviewedCodeProposal({
   assertFreeProvider("cloudflare", env);
 
   const codeGoal = (safeTask.objective + (safeTask.context ? "\n" + safeTask.context : "")).slice(0, 1000);
-  const proposal = validateProposalAgainstSnapshot(await generateCodeTask({
+  const generatedProposal = await generateCodeTask({
     goal: codeGoal,
     files: safeSnapshot.files,
     provider: "groq",
     model: groq.model,
     env,
     fetchImpl
-  }), safeSnapshot);
+  });
+  const proposal = validateProposalAgainstSnapshot({
+    ...generatedProposal,
+    objective: safeTask.objective
+  }, safeSnapshot);
   const sourceSnapshotHash = createHash("sha256").update(JSON.stringify(safeSnapshot)).digest("hex");
   const proposalHash = createHash("sha256").update(JSON.stringify(proposal)).digest("hex");
   const reviewInput = {
