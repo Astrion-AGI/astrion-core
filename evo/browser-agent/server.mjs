@@ -9,6 +9,7 @@ import { validateAction, isBlockedButton, isBlockedLink, isSensitiveInput, asser
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 import { generateNextAction, browserSentryRuntime, restoreBrowserSentryRuntime } from "./planner.mjs";
 import { recordBrowserActionOutcome } from "./sentry-outcomes.mjs";
+import { SentrySnapshotStore } from "./sentry-store.mjs";
 import { getProviderConfiguration } from "./model-providers.mjs";
 import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
 import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-policy.mjs";
@@ -39,13 +40,8 @@ const loginAttempts = [];
 const LOGIN_CSRF_TOKEN = crypto.randomBytes(32).toString("hex");
 const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
 const SENTRY_FILE = process.env.ASTRION_SENTRY_STATE_FILE || path.join(os.homedir(), ".astrion", "browser-sentry-runtime.json");
-let sentryPersistQueue = Promise.resolve();
-try {
-  const stored = JSON.parse(await readFile(SENTRY_FILE, "utf8"));
-  restoreBrowserSentryRuntime(stored);
-} catch (error) {
-  if (error?.code !== "ENOENT") throw new Error("Stored browser SENTRY state is invalid; refusing unsafe reset: " + String(error?.message || error));
-}
+const sentryStore = new SentrySnapshotStore(SENTRY_FILE);
+await sentryStore.load(restoreBrowserSentryRuntime);
 function browserSentryStatus() {
   const calibration = browserSentryRuntime.calibrationReport();
   return {
@@ -58,14 +54,7 @@ function browserSentryStatus() {
 }
 
 async function persistBrowserSentry() {
-  const snapshot = browserSentryRuntime.snapshot();
-  sentryPersistQueue = sentryPersistQueue.catch(() => {}).then(async () => {
-    await mkdir(path.dirname(SENTRY_FILE), { recursive: true, mode: 0o700 });
-    const temp = SENTRY_FILE + "." + crypto.randomBytes(8).toString("hex") + ".tmp";
-    await writeFile(temp, JSON.stringify(snapshot), { mode: 0o600 });
-    await rename(temp, SENTRY_FILE);
-  });
-  return sentryPersistQueue;
+  return sentryStore.persist(browserSentryRuntime.snapshot());
 }
 const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
