@@ -122,7 +122,7 @@ export function buildCrossReviewPacket({ run, reviewerRole } = {}) {
 
 /** Persist a run with explicit model/prompt provenance; never stores credentials. */
 export async function persistSpecialistRun({ ownerId, runId, brief, assignments, result,
-  provenance, store, createdAt = new Date().toISOString() } = {}) {
+  provenance, reviewerDecisions = [], store, createdAt = new Date().toISOString() } = {}) {
   required(ownerId, "Owner ID");
   required(runId, "Run ID", MAX_RUN_ID_BYTES);
   if (!store || typeof store.save !== "function") throw new TypeError("An owner-scoped specialist run store is required.");
@@ -144,7 +144,8 @@ export async function persistSpecialistRun({ ownerId, runId, brief, assignments,
   const record = {
     schemaVersion: 1, ownerId, runId, taskId: brief.taskId,
     contextHash: brief.contextHash, createdAt,
-    assignments: clone(assignments), provenance: metadata, result: clone(result)
+    assignments: clone(assignments), provenance: metadata,
+    reviewerDecisions: clone(reviewerDecisions), result: clone(result)
   };
   await store.save(record);
   return Object.freeze({ saved: true, ownerScoped: true, runId, runHash: result.runHash });
