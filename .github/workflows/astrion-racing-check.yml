@@ -277,7 +277,7 @@ jobs:
           fi
           test -s "$APK_PATH"
           unzip -t "$APK_PATH"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK_PATH" | grep -F "package: name='com.astrion.racing'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK_PATH" | grep -F "package: name='com.astrion.racing'"
           sha256sum "$APK_PATH"
 
       - name: Upload debug APK artifact
