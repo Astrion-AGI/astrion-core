@@ -192,12 +192,24 @@ export async function generateReviewedCodeProposal({
     signal: options.signal || controller.signal
   });
   try {
+    const reviewSnapshot = {
+      repository: safeSnapshot.repository,
+      baseRef: safeSnapshot.baseRef,
+      baseSha: safeSnapshot.baseSha,
+      files: safeSnapshot.files.map(file => ({
+        path: file.path,
+        sha: file.sha,
+        fullContentSha: file.sha,
+        fullContentBytes: Buffer.byteLength(file.content, "utf8"),
+        content: file.reviewContent.join("\n\n--- exact source excerpt ---\n\n")
+      }))
+    };
     const repositoryContext = JSON.stringify({
       domain: safeTask.domain,
       taskContext: safeTask.context.slice(0, 1200),
       evidence: safeTask.evidence.slice(0, 4).map(item => item.slice(0, 350)),
       baseSha: safeSnapshot.baseSha,
-      sourceFiles: safeSnapshot.files.map(file => ({ path: file.path, sha: file.sha, content: file.content }))
+      sourceFiles: reviewSnapshot.files
     });
     const engineeringPlan = await createEngineeringPlan({
       objective: safeTask.objective,
