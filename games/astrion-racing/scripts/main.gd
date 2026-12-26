@@ -88,6 +88,7 @@ func _ready() -> void:
 	_build_track()
 	_build_scenery()
 	_build_distant_landscape()
+	_build_venue()
 	_build_start_arch()
 	_build_car()
 	_build_opponents()
