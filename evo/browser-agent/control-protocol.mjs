@@ -82,11 +82,17 @@ export function validateControlCommand(row) {
         (payload.engineeringTaskId !== undefined && (typeof payload.engineeringTaskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.engineeringTaskId))) ||
         JSON.stringify(payload).length > 1_100_000) throw new Error("workspace_apply requires a bounded task, exact approval and optional engineering task ID.");
   } else if (row.command === "code_generate") {
-    exact("goal", "files");
-    if (typeof payload.goal !== "string" || !payload.goal.trim() || payload.goal.length > 1000 || !Array.isArray(payload.files)) throw new Error("code_generate requires a bounded goal and source snapshots.");
+    exact("goal", "files", "engineeringTaskId", "proposedStrategy");
+    if (typeof payload.goal !== "string" || !payload.goal.trim() || payload.goal.length > 1000 || !Array.isArray(payload.files) ||
+        (payload.engineeringTaskId !== undefined && (typeof payload.engineeringTaskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.engineeringTaskId))) ||
+        (payload.proposedStrategy !== undefined && (typeof payload.proposedStrategy !== "string" || !payload.proposedStrategy.trim() || payload.proposedStrategy.length > 300)) ||
+        (payload.engineeringTaskId !== undefined && payload.proposedStrategy === undefined)) throw new Error("code_generate requires a bounded goal, source snapshots and a proposed strategy when linked to an engineering task.");
   } else if (row.command === "code_repair") {
-    exact("goal", "previousTask", "files", "testOutput", "attempt");
-    if (typeof payload.goal !== "string" || payload.goal.length > 1000 || !Array.isArray(payload.files) || typeof payload.testOutput !== "string" || payload.testOutput.length > 24000 || !Number.isInteger(payload.attempt) || payload.attempt < 1 || payload.attempt > 2) throw new Error("code_repair requires bounded task, source and test-failure evidence.");
+    exact("goal", "previousTask", "files", "testOutput", "attempt", "engineeringTaskId", "proposedStrategy");
+    if (typeof payload.goal !== "string" || payload.goal.length > 1000 || !Array.isArray(payload.files) || typeof payload.testOutput !== "string" || payload.testOutput.length > 24000 || !Number.isInteger(payload.attempt) || payload.attempt < 1 || payload.attempt > 2 ||
+        (payload.engineeringTaskId !== undefined && (typeof payload.engineeringTaskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.engineeringTaskId))) ||
+        (payload.proposedStrategy !== undefined && (typeof payload.proposedStrategy !== "string" || !payload.proposedStrategy.trim() || payload.proposedStrategy.length > 300)) ||
+        (payload.engineeringTaskId !== undefined && payload.proposedStrategy === undefined)) throw new Error("code_repair requires bounded task, source, test-failure evidence and a proposed strategy when linked to an engineering task.");
   } else if (row.command === "workspace_test") {
     exact("taskId", "suite", "engineeringTaskId", "strategy");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
