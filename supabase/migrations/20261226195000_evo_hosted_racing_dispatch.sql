@@ -18,7 +18,7 @@ declare
   ]::text[];
   retryable_reads text[] := array[
     'status','github_status','github_repositories','github_issues',
-    'github_pulls','github_workflows','codespaces_status'
+    'github_pulls','github_workflows','github_racing_proposal_status','codespaces_status'
   ]::text[];
 begin
   -- Recover only hosted-controller leases. Browser commands are deliberately
