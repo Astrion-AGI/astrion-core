@@ -1,0 +1,126 @@
+import { createHash } from "node:crypto";
+
+const MAX_ENTRIES = 1000;
+const MAX_TEXT = 2000;
+const MAX_REFS = 20;
+
+function required(value, label, max = MAX_TEXT) {
+  if (typeof value !== "string" || !value.trim() || value.length > max) {
+    throw new TypeError(label + " must be a non-empty string of at most " + max + " characters.");
+  }
+  return value.trim();
+}
+
+function normalize(value) {
+  return value.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+function refs(value, label) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_REFS) {
+    throw new TypeError(label + " must contain between 1 and " + MAX_REFS + " evidence references.");
+  }
+  return [...new Set(value.map(item => required(item, label, 500)))];
+}
+
+function fingerprint(strategy, failureCode) {
+  return createHash("sha256")
+    .update(normalize(strategy) + "\u0000" + failureCode)
+    .digest("hex");
+}
+
+/**
+ * Host-owned append-only memory of verified failure patterns.
+ * Only the host may call mutation methods, after checking real execution
+ * outcomes. Model-authored success/failure assertions are never evidence.
+ */
+export class SentryFailureMemory {
+  #entries = new Map();
+
+  recordVerifiedFailure({
+    strategy,
+    failureCode,
+    summary,
+    evidenceRefs,
+    trustedEvidence,
+    verifiedByHost
+  } = {}) {
+    if (verifiedByHost !== true) throw new Error("A failure lesson requires host-side verification.");
+    const key = required(strategy, "Strategy", 300);
+    const code = required(failureCode, "Failure code", 100);
+    const description = required(summary, "Failure summary", 1000);
+    const sourceRefs = refs(evidenceRefs, "Failure evidence references");
+    const trusted = new Map((Array.isArray(trustedEvidence) ? trustedEvidence : []).map(item => [item?.ref, item]));
+    const verified = sourceRefs.every(ref => {
+      const item = trusted.get(ref);
+      return item && ["test_result", "ci_run", "check", "tool_result", "action_result"].includes(item.kind)
+        && ["failed", "failure"].includes(item.outcome);
+    });
+    if (!verified) throw new Error("Failure evidence must reference trusted, observed failed execution results.");
+    const id = fingerprint(key, code);
+    if (this.#entries.has(id)) throw new Error("Failure lessons are append-only; this failure pattern is already recorded.");
+    if (this.#entries.size >= MAX_ENTRIES) throw new RangeError("SENTRY failure memory is full.");
+    const entry = Object.freeze({
+      id,
+      strategy: key,
+      normalizedStrategy: normalize(key),
+      failureCode: code,
+      summary: description,
+      evidenceRefs: Object.freeze(sourceRefs),
+      correction: null,
+      correctionEvidenceRefs: Object.freeze([]),
+      recordedAt: new Date().toISOString()
+    });
+    this.#entries.set(id, entry);
+    return entry;
+  }
+
+  recordVerifiedCorrection({ strategy, failureCode, correction, evidenceRefs, trustedEvidence, verifiedByHost } = {}) {
+    if (verifiedByHost !== true) throw new Error("A correction requires host-side verification.");
+    const key = required(strategy, "Strategy", 300);
+    const code = required(failureCode, "Failure code", 100);
+    const advice = required(correction, "Correction", 1000);
+    const sourceRefs = refs(evidenceRefs, "Correction evidence references");
+    const trusted = new Map((Array.isArray(trustedEvidence) ? trustedEvidence : []).map(item => [item?.ref, item]));
+    const verified = sourceRefs.every(ref => {
+      const item = trusted.get(ref);
+      return item && ["test_result", "ci_run", "check", "tool_result", "action_result"].includes(item.kind)
+        && ["success", "verified", "completed"].includes(item.outcome);
+    });
+    if (!verified) throw new Error("Correction evidence must reference trusted, observed successful execution results.");
+    const id = fingerprint(key, code);
+    const prior = this.#entries.get(id);
+    if (!prior) throw new Error("A verified failure lesson must exist before its correction can be recorded.");
+    if (prior.correction) throw new Error("Verified corrections are immutable once recorded.");
+    const updated = Object.freeze({
+      ...prior,
+      correction: advice,
+      correctionEvidenceRefs: Object.freeze(sourceRefs),
+      correctedAt: new Date().toISOString()
+    });
+    this.#entries.set(id, updated);
+    return updated;
+  }
+
+  findRepeatedStrategy(strategy) {
+    const key = normalize(required(strategy, "Strategy", 300));
+    return Object.freeze([...this.#entries.values()]
+      .filter(entry => entry.normalizedStrategy === key)
+      .map(entry => Object.freeze({
+        id: entry.id,
+        strategy: entry.strategy,
+        failureCode: entry.failureCode,
+        summary: entry.summary,
+        correction: entry.correction,
+        evidenceRefs: entry.evidenceRefs,
+        correctionEvidenceRefs: entry.correctionEvidenceRefs
+      })));
+  }
+
+  snapshot() {
+    return Object.freeze([...this.#entries.values()]);
+  }
+
+  get size() {
+    return this.#entries.size;
+  }
+}
