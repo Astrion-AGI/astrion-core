@@ -515,6 +515,39 @@ func _build_venue() -> void:
 	building.position = Vector3(0.0, 0.0, -190.0)
 	add_child(building)
 
+	# Dedicated pit lane parallels the start straight, separated from the racing surface.
+	var pit_lane := Node3D.new()
+	pit_lane.name = "ASTRIONPitLane"
+	pit_lane.position = Vector3(0.0, 0.0, -174.5)
+	add_child(pit_lane)
+	var lane_surface := MeshInstance3D.new()
+	var lane_surface_mesh := BoxMesh.new()
+	lane_surface_mesh.size = Vector3(104.0, 0.08, 6.0)
+	lane_surface.mesh = lane_surface_mesh
+	lane_surface.position.y = 0.02
+	lane_surface.material_override = _material(Color(0.105, 0.12, 0.145), 0.82)
+	pit_lane.add_child(lane_surface)
+	var pit_edge_material := _material(Color(0.96, 0.72, 0.12), 0.62)
+	for edge_z in [-2.88, 2.88]:
+		var edge_line := MeshInstance3D.new()
+		var edge_mesh := BoxMesh.new()
+		edge_mesh.size = Vector3(104.0, 0.045, 0.24)
+		edge_line.mesh = edge_mesh
+		edge_line.position = Vector3(0.0, 0.085, edge_z)
+		edge_line.material_override = pit_edge_material
+		pit_lane.add_child(edge_line)
+	var pit_sign := Label3D.new()
+	pit_sign.name = "PitLaneSign"
+	pit_sign.text = "PIT LANE  •  60"
+	pit_sign.font_size = 22
+	pit_sign.pixel_size = 0.012
+	pit_sign.modulate = Color(1.0, 0.82, 0.28)
+	pit_sign.outline_size = 5
+	pit_sign.outline_modulate = Color(0.035, 0.045, 0.06)
+	pit_sign.position = Vector3(-39.0, 0.24, 0.0)
+	pit_sign.rotation.x = -PI * 0.5
+	pit_lane.add_child(pit_sign)
+
 	var structure_material := _material(Color(0.025, 0.04, 0.065), 0.42)
 	structure_material.metallic = 0.48
 	var roof_material := _material(Color(0.075, 0.095, 0.12), 0.34)
