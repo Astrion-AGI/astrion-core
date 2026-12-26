@@ -120,3 +120,22 @@ test("stores bounded repair attempts with the exact proposal and rejects attempt
   assert.match(task.proposalHash, /^[a-f0-9]{64}$/);
   assert.throws(() => attachEngineeringProposal(task, proposal, { actor: "worker", at, repairAttempt: 3 }), /between zero and two/);
 });
+
+test("reliability gate blocks review completion without verifiable artifact and checks", () => {
+  let task = planningTask();
+  task = attachEngineeringPlan(task, plan, { actor: "worker", at });
+  task = attachEngineeringProposal(task, proposal, { actor: "worker", at });
+  task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "worker", message: "Ready.", at });
+  task = recordEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 60_000, at });
+  task = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash });
+  task = transitionEngineeringTask(task, { to: "executing", actor: owner, message: "Approved.", at });
+  task = transitionEngineeringTask(task, { to: "testing", actor: "worker", message: "Tests started.", at });
+  assert.throws(() => transitionEngineeringTask(task, { to: "ready_for_review", actor: "worker", message: "All done.", at }), /Completion is not established/);
+  const completed = transitionEngineeringTask(task, {
+    to: "ready_for_review", actor: "worker", message: "Implementation verified.",
+    evidence: { verified: true, artifact: "worktree:evo/task-operator-0001", checks: ["node --test passed"] }, at
+  });
+  assert.equal(completed.state, "ready_for_review");
+  assert.equal(completed.result.verified, true);
+});
+
