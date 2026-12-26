@@ -48,7 +48,7 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
         const content = calls.length === 1 ? plan : calls.length === 2 ? review : calls.length === 3 ? audit : finalAudit;
         const serialized = JSON.stringify(content);
         const responseText = calls.length === 1 ? "Planner result:\n```json\n" + serialized + "\n```" : serialized;
-        return { ok: true, json: async () => calls.length === 4 ? ({ result: { response: serialized }, success: true }) : ({ choices: [{ message: { content: responseText } }] }) };
+        return { ok: true, json: async () => ({ choices: [{ message: { content: responseText } }] }) };
       }
     });
     assert.equal(calls.length, 4);
@@ -61,7 +61,9 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
     assert.equal(calls[2].body.messages[1].content.includes("openrouterReview"), true);
     assert.equal(result.workers.auditor.provider, "clod");
     assert.match(calls[3].url, /api\.cloudflare\.com/);
-    assert.match(calls[3].url, /glm-4\.7-flash/);
+    assert.equal(calls[3].url.endsWith("/ai/v1/chat/completions"), true);
+    assert.equal(calls[3].body.model, "@cf/zai-org/glm-4.7-flash");
+    assert.deepEqual(calls[3].body.response_format, { type: "json_object" });
     assert.equal(calls[3].body.max_tokens, 1200);
     assert.equal(result.workers.finalAuditor.provider, "cloudflare");
     assert.equal(calls[1].body.messages[1].content.includes("groqProposal"), true);
