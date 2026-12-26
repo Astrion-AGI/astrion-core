@@ -1,0 +1,23 @@
+name: E.V.O. specialist coordinator tests
+
+on:
+  push:
+    branches: [feat/evo-specialist-coordinator]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  specialist-tests:
+    name: Mocked coordinator, persistence, replay and Gemini tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run specialist regression tests
+        run: node --test evo/code-agent/specialist-coordinator.test.mjs evo/code-agent/specialist-run-store.test.mjs evo/browser-agent/gemini-provider.test.mjs
