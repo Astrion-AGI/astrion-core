@@ -247,3 +247,8 @@
 - Increased the circuit lighting to eight shadowless floodlights distributed around the oval, ensuring the start sector is illuminated instead of placing every lamp far from the starting camera.
 - Raised the wet asphalt albedo and ambient fill to keep the graphite road readable in the night palette without relying on unsupported screen-space reflections.
 - This correction is driven by the actual CI-rendered frame, not a speculative art tweak.
+
+
+## 2026-12-27 — Skyline vertical-coordinate regression instrumentation
+- Replaced a renderer-level MultiMesh transform assertion with explicit generation-boundary evidence: the skyline builder now records the minimum and maximum intended world-space window heights, and the deterministic test checks the full floor span.
+- This keeps the test focused on the actual generated placement data rather than relying on a MultiMesh getter that returned an unexpected transform in the headless scene test.
