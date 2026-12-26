@@ -77,3 +77,7 @@ No model provider is selected and no network/API call is made by this adapter. T
 ## Confidence calibration
 
 `evaluateConfidenceCalibration()` computes Brier score, expected calibration error, and reliability bins from predictions paired with host-trusted final outcomes. It reports `insufficient_data` until the configured sample threshold is reached, and flags high calibration error. This measures observed calibration; it does not train or modify model weights.
+
+## Verified failure memory
+
+SentryFailureMemory records fingerprinted failure patterns only when trusted failed test, CI, check, or tool evidence is present. Corrections require distinct trusted successful execution evidence. Duplicate evidence references, duplicate failure fingerprints, unverified restore attempts, and corrections without a preceding failure are rejected. snapshot() exposes an append-only event sequence; restore() replays it only when the host authorizes restoration and supplies trusted historical evidence. Pass the memory object to reviewModelResponse() with proposedStrategy to have SENTRY automatically detect repeated failed approaches. The library does not choose or provide a durable database; the host must persist snapshots securely and revalidate evidence on restoration.
