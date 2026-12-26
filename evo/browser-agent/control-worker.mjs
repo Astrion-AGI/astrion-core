@@ -329,9 +329,14 @@ async function execute(row) {
     }
     const files = rawFiles.map(file => ({ ...file, reviewContent: excerptsByPath.get(file.path) }));
     if (isRepair) {
-      const previousByPath = new Map(payload.previousProposal.files.map(file => [file.path, file.content]));
-      if (files.some(file => file.content !== previousByPath.get(file.path))) {
-        throw new Error("The isolated repair source differs from the previously approved proposal; re-inspect before repair.");
+      const previousByPath = new Map(payload.previousProposal.files.map(file => [file.path, file]));
+      if (files.some(file => {
+        const previous = previousByPath.get(file.path);
+        return !previous || (previous.operation === "replace"
+          ? file.sha !== previous.resultSha
+          : file.content !== previous.content);
+      })) {
+        throw new Error("The isolated repair source differs from the exact previously approved proposal result; re-inspect before repair.");
       }
     }
     const review = await generateReviewedCodeProposal({
