@@ -296,12 +296,12 @@ test("missing reviewer evidence blocks owner attachment even when all reviewers 
 
 test("large-file patches bind the full blob while reviewers inspect exact excerpts", async () => {
   const { dir, store } = await makeStore();
-  const fullContent = "extends Node3D\\nfunc update_ai():\\n    var opponent_speed := 10.0\\n    return opponent_speed\\n";
+  const fullContent = "extends Node3D\nfunc update_ai():\n    var opponent_speed := 10.0\n    return opponent_speed\n";
   const sha = createHash("sha1").update(Buffer.concat([
-    Buffer.from("blob " + Buffer.byteLength(fullContent, "utf8") + "\\0"),
+    Buffer.from("blob " + Buffer.byteLength(fullContent, "utf8") + "\0"),
     Buffer.from(fullContent, "utf8")
   ])).digest("hex");
-  const excerpt = "func update_ai():\\n    var opponent_speed := 10.0\\n    return opponent_speed\\n";
+  const excerpt = "func update_ai():\n    var opponent_speed := 10.0\n    return opponent_speed\n";
   const patchProposal = {
     objective: "Tune production AI opponent behavior.",
     files: [{
@@ -327,7 +327,7 @@ test("large-file patches bind the full blob while reviewers inspect exact excerp
     assert.equal(record.status, "reviewed_pending_owner");
     assert.equal(record.sourceSnapshot.files[0].content, fullContent);
     assert.equal(record.proposal.files[0].resultSha, createHash("sha1").update(Buffer.concat([
-      Buffer.from("blob " + Buffer.byteLength(fullContent.replace("var opponent_speed := 10.0", "var opponent_speed := 11.0"), "utf8") + "\\0"),
+      Buffer.from("blob " + Buffer.byteLength(fullContent.replace("var opponent_speed := 10.0", "var opponent_speed := 11.0"), "utf8") + "\0"),
       Buffer.from(fullContent.replace("var opponent_speed := 10.0", "var opponent_speed := 11.0"), "utf8")
     ])).digest("hex"));
     const reviewInput = JSON.parse(mock.calls.find(call => call.host === "openrouter.ai").body.messages[1].content);
