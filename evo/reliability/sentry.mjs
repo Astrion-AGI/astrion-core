@@ -1,5 +1,7 @@
 const MAX_ITEMS = 100;
 const MAX_TEXT = 4000;
+const TRUSTED_KINDS = new Set(["web_source", "document_source", "file_source", "database_record", "tool_result", "action_result", "artifact", "commit", "pull_request", "test_result", "ci_run", "check"]);
+const EVIDENCE_OUTCOMES = new Set(["success", "failed", "failure", "cancelled", "skipped", "observed", "verified", "completed"]);
 
 function text(value, label, max = MAX_TEXT) {
   if (typeof value !== "string" || !value.trim() || value.length > max) {
@@ -35,6 +37,8 @@ export function evaluateSentry(input = {}) {
     if (!item || typeof item !== "object") throw new TypeError("Each trusted evidence item must be an object.");
     const ref = text(item.ref, "Evidence reference", 500);
     const kind = text(item.kind, "Evidence kind", 80);
+    if (!TRUSTED_KINDS.has(kind)) throw new TypeError("Unsupported trusted evidence kind: " + kind);
+    if (item.outcome !== undefined && !EVIDENCE_OUTCOMES.has(item.outcome)) throw new TypeError("Unsupported trusted evidence outcome: " + String(item.outcome));
     if (trusted.has(ref)) throw new Error("Duplicate trusted evidence reference: " + ref);
     trusted.set(ref, { kind, outcome: item.outcome });
   }
@@ -48,7 +52,7 @@ export function evaluateSentry(input = {}) {
     if (suppliedRefs.some(ref => typeof ref !== "string" || !ref.trim())) {
       throw new TypeError("Every claim evidence reference must be a non-empty string.");
     }
-    const refs = suppliedRefs.filter(ref => trusted.has(ref));
+    const refs = suppliedRefs.filter(ref => trusted.has(ref) && !["failed", "failure", "cancelled", "skipped"].includes(trusted.get(ref)?.outcome));
     if (refs.length === 0) {
       findings.push(finding("UNSUPPORTED_CLAIM", "high", "Claim " + id + " has no reference in the trusted evidence set."));
     }
