@@ -16,3 +16,11 @@ test("production Groq credentials and Codespace provisioning require separate fr
   assert.ok(workflow.includes("vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_GROQ_API_KEY || ''"));
   assert.ok(workflow.includes("ASTRION_EVO_FREE_PROVIDER_CONFIRMED:"));
 });
+
+
+test("hosted controller has narrowly scoped permission to dispatch the allowlisted workflow", async () => {
+  const workflow = await readFile(new URL("../../.github/workflows/evo-hosted-control-worker.yml", import.meta.url), "utf8");
+  assert.ok(workflow.includes("permissions:\n  contents: read\n  actions: write"));
+  assert.ok(workflow.includes("GITHUB_TOKEN: ${{ github.token }}"));
+  assert.ok(workflow.includes("run: node control-worker.mjs"));
+});
