@@ -17,4 +17,4 @@ export { reviewWithIndependentCritic } from "./independent-critic.mjs";
 export { evaluateConfidenceCalibration } from "./calibration.mjs";
 export { SentryRuntime } from "./runtime.mjs";
 export { SentryCalibrationLedger } from "./calibration-ledger.mjs";
-export { reviewExtractedResponse } from "./extracted-response-gate.mjs";
+export { reviewExtractedResponse, reviewModelDeclaredClaims } from "./extracted-response-gate.mjs";
