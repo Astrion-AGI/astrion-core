@@ -50,6 +50,10 @@ func _run_simulation() -> void:
 	var pit_complex := race.find_child("ASTRIONPitComplex", true, false) as Node3D
 	_assert(pit_complex != null and pit_complex.find_child("VenueBranding", true, false) is Label3D, "The pit complex must display original ASTRION venue branding.")
 
+	var edge_lines := race.find_child("TrackEdgeLines", true, false) as MeshInstance3D
+	_assert(edge_lines != null and edge_lines.mesh.get_surface_count() == 1, "The circuit must have continuous white edge-reference lines.")
+	var grid_marks := race.find_child("StartGridMarkings", true, false) as MeshInstance3D
+	_assert(grid_marks != null and grid_marks.mesh.surface_get_array_len(0) == 24, "The start straight must have six visible grid boxes.")
 	var red_kerb := race.find_child("TrackKerbRed", true, false) as MeshInstance3D
 	var white_kerb := race.find_child("TrackKerbWhite", true, false) as MeshInstance3D
 	_assert(red_kerb != null and red_kerb.mesh.get_surface_count() > 0, "Red racing kerbs must have generated geometry.")
