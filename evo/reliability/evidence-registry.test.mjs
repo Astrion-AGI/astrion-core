@@ -22,7 +22,7 @@ test("registry refuses model-controlled or unsupported evidence categories", () 
   const registry = new SentryEvidenceRegistry();
   assert.throws(() => registry.recordObservedResult({
     ref: "fake:1", kind: "model_assertion", observer: "model", outcome: "success"
-  }), /Unsupported trusted evidence kind/);
+  }), /Model-authored evidence cannot be registered/);
   assert.throws(() => registry.recordArtifact({
     ref: "artifact:unverified", artifactType: "commit", verifiedByHost: false
   }), /host-side verification/);
