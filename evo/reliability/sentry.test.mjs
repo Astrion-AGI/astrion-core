@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { evaluateSentry, assertSentryAcceptable } from "./sentry.mjs";
+
+const evidence = [
+  { ref: "claim:source-1", kind: "web_source" },
+  { ref: "artifact:commit-1", kind: "commit" },
+  { ref: "ci:run-1", kind: "ci_run" },
+  { ref: "tool:result-1", kind: "tool_result" }
+];
+
+test("accepts supported claims with trusted evidence", () => {
+  const result = evaluateSentry({
+    claims: [{ id: "c1", text: "A verified fact", evidenceRefs: ["claim:source-1"] }],
+    trustedEvidence: evidence
+  });
+  assert.equal(result.decision, "accept");
+  assert.equal(result.reliable, true);
+});
+
+test("flags unsupported claims even when confidently stated", () => {
+  const result = evaluateSentry({
+    claims: [{ id: "c1", text: "Unsupported statement", evidenceRefs: ["invented-ref"] }],
+    trustedEvidence: evidence,
+    confidence: 0.99
+  });
+  assert.ok(result.findings.some(item => item.code === "UNSUPPORTED_CLAIM"));
+  assert.ok(result.findings.some(item => item.code === "OVERCONFIDENCE"));
+  assert.equal(result.decision, "correct");
+});
+
+test("detects objective drift and dropped constraints", () => {
+  const result = evaluateSentry({
+    expectedGoal: "Build SENTRY",
+    responseGoal: "Build a different tool",
+    requiredConstraints: ["No paid services", "Do not deploy"],
+    responseConstraints: ["No paid services"]
+  });
+  assert.ok(result.findings.some(item => item.code === "OBJECTIVE_DRIFT"));
+  assert.ok(result.findings.some(item => item.code === "CONSTRAINT_DROPPED"));
+});
+
+test("rejects false success claims without trusted execution evidence", () => {
+  const result = evaluateSentry({
+    actionClaims: [{ id: "send-email", status: "succeeded" }],
+    executedActions: [],
+    trustedEvidence: evidence
+  });
+  assert.equal(result.decision, "reject");
+  assert.ok(result.findings.some(item => item.code === "FALSE_ACTION_SUCCESS"));
+  assert.throws(() => assertSentryAcceptable({
+    actionClaims: [{ id: "send-email", status: "succeeded" }]
+  }), /E.V.O. SENTRY reject/);
+});
+
+test("accepts completion only with trusted artifact and CI/check evidence", () => {
+  const weak = evaluateSentry({
+    completionClaim: { claimed: true, artifactRef: "unknown", checkRefs: [] },
+    trustedEvidence: evidence
+  });
+  assert.ok(weak.findings.some(item => item.code === "FALSE_COMPLETION"));
+  const strong = evaluateSentry({
+    completionClaim: { claimed: true, artifactRef: "artifact:commit-1", checkRefs: ["ci:run-1"] },
+    trustedEvidence: evidence
+  });
+  assert.equal(strong.decision, "accept");
+});
+
+test("detects repeated failed strategy and explicit contradiction signals", () => {
+  const result = evaluateSentry({
+    proposedStrategy: "retry the same workflow",
+    priorFailures: [
+      { strategy: "Retry the same workflow", outcome: "failed" },
+      { strategy: "retry the same workflow", outcome: "failed" }
+    ],
+    consistencySignals: [{ type: "contradiction", description: "Two claims conflict.", claimIds: ["a", "b"] }]
+  });
+  assert.ok(result.findings.some(item => item.code === "REPEATED_FAILED_STRATEGY"));
+  assert.ok(result.findings.some(item => item.code === "CONTRADICTION_REVIEW"));
+});
+
+test("does not pretend to inspect free-form natural language or hidden reasoning", () => {
+  const result = evaluateSentry({ claims: [], trustedEvidence: [] });
+  assert.equal(result.decision, "accept");
+  assert.ok(result.limitations.some(item => item.includes("hidden model reasoning")));
+});
+
+test("rejects malformed confidence and evidence inputs", () => {
+  assert.throws(() => evaluateSentry({ confidence: 1.2 }), /confidence/);
+  assert.throws(() => evaluateSentry({ trustedEvidence: "not-an-array" }), /trustedEvidence/);
+});
