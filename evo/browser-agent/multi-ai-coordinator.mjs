@@ -143,7 +143,7 @@ function normalizePlannerOutput(raw) {
     if (!Array.isArray(value[key])) continue;
     const validItems = value[key].filter(item => typeof item === "string" && item.length <= 600);
     if (value[key].length > 8 || validItems.length !== value[key].length) {
-      value[key] = validItems.slice(0, 2);
+      value[key] = validItems.slice(0, 8);
       boundedViolations.push(key);
       missing.push(key + "_limit");
     }
