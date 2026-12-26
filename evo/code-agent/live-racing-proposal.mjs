@@ -70,12 +70,12 @@ const utcDate = new Date().toISOString().slice(0, 10);
 for (const usageFile of ["clod-usage.jsonl", "cloudflare-usage.jsonl"]) {
   const usagePath = path.join(usageDir, usageFile);
   let rows = [];
-  try { rows = (await readFile(usagePath, "utf8")).split("\\n").filter(Boolean); }
+  try { rows = (await readFile(usagePath, "utf8")).split("\n").filter(Boolean); }
   catch (error) { if (error.code !== "ENOENT") throw error; }
   const currentDay = rows.filter(row => {
     try { return JSON.parse(row).date === utcDate; } catch { return false; }
   });
-  await writeFile(usagePath, currentDay.length ? currentDay.join("\\n") + "\\n" : "", { mode: 0o600 });
+  await writeFile(usagePath, currentDay.length ? currentDay.join("\n") + "\n" : "", { mode: 0o600 });
 }
 
 const tempDir = await mkdtemp(path.join(os.tmpdir(), "astrion-racing-live-review-"));
