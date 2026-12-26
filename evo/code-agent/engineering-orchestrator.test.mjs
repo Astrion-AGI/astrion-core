@@ -255,3 +255,54 @@ test("a successful host-run engineering test corrects one prior failed strategy 
   assert.equal(lesson.correctionCount, 1);
   assert.ok(lesson.correctionEvidenceRefs.includes("test:repair-passed"));
 });
+
+
+test("end-to-end SENTRY lifecycle persists artifact and test evidence before review-ready completion", () => {
+  let task = createEngineeringTask({
+    taskId: "task-sentry-e2e-01", objective: "Exercise the complete supervised engineering lifecycle.",
+    requestedBy: owner, repository: "Astrion-AGI/astrion-core", baseRef: "main", createdAt: at
+  });
+  task = transitionEngineeringTask(task, { to: "inspecting", actor: "worker", message: "Inspection started.", at });
+  task = transitionEngineeringTask(task, { to: "planning", actor: "worker", message: "Inspection complete.", at });
+  task = attachEngineeringPlan(task, plan, { actor: "worker", at });
+  task = attachEngineeringProposal(task, proposal, { actor: "worker", at, proposedStrategy: "implement:bounded-supervised-change" });
+  task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "worker", message: "Exact proposal ready for owner review.", at });
+
+  assert.throws(() => transitionEngineeringTask(task, {
+    to: "executing", actor: owner, message: "Attempt without approval.", at
+  }), /consumed/);
+
+  task = recordEngineeringApproval(task, {
+    approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 60_000, at
+  });
+  task = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash });
+  task = transitionEngineeringTask(task, { to: "executing", actor: owner, message: "Owner approved exact proposal.", at });
+  task = transitionEngineeringTask(task, { to: "testing", actor: "worker", message: "Host tests started.", at });
+
+  const hostEvidence = new SentryEvidenceRegistry();
+  hostEvidence.recordArtifact({
+    ref: "artifact:sentry-e2e-01", artifactType: "isolated engineering workspace result", verifiedByHost: true
+  });
+  hostEvidence.recordTestResult({
+    ref: "test:sentry-e2e-01", testName: "end-to-end engineering regression", status: "success"
+  });
+  task = recordEngineeringEvidence(task, { evidenceRegistry: hostEvidence, actor: "worker", at });
+
+  const persistedEvidence = SentryEvidenceRegistry.restore({
+    records: task.sentryEvidence, verifiedByHost: true
+  });
+  const completed = transitionEngineeringTask(task, {
+    to: "ready_for_review", actor: "worker", message: "Host artifact and regression evidence verified.",
+    evidence: { artifactRef: "artifact:sentry-e2e-01", checkRefs: ["test:sentry-e2e-01"] },
+    evidenceRegistry: persistedEvidence, at
+  });
+
+  assert.equal(completed.state, "ready_for_review");
+  assert.equal(completed.result.sentryEvaluation.decision, "accept");
+  assert.deepEqual(completed.sentryEvidence.map(item => item.ref).sort(), [
+    "artifact:sentry-e2e-01", "test:sentry-e2e-01"
+  ]);
+  assert.equal(getEngineeringTaskCapabilities(completed).mayCommit, false);
+  assert.equal(getEngineeringTaskCapabilities(completed).mayMerge, false);
+  assert.equal(getEngineeringTaskCapabilities(completed).mayDeploy, false);
+});
