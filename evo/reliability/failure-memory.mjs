@@ -163,7 +163,7 @@ export class SentryFailureMemory {
 
 
   priorFailuresFor(strategy) {
-    return Object.freeze(this.findRepeatedStrategy(strategy).map(entry => Object.freeze({
+    return Object.freeze(this.findRepeatedStrategy(strategy).slice(-100).map(entry => Object.freeze({
       strategy: entry.strategy, failureCode: entry.failureCode, summary: entry.summary,
       outcome: entry.correction ? "corrected" : "failed",
       evidenceRefs: entry.evidenceRefs, correctionEvidenceRefs: entry.correctionEvidenceRefs
