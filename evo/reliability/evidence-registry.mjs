@@ -23,6 +23,17 @@ function required(value, label, max = MAX_REF) {
 export class SentryEvidenceRegistry {
   #records = new Map();
 
+  static restore({ records, verifiedByHost } = {}) {
+    if (verifiedByHost !== true) throw new Error("Restoring SENTRY evidence requires host-side authorization.");
+    if (!Array.isArray(records) || records.length > MAX_RECORDS) throw new TypeError("SENTRY evidence snapshot is invalid.");
+    const registry = new SentryEvidenceRegistry();
+    for (const record of records) {
+      if (!record || typeof record !== "object") throw new TypeError("SENTRY evidence snapshot record is malformed.");
+      registry.recordObservedResult({ ref: record.ref, kind: record.kind, observer: record.observer, outcome: record.outcome });
+    }
+    return registry;
+  }
+
   /** @param {{ref?: string, kind?: string, observer?: string, outcome?: string}} input */
   recordObservedResult({ ref, kind, observer, outcome = "observed" } = {}) {
     const key = required(ref, "Evidence reference");
