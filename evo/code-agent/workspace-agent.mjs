@@ -41,7 +41,7 @@ function safeRelativePath(value) {
   const blocked = /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i;
   if (!allowed.test(value) || blocked.test(value) || ["package.json","package-lock.json","pnpm-lock.yaml","yarn.lock"].includes(path.basename(value))) throw new Error("Workspace path is outside the coding allowlist.");
   const ext = path.extname(value);
-  if (!new Set([".js",".mjs",".cjs",".ts",".tsx",".jsx",".json",".md",".html",".css",".yml",".yaml"]).has(ext)) {
+  if (!new Set([".js",".mjs",".cjs",".ts",".tsx",".jsx",".json",".md",".html",".css",".yml",".yaml",".gd",".tscn",".tres",".gdshader"]).has(ext)) {
     throw new Error("Workspace file type is not allowed.");
   }
   return value;
