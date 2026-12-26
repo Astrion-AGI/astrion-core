@@ -43,6 +43,12 @@ const PROVIDERS = Object.freeze({
     defaultModel: "openrouter/free",
     kind: "chat",
     freeOnly: true
+  },
+  sambanova: {
+    endpoint: "https://api.sambanova.ai/v1/chat/completions",
+    keyEnv: "ASTRION_SAMBANOVA_API_KEY",
+    defaultModel: "gpt-oss-120b",
+    kind: "chat"
   }
 });
 
