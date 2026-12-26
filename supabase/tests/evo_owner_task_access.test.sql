@@ -303,10 +303,10 @@ BEGIN
   IF updated_rows <> 1 THEN
     RAISE EXCEPTION 'Expired-claim test fixture could not update exactly one task row (updated %).', updated_rows;
   END IF;
-  SET LOCAL ROLE service_role;
   SELECT snapshot INTO original
   FROM private.evo_engineering_tasks
   WHERE task_id = 'task-owner-read-001';
+  SET LOCAL ROLE service_role;
 
   IF original IS NULL OR jsonb_typeof(original) IS DISTINCT FROM 'object'
      OR jsonb_typeof(original->'events') IS DISTINCT FROM 'array'
