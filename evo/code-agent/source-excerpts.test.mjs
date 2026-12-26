@@ -1,6 +1,9 @@
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { extractReviewExcerpts } from "./source-excerpts.mjs";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const mainSource = [
   "extends Node3D",
@@ -53,4 +56,23 @@ test("excerpt allocation respects a reduced shared review budget", () => {
   const excerpts = extractReviewExcerpts(mainSource, "Improve AI opponent behavior.", 2_000);
   assert.ok(excerpts.reduce((sum, excerpt) => sum + bytes(excerpt), 0) <= 2_000);
   assert.ok(excerpts.every(excerpt => mainSource.includes(excerpt)));
+});
+
+
+test("live Racing proposal runner parses without executing provider requests", () => {
+  const runner = fileURLToPath(new URL("./live-racing-proposal.mjs", import.meta.url));
+  assert.doesNotThrow(() => execFileSync(process.execPath, ["--check", runner], { stdio: "pipe" }));
+});
+
+test("live Racing workflow is manual-only, read-only and preserves daily free-tier counters", async () => {
+  const workflowPath = fileURLToPath(new URL("../../.github/workflows/evo-live-racing-proposal.yml", import.meta.url));
+  const workflow = await readFile(workflowPath, "utf8");
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.doesNotMatch(workflow, /^\s*(?:push|pull_request):/m);
+  assert.match(workflow, /contents: read/);
+  assert.match(workflow, /checks: read/);
+  assert.match(workflow, /cancel-in-progress: false/);
+  assert.match(workflow, /actions\/cache@v4/);
+  assert.match(workflow, /astrion-racing-free-tier-usage-/);
+  assert.doesNotMatch(workflow, /contents: write|pull-requests: write|deployments: write/);
 });
