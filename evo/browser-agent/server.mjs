@@ -1,5 +1,5 @@
 import http from "node:http";
-import { readFile, writeFile, unlink } from "node:fs/promises";
+import { readFile, writeFile, unlink, mkdir, rename } from "node:fs/promises";
 import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
@@ -14,6 +14,7 @@ import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-pol
 import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
 import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
+import { SentryRuntime } from "../reliability/runtime.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -37,6 +38,25 @@ await writeFile(ACCESS_KEY_FILE, ACCESS_KEY, { mode: 0o600 });
 const loginAttempts = [];
 const LOGIN_CSRF_TOKEN = crypto.randomBytes(32).toString("hex");
 const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
+const SENTRY_FILE = process.env.ASTRION_SENTRY_STATE_FILE || path.join(os.homedir(), ".astrion", "browser-sentry-runtime.json");
+let browserSentryRuntime = new SentryRuntime();
+let sentryPersistQueue = Promise.resolve();
+try {
+  const stored = JSON.parse(await readFile(SENTRY_FILE, "utf8"));
+  browserSentryRuntime = SentryRuntime.restore({ snapshot: stored, verifiedByHost: true });
+} catch (error) {
+  if (error?.code !== "ENOENT") throw new Error("Stored browser SENTRY state is invalid; refusing unsafe reset: " + String(error?.message || error));
+}
+async function persistBrowserSentry() {
+  const snapshot = browserSentryRuntime.snapshot();
+  sentryPersistQueue = sentryPersistQueue.then(async () => {
+    await mkdir(path.dirname(SENTRY_FILE), { recursive: true, mode: 0o700 });
+    const temp = SENTRY_FILE + "." + crypto.randomBytes(8).toString("hex") + ".tmp";
+    await writeFile(temp, JSON.stringify(snapshot), { mode: 0o600 });
+    await rename(temp, SENTRY_FILE);
+  });
+  return sentryPersistQueue;
+}
 const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
 const plannerRequests = [];
@@ -227,30 +247,64 @@ async function execute(id) {
   if (!item || item.expires < Date.now()) throw new Error("Approval is missing or expired. Prepare the action again.");
   const p = pageReady(), a = item.action;
   assertApprovalPage(p.url(), item.pageUrl);
-  // Re-check the live DOM at execution time: a page can mutate a field after
-  // approval was prepared without changing its URL.
-  if (a.type === "click") {
-    const locator = await locatorFor(p, a.target, "button");
-    const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), type: el.type || "", href: el.getAttribute("href") || "" }));
-    if (isBlockedButton(meta)) throw new Error("The control changed into a blocked action after approval. Prepare again.");
-    await locator.click();
+  const strategy = a.type + ":" + a.target;
+  let attempted = false;
+  let actionCompleted = false;
+  try {
+    // Re-check the live DOM at execution time. Policy and approval failures are
+    // intentionally not recorded as failed strategies because no action ran.
+    if (a.type === "click") {
+      const locator = await locatorFor(p, a.target, "button");
+      const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), type: el.type || "", href: el.getAttribute("href") || "" }));
+      if (isBlockedButton(meta)) throw new Error("The control changed into a blocked action after approval. Prepare again.");
+      attempted = true;
+      await locator.click();
+      actionCompleted = true;
+    }
+    if (a.type === "open_link") {
+      const locator = await locatorFor(p, a.target, "link");
+      const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), href: el.href, download: el.hasAttribute("download") }));
+      if (isBlockedLink(meta) || meta.href !== a.destination) throw new Error("The link changed after approval or is now blocked. Prepare the action again.");
+      const destination = validatePublicUrl(meta.href);
+      await assertPublicResolution(destination.hostname);
+      attempted = true;
+      await p.goto(destination.href, { waitUntil: "domcontentloaded", timeout: 30_000 });
+      actionCompleted = true;
+    }
+    if (a.type === "fill" || a.type === "select") {
+      const locator = await locatorFor(p, a.target, "field");
+      const meta = await locator.evaluate(el => ({ label: el.labels?.[0]?.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder") || "", type: el.getAttribute("type") || "", name: el.getAttribute("name") || "", autocomplete: el.getAttribute("autocomplete") || "" }));
+      if (isSensitiveInput(meta) || /hidden|file/i.test(meta.type)) throw new Error("The field became sensitive after approval. No data was entered.");
+      attempted = true;
+      if (a.type === "fill") await locator.fill(a.value);
+      else await locator.selectOption({ label: a.value });
+      actionCompleted = true;
+    }
+    if (actionCompleted) {
+      browserSentryRuntime.evidenceRegistry.recordObservedResult({
+        ref: "browser-action:" + crypto.randomUUID(), kind: "action_result",
+        observer: "evo-browser-agent", outcome: "success"
+      });
+      await persistBrowserSentry();
+    }
+    return { completed: true, action: a, page: await inspect(), sentry: { failurePatterns: browserSentryRuntime.failureMemory.size } };
+  } catch (error) {
+    if (attempted && !actionCompleted) {
+      const evidence = browserSentryRuntime.evidenceRegistry.recordObservedResult({
+        ref: "browser-action:" + crypto.randomUUID(), kind: "action_result",
+        observer: "evo-browser-agent", outcome: "failed"
+      });
+      browserSentryRuntime.recordVerifiedFailure({
+        strategy, failureCode: "BROWSER_ACTION_FAILED",
+        summary: "The browser host observed the approved action fail during execution.",
+        evidenceRefs: [evidence.ref]
+      });
+      await persistBrowserSentry();
+      const repeated = browserSentryRuntime.failureMemory.findRepeatedStrategy(strategy);
+      error.sentry = { recorded: true, occurrences: repeated[0]?.occurrenceCount || 1, blockedAfterRepeatedFailure: (repeated[0]?.occurrenceCount || 1) >= 2 };
+    }
+    throw error;
   }
-  if (a.type === "open_link") {
-    const locator = await locatorFor(p, a.target, "link");
-    const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), href: el.href, download: el.hasAttribute("download") }));
-    if (isBlockedLink(meta) || meta.href !== a.destination) throw new Error("The link changed after approval or is now blocked. Prepare the action again.");
-    const destination = validatePublicUrl(meta.href);
-    await assertPublicResolution(destination.hostname);
-    await p.goto(destination.href, { waitUntil: "domcontentloaded", timeout: 30_000 });
-  }
-  if (a.type === "fill" || a.type === "select") {
-    const locator = await locatorFor(p, a.target, "field");
-    const meta = await locator.evaluate(el => ({ label: el.labels?.[0]?.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder") || "", type: el.getAttribute("type") || "", name: el.getAttribute("name") || "", autocomplete: el.getAttribute("autocomplete") || "" }));
-    if (isSensitiveInput(meta) || /hidden|file/i.test(meta.type)) throw new Error("The field became sensitive after approval. No data was entered.");
-    if (a.type === "fill") await locator.fill(a.value);
-    else await locator.selectOption({ label: a.value });
-  }
-  return { completed: true, action: a, page: await inspect() };
 }
 
 const server = http.createServer(async (req, res) => {
