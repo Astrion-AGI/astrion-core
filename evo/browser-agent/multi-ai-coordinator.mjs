@@ -67,7 +67,11 @@ function parseObject(raw, name, fields) {
   try { value = JSON.parse(raw); } catch { throw new Error(name + " returned invalid JSON."); }
   if (!value || typeof value !== "object" || Array.isArray(value) ||
       Object.keys(value).length !== fields.length || fields.some(key => !(key in value))) {
-    throw new Error(name + " returned an invalid response shape.");
+    const keys = value && typeof value === "object" && !Array.isArray(value) ? Object.keys(value).slice(0, 16) : [];
+    const missing = fields.filter(key => !keys.includes(key));
+    const extra = keys.filter(key => !fields.includes(key));
+    throw new Error(name + " returned an invalid response shape (keys=" + keys.join(",") +
+      "; missing=" + missing.join(",") + "; extra=" + extra.join(",") + ").");
   }
   return value;
 }
