@@ -90,6 +90,7 @@ func _ready() -> void:
 	_build_distant_landscape()
 	_build_city_skyline()
 	_build_track_lighting()
+	_build_circuit_reflection_probe()
 	_build_venue()
 	_build_start_arch()
 	_build_car()
@@ -617,6 +618,19 @@ func _build_track_lighting() -> void:
 		light.omni_attenuation = 1.25
 		light.shadow_enabled = false
 		lighting.add_child(light)
+
+
+func _build_circuit_reflection_probe() -> void:
+	# One low-resolution, one-shot cubemap gives metallic bodywork environment reflections.
+	var probe := ReflectionProbe3D.new()
+	probe.name = "ASTRIONCircuitReflectionProbe"
+	probe.position = Vector3(0.0, 10.0, 0.0)
+	probe.size = Vector3(300.0, 64.0, 400.0)
+	probe.resolution = ReflectionProbe.RESOLUTION_128
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.box_projection = true
+	probe.enable_shadows = false
+	add_child(probe)
 
 func _build_venue() -> void:
 	# A compact pit complex and grandstand turn the empty oval into a recognisable
@@ -1435,14 +1449,13 @@ func _apply_quality(profile: int) -> void:
 	world_environment.tonemap_white = 1.0 if selected_profile == 1 else 1.15
 
 	# Glow makes emissive headlights, circuit fixtures and nitro plumes read as light.
-	# Compatibility mobile keeps this disabled until a device profile proves it affordable.
-	world_environment.glow_enabled = is_desktop_forward and selected_profile >= 2
-	world_environment.glow_intensity = 0.42 if selected_profile == 2 else 0.62
+	# Godot Mobile supports glow; Android uses reduced intensity pending on-device profiling.
+	world_environment.glow_enabled = selected_profile >= 2
+	world_environment.glow_intensity = (0.28 if is_android else 0.42) if selected_profile == 2 else (0.42 if is_android else 0.62)
 	world_environment.glow_strength = 0.75 if selected_profile == 2 else 0.9
 	world_environment.glow_bloom = 0.08 if selected_profile == 2 else 0.14
 
-	# SSAO adds contact depth to the desktop Ultra tier; it is deliberately excluded
-	# from Android's GL Compatibility renderer.
+	# SSAO adds contact depth to the desktop Ultra tier; it remains Forward+-only.
 	world_environment.ssao_enabled = is_desktop_forward and selected_profile >= 3
 	world_environment.ssao_radius = 1.4
 	world_environment.ssao_intensity = 1.25
