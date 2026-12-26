@@ -2,6 +2,7 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { extractReviewExcerpts } from "./source-excerpts.mjs";
+import { selectLatestRacingValidationRuns } from "./racing-ci-evidence.mjs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -76,4 +77,28 @@ test("live Racing workflow is manual-only, read-only and preserves daily free-ti
   assert.match(workflow, /actions\/cache@v4/);
   assert.match(workflow, /astrion-racing-free-tier-usage-/);
   assert.doesNotMatch(workflow, /contents: write|pull-requests: write|deployments: write/);
+});
+
+
+test("Racing CI evidence uses the latest attempt instead of stale failed reruns", () => {
+  const latest = selectLatestRacingValidationRuns([
+    { name: "ASTRION Racing — Godot validation", status: "completed", conclusion: "failure", started_at: "2026-12-26T18:00:00Z" },
+    { name: "ASTRION Racing — Godot validation", status: "completed", conclusion: "success", started_at: "2026-12-26T18:05:00Z" },
+    { name: "Unrelated workflow", status: "completed", conclusion: "failure", started_at: "2026-12-26T18:06:00Z" }
+  ]);
+  assert.equal(latest.length, 1);
+  assert.equal(latest[0].conclusion, "success");
+});
+
+test("Racing CI evidence fails closed while the latest validation attempt is running", () => {
+  assert.throws(() => selectLatestRacingValidationRuns([
+    { name: "ASTRION Racing — Godot validation", status: "completed", conclusion: "success", started_at: "2026-12-26T18:00:00Z" },
+    { name: "ASTRION Racing — Godot validation", status: "in_progress", conclusion: null, started_at: "2026-12-26T18:05:00Z" }
+  ]), /latest completed successful Godot validation/);
+});
+
+test("Racing CI evidence rejects a source commit with no matching validation", () => {
+  assert.throws(() => selectLatestRacingValidationRuns([
+    { name: "Unrelated workflow", status: "completed", conclusion: "success", started_at: "2026-12-26T18:00:00Z" }
+  ]), /latest completed successful Godot validation/);
 });
