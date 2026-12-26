@@ -382,7 +382,7 @@ async function attachEngineeringProposal(proposal) {
     { id: "repair", kind: "code_repair", description: "Analyze test failures and propose up to two bounded repairs." },
     { id: "review", kind: "review", description: "Prepare the verified isolated changes for owner review." }
   ];
-  const exactProposal = { objective: lastEngineeringTaskObjective, files: proposal.files.map(file => ({ path: file.path, operation: file.operation, content: file.content, ...(file.operation === "update" ? { expectedSha: file.expectedSha } : {}) })) };
+  const exactProposal = { objective: lastEngineeringTaskObjective, files: proposal.files.map(file => file.operation === "replace" ? ({ path: file.path, operation: file.operation, expectedSha: file.expectedSha, search: file.search, replace: file.replace, resultSha: file.resultSha }) : ({ path: file.path, operation: file.operation, content: file.content, ...(file.operation === "update" ? { expectedSha: file.expectedSha } : {}) })) };
   const row = await waitWorkspaceCommand("engineering_task_attach", { taskId: lastEngineeringTaskId, plan, proposal: exactProposal, repairAttempt: lastRepairAttempt });
   lastEngineeringTaskProposalHash = row.result?.task?.proposalHash || null;
   lastEngineeringTaskState = "awaiting_approval";
@@ -562,7 +562,10 @@ $("workspaceApply").onclick = async () => {
     const branchInput = $("workspaceBranch").value.trim();
     const files = JSON.parse($("workspaceFiles").value);
     if (!objective || !Array.isArray(files) || !files.length) throw new Error("Generate a proposal or enter a non-empty JSON file-change array.");
-    const task = { objective, files: files.map(file => ({
+    const task = { objective, files: files.map(file => file.operation === "replace" ? ({
+      path: file.path, operation: file.operation, expectedSha: file.expectedSha,
+      search: file.search, replace: file.replace, resultSha: file.resultSha
+    }) : ({
       path: file.path, operation: file.operation, content: file.content,
       ...(file.operation === "update" ? { expectedSha: file.expectedSha } : {})
     })) };
