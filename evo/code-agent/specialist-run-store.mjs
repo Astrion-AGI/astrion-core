@@ -61,6 +61,12 @@ export class OwnerScopedSpecialistRunStore {
       throw new TypeError("A hashed specialist result is required.");
     }
     assertNoCredentialFields(record);
+    const integrity = clone(record);
+    const expectedRecordHash = integrity.recordHash;
+    delete integrity.recordHash;
+    if (!/^[a-f0-9]{64}$/.test(expectedRecordHash || "") || hash(integrity) !== expectedRecordHash) {
+      throw new Error("Specialist run record hash is missing or invalid.");
+    }
     const serialized = JSON.stringify(record);
     if (Buffer.byteLength(serialized, "utf8") > MAX_RECORD_BYTES) {
       throw new RangeError("Specialist run record exceeds 2 MB.");
@@ -102,6 +108,12 @@ export class OwnerScopedSpecialistRunStore {
     }
     if (record.ownerId !== ownerId || record.runId !== runId) {
       throw new Error("Specialist run owner boundary mismatch.");
+    }
+    const integrity = clone(record);
+    const expectedRecordHash = integrity.recordHash;
+    delete integrity.recordHash;
+    if (!/^[a-f0-9]{64}$/.test(expectedRecordHash || "") || hash(integrity) !== expectedRecordHash) {
+      throw new Error("Stored specialist run metadata hash mismatch.");
     }
     return record;
   }
@@ -153,6 +165,7 @@ export async function persistSpecialistRun({ ownerId, runId, brief, assignments,
     assignments: clone(assignments), provenance: metadata,
     reviewerDecisions: clone(reviewerDecisions), result: clone(result)
   };
+  record.recordHash = hash(record);
   await store.save(record);
   return Object.freeze({ saved: true, ownerScoped: true, runId, runHash: result.runHash });
 }
@@ -166,6 +179,12 @@ export async function replaySpecialistRun({ ownerId, runId, store } = {}) {
   if (!record) return null;
   if (record.ownerId !== ownerId || record.runId !== runId || record.contextHash !== record.result?.contextHash) {
     throw new Error("Stored specialist run failed owner or context integrity checks.");
+  }
+  const recordIntegrity = clone(record);
+  const expectedRecordHash = recordIntegrity.recordHash;
+  delete recordIntegrity.recordHash;
+  if (!/^[a-f0-9]{64}$/.test(expectedRecordHash || "") || hash(recordIntegrity) !== expectedRecordHash) {
+    throw new Error("Stored specialist run metadata hash mismatch.");
   }
   const result = clone(record.result);
   const expected = result.runHash;
