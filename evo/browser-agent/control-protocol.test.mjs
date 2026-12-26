@@ -138,11 +138,14 @@ test("coding commands accept bounded model inputs and map to proposal-only worke
   const files = [{ path: "evo/code-agent/example.mjs", sha: "a".repeat(40), content: "export const value = 1;" }];
   assert.deepEqual(validateControlCommand({ command: "code_generate", payload: { goal: "Add a helper", files } }), { goal: "Add a helper", files });
   assert.equal(createBrowserApiRequest("code_generate", { goal: "Add a helper", files }).workspace, "code-generate");
+  assert.equal(validateControlCommand({ command: "code_generate", payload: { goal: "Add a helper", files, engineeringTaskId: "task-engineering-001", proposedStrategy: "implement a bounded parser" } }).proposedStrategy, "implement a bounded parser");
+  assert.throws(() => validateControlCommand({ command: "code_generate", payload: { goal: "Add a helper", files, engineeringTaskId: "task-engineering-001" } }), /proposed strategy/i);
   assert.deepEqual(validateControlCommand({ command: "code_repair", payload: {
     goal: "Fix helper", previousTask: { objective: "x", files: [] }, files,
     testOutput: "AssertionError", attempt: 1
   }}).attempt, 1);
   assert.equal(createBrowserApiRequest("code_repair", {}).workspace, "code-repair");
+  assert.equal(validateControlCommand({ command: "code_repair", payload: { goal: "Fix helper", previousTask: { objective: "x", files: [] }, files, testOutput: "AssertionError", attempt: 1, engineeringTaskId: "task-engineering-001", proposedStrategy: "replace the faulty parser" } }).proposedStrategy, "replace the faulty parser");
   assert.throws(() => validateControlCommand({ command: "code_repair", payload: {
     goal: "Fix helper", previousTask: {}, files, testOutput: "x", attempt: 3
   }}), /repair/i);
