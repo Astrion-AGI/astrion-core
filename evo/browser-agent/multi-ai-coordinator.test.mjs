@@ -93,6 +93,42 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
+test("repairs malformed Groq JSON once before starting reviewers", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-planner-json-repair-"));
+  const store = createCoordinatorStore({
+    filePath: path.join(dir, "ledger.jsonl"),
+    usagePath: path.join(dir, "clod-usage.jsonl"),
+    cloudflareUsagePath: path.join(dir, "cloudflare-usage.jsonl")
+  });
+  const completePlan = {
+    summary: "Bounded plan", findings: ["Grounded finding"], assumptions: [],
+    unknowns: ["Cause remains unknown"], risks: ["Do not assume cause"], nextSteps: ["Inspect source"],
+    evidenceNeeded: ["Relevant input script"], proposal: "Inspect the touch input mapping and add a deterministic regression test."
+  };
+  const calls = [];
+  try {
+    const result = await coordinateTask({
+      task: { domain: "engineering", objective: "Investigate a bounded input issue" },
+      env, store,
+      fetchImpl: async (url, options) => {
+        calls.push({ url, body: JSON.parse(options.body) });
+        const index = calls.length;
+        const content = index === 1
+          ? '{"summary":"broken","findings":["x"],'
+          : JSON.stringify(index === 2 ? completePlan : index === 3 ? review : index === 4 ? audit : finalAudit);
+        return { ok: true, json: async () => ({ choices: [{ message: { content } }] }) };
+      }
+    });
+    assert.equal(calls.length, 5);
+    assert.match(calls[1].body.messages[0].content, /REPAIR RETRY/);
+    assert.equal(result.plannerCompleteness.complete, true);
+    assert.equal(result.status, "reviewed_pending_owner");
+    assert.equal(result.authority.mayExecute, false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("withholds overlong Groq planner fields and keeps the plan incomplete", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-planner-bounds-"));
   const store = createCoordinatorStore({
