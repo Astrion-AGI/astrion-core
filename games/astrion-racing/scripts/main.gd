@@ -442,6 +442,143 @@ func _build_distant_landscape() -> void:
 	fixtures.material_override = fixture_material
 	add_child(fixtures)
 
+func _build_venue() -> void:
+	# A compact pit complex and grandstand turn the empty oval into a recognisable
+	# race venue. Repeated seats are batched into one MultiMesh for mobile efficiency.
+	var building := Node3D.new()
+	building.name = "ASTRIONPitComplex"
+	building.position = Vector3(0.0, 0.0, -190.0)
+	add_child(building)
+
+	var structure_material := _material(Color(0.025, 0.04, 0.065), 0.42)
+	structure_material.metallic = 0.48
+	var roof_material := _material(Color(0.075, 0.095, 0.12), 0.34)
+	roof_material.metallic = 0.62
+	var glass_material := _material(Color(0.045, 0.16, 0.23), 0.18)
+	glass_material.metallic = 0.42
+	var accent_material := _material(Color(0.025, 0.48, 0.88), 0.26)
+	accent_material.emission_enabled = true
+	accent_material.emission = Color(0.015, 0.16, 0.48)
+	accent_material.emission_energy_multiplier = 1.1
+
+	var shell := MeshInstance3D.new()
+	var shell_mesh := BoxMesh.new()
+	shell_mesh.size = Vector3(72.0, 10.0, 14.0)
+	shell.mesh = shell_mesh
+	shell.position = Vector3(0.0, 5.0, 0.0)
+	shell.material_override = structure_material
+	building.add_child(shell)
+
+	var roof := MeshInstance3D.new()
+	var roof_mesh := BoxMesh.new()
+	roof_mesh.size = Vector3(76.0, 0.9, 17.0)
+	roof.mesh = roof_mesh
+	roof.position = Vector3(0.0, 10.35, 0.0)
+	roof.material_override = roof_material
+	building.add_child(roof)
+
+	var window_band := MeshInstance3D.new()
+	var window_mesh := BoxMesh.new()
+	window_mesh.size = Vector3(68.0, 2.6, 0.18)
+	window_band.mesh = window_mesh
+	window_band.position = Vector3(0.0, 7.0, 7.08)
+	window_band.material_override = glass_material
+	building.add_child(window_band)
+
+	var fascia := MeshInstance3D.new()
+	var fascia_mesh := BoxMesh.new()
+	fascia_mesh.size = Vector3(74.0, 0.42, 0.28)
+	fascia.mesh = fascia_mesh
+	fascia.position = Vector3(0.0, 9.45, 7.18)
+	fascia.material_override = accent_material
+	building.add_child(fascia)
+
+	var garage_material := _material(Color(0.11, 0.14, 0.18), 0.62)
+	for index in range(8):
+		var garage := MeshInstance3D.new()
+		var garage_mesh := BoxMesh.new()
+		garage_mesh.size = Vector3(7.1, 4.2, 0.12)
+		garage.mesh = garage_mesh
+		garage.position = Vector3(-30.5 + float(index) * 8.7, 2.35, 7.12)
+		garage.material_override = garage_material
+		building.add_child(garage)
+		var header := MeshInstance3D.new()
+		var header_mesh := BoxMesh.new()
+		header_mesh.size = Vector3(7.1, 0.16, 0.18)
+		header.mesh = header_mesh
+		header.position = Vector3(-30.5 + float(index) * 8.7, 4.55, 7.22)
+		header.material_override = accent_material
+		building.add_child(header)
+
+	# Elevated grandstand with tiered seating, a cantilevered canopy and batched seats.
+	var stand := Node3D.new()
+	stand.name = "ASTRIONGrandstand"
+	stand.position = Vector3(0.0, 0.0, -218.0)
+	add_child(stand)
+
+	var stand_base := MeshInstance3D.new()
+	var base_mesh := BoxMesh.new()
+	base_mesh.size = Vector3(66.0, 1.2, 15.0)
+	stand_base.mesh = base_mesh
+	stand_base.position = Vector3(0.0, 3.0, 0.0)
+	stand_base.material_override = structure_material
+	stand.add_child(stand_base)
+
+	var step_material := _material(Color(0.16, 0.19, 0.23), 0.86)
+	var seat_material := _material(Color.WHITE, 0.7)
+	seat_material.vertex_color_use_as_albedo = true
+	var seat_mesh := BoxMesh.new()
+	seat_mesh.size = Vector3(0.72, 0.42, 0.48)
+	var seat_batch := MultiMesh.new()
+	seat_batch.transform_format = MultiMesh.TRANSFORM_3D
+	seat_batch.use_colors = true
+	seat_batch.mesh = seat_mesh
+	seat_batch.instance_count = 12 * 42
+	var seat_colors: Array[Color] = [
+		Color(0.025, 0.38, 0.72), Color(0.08, 0.11, 0.16),
+		Color(0.72, 0.78, 0.84), Color(0.025, 0.48, 0.82)
+	]
+	var seat_index := 0
+	for row_index in range(12):
+		for column_index in range(42):
+			var x := -30.0 + float(column_index) * 1.46
+			var z := -5.8 + float(row_index) * 1.05
+			var y := 4.0 + float(row_index) * 0.55
+			seat_batch.set_instance_transform(seat_index, Transform3D(Basis(), Vector3(x, y, z)))
+			seat_batch.set_instance_color(seat_index, seat_colors[(column_index * 3 + row_index * 5) % seat_colors.size()])
+			seat_index += 1
+
+	var seats := MultiMeshInstance3D.new()
+	seats.name = "GrandstandSeats"
+	seats.multimesh = seat_batch
+	seats.material_override = seat_material
+	stand.add_child(seats)
+
+	for row_index in range(12):
+		var step := MeshInstance3D.new()
+		var step_mesh := BoxMesh.new()
+		step_mesh.size = Vector3(65.0, 0.22, 1.08)
+		step.mesh = step_mesh
+		step.position = Vector3(0.0, 3.65 + float(row_index) * 0.55, -6.0 + float(row_index) * 1.05)
+		step.material_override = step_material
+		stand.add_child(step)
+
+	var canopy := MeshInstance3D.new()
+	var canopy_mesh := BoxMesh.new()
+	canopy_mesh.size = Vector3(70.0, 0.8, 18.0)
+	canopy.mesh = canopy_mesh
+	canopy.position = Vector3(0.0, 12.0, 0.0)
+	canopy.material_override = roof_material
+	stand.add_child(canopy)
+
+	var canopy_edge := MeshInstance3D.new()
+	var edge_mesh := BoxMesh.new()
+	edge_mesh.size = Vector3(70.0, 0.32, 0.3)
+	canopy_edge.mesh = edge_mesh
+	canopy_edge.position = Vector3(0.0, 11.55, 9.0)
+	canopy_edge.material_override = accent_material
+	stand.add_child(canopy_edge)
+
 func _build_start_arch() -> void:
 	var arch := Node3D.new()
 	arch.name = "ASTRIONStartFinishArch"
