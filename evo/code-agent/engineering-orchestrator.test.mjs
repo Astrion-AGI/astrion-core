@@ -74,10 +74,24 @@ test("only the requesting owner can approve and approvals bind to exact proposal
   assert.throws(() => consumeEngineeringApproval({ ...task, state: "planning" }, { approvedBy: owner, taskHash: hash }), /awaiting approval/);
   const expired = { ...task, approvals: task.approvals.map(item => ({ ...item, expiresAt: Date.now() - 1 })) };
   assert.equal(getEngineeringTaskCapabilities(expired).canExecuteCode, false);
-  assert.throws(() => consumeEngineeringApproval(expired, { approvedBy: owner, taskHash: hash }), /No valid unconsumed approval/);
-  assert.throws(() => transitionEngineeringTask(changedProposal, { to: "executing", actor: owner, message: "Stale approval must not execute." }), /consumed/);
-  const consumed = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: hash });
+  assert.throws(() => consumeEngineeringApproval(expired, {
+    approvedBy: owner, taskHash: hash, nonce: "9".repeat(32),
+    baseSha: "8".repeat(40), branch: "evo/task-" + taskId
+  }), /No valid unconsumed approval/);
+  assert.throws(() => transitionEngineeringTask(changedProposal, { to: "executing", actor: owner, message: "Stale approval must not execute." }), /consumed owner approval and its persisted/);
+  const consumed = consumeEngineeringApproval(task, {
+    approvedBy: owner, taskHash: hash, nonce: "a".repeat(32),
+    baseSha: "b".repeat(40), branch: "evo/task-" + taskId
+  });
   assert.equal(consumed.approvals[0].consumed, true);
+  assert.equal(consumed.executionGrant.nonce, "a".repeat(32));
+  assert.equal(consumed.executionGrant.taskHash, hash);
+  assert.equal(consumed.executionGrant.baseSha, "b".repeat(40));
+  assert.equal(consumed.executionGrant.branch, "evo/task-" + taskId);
+  assert.throws(() => consumeEngineeringApproval(consumed, {
+    approvedBy: owner, taskHash: hash, nonce: "c".repeat(32),
+    baseSha: "d".repeat(40), branch: "evo/task-" + taskId
+  }), /already been persisted/);
   assert.equal(getEngineeringTaskCapabilities(consumed).canExecuteCode, false);
 });
 
@@ -89,8 +103,13 @@ test("execution transition requires the requesting owner's exact approval", () =
   assert.throws(() => transitionEngineeringTask(task, { to: "executing", actor: "worker", message: "Execute.", at }), /Only the requesting owner/);
   task = recordEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 60_000, at });
   assert.throws(() => transitionEngineeringTask(task, { to: "executing", actor: owner, message: "Approval must be consumed first.", at }), /consumed/);
-  task = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash });
+  task = consumeEngineeringApproval(task, {
+    approvedBy: owner, taskHash: task.proposalHash, nonce: "e".repeat(32),
+    baseSha: "f".repeat(40), branch: "evo/task-" + taskId
+  });
   task = transitionEngineeringTask(task, { to: "executing", actor: owner, message: "Owner approved execution.", at });
+  assert.equal(task.executionGrant.nonce, "e".repeat(32));
+  assert.equal(task.executionBaseSha, "f".repeat(40));
   assert.equal(task.state, "executing");
 });
 

@@ -5,6 +5,7 @@ import { cp, mkdir, readFile, rename, stat, lstat, writeFile, readdir } from "no
 import path from "node:path";
 import os from "node:os";
 import { validateCodeTask, validateCodeBranch, CODE_AGENT_LIMITS } from "./write-policy.mjs";
+import { writeWorkspaceReceipt, updateWorkspaceReceiptState } from "./workspace-receipts.mjs";
 
 const execFile = promisify(execFileCallback);
 const ROOT = path.resolve(process.env.ASTRION_WORKSPACE_ROOT || path.join(path.dirname(new URL(import.meta.url).pathname), "../.."));
@@ -27,6 +28,29 @@ function taskDirectory(taskId) {
 
 function taskDigest(task) {
   return createHash("sha256").update(JSON.stringify(task)).digest("hex");
+}
+
+function contentSha256(content) {
+  return createHash("sha256").update(content).digest("hex");
+}
+
+async function receiptBaseline(baseSha, file) {
+  const relative = safeRelativePath(file.path);
+  let bytes;
+  try {
+    const result = await execFile("git", ["show", baseSha + ":" + relative], {
+      cwd: ROOT, encoding: null, timeout: 15_000, maxBuffer: CODE_AGENT_LIMITS.maxFileBytes + 1024
+    });
+    bytes = result.stdout;
+  } catch (error) {
+    if (error.code !== 128 || file.operation !== "create") throw error;
+    bytes = null;
+  }
+  if (file.operation === "create" && bytes !== null) throw new Error("Create refused because the file already exists at the pinned base: " + relative);
+  if (file.operation === "update" && (bytes === null || blobSha(bytes.toString("utf8")) !== file.expectedSha)) {
+    throw new Error("Update refused because the pinned base file differs from the reviewed snapshot: " + relative);
+  }
+  return { path: relative, beforeSha256: bytes === null ? null : contentSha256(bytes), afterSha256: contentSha256(Buffer.from(file.content, "utf8")) };
 }
 
 function blobSha(content) {
@@ -122,8 +146,16 @@ export async function createWorkspaceTask({ taskId, task, approval, requestedBy 
   if (path.resolve(repoRoot) !== ROOT) throw new Error("Configured workspace root is not the Git repository root.");
   const currentHead = await git(ROOT, ["rev-parse", "HEAD"]);
   if (currentHead !== approval.baseSha) throw new Error("Codespace HEAD changed since approval. Inspect the workspace again and approve a fresh task.");
+  const receiptFiles = [];
+  for (const file of validated.files) receiptFiles.push(await receiptBaseline(approval.baseSha, file));
+  await writeWorkspaceReceipt(ROOT, {
+    schemaVersion: 1, taskId, nonce: approval.nonce, approvedBy: requestedBy,
+    taskHash: digest, baseSha: approval.baseSha, branch,
+    state: "prepared", createdAt: Date.now(), updatedAt: Date.now(), files: receiptFiles
+  });
   await git(ROOT, ["worktree", "add", "--detach", directory, approval.baseSha], 30_000);
   try {
+    await updateWorkspaceReceiptState(ROOT, taskId, approval.nonce, "applying");
     await git(directory, ["switch", "-c", branch], 15_000);
     for (const file of validated.files) {
       const relative = safeRelativePath(file.path);
@@ -142,16 +174,19 @@ export async function createWorkspaceTask({ taskId, task, approval, requestedBy 
       await writeFile(temp, file.content, { encoding: "utf8", flag: "wx", mode: 0o600 });
       await rename(temp, target);
     }
-    consumedApprovals.add(approval.nonce);
     const info = await workspaceInfo(directory);
+    await updateWorkspaceReceiptState(ROOT, taskId, approval.nonce, "applied");
+    consumedApprovals.add(approval.nonce);
     return {
       taskId, objective: validated.objective, branch, workspacePath: directory,
+      receipt: { durable: true, state: "applied", nonce: approval.nonce },
       taskHash: digest, baseSha: approval.baseSha, changedFiles: validated.files.map(file => file.path),
       totalBytes, status: info.status, diffStat: info.diffStat,
       existingWorkspacePreserved: true, commitCreated: false,
       message: "Approved changes were written to an isolated Git worktree. The original Codespace files were not modified."
     };
   } catch (error) {
+    await updateWorkspaceReceiptState(ROOT, taskId, approval.nonce, "failed").catch(() => {});
     await git(ROOT, ["worktree", "remove", "--force", directory]).catch(() => {});
     throw error;
   }
@@ -248,8 +283,25 @@ export async function applyWorkspaceTaskChanges({ taskId, task, approval, reques
     throw new Error("The isolated worktree changed since review. Inspect it again and approve a fresh proposal.");
   }
 
+  const receiptFiles = [];
   const staged = [];
   const originals = [];
+  for (const file of validated.files) {
+    const relative = safeRelativePath(file.path);
+    const target = path.resolve(directory, relative);
+    let current = null;
+    try { current = await readFile(target); }
+    catch (error) { if (error.code !== "ENOENT") throw error; }
+    const currentSha = current === null ? null : blobSha(current.toString("utf8"));
+    if (file.operation === "create" && currentSha !== null) throw new Error("Create refused because the file already exists: " + relative);
+    if (file.operation === "update" && currentSha !== file.expectedSha) throw new Error("Update refused because the file changed since review: " + relative);
+    receiptFiles.push({ path: relative, beforeSha256: current === null ? null : contentSha256(current), afterSha256: contentSha256(Buffer.from(file.content, "utf8")) });
+  }
+  await writeWorkspaceReceipt(ROOT, {
+    schemaVersion: 1, taskId, nonce: approval.nonce, approvedBy: requestedBy,
+    taskHash: digest, baseSha: approval.baseSha, branch,
+    state: "prepared", createdAt: Date.now(), updatedAt: Date.now(), files: receiptFiles
+  });
   try {
     for (const file of validated.files) {
     const relative = safeRelativePath(file.path);
@@ -270,11 +322,13 @@ export async function applyWorkspaceTaskChanges({ taskId, task, approval, reques
     }
   } catch (error) {
     for (const item of staged) await unlink(item.temp).catch(() => {});
+    await updateWorkspaceReceiptState(ROOT, taskId, approval.nonce, "failed").catch(() => {});
     throw error;
   }
 
   const committed = [];
   try {
+    await updateWorkspaceReceiptState(ROOT, taskId, approval.nonce, "applying");
     for (let i = 0; i < staged.length; i++) {
       await rename(staged[i].temp, staged[i].target);
       committed.push(i);
@@ -286,12 +340,15 @@ export async function applyWorkspaceTaskChanges({ taskId, task, approval, reques
       else await writeFile(original.target, original.content, { encoding: "utf8", mode: 0o600 }).catch(() => {});
     }
     for (const item of staged) await unlink(item.temp).catch(() => {});
+    await updateWorkspaceReceiptState(ROOT, taskId, approval.nonce, "failed").catch(() => {});
     throw error;
   }
-  consumedApprovals.add(approval.nonce);
   const after = await workspaceInfo(directory);
+  await updateWorkspaceReceiptState(ROOT, taskId, approval.nonce, "applied");
+  consumedApprovals.add(approval.nonce);
   return {
     taskId, objective: validated.objective, branch, workspacePath: directory,
+    receipt: { durable: true, state: "applied", nonce: approval.nonce },
     taskHash: digest, baseSha: approval.baseSha, changedFiles: validated.files.map(file => file.path),
     diffStat: after.diffStat, status: after.status, existingWorkspacePreserved: true,
     commitCreated: false, updatedExistingTask: true,

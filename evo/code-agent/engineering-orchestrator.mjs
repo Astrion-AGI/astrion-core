@@ -103,8 +103,23 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   const who = text(actor, "Transition actor", 128);
   const note = text(message, "Transition message");
   if (to === "executing" && who !== task.requestedBy) throw new Error("Only the requesting owner may authorize the execution transition.");
-  if (to === "executing" && !task.approvals.some(item => item.scope === "exact-code-task" && item.approvedBy === who && item.taskHash === task.proposalHash && item.consumed === true && item.expiresAt > Date.now())) {
-    throw new Error("A consumed, unexpired exact code-task approval from the requesting owner is required before execution.");
+  if (to === "executing") {
+    const grant = task.executionGrant;
+    const approval = task.approvals.findLast(item =>
+      item.scope === "exact-code-task" && item.approvedBy === who &&
+      item.taskHash === task.proposalHash && item.consumed === true &&
+      Number.isFinite(item.expiresAt) && item.expiresAt > Date.now()
+    );
+    if (!approval || !grant || grant.taskId !== task.taskId ||
+        grant.approvedBy !== who || grant.taskHash !== task.proposalHash ||
+        typeof grant.nonce !== "string" || !/^[a-f0-9]{32}$/.test(grant.nonce) ||
+        typeof grant.baseSha !== "string" || !/^[a-f0-9]{40}$/.test(grant.baseSha) ||
+        grant.baseSha !== task.executionBaseSha ||
+        grant.branch !== "evo/task-" + task.taskId || grant.branch !== task.executionBranch ||
+        grant.expiresAt !== approval.expiresAt || grant.expiresAt <= Date.now() ||
+        grant.consumedAt !== approval.consumedAt) {
+      throw new Error("A consumed owner approval and its persisted task-bound execution grant are required before execution.");
+    }
   }
   if (to === "awaiting_approval" && (!Array.isArray(task.plan) || task.plan.length < 1 || !/^[a-f0-9]{64}$/.test(task.proposalHash || ""))) throw new Error("A reviewed plan and exact code proposal are required before approval.");
   const next = clone(task);
@@ -147,12 +162,20 @@ export function recordEngineeringApproval(task, { approvedBy, taskHash, expiresA
   return next;
 }
 
-export function consumeEngineeringApproval(task, { approvedBy, taskHash, now = Date.now() }) {
+export function consumeEngineeringApproval(task, {
+  approvedBy, taskHash, nonce, baseSha, branch, now = Date.now()
+}) {
   if (!task || task.state !== "awaiting_approval") throw new Error("The task must be awaiting approval before an approval can be consumed.");
   if (approvedBy !== task.requestedBy) throw new Error("Only the requesting owner may consume this engineering approval.");
   if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash) || taskHash !== task.proposalHash) {
     throw new Error("Approval consumption must match the exact current proposal hash.");
   }
+  if (typeof nonce !== "string" || !/^[a-f0-9]{32}$/.test(nonce) ||
+      typeof baseSha !== "string" || !/^[a-f0-9]{40}$/.test(baseSha) ||
+      branch !== "evo/task-" + task.taskId) {
+    throw new Error("Execution grant requires a fresh nonce, pinned base SHA and deterministic task branch.");
+  }
+  if (task.executionGrant) throw new Error("An execution grant has already been persisted for this task.");
   const next = clone(task);
   const approval = next.approvals.findLast(item =>
     item.scope === "exact-code-task" &&
@@ -165,6 +188,18 @@ export function consumeEngineeringApproval(task, { approvedBy, taskHash, now = D
   if (!approval) throw new Error("No valid unconsumed approval exists for this exact proposal.");
   approval.consumed = true;
   approval.consumedAt = new Date(now).toISOString();
+  next.executionBaseSha = baseSha;
+  next.executionBranch = branch;
+  next.executionGrant = {
+    taskId: task.taskId,
+    approvedBy,
+    nonce,
+    taskHash,
+    baseSha,
+    branch,
+    expiresAt: approval.expiresAt,
+    consumedAt: approval.consumedAt
+  };
   return next;
 }
 

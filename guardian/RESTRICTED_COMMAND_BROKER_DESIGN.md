@@ -200,3 +200,20 @@ Recommended bridge:
 5. Only a verified applied result can move the task to `testing`; test results are persisted and only a passing test run can move it to `ready_for_review`.
 
 Do not add `workspace_apply` to the hosted-controller allowlist. Do not allow an owner-facing generic enqueue RPC to manufacture an approval envelope. The new bridge RPC must be a fixed, task-bound operation, not a generic command proxy. Duplicate requests must return the same existing queued/running/completed command instead of creating a second write.
+
+
+## 17. Durable isolated-workspace execution receipts — staged in PR #130
+
+PR #130 adds a filesystem-side execution journal for approved isolated-worktree writes:
+
+- Receipts are stored under the repository's Git metadata directory (`.git/astrion-evo-receipts/`), outside tracked source files and outside the worktree being modified. This keeps them available across worker-process restarts while the Codespace checkout and its Git metadata persist.
+- Each receipt binds the owner UUID, task ID, exact proposal SHA-256, approval nonce, pinned base commit, deterministic task branch, and each changed path's before/after SHA-256 digest. It stores no source content, credential, or token.
+- Receipt creation is atomically written through a private temporary file, file `fsync`, atomic rename, and directory `fsync` before the first workspace write. State is advanced through `prepared`, `applying`, `applied`, or `failed`.
+- The read-only reconciliation helper checks the exact branch/base commit and compares every recorded file digest. It classifies the worktree as `applied`, `not_applied`, `partial`, or `conflict`; it does not replay a write, repair files, or change task state.
+- Both initial application and approved repair application write receipts. Unit tests cover receipt persistence, lifecycle updates, completed writes, untouched worktrees, partial writes and malformed/path-traversal input.
+
+**Important limitation:** this PR provides durable evidence and deterministic reconciliation, not yet automatic database/task recovery after a process crash. The worker does not automatically scan receipts on startup or transition an interrupted engineering task based on them. A subsequent change must verify each receipt against the owner-bound task snapshot and consumed approval before resuming only the read-only test phase or marking the task blocked. It must never reapply a consumed grant or overwrite a partial worktree. Until that recovery controller is implemented and tested, a crash-interrupted task requires explicit reconciliation and must not be reported as completed.
+
+The receipt depends on the persistence of the Codespace checkout's Git metadata. It is not an independent backup and does not survive deletion of that checkout/volume. It does not replace the required full Supabase backup and isolated restore.
+
+The same PR also adds `validateWorkspaceReceiptBinding`, a read-only check that compares a receipt with the authoritative task row and persisted `executionGrant`. It requires exact agreement on the owner UUID, task ID, proposal hash, consumed approval, nonce, pinned base SHA and deterministic branch. Negative tests reject cross-owner, nonce-mismatch, proposal-mismatch and missing-consumed-approval cases. This closes the receipt identity-validation prerequisite, but it does not implement the startup scanner or task-state recovery controller.
