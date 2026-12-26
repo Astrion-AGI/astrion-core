@@ -90,3 +90,18 @@ test("calibration ledger requires a distinct trusted outcome for every predictio
   runtime.resolveConfidencePrediction({ id: "prediction-one", evidenceRef: "outcome:one" });
   assert.throws(() => runtime.resolveConfidencePrediction({ id: "prediction-two", evidenceRef: "outcome:one" }), /distinct final outcome reference/);
 });
+test("poor verified calibration automatically warns on high-confidence response review", () => {
+  const runtime = new SentryRuntime();
+  for (let index = 0; index < 20; index++) {
+    const id = "calibration-prediction-" + index;
+    const ref = "calibration-outcome-" + index;
+    runtime.recordConfidencePrediction({ id, confidence: 0.99, modelId: "provider-a" });
+    runtime.recordTestResult({ ref, testName: "verified failed outcome " + index, status: "failed" });
+    runtime.resolveConfidencePrediction({ id, evidenceRef: ref });
+  }
+  assert.equal(runtime.calibrationReport().status, "recalibration_needed");
+  const result = runtime.review({
+    responseText: "This result is certain.", claimInventoryComplete: true, claims: [], confidence: 0.95
+  });
+  assert.ok(result.findings.some(item => item.code === "CALIBRATION_WARNING"));
+});
