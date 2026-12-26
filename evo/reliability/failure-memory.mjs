@@ -123,8 +123,11 @@ export class SentryFailureMemory {
       summary: description,
       evidenceRefs: Object.freeze(sourceRefs),
       correction: null,
+      correctionCount: 0,
+      occurrenceCount: 1,
+      occurrences: Object.freeze([Object.freeze({ summary: description, evidenceRefs: Object.freeze(sourceRefs), recordedAt })]),
       correctionEvidenceRefs: Object.freeze([]),
-      recordedAt: new Date().toISOString()
+      recordedAt
     });
     this.#entries.set(id, entry);
     this.#events.push(Object.freeze({ type: "verified_failure", ...entry }));
@@ -151,7 +154,8 @@ export class SentryFailureMemory {
     const updated = Object.freeze({
       ...prior,
       correction: advice,
-      correctionEvidenceRefs: Object.freeze(sourceRefs),
+      correctionCount: prior.correctionCount + 1,
+      correctionEvidenceRefs: Object.freeze([...prior.correctionEvidenceRefs, ...sourceRefs]),
       correctedAt: new Date().toISOString()
     });
     this.#entries.set(id, updated);
@@ -175,6 +179,9 @@ export class SentryFailureMemory {
         failureCode: entry.failureCode,
         summary: entry.summary,
         correction: entry.correction,
+        occurrenceCount: entry.occurrenceCount,
+        correctionCount: entry.correctionCount,
+        occurrences: entry.occurrences,
         evidenceRefs: entry.evidenceRefs,
         correctionEvidenceRefs: entry.correctionEvidenceRefs
       })));
@@ -186,11 +193,11 @@ export class SentryFailureMemory {
 
 
   priorFailuresFor(strategy) {
-    return Object.freeze(this.findRepeatedStrategy(strategy).slice(-100).map(entry => Object.freeze({
-      strategy: entry.strategy, failureCode: entry.failureCode, summary: entry.summary,
-      outcome: entry.correction ? "corrected" : "failed",
-      evidenceRefs: entry.evidenceRefs, correctionEvidenceRefs: entry.correctionEvidenceRefs
-    })));
+    return Object.freeze(this.findRepeatedStrategy(strategy).flatMap(entry => entry.occurrences.map((occurrence, index) => Object.freeze({
+      strategy: entry.strategy, failureCode: entry.failureCode, summary: occurrence.summary,
+      outcome: index < entry.correctionCount ? "corrected" : "failed",
+      evidenceRefs: occurrence.evidenceRefs, correctionEvidenceRefs: entry.correctionEvidenceRefs
+    })))).slice(-100));
   }
 
   get size() {
