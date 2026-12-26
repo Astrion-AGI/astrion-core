@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildProviderRequest, extractProviderText, getProviderConfiguration, listSupportedProviders, requestModelPlan } from "./model-providers.mjs";
 
 test("exposes the four core providers plus optional Groq execution backend", () => {
-  assert.deepEqual(listSupportedProviders(), ["openai", "anthropic", "deepseek", "qwen", "groq"]);
+  assert.deepEqual(listSupportedProviders(), ["openai", "anthropic", "deepseek", "qwen", "groq", "openrouter"]);
 });
 
 test("builds OpenAI Responses requests without storing prompts", () => {
@@ -173,4 +173,19 @@ test("shared provider boundary rejects missing trusted instructions and unserial
     fetchImpl: async () => { calls++; throw new Error("provider must not be called"); }
   }), /Model input must be serializable/);
   assert.equal(calls, 0);
+});
+
+
+test("OpenRouter uses its fixed endpoint and free router, rejecting paid model IDs", () => {
+  const request = buildProviderRequest({ provider: "openrouter", apiKey: "router-test", instructions: "system", input: "task", env: {} });
+  assert.equal(request.url, "https://openrouter.ai/api/v1/chat/completions");
+  assert.equal(request.options.headers.authorization, "Bearer router-test");
+  assert.equal(JSON.parse(request.options.body).model, "openrouter/free");
+  assert.throws(() => buildProviderRequest({ provider: "openrouter", apiKey: "router-test", model: "openai/gpt-4o", instructions: "s", input: "u", env: {} }), /restricted to explicitly free/);
+  const freeModel = buildProviderRequest({ provider: "openrouter", apiKey: "router-test", model: "google/gemma-4-31b-it:free", instructions: "s", input: "u", env: {} });
+  assert.equal(JSON.parse(freeModel.options.body).model, "google/gemma-4-31b-it:free");
+});
+
+test("OpenRouter requires its trusted server credential", () => {
+  assert.throws(() => buildProviderRequest({ provider: "openrouter", env: {} }), /ASTRION_OPENROUTER_API_KEY/);
 });
