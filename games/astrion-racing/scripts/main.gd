@@ -501,6 +501,17 @@ func _build_venue() -> void:
 	fascia.material_override = accent_material
 	building.add_child(fascia)
 
+	var venue_sign := Label3D.new()
+	venue_sign.name = "VenueBranding"
+	venue_sign.text = "ASTRION MOTORSPORT"
+	venue_sign.font_size = 32
+	venue_sign.pixel_size = 0.018
+	venue_sign.modulate = Color(0.82, 0.93, 1.0)
+	venue_sign.outline_size = 6
+	venue_sign.outline_modulate = Color(0.015, 0.035, 0.065)
+	venue_sign.position = Vector3(0.0, 8.55, 7.32)
+	building.add_child(venue_sign)
+
 	var garage_material := _material(Color(0.11, 0.14, 0.18), 0.62)
 	for index in range(8):
 		var garage := MeshInstance3D.new()
@@ -628,6 +639,18 @@ func _build_start_arch() -> void:
 	sign.position = Vector3(-0.68, 8.0, 0.0)
 	sign.material_override = accent_material
 	arch.add_child(sign)
+
+	var arch_title := Label3D.new()
+	arch_title.name = "StartFinishBranding"
+	arch_title.text = "ASTRION  •  RACING"
+	arch_title.font_size = 42
+	arch_title.pixel_size = 0.018
+	arch_title.modulate = Color(0.9, 0.97, 1.0)
+	arch_title.outline_size = 7
+	arch_title.outline_modulate = Color(0.01, 0.025, 0.05)
+	arch_title.position = Vector3(-0.78, 8.0, 0.0)
+	arch_title.rotation.y = -PI * 0.5
+	arch.add_child(arch_title)
 
 func _build_car() -> void:
 	car = Node3D.new()
