@@ -37,7 +37,7 @@ Do not claim independent verification without supplied sources. Separate facts, 
 Output exactly one valid JSON object. Copy this exact key structure and include every key:
 {"summary":"one concise sentence","findings":["supported observation"],"assumptions":[],"unknowns":["what cannot be established"],"risks":["material risk"],"nextSteps":["specific next action"],"evidenceNeeded":["evidence needed to verify"],"proposal":"bounded proposed work"}
 All 8 keys are mandatory and must have the specified types. Use [] when an array has no items. Do not omit keys, rename keys, add keys, use null, or wrap JSON in markdown.
-Keep each array to at most 2 short strings (each <= 160 characters); summary <= 300 characters; proposal <= 600 characters. If evidence is absent, explicitly say so in unknowns/evidenceNeeded rather than inventing facts. Do not repeat the task.`;
+Keep each array to at most 2 short strings (each <= 160 characters); summary <= 300 characters; proposal <= 600 characters. If evidence is absent, explicitly say so in unknowns/evidenceNeeded rather than inventing facts. Do not repeat the task. Stay strictly within the stated objective: do not expand a small validation or analysis request into a deployment lifecycle, compliance programme, pilot, external research, outreach, or implementation unless explicitly requested. Propose the smallest useful next step; label optional follow-on work separately and never present it as required.`;
 
 const REVIEW_INSTRUCTIONS = `You are the independent OpenRouter challenge/review worker inside ASTRION E.V.O.
 Critically review the Groq proposal against the original objective, domain and supplied evidence.
@@ -258,6 +258,39 @@ export function createCoordinatorStore({ filePath = path.join(os.homedir(), ".as
   });
 }
 
+export function resolveCoordinatorDecision({ review, audit, finalAudit } = {}) {
+  const reviewers = [
+    { provider: "openrouter", output: review },
+    { provider: "clod", output: audit },
+    { provider: "cloudflare", output: finalAudit }
+  ];
+  const blockingFindings = [];
+  const evidenceGaps = [];
+  for (const reviewer of reviewers) {
+    const output = reviewer.output;
+    if (output.approvedForHumanReview !== true) {
+      blockingFindings.push({ provider: reviewer.provider, type: "withheld_review_vote", findings: [output.summary] });
+    }
+    for (const type of ["disagreements", "corrections", "safetyConcerns"]) {
+      if (output[type].length) blockingFindings.push({ provider: reviewer.provider, type, findings: output[type] });
+    }
+    if (output.missingEvidence.length) {
+      evidenceGaps.push({ provider: reviewer.provider, findings: output.missingEvidence });
+    }
+  }
+  const unanimousModelVote = reviewers.every(({ output }) => output.approvedForHumanReview === true);
+  const status = unanimousModelVote && blockingFindings.length === 0
+    ? "reviewed_pending_owner"
+    : "revision_required";
+  return {
+    status,
+    unanimousModelVote,
+    reviewerCount: reviewers.length,
+    blockingFindings,
+    evidenceGaps
+  };
+}
+
 export async function coordinateTask({ task, env = process.env, fetchImpl = fetch, store = createCoordinatorStore(), now = () => new Date() } = {}) {
   const normalized = validateTask(task);
   const safeTask = guarded(JSON.stringify(normalized), "evo-coordinator-input", "user");
@@ -342,11 +375,13 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     const finalAudit = validateWorkerOutput(cloudflareGuard, "Cloudflare auditor",
       ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"],
       ["approvedForHumanReview"]);
+    const decision = resolveCoordinatorDecision({ review, audit, finalAudit });
     const record = {
       id: randomUUID(), createdAt: startedAt, completedAt: now().toISOString(),
       domain: persistedTask.domain, objective: persistedTask.objective,
       context: persistedTask.context, evidence: persistedTask.evidence,
-      status: review.approvedForHumanReview && audit.approvedForHumanReview && finalAudit.approvedForHumanReview ? "reviewed_pending_owner" : "revision_required",
+      status: decision.status,
+      decision,
       workers: {
         planner: { provider: "groq", model: groq.model, output: plan },
         reviewer: { provider: "openrouter", model: openrouter.model, output: review },
