@@ -225,3 +225,12 @@
 - Added four metallic brake discs and four contrasting brake calipers to the original wheel assemblies.
 - Extended whole-race structural regression tests to require the custom canopy and all four brake assemblies.
 - Requires fresh parser, render capture and Android export validation. These are original procedural assets; a final Blender-authored vehicle and production UV/material pass remains necessary.
+
+
+## 2026-12-27 — Galaxy A07 Vulkan renderer and reflection path
+- Live research verified the Galaxy A07 4G platform and Mali-G57 GPU family; Arm lists Vulkan 1.1 and OpenGL ES 3.2 support for Mali-G57.
+- Changed the Android renderer override from GL Compatibility to Godot Mobile (Vulkan), retaining automatic OpenGL Compatibility fallback.
+- Enabled reduced-intensity mobile glow, which Godot Mobile supports; SSAO remains desktop Forward+-only.
+- Added one 128px one-shot, box-projected circuit ReflectionProbe3D for environment reflections on the metallic hero vehicle.
+- Added deterministic regression coverage for the bounded reflection probe.
+- This is a renderer and scene capability change, not a verified Galaxy A07 performance claim. Android ARM64 export and real-device profiling remain required.
