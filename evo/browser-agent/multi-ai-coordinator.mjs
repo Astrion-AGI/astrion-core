@@ -87,6 +87,9 @@ function assertFreeWorker(provider, env) {
   if (typeof env[profile.key] !== "string" || !env[profile.key].trim()) {
     throw new Error(provider + " server-side API key is missing; no provider request was sent.");
   }
+  if (profile.account && (typeof env[profile.account] !== "string" || !/^[a-f0-9]{32}$/i.test(env[profile.account].trim()))) {
+    throw new Error("Cloudflare Account ID is missing or invalid; no provider request was sent.");
+  }
   return profile;
 }
 function validateTask(task) {
