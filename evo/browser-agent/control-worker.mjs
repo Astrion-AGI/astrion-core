@@ -221,20 +221,48 @@ async function execute(row) {
     if (stored.snapshot.state !== "planning") throw new Error("The engineering task must be in planning state before coordinated code generation.");
     const allowedRepository = (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core");
     if (stored.snapshot.repository !== allowedRepository) throw new Error("Coordinated code proposals are restricted to the configured ASTRION repository.");
-    const workspace = await getWorkspaceStatus();
-    if (workspace.branch !== stored.snapshot.baseRef) throw new Error("The active Codespace branch does not match the engineering task base ref.");
-    if (!workspace.clean) throw new Error("The Codespace working tree must be clean so the reviewed source snapshot matches the isolated worktree base.");
-    const files = await Promise.all(payload.paths.map(filePath => readWorkspaceFile({ filePath })));
+    const isRepair = payload.previousProposal !== undefined;
+    const workspace = await getWorkspaceStatus(isRepair ? payload.taskId : undefined);
+    if (!isRepair) {
+      if (workspace.branch !== stored.snapshot.baseRef) throw new Error("The active Codespace branch does not match the engineering task base ref.");
+      if (!workspace.clean) throw new Error("The Codespace working tree must be clean so the reviewed source snapshot matches the isolated worktree base.");
+    } else {
+      const expectedBranch = "evo/task-" + payload.taskId.slice(5);
+      if (workspace.workspace !== "isolated-task-worktree" || workspace.branch !== expectedBranch ||
+          workspace.headSha !== stored.snapshot.proposalBaseSha) {
+        throw new Error("The isolated repair worktree no longer matches the exact approved base commit.");
+      }
+      const changedPaths = workspace.status.split(/\\r?\\n/).filter(Boolean).map(line => line.slice(3).trim()).sort();
+      const expectedPaths = payload.previousProposal.files.map(file => file.path).sort();
+      if (JSON.stringify(changedPaths) !== JSON.stringify(expectedPaths)) {
+        throw new Error("The isolated repair worktree contains changes outside the previously approved proposal.");
+      }
+    }
+    const files = await Promise.all(payload.paths.map(filePath => readWorkspaceFile({
+      taskId: isRepair ? payload.taskId : undefined,
+      filePath
+    })));
+    if (isRepair) {
+      const previousByPath = new Map(payload.previousProposal.files.map(file => [file.path, file.content]));
+      if (files.some(file => file.content !== previousByPath.get(file.path))) {
+        throw new Error("The isolated repair source differs from the previously approved proposal; re-inspect before repair.");
+      }
+    }
     const review = await generateReviewedCodeProposal({
       task: {
         domain: payload.domain,
         objective: stored.snapshot.objective,
         context: payload.context ?? "",
-        evidence: payload.evidence ?? []
+        evidence: payload.evidence ?? [],
+        ...(isRepair ? { repair: {
+          previousProposal: payload.previousProposal,
+          testOutput: payload.testOutput,
+          attempt: payload.attempt
+        } } : {})
       },
       sourceSnapshot: {
         repository: stored.snapshot.repository,
-        baseRef: workspace.branch,
+        baseRef: stored.snapshot.baseRef,
         baseSha: workspace.headSha,
         files
       }
