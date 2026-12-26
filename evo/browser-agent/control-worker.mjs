@@ -31,6 +31,7 @@ const HOSTED_CONTROLLER = CLAIM_RPC === "rpc/evo_claim_controller_command";
 const HOSTED_SENTRY_FILE = path.join("/tmp", "astrion-evo-hosted-sentry", "runtime.json");
 let hostedSentryOwner = null;
 let hostedSentryStore = null;
+let hostedSentryHash = null;
 const POLL_INTERVAL_MS = 2000;
 if (!BASE.startsWith("https://") || !KEY) {
   console.error("E.V.O. control bridge disabled: Supabase URL or service-role secret is missing.");
@@ -74,10 +75,14 @@ async function api(pathname, method = "GET", payload, ownerId) {
     options.body = JSON.stringify(payload);
   }
   if (HOSTED_CONTROLLER && hostedSentryOwner !== ownerId) throw new Error("Hosted browser API request has no matching owner-isolated SENTRY context.");
-  const response = await fetch("http://127.0.0.1:" + PORT + pathname, options);
-  const data = await response.json().catch(() => ({}));
-  // A failed attempted browser action is still evidence; persist the host snapshot before reporting the API error.
-  if (HOSTED_CONTROLLER) await persistHostedSentryState(ownerId);
+  let response, data;
+  try {
+    response = await fetch("http://127.0.0.1:" + PORT + pathname, options);
+    data = await response.json().catch(() => ({}));
+  } finally {
+    // A failed attempted browser action is still evidence; persist even if the HTTP response is lost.
+    if (HOSTED_CONTROLLER) await persistHostedSentryState(ownerId);
+  }
   if (!response.ok) {
     const error = new Error(String(data.error || ("E.V.O. API failed with HTTP " + response.status)).slice(0, 500));
     error.statusCode = response.status;
@@ -97,8 +102,11 @@ async function loadHostedSentryState(ownerId) {
   await mkdir(path.dirname(HOSTED_SENTRY_FILE), { recursive: true, mode: 0o700 });
   await chmod(path.dirname(HOSTED_SENTRY_FILE), 0o700);
   if (snapshot) {
-    await writeFile(HOSTED_SENTRY_FILE, JSON.stringify(snapshot), { mode: 0o600 });
+    const serialized = JSON.stringify(snapshot);
+    await writeFile(HOSTED_SENTRY_FILE, serialized, { mode: 0o600 });
+    hostedSentryHash = crypto.createHash("sha256").update(serialized).digest("hex");
   } else {
+    hostedSentryHash = null;
     await unlink(HOSTED_SENTRY_FILE).catch(error => { if (error?.code !== "ENOENT") throw error; });
   }
   hostedSentryOwner = ownerId;
@@ -115,7 +123,11 @@ async function persistHostedSentryState(ownerId) {
     if (error?.code === "ENOENT") return;
     throw new Error("Hosted SENTRY snapshot could not be read safely: " + String(error?.message || error));
   }
+  const serialized = JSON.stringify(snapshot);
+  const digest = crypto.createHash("sha256").update(serialized).digest("hex");
+  if (digest === hostedSentryHash) return;
   await hostedSentryStore.save(snapshot);
+  hostedSentryHash = digest;
 }
 
 async function health() {
@@ -206,6 +218,7 @@ async function stop() {
       await unlink(TOKENFILE).catch(() => {});
       hostedSentryOwner = null;
       hostedSentryStore = null;
+      hostedSentryHash = null;
       return { stopped: true };
     }
     await sleep(500);
