@@ -69,9 +69,13 @@ test("builds Cloudflare REST requests with a pinned Workers Free model and accou
     provider: "cloudflare", apiKey: "cf-token", instructions: "system", input: "task",
     env: { ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true" }
   });
-  assert.equal(request.url, "https://api.cloudflare.com/client/v4/accounts/" + "a".repeat(32) + "/ai/run/@cf/zai-org/glm-4.7-flash");
+  assert.equal(request.url, "https://api.cloudflare.com/client/v4/accounts/" + "a".repeat(32) + "/ai/v1/chat/completions");
   assert.equal(request.options.headers.authorization, "Bearer cf-token");
-  assert.deepEqual(JSON.parse(request.options.body).messages, [{ role: "system", content: "system" }, { role: "user", content: "task" }]);
+  const body = JSON.parse(request.options.body);
+  assert.equal(body.model, "@cf/zai-org/glm-4.7-flash");
+  assert.deepEqual(body.messages, [{ role: "system", content: "system" }, { role: "user", content: "task" }]);
+  assert.deepEqual(body.response_format, { type: "json_object" });
+  assert.equal(body.stream, false);
   assert.throws(() => buildProviderRequest({ provider: "cloudflare", apiKey: "cf-token", instructions: "s", input: "u", env: { ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32) } }), /not explicitly confirmed/);
   assert.throws(() => buildProviderRequest({ provider: "cloudflare", apiKey: "cf-token", instructions: "s", input: "u", env: { ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true" } }), /Account ID is missing or invalid/);
   assert.throws(() => buildProviderRequest({ provider: "cloudflare", apiKey: "cf-token", model: "@cf/deepseek-ai/deepseek-v4.1-flash-1017", instructions: "s", input: "u", env: { ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true" } }), /pinned to the free-plan/);
