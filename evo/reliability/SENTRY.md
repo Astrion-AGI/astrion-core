@@ -6,7 +6,7 @@ SENTRY is a provider-neutral, deterministic evaluator for structured model claim
 
 - **Evidence-backed claims:** every claim marked as requiring evidence must cite a reference in the host's trusted-evidence set.
 - **Objective and constraints:** exact structured objective/constraint preservation checks.
-- **Tool execution honesty:** an action reported as successful must have a matching successful execution record and trusted result reference.
+- **Tool execution honesty:** an action reported as successful must have a matching successful execution record and a trusted evidence reference whose kind is specifically `tool_result` or `action_result`.
 - **Completion honesty:** completion requires a trusted artifact/commit/PR reference and at least one trusted test, CI, or check result.
 - **Repeated failures:** detects a proposed strategy that appears in at least two prior failed attempts.
 - **Confidence mismatch:** flags very high confidence alongside unresolved high/critical findings.
