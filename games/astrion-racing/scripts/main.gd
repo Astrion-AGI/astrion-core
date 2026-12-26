@@ -145,7 +145,10 @@ func _build_track() -> void:
 
 	var road := MeshInstance3D.new()
 	road.mesh = _make_oval_road_mesh()
-	road.material_override = _material(Color(0.12, 0.13, 0.15), 0.9)
+	var asphalt_shader := load("res://materials/asphalt.gdshader") as Shader
+	var asphalt_material := ShaderMaterial.new()
+	asphalt_material.shader = asphalt_shader
+	road.material_override = asphalt_material
 	add_child(road)
 
 	# Alternating racing kerbs make the track edges readable from the chase camera.
