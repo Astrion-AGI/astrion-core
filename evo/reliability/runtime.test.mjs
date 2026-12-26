@@ -67,3 +67,26 @@ test("runtime calibration accepts only distinct trusted final outcomes", () => {
     { id: "prediction-2", confidence: 0.8, evidenceRef: "calibration:success" }
   ]), /distinct outcome evidence reference/);
 });
+test("runtime persists confidence predictions and resolves them against trusted final outcomes", () => {
+  const runtime = new SentryRuntime();
+  runtime.recordConfidencePrediction({ id: "prediction-success", confidence: 0.9, modelId: "provider-a", taskRef: "task-1" });
+  runtime.recordConfidencePrediction({ id: "prediction-failure", confidence: 0.8, modelId: "provider-a", taskRef: "task-2" });
+  runtime.recordTestResult({ ref: "outcome:success", testName: "task one validation", status: "success" });
+  runtime.recordCiRun({ ref: "outcome:failure", workflow: "task two validation", conclusion: "failure" });
+  runtime.resolveConfidencePrediction({ id: "prediction-success", evidenceRef: "outcome:success" });
+  runtime.resolveConfidencePrediction({ id: "prediction-failure", evidenceRef: "outcome:failure" });
+  assert.equal(runtime.calibrationReport().sampleSize, 2);
+  assert.throws(() => runtime.resolveConfidencePrediction({ id: "prediction-success", evidenceRef: "outcome:success" }), /only once/);
+  const restored = SentryRuntime.restore({ snapshot: runtime.snapshot(), verifiedByHost: true });
+  assert.equal(restored.calibrationLedger.resolvedCount, 2);
+  assert.equal(restored.calibrationReport().sampleSize, 2);
+});
+
+test("calibration ledger requires a distinct trusted outcome for every prediction", () => {
+  const runtime = new SentryRuntime();
+  runtime.recordConfidencePrediction({ id: "prediction-one", confidence: 0.7, modelId: "provider-a" });
+  runtime.recordConfidencePrediction({ id: "prediction-two", confidence: 0.6, modelId: "provider-a" });
+  runtime.recordTestResult({ ref: "outcome:one", testName: "first outcome", status: "success" });
+  runtime.resolveConfidencePrediction({ id: "prediction-one", evidenceRef: "outcome:one" });
+  assert.throws(() => runtime.resolveConfidencePrediction({ id: "prediction-two", evidenceRef: "outcome:one" }), /distinct final outcome reference/);
+});
