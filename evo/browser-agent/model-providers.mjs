@@ -76,7 +76,7 @@ export function getProviderConfiguration({ env = process.env } = {}) {
     ? env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED === "true" && /^[a-f0-9]{32}$/i.test(env.ASTRION_CLOUDFLARE_ACCOUNT_ID || "")
     : !confirmationEnv || env[confirmationEnv] === "true";
   const model = freeProvider === "groq" ? "openai/gpt-oss-20b"
-    : freeProvider === "openrouter" ? "openrouter/free"
+    : freeProvider === "openrouter" ? "google/gemma-4-31b-it:free"
       : (config.modelEnv && env[config.modelEnv]) || env.ASTRION_EVO_MODEL || config.defaultModel;
   return { provider, supported: true, configured: Boolean(primaryKey || fallbackKey) && freeTierConfirmed, model, credentialVariable };
 }
