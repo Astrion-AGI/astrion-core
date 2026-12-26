@@ -77,11 +77,15 @@ async function runOne(assignment, brief, invoke, { timeoutMs, signal }) {
   else signal?.addEventListener("abort", abort, { once: true });
   const timer = setTimeout(() => controller.abort(new Error("specialist deadline exceeded")), timeoutMs);
   try {
-    const response = await invoke({ ...assignment, brief, signal: controller.signal,
-      responseSchema: { findings: "array", disagreements: "array", evidenceNeeded: "array", confidence: "number 0..1", limitations: "string" } });
-    return { ...validateFinding(response, assignment.role), provider: assignment.provider, outcome: "success" };
+    const response = await Promise.race([
+      Promise.resolve().then(() => invoke({ ...assignment, brief, signal: controller.signal,
+        responseSchema: { findings: "array", disagreements: "array", evidenceNeeded: "array", confidence: "number 0..1", limitations: "string" } })),
+      new Promise((_, reject) => controller.signal.addEventListener("abort", () =>
+        reject(controller.signal.reason || new Error("specialist deadline exceeded")), { once: true }))
+    ]);
+    return { ...validateFinding(response, assignment.role), provider: assignment.provider, model: assignment.model || null, outcome: "success" };
   } catch (error) {
-    return { role: assignment.role, provider: assignment.provider, outcome: controller.signal.aborted ? "timeout_or_cancelled" : "failed",
+    return { role: assignment.role, provider: assignment.provider, model: assignment.model || null, outcome: controller.signal.aborted ? "timeout_or_cancelled" : "failed",
       error: String(error?.message || "provider failure").slice(0, 300) };
   } finally {
     clearTimeout(timer);
