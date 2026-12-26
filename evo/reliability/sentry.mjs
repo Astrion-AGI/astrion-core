@@ -125,6 +125,12 @@ export function evaluateSentry(input = {}) {
 
   const strategy = input.proposedStrategy === undefined ? null : normalized(text(input.proposedStrategy, "Proposed strategy", 300));
   const failures = list(input.priorFailures, "priorFailures");
+  if (input.failureMemory !== undefined) {
+    if (!input.failureMemory || typeof input.failureMemory.priorFailuresFor !== "function" || strategy === null) {
+      throw new TypeError("failureMemory must be a host-controlled SENTRY failure memory and proposedStrategy is required.");
+    }
+    failures.push(...input.failureMemory.priorFailuresFor(strategy));
+  }
   const repeated = strategy !== null && failures.filter(item => {
     if (typeof item === "string") return normalized(item) === strategy;
     return item && typeof item.strategy === "string" && normalized(item.strategy) === strategy && item.outcome !== "succeeded";
