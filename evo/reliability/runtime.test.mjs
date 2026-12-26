@@ -124,7 +124,8 @@ test("runtime applies host evidence and calibration to independent critic review
     critic: async () => ({ unsupportedClaimIds: [], contradictions: [], objectiveDrift: false })
   });
   assert.equal(result.decision, "accept");
-  assert.equal(result.independentReview.separateFromPrimary, true);
+  assert.equal(result.independentReview.declaredDistinctFromPrimary, true);
+  assert.equal(result.independentReview.independenceVerified, false);
 });
 
 test("runtime blocks repeated strategy before invoking the independent critic", async () => {
