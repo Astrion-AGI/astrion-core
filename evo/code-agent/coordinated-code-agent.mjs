@@ -12,8 +12,8 @@ const PROVIDERS = Object.freeze({
   clod: { key: "ASTRION_CLOD_API_KEY", confirmation: "ASTRION_CLOD_FREE_TIER_CONFIRMED", model: "clod/gemma-4-31b-it" },
   cloudflare: { key: "ASTRION_CLOUDFLARE_API_TOKEN", confirmation: "ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED", account: "ASTRION_CLOUDFLARE_ACCOUNT_ID", model: "@cf/zai-org/glm-4.7-flash" }
 });
-const MAX_SOURCE_BYTES = 4_000;
-const MAX_REVIEW_INPUT_CHARS = 11_000;
+const MAX_SOURCE_BYTES = 6_500;
+const MAX_REVIEW_INPUT_CHARS = 11_500;
 const REVIEW_FIELDS = ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"];
 const REVIEW_INSTRUCTIONS = `You are an independent code reviewer for ASTRION E.V.O.
 Review the exact proposed code changes against the supplied source snapshot and task. The input includes sourceSnapshotHash and proposalHash; review the supplied bytes, not an imagined or newer repository state.
@@ -79,7 +79,7 @@ function validateSourceSnapshot(snapshot) {
     if (!file || typeof file !== "object" || Array.isArray(file) ||
         typeof file.path !== "string" || typeof file.sha !== "string" || !/^[a-f0-9]{40}$/i.test(file.sha) ||
         typeof file.content !== "string") throw new Error("Each source file requires its path, exact Git blob SHA and content.");
-    const safePath = /^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/.test(file.path) &&
+    const safePath = /^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(file.path) &&
       !file.path.startsWith("/") && !file.path.includes("\\") &&
       !file.path.split("/").some(part => !part || part === "." || part === "..") &&
       !/(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(file.path) &&
@@ -89,7 +89,7 @@ function validateSourceSnapshot(snapshot) {
     seen.add(file.path);
     if (gitBlobSha(file.content) !== file.sha.toLowerCase()) throw new Error("Source snapshot Git blob SHA does not match file content: " + file.path);
     totalBytes += Buffer.byteLength(file.content, "utf8");
-    if (totalBytes > MAX_SOURCE_BYTES) throw new Error("Relevant source snapshot exceeds the 4 KB review bound.");
+    if (totalBytes > MAX_SOURCE_BYTES) throw new Error("Relevant source snapshot exceeds the 6.5 KB review bound.");
     return { path: file.path, sha: file.sha.toLowerCase(), content: file.content };
   }).sort((a, b) => a.path.localeCompare(b.path));
   return { repository: snapshot.repository, baseRef: snapshot.baseRef, baseSha: snapshot.baseSha.toLowerCase(), files };
@@ -107,7 +107,7 @@ function validateProposalAgainstSnapshot(proposal, snapshot) {
     }
     proposalBytes += Buffer.byteLength(file.content, "utf8");
   }
-  if (proposalBytes > 5_000) throw new Error("Proposed code exceeds the 5 KB reviewer bound.");
+  if (proposalBytes > 2_500) throw new Error("Proposed code exceeds the 2.5 KB reviewer bound.");
   return validated;
 }
 
@@ -161,7 +161,7 @@ export async function generateReviewedCodeProposal({
     proposalHash
   };
   const reviewInputText = JSON.stringify(reviewInput);
-  if (reviewInputText.length > MAX_REVIEW_INPUT_CHARS) throw new Error("Exact source and code proposal exceed the 11 KB independent-review bound.");
+  if (reviewInputText.length > MAX_REVIEW_INPUT_CHARS) throw new Error("Exact source and code proposal exceed the 11.5 KB independent-review bound.");
   const guardedReviewInput = guarded(reviewInputText, "evo-code-review", "document");
   const clod = PROVIDERS.clod;
   const cloudflare = PROVIDERS.cloudflare;
@@ -263,7 +263,7 @@ export function attachReviewedProposal(task, reviewRecord, { actor, at = new Dat
 export const COORDINATED_CODE_LIMITS = Object.freeze({
   maxSourceBytes: MAX_SOURCE_BYTES,
   maxReviewInputChars: MAX_REVIEW_INPUT_CHARS,
-  maxProposalBytes: 5_000,
+  maxProposalBytes: 2_500,
   requiresExactGitBlobSha: true,
   requiresExactBaseCommit: true,
   createsUninspectedFiles: false,
