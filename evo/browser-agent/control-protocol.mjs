@@ -3,9 +3,9 @@ const DEFAULT_GITHUB_OWNER = process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI";
 const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","browser_health","github_status","github_repositories","codespaces_status","codespaces_start","codespaces_stop","codespaces_restart"]);
-const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
+const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);\nconst GITHUB_ACTION_COMMANDS = new Set(["github_dispatch_racing_proposal"]);
 const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_approve"]);
-const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
+const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...GITHUB_ACTION_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
   if (!row || typeof row !== "object" || !COMMANDS.has(row.command)) {
@@ -18,7 +18,7 @@ export function validateControlCommand(row) {
   };
   if (EMPTY_COMMANDS.has(row.command)) {
     exact();
-  } else if (GITHUB_REPO_COMMANDS.has(row.command)) {
+  } else if (GITHUB_ACTION_COMMANDS.has(row.command)) {\n    exact("sourceRef");\n    if (payload.sourceRef !== undefined && payload.sourceRef !== "feat/astrion-racing-foundation") {\n      throw new Error("E.V.O. may dispatch only the allowlisted ASTRION Racing source branch.");\n    }\n    return { sourceRef: "feat/astrion-racing-foundation" };\n  } else if (GITHUB_REPO_COMMANDS.has(row.command)) {
     exact("owner", "repo", "state");
     const owner = payload.owner ?? DEFAULT_GITHUB_OWNER;
     const repo = payload.repo ?? DEFAULT_GITHUB_REPO;
@@ -146,7 +146,7 @@ export function validateControlCommand(row) {
 }
 
 export function createBrowserApiRequest(command, payload) {
-  if (command === "engineering_task_create") return { workspace: "engineering-task-create", payload };
+  if (command === "github_dispatch_racing_proposal") return { githubAction: "dispatch-racing-proposal", payload };\n  if (command === "engineering_task_create") return { workspace: "engineering-task-create", payload };
   if (command === "engineering_task_get") return { workspace: "engineering-task-get", payload };
   if (command === "engineering_task_transition") return { workspace: "engineering-task-transition", payload };
   if (command === "engineering_task_attach") return { workspace: "engineering-task-attach", payload };
