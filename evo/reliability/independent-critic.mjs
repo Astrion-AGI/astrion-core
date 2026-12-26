@@ -24,7 +24,8 @@ export async function reviewWithIndependentCritic({
   requiredConstraints = [],
   priorFailures = [],
   failureMemory,
-  proposedStrategy
+  proposedStrategy,
+  calibration
 } = {}) {
   required(responseText, "Response text", 100_000);
   const primary = required(primaryModelId, "Primary model identifier", 200);
@@ -114,6 +115,7 @@ export async function reviewWithIndependentCritic({
     priorFailures,
     failureMemory,
     proposedStrategy,
+    calibration,
     consistencySignals,
     evidenceRegistry
   });
