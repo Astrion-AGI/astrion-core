@@ -89,3 +89,18 @@ test("rejects malformed confidence and evidence inputs", () => {
   assert.throws(() => evaluateSentry({ confidence: 1.2 }), /confidence/);
   assert.throws(() => evaluateSentry({ trustedEvidence: "not-an-array" }), /trustedEvidence/);
 });
+
+test("requires an actual trusted tool-result kind for action success", () => {
+  const weak = evaluateSentry({
+    actionClaims: [{ id: "browser-click", status: "succeeded" }],
+    executedActions: [{ id: "browser-click", status: "success", evidenceRef: "claim:source-1" }],
+    trustedEvidence: evidence
+  });
+  assert.equal(weak.decision, "reject");
+  const strong = evaluateSentry({
+    actionClaims: [{ id: "browser-click", status: "succeeded" }],
+    executedActions: [{ id: "browser-click", status: "success", evidenceRef: "tool:result-1" }],
+    trustedEvidence: evidence
+  });
+  assert.equal(strong.decision, "accept");
+});
