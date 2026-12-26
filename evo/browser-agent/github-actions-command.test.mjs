@@ -2,36 +2,31 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createGitHubActionsCommandHandler } from "./github-actions-command.mjs";
 
-const env = {
-  ASTRION_GITHUB_APP_ID: "123",
-  ASTRION_GITHUB_PRIVATE_KEY: "test-key",
-  ASTRION_GITHUB_INSTALLATION_ID: "456"
-};
+const env = { GITHUB_TOKEN: "ghs_test_token" };
 
-test("dispatches only the approved Racing proposal through the GitHub App client", async () => {
+test("dispatches only the approved Racing workflow using the hosted worker token", async () => {
   const calls = [];
   const handler = createGitHubActionsCommandHandler({
-    env,
-    clock: () => 1_000_000,
-    clientFactory: options => ({
-      dispatchRacingProposal: async sourceRef => {
-        calls.push({ options, sourceRef });
-        return { accepted: true, workflow: "E.V.O. Live ASTRION Racing Proposal" };
-      }
-    })
+    env, clock: () => 1_000_000,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      return new Response(null, { status: 204 });
+    }
   });
   const result = await handler("github_dispatch_racing_proposal", {
     sourceRef: "feat/astrion-racing-foundation"
   }, "owner-uuid");
   assert.equal(result.accepted, true);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].sourceRef, "feat/astrion-racing-foundation");
+  assert.equal(calls[0].url, "https://api.github.com/repos/Astrion-AGI/astrion-core/actions/workflows/evo-live-racing-proposal.yml/dispatches");
+  assert.equal(calls[0].options.headers.Authorization, "Bearer ghs_test_token");
+  assert.deepEqual(JSON.parse(calls[0].options.body), {
+    ref: "main", inputs: { source_ref: "feat/astrion-racing-foundation" }
+  });
 });
 
 test("requires an authenticated owner and refuses other commands and source refs", async () => {
-  const handler = createGitHubActionsCommandHandler({ env, clientFactory: () => ({
-    dispatchRacingProposal: async () => ({ accepted: true })
-  }) });
+  const handler = createGitHubActionsCommandHandler({ env, fetchImpl: async () => new Response(null, { status: 204 }) });
   assert.equal(await handler("status", {}, "owner"), null);
   await assert.rejects(() => handler("github_dispatch_racing_proposal", {
     sourceRef: "feat/astrion-racing-foundation"
@@ -39,11 +34,17 @@ test("requires an authenticated owner and refuses other commands and source refs
   await assert.rejects(() => handler("github_dispatch_racing_proposal", { sourceRef: "main" }, "owner"), /allowlisted/i);
 });
 
-test("fails closed without GitHub App credentials", async () => {
-  const handler = createGitHubActionsCommandHandler({ env: {} });
-  await assert.rejects(() => handler("github_dispatch_racing_proposal", {
+test("fails closed without a hosted GitHub token or on a rejected dispatch", async () => {
+  const noToken = createGitHubActionsCommandHandler({ env: {} });
+  await assert.rejects(() => noToken("github_dispatch_racing_proposal", {
     sourceRef: "feat/astrion-racing-foundation"
-  }, "owner"), /credentials are not configured/i);
+  }, "owner"), /token is unavailable/i);
+  const rejected = createGitHubActionsCommandHandler({
+    env, fetchImpl: async () => new Response(null, { status: 403 })
+  });
+  await assert.rejects(() => rejected("github_dispatch_racing_proposal", {
+    sourceRef: "feat/astrion-racing-foundation"
+  }, "owner"), /HTTP 403/i);
 });
 
 test("enforces a ten-minute dispatch cooldown", async () => {
@@ -51,7 +52,7 @@ test("enforces a ten-minute dispatch cooldown", async () => {
   let calls = 0;
   const handler = createGitHubActionsCommandHandler({
     env, clock: () => now,
-    clientFactory: () => ({ dispatchRacingProposal: async () => { calls++; return { accepted: true }; } })
+    fetchImpl: async () => { calls++; return new Response(null, { status: 204 }); }
   });
   const payload = { sourceRef: "feat/astrion-racing-foundation" };
   await handler("github_dispatch_racing_proposal", payload, "owner");
