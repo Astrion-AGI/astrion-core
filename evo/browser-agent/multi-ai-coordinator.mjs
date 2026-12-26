@@ -100,7 +100,7 @@ export function createCoordinatorStore({ filePath = path.join(os.homedir(), ".as
   return Object.freeze({
     async append(record) {
       const line = JSON.stringify(record) + "\n";
-      writeQueue = writeQueue.then(async () => {
+      writeQueue = writeQueue.catch(() => {}).then(async () => {
         await mkdir(path.dirname(filePath), { recursive: true, mode: 0o700 });
         await appendFile(filePath, line, { encoding: "utf8", mode: 0o600, flag: "a" });
       });
@@ -124,6 +124,7 @@ export function createCoordinatorStore({ filePath = path.join(os.homedir(), ".as
 export async function coordinateTask({ task, env = process.env, fetchImpl = fetch, store = createCoordinatorStore(), now = () => new Date() } = {}) {
   const normalized = validateTask(task);
   const safeTask = guarded(JSON.stringify(normalized), "evo-coordinator-input", "user");
+  const persistedTask = JSON.parse(safeTask);
   const groq = assertFreeWorker("groq", env);
   const openrouter = assertFreeWorker("openrouter", env);
   const controller = new AbortController();
@@ -147,7 +148,8 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
       ["approvedForHumanReview"]);
     const record = {
       id: randomUUID(), createdAt: startedAt, completedAt: now().toISOString(),
-      domain: normalized.domain, objective: normalized.objective,
+      domain: persistedTask.domain, objective: persistedTask.objective,
+      context: persistedTask.context, evidence: persistedTask.evidence,
       status: review.approvedForHumanReview ? "reviewed_pending_owner" : "revision_required",
       workers: {
         planner: { provider: "groq", model: groq.model, output: plan },
