@@ -50,7 +50,10 @@ func _run_simulation() -> void:
 	var grandstand := race.find_child("ASTRIONGrandstand", true, false) as Node3D
 	_assert(grandstand != null and grandstand.position.is_equal_approx(Vector3(54.0, 0.0, -195.0)), "The grandstand must sit beside the start straight in the venue composition.")
 	var pit_complex := race.find_child("ASTRIONPitComplex", true, false) as Node3D
+	var pit_lane := race.find_child("ASTRIONPitLane", true, false) as Node3D
 	_assert(pit_complex != null and pit_complex.find_child("VenueBranding", true, false) is Label3D, "The pit complex must display original ASTRION venue branding.")
+	_assert(pit_lane != null and pit_lane.position.is_equal_approx(Vector3(0.0, 0.0, -174.5)), "The dedicated pit lane must sit parallel to the start straight.")
+	_assert(pit_lane.get_child_count() == 4, "The pit lane must include a surface, two boundary lines and a speed-limit sign.")
 
 	var edge_lines := race.find_child("TrackEdgeLines", true, false) as MeshInstance3D
 	_assert(edge_lines != null and edge_lines.mesh.get_surface_count() == 1, "The circuit must have continuous white edge-reference lines.")
