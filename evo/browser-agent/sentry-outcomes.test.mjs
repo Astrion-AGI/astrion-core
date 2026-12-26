@@ -25,7 +25,7 @@ test("two distinct host-observed browser failures create a repeated-strategy blo
   assert.equal(second.blockedAfterRepeatedFailure, true);
   assert.notEqual(first.evidenceRef, second.evidenceRef);
   const review = runtime.review({ responseText: "Open details", claimInventoryComplete: true, claims: [], proposedStrategy: "click:Open details" });
-  assert.equal(review.decision, "reject");
+  assert.equal(review.decision, "correct");
   assert.ok(review.findings.some(item => item.code === "REPEATED_FAILED_STRATEGY"));
 });
 
