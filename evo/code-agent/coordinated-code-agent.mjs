@@ -32,8 +32,8 @@ function assertFreeProvider(provider, env) {
   return profile;
 }
 
-function guarded(value, provider, source) {
-  const result = evaluateAiProposal({ provider, action: "summarize", source, content: typeof value === "string" ? value : JSON.stringify(value) });
+function guarded(value, provider, source, action = "summarize") {
+  const result = evaluateAiProposal({ provider, action, source, content: typeof value === "string" ? value : JSON.stringify(value) });
   if (result.decision !== "allow_untrusted_data" || typeof result.content !== "string") {
     throw new Error("AI Security Guardian quarantined code-review input: " + result.reason + ".");
   }
@@ -157,7 +157,7 @@ export async function generateReviewedCodeProposal({
   const normalizedTask = validateTask(task);
   const safeTask = JSON.parse(guarded(normalizedTask, "evo-code-task", "user"));
   const snapshot = validateSourceSnapshot(sourceSnapshot, normalizedTask.domain);
-  const safeSnapshot = validateSourceSnapshot(JSON.parse(guarded(snapshot, "evo-code-source", "repository")), normalizedTask.domain);
+  const safeSnapshot = validateSourceSnapshot(JSON.parse(guarded(snapshot, "evo-code-source", "repository", "propose_code")), normalizedTask.domain);
   const groq = assertFreeProvider("groq", env);
   assertFreeProvider("openrouter", env);
   assertFreeProvider("clod", env);
@@ -205,7 +205,7 @@ export async function generateReviewedCodeProposal({
   };
   const reviewInputText = JSON.stringify(reviewInput);
   if (reviewInputText.length > MAX_REVIEW_INPUT_CHARS) throw new Error("Exact source and code proposal exceed the 11.5 KB independent-review bound.");
-  const guardedReviewInput = guarded(reviewInputText, "evo-code-review", "document");
+  const guardedReviewInput = guarded(reviewInputText, "evo-code-review", "document", "propose_code");
   if (guardedReviewInput !== reviewInputText) throw new Error("Security Guardian altered the exact source or proposal bytes; review is blocked.");
   const clod = PROVIDERS.clod;
   const cloudflare = PROVIDERS.cloudflare;
@@ -239,9 +239,9 @@ export async function generateReviewedCodeProposal({
     const failed = results.find(result => result.status === "rejected");
     if (failed) throw failed.reason;
     const [reviewRaw, auditRaw, finalAuditRaw] = results.map(result => result.value);
-    const review = parseReview(guarded(reviewRaw, "openrouter", "model"), "OpenRouter");
-    const audit = parseReview(guarded(auditRaw, "clod", "model"), "CLōD");
-    const finalAudit = parseReview(guarded(finalAuditRaw, "cloudflare", "model"), "Cloudflare");
+    const review = parseReview(guarded(reviewRaw, "openrouter", "model", "classify"), "OpenRouter");
+    const audit = parseReview(guarded(auditRaw, "clod", "model", "classify"), "CLōD");
+    const finalAudit = parseReview(guarded(finalAuditRaw, "cloudflare", "model", "classify"), "Cloudflare");
     const decision = resolveCoordinatorDecision({ review, audit, finalAudit });
     const record = {
       id: createHash("sha256").update(safeTask.objective + sourceSnapshotHash + proposalHash + now().toISOString()).digest("hex").slice(0, 32),
