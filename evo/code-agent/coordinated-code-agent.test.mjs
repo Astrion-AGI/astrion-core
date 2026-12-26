@@ -10,7 +10,7 @@ import {
   consumeEngineeringApproval, getEngineeringTaskCapabilities
 } from "./engineering-orchestrator.mjs";
 
-const sourceContent = "export const steeringSign = 1;\n";
+const sourceContent = "extends Node3D\nvar steering_sign := 1.0\n";
 const sourceSha = createHash("sha1").update(Buffer.concat([
   Buffer.from("blob " + Buffer.byteLength(sourceContent, "utf8") + "\0"),
   Buffer.from(sourceContent, "utf8")
@@ -21,7 +21,7 @@ const proposal = {
     path: "games/astrion-racing/scripts/lab/bicycle_dynamics.gd",
     operation: "update",
     expectedSha: sourceSha,
-    content: "export const steeringSign = -1;\n"
+    content: "extends Node3D\nvar steering_sign := -1.0\n"
   }]
 };
 const approvedReview = {
