@@ -75,11 +75,12 @@ export function validateControlCommand(row) {
       throw new Error("workspace_read requires one allowlisted relative path.");
     }
   } else if (row.command === "workspace_apply") {
-    exact("taskId", "task", "approval");
+    exact("taskId", "task", "approval", "engineeringTaskId");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
         !payload.task || typeof payload.task !== "object" || Array.isArray(payload.task) ||
         !payload.approval || typeof payload.approval !== "object" || Array.isArray(payload.approval) ||
-        JSON.stringify(payload).length > 1_100_000) throw new Error("workspace_apply requires a bounded task and its exact approval.");
+        (payload.engineeringTaskId !== undefined && (typeof payload.engineeringTaskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.engineeringTaskId))) ||
+        JSON.stringify(payload).length > 1_100_000) throw new Error("workspace_apply requires a bounded task, exact approval and optional engineering task ID.");
   } else if (row.command === "code_generate") {
     exact("goal", "files");
     if (typeof payload.goal !== "string" || !payload.goal.trim() || payload.goal.length > 1000 || !Array.isArray(payload.files)) throw new Error("code_generate requires a bounded goal and source snapshots.");
