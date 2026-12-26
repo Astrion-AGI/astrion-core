@@ -113,7 +113,7 @@ export class SentryFailureMemory {
     const code = required(failureCode, "Failure code", 100);
     const advice = required(correction, "Correction", 1000);
     const sourceRefs = refs(evidenceRefs, "Correction evidence references");
-    const trusted = new Map((Array.isArray(trustedEvidence) ? trustedEvidence : []).map(item => [item?.ref, item]));
+    const trusted = trustedEvidenceMap(trustedEvidence);
     const verified = sourceRefs.every(ref => {
       const item = trusted.get(ref);
       return item && ["test_result", "ci_run", "check", "tool_result", "action_result"].includes(item.kind)
