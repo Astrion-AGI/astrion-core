@@ -90,3 +90,36 @@ test("normalizes escaped LF and CRLF private-key environment values", () => {
   verifier.end();
   assert.equal(verifier.verify(publicKey, Buffer.from(signature, "base64url")), true);
 });
+
+
+test("dispatches only the fixed Racing proposal workflow on main", async () => {
+  const { privateKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    publicKeyEncoding: { type: "spki", format: "pem" },
+  });
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url: String(url), options });
+    if (String(url).includes("/access_tokens")) {
+      return new Response(JSON.stringify({
+        token: "ghs_dispatch_test",
+        expires_at: "2026-12-27T12:00:00.000Z"
+      }), { status: 201, headers: { "content-type": "application/json" } });
+    }
+    return new Response(null, { status: 204 });
+  };
+  const client = new GitHubAppReadOnlyClient({
+    appId: "12345", installationId: "67890", privateKey,
+    fetchImpl, clock: () => Date.parse("2026-12-26T12:00:00.000Z")
+  });
+  const result = await client.dispatchRacingProposal("feat/astrion-racing-foundation");
+  assert.equal(result.accepted, true);
+  const dispatch = calls.find(call => call.options.method === "POST" && call.url.includes("/dispatches"));
+  assert.ok(dispatch);
+  assert.match(dispatch.url, /evo-live-racing-proposal\.yml\/dispatches$/);
+  assert.deepEqual(JSON.parse(dispatch.options.body), {
+    ref: "main", inputs: { source_ref: "feat/astrion-racing-foundation" }
+  });
+  await assert.rejects(() => client.dispatchRacingProposal("main"), /allowlisted/i);
+});
