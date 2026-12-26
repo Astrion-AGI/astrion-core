@@ -26,4 +26,4 @@ Never put API keys in browser code, repository files, logs, task payloads, or ch
 
 ## Scope and remaining work
 
-This connects the free-tier providers to E.V.O.'s existing browser-task planner. It does not yet connect the specialist coordinator to the authenticated hosted engineering-task store or SENTRY persistence path. Specialist-team activation remains a separate integration task. No provider key is configured by this change, no live API call is made, and no provider is activated by default.
+The authenticated `/diagnostics` response reports the selected free-tier provider and a boolean readiness state without exposing the API key. The browser-task planner reads the provider selection and key from the server process environment. This connects the free-tier providers to E.V.O.'s existing browser-task planner. It does not yet connect the specialist coordinator to the authenticated hosted engineering-task store or SENTRY persistence path. Specialist-team activation remains a separate integration task. No provider key is configured by this change, no live API call is made, and no provider is activated by default.
