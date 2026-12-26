@@ -89,6 +89,7 @@ func _ready() -> void:
 	_build_scenery()
 	_build_distant_landscape()
 	_build_city_skyline()
+	_build_track_lighting()
 	_build_venue()
 	_build_start_arch()
 	_build_car()
@@ -105,8 +106,8 @@ func _build_camera() -> void:
 	camera.name = "PlayerChaseCamera"
 	# A tighter chase framing gives the original hero car more screen presence
 	# while retaining enough road visibility for high-speed corner entry.
-	camera.position = Vector3(0.0, 5.8, 10.8)
-	camera.fov = 64.0
+	camera.position = Vector3(0.0, 4.35, 7.8)
+	camera.fov = 58.0
 	car.add_child(camera)
 	camera.look_at(car.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
 	camera.current = true
@@ -521,11 +522,11 @@ func _build_city_skyline() -> void:
 	const BUILDING_COUNT := 42
 	building_batch.instance_count = BUILDING_COUNT
 	var building_palette: Array[Color] = [
-		Color(0.035, 0.055, 0.09), Color(0.055, 0.07, 0.105),
-		Color(0.075, 0.085, 0.12), Color(0.025, 0.045, 0.075)
+		Color(0.075, 0.09, 0.13), Color(0.095, 0.11, 0.15),
+		Color(0.12, 0.13, 0.17), Color(0.065, 0.08, 0.12)
 	]
 	var window_mesh := BoxMesh.new()
-	window_mesh.size = Vector3(0.82, 0.92, 0.07)
+	window_mesh.size = Vector3(1.02, 1.12, 0.09)
 	var warm_transforms: Array[Transform3D] = []
 	var cool_transforms: Array[Transform3D] = []
 	for index in range(BUILDING_COUNT):
@@ -573,7 +574,7 @@ func _build_city_skyline() -> void:
 	warm_material.albedo_color = Color(1.0, 0.67, 0.29)
 	warm_material.emission_enabled = true
 	warm_material.emission = Color(1.0, 0.48, 0.13)
-	warm_material.emission_energy_multiplier = 2.2
+	warm_material.emission_energy_multiplier = 4.2
 	var warm_windows := MultiMeshInstance3D.new()
 	warm_windows.name = "CityWindowsWarm"
 	warm_windows.multimesh = warm_batch
@@ -591,12 +592,31 @@ func _build_city_skyline() -> void:
 	cool_material.albedo_color = Color(0.18, 0.68, 1.0)
 	cool_material.emission_enabled = true
 	cool_material.emission = Color(0.035, 0.34, 1.0)
-	cool_material.emission_energy_multiplier = 2.0
+	cool_material.emission_energy_multiplier = 3.8
 	var cool_windows := MultiMeshInstance3D.new()
 	cool_windows.name = "CityWindowsCool"
 	cool_windows.multimesh = cool_batch
 	cool_windows.material_override = cool_material
 	add_child(cool_windows)
+
+
+func _build_track_lighting() -> void:
+	# Four broad, shadowless pools of practical circuit light illuminate the
+	# racing surface. Emissive fixtures remain visible between the light pools.
+	var lighting := Node3D.new()
+	lighting.name = "ASTRIONTrackLighting"
+	add_child(lighting)
+	for index in range(4):
+		var angle := TAU * float(index) / 4.0 + PI * 0.25
+		var light := OmniLight3D.new()
+		light.name = "CircuitFloodlight" + str(index + 1)
+		light.position = _oval_point(angle) + Vector3.UP * 10.5
+		light.light_color = Color(0.72, 0.82, 1.0)
+		light.light_energy = 2.6
+		light.omni_range = 48.0
+		light.omni_attenuation = 1.25
+		light.shadow_enabled = false
+		lighting.add_child(light)
 
 func _build_venue() -> void:
 	# A compact pit complex and grandstand turn the empty oval into a recognisable
