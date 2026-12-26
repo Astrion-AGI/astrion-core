@@ -94,7 +94,7 @@ export class SentryRuntime {
     });
   }
 
-  reviewWithIndependentCritic(input = {}) {
+  async reviewWithIndependentCritic(input = {}) {
     if (input.proposedStrategy !== undefined) {
       const strategyReview = evaluateSentry({ failureMemory: this.failureMemory, proposedStrategy: input.proposedStrategy });
       if (strategyReview.decision !== "accept") throw new Error("E.V.O. SENTRY blocked independent review strategy: " + strategyReview.findings.map(item => item.code).join(", "));
