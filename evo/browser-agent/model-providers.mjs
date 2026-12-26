@@ -204,9 +204,9 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
         : typeof providerError?.code === "string" ? providerError.code
           : typeof providerError?.type === "string" ? providerError.type : "";
       providerDetail = rawDetail
-        .replace(/Bearer\\s+[^\\s,;]+/gi, "Bearer [redacted]")
+        .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [redacted]")
         .replace(/(?:sk-|key-|token-)[A-Za-z0-9_-]{12,}/gi, "[redacted]")
-        .replace(/[\\r\\n\\t]+/g, " ")
+        .replace(/[\r\n\t]+/g, " ")
         .slice(0, 240);
     } catch {
       // Provider error bodies are optional; never let diagnostics mask the HTTP failure.
