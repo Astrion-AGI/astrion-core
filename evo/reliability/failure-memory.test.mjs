@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { SentryFailureMemory } from "./failure-memory.mjs";
+
+const failedEvidence = [
+  { ref: "ci:run-1", kind: "ci_run", outcome: "failure" },
+  { ref: "test:run-2", kind: "test_result", outcome: "failed" }
+];
+const successfulEvidence = [
+  { ref: "ci:run-3", kind: "ci_run", outcome: "success" }
+];
+
+test("stores only host-verified failures backed by trusted failed execution evidence", () => {
+  const memory = new SentryFailureMemory();
+  assert.throws(() => memory.recordVerifiedFailure({
+    strategy: "retry same provider", failureCode: "TIMEOUT", summary: "Timed out",
+    evidenceRefs: ["ci:run-1"], trustedEvidence: failedEvidence
+  }), /host-side verification/);
+  assert.throws(() => memory.recordVerifiedFailure({
+    strategy: "retry same provider", failureCode: "TIMEOUT", summary: "Timed out",
+    evidenceRefs: ["ci:run-1"], trustedEvidence: successfulEvidence, verifiedByHost: true
+  }), /trusted, observed failed/);
+  const entry = memory.recordVerifiedFailure({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", summary: "Provider timed out twice",
+    evidenceRefs: ["ci:run-1", "test:run-2"], trustedEvidence: failedEvidence, verifiedByHost: true
+  });
+  assert.match(entry.id, /^[a-f0-9]{64}$/);
+  assert.equal(memory.size, 1);
+});
+
+test("fingerprints normalized strategy and failure code to prevent duplicate lessons", () => {
+  const memory = new SentryFailureMemory();
+  const input = {
+    strategy: "Retry same provider", failureCode: "TIMEOUT", summary: "Timed out",
+    evidenceRefs: ["ci:run-1"], trustedEvidence: failedEvidence, verifiedByHost: true
+  };
+  memory.recordVerifiedFailure(input);
+  assert.throws(() => memory.recordVerifiedFailure({
+    ...input, strategy: "  retry   SAME provider "
+  }), /already recorded/);
+});
+
+test("corrections require separate trusted success evidence and remain immutable", () => {
+  const memory = new SentryFailureMemory();
+  memory.recordVerifiedFailure({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", summary: "Timed out",
+    evidenceRefs: ["ci:run-1"], trustedEvidence: failedEvidence, verifiedByHost: true
+  });
+  assert.throws(() => memory.recordVerifiedCorrection({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", correction: "Use bounded backoff",
+    evidenceRefs: ["ci:run-1"], trustedEvidence: failedEvidence, verifiedByHost: true
+  }), /trusted, observed successful/);
+  const corrected = memory.recordVerifiedCorrection({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", correction: "Use bounded backoff",
+    evidenceRefs: ["ci:run-3"], trustedEvidence: successfulEvidence, verifiedByHost: true
+  });
+  assert.equal(corrected.correction, "Use bounded backoff");
+  assert.throws(() => memory.recordVerifiedCorrection({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", correction: "Try again",
+    evidenceRefs: ["ci:run-3"], trustedEvidence: successfulEvidence, verifiedByHost: true
+  }), /immutable/);
+});
+
+test("findRepeatedStrategy returns evidence-backed lessons without exposing mutation", () => {
+  const memory = new SentryFailureMemory();
+  memory.recordVerifiedFailure({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", summary: "Timed out",
+    evidenceRefs: ["ci:run-1"], trustedEvidence: failedEvidence, verifiedByHost: true
+  });
+  assert.equal(memory.findRepeatedStrategy(" retry  same provider ").length, 1);
+  assert.equal(memory.findRepeatedStrategy("different approach").length, 0);
+  assert.equal(typeof memory.snapshot()[0].evidenceRefs.push, "undefined");
+});
