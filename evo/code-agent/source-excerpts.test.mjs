@@ -40,6 +40,7 @@ test("large production Racing source yields bounded exact AI excerpts", () => {
   assert.ok(excerpts.every(excerpt => mainSource.includes(excerpt)));
   assert.ok(excerpts.reduce((sum, excerpt) => sum + bytes(excerpt), 0) <= 4_200);
   assert.ok(excerpts.some(excerpt => /_build_opponents|_update_opponent_pose/.test(excerpt)));
+  assert.ok(excerpts.some(excerpt => /var opponent_count := 3/.test(excerpt)), "the full relevant AI function body must be included");
   assert.ok(excerpts.some(excerpt => /AI_SPEED_PRESETS/.test(excerpt)));
 });
 
