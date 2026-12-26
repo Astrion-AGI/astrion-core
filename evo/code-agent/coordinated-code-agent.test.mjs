@@ -111,7 +111,7 @@ test("four providers review the exact code proposal and bind it into owner appro
     });
     assert.equal(mock.calls.length, 5);
     assert.deepEqual(mock.calls.map(call => call.host).sort(), [
-      "api.clod.io", "api.cloudflare.com", "api.groq.com", "openrouter.ai"
+      "api.clod.io", "api.cloudflare.com", "api.groq.com", "api.groq.com", "openrouter.ai"
     ].sort());
     const reviewerInputs = mock.calls.filter(call => call.host !== "api.groq.com")
       .map(call => call.body.messages[1].content);
@@ -133,6 +133,7 @@ test("four providers review the exact code proposal and bind it into owner appro
     assert.equal(task.proposalBaseSha, record.baseSha);
     assert.equal(task.reviewedArtifactHash, record.reviewedArtifactHash);
     assert.equal(task.reviewRecordId, record.id);
+    assert.throws(() => attachReviewedProposal({ ...planningTask(), baseRef: "main" }, record, { actor: "evo-worker" }), /exact reviewed repository and base ref/);
     assert.equal(getEngineeringTaskCapabilities(task).canRequestApproval, true);
     task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "evo-worker", message: "Reviewed proposal ready for owner." });
     assert.throws(() => recordEngineeringApproval(task, {
