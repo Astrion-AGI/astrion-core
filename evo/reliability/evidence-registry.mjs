@@ -1,0 +1,81 @@
+const ALLOWED_KINDS = new Set([
+  "web_source", "document_source", "file_source", "database_record",
+  "tool_result", "action_result", "artifact", "commit", "pull_request",
+  "test_result", "ci_run", "check"
+]);
+const MAX_RECORDS = 500;
+const MAX_REF = 500;
+
+function required(value, label, max = MAX_REF) {
+  if (typeof value !== "string" || !value.trim() || value.length > max) {
+    throw new TypeError(label + " must be a non-empty string of at most " + max + " characters.");
+  }
+  return value.trim();
+}
+
+/**
+ * Host-side append-only evidence index. Only the application host should hold
+ * this object and call its record methods after observing real tool/CI/file
+ * results. Never expose mutation methods to a model or pass model-authored
+ * evidence into this registry.
+ */
+export class SentryEvidenceRegistry {
+  #records = new Map();
+
+  recordObservedResult({ ref, kind, observer, outcome = "observed" } = {}) {
+    const key = required(ref, "Evidence reference");
+    const evidenceKind = required(kind, "Evidence kind", 80);
+    const observedBy = required(observer, "Evidence observer", 120);
+    const result = required(outcome, "Evidence outcome", 80);
+    if (!ALLOWED_KINDS.has(evidenceKind)) throw new TypeError("Unsupported trusted evidence kind: " + evidenceKind);
+    if (this.#records.has(key)) throw new Error("Evidence references are immutable and unique: " + key);
+    if (this.#records.size >= MAX_RECORDS) throw new RangeError("SENTRY evidence registry is full.");
+    const record = Object.freeze({
+      ref: key,
+      kind: evidenceKind,
+      observer: observedBy,
+      outcome: result,
+      recordedAt: new Date().toISOString()
+    });
+    this.#records.set(key, record);
+    return record;
+  }
+
+  recordToolResult({ ref, toolName, status } = {}) {
+    if (status !== "success" && status !== "failed") throw new TypeError("Tool result status must be success or failed.");
+    return this.recordObservedResult({
+      ref, kind: "tool_result", observer: required(toolName, "Tool name", 120), outcome: status
+    });
+  }
+
+  recordCiRun({ ref, workflow, conclusion } = {}) {
+    if (!["success", "failure", "cancelled", "skipped"].includes(conclusion)) {
+      throw new TypeError("CI conclusion must be success, failure, cancelled, or skipped.");
+    }
+    return this.recordObservedResult({
+      ref, kind: "ci_run", observer: required(workflow, "Workflow name", 120), outcome: conclusion
+    });
+  }
+
+  recordArtifact({ ref, artifactType, verifiedByHost } = {}) {
+    if (verifiedByHost !== true) throw new Error("An artifact can be registered only after host-side verification.");
+    return this.recordObservedResult({
+      ref, kind: "artifact", observer: required(artifactType, "Artifact type", 120), outcome: "verified"
+    });
+  }
+
+  snapshot() {
+    return Object.freeze([...this.#records.values()].map(record => Object.freeze({
+      ref: record.ref,
+      kind: record.kind
+    })));
+  }
+
+  auditSnapshot() {
+    return Object.freeze([...this.#records.values()]);
+  }
+
+  get size() {
+    return this.#records.size;
+  }
+}
