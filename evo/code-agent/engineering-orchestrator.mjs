@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { validateCodeTask } from "./write-policy.mjs";
+import { validateCompletion } from "../reliability/controller.mjs";
 const TASK_ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const STATES = new Set([
   "queued", "inspecting", "planning", "awaiting_approval", "executing",
@@ -107,6 +108,10 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
     throw new Error("A consumed, unexpired exact code-task approval from the requesting owner is required before execution.");
   }
   if (to === "awaiting_approval" && (!Array.isArray(task.plan) || task.plan.length < 1 || !/^[a-f0-9]{64}$/.test(task.proposalHash || ""))) throw new Error("A reviewed plan and exact code proposal are required before approval.");
+  if (to === "ready_for_review") {
+    const completion = validateCompletion({ goal: task.objective, result: note, evidence });
+    if (!completion.complete) throw new Error(completion.reason);
+  }
   const next = clone(task);
   const from = next.state;
   next.state = to;
