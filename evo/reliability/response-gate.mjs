@@ -21,6 +21,7 @@ export function reviewModelResponse({
   priorFailures = [],
   failureMemory,
   confidence,
+  calibration,
   consistencySignals = [],
   evidenceRegistry
 } = {}) {
@@ -45,6 +46,7 @@ export function reviewModelResponse({
     priorFailures,
     failureMemory,
     confidence,
+    calibration,
     consistencySignals,
     trustedEvidence: evidenceRegistry.snapshot()
   });
