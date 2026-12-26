@@ -7,6 +7,8 @@ on:
     paths:
       - ".github/workflows/evo-four-provider-smoke-test.yml"
       - "evo/browser-agent/coordinator-smoke-test.mjs"
+      - "evo/browser-agent/multi-ai-coordinator.mjs"
+      - "evo/browser-agent/model-providers.mjs"
   workflow_dispatch:
 
 permissions:
