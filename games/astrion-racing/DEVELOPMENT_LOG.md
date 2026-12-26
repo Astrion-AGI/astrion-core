@@ -207,3 +207,13 @@
 - Kept wheel assemblies, steering pivots, aero attachments and driving physics intact.
 - Updated deterministic regression coverage to require the custom continuous body mesh and metallic clearcoat material.
 - Requires fresh Godot parser/render validation and a visual capture inspection; this is a geometry foundation, not final Blender-authored production topology.
+
+
+## 2026-12-27 — Night-scene visibility and camera composition correction
+- Inspected the first actual rendered frame from CI. It exposed a serious visual defect: the first wet-asphalt shader made broad puddle masks read as nearly black patches, the city windows were too weak, and the chase camera left the hero car too small in frame.
+- Rebalanced the asphalt material to a visible graphite road base with restrained, smaller wet patches, higher specular response and subtle rubber variation; removed the large black puddle appearance.
+- Increased warm/cyan window emission and facade visibility.
+- Added four broad, shadowless track floodlights (no per-light shadows) to illuminate the circuit while retaining the emissive fixture skyline.
+- Tightened the chase camera from 10.8m to 7.8m and reduced FOV to 58 degrees so the hero car has more screen presence.
+- Live asset research verified Poly Haven's CC0 licence and identified Asphalt Pit Lane, Asphalt 02 and Aerial Asphalt 01 as free original-source PBR candidates. Asset provenance is documented; binary textures are not yet imported.
+- Required evidence: Godot import/parser, deterministic race suite, render capture inspection and Android ARM64 export. Galaxy A07 frame-time/thermal profiling remains a separate physical-device gate.
