@@ -209,7 +209,7 @@ func _make_oval_road_mesh() -> ArrayMesh:
 		for unused in range(4):
 			normals.append(Vector3.UP)
 		var base := index * 4
-		indices.append_array(PackedInt32Array([base, base + 1, base + 2, base + 1, base + 3, base + 2]))
+		indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
 	return _array_mesh(vertices, normals, indices)
 
 func _make_kerb_mesh(color_index: int) -> ArrayMesh:
