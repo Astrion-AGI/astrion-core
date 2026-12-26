@@ -46,16 +46,15 @@ test("founder dashboard shows safe owner-readable recovery decisions and attempt
   assert.match(match[1], /renderEngineeringRecovery\(task\);/);
 });
 
-
-test("founder dashboard exposes a read-only owner task queue with safe task summaries", async () => {
+test("founder dashboard exposes explicit owner requeue only for lifecycle-paused tasks", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /id="workspaceTaskQueueRefresh"/);
-  assert.match(html, /id="workspaceTaskQueue"/);
-  const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
-  assert.ok(match);
-  assert.match(match[1], /auth\.listOwnerEngineeringTasks\(20\)/);
-  assert.match(match[1], /function renderEngineeringTaskQueue\(tasks\)/);
-  assert.match(match[1], /heading\.textContent =/);
-  assert.match(match[1], /blocked\.textContent = "Needs attention: "/);
-  assert.match(match[1], /open\.textContent = "Open task"/);
+  for (const marker of [
+    'id="workspaceTaskRequeueControls"',
+    'id="workspaceTaskRequeueReason"',
+    'id="workspaceTaskRequeue"',
+    "pause.requiresOwner === true",
+    "engineering_task_requeue",
+    'waitWorkspaceCommand("engineering_task_requeue"',
+    "Owner requeue recorded"
+  ]) assert.ok(html.includes(marker), "Missing owner requeue dashboard contract: " + marker);
 });

@@ -142,3 +142,12 @@ This is an engineering milestone, not a claim that E.V.O. is already permanently
 
 - Provider-not-confirmed, source/inspection errors, invalid plans, missing adapters, failed proposal generation and exhausted repair attempts are persisted as blocked with a bounded lifecyclePause reason.
 - Blocked tasks are excluded from future claims until the owner explicitly requeues them after resolving the cause. The worker does not retry provider failures every scheduled wake.
+
+
+## Owner requeue UI (25 December 2026)
+
+- The dashboard exposes an owner requeue action only for lifecycle-paused tasks. It requires the original requesting owner and a bounded reason, preserves the pause audit record, and returns the task to planning.
+- Requeue does not enable a provider, consume a code approval, or authorize code writes. Provider-related pauses must be resolved before the owner requeues.
+
+
+The owner requeue action is wired end to end through the dashboard, auth-client, strict control protocol, hosted controller command queue and owner-scoped task-store update. Migration 20261225183000_evo_owner_requeue_command.sql is required for the control command lane and remains unapplied to live Supabase.

@@ -5,7 +5,7 @@ const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","browser_health","github_status","github_repositories","codespaces_status","codespaces_start","codespaces_stop","codespaces_restart"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
-const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_read","engineering_task_transition","engineering_task_attach","engineering_task_approve"]);
+const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_read","engineering_task_transition","engineering_task_attach","engineering_task_approve","engineering_task_requeue"]);
 const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
@@ -62,6 +62,12 @@ export function validateControlCommand(row) {
         !Array.isArray(payload.plan) || !payload.proposal || typeof payload.proposal !== "object" || Array.isArray(payload.proposal) ||
         (payload.repairAttempt !== undefined && (!Number.isInteger(payload.repairAttempt) || payload.repairAttempt < 0 || payload.repairAttempt > 2)) ||
         JSON.stringify(payload).length > 2_000_000) throw new Error("engineering_task_attach requires a bounded plan, code proposal and repair count.");
+  } else if (row.command === "engineering_task_requeue") {
+    exact("taskId", "reason");
+    if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
+        typeof payload.reason !== "string" || payload.reason.trim().length < 5 || payload.reason.length > 500) {
+      throw new Error("engineering_task_requeue requires a valid task ID and an owner reason between 5 and 500 characters.");
+    }
   } else if (row.command === "engineering_task_approve") {
     exact("taskId", "taskHash");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
@@ -118,6 +124,7 @@ export function createBrowserApiRequest(command, payload) {
   if (command === "engineering_task_transition") return { workspace: "engineering-task-transition", payload };
   if (command === "engineering_task_attach") return { workspace: "engineering-task-attach", payload };
   if (command === "engineering_task_approve") return { workspace: "engineering-task-approve", payload };
+  if (command === "engineering_task_requeue") return { workspace: "engineering-task-requeue", payload };
   if (command === "workspace_status") return { workspace: "status", payload };
   if (command === "workspace_read") return { workspace: "read", payload };
   if (command === "code_generate") return { workspace: "code-generate", payload };

@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_create","engineering_task_get","engineering_task_read","engineering_task_transition","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_read","workspace_status"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_create","engineering_task_get","engineering_task_read","engineering_task_requeue","engineering_task_transition","execute","github_issues","github_pulls","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_read","workspace_status"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary","workspace_shell","workspace_exec"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
@@ -175,4 +176,21 @@ test("persistent engineering task queue commands validate bounded owner-scoped i
   assert.throws(() => validateControlCommand({ command: "engineering_task_transition", payload: { taskId: create.taskId, to: "executing", message: "Skip owner approval." } }), /allowed state/i);
   assert.deepEqual(validateControlCommand({ command: "engineering_task_attach", payload: { taskId: create.taskId, plan: [{ id: "inspect", kind: "inspect", description: "Inspect." }], proposal: { objective: "Test", files: [] } } }).taskId, create.taskId);
   assert.deepEqual(validateControlCommand({ command: "engineering_task_approve", payload: { taskId: create.taskId, taskHash: "a".repeat(64) } }).taskHash, "a".repeat(64));
+});
+
+test("owner requeue command accepts only a task ID and a bounded reason", () => {
+  const payload = { taskId: "task-owner-requeue-01", reason: "Verified the free provider quota and restored the adapter." };
+  assert.deepEqual(validateControlCommand({ command: "engineering_task_requeue", payload }), payload);
+  assert.deepEqual(createBrowserApiRequest("engineering_task_requeue", payload), {
+    workspace: "engineering-task-requeue", payload
+  });
+  assert.throws(() => validateControlCommand({ command: "engineering_task_requeue", payload: { ...payload, reason: "no" } }), /5 and 500/);
+  assert.throws(() => validateControlCommand({ command: "engineering_task_requeue", payload: { ...payload, ownerId: "other-user" } }), /unsupported payload/i);
+});
+
+test("control worker routes owner requeue through the owner-authenticated task store", async () => {
+  const source = await readFile(new URL("./control-worker.mjs", import.meta.url), "utf8");
+  assert.match(source, /workspace === "engineering-task-requeue"/);
+  assert.match(source, /engineeringTaskStore\.requeueBlocked\(payload\.taskId, row\.requested_by, payload\.reason\)/);
+  assert.match(source, /An authenticated owner is required to requeue a lifecycle task/);
 });
