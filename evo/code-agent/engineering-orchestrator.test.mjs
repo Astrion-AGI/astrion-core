@@ -4,7 +4,7 @@ import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
 import {
   createEngineeringTask, validateEngineeringPlan, attachEngineeringPlan, attachEngineeringProposal,
   transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval,
-  getEngineeringTaskCapabilities, ENGINEERING_ORCHESTRATOR_POLICY
+  getEngineeringTaskCapabilities, recordEngineeringFailure, ENGINEERING_ORCHESTRATOR_POLICY
 } from "./engineering-orchestrator.mjs";
 
 const owner = "owner-123";
@@ -153,3 +153,34 @@ test("reliability gate blocks review completion without verifiable artifact and 
   assert.equal(completed.result.sentryEvaluation.decision, "accept");
 });
 
+
+test("persists host-verified failed strategies and blocks the same strategy in later proposals", () => {
+  let task = planningTask();
+  const first = new SentryEvidenceRegistry();
+  first.recordTestResult({ ref: "test:failure-1", testName: "provider timeout", status: "failed" });
+  task = recordEngineeringFailure(task, {
+    strategy: "retry the same provider", failureCode: "TIMEOUT", summary: "The provider timed out.",
+    evidenceRefs: ["test:failure-1"], evidenceRegistry: first, actor: "host", at
+  });
+  const second = new SentryEvidenceRegistry();
+  second.recordCiRun({ ref: "ci:failure-2", workflow: "provider retry check", conclusion: "failure" });
+  task = recordEngineeringFailure(task, {
+    strategy: "retry the same provider", failureCode: "RETRY_LOOP", summary: "The retry loop failed again.",
+    evidenceRefs: ["ci:failure-2"], evidenceRegistry: second, actor: "host", at
+  });
+  assert.equal(task.sentryFailureEvents.length, 2);
+  assert.equal(task.sentryEvidence.length, 2);
+  assert.throws(() => attachEngineeringProposal(task, proposal, { actor: "worker", at, proposedStrategy: "Retry the same provider" }), /REPEATED_FAILED_STRATEGY/);
+  const alternate = attachEngineeringProposal(task, proposal, { actor: "worker", at, proposedStrategy: "use a different provider" });
+  assert.equal(alternate.state, "planning");
+});
+
+test("refuses to store engineering failures without trusted failed execution evidence", () => {
+  const task = planningTask();
+  const registry = new SentryEvidenceRegistry();
+  registry.recordTestResult({ ref: "test:passed", testName: "provider check", status: "success" });
+  assert.throws(() => recordEngineeringFailure(task, {
+    strategy: "retry provider", failureCode: "TIMEOUT", summary: "It failed.",
+    evidenceRefs: ["test:passed"], evidenceRegistry: registry, actor: "host", at
+  }), /trusted, observed failed execution results/);
+});
