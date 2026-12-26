@@ -32,12 +32,12 @@ export async function reviewExtractedResponse({
   if (extraction.claims.length > 100) {
     throw new RangeError("The host claim extractor returned too many claims.");
   }
-  const normalizedResponse = responseText.toLowerCase().replace(/\\s+/g, " ").trim();
+  const normalizedResponse = responseText.toLowerCase().replace(/\s+/g, " ").trim();
   for (const claim of extraction.claims) {
     if (!claim || typeof claim !== "object" || typeof claim.text !== "string" || !claim.text.trim()) {
       throw new TypeError("Every extracted claim must include non-empty text.");
     }
-    const normalizedClaim = claim.text.toLowerCase().replace(/\\s+/g, " ").trim();
+    const normalizedClaim = claim.text.toLowerCase().replace(/\s+/g, " ").trim();
     if (!normalizedResponse.includes(normalizedClaim)) {
       throw new Error("Every host-extracted claim must quote a text span from the reviewed response.");
     }
