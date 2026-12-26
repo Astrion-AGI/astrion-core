@@ -23,7 +23,7 @@ export class SentryRuntime {
 
   static restore({ snapshot, verifiedByHost } = {}) {
     if (verifiedByHost !== true) throw new Error("Restoring SENTRY runtime requires host-side authorization.");
-    if (!snapshot || snapshot.schemaVersion !== 1 || !Array.isArray(snapshot.evidence) || !Array.isArray(snapshot.failures)) {
+    if (!snapshot || ![1, 2].includes(snapshot.schemaVersion) || !Array.isArray(snapshot.evidence) || !Array.isArray(snapshot.failures)) {
       throw new TypeError("SENTRY runtime snapshot is malformed or unsupported.");
     }
     const bytes = new TextEncoder().encode(JSON.stringify(snapshot)).byteLength;
@@ -34,9 +34,9 @@ export class SentryRuntime {
       trustedEvidence: evidenceRegistry.snapshot(),
       verifiedByHost: true
     });
-    if (!Array.isArray(snapshot.calibration)) throw new TypeError("SENTRY calibration snapshot is missing.");
+    if (snapshot.schemaVersion >= 2 && !Array.isArray(snapshot.calibration)) throw new TypeError("SENTRY calibration snapshot is missing.");
     const calibrationLedger = SentryCalibrationLedger.restore({
-      events: snapshot.calibration,
+      events: Array.isArray(snapshot.calibration) ? snapshot.calibration : [],
       trustedEvidence: evidenceRegistry.snapshot(),
       verifiedByHost: true
     });
@@ -103,7 +103,7 @@ export class SentryRuntime {
 
   snapshot() {
     const snapshot = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       evidence: this.evidenceRegistry.auditSnapshot(),
       failures: this.failureMemory.snapshot(),
       calibration: this.calibrationLedger.snapshot()
