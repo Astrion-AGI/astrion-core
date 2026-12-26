@@ -54,12 +54,12 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(healthInfo.service, "ASTRION E.V.O. Browser Agent");
     assert.equal(healthInfo.version, "0.3.6");
     assert.deepEqual(healthInfo.planner, {
-      provider: "groq",
+      provider: "openrouter",
       supported: true,
       configured: true,
       model: "openrouter/free"
     }, "public health should expose only non-sensitive provider readiness metadata");
-    assert.doesNotMatch(JSON.stringify(healthInfo), /test-groq-secret-never-return-this/, "public health must never expose provider secrets");
+    assert.doesNotMatch(JSON.stringify(healthInfo), /test-openrouter-secret-never-return-this/, "public health must never expose provider secrets");
     assert.equal((await fetch(base + "/diagnostics")).status, 401);
     const internal = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim();
     const diagnosticsResponse = await fetch(base + "/diagnostics", { headers: { authorization: "Bearer " + internal } });
@@ -79,7 +79,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.doesNotMatch(JSON.stringify(diagnostics), /test-openrouter-secret-never-return-this/);
     assert.equal(diagnostics.plannerProvider, "openrouter");
     assert.equal(diagnostics.plannerProviderSupported, true);
-    assert.equal(diagnostics.plannerModel, "openai/gpt-oss-20b");
+    assert.equal(diagnostics.plannerModel, "openrouter/free");
     assert.equal(diagnostics.plannerCredentialVariable, "ASTRION_OPENROUTER_API_KEY");
     let token;
     for (let i = 0; i < 20 && !token; i++) {
@@ -143,11 +143,11 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const cookieStatusBody = await cookieStatus.json();
     assert.equal(cookieStatusBody.status, "ready");
     assert.equal(cookieStatusBody.aiPlannerConfigured, true);
-    assert.equal(cookieStatusBody.aiProvider, "groq");
+    assert.equal(cookieStatusBody.aiProvider, "openrouter");
     assert.equal(cookieStatusBody.aiProviderSupported, true);
-    assert.equal(cookieStatusBody.aiModel, "openai/gpt-oss-20b");
+    assert.equal(cookieStatusBody.aiModel, "openrouter/free");
     assert.equal(cookieStatusBody.aiCredentialVariable, "ASTRION_GROQ_API_KEY");
-    assert.doesNotMatch(JSON.stringify({ diagnostics, cookieStatusBody }), /test-groq-secret-never-return-this/);
+    assert.doesNotMatch(JSON.stringify({ diagnostics, cookieStatusBody }), /test-openrouter-secret-never-return-this/);
 
     const csrfResponse = await fetch(base + "/csrf", { headers: { Cookie: `evo_session=${sessionCookie}` } });
     assert.equal(csrfResponse.status, 200);
