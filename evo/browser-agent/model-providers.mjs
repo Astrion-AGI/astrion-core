@@ -81,7 +81,7 @@ export function getProviderConfiguration({ env = process.env } = {}) {
   return { provider, supported: true, configured: Boolean(primaryKey || fallbackKey) && freeTierConfirmed, model, credentialVariable };
 }
 
-export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, maxOutputTokens = 350, env = process.env } = {}) {
+export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, maxOutputTokens = 350, responseSchema, env = process.env } = {}) {
   const config = PROVIDERS[provider];
   if (!config) throw new TypeError("Unsupported E.V.O. model provider.");
   const primaryKey = env[config.keyEnv];
@@ -138,7 +138,16 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
         { role: "user", content: prompt }
       ],
       response_format: { type: "json_object" },
-      ...(provider === "groq" ? { max_completion_tokens: maxOutputTokens } : { max_tokens: maxOutputTokens }),
+      ...(provider === "groq" ? {
+        max_completion_tokens: maxOutputTokens,
+        ...(selectedModel === "openai/gpt-oss-20b" ? { reasoning_effort: "low", reasoning_format: "hidden" } : {})
+      } : { max_tokens: maxOutputTokens }),
+      ...(responseSchema && provider === "groq" ? {
+        response_format: {
+          type: "json_schema",
+          json_schema: { name: "astrion_evo_response", strict: true, schema: responseSchema }
+        }
+      } : {}),
       stream: false
     };
   }
@@ -172,7 +181,7 @@ export function extractProviderText(provider, data) {
   return "";
 }
 
-export async function requestModelPlan({ provider = "openai", apiKey, model, instructions, input, fetchImpl = fetch, signal, maxOutputTokens = 350, env = process.env } = {}) {
+export async function requestModelPlan({ provider = "openai", apiKey, model, instructions, input, fetchImpl = fetch, signal, maxOutputTokens = 350, responseSchema, env = process.env } = {}) {
   if (typeof instructions !== "string" || !instructions.trim()) {
     throw new TypeError("Trusted model instructions are required.");
   }
@@ -192,7 +201,7 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
   if (guardedInput.decision !== "allow_untrusted_data" || !("content" in guardedInput) || typeof guardedInput.content !== "string") {
     throw new Error("AI Security Guardian blocked provider input: " + guardedInput.reason + ".");
   }
-  const request = buildProviderRequest({ provider, apiKey, model, instructions, input: guardedInput.content, signal, maxOutputTokens, env });
+  const request = buildProviderRequest({ provider, apiKey, model, instructions, input: guardedInput.content, signal, maxOutputTokens, responseSchema, env });
   const response = await fetchImpl(request.url, request.options);
   if (!response.ok) {
     const status = response.status;
