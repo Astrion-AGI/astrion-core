@@ -1,4 +1,4 @@
-import { GeminiGenerateContentAdapter, isGeminiSyntheticTestEligible, selectFreeTierProviders, ModelGateway } from "./model-gateway.ts";
+import { GeminiGenerateContentAdapter, ResponsesApiAdapter, isGeminiSyntheticTestEligible, isGroqSyntheticTestEligible, selectFreeTierProviders, ModelGateway } from "./model-gateway.ts";
 
 Deno.test("Gemini adapter sends API key in header and parses text output", async () => {
   let capturedUrl = "";
@@ -308,4 +308,52 @@ Deno.test("ModelGateway blocks credential-like untrusted input before provider i
   if (calls !== 0 || !message.includes("blocked untrusted model input: possible_credential_material")) {
     throw new Error("Credential-like input must be blocked before provider invocation.");
   }
+});
+
+
+Deno.test("synthetic Groq test requires a configured key and explicit free-tier confirmation", () => {
+  if (isGroqSyntheticTestEligible({ apiKeyConfigured: false, freeTierConfirmed: true })) throw new Error("Missing Groq key must block the test.");
+  if (isGroqSyntheticTestEligible({ apiKeyConfigured: true, freeTierConfirmed: false })) throw new Error("Missing Groq free-tier confirmation must block the test.");
+  if (!isGroqSyntheticTestEligible({ apiKeyConfigured: true, freeTierConfirmed: true })) throw new Error("Confirmed free Groq should be eligible.");
+});
+
+Deno.test("Groq Responses adapter sends a bounded request and parses output text", async () => {
+  let calls = 0;
+  let capturedUrl = "";
+  let capturedInit: RequestInit | undefined;
+  const adapter = new ResponsesApiAdapter({
+    provider: "groq",
+    endpoint: "https://api.groq.com/openai/v1/responses",
+    apiKey: "test-secret-not-real",
+    model: "openai/gpt-oss-20b",
+    fetchImpl: async (input, init) => {
+      calls++;
+      capturedUrl = String(input);
+      capturedInit = init;
+      return new Response(JSON.stringify({ model: "openai/gpt-oss-20b", output: [{ type: "message", content: [{ type: "output_text", text: "ASTRION GROQ SYNTHETIC TEST OK" }] }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+    },
+  });
+  const result = await adapter.generate({ purpose: "research", systemInstruction: "Fixed synthetic connectivity diagnostic.", untrustedInput: "No real user or customer data.", maxOutputTokens: 80, estimatedMaxCostUsd: 0 });
+  if (calls !== 1 || !capturedUrl.endsWith("/openai/v1/responses")) throw new Error("Groq must receive exactly one request at the Responses endpoint.");
+  const headers = new Headers(capturedInit?.headers);
+  if (headers.get("Authorization") !== "Bearer test-secret-not-real") throw new Error("Groq key must be sent in the authorization header.");
+  if (!capturedInit?.signal) throw new Error("Groq request must have a bounded timeout signal.");
+  if (result.provider !== "groq" || result.text !== "ASTRION GROQ SYNTHETIC TEST OK" || result.mock) throw new Error("Unexpected Groq adapter result.");
+});
+
+Deno.test("Groq Responses adapter times out once without retry or fallback", async () => {
+  let calls = 0;
+  const adapter = new ResponsesApiAdapter({ provider: "groq", endpoint: "https://api.groq.com/openai/v1/responses", apiKey: "test-secret-not-real", model: "openai/gpt-oss-20b", fetchImpl: async () => { calls++; throw new DOMException("timed out", "TimeoutError"); } });
+  let message = "";
+  try { await adapter.generate({ purpose: "research", systemInstruction: "Diagnostic.", untrustedInput: "Synthetic only.", maxOutputTokens: 40, estimatedMaxCostUsd: 0 }); }
+  catch (error) { message = error instanceof Error ? error.message : String(error); }
+  if (calls !== 1 || !message.includes("Groq request timed out after 20 seconds") || !message.includes("No retry or fallback")) throw new Error("Groq timeout must be bounded, explicit and non-retrying.");
+});
+
+Deno.test("Groq Responses adapter reports quota errors without leaking provider bodies", async () => {
+  const adapter = new ResponsesApiAdapter({ provider: "groq", endpoint: "https://api.groq.com/openai/v1/responses", apiKey: "test-secret-not-real", model: "openai/gpt-oss-20b", fetchImpl: async () => new Response("private provider quota payload", { status: 429 }) });
+  let message = "";
+  try { await adapter.generate({ purpose: "research", systemInstruction: "Diagnostic.", untrustedInput: "Synthetic only.", maxOutputTokens: 40, estimatedMaxCostUsd: 0 }); }
+  catch (error) { message = error instanceof Error ? error.message : String(error); }
+  if (!message.includes("Groq free-tier quota or rate limit") || !message.includes("HTTP 429") || message.includes("private provider quota payload")) throw new Error("Groq quota errors must be clear and sanitized.");
 });
