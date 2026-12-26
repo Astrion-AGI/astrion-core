@@ -123,3 +123,18 @@ test("rejects duplicate trusted evidence references", () => {
     evidenceRefs: ["ci:run-1"], trustedEvidence: [...failedEvidence, failedEvidence[0]], verifiedByHost: true
   }), /Duplicate trusted evidence reference/);
 });
+test("rejects tampered restored failure fingerprints and duplicate correction evidence", () => {
+  const memory = new SentryFailureMemory();
+  memory.recordVerifiedFailure({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", summary: "Timed out",
+    evidenceRefs: ["ci:run-1"], trustedEvidence: failedEvidence, verifiedByHost: true
+  });
+  const tampered = memory.snapshot().map(event => ({ ...event, id: "0".repeat(64) }));
+  assert.throws(() => SentryFailureMemory.restore({
+    events: tampered, trustedEvidence: failedEvidence, verifiedByHost: true
+  }), /fingerprint is invalid/);
+  assert.throws(() => memory.recordVerifiedCorrection({
+    strategy: "Retry same provider", failureCode: "TIMEOUT", correction: "Use bounded backoff",
+    evidenceRefs: ["ci:run-3"], trustedEvidence: [...successfulEvidence, successfulEvidence[0]], verifiedByHost: true
+  }), /Duplicate trusted evidence reference/);
+});
