@@ -3,6 +3,7 @@ import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "./
 import { DEFAULT_GATEWAY_POLICY, GeminiGenerateContentAdapter, ModelGateway, ResponsesApiAdapter, selectFreeTierProviders, isGeminiSyntheticTestEligible } from "./_shared/model-gateway.ts";
 import { evaluateSentry } from "../../../evo/reliability/sentry.mjs";
 import { SentryEvidenceRegistry } from "../../../evo/reliability/evidence-registry.mjs";
+import { reviewModelDeclaredClaims } from "../../../evo/reliability/extracted-response-gate.mjs";
 
 const LIVE_AI_CALLS_ENABLED = Deno.env.get("ASTRION_LIVE_AI_CALLS_ENABLED") === "true"; // Default-off deployment gate; E.V.O. only selects explicitly confirmed free providers.
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -327,16 +328,20 @@ Deno.serve(async (request: Request) => {
       });
     }
     const sentryReviews = agentReviews.length
-      ? agentReviews.map((review) => ({
-          provider: review.provider,
-          model: review.model,
-          evaluation: evaluateSentry({
+      ? agentReviews.map((review) => {
+          const sentryReview = reviewModelDeclaredClaims({
             responseText: JSON.stringify(review.analysis),
-            claimInventoryComplete: review.claimInventoryComplete,
+            modelClaimedComplete: review.claimInventoryComplete,
             claims: review.claims,
             trustedEvidence: sentryEvidence.snapshot(),
-          }),
-        }))
+          });
+          return {
+            provider: review.provider,
+            model: review.model,
+            extraction: sentryReview.extraction,
+            evaluation: sentryReview.evaluation,
+          };
+        })
       : [{
           provider: "deterministic-fallback",
           model: "context-retrieval-rules-v1",
@@ -360,7 +365,7 @@ Deno.serve(async (request: Request) => {
         requires_human_review: true,
         evidence_records: sentryEvidence.size,
         reviews: sentryReviews,
-        limitation: "Claim inventory completeness is model-reported in this route; human review remains mandatory and no proposal is automatically promoted.",
+        limitation: "Model-declared claim inventories are always treated as incomplete until host-controlled extraction is available; human review remains mandatory and no proposal is automatically promoted.",
       },
       collaboration: { type: agentReviews.length > 1 ? "independent_parallel_reviews" : agentReviews.length === 1 ? "single_provider_review" : "mock_fallback", providers: agentReviews.map((review) => review.provider) },
       context: { retrieved_count: (workspaceRows || []).length, selected_count: selected.length, summary: contextSummary, evidence },
