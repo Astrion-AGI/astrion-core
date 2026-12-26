@@ -162,3 +162,24 @@ test("runtime refuses to emit snapshots beyond the durable storage size limit", 
   }
   assert.throws(() => runtime.snapshot(), /exceeds the size limit/);
 });
+
+test("calibration refuses to resolve a prediction against evidence recorded beforehand", () => {
+  const runtime = new SentryRuntime();
+  runtime.evidenceRegistry.recordObservedResult({
+    ref: "outcome:preexisting", kind: "test_result", observer: "prior validation",
+    outcome: "success", recordedAt: "2000-01-01T00:00:00.000Z"
+  });
+  runtime.recordConfidencePrediction({ id: "prediction-after", confidence: 0.9, modelId: "provider-a" });
+  assert.throws(() => runtime.resolveConfidencePrediction({
+    id: "prediction-after", evidenceRef: "outcome:preexisting"
+  }), /recorded after its confidence prediction/);
+});
+
+test("calibration preserves original evidence timestamps across snapshot restore", () => {
+  const runtime = new SentryRuntime();
+  runtime.recordConfidencePrediction({ id: "prediction-before", confidence: 0.9, modelId: "provider-a" });
+  runtime.recordTestResult({ ref: "outcome:after", testName: "subsequent validation", status: "success" });
+  runtime.resolveConfidencePrediction({ id: "prediction-before", evidenceRef: "outcome:after" });
+  const restored = SentryRuntime.restore({ snapshot: runtime.snapshot(), verifiedByHost: true });
+  assert.equal(restored.calibrationReport().sampleSize, 1);
+});
