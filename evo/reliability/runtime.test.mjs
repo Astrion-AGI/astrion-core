@@ -114,3 +114,35 @@ test("restores version-one SENTRY runtime snapshots without a calibration ledger
   assert.equal(restored.evidenceRegistry.size, 1);
   assert.equal(restored.calibrationLedger.size, 0);
 });
+test("runtime applies host evidence and calibration to independent critic review", async () => {
+  const runtime = new SentryRuntime();
+  runtime.recordToolResult({ ref: "critic:source", toolName: "host source retrieval", status: "success" });
+  const result = await runtime.reviewWithIndependentCritic({
+    responseText: "The verified source supports this statement.",
+    primaryModelId: "primary-model", criticModelId: "independent-critic",
+    extractClaims: async () => ({ complete: true, claims: [{ id: "c1", text: "The verified source supports this statement.", evidenceRefs: ["critic:source"] }] }),
+    critic: async () => ({ unsupportedClaimIds: [], contradictions: [], objectiveDrift: false })
+  });
+  assert.equal(result.decision, "accept");
+  assert.equal(result.independentReview.separateFromPrimary, true);
+});
+
+test("runtime blocks repeated strategy before invoking the independent critic", async () => {
+  const runtime = new SentryRuntime();
+  runtime.recordTestResult({ ref: "critic:failure-1", testName: "first failed attempt", status: "failed" });
+  runtime.recordTestResult({ ref: "critic:failure-2", testName: "second failed attempt", status: "failed" });
+  runtime.recordVerifiedFailure({
+    strategy: "retry same provider", failureCode: "TIMEOUT", summary: "First timeout", evidenceRefs: ["critic:failure-1"]
+  });
+  runtime.recordVerifiedFailure({
+    strategy: "retry same provider", failureCode: "TIMEOUT", summary: "Second timeout", evidenceRefs: ["critic:failure-2"]
+  });
+  let criticCalls = 0;
+  await assert.rejects(runtime.reviewWithIndependentCritic({
+    responseText: "Retry the same provider.", primaryModelId: "primary", criticModelId: "critic",
+    proposedStrategy: "retry same provider",
+    extractClaims: async () => ({ complete: true, claims: [] }),
+    critic: async () => { criticCalls++; return {}; }
+  }), /REPEATED_FAILED_STRATEGY/);
+  assert.equal(criticCalls, 0);
+});
