@@ -66,3 +66,10 @@ test("failed tool results and unrelated evidence kinds cannot certify successful
   assert.equal(failed.decision, "reject");
   assert.equal(unrelated.decision, "reject");
 });
+
+test("registry rejects arbitrary evidence outcome strings", () => {
+  const registry = new SentryEvidenceRegistry();
+  assert.throws(() => registry.recordObservedResult({
+    ref: "source:bad", kind: "web_source", observer: "host", outcome: "model-says-verified"
+  }), /Unsupported trusted evidence outcome/);
+});
