@@ -84,6 +84,7 @@ async function runOne(assignment, brief, invoke, { timeoutMs, signal }, extra = 
   else signal?.addEventListener("abort", abort, { once: true });
   const timer = setTimeout(() => controller.abort(new Error("specialist deadline exceeded")), timeoutMs);
   try {
+    if (controller.signal.aborted) throw controller.signal.reason || new Error("specialist run cancelled");
     const response = await Promise.race([
       Promise.resolve().then(() => invoke({ ...assignment, ...extra, brief, signal: controller.signal,
         responseSchema: { findings: "array of strings", disagreements: "array of strings", evidenceNeeded: "array of strings", confidence: "number 0..1", limitations: "string" } })),
