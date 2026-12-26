@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
@@ -7,6 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
 import { generateReviewedCodeProposal, attachReviewedProposal } from "../code-agent/coordinated-code-agent.mjs";
+import { validateCodeTask } from "../code-agent/write-policy.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
@@ -227,6 +229,8 @@ async function execute(row) {
       if (workspace.branch !== stored.snapshot.baseRef) throw new Error("The active Codespace branch does not match the engineering task base ref.");
       if (!workspace.clean) throw new Error("The Codespace working tree must be clean so the reviewed source snapshot matches the isolated worktree base.");
     } else {
+      const previousHash = createHash("sha256").update(JSON.stringify(validateCodeTask(payload.previousProposal))).digest("hex");
+      if (previousHash !== stored.snapshot.proposalHash) throw new Error("Repair input does not match the exact previously approved proposal hash.");
       const expectedBranch = "evo/task-" + payload.taskId.slice(5);
       if (workspace.workspace !== "isolated-task-worktree" || workspace.branch !== expectedBranch ||
           workspace.headSha !== stored.snapshot.proposalBaseSha) {
