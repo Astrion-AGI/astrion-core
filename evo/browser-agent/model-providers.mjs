@@ -95,7 +95,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
     const accountId = typeof env.ASTRION_CLOUDFLARE_ACCOUNT_ID === "string" ? env.ASTRION_CLOUDFLARE_ACCOUNT_ID.trim() : "";
     if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("Cloudflare Account ID is missing or invalid; no provider request was sent.");
     if (selectedModel !== "@cf/zai-org/glm-4.7-flash") throw new TypeError("Cloudflare coordinator is pinned to the free-plan GLM-4.7-Flash model.");
-    return { url: config.endpoint.replace("{ACCOUNT_ID}", accountId).replace("{MODEL}", encodeURIComponent(selectedModel)), options: { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ messages: [{ role: "system", content: instructions }, { role: "user", content: prompt }], max_tokens: maxOutputTokens }), signal } };
+    return { url: config.endpoint.replace("{ACCOUNT_ID}", accountId).replace("{MODEL}", selectedModel), options: { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ messages: [{ role: "system", content: instructions }, { role: "user", content: prompt }], max_tokens: maxOutputTokens }), signal } };
   }
   if (config.freeOnly && selectedModel !== "openrouter/free" && !selectedModel.endsWith(":free")) {
     throw new TypeError("OpenRouter is restricted to explicitly free models; use openrouter/free or a :free model ID.");
