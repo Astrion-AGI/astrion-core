@@ -169,13 +169,9 @@ export async function executeAndPersistSpecialistTeam({ ownerId, runId, brief, a
     crossReview = await runOne(challenger, brief, invokeSpecialist, { timeoutMs, signal },
       { phase: "cross_review", crossReviewPacket: packet });
   }
-  const result = { ...firstPass, crossReview, replayable: false };
+  const result = { ...firstPass, crossReview, replayable: true };
   result.runHash = digest(result);
   const persisted = await persistSpecialistRun({ ownerId, runId, brief, assignments, result, provenance, store: runStore });
-  result.replayable = true;
-  // The persisted record is the replay authority; include that durable state in
-  // the final hash and persist the final immutable snapshot once, under a new ID.
-  result.runHash = digest(Object.fromEntries(Object.entries(result).filter(([key]) => key !== "runHash")));
   if (evidenceRegistry) {
     recordSpecialistRunInSentry({ evidenceRegistry, runId, outcome: result.failedCount === assignments.length ? "failed" : "success", hostObserved: true });
   }
