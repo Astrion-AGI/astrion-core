@@ -95,7 +95,7 @@ export function evaluateSentry(input = {}) {
     const action = executions.get(id);
     if (claim.status === "succeeded") {
       const ref = action?.evidenceRef;
-      if (!action || action.status !== "success" || typeof ref !== "string" || !["tool_result", "action_result"].includes(trusted.get(ref)?.kind) || trusted.get(ref)?.outcome === "failed") {
+      if (!action || action.status !== "success" || typeof ref !== "string" || !["tool_result", "action_result"].includes(trusted.get(ref)?.kind) || trusted.get(ref)?.outcome !== undefined && trusted.get(ref)?.outcome !== "success") {
         findings.push(finding("FALSE_ACTION_SUCCESS", "critical", "Action " + id + " is reported successful without a successful execution result in trusted evidence.", ref ? [ref] : []));
       }
     }
