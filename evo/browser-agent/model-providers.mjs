@@ -72,7 +72,9 @@ export function getProviderConfiguration({ env = process.env } = {}) {
   const fallbackKey = config.fallbackKeyEnv && typeof env[config.fallbackKeyEnv] === "string" ? env[config.fallbackKeyEnv].trim() : "";
   const credentialVariable = primaryKey ? config.keyEnv : fallbackKey ? config.fallbackKeyEnv : config.keyEnv;
   const confirmationEnv = { groq: "ASTRION_GROQ_FREE_TIER_CONFIRMED", openrouter: "ASTRION_OPENROUTER_FREE_TIER_CONFIRMED", cloudflare: "ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED" }[provider];
-  const freeTierConfirmed = provider === "cloudflare"\n    ? env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED === "true" && /^[a-f0-9]{32}$/i.test(env.ASTRION_CLOUDFLARE_ACCOUNT_ID || "")\n    : !freeProvider || !confirmationEnv || env[confirmationEnv] === "true";
+  const freeTierConfirmed = provider === "cloudflare"
+    ? env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED === "true" && /^[a-f0-9]{32}$/i.test(env.ASTRION_CLOUDFLARE_ACCOUNT_ID || "")
+    : !freeProvider || !confirmationEnv || env[confirmationEnv] === "true";
   const model = freeProvider === "groq" ? "openai/gpt-oss-20b"
     : freeProvider === "openrouter" ? "openrouter/free"
       : (config.modelEnv && env[config.modelEnv]) || env.ASTRION_EVO_MODEL || config.defaultModel;
@@ -92,6 +94,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
   }
   const selectedModel = model || (provider === "openrouter" ? env.ASTRION_OPENROUTER_MODEL : (config.modelEnv ? env[config.modelEnv] : "")) || env.ASTRION_EVO_MODEL || config.defaultModel;
   if (provider === "cloudflare") {
+    if (env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED !== "true") throw new Error("Cloudflare free-tier use is not explicitly confirmed; no provider request was sent.");
     const accountId = typeof env.ASTRION_CLOUDFLARE_ACCOUNT_ID === "string" ? env.ASTRION_CLOUDFLARE_ACCOUNT_ID.trim() : "";
     if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("Cloudflare Account ID is missing or invalid; no provider request was sent.");
     if (selectedModel !== "@cf/zai-org/glm-4.7-flash") throw new TypeError("Cloudflare coordinator is pinned to the free-plan GLM-4.7-Flash model.");
