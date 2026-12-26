@@ -139,3 +139,10 @@
 - Tightened the chase-camera framing (lower height, shorter follow distance and narrower field of view) to give the existing original sports-coupe blockout more screen presence while preserving track visibility.
 - Reworked the distant mountain instances from sharp cones to broader, multi-ring faceted peaks.
 - Changes are committed in the open visual-foundation PR. The previous CI run passed on the venue commit, but this newer commit has no associated workflow run yet; parser/render/Android validation is therefore still pending. Do not treat the earlier pass as validation of these changes.
+
+## 2026-12-26 — Original hypercar aero and wheel-detail pass
+- Added layered wheel-arch shoulders, recessed-looking sidepod intakes, cyan intake blades, door shut-lines and sill accents to the player vehicle.
+- Added twin hood channels, a centre spine, front canards, rear diffuser strakes, wing endplates and accent detailing to strengthen the original ASTRION hypercar silhouette.
+- Added five metallic spoke elements to each wheel mount, including the front steering pivots.
+- Geometry is generated in Godot from primitive meshes and shared materials; no external or paid assets were introduced.
+- This is a more detailed procedural prototype, not final sculpted/photoreal vehicle art. Visual capture, parser/regression checks and Android export must run against this commit before acceptance; Galaxy A07 performance remains unmeasured.
