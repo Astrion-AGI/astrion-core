@@ -29,13 +29,13 @@ export class SentryEvidenceRegistry {
     const registry = new SentryEvidenceRegistry();
     for (const record of records) {
       if (!record || typeof record !== "object") throw new TypeError("SENTRY evidence snapshot record is malformed.");
-      registry.recordObservedResult({ ref: record.ref, kind: record.kind, observer: record.observer, outcome: record.outcome, recordedAt: record.recordedAt });
+      registry.#recordObservedResult({ ref: record.ref, kind: record.kind, observer: record.observer, outcome: record.outcome }, record.recordedAt);
     }
     return registry;
   }
 
   /** @param {{ref?: string, kind?: string, observer?: string, outcome?: string}} input */
-  recordObservedResult({ ref, kind, observer, outcome = "observed", recordedAt = new Date().toISOString() } = {}) {
+  #recordObservedResult({ ref, kind, observer, outcome = "observed" } = {}, recordedAt = new Date().toISOString()) {
     const key = required(ref, "Evidence reference");
     const evidenceKind = required(kind, "Evidence kind", 80);
     const observedBy = required(observer, "Evidence observer", 120);
@@ -55,6 +55,10 @@ export class SentryEvidenceRegistry {
     });
     this.#records.set(key, record);
     return record;
+  }
+
+  recordObservedResult(input = {}) {
+    return this.#recordObservedResult(input);
   }
 
   /** @param {{ref?: string, toolName?: string, status?: string}} input */
