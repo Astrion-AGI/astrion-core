@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 const MAX_ENTRIES = 1000;
+const MAX_EVENTS = 5000;
 const MAX_TEXT = 2000;
 const MAX_REFS = 20;
 
@@ -51,12 +52,16 @@ export class SentryFailureMemory {
   /** Rebuild memory only when the host supplies trusted historical evidence. */
   static restore({ events, trustedEvidence, verifiedByHost } = {}) {
     if (verifiedByHost !== true) throw new Error("Restoring SENTRY memory requires host-side authorization.");
-    if (!Array.isArray(events) || events.length > MAX_ENTRIES * 2) throw new TypeError("SENTRY event snapshot is invalid.");
+    if (!Array.isArray(events) || events.length > MAX_EVENTS) throw new TypeError("SENTRY event snapshot is invalid.");
     const memory = new SentryFailureMemory();
     for (const event of events) {
       if (!event || typeof event !== "object") throw new TypeError("SENTRY snapshot event is malformed.");
       if (event.type === "verified_failure") {
         if (event.id !== fingerprint(required(event.strategy, "Strategy", 300), required(event.failureCode, "Failure code", 100))) throw new Error("SENTRY snapshot failure fingerprint is invalid.");
+        memory.recordVerifiedFailure({ strategy: event.strategy, failureCode: event.failureCode, summary: event.summary, evidenceRefs: event.evidenceRefs, trustedEvidence, verifiedByHost: true });
+      } else if (event.type === "verified_failure_repeat") {
+        const expectedId = fingerprint(required(event.strategy, "Strategy", 300), required(event.failureCode, "Failure code", 100));
+        if (event.id !== expectedId) throw new Error("SENTRY snapshot repeat fingerprint is invalid.");
         memory.recordVerifiedFailure({ strategy: event.strategy, failureCode: event.failureCode, summary: event.summary, evidenceRefs: event.evidenceRefs, trustedEvidence, verifiedByHost: true });
       } else if (event.type === "verified_correction") {
         const failure = memory.#entries.get(event.id);
@@ -90,8 +95,26 @@ export class SentryFailureMemory {
     });
     if (!verified) throw new Error("Failure evidence must reference trusted, observed failed execution results.");
     const id = fingerprint(key, code);
-    if (this.#entries.has(id)) throw new Error("Failure lessons are append-only; this failure pattern is already recorded.");
+    const prior = this.#entries.get(id);
+    if (prior) {
+      const alreadyUsed = new Set([...prior.evidenceRefs, ...prior.correctionEvidenceRefs]);
+      if (sourceRefs.some(ref => alreadyUsed.has(ref))) throw new Error("A repeated failure requires new, distinct execution evidence.");
+      if (this.#events.length >= MAX_EVENTS) throw new RangeError("SENTRY failure event log is full.");
+      const recordedAt = new Date().toISOString();
+      const occurrence = Object.freeze({ summary: description, evidenceRefs: Object.freeze(sourceRefs), recordedAt });
+      const updated = Object.freeze({
+        ...prior,
+        occurrenceCount: prior.occurrenceCount + 1,
+        evidenceRefs: Object.freeze([...prior.evidenceRefs, ...sourceRefs]),
+        occurrences: Object.freeze([...prior.occurrences, occurrence])
+      });
+      this.#entries.set(id, updated);
+      this.#events.push(Object.freeze({ type: "verified_failure_repeat", id, strategy: key, failureCode: code, summary: description, evidenceRefs: Object.freeze(sourceRefs), recordedAt }));
+      return updated;
+    }
     if (this.#entries.size >= MAX_ENTRIES) throw new RangeError("SENTRY failure memory is full.");
+    if (this.#events.length >= MAX_EVENTS) throw new RangeError("SENTRY failure event log is full.");
+    const recordedAt = new Date().toISOString();
     const entry = Object.freeze({
       id,
       strategy: key,
@@ -124,7 +147,7 @@ export class SentryFailureMemory {
     const id = fingerprint(key, code);
     const prior = this.#entries.get(id);
     if (!prior) throw new Error("A verified failure lesson must exist before its correction can be recorded.");
-    if (prior.correction) throw new Error("Verified corrections are immutable once recorded.");
+    if (prior.correctionCount >= prior.occurrenceCount) throw new Error("Every recorded failure occurrence already has an immutable verified correction.");
     const updated = Object.freeze({
       ...prior,
       correction: advice,
