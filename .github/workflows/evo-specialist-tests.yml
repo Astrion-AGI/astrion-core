@@ -20,4 +20,4 @@ jobs:
         with:
           node-version: 22
       - name: Run specialist regression tests
-        run: node --test evo/code-agent/specialist-coordinator.test.mjs evo/code-agent/specialist-run-store.test.mjs evo/browser-agent/gemini-provider.test.mjs
+        run: node --test evo/code-agent/specialist-coordinator.test.mjs evo/code-agent/specialist-run-store.test.mjs evo/browser-agent/gemini-provider.test.mjs evo/browser-agent/model-providers.test.mjs evo/browser-agent/planner.test.mjs
