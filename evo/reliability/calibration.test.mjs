@@ -60,3 +60,13 @@ test("rejects malformed confidence and duplicate evidence refs", () => {
     ]
   }), /Duplicate trusted evidence/);
 });
+
+test("does not inflate calibration samples by reusing the same outcome", () => {
+  assert.throws(() => evaluateConfidenceCalibration({
+    predictions: [
+      { id: "p1", confidence: 0.8, evidenceRef: "ci:success" },
+      { id: "p2", confidence: 0.7, evidenceRef: "ci:success" }
+    ],
+    trustedEvidence: evidence
+  }), /distinct outcome evidence reference/);
+});
