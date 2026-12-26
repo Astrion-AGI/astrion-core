@@ -56,7 +56,7 @@ export function validateControlCommand(row) {
         (payload.repairAttempt !== undefined && (!Number.isInteger(payload.repairAttempt) || payload.repairAttempt < 0 || payload.repairAttempt > 2)) ||
         JSON.stringify(payload).length > 2_000_000) throw new Error("engineering_task_attach requires a bounded plan, code proposal and repair count.");
   } else if (row.command === "engineering_task_coordinate_proposal") {
-    exact("taskId", "domain", "paths", "context", "evidence");
+    exact("taskId", "domain", "paths", "context", "evidence", "previousProposal", "testOutput", "attempt");
     const allowedExtensions = new Set([".gd", ".tscn", ".tres", ".gdshader", ".js", ".mjs", ".ts", ".json", ".md", ".html", ".css", ".yml", ".yaml"]);
     const paths = payload.paths;
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
@@ -73,7 +73,16 @@ export function validateControlCommand(row) {
         (payload.context !== undefined && (typeof payload.context !== "string" || payload.context.length > 2500)) ||
         (payload.evidence !== undefined && (!Array.isArray(payload.evidence) || payload.evidence.length > 12 ||
           payload.evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 700))) ||
-        JSON.stringify(payload).length > 8000) {
+        ((payload.previousProposal !== undefined || payload.testOutput !== undefined || payload.attempt !== undefined) &&
+          (!payload.previousProposal || typeof payload.previousProposal !== "object" || Array.isArray(payload.previousProposal) ||
+           !Array.isArray(payload.previousProposal.files) || payload.previousProposal.files.length < 1 || payload.previousProposal.files.length > 20 ||
+           payload.previousProposal.files.some(file => !file || typeof file.path !== "string" || !paths.includes(file.path) ||
+             file.operation !== "update" || typeof file.content !== "string" || typeof file.expectedSha !== "string" || !/^[a-f0-9]{40}$/i.test(file.expectedSha)) ||
+           typeof payload.testOutput !== "string" || !payload.testOutput.trim() || payload.testOutput.length > 24000 ||
+           !Number.isInteger(payload.attempt) || payload.attempt < 1 || payload.attempt > 2 ||
+           new Set(payload.previousProposal.files.map(file => file.path)).size !== payload.previousProposal.files.length ||
+           payload.previousProposal.files.length !== paths.length)) ||
+        JSON.stringify(payload).length > 1_100_000) {
       throw new Error("engineering_task_coordinate_proposal requires a valid task ID, domain, 1–8 allowlisted source paths and bounded context/evidence.");
     }
   } else if (row.command === "engineering_task_approve") {
