@@ -123,7 +123,7 @@ export class SentryRuntime {
       failures: this.failureMemory.snapshot(),
       calibration: this.calibrationLedger.snapshot()
     };
-    if (Buffer.byteLength(JSON.stringify(snapshot), "utf8") > MAX_SNAPSHOT_BYTES) {
+    if (new TextEncoder().encode(JSON.stringify(snapshot)).byteLength > MAX_SNAPSHOT_BYTES) {
       throw new RangeError("SENTRY runtime snapshot exceeds the size limit.");
     }
     return Object.freeze(snapshot);
