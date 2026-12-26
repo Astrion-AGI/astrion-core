@@ -36,9 +36,10 @@ try {
   const record = await coordinateTask({
     store,
     task: {
-      domain: "research",
-      objective: "Synthetic integration check: assess whether ASTRION can safely use a four-provider AI review pipeline. Do not execute tasks, modify files, contact external parties, or make purchases.",
-      context: "This is a provider connectivity and response-validation test only. Use no external evidence. Clearly state any unknowns."
+      domain: "racing",
+      objective: "Plan a bounded investigation and proposed fix for the reported left/right touch-steering direction inversion in ASTRION Racing on the Samsung Galaxy A07. Identify the most useful source inspection and deterministic regression test; do not claim the cause is known or that code was changed.",
+      context: "ASTRION Racing is an original Godot Android racing game. Existing work includes three AI opponents, race-position and lap HUD, deterministic whole-race simulation, bicycle vehicle dynamics and mobile visual optimization. The founder's first Galaxy A07 test reported left/right touch steering in the opposite direction. No source snapshot is attached to this connectivity test, so the exact cause and affected script are unknown. Preserve low-end Android performance, batch regression tests, avoid repeated APK installs, and require owner approval for code writes and release actions.",
+      evidence: ["Founder phone-test observation: left/right triangle touch controls steer opposite to the expected direction.", "Target device: Samsung Galaxy A07; prefer deterministic headless regression coverage before another physical-device test."]
     }
   });
   const workers = Object.entries(record.workers).map(([role, worker]) => ({
