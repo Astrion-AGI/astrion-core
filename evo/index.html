@@ -484,6 +484,7 @@ $("workspaceGenerate").onclick = async () => {
     }
     lastProposedTask = result.task.proposal;
     lastEngineeringTaskProposalHash = result.task.proposalHash;
+    lastEngineeringTaskReviewHash = result.task.reviewedArtifactHash;
     lastEngineeringTaskState = result.task.state;
     lastWorkspaceHeadSha = result.task.proposalBaseSha;
     $("workspaceFiles").value = JSON.stringify(result.task.proposal.files, null, 2);
@@ -518,6 +519,7 @@ $("workspaceRepair").onclick = async () => {
     }
     lastProposedTask = result.task.proposal;
     lastEngineeringTaskProposalHash = result.task.proposalHash;
+    lastEngineeringTaskReviewHash = result.task.reviewedArtifactHash;
     lastEngineeringTaskState = result.task.state;
     lastWorkspaceHeadSha = result.task.proposalBaseSha;
     lastRepairAttempt = attempt;
