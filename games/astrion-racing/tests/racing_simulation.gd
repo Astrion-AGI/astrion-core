@@ -30,18 +30,20 @@ func _run_simulation() -> void:
 	race._set_difficulty(2)
 	_assert(race.opponent_speeds == [54.0, 58.0, 62.0] and race.difficulty_button.text == "AI: HARD", "Hard difficulty must raise all opponent speeds and update the HUD.")
 	race._set_difficulty(1)
-	_assert(race.player_wheel_meshes.size() == 8, "The player car must build four tires and four rims for rolling animation.")
-	_assert(race.player_front_wheel_pivots.size() == 2, "The front wheels must use steering pivot assemblies.")
-	var sculpted_body := race.find_child("PlayerSculptedBody", true, false) as MeshInstance3D
-	var player_finish := sculpted_body.material_override as StandardMaterial3D
-	_assert(player_finish != null and player_finish.metallic > 0.6 and player_finish.clearcoat_enabled, "The hero car must use a high-gloss metallic clearcoat finish.")
-	_assert(sculpted_body != null and sculpted_body.mesh is ArrayMesh and sculpted_body.mesh.get_surface_count() == 1, "The player car must use a continuous custom multi-section body shell.")
-	var canopy := race.find_child("HypercarCanopy", true, false) as MeshInstance3D
-	_assert(canopy != null and canopy.mesh is ArrayMesh, "The hero car must use a tapered multi-section glasshouse rather than an ellipsoid cabin.")
-	var brake_discs: Array = race.car.find_children("BrakeDisc", "MeshInstance3D", true, false)
-	var brake_calipers: Array = race.car.find_children("BrakeCaliper", "MeshInstance3D", true, false)
-	_assert(brake_discs.size() == 4 and brake_calipers.size() == 4, "All four hero-car wheels must include visible brake discs and calipers.")
-	_assert(race.player_wheel_meshes[1].mesh is TorusMesh, "The player car must use ring-shaped alloy wheel faces.")
+	_assert(race.player_wheel_spin_pivots.size() == 4, "The detailed hero car must expose four complete wheel assemblies for rolling animation.")
+	_assert(race.player_front_wheel_pivots.size() == 2, "The imported hero car must steer both front wheel assemblies.")
+	var hero_vehicle := race.car.find_child("ASTRION_SPECTRAL_GT_RS", true, false) as Node3D
+	_assert(hero_vehicle != null and is_equal_approx(hero_vehicle.rotation.y, PI * 0.5), "The unbranded production hero vehicle must be oriented to ASTRION's -Z driving convention.")
+	var hero_meshes: Array = hero_vehicle.find_children("*", "MeshInstance3D", true, false) if hero_vehicle != null else []
+	_assert(hero_meshes.size() >= 200, "The production hero car must retain its detailed multi-part GLB geometry.")
+	var hero_body := hero_vehicle.find_child("BODY_Shell_Hero", true, false) as MeshInstance3D if hero_vehicle != null else null
+	var hero_material: Material = hero_body.get_active_material(0) if hero_body != null else null
+	var hero_finish := hero_material as StandardMaterial3D
+	_assert(hero_body != null and hero_body.mesh != null and hero_finish != null and hero_finish.clearcoat_enabled and hero_finish.metallic > 0.5, "The hero body must retain its clearcoat metallic paint material.")
+	var brake_discs: Array = hero_vehicle.find_children("*Brake_Disc", "MeshInstance3D", true, false) if hero_vehicle != null else []
+	var brake_calipers: Array = hero_vehicle.find_children("*Brake_Caliper", "MeshInstance3D", true, false) if hero_vehicle != null else []
+	_assert(brake_discs.size() == 4 and brake_calipers.size() == 4, "All four imported wheel assemblies must retain their brake discs and calipers.")
+	_assert(hero_vehicle.find_child("FrontLeftWheelPivot", true, false) is Node3D and hero_vehicle.find_child("RearRightWheelPivot", true, false) is Node3D, "Imported wheel hardware must be grouped around steer/spin pivots.")
 	_assert(race.opponent_wheel_meshes.size() == 3, "Each opponent must have an animated wheel set.")
 	_assert(race.opponent_wheel_meshes[0].size() == 8, "Opponent wheel sets must include four tires and four rims.")
 	_assert(race.opponent_cars[0].find_child("OpponentSculptedBody", true, false) is MeshInstance3D, "AI cars must use rounded sports-car body geometry.")
