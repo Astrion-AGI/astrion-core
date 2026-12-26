@@ -167,3 +167,60 @@ test("does not allow primary provider to review its own action", async () => {
     fetchImpl: async () => { throw new Error("must not run"); }
   }), /distinct from the primary/);
 });
+
+
+test("uses Groq only after explicit free-tier confirmation and pins the free-plan model", async () => {
+  let seen;
+  const result = await generateNextAction({
+    goal: "Open details", page,
+    env: { ASTRION_EVO_FREE_PROVIDER: "groq", ASTRION_GROQ_FREE_TIER_CONFIRMED: "true", ASTRION_GROQ_API_KEY: "groq-secret" },
+    fetchImpl: async (url, options) => {
+      seen = { url, options };
+      return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({
+        status: "action", message: "Open details.", action: { type: "click", target: "Open details" }
+      }) } }] }) };
+    }
+  });
+  assert.equal(seen.url, "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(seen.options.headers.authorization, "Bearer groq-secret");
+  assert.equal(JSON.parse(seen.options.body).model, "openai/gpt-oss-20b");
+  assert.equal(result.action.target, "Open details");
+});
+
+test("uses OpenRouter free router only after explicit free-tier confirmation", async () => {
+  let seen;
+  await generateNextAction({
+    goal: "Open details", page,
+    env: { ASTRION_EVO_FREE_PROVIDER: "openrouter", ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true", ASTRION_OPENROUTER_API_KEY: "router-secret" },
+    fetchImpl: async (url, options) => {
+      seen = { url, options };
+      return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({
+        status: "done", message: "No action needed.", action: null
+      }) } }] }) };
+    }
+  });
+  assert.equal(seen.url, "https://openrouter.ai/api/v1/chat/completions");
+  assert.equal(seen.options.headers.authorization, "Bearer router-secret");
+  assert.equal(JSON.parse(seen.options.body).model, "openrouter/free");
+});
+
+test("free-tier provider selection fails closed without confirmation or server key", async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls++; throw new Error("must not run"); };
+  await assert.rejects(generateNextAction({ goal: "Open details", page,
+    env: { ASTRION_EVO_FREE_PROVIDER: "groq", ASTRION_GROQ_API_KEY: "key" }, fetchImpl }), /not enabled/);
+  await assert.rejects(generateNextAction({ goal: "Open details", page,
+    env: { ASTRION_EVO_FREE_PROVIDER: "openrouter", ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true" }, fetchImpl }), /no server-side API key/);
+  await assert.rejects(generateNextAction({ goal: "Open details", page,
+    env: { ASTRION_EVO_FREE_PROVIDER: "anthropic", ASTRION_GROQ_FREE_TIER_CONFIRMED: "true", ASTRION_GROQ_API_KEY: "key" }, fetchImpl }), /Unsupported free-tier/);
+  assert.equal(calls, 0);
+});
+
+test("free-tier quota errors do not trigger retries or provider fallback", async () => {
+  let calls = 0;
+  await assert.rejects(generateNextAction({ goal: "Open details", page,
+    env: { ASTRION_EVO_FREE_PROVIDER: "groq", ASTRION_GROQ_FREE_TIER_CONFIRMED: "true", ASTRION_GROQ_API_KEY: "key" },
+    fetchImpl: async () => { calls++; return { ok: false, status: 429 }; }
+  }), /quota reached/);
+  assert.equal(calls, 1);
+});
