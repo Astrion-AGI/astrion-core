@@ -174,7 +174,7 @@ async function execute(row) {
     const state = await health();
     return { ...state, worker: "codespace", checkedAt: new Date().toISOString() };
   }
-  const request = createBrowserApiRequest(row.command, payload);
+  const request = createBrowserApiRequest(row.command, payload);\n  if (request?.githubAction === "dispatch-racing-proposal") {\n    return handleGitHubActionsCommand(row.command, payload, row.requested_by);\n  }
   if (request?.workspace === "status") return getWorkspaceStatus(payload.taskId);
   if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
   if (request?.workspace === "apply") {
