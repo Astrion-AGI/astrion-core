@@ -71,3 +71,6 @@ reviewExtractedResponse() is the stricter response boundary for integrations tha
 ### Model-declared claim inventories are never trusted as complete
 
 Routes that receive structured claims from a model must use `reviewModelDeclaredClaims()`, not pass the model's completeness boolean directly to `evaluateSentry()`. This adapter checks the supplied claims against host evidence but always records the inventory as incomplete, preserving the model's assertion only as diagnostic metadata. The E.V.O. improvement API uses this fail-closed path. Only a separately validated host-controlled extractor may use `reviewExtractedResponse()` to assert inventory completeness.
+
+
+The critic adapter treats its own goal/constraint assertions as untrusted. When those checks matter, only the optional host-controlled `inspectResponse` callback may certify objective and constraint coverage; without it, SENTRY emits a review finding rather than accepting the critic's self-report. Extracted claims must quote normalized spans from the reviewed response. The result deliberately reports `declaredDistinctFromPrimary` separately from `independenceVerified`: different model ID strings do not establish independent weights, provider, execution, or context.
