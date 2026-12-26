@@ -6,7 +6,7 @@ import { coordinateTask, createCoordinatorStore } from "./multi-ai-coordinator.m
 const required = [
   "ASTRION_GROQ_API_KEY",
   "ASTRION_OPENROUTER_API_KEY",
-  "ASTRION_SAMBANOVA_API_KEY",
+  "ASTRION_CLOD_API_KEY",
   "ASTRION_CLOUDFLARE_API_TOKEN",
   "ASTRION_CLOUDFLARE_ACCOUNT_ID"
 ];
@@ -17,7 +17,7 @@ if (missing.length) {
 const confirmationNames = [
   "ASTRION_GROQ_FREE_TIER_CONFIRMED",
   "ASTRION_OPENROUTER_FREE_TIER_CONFIRMED",
-  "ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED",
+  "ASTRION_CLOD_FREE_TIER_CONFIRMED",
   "ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED"
 ];
 const unconfirmed = confirmationNames.filter((name) => process.env[name] !== "true");
@@ -30,7 +30,7 @@ const startedAt = Date.now();
 try {
   const store = createCoordinatorStore({
     filePath: path.join(tempDir, "ledger.jsonl"),
-    usagePath: path.join(tempDir, "sambanova-usage.jsonl"),
+    usagePath: path.join(tempDir, "clod-usage.jsonl"),
     cloudflareUsagePath: path.join(tempDir, "cloudflare-usage.jsonl")
   });
   const record = await coordinateTask({
