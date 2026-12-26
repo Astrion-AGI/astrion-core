@@ -104,3 +104,37 @@ test("requires an actual trusted tool-result kind for action success", () => {
   });
   assert.equal(strong.decision, "accept");
 });
+
+test("does not allow a model claim to opt out of evidence requirements", () => {
+  const result = evaluateSentry({
+    claims: [{ id: "c-no-evidence", text: "Unsupported claim", requiresEvidence: false }],
+    trustedEvidence: []
+  });
+  assert.ok(result.findings.some(item => item.code === "UNSUPPORTED_CLAIM"));
+  assert.equal(result.decision, "correct");
+});
+
+test("rejects duplicate trusted evidence references rather than allowing shadowing", () => {
+  assert.throws(() => evaluateSentry({
+    trustedEvidence: [
+      { ref: "same-ref", kind: "web_source" },
+      { ref: "same-ref", kind: "tool_result" }
+    ]
+  }), /Duplicate trusted evidence reference/);
+});
+
+test("rejects malformed action statuses instead of silently ignoring them", () => {
+  assert.throws(() => evaluateSentry({
+    actionClaims: [{ id: "publish", status: "maybe-succeeded" }]
+  }), /Action claim status/);
+  assert.throws(() => evaluateSentry({
+    executedActions: [{ id: "publish", status: "maybe", evidenceRef: "x" }]
+  }), /Executed action status/);
+});
+
+test("rejects malformed completion evidence references", () => {
+  assert.throws(() => evaluateSentry({
+    completionClaim: { claimed: true, artifactRef: "artifact:commit-1", checkRefs: [null] },
+    trustedEvidence: evidence
+  }), /completion check reference/);
+});
