@@ -75,7 +75,10 @@ function mockFetch(reviewOverrides = {}, groqProposal = proposal) {
     fetchImpl: async (url, options) => {
       const host = new URL(url).hostname;
       calls.push({ host, body: JSON.parse(options.body) });
-      if (host === "api.groq.com") {\n        const system = options.body ? JSON.parse(options.body).messages[0].content : "";\n        return response(system.includes("engineering task planner") ? engineeringPlan : groqProposal);\n      }
+      if (host === "api.groq.com") {
+        const system = options.body ? JSON.parse(options.body).messages[0].content : "";
+        return response(system.includes("engineering task planner") ? engineeringPlan : groqProposal);
+      }
       const output = { ...approvedReview, ...(reviewOverrides[host] || {}) };
       return response(output);
     }
