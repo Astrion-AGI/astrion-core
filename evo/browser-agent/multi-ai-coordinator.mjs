@@ -233,7 +233,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
   const sambanova = assertFreeWorker("sambanova", env);
   const cloudflare = assertFreeWorker("cloudflare", env);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 45_000);
+  const timeout = setTimeout(() => controller.abort(), 120_000);
   const startedAt = now().toISOString();
   try {
     const planRaw = await requestModelPlan({
