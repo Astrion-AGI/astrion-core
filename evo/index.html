@@ -37,9 +37,9 @@
 <label for="workspaceObjective">Code task objective</label><input id="workspaceObjective" class="field" maxlength="1000" placeholder="Describe the code change">
 <div class="actions"><button id="workspaceTaskRegister" class="btn secondary">Register persistent E.V.O. task</button><button id="workspaceTaskRefresh" class="btn secondary" disabled>Refresh saved task</button></div>
 <p id="workspaceTaskStatus" class="muted" role="status">Engineering task history is saved separately from the temporary browser session.</p>
-<label for="workspaceSourcePaths">Repository files E.V.O. should inspect (one path per line)</label><textarea id="workspaceSourcePaths" class="field" rows="3">evo/code-agent/autonomous-agent.mjs
-evo/code-agent/autonomous-agent.test.mjs</textarea>
-<div class="actions"><button id="workspaceGenerate" class="btn primary">Generate code with E.V.O.</button><button id="workspaceRepair" class="btn secondary" disabled>Repair from test failure</button></div>
+<label for="workspaceSourcePaths">Repository files E.V.O. should inspect (one path per line)</label><textarea id="workspaceSourcePaths" class="field" rows="3">games/astrion-racing/scripts/lab/pure_pursuit_driver.gd
+games/astrion-racing/tests/pure_pursuit_track_regression.gd</textarea>
+<div class="actions"><button id="workspaceGenerate" class="btn primary">Generate + independent AI review</button><button id="workspaceRepair" class="btn secondary" disabled>Repair from test failure</button></div>
 <label for="workspaceBranch">Isolated branch</label><input id="workspaceBranch" class="field" maxlength="80" value="evo/task-codespace-change">
 <label for="workspaceFiles">Proposed file changes (JSON array)</label><textarea id="workspaceFiles" class="field" rows="7" placeholder='[{"path":"evo/code-agent/example.mjs","operation":"create","content":"export const answer = 42;\n"}]'></textarea>
 <div class="actions"><button id="workspaceApply" class="btn primary">Review and approve file changes</button><button id="workspaceTestCode" class="btn secondary" disabled>Run code-agent tests</button><button id="workspaceTestBrowser" class="btn secondary" disabled>Run browser-agent tests</button></div><p class="muted">Generated proposals are shown below. Nothing is written until you approve the exact change. Test failures can be sent back for up to two repair proposals.</p>
