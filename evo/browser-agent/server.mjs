@@ -324,7 +324,23 @@ const server = http.createServer(async (req, res) => {
     uptimeSeconds: Math.floor(process.uptime()),
     browserOpen: !!(page && !page.isClosed()),
     currentUrl: page && !page.isClosed() ? page.url() : null,
-    plannerConfigured: planner.configured,
+    plannerConfigured: planner.configured || (
+      process.env.ASTRION_EVO_FREE_PROVIDER === "openrouter" &&
+      process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" &&
+      !!process.env.ASTRION_OPENROUTER_API_KEY
+    ) || (
+      process.env.ASTRION_EVO_FREE_PROVIDER === "groq" &&
+      process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" &&
+      !!process.env.ASTRION_GROQ_API_KEY
+    ),
+    freeTierPlanner: {
+      provider: ["groq", "openrouter"].includes(process.env.ASTRION_EVO_FREE_PROVIDER) ? process.env.ASTRION_EVO_FREE_PROVIDER : null,
+      ready: process.env.ASTRION_EVO_FREE_PROVIDER === "openrouter"
+        ? process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && !!process.env.ASTRION_OPENROUTER_API_KEY
+        : process.env.ASTRION_EVO_FREE_PROVIDER === "groq"
+          ? process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && !!process.env.ASTRION_GROQ_API_KEY
+          : false
+    },
     plannerProvider: planner.provider,
     plannerProviderSupported: planner.supported,
     plannerModel: planner.model,
