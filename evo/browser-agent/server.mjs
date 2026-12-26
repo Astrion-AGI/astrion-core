@@ -262,7 +262,17 @@ const server = http.createServer(async (req, res) => {
     port: PORT,
     uptimeSeconds: Math.floor(process.uptime()),
     browserOpen: !!(page && !page.isClosed()),
-    plannerConfigured: !!(process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY),
+    plannerConfigured: !!(process.env.ASTRION_OPENAI_API_KEY || process.env.OPENAI_API_KEY ||
+      (process.env.ASTRION_EVO_FREE_PROVIDER === "groq" && process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && !!process.env.ASTRION_GROQ_API_KEY) ||
+      (process.env.ASTRION_EVO_FREE_PROVIDER === "openrouter" && process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && !!process.env.ASTRION_OPENROUTER_API_KEY)),
+    freeTierPlanner: {
+      provider: ["groq", "openrouter"].includes(process.env.ASTRION_EVO_FREE_PROVIDER) ? process.env.ASTRION_EVO_FREE_PROVIDER : null,
+      ready: process.env.ASTRION_EVO_FREE_PROVIDER === "groq"
+        ? process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && !!process.env.ASTRION_GROQ_API_KEY
+        : process.env.ASTRION_EVO_FREE_PROVIDER === "openrouter"
+          ? process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && !!process.env.ASTRION_OPENROUTER_API_KEY
+          : false
+    },
     codespacesEnvironmentDetected: process.env.CODESPACES === "true",
     codespaceNamePresent: !!process.env.CODESPACE_NAME,
     forwardingDomainPresent: !!process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN,
