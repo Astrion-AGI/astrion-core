@@ -158,7 +158,7 @@ The event table records claims, completions, retry scheduling, lease recovery, f
 
 ## E.V.O. multi-AI coordinator
 
-The authenticated dashboard includes a bounded four-provider coordinator for three workstreams: **research**, **skills**, and **engineering**. Groq (pinned to `openai/gpt-oss-20b`) creates the evidence-first proposal. OpenRouter (pinned to `openrouter/free`) independently challenges it. SambaNova (pinned to `gpt-oss-120b`) performs an independent audit. Cloudflare Workers AI (pinned to `@cf/zai-org/glm-4.7-flash`) performs the final independent audit through the account-scoped REST API. The coordinator stores all three outputs in an append-only JSONL ledger under `~/.astrion/coordinator/ledger.jsonl` in the Codespace or local home directory.
+The authenticated dashboard includes a bounded four-provider coordinator for three workstreams: **research**, **skills**, and **engineering**. Groq (pinned to `openai/gpt-oss-20b`) creates the evidence-first proposal. OpenRouter (pinned to `openrouter/free`) independently challenges it. SambaNova (pinned to `gpt-oss-120b`) performs an independent audit. Cloudflare Workers AI (pinned to `@cf/zai-org/glm-4.7-flash`) performs the final independent audit through the account-scoped REST API. The coordinator stores all four outputs in an append-only JSONL ledger under `~/.astrion/coordinator/ledger.jsonl` in the Codespace or local home directory.
 
 All four workers must be explicitly enabled in the trusted server environment:
 
