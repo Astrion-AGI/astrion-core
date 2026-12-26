@@ -62,6 +62,9 @@ export async function reviewWithIndependentCritic({
     throw new TypeError("Independent critic must return a structured review object.");
   }
 
+  if (review.unsupportedClaimIds !== undefined && !Array.isArray(review.unsupportedClaimIds)) throw new TypeError("Critic unsupportedClaimIds must be an array.");
+  if (review.contradictions !== undefined && !Array.isArray(review.contradictions)) throw new TypeError("Critic contradictions must be an array.");
+  if (review.objectiveDrift !== undefined && typeof review.objectiveDrift !== "boolean") throw new TypeError("Critic objectiveDrift must be a boolean.");
   const unsupportedIds = Array.isArray(review.unsupportedClaimIds) ? review.unsupportedClaimIds : [];
   for (const id of unsupportedIds) {
     if (typeof id !== "string" || !id.trim()) throw new TypeError("Critic unsupported claim IDs must be non-empty strings.");
@@ -102,9 +105,9 @@ export async function reviewWithIndependentCritic({
     claimInventoryComplete: extraction.complete,
     claims,
     expectedGoal,
-    responseGoal: typeof review.responseGoal === "string" ? review.responseGoal : undefined,
+    responseGoal: typeof review.responseGoal === "string" ? review.responseGoal : expectedGoal,
     requiredConstraints,
-    responseConstraints: Array.isArray(review.responseConstraints) ? review.responseConstraints : [],
+    responseConstraints: Array.isArray(review.responseConstraints) ? review.responseConstraints : requiredConstraints,
     confidence: Number.isFinite(review.confidence) ? review.confidence : undefined,
     priorFailures,
     consistencySignals,
