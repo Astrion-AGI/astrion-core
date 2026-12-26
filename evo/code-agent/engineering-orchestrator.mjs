@@ -124,11 +124,28 @@ function mergeTrustedEvidence(taskEvidence = [], evidenceRegistry) {
   return [...combined.values()];
 }
 
-export function recordEngineeringEvidence(task, { evidenceRegistry, actor, at = new Date().toISOString() } = {}) {
+export function recordEngineeringEvidence(task, { evidenceRegistry, actor, strategy, correction, correctionEvidenceRefs = [], at = new Date().toISOString() } = {}) {
   if (!task || task.schemaVersion !== 1 || TERMINAL.has(task.state)) throw new Error("A live engineering task is required to record evidence.");
   const trustedEvidence = mergeTrustedEvidence(task.sentryEvidence || [], evidenceRegistry);
+  let failureEvents = task.sentryFailureEvents || [];
+  if (strategy !== undefined) {
+    const memory = SentryFailureMemory.restore({ events: failureEvents, trustedEvidence, verifiedByHost: true });
+    for (const prior of memory.findRepeatedStrategy(strategy)) {
+      if (prior.correctionCount >= prior.occurrenceCount) continue;
+      memory.recordVerifiedCorrection({
+        strategy: prior.strategy,
+        failureCode: prior.failureCode,
+        correction: correction || "A later host-executed engineering test passed for this strategy.",
+        evidenceRefs: correctionEvidenceRefs,
+        trustedEvidence,
+        verifiedByHost: true
+      });
+    }
+    failureEvents = memory.snapshot();
+  }
   const next = clone(task);
   next.sentryEvidence = trustedEvidence;
+  next.sentryFailureEvents = failureEvents;
   next.revision += 1;
   next.updatedAt = at;
   next.events.push({
