@@ -1,6 +1,7 @@
 import { SentryEvidenceRegistry } from "./evidence-registry.mjs";
 import { SentryFailureMemory } from "./failure-memory.mjs";
 import { reviewModelResponse } from "./response-gate.mjs";
+import { evaluateConfidenceCalibration } from "./calibration.mjs";
 
 const MAX_SNAPSHOT_BYTES = 2_000_000;
 
@@ -52,6 +53,14 @@ export class SentryRuntime {
       strategy, failureCode, correction, evidenceRefs,
       trustedEvidence: this.evidenceRegistry.snapshot(),
       verifiedByHost: true
+    });
+  }
+
+  evaluateCalibration(predictions, options = {}) {
+    return evaluateConfidenceCalibration({
+      ...options,
+      predictions,
+      trustedEvidence: this.evidenceRegistry.snapshot()
     });
   }
 
