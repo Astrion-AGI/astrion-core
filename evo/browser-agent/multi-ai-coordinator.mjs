@@ -361,7 +361,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
       planRaw = await requestModelPlan({
         provider: "groq", model: groq.model,
         instructions: PLANNER_INSTRUCTIONS + domainGuidance +
-          "\\n\\nREPAIR RETRY: Your previous response omitted required fields: " +
+          "\n\nREPAIR RETRY: Your previous response omitted required fields: " +
           normalizedPlanner.missingFields.join(", ") +
           ". Return a complete replacement JSON object with all 8 required keys. Do not summarize or omit any key.",
         input: { task: safeTask, role: "planner_repair", requiredFields: [
