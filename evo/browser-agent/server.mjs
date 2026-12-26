@@ -59,7 +59,7 @@ function browserSentryStatus() {
 
 async function persistBrowserSentry() {
   const snapshot = browserSentryRuntime.snapshot();
-  sentryPersistQueue = sentryPersistQueue.then(async () => {
+  sentryPersistQueue = sentryPersistQueue.catch(() => {}).then(async () => {
     await mkdir(path.dirname(SENTRY_FILE), { recursive: true, mode: 0o700 });
     const temp = SENTRY_FILE + "." + crypto.randomBytes(8).toString("hex") + ".tmp";
     await writeFile(temp, JSON.stringify(snapshot), { mode: 0o600 });
