@@ -46,11 +46,11 @@ export async function reviewWithIndependentCritic({
     throw new TypeError("Claim extractor must return { claims: [], complete: boolean }.");
   }
   if (extraction.claims.length > 100) throw new RangeError("Claim extractor returned too many claims.");
-  const normalizedResponse = responseText.toLowerCase().replace(/\\s+/g, " ").trim();
+  const normalizedResponse = responseText.toLowerCase().replace(/\s+/g, " ").trim();
   const claims = extraction.claims.map(claim => {
     if (!claim || typeof claim !== "object") throw new TypeError("Each extracted claim must be an object.");
     const claimText = required(claim.text, "Extracted claim text", 4000);
-    if (!normalizedResponse.includes(claimText.toLowerCase().replace(/\\s+/g, " ").trim())) {
+    if (!normalizedResponse.includes(claimText.toLowerCase().replace(/\s+/g, " ").trim())) {
       throw new Error("Every extracted claim must quote a normalized span from the reviewed response.");
     }
     if (!Array.isArray(claim.evidenceRefs) || claim.evidenceRefs.some(ref => typeof ref !== "string" || !ref.trim())) {
