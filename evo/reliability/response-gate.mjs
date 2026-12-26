@@ -23,6 +23,9 @@ export function reviewModelResponse({
   consistencySignals = [],
   evidenceRegistry
 } = {}) {
+  if (typeof responseText !== "string" || !responseText.trim()) {
+    throw new TypeError("A non-empty completed model response is required.");
+  }
   if (!(evidenceRegistry instanceof SentryEvidenceRegistry)) {
     throw new TypeError("A host-controlled SENTRY evidence registry is required.");
   }
