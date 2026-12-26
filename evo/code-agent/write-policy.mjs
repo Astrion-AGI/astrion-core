@@ -2,7 +2,7 @@ const MAX_FILE_BYTES = 200_000;
 const MAX_TASK_BYTES = 1_000_000;
 const SAFE_BRANCH = /^evo\/task-[a-z0-9][a-z0-9-]{0,47}$/;
 const SAFE_PATH = /^(?:agents|evo|product|research|prototype)\/[A-Za-z0-9._/-]+$/;
-const ALLOWED_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml"]);
+const ALLOWED_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml", ".gd", ".tscn", ".tres", ".gdshader"]);
 const BLOCKED_PATH = /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i;
 const BLOCKED_FILES = new Set(["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "supabase/config.toml"]);
 
