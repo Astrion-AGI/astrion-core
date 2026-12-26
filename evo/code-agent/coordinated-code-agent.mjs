@@ -270,6 +270,7 @@ export async function generateReviewedCodeProposal({
       task: safeTask,
       sourceSnapshot: reviewSnapshot,
       sourceSnapshotHash,
+      evidenceHash,
       plan,
       planHash,
       proposal,
@@ -328,7 +329,7 @@ export async function generateReviewedCodeProposal({
       } : {})
     };
     const record = {
-      id: createHash("sha256").update(safeTask.objective + sourceSnapshotHash + planHash + proposalHash + now().toISOString()).digest("hex").slice(0, 32),
+      id: createHash("sha256").update(safeTask.objective + sourceSnapshotHash + evidenceHash + planHash + proposalHash + now().toISOString()).digest("hex").slice(0, 32),
       createdAt: now().toISOString(),
       domain: safeTask.domain,
       objective: safeTask.objective,
@@ -336,6 +337,8 @@ export async function generateReviewedCodeProposal({
       baseRef: safeSnapshot.baseRef,
       baseSha: safeSnapshot.baseSha,
       sourceSnapshotHash,
+      evidence: safeTask.evidence,
+      evidenceHash,
       planHash,
       plan,
       proposalHash,
@@ -346,7 +349,7 @@ export async function generateReviewedCodeProposal({
       decision,
       status: decision.status,
       workers: {
-        planner: { provider: "groq", model: groq.model, output: { planHash, proposalHash, reviewedArtifactHash } },
+        planner: { provider: "groq", model: groq.model, output: { evidenceHash, planHash, proposalHash, reviewedArtifactHash } },
         reviewer: { provider: "openrouter", model: PROVIDERS.openrouter.model, output: review },
         auditor: { provider: "clod", model: clod.model, output: audit },
         finalAuditor: { provider: "cloudflare", model: cloudflare.model, output: finalAudit }
@@ -377,6 +380,9 @@ export function attachReviewedProposal(task, reviewRecord, { actor, at = new Dat
   if (sourceSnapshotHash !== reviewRecord.sourceSnapshotHash || snapshot.baseSha !== reviewRecord.baseSha) {
     throw new Error("Reviewed source snapshot hash or base commit does not match the audit record.");
   }
+  if (!Array.isArray(reviewRecord.evidence)) throw new Error("Reviewed test evidence is missing from the audit record.");
+  const evidenceHash = createHash("sha256").update(JSON.stringify(reviewRecord.evidence)).digest("hex");
+  if (evidenceHash !== reviewRecord.evidenceHash) throw new Error("Reviewed test evidence hash does not match the audit record.");
   const plan = validateEngineeringPlan(reviewRecord.plan);
   const planHash = createHash("sha256").update(JSON.stringify(plan)).digest("hex");
   if (planHash !== reviewRecord.planHash) throw new Error("Reviewed engineering plan hash does not match the audit record.");
@@ -388,6 +394,7 @@ export function attachReviewedProposal(task, reviewRecord, { actor, at = new Dat
     baseRef: reviewRecord.baseRef,
     baseSha: snapshot.baseSha,
     sourceSnapshotHash,
+    evidenceHash,
     planHash,
     proposalHash
   })).digest("hex");
@@ -399,6 +406,7 @@ export function attachReviewedProposal(task, reviewRecord, { actor, at = new Dat
   next = attachEngineeringProposal(next, proposal, {
     actor, at, repairAttempt: reviewRecord.repairAttempt ?? 0,
     sourceSnapshotHash, baseSha: snapshot.baseSha,
+    reviewEvidenceHash: evidenceHash,
     reviewRecordId: reviewRecord.id, reviewedArtifactHash
   });
   return next;
