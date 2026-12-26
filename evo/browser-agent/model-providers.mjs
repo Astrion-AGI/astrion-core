@@ -140,7 +140,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
       response_format: { type: "json_object" },
       ...(provider === "groq" ? {
         max_completion_tokens: maxOutputTokens,
-        ...(selectedModel === "openai/gpt-oss-20b" ? { reasoning_effort: "low", reasoning_format: "hidden" } : {})
+        ...(selectedModel === "openai/gpt-oss-20b" ? { reasoning_effort: "low", include_reasoning: false } : {})
       } : { max_tokens: maxOutputTokens }),
       ...(responseSchema && provider === "groq" ? {
         response_format: {
