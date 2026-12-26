@@ -90,3 +90,7 @@ The engineering orchestrator persists SENTRY evidence and failure events inside 
 ## Calibration-aware confidence
 
 When a SENTRY runtime has enough resolved prediction/outcome samples, it automatically supplies the host-generated calibration report to response review. If recent verified outcomes show poor calibration, a high-confidence response receives a CALIBRATION_WARNING finding. Small samples remain marked insufficient_data and do not trigger this warning.
+
+## Model-declared claim inventories
+
+A model returning JSON such as `claims: [...]` and `claim_inventory_complete: true` has not independently verified that it listed every factual statement in its own response. Integrations must not forward that boolean as trusted completeness. Use `reviewModelDeclaredClaims()` for model-supplied structured inventories: SENTRY checks each supplied claim against host evidence but always marks the inventory incomplete and records the model's assertion as untrusted metadata. The E.V.O. improvement API follows this rule. Only `reviewExtractedResponse()`, backed by a separately validated host-controlled extractor, can report host extraction completeness. Even then, semantic completeness depends on the extractor's independently tested quality.
