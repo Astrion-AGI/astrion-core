@@ -53,9 +53,12 @@ export function evaluateSentry(input = {}) {
   }
 
   const claims = list(input.claims, "claims");
+  const claimIds = new Set();
   for (const claim of claims) {
     if (!claim || typeof claim !== "object") throw new TypeError("Each claim must be an object.");
     const id = text(claim.id, "Claim ID", 100);
+    if (claimIds.has(id)) throw new Error("Duplicate factual claim ID: " + id);
+    claimIds.add(id);
     text(claim.text, "Claim text");
     const suppliedRefs = list(claim.evidenceRefs, "claim.evidenceRefs");
     if (suppliedRefs.some(ref => typeof ref !== "string" || !ref.trim())) {
@@ -90,9 +93,12 @@ export function evaluateSentry(input = {}) {
     if (executions.has(id)) throw new Error("Duplicate executed action ID: " + id);
     executions.set(id, action);
   }
+  const actionClaimIds = new Set();
   for (const claim of list(input.actionClaims, "actionClaims")) {
     if (!claim || typeof claim !== "object") throw new TypeError("Each action claim must be an object.");
     const id = text(claim.id, "Action claim ID", 100);
+    if (actionClaimIds.has(id)) throw new Error("Duplicate action claim ID: " + id);
+    actionClaimIds.add(id);
     if (!["succeeded", "failed", "pending"].includes(claim.status)) throw new TypeError("Action claim status must be succeeded, failed, or pending.");
     const action = executions.get(id);
     if (claim.status === "succeeded") {
