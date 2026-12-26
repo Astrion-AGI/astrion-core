@@ -74,3 +74,6 @@ Routes that receive structured claims from a model must use `reviewModelDeclared
 
 
 The critic adapter treats its own goal/constraint assertions as untrusted. When those checks matter, only the optional host-controlled `inspectResponse` callback may certify objective and constraint coverage; without it, SENTRY emits a review finding rather than accepting the critic's self-report. Extracted claims must quote normalized spans from the reviewed response. The result deliberately reports `declaredDistinctFromPrimary` separately from `independenceVerified`: different model ID strings do not establish independent weights, provider, execution, or context.
+
+
+The general `reviewModelResponse()` boundary also binds every supplied host-extracted claim to a normalized literal span in the exact response text before evaluating its evidence references. This prevents unrelated or fabricated claim text from entering the review inventory, while semantic completeness remains the responsibility of the independently validated host extractor.
