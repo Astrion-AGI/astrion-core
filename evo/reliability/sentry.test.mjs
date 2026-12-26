@@ -138,3 +138,21 @@ test("rejects malformed completion evidence references", () => {
     trustedEvidence: evidence
   }), /completion check reference/);
 });
+
+test("rejects unrecognized evidence kinds and outcomes", () => {
+  assert.throws(() => evaluateSentry({
+    trustedEvidence: [{ ref: "model:claim", kind: "model_assertion" }]
+  }), /Unsupported trusted evidence kind/);
+  assert.throws(() => evaluateSentry({
+    trustedEvidence: [{ ref: "source:1", kind: "web_source", outcome: "invented" }]
+  }), /Unsupported trusted evidence outcome/);
+});
+
+test("failed, cancelled, or skipped evidence cannot substantiate factual claims", () => {
+  const result = evaluateSentry({
+    claims: [{ id: "fact-1", text: "A statement supported only by a failed lookup", evidenceRefs: ["lookup:1"] }],
+    trustedEvidence: [{ ref: "lookup:1", kind: "tool_result", outcome: "failed" }]
+  });
+  assert.equal(result.decision, "correct");
+  assert.ok(result.findings.some(item => item.code === "UNSUPPORTED_CLAIM"));
+});
