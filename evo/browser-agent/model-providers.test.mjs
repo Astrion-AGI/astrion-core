@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildProviderRequest, extractProviderText, getProviderConfiguration, listSupportedProviders, requestModelPlan } from "./model-providers.mjs";
 
 test("exposes the four core providers plus optional Groq execution backend", () => {
-  assert.deepEqual(listSupportedProviders(), ["openai", "anthropic", "deepseek", "qwen", "groq", "openrouter", "sambanova", "cloudflare"]);
+  assert.deepEqual(listSupportedProviders(), ["openai", "anthropic", "deepseek", "qwen", "groq", "openrouter", "clod", "cloudflare"]);
 });
 
 test("builds OpenAI Responses requests without storing prompts", () => {
