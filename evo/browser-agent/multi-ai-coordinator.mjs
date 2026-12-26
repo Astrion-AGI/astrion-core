@@ -85,11 +85,11 @@ function validateTask(task) {
   }
   if (!DOMAINS.has(task.domain)) throw new TypeError("Coordinator domain must be research, skills or engineering.");
   const objective = boundedString(task.objective, "Objective", 1000);
-  const context = task.context === undefined ? "" : boundedString(task.context, "Context", 3000);
+  const context = task.context === undefined ? "" : boundedString(task.context, "Context", 2500);
   const evidence = task.evidence === undefined ? [] : task.evidence;
   if (!Array.isArray(evidence) || evidence.length > 12 ||
-      evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 1000)) {
-    throw new TypeError("Evidence must contain at most 12 bounded text items.");
+      evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 700)) {
+    throw new TypeError("Evidence must contain at most 12 text items of at most 700 characters.");
   }
   return { domain: task.domain, objective, context, evidence: evidence.map(item => item.trim()) };
 }
