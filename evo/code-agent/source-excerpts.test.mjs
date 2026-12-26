@@ -3,9 +3,30 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { extractReviewExcerpts } from "./source-excerpts.mjs";
 
-const mainSource = await readFile(new URL("../../games/astrion-racing/scripts/main.gd", import.meta.url), "utf8");
-const racingRegression = await readFile(new URL("../../games/astrion-racing/tests/racing_regression.gd", import.meta.url), "utf8");
-
+const mainSource = [
+  "extends Node3D",
+  "const AI_SPEED_PRESETS = [20.0, 25.0, 30.0]",
+  "var opponent_cars: Array[Node3D] = []",
+  "var difficulty_level := 1",
+  "",
+  "func _build_opponents():",
+  "    var opponent_count := 3",
+  "    return opponent_count",
+  "",
+  "func _update_opponent_pose(index: int):",
+  "    var opponent_speed := AI_SPEED_PRESETS[difficulty_level]",
+  "    return opponent_speed",
+  "",
+  "func _get_race_position():",
+  "    return opponent_cars.size() + 1",
+  "",
+  "func _cycle_difficulty():",
+  "    difficulty_level = (difficulty_level + 1) % AI_SPEED_PRESETS.size()",
+  "",
+  "func _filler():",
+  ...Array(1_000).fill("    # deterministic simulation fixture padding")
+].join("\n") + "\n";
+const racingRegression = "extends SceneTree\nfunc _initialize():\n    assert(true)\n";
 function bytes(value) {
   return Buffer.byteLength(value, "utf8");
 }
