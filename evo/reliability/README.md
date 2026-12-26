@@ -24,3 +24,7 @@ Example evidence:
 
 ## Important limits
 This is a deterministic guard library, not an autonomous agent or a neural-network modification. A host must integrate it into its task lifecycle and persist state across restarts. Evidence must come from trusted execution systems; a model's own assertion is not independent verification. Production integration and CI verification are separate steps.
+
+## Engineering task integration
+
+The E.V.O. engineering orchestrator imports `validateCompletion` from this controller and applies it before transitioning a task to `ready_for_review`. A task cannot be presented as review-ready without `verified: true`, a non-empty artifact reference, and at least one recorded check. This is a deterministic completion gate; it does not prove that a test is trustworthy unless the host supplies genuine execution evidence.
