@@ -38,3 +38,7 @@ The E.V.O. autonomous code agent uses SENTRY to reject generated or repaired pro
 ## Evidence trust boundary
 
 The host-side append-only registry is exported as `SentryEvidenceRegistry`. It records observed tool results, CI outcomes, and host-verified artifacts. See [EVIDENCE-REGISTRY.md](./EVIDENCE-REGISTRY.md). The registry object must remain private to the application host; this code does not authenticate callers.
+
+## Host response boundary
+
+Use `reviewModelResponse()` to evaluate a completed model response before delivery. It requires a host-controlled `SentryEvidenceRegistry`, actual response text, and an explicit claim-inventory completeness signal. It never accepts a caller-supplied evidence array. Use `assertModelResponseAcceptable()` when a non-accept result should block delivery. See [SENTRY.md](./SENTRY.md) and [EVIDENCE-REGISTRY.md](./EVIDENCE-REGISTRY.md).
