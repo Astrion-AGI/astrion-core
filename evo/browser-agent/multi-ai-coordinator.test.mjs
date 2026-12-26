@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
-import { coordinateTask, createCoordinatorStore } from "./multi-ai-coordinator.mjs";
+import { coordinateTask, createCoordinatorStore, resolveCoordinatorDecision } from "./multi-ai-coordinator.mjs";
 
 const env = {
   ASTRION_GROQ_API_KEY: "groq-test-secret",
@@ -70,6 +70,10 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
     assert.equal(result.workers.finalAuditor.provider, "cloudflare");
     assert.equal(calls[1].body.messages[1].content.includes("groqProposal"), true);
     assert.equal(result.status, "reviewed_pending_owner");
+    assert.equal(result.decision.unanimousModelVote, true);
+    assert.equal(result.decision.reviewerCount, 3);
+    assert.deepEqual(result.decision.blockingFindings, []);
+    assert.equal(result.decision.evidenceGaps.length, 1);
     assert.equal(result.context, "Compare evidence and constraints");
     assert.match(result.evidence[1], /REDACTED_EMAIL/);
     assert.deepEqual(result.authority, { mayExecute: false, mayWriteFiles: false, mayApprove: false, requiresOwnerApproval: true });
@@ -142,4 +146,35 @@ test("returns empty coordinator history before the first run", async () => {
     assert.deepEqual(await store.list(), []);
     assert.deepEqual(await store.list(0), []);
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("deterministic arbitration blocks dissent, corrections and safety concerns", () => {
+  const dissenting = resolveCoordinatorDecision({
+    review: { ...review, disagreements: ["Proposal exceeds the requested scope"] },
+    audit,
+    finalAudit
+  });
+  assert.equal(dissenting.status, "revision_required");
+  assert.equal(dissenting.unanimousModelVote, true);
+  assert.deepEqual(dissenting.blockingFindings, [{
+    provider: "openrouter", type: "disagreements", findings: ["Proposal exceeds the requested scope"]
+  }]);
+
+  const safetyBlock = resolveCoordinatorDecision({
+    review,
+    audit: { ...audit, approvedForHumanReview: false, safetyConcerns: ["Unapproved external action"] },
+    finalAudit
+  });
+  assert.equal(safetyBlock.status, "revision_required");
+  assert.equal(safetyBlock.unanimousModelVote, false);
+  assert.equal(safetyBlock.blockingFindings.length, 2);
+});
+
+test("missing evidence remains visible as a caveat without being mislabeled as model dissent", () => {
+  const decision = resolveCoordinatorDecision({ review, audit, finalAudit });
+  assert.equal(decision.status, "reviewed_pending_owner");
+  assert.equal(decision.blockingFindings.length, 0);
+  assert.deepEqual(decision.evidenceGaps, [{
+    provider: "openrouter", findings: ["Primary source"]
+  }]);
 });
