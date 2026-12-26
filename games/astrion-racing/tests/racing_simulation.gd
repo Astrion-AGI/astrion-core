@@ -47,6 +47,8 @@ func _run_simulation() -> void:
 	_assert(circuit_lights != null and circuit_lights.multimesh.instance_count == 16, "The circuit must include paired trackside light poles.")
 	_assert(start_arch != null and start_arch.get_child_count() >= 5, "The start/finish line must have a complete overhead arch.")
 	_assert(start_arch.find_child("StartFinishBranding", true, false) is Label3D, "The start/finish gantry must carry original ASTRION racing identity.")
+	var grandstand := race.find_child("ASTRIONGrandstand", true, false) as Node3D
+	_assert(grandstand != null and grandstand.position.is_equal_approx(Vector3(54.0, 0.0, -195.0)), "The grandstand must sit beside the start straight in the venue composition.")
 	var pit_complex := race.find_child("ASTRIONPitComplex", true, false) as Node3D
 	_assert(pit_complex != null and pit_complex.find_child("VenueBranding", true, false) is Label3D, "The pit complex must display original ASTRION venue branding.")
 
