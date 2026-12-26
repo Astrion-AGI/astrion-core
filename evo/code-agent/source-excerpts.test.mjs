@@ -102,3 +102,11 @@ test("Racing CI evidence rejects a source commit with no matching validation", (
     { name: "Unrelated workflow", status: "completed", conclusion: "success", started_at: "2026-12-26T18:00:00Z" }
   ]), /latest completed successful Godot validation/);
 });
+
+
+test("live Racing runner requests a bounded full page of check-run evidence", async () => {
+  const runnerPath = fileURLToPath(new URL("./live-racing-proposal.mjs", import.meta.url));
+  const runner = await readFile(runnerPath, "utf8");
+  assert.match(runner, /\/check-runs\?per_page=100/);
+  assert.match(runner, /selectLatestRacingValidationRuns\(checkData\.check_runs/);
+});
