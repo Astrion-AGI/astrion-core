@@ -88,6 +88,7 @@ func _ready() -> void:
 	_build_track()
 	_build_scenery()
 	_build_distant_landscape()
+	_build_city_skyline()
 	_build_venue()
 	_build_start_arch()
 	_build_car()
@@ -116,24 +117,24 @@ func _build_world() -> void:
 	world_environment.background_mode = Environment.BG_SKY
 	world_environment.sky = Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.12, 0.25, 0.46)
-	sky_material.sky_horizon_color = Color(0.68, 0.78, 0.86)
-	sky_material.ground_bottom_color = Color(0.075, 0.11, 0.12)
-	sky_material.ground_horizon_color = Color(0.28, 0.34, 0.32)
+	sky_material.sky_top_color = Color(0.006, 0.012, 0.035)
+	sky_material.sky_horizon_color = Color(0.045, 0.075, 0.12)
+	sky_material.ground_bottom_color = Color(0.008, 0.012, 0.022)
+	sky_material.ground_horizon_color = Color(0.025, 0.045, 0.07)
 	sky_material.sun_angle_max = 24.0
 	sky_material.sun_curve = 0.18
 	world_environment.sky.sky_material = sky_material
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	world_environment.ambient_light_color = Color(0.55, 0.64, 0.78)
-	world_environment.ambient_light_energy = 0.72
+	world_environment.ambient_light_color = Color(0.20, 0.27, 0.42)
+	world_environment.ambient_light_energy = 0.42
 	world.environment = world_environment
 	add_child(world)
 
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
-	sun.light_energy = 1.25
-	sun.light_color = Color(1.0, 0.94, 0.84)
+	sun.rotation_degrees = Vector3(-24.0, -28.0, 0.0)
+	sun.light_energy = 0.22
+	sun.light_color = Color(0.34, 0.48, 0.78)
 	sun.shadow_enabled = true
 	add_child(sun)
 
@@ -506,6 +507,96 @@ func _build_distant_landscape() -> void:
 	fixture_material.emission_energy_multiplier = 0.7
 	fixtures.material_override = fixture_material
 	add_child(fixtures)
+
+
+func _build_city_skyline() -> void:
+	# Original illuminated skyline: high-rise silhouettes and thousands of batched
+	# emissive windows create a dense night-race backdrop without per-window nodes.
+	var building_mesh := BoxMesh.new()
+	building_mesh.size = Vector3(1.0, 1.0, 1.0)
+	var building_batch := MultiMesh.new()
+	building_batch.transform_format = MultiMesh.TRANSFORM_3D
+	building_batch.use_colors = true
+	building_batch.mesh = building_mesh
+	const BUILDING_COUNT := 42
+	building_batch.instance_count = BUILDING_COUNT
+	var building_palette: Array[Color] = [
+		Color(0.035, 0.055, 0.09), Color(0.055, 0.07, 0.105),
+		Color(0.075, 0.085, 0.12), Color(0.025, 0.045, 0.075)
+	]
+	var window_mesh := BoxMesh.new()
+	window_mesh.size = Vector3(0.82, 0.92, 0.07)
+	var warm_transforms: Array[Transform3D] = []
+	var cool_transforms: Array[Transform3D] = []
+	for index in range(BUILDING_COUNT):
+		var angle := TAU * float(index) / float(BUILDING_COUNT)
+		var radius := 224.0 + float((index * 13) % 7) * 8.0
+		var width := 10.0 + float((index * 7) % 5) * 2.4
+		var depth := 9.0 + float((index * 11) % 4) * 2.0
+		var height := 22.0 + float((index * 17) % 13) * 2.5
+		var center := Vector3(cos(angle) * radius, height * 0.5 - 0.5, sin(angle) * radius)
+		var facing := Basis(Vector3.UP, PI * 0.5 - angle)
+		var building_basis := facing.scaled(Vector3(width, height, depth))
+		building_batch.set_instance_transform(index, Transform3D(building_basis, center))
+		building_batch.set_instance_color(index, building_palette[index % building_palette.size()])
+		var floors := int(height / 2.6)
+		for floor_index in range(floors):
+			for column_index in range(3):
+				if (index * 17 + floor_index * 5 + column_index * 3) % 5 == 0:
+					continue
+				var local_window := Vector3(
+					(float(column_index) - 1.0) * width * 0.27,
+					-floor_index * 2.45 - height * 0.5 + 2.2,
+					-depth * 0.5 - 0.06
+				)
+				var window_transform := Transform3D(facing, center + facing * local_window)
+				if (index + floor_index + column_index) % 4 == 0:
+					cool_transforms.append(window_transform)
+				else:
+					warm_transforms.append(window_transform)
+	var facade_material := _material(Color.WHITE, 0.82)
+	facade_material.vertex_color_use_as_albedo = true
+	var buildings := MultiMeshInstance3D.new()
+	buildings.name = "ASTRIONCityBuildings"
+	buildings.multimesh = building_batch
+	buildings.material_override = facade_material
+	add_child(buildings)
+
+	var warm_batch := MultiMesh.new()
+	warm_batch.transform_format = MultiMesh.TRANSFORM_3D
+	warm_batch.mesh = window_mesh
+	warm_batch.instance_count = warm_transforms.size()
+	for index in range(warm_transforms.size()):
+		warm_batch.set_instance_transform(index, warm_transforms[index])
+	var warm_material := StandardMaterial3D.new()
+	warm_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	warm_material.albedo_color = Color(1.0, 0.67, 0.29)
+	warm_material.emission_enabled = true
+	warm_material.emission = Color(1.0, 0.48, 0.13)
+	warm_material.emission_energy_multiplier = 2.2
+	var warm_windows := MultiMeshInstance3D.new()
+	warm_windows.name = "CityWindowsWarm"
+	warm_windows.multimesh = warm_batch
+	warm_windows.material_override = warm_material
+	add_child(warm_windows)
+
+	var cool_batch := MultiMesh.new()
+	cool_batch.transform_format = MultiMesh.TRANSFORM_3D
+	cool_batch.mesh = window_mesh
+	cool_batch.instance_count = cool_transforms.size()
+	for index in range(cool_transforms.size()):
+		cool_batch.set_instance_transform(index, cool_transforms[index])
+	var cool_material := StandardMaterial3D.new()
+	cool_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cool_material.albedo_color = Color(0.18, 0.68, 1.0)
+	cool_material.emission_enabled = true
+	cool_material.emission = Color(0.035, 0.34, 1.0)
+	cool_material.emission_energy_multiplier = 2.0
+	var cool_windows := MultiMeshInstance3D.new()
+	cool_windows.name = "CityWindowsCool"
+	cool_windows.multimesh = cool_batch
+	cool_windows.material_override = cool_material
+	add_child(cool_windows)
 
 func _build_venue() -> void:
 	# A compact pit complex and grandstand turn the empty oval into a recognisable
