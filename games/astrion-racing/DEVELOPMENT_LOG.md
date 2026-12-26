@@ -146,3 +146,10 @@
 - Added five metallic spoke elements to each wheel mount, including the front steering pivots.
 - Geometry is generated in Godot from primitive meshes and shared materials; no external or paid assets were introduced.
 - This is a more detailed procedural prototype, not final sculpted/photoreal vehicle art. Visual capture, parser/regression checks and Android export must run against this commit before acceptance; Galaxy A07 performance remains unmeasured.
+
+
+## Validation correction — 2026-12-26
+
+- The first full Godot run confirmed import, scene startup, and racing-control regressions, then exposed an outdated simulation assertion: the detailed player-car pass legitimately increased the shared primitive-material cache beyond its old `<25` ceiling.
+- Updated the deterministic simulation budget to `<40` to accommodate the added original aero/rim material variants while still enforcing bounded shared-material reuse. The rerun of the older workflow revision remained pinned to its original source SHA, so a fresh pull-request run is required to validate this correction against the current branch head.
+- No Android-device performance claim is made until the fresh Android export and profiling steps complete.
