@@ -10,7 +10,7 @@ import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent
 import { generateReviewedCodeProposal, attachReviewedProposal } from "../code-agent/coordinated-code-agent.mjs";
 import { validateCodeTask } from "../code-agent/write-policy.mjs";
 import { extractReviewExcerpts } from "../code-agent/source-excerpts.mjs";
-import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
+import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, assertReviewedArtifactBinding } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
@@ -180,6 +180,7 @@ async function execute(row) {
   if (request?.workspace === "apply") {
     if (!row.requested_by) throw new Error("An authenticated owner is required to apply engineering changes.");
     const stored = await engineeringTaskStore.get(payload.taskId);
+    if (stored?.snapshot) assertReviewedArtifactBinding(stored.snapshot);
     if (!stored || stored.requested_by !== row.requested_by ||
         stored.snapshot.state !== "executing" ||
         stored.snapshot.proposalHash !== payload.approval?.taskHash ||
