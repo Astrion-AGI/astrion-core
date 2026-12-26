@@ -90,8 +90,7 @@ export function attachEngineeringProposal(task, proposal, { actor, at = new Date
   if ((task.sentryFailureEvents || []).length > 0 && proposedStrategy === undefined) throw new Error("A proposed strategy is required when this task has verified SENTRY failure history.");
   if (proposedStrategy !== undefined) {
     const memory = SentryFailureMemory.restore({ events: task.sentryFailureEvents || [], trustedEvidence: task.sentryEvidence || [], verifiedByHost: true });
-    const prior = memory.priorFailuresFor(proposedStrategy);
-    const evaluation = evaluateSentry({ proposedStrategy, priorFailures: prior });
+    const evaluation = evaluateSentry({ proposedStrategy, failureMemory: memory });
     if (evaluation.decision !== "accept") throw new Error("E.V.O. SENTRY " + evaluation.decision + ": " + evaluation.findings.map(item => item.code).join(", "));
   }
   if (!Number.isInteger(repairAttempt) || repairAttempt < 0 || repairAttempt > 2) throw new Error("Repair attempt must be between zero and two.");
