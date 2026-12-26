@@ -231,7 +231,26 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
   }
   const data = await response.json();
   const output = extractProviderText(provider, data);
-  if (!output) throw new Error("The AI planner returned no plan. Try again.");
+  if (!output) {
+    const choice = data?.choices?.[0];
+    const message = choice?.message;
+    const content = message?.content;
+    const contentType = Array.isArray(content) ? "array" : content === null ? "null" : typeof content;
+    const contentLength = typeof content === "string" ? content.length
+      : Array.isArray(content) ? content.length : 0;
+    const diagnostic = [
+      "finish_reason=" + String(choice?.finish_reason ?? "unknown"),
+      "content_type=" + contentType,
+      "content_length=" + contentLength,
+      "reasoning_present=" + Boolean(message?.reasoning),
+      "refusal_present=" + Boolean(message?.refusal),
+      "tool_calls_present=" + Boolean(message?.tool_calls?.length)
+    ].join(", ");
+    const error = new Error(provider + " returned no plan text (" + diagnostic + ").");
+    error.provider = provider;
+    error.statusCode = 502;
+    throw error;
+  }
   const guardedOutput = evaluateAiProposal({
     provider,
     action: "classify",
