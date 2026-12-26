@@ -38,7 +38,7 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   const taskId = "task-workspace-001";
   const task = { objective: "Add a small generated helper and Godot source file", files: [
     { path: "evo/code-agent/generated.mjs", operation: "create", content: "export const generated = 42;\n" },
-    { path: "games/astrion-racing/scripts/lab/generated_test.gd", operation: "create", content: "extends Node\\nvar generated_value := 42\\n" }
+    { path: "games/astrion-racing/scripts/lab/generated_test.gd", operation: "create", content: "extends Node\nvar generated_value := 42\n" }
   ] };
   const normalized = { objective: task.objective, files: task.files };
   const ownerId = "00000000-0000-4000-8000-000000000001";
