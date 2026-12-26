@@ -80,3 +80,13 @@ test("registry refuses model-authored observers even for otherwise allowed evide
     ref: "source:model", kind: "web_source", observer: "assistant", outcome: "observed"
   }), /Model-authored evidence cannot be registered/);
 });
+
+test("records test and check outcomes with strict success states", () => {
+  const registry = new SentryEvidenceRegistry();
+  registry.recordTestResult({ ref: "test:1", testName: "node test suite", status: "success" });
+  registry.recordCheckResult({ ref: "check:1", checkName: "type check", status: "failed" });
+  assert.deepEqual(registry.snapshot().map(item => item.outcome), ["success", "failed"]);
+  assert.throws(() => registry.recordTestResult({
+    ref: "test:2", testName: "node test suite", status: "maybe"
+  }), /Test result status/);
+});
