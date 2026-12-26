@@ -1,5 +1,5 @@
 // Provider-neutral model gateway for independent E.V.O.
-import { evaluateAiProposal } from "../../../../evo/security/ai-security-guardian.mjs";
+import { evaluateAiProposal } from "./ai-security-guardian.mjs";
 // Server-side adapters may call explicitly configured providers; browser code never receives provider credentials.
 export type ModelPurpose = "summarize" | "classify" | "research" | "draft" | "improve";
 export interface ModelRequest {
