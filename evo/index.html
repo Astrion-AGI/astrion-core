@@ -404,6 +404,7 @@ $("workspaceTaskRefresh").onclick = async () => {
     lastEngineeringTaskState = task.state;
     lastEngineeringTaskObjective = task.objective;
     lastEngineeringTaskProposalHash = task.proposalHash || null;
+    lastWorkspaceHeadSha = task.proposalBaseSha || lastWorkspaceHeadSha;
     lastProposedGoal = task.objective;
     lastProposedTask = task.proposal || null;
     lastTestOutput = task.result?.testOutput || "";
@@ -415,7 +416,11 @@ $("workspaceTaskRefresh").onclick = async () => {
     if (task.state === "awaiting_approval" && !lastWorkspaceTaskId) {
       $("workspaceBranch").value = "evo/task-" + lastEngineeringTaskId.slice(5);
       const inspection = await waitWorkspaceCommand("workspace_status");
-      lastWorkspaceHeadSha = inspection.result?.headSha || null;
+      const currentHead = inspection.result?.headSha || null;
+      if (task.proposalBaseSha && currentHead !== task.proposalBaseSha) {
+        throw new Error("The Codespace base commit changed after review. Generate a fresh source-bound proposal before approval.");
+      }
+      lastWorkspaceHeadSha = task.proposalBaseSha || currentHead;
     }
     if (task.state === "executing") {
       try {
@@ -456,16 +461,30 @@ $("workspaceGenerate").onclick = async () => {
     lastProposedTask = null;
     lastTestOutput = "";
     $("workspaceRepair").disabled = true;
-    status("workspaceCommandStatus", "E.V.O. is reading the selected repository files…");
-    const files = await readCodeSnapshots();
-    status("workspaceCommandStatus", "Sending bounded source context to the coding model…");
-    const row = await waitWorkspaceCommand("code_generate", { goal, files });
-    const proposal = row.result?.proposal;
-    if (!proposal?.files?.length) throw new Error("The coding model returned no usable file proposal.");
-    lastProposedTask = proposal;
-    await attachEngineeringProposal(proposal);
-    $("workspaceFiles").value = JSON.stringify(proposal.files, null, 2);
-    status("workspaceCommandStatus", "Code proposal generated and saved to the persistent task. Review the exact file changes, then approve them below. No files have been written.");
+    const paths = [...new Set($("workspaceSourcePaths").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean))];
+    if (!paths.length || paths.length > 8) throw new Error("Select 1–8 relevant source files for independent review.");
+    const domain = paths.every(filePath => filePath.startsWith("games/astrion-racing/")) ? "racing" : "engineering";
+    if (domain === "racing" && paths.some(filePath => !filePath.startsWith("games/astrion-racing/"))) {
+      throw new Error("ASTRION Racing review accepts only files inside games/astrion-racing.");
+    }
+    status("workspaceCommandStatus", "Groq is generating a bounded proposal; OpenRouter, CLōD and Cloudflare will independently review the exact source and proposal.");
+    const row = await waitWorkspaceCommand("engineering_task_coordinate_proposal", {
+      taskId: lastEngineeringTaskId, domain, paths, context: "", evidence: []
+    }, 240000);
+    const result = row.result || {};
+    if (result.attached !== true || !result.task?.proposal?.files?.length) {
+      workspaceOutput(result.review || result);
+      lastProposedTask = null;
+      status("workspaceCommandStatus", "The independent review blocked this proposal. No files were written; inspect the reviewer findings before another attempt.", true);
+      return;
+    }
+    lastProposedTask = result.task.proposal;
+    lastEngineeringTaskProposalHash = result.task.proposalHash;
+    lastEngineeringTaskState = result.task.state;
+    lastWorkspaceHeadSha = result.task.proposalBaseSha;
+    $("workspaceFiles").value = JSON.stringify(result.task.proposal.files, null, 2);
+    workspaceOutput({ task: result.task, review: result.review });
+    status("workspaceCommandStatus", "All three independent reviewers accepted the exact source-bound proposal. It is attached for your approval; no files have been written.");
   } catch (e) { status("workspaceCommandStatus", e.message, true); }
   finally { $("workspaceGenerate").disabled = false; }
 };
