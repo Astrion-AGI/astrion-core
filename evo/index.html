@@ -493,19 +493,33 @@ $("workspaceRepair").onclick = async () => {
   $("workspaceRepair").disabled = true;
   try {
     if (lastEngineeringTaskState === "repairing") await persistEngineeringTransition("planning", "E.V.O. is planning a bounded repair from the captured test failure.");
-    const files = await readCodeSnapshots(lastWorkspaceTaskId, lastProposedTask.files.map(file => file.path));
     const attempt = lastRepairAttempt + 1;
-    const row = await waitWorkspaceCommand("code_repair", {
-      goal: lastProposedGoal, previousTask: lastProposedTask, files,
-      testOutput: lastTestOutput.slice(-24000), attempt
-    });
-    const proposal = row.result?.proposal;
-    if (!proposal?.files?.length) throw new Error("E.V.O. could not produce a safe repair from the supplied test evidence.");
-    lastProposedTask = proposal;
+    const paths = lastProposedTask.files.map(file => file.path);
+    const domain = paths.every(filePath => filePath.startsWith("games/astrion-racing/")) ? "racing" : "engineering";
+    const row = await waitWorkspaceCommand("engineering_task_coordinate_proposal", {
+      taskId: lastEngineeringTaskId,
+      domain,
+      paths,
+      context: "Repair the exact previously approved proposal using the captured regression failure.",
+      evidence: ["The prior approved change failed the fixed test suite; attempt " + attempt + " of 2."],
+      previousProposal: lastProposedTask,
+      testOutput: lastTestOutput.slice(-24000),
+      attempt
+    }, 240000);
+    const result = row.result || {};
+    if (result.attached !== true || !result.task?.proposal?.files?.length) {
+      workspaceOutput(result.review || result);
+      status("workspaceCommandStatus", "The independent reviewers blocked this repair. No repair was written; inspect their findings.", true);
+      return;
+    }
+    lastProposedTask = result.task.proposal;
+    lastEngineeringTaskProposalHash = result.task.proposalHash;
+    lastEngineeringTaskState = result.task.state;
+    lastWorkspaceHeadSha = result.task.proposalBaseSha;
     lastRepairAttempt = attempt;
-    await attachEngineeringProposal(proposal);
-    $("workspaceFiles").value = JSON.stringify(proposal.files, null, 2);
-    status("workspaceCommandStatus", "Repair proposal " + attempt + " of 2 is saved to the persistent task. Review and approve it for the same isolated worktree.");
+    $("workspaceFiles").value = JSON.stringify(result.task.proposal.files, null, 2);
+    workspaceOutput({ task: result.task, review: result.review });
+    status("workspaceCommandStatus", "Repair proposal " + attempt + " of 2 passed independent review and is ready for owner approval. No files have been written.");
   } catch (e) { status("workspaceCommandStatus", e.message, true); }
   finally { $("workspaceRepair").disabled = !lastTestOutput || lastRepairAttempt >= 2; }
 };
