@@ -130,12 +130,25 @@ test("reliability gate blocks review completion without verifiable artifact and 
   task = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash });
   task = transitionEngineeringTask(task, { to: "executing", actor: owner, message: "Approved.", at });
   task = transitionEngineeringTask(task, { to: "testing", actor: "worker", message: "Tests started.", at });
-  assert.throws(() => transitionEngineeringTask(task, { to: "ready_for_review", actor: "worker", message: "All done.", at }), /Completion is not established/);
+  const evidence = { artifactRef: "artifact:task-operator-0001", checkRefs: ["ci:task-operator-0001"] };
+  assert.throws(() => transitionEngineeringTask(task, {
+    to: "ready_for_review", actor: "worker", message: "All done.", evidence, at
+  }), /host evidence registry required/);
+  const failedRegistry = new SentryEvidenceRegistry();
+  failedRegistry.recordArtifact({ ref: evidence.artifactRef, artifactType: "engineering task", verifiedByHost: true });
+  failedRegistry.recordCiRun({ ref: evidence.checkRefs[0], workflow: "engineering tests", conclusion: "failure" });
+  assert.throws(() => transitionEngineeringTask(task, {
+    to: "ready_for_review", actor: "worker", message: "Tests passed.", evidence, evidenceRegistry: failedRegistry, at
+  }), /FALSE_COMPLETION/);
+  const registry = new SentryEvidenceRegistry();
+  registry.recordArtifact({ ref: evidence.artifactRef, artifactType: "engineering task", verifiedByHost: true });
+  registry.recordCiRun({ ref: evidence.checkRefs[0], workflow: "engineering tests", conclusion: "success" });
   const completed = transitionEngineeringTask(task, {
     to: "ready_for_review", actor: "worker", message: "Implementation verified.",
-    evidence: { verified: true, artifact: "worktree:evo/task-operator-0001", checks: ["node --test passed"] }, at
+    evidence, evidenceRegistry: registry, at
   });
   assert.equal(completed.state, "ready_for_review");
-  assert.equal(completed.result.verified, true);
+  assert.equal(completed.result.artifactRef, evidence.artifactRef);
+  assert.equal(completed.result.sentryEvaluation.decision, "accept");
 });
 
