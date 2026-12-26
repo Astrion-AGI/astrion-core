@@ -68,7 +68,7 @@ test("live Racing workflow is manual-only, read-only and preserves daily free-ti
   const workflowPath = fileURLToPath(new URL("../../.github/workflows/evo-live-racing-proposal.yml", import.meta.url));
   const workflow = await readFile(workflowPath, "utf8");
   assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /if: github\\.ref == 'refs\\/heads\\/main'/);
+  assert.match(workflow, /if: github\.ref == 'refs\/heads\/main'/);
   assert.doesNotMatch(workflow, /^\s*(?:push|pull_request):/m);
   assert.match(workflow, /contents: read/);
   assert.match(workflow, /checks: read/);
