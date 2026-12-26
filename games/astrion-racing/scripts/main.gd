@@ -890,9 +890,35 @@ func _resolve_auto_quality() -> int:
 	return 1 if OS.get_name() == "Android" else 2
 
 func _apply_quality(profile: int) -> void:
-	# Performance avoids real-time directional shadows; higher profiles enable them.
-	sun.shadow_enabled = profile >= 2
-	world_environment.ambient_light_energy = 0.8 if profile == 1 else 0.65 if profile == 2 else 0.72
+	# Tiered visual effects: keep the Android Compatibility path conservative,
+	# while the desktop Forward+ target receives the full cinematic treatment.
+	var is_android := OS.get_name() == "Android"
+	var is_desktop_forward := not is_android
+	var selected_profile := clampi(profile, 1, 3)
+
+	sun.shadow_enabled = selected_profile >= 2
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if selected_profile >= 3 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.shadow_bias = 0.035 if selected_profile >= 3 else 0.06
+	sun.shadow_normal_bias = 1.2 if selected_profile >= 3 else 1.8
+	sun.light_energy = 1.15 if selected_profile == 1 else 1.25 if selected_profile == 2 else 1.35
+
+	world_environment.ambient_light_energy = 0.78 if selected_profile == 1 else 0.68 if selected_profile == 2 else 0.62
+	world_environment.tonemap_exposure = 1.0 if selected_profile == 1 else 1.05 if selected_profile == 2 else 1.1
+	world_environment.tonemap_white = 1.0 if selected_profile == 1 else 1.15
+
+	# Glow makes emissive headlights, circuit fixtures and nitro plumes read as light.
+	# Compatibility mobile keeps this disabled until a device profile proves it affordable.
+	world_environment.glow_enabled = is_desktop_forward and selected_profile >= 2
+	world_environment.glow_intensity = 0.42 if selected_profile == 2 else 0.62
+	world_environment.glow_strength = 0.75 if selected_profile == 2 else 0.9
+	world_environment.glow_bloom = 0.08 if selected_profile == 2 else 0.14
+
+	# SSAO adds contact depth to the desktop Ultra tier; it is deliberately excluded
+	# from Android's GL Compatibility renderer.
+	world_environment.ssao_enabled = is_desktop_forward and selected_profile >= 3
+	world_environment.ssao_radius = 1.4
+	world_environment.ssao_intensity = 1.25
+	world_environment.ssao_power = 1.35
 
 func _toggle_pause() -> void:
 	if race_finished:
