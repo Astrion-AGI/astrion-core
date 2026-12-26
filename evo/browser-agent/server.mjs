@@ -8,6 +8,7 @@ import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs"
 import { validateAction, isBlockedButton, isBlockedLink, isSensitiveInput, assertApprovalPage } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 import { generateNextAction, browserSentryRuntime, restoreBrowserSentryRuntime } from "./planner.mjs";
+import { recordBrowserActionOutcome } from "./sentry-outcomes.mjs";
 import { getProviderConfiguration } from "./model-providers.mjs";
 import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
 import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-policy.mjs";
@@ -279,27 +280,15 @@ async function execute(id) {
       actionCompleted = true;
     }
     if (actionCompleted) {
-      browserSentryRuntime.evidenceRegistry.recordObservedResult({
-        ref: "browser-action:" + crypto.randomUUID(), kind: "action_result",
-        observer: "evo-browser-agent", outcome: "success"
-      });
+      recordBrowserActionOutcome(browserSentryRuntime, { strategy, outcome: "success" });
       await persistBrowserSentry();
     }
     return { completed: true, action: a, page: await inspect(), sentry: { failurePatterns: browserSentryRuntime.failureMemory.size } };
   } catch (error) {
     if (attempted && !actionCompleted) {
-      const evidence = browserSentryRuntime.evidenceRegistry.recordObservedResult({
-        ref: "browser-action:" + crypto.randomUUID(), kind: "action_result",
-        observer: "evo-browser-agent", outcome: "failed"
-      });
-      browserSentryRuntime.recordVerifiedFailure({
-        strategy, failureCode: "BROWSER_ACTION_FAILED",
-        summary: "The browser host observed the approved action fail during execution.",
-        evidenceRefs: [evidence.ref]
-      });
+      const recorded = recordBrowserActionOutcome(browserSentryRuntime, { strategy, outcome: "failed" });
       await persistBrowserSentry();
-      const repeated = browserSentryRuntime.failureMemory.findRepeatedStrategy(strategy);
-      error.sentry = { recorded: true, occurrences: repeated[0]?.occurrenceCount || 1, blockedAfterRepeatedFailure: (repeated[0]?.occurrenceCount || 1) >= 2 };
+      error.sentry = recorded;
     }
     throw error;
   }
