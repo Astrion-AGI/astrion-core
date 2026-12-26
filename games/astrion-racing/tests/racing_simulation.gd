@@ -38,8 +38,8 @@ func _run_simulation() -> void:
 	_assert(sculpted_body != null and sculpted_body.mesh is ArrayMesh and sculpted_body.mesh.get_surface_count() == 1, "The player car must use a continuous custom multi-section body shell.")
 	var canopy := race.find_child("HypercarCanopy", true, false) as MeshInstance3D
 	_assert(canopy != null and canopy.mesh is ArrayMesh, "The hero car must use a tapered multi-section glasshouse rather than an ellipsoid cabin.")
-	var brake_discs := race.car.find_children("BrakeDisc", "MeshInstance3D", true, false)
-	var brake_calipers := race.car.find_children("BrakeCaliper", "MeshInstance3D", true, false)
+	var brake_discs: Array = race.car.find_children("BrakeDisc", "MeshInstance3D", true, false)
+	var brake_calipers: Array = race.car.find_children("BrakeCaliper", "MeshInstance3D", true, false)
 	_assert(brake_discs.size() == 4 and brake_calipers.size() == 4, "All four hero-car wheels must include visible brake discs and calipers.")
 	_assert(race.player_wheel_meshes[1].mesh is TorusMesh, "The player car must use ring-shaped alloy wheel faces.")
 	_assert(race.opponent_wheel_meshes.size() == 3, "Each opponent must have an animated wheel set.")
