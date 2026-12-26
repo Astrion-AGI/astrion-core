@@ -11,6 +11,7 @@ export {
 } from "./sentry.mjs";
 
 export { SentryEvidenceRegistry } from "./evidence-registry.mjs";
+export { SentryFailureMemory } from "./failure-memory.mjs";
 export { reviewModelResponse, assertModelResponseAcceptable } from "./response-gate.mjs";
 export { reviewWithIndependentCritic } from "./independent-critic.mjs";
 export { evaluateConfidenceCalibration } from "./calibration.mjs";
