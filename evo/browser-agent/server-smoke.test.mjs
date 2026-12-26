@@ -154,9 +154,11 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const coordinatorStatusResponse = await fetch(base + "/coordinator/status", { headers: { Cookie: `evo_session=${sessionCookie}` } });
     assert.equal(coordinatorStatusResponse.status, 200);
     const coordinatorStatus = await coordinatorStatusResponse.json();
-    assert.equal(coordinatorStatus.ready, false, "both free-tier workers must be configured before coordination");
+    assert.equal(coordinatorStatus.ready, false, "all three free-tier workers must be configured before coordination");
     assert.equal(coordinatorStatus.groqReady, false);
     assert.equal(coordinatorStatus.openrouterReady, true);
+    assert.equal(coordinatorStatus.sambanovaReady, false);
+    assert.equal(coordinatorStatus.sambanovaDailySafetyCap, 18);
     assert.equal(coordinatorStatus.executionEnabled, false);
     const coordinatorHistory = await fetch(base + "/coordinator/history", { headers: { Cookie: `evo_session=${sessionCookie}` } });
     assert.deepEqual((await coordinatorHistory.json()).records, []);
