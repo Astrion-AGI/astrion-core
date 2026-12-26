@@ -42,3 +42,7 @@ The host-side append-only registry is exported as `SentryEvidenceRegistry`. It r
 ## Host response boundary
 
 Use `reviewModelResponse()` to evaluate a completed model response before delivery. It requires a host-controlled `SentryEvidenceRegistry`, actual response text, and an explicit claim-inventory completeness signal. It never accepts a caller-supplied evidence array. Use `assertModelResponseAcceptable()` when a non-accept result should block delivery. See [SENTRY.md](./SENTRY.md) and [EVIDENCE-REGISTRY.md](./EVIDENCE-REGISTRY.md).
+
+## Optional independent critic
+
+`reviewWithIndependentCritic()` provides a provider-neutral adapter for a separately configured critic model and claim extractor. It makes no network calls and does not select or pay for a provider. Critic findings can flag a response for correction, but never count as trusted evidence. The host must verify genuine model separation and decide which free/approved provider to inject.
