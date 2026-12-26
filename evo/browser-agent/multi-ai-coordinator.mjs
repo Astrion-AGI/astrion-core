@@ -106,7 +106,17 @@ function parseObject(raw, name, fields) {
     } catch { /* Try the next bounded JSON candidate. */ }
   }
   if (!value) {
-    if (!lastObject) throw new Error(name + " returned invalid JSON.");
+    if (!lastObject) {
+      const firstCharacter = source.match(/\\S/)?.[0] ?? "empty";
+      const openBraces = (source.match(/{/g) || []).length;
+      const closeBraces = (source.match(/}/g) || []).length;
+      throw new Error(name + " returned invalid JSON (length=" + source.length +
+        "; first_character=" + JSON.stringify(firstCharacter) +
+        "; starts_with_object=" + source.startsWith("{") +
+        "; ends_with_object=" + source.endsWith("}") +
+        "; markdown_fence=" + source.startsWith("```") +
+        "; opening_braces=" + openBraces + "; closing_braces=" + closeBraces + ").");
+    }
     value = lastObject;
   }
   if (Object.keys(value).length !== fields.length || fields.some(key => !Object.hasOwn(value, key))) {
