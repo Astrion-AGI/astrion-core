@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "evo/reliability/**"
+      - "evo/code-agent/engineering-orchestrator.mjs"
+      - "evo/code-agent/engineering-orchestrator.test.mjs"
       - ".github/workflows/evo-reliability-tests.yml"
   push:
     branches: [feat/evo-reliability-controller]
@@ -27,5 +29,5 @@ jobs:
           node-version: 22
       - name: Check controller syntax
         run: node --check evo/reliability/controller.mjs
-      - name: Run reliability regression tests
-        run: node --test evo/reliability/*.test.mjs
+      - name: Run reliability and engineering orchestrator regression tests
+        run: node --test evo/reliability/*.test.mjs evo/code-agent/engineering-orchestrator.test.mjs
