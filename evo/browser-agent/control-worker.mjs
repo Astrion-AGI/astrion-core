@@ -9,6 +9,7 @@ import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorksp
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, recordEngineeringFailure, recordEngineeringEvidence } from "../code-agent/engineering-orchestrator.mjs";
 import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
+import { SentryFailureMemory } from "../reliability/failure-memory.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
@@ -282,8 +283,29 @@ async function execute(row) {
     return { task: stored.snapshot, revision: stored.revision };
   }
 
-  if (request?.workspace === "code-generate") return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." };
-  if (request?.workspace === "code-repair") return { proposal: await repairCodeTask(payload), requiresOwnerApproval: true, message: "Generated repair proposal only. Review it and approve the exact task before any files are written." };
+  if (request?.workspace === "code-generate" || request?.workspace === "code-repair") {
+    let failureMemory = new SentryFailureMemory();
+    let proposedStrategy = payload.proposedStrategy || ((request.workspace === "code-repair" ? "code-repair:" : "code-generate:") + payload.goal.trim());
+    if (payload.engineeringTaskId) {
+      const stored = await engineeringTaskStore.get(payload.engineeringTaskId);
+      if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+      failureMemory = SentryFailureMemory.restore({
+        events: stored.snapshot.sentryFailureEvents || [],
+        trustedEvidence: stored.snapshot.sentryEvidence || [],
+        verifiedByHost: true
+      });
+    }
+    const input = { ...payload, failureMemory, proposedStrategy };
+    const proposal = request.workspace === "code-generate"
+      ? await generateCodeTask(input)
+      : await repairCodeTask(input);
+    return {
+      proposal,
+      requiresOwnerApproval: true,
+      sentry: { strategy: proposedStrategy, priorFailurePatterns: failureMemory.size },
+      message: "Generated proposal only. Review it and approve the exact task before any files are written."
+    };
+  }
   if (request) {
     // A hosted runner is ephemeral: start its private browser API on demand.
     // The server inherits provider configuration but never receives the Supabase backend key.
