@@ -28,7 +28,7 @@ export function createReliabilityState({ goal, constraints = [], maxAttempts = 5
 
 export function recordAttempt(state, { strategy, outcome, evidence = null, note = "" } = {}) {
   assertActiveState(state);
-  const strategyKey = requiredText(strategy, "strategy", MAX_STRATEGY_LENGTH).toLowerCase().replace(/\\s+/g, " ");
+  const strategyKey = requiredText(strategy, "strategy", MAX_STRATEGY_LENGTH).toLowerCase().replace(/\s+/g, " ");
   if (!["failed", "blocked", "succeeded"].includes(outcome)) {
     throw new TypeError("outcome must be failed, blocked, or succeeded.");
   }
