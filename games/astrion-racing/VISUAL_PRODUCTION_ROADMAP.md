@@ -32,9 +32,10 @@ ASTRION's own identity: a premium blue-and-graphite motorsport world, crisp cyan
    - Add authored asphalt/paint/kerb materials with scale-correct surface variation, roughness and wear.
    - Build a signature original circuit with pit buildings, grandstands, barriers, runoff, signage, terrain and horizon depth.
    - Use instancing, LODs, occlusion and texture budgets to control draw calls and memory.
-4. **Hero vehicle production**
-   - Replace the procedural blockout with an original Blender-authored sports car: coherent body topology, glass, lights, wheels, brakes, cockpit details, aero surfaces and material separation.
-   - Add LOD meshes and compressed texture variants; keep a high-detail desktop asset and optimized mobile asset.
+4. **Hero vehicle production — high-detail base integrated**
+   - Integrated the original unbranded Spectral GT RS CC0 game-ready GLB as the player hero vehicle, including separate body paint, glass, cockpit, aero, wheel, brake, light and mechanical meshes.
+   - Keep the source asset's CC0 provenance; develop ASTRION-specific livery/decals and a distinct body variant rather than copying branded production vehicles.
+   - Next: consolidate draw calls, create mobile LOD/texture variants, and benchmark the full-detail car on the Galaxy A07.
 5. **Motion and effects**
    - Improve suspension/body response, wheel rotation, steering articulation, brake lights, exhaust, nitro, tire smoke, sparks and impact feedback.
    - Add original audio only after the visual/physics loop is stable.
