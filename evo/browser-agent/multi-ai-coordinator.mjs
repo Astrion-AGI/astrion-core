@@ -115,7 +115,20 @@ export function createCoordinatorStore({ filePath = path.join(os.homedir(), ".as
       });
       await writeQueue;
     },
-    async reserveCloudflareDailySlot({ limit = 10, date = new Date().toISOString().slice(0, 10) } = {}) {\n      let allowed = false;\n      writeQueue = writeQueue.catch(() => {}).then(async () => {\n        await mkdir(path.dirname(cloudflareUsagePath), { recursive: true, mode: 0o700 });\n        let rows = [];\n        try { rows = (await readFile(cloudflareUsagePath, "utf8")).split("\\n").filter(Boolean); }\n        catch (error) { if (error.code !== "ENOENT") throw error; }\n        const used = rows.reduce((count, row) => { try { return count + (JSON.parse(row).date === date ? 1 : 0); } catch { return count; } }, 0);\n        if (used < limit) { await appendFile(cloudflareUsagePath, JSON.stringify({ date, reservedAt: new Date().toISOString() }) + "\\n", { encoding: "utf8", mode: 0o600, flag: "a" }); allowed = true; }\n      });\n      await writeQueue;\n      return allowed;\n    },\n    async reserveSambaNovaDailySlot({ limit = 18, date = new Date().toISOString().slice(0, 10) } = {}) {
+    async reserveCloudflareDailySlot({ limit = 10, date = new Date().toISOString().slice(0, 10) } = {}) {
+      let allowed = false;
+      writeQueue = writeQueue.catch(() => {}).then(async () => {
+        await mkdir(path.dirname(cloudflareUsagePath), { recursive: true, mode: 0o700 });
+        let rows = [];
+        try { rows = (await readFile(cloudflareUsagePath, "utf8")).split("\n").filter(Boolean); }
+        catch (error) { if (error.code !== "ENOENT") throw error; }
+        const used = rows.reduce((count, row) => { try { return count + (JSON.parse(row).date === date ? 1 : 0); } catch { return count; } }, 0);
+        if (used < limit) { await appendFile(cloudflareUsagePath, JSON.stringify({ date, reservedAt: new Date().toISOString() }) + "\n", { encoding: "utf8", mode: 0o600, flag: "a" }); allowed = true; }
+      });
+      await writeQueue;
+      return allowed;
+    },
+    async reserveSambaNovaDailySlot({ limit = 18, date = new Date().toISOString().slice(0, 10) } = {}) {
       let allowed = false;
       writeQueue = writeQueue.catch(() => {}).then(async () => {
         await mkdir(path.dirname(usagePath), { recursive: true, mode: 0o700 });
@@ -180,7 +193,19 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     const audit = validateWorkerOutput(auditGuard, "SambaNova auditor",
       ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"],
       ["approvedForHumanReview"]);
-    if (!await store.reserveCloudflareDailySlot({ limit: 10, date: now().toISOString().slice(0, 10) })) {\n      throw new Error("Cloudflare local safety cap reached (10 requests per UTC day); no Cloudflare request was sent.");\n    }\n    const cloudflareRaw = await requestModelPlan({\n      provider: "cloudflare", model: cloudflare.model, instructions: CLOUDFLARE_AUDIT_INSTRUCTIONS,\n      input: { task: safeTask, groqProposal: plan, openrouterReview: review, sambaNovaAudit: audit },\n      fetchImpl, signal: controller.signal, env, maxOutputTokens: 350\n    });\n    const cloudflareGuard = guarded(cloudflareRaw, "cloudflare", "model");\n    const finalAudit = validateWorkerOutput(cloudflareGuard, "Cloudflare auditor",\n      ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"],\n      ["approvedForHumanReview"]);\n    const record = {
+    if (!await store.reserveCloudflareDailySlot({ limit: 10, date: now().toISOString().slice(0, 10) })) {
+      throw new Error("Cloudflare local safety cap reached (10 requests per UTC day); no Cloudflare request was sent.");
+    }
+    const cloudflareRaw = await requestModelPlan({
+      provider: "cloudflare", model: cloudflare.model, instructions: CLOUDFLARE_AUDIT_INSTRUCTIONS,
+      input: { task: safeTask, groqProposal: plan, openrouterReview: review, sambaNovaAudit: audit },
+      fetchImpl, signal: controller.signal, env, maxOutputTokens: 350
+    });
+    const cloudflareGuard = guarded(cloudflareRaw, "cloudflare", "model");
+    const finalAudit = validateWorkerOutput(cloudflareGuard, "Cloudflare auditor",
+      ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"],
+      ["approvedForHumanReview"]);
+    const record = {
       id: randomUUID(), createdAt: startedAt, completedAt: now().toISOString(),
       domain: persistedTask.domain, objective: persistedTask.objective,
       context: persistedTask.context, evidence: persistedTask.evidence,
