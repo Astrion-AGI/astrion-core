@@ -16,6 +16,7 @@ on:
       - "evo/reliability/**"
       - "evo/code-agent/autonomous-agent.mjs"
       - "evo/code-agent/autonomous-agent.test.mjs"
+      - "evo/code-agent/engineering-orchestrator.test.mjs"
       - ".github/workflows/evo-reliability-tests.yml"
 
 permissions:
