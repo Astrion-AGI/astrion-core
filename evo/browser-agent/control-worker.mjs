@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
-import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
+import { readFile, writeFile, unlink, readlink, open, mkdir, chmod } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
@@ -14,6 +14,7 @@ import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
+import { HostedSentryStore } from "./hosted-sentry-store.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
@@ -26,6 +27,10 @@ const BASE = normalizeSupabaseRestBase(process.env.ASTRION_SUPABASE_URL);
 const KEY = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
 const MAX_RUNTIME_MS = getWorkerRuntimeMs(process.env.ASTRION_WORKER_MAX_RUNTIME_MS);
 const CLAIM_RPC = getWorkerClaimRpc(process.env.ASTRION_WORKER_KIND || "codespace");
+const HOSTED_CONTROLLER = CLAIM_RPC === "rpc/evo_claim_controller_command";
+const HOSTED_SENTRY_FILE = path.join("/tmp", "astrion-evo-hosted-sentry", "runtime.json");
+let hostedSentryOwner = null;
+let hostedSentryStore = null;
 const POLL_INTERVAL_MS = 2000;
 if (!BASE.startsWith("https://") || !KEY) {
   console.error("E.V.O. control bridge disabled: Supabase URL or service-role secret is missing.");
@@ -59,7 +64,7 @@ async function request(pathname, body) {
   return response.json();
 }
 
-async function api(pathname, method = "GET", payload) {
+async function api(pathname, method = "GET", payload, ownerId) {
   const token = (await readFile(TOKENFILE, "utf8")).trim();
   if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("E.V.O. internal API token is missing or invalid.");
   const headers = { authorization: "Bearer " + token, accept: "application/json" };
@@ -68,14 +73,49 @@ async function api(pathname, method = "GET", payload) {
     headers["content-type"] = "application/json";
     options.body = JSON.stringify(payload);
   }
+  if (HOSTED_CONTROLLER && hostedSentryOwner !== ownerId) throw new Error("Hosted browser API request has no matching owner-isolated SENTRY context.");
   const response = await fetch("http://127.0.0.1:" + PORT + pathname, options);
   const data = await response.json().catch(() => ({}));
+  // A failed attempted browser action is still evidence; persist the host snapshot before reporting the API error.
+  if (HOSTED_CONTROLLER) await persistHostedSentryState(ownerId);
   if (!response.ok) {
     const error = new Error(String(data.error || ("E.V.O. API failed with HTTP " + response.status)).slice(0, 500));
     error.statusCode = response.status;
     throw error;
   }
   return data;
+}
+
+async function loadHostedSentryState(ownerId) {
+  if (!HOSTED_CONTROLLER) return;
+  hostedSentryStore = new HostedSentryStore({
+    supabaseUrl: process.env.ASTRION_SUPABASE_URL,
+    serviceKey: KEY,
+    requestedBy: ownerId
+  });
+  const snapshot = await hostedSentryStore.load();
+  await mkdir(path.dirname(HOSTED_SENTRY_FILE), { recursive: true, mode: 0o700 });
+  await chmod(path.dirname(HOSTED_SENTRY_FILE), 0o700);
+  if (snapshot) {
+    await writeFile(HOSTED_SENTRY_FILE, JSON.stringify(snapshot), { mode: 0o600 });
+  } else {
+    await unlink(HOSTED_SENTRY_FILE).catch(error => { if (error?.code !== "ENOENT") throw error; });
+  }
+  hostedSentryOwner = ownerId;
+}
+
+async function persistHostedSentryState(ownerId) {
+  if (!HOSTED_CONTROLLER) return;
+  if (!hostedSentryStore || hostedSentryOwner !== ownerId) {
+    throw new Error("Hosted SENTRY owner context changed before persistence.");
+  }
+  let snapshot;
+  try { snapshot = JSON.parse(await readFile(HOSTED_SENTRY_FILE, "utf8")); }
+  catch (error) {
+    if (error?.code === "ENOENT") return;
+    throw new Error("Hosted SENTRY snapshot could not be read safely: " + String(error?.message || error));
+  }
+  await hostedSentryStore.save(snapshot);
 }
 
 async function health() {
@@ -101,12 +141,21 @@ async function waitForApiToken() {
   return false;
 }
 
-async function start() {
-  const current = await health();
+async function start(ownerId) {
+  if (HOSTED_CONTROLLER && (typeof ownerId !== "string" || !/^[0-9a-f-]{36}$/i.test(ownerId))) throw new Error("Hosted browser startup requires an authenticated owner UUID.");
+  let current = await health();
+  if (HOSTED_CONTROLLER && current.online && hostedSentryOwner !== ownerId) {
+    const stopped = await stop();
+    if (!stopped.stopped) throw new Error("Could not safely switch the hosted browser to another owner SENTRY context.");
+    current = await health();
+  }
   if (current.online && await waitForApiToken()) {
+    if (HOSTED_CONTROLLER) hostedSentryOwner = ownerId;
     return { online: true, alreadyRunning: true, diagnostics: current.diagnostics };
   }
+  if (HOSTED_CONTROLLER) await loadHostedSentryState(ownerId);
   const childEnv = { ...process.env, ASTRION_BROWSER_REMOTE: "1", ASTRION_BROWSER_PORT: String(PORT) };
+  if (HOSTED_CONTROLLER) childEnv.ASTRION_SENTRY_STATE_FILE = HOSTED_SENTRY_FILE;
   delete childEnv.ASTRION_SUPABASE_BACKEND_KEY;
   delete childEnv.ASTRION_SUPABASE_SERVICE_ROLE_KEY;
   const logHandle = await open(LOGFILE, "a", 0o600);
@@ -128,6 +177,7 @@ async function start() {
   for (let i = 0; i < 30; i++) {
     const state = await health();
     if (state.online && await waitForApiToken()) {
+      if (HOSTED_CONTROLLER) hostedSentryOwner = ownerId;
       return { online: true, alreadyRunning: false, diagnostics: state.diagnostics };
     }
     await sleep(1000);
@@ -154,6 +204,8 @@ async function stop() {
     try { process.kill(pid, 0); } catch {
       await unlink(PIDFILE).catch(() => {});
       await unlink(TOKENFILE).catch(() => {});
+      hostedSentryOwner = null;
+      hostedSentryStore = null;
       return { stopped: true };
     }
     await sleep(500);
@@ -165,7 +217,7 @@ async function execute(row) {
   const payload = validateControlCommand(row);
   const codespacesResult = await handleCodespacesCommand(row.command, row.requested_by);
   if (codespacesResult !== null) return codespacesResult;
-  if (row.command === "start") return start();
+  if (row.command === "start") return start(row.requested_by);
   if (row.command === "stop") return stop();
   if (row.command === "status") return { ...(await health()), worker: "online",
     allowedCommands: CONTROL_COMMANDS };
@@ -314,10 +366,11 @@ async function execute(row) {
     // The server inherits provider configuration but never receives the Supabase backend key.
     const current = await health();
     if (!current.online) {
-      const started = await start();
+      const started = await start(row.requested_by);
       if (!started.online) throw new Error(started.error || "E.V.O. browser service could not start.");
     }
-    return api(request.path, request.method, request.body);
+    if (HOSTED_CONTROLLER) await start(row.requested_by);
+    return api(request.path, request.method, request.body, row.requested_by);
   }
 }
 
