@@ -88,8 +88,8 @@ export function attachEngineeringProposal(task, proposal, {
   if (!Number.isInteger(repairAttempt) || repairAttempt < 0 || repairAttempt > 2) throw new Error("Repair attempt must be between zero and two.");
   const hasReviewBinding = sourceSnapshotHash !== null || baseSha !== null || reviewRecordId !== null || reviewedArtifactHash !== null;
   if (hasReviewBinding && (!/^[a-f0-9]{64}$/.test(sourceSnapshotHash || "") ||
-      !/^[a-f0-9]{40}$/.test(baseSha || "") || !/^[a-f0-9]{32}$/.test(reviewRecordId || ""))) {
-    throw new Error("A reviewed proposal must include its exact source snapshot hash, base commit and review record ID.");
+      !/^[a-f0-9]{40}$/.test(baseSha || "") || !/^[a-f0-9]{32}$/.test(reviewRecordId || "") || !/^[a-f0-9]{64}$/.test(reviewedArtifactHash || ""))) {
+    throw new Error("A reviewed proposal must include its exact source snapshot, base commit, review record and combined artifact hashes.");
   }
   const proposalHash = createHash("sha256").update(JSON.stringify(validated)).digest("hex");
   const next = clone(task);
