@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
@@ -6,7 +7,8 @@ import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRe
 import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
-import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
+import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, recordEngineeringFailure } from "../code-agent/engineering-orchestrator.mjs";
+import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
@@ -176,7 +178,33 @@ async function execute(row) {
   if (request?.workspace === "apply") return payload.approval?.existingTask === true
     ? applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
     : createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
-  if (request?.workspace === "test") return runWorkspaceTests(payload);
+  if (request?.workspace === "test") {
+    const result = await runWorkspaceTests(payload);
+    if (payload.engineeringTaskId) {
+      const stored = await engineeringTaskStore.get(payload.engineeringTaskId);
+      if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+      const evidenceRegistry = new SentryEvidenceRegistry();
+      const evidence = evidenceRegistry.recordTestResult({
+        ref: "evo-test:" + payload.engineeringTaskId + ":" + crypto.randomUUID(),
+        testName: "E.V.O. " + payload.suite + " workspace suite",
+        status: result.passed ? "success" : "failed"
+      });
+      if (!result.passed) {
+        const next = recordEngineeringFailure(stored.snapshot, {
+          strategy: payload.strategy,
+          failureCode: "WORKSPACE_TEST_FAILED",
+          summary: "The host-executed " + payload.suite + " test suite failed.",
+          evidenceRefs: [evidence.ref],
+          evidenceRegistry,
+          actor: "evo-worker"
+        });
+        const saved = await engineeringTaskStore.save(next, stored.revision);
+        return { ...result, sentry: { failureRecorded: true, strategy: payload.strategy, evidenceRef: evidence.ref }, taskRevision: saved?.revision ?? next.revision };
+      }
+      return { ...result, sentry: { failureRecorded: false, testEvidenceRef: evidence.ref } };
+    }
+    return result;
+  }
   if (request?.workspace === "engineering-task-create") {
     if (!row.requested_by) throw new Error("An authenticated owner is required to create an engineering task.");
     const allowedRepository = (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core");
@@ -197,7 +225,7 @@ async function execute(row) {
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
     let next = attachEngineeringPlan(stored.snapshot, payload.plan, { actor: "evo-worker" });
     let saved = await engineeringTaskStore.save(next, stored.revision);
-    next = attachEngineeringProposal(saved?.snapshot || next, payload.proposal, { actor: "evo-worker", repairAttempt: payload.repairAttempt ?? 0 });
+    next = attachEngineeringProposal(saved?.snapshot || next, payload.proposal, { actor: "evo-worker", repairAttempt: payload.repairAttempt ?? 0, proposedStrategy: payload.proposedStrategy });
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
     next = transitionEngineeringTask(saved?.snapshot || next, { to: "awaiting_approval", actor: "evo-worker", message: "Validated plan and exact code proposal are ready for owner approval." });
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
