@@ -5,10 +5,10 @@ CREATE TABLE IF NOT EXISTS private.evo_browser_sentry_state (
   revision bigint NOT NULL DEFAULT 0 CHECK (revision >= 0),
   snapshot jsonb NOT NULL CHECK (
     jsonb_typeof(snapshot) = 'object'
-    AND snapshot->>'schemaVersion' = '2'
-    AND jsonb_typeof(snapshot->'evidence') = 'array'
-    AND jsonb_typeof(snapshot->'failures') = 'array'
-    AND jsonb_typeof(snapshot->'calibration') = 'array'
+    AND snapshot->>'schemaVersion' IS NOT DISTINCT FROM '2'
+    AND jsonb_typeof(snapshot->'evidence') IS NOT DISTINCT FROM 'array'
+    AND jsonb_typeof(snapshot->'failures') IS NOT DISTINCT FROM 'array'
+    AND jsonb_typeof(snapshot->'calibration') IS NOT DISTINCT FROM 'array'
     AND octet_length(snapshot::text) <= 2000000
   ),
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -55,12 +55,12 @@ BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
   END IF;
-  IF p_requested_by IS NULL OR p_expected_revision < 0
-     OR jsonb_typeof(p_snapshot) <> 'object'
-     OR p_snapshot->>'schemaVersion' <> '2'
-     OR jsonb_typeof(p_snapshot->'evidence') <> 'array'
-     OR jsonb_typeof(p_snapshot->'failures') <> 'array'
-     OR jsonb_typeof(p_snapshot->'calibration') <> 'array'
+  IF p_requested_by IS NULL OR p_expected_revision IS NULL OR p_expected_revision < 0
+     OR jsonb_typeof(p_snapshot) IS DISTINCT FROM 'object'
+     OR p_snapshot->>'schemaVersion' IS DISTINCT FROM '2'
+     OR jsonb_typeof(p_snapshot->'evidence') IS DISTINCT FROM 'array'
+     OR jsonb_typeof(p_snapshot->'failures') IS DISTINCT FROM 'array'
+     OR jsonb_typeof(p_snapshot->'calibration') IS DISTINCT FROM 'array'
      OR octet_length(p_snapshot::text) > 2000000 THEN
     RAISE EXCEPTION 'invalid SENTRY snapshot or revision' USING ERRCODE = '22023';
   END IF;
