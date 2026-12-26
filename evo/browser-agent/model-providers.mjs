@@ -99,7 +99,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
     const accountId = typeof env.ASTRION_CLOUDFLARE_ACCOUNT_ID === "string" ? env.ASTRION_CLOUDFLARE_ACCOUNT_ID.trim() : "";
     if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("Cloudflare Account ID is missing or invalid; no provider request was sent.");
     if (selectedModel !== "@cf/zai-org/glm-4.7-flash") throw new TypeError("Cloudflare coordinator is pinned to the free-plan GLM-4.7-Flash model.");
-    return { url: config.endpoint.replace("{ACCOUNT_ID}", accountId), options: { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: selectedModel, messages: [{ role: "system", content: instructions }, { role: "user", content: prompt }], response_format: { type: "json_object" }, max_tokens: maxOutputTokens, stream: false }), signal } };
+    return { url: config.endpoint.replace("{ACCOUNT_ID}", accountId), options: { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: selectedModel, messages: [{ role: "system", content: instructions }, { role: "user", content: prompt }], response_format: { type: "json_object" }, chat_template_kwargs: { enable_thinking: false }, max_completion_tokens: maxOutputTokens, stream: false }), signal } };
   }
   if (provider === "clod" && env.ASTRION_CLOD_FREE_TIER_CONFIRMED !== "true") throw new Error("CLōD free-tier use is not explicitly confirmed; no provider request was sent.");
   if (provider === "clod" && selectedModel !== "clod/gemma-4-31b-it") throw new TypeError("CLōD coordinator is pinned to the free Gemma 4 31B IT model.");

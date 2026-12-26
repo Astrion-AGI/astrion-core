@@ -75,6 +75,9 @@ test("builds Cloudflare REST requests with a pinned Workers Free model and accou
   assert.equal(body.model, "@cf/zai-org/glm-4.7-flash");
   assert.deepEqual(body.messages, [{ role: "system", content: "system" }, { role: "user", content: "task" }]);
   assert.deepEqual(body.response_format, { type: "json_object" });
+  assert.deepEqual(body.chat_template_kwargs, { enable_thinking: false });
+  assert.equal(body.max_completion_tokens, 350);
+  assert.equal("max_tokens" in body, false);
   assert.equal(body.stream, false);
   assert.throws(() => buildProviderRequest({ provider: "cloudflare", apiKey: "cf-token", instructions: "s", input: "u", env: { ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32) } }), /not explicitly confirmed/);
   assert.throws(() => buildProviderRequest({ provider: "cloudflare", apiKey: "cf-token", instructions: "s", input: "u", env: { ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true" } }), /Account ID is missing or invalid/);
