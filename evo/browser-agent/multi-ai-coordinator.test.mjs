@@ -44,13 +44,13 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
       fetchImpl: async (url, options) => {
         const body = JSON.parse(options.body);
         calls.push({ url, body });
-        const content = calls.length === 1 ? plan : calls.length === 2 ? review : calls.length === 3 ? audit : finalAudit;
+        const content = calls.length <= 2 ? plan : calls.length === 3 ? review : calls.length === 4 ? audit : finalAudit;
         const serialized = JSON.stringify(content);
-        const responseText = calls.length === 1 ? "Planner result:\n```json\n" + serialized + "\n```" : serialized;
+        const responseText = calls.length === 1 || calls.length === 2 ? "Planner result:\n```json\n" + serialized + "\n```" : serialized;
         return { ok: true, json: async () => ({ choices: [{ message: { content: responseText } }] }) };
       }
     });
-    assert.equal(calls.length, 4);
+    assert.equal(calls.length, 5);
     assert.match(calls[0].url, /api.groq.com/);
     assert.match(calls[1].url, /openrouter.ai/);
     assert.equal(calls[0].body.model, "openai/gpt-oss-20b");
@@ -60,7 +60,7 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
     assert.equal(calls[2].body.messages[1].content.includes("openrouterReview"), false);
     assert.equal(calls[3].body.messages[1].content.includes("openrouterReview"), false);
     assert.equal(calls[3].body.messages[1].content.includes("clodAudit"), false);
-    assert.match(calls[1].body.messages[1].content, /plannerCompleteness/);
+    assert.match(calls[4].body.messages[1].content, /plannerCompleteness/);
     assert.match(calls[2].body.messages[1].content, /plannerCompleteness/);
     assert.match(calls[3].body.messages[1].content, /plannerCompleteness/);
     assert.equal(calls[1].body.max_tokens, 1800);
@@ -106,11 +106,11 @@ test("bounds oversized Groq findings and marks the planner incomplete", async ()
       env, store,
       fetchImpl: async () => {
         calls++;
-        const output = calls === 1 ? oversizedPlan : calls === 2 ? review : calls === 3 ? audit : finalAudit;
+        const output = calls <= 2 ? oversizedPlan : calls === 3 ? review : calls === 4 ? audit : finalAudit;
         return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] }) };
       }
     });
-    assert.equal(calls, 4);
+    assert.equal(calls, 5);
     assert.equal(result.workers.planner.output.findings.length, 8);
     assert.equal(result.plannerCompleteness.complete, false);
     assert.ok(result.plannerCompleteness.missingFields.includes("findings_limit"));
@@ -248,11 +248,11 @@ test("routes ASTRION Racing tasks to all four providers with Galaxy A07 and dete
       fetchImpl: async (url, options) => {
         calls.push({ url, body: JSON.parse(options.body) });
         const index = calls.length;
-        const output = index === 1 ? plan : index === 2 ? review : index === 3 ? audit : finalAudit;
+        const output = index <= 2 ? plan : index === 3 ? review : index === 4 ? audit : finalAudit;
         return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] }) };
       }
     });
-    assert.equal(calls.length, 4);
+    assert.equal(calls.length, 5);
     for (const call of calls) {
       const messages = call.body.messages || [];
       const instruction = messages[0]?.content || "";
@@ -311,8 +311,9 @@ test("starts all three independent reviewers concurrently after the Groq plan", 
       allStarted,
       new Promise((_, reject) => setTimeout(() => reject(new Error("Reviewers were not all started concurrently")), 1500))
     ]);
-    assert.equal(started.length, 4);
-    assert.deepEqual(started.slice(1).sort(), ["api.clod.io", "api.cloudflare.com", "openrouter.ai"].sort());
+    assert.equal(started.length, 5);
+    assert.equal(started.filter(host => host === "api.groq.com").length, 2);
+    assert.deepEqual(started.slice(2).sort(), ["api.clod.io", "api.cloudflare.com", "openrouter.ai"].sort());
     for (const release of releases) release();
     const result = await resultPromise;
     assert.equal(result.workers.reviewer.provider, "openrouter");
