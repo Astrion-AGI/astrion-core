@@ -29,6 +29,10 @@ const audit = {
   approvedForHumanReview: true, summary: "Independent audit supports owner review", disagreements: [],
   corrections: [], missingEvidence: [], safetyConcerns: [], recommendedNextSteps: ["Owner verifies source"]
 };
+const finalAudit = {
+  approvedForHumanReview: true, summary: "Final independent audit supports owner review", disagreements: [],
+  corrections: [], missingEvidence: [], safetyConcerns: [], recommendedNextSteps: ["Owner verifies source"]
+};
 
 test("coordinates Groq planning, OpenRouter review and SambaNova audit; persists owner-gated artifact", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-coordinator-"));
@@ -119,6 +123,9 @@ test("fails closed if SambaNova or Cloudflare is not confirmed or key/account ID
   let calls = 0;
   await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_SAMBANOVA_FREE_TIER_CONFIRMED: "false" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /not explicitly confirmed/);
   await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_SAMBANOVA_API_KEY: "" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /API key is missing/);
+  await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /not explicitly confirmed/);
+  await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_CLOUDFLARE_API_TOKEN: "" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /API key is missing/);
+  await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_CLOUDFLARE_ACCOUNT_ID: "invalid" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /Account ID is missing or invalid/);
   assert.equal(calls, 0);
 });
 
