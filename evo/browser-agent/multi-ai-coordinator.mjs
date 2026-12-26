@@ -203,7 +203,8 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
       ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"]);
     const reviewRaw = await requestModelPlan({
       provider: "openrouter", model: openrouter.model, instructions: REVIEW_INSTRUCTIONS,
-      input: { task: safeTask, groqProposal: plan }, fetchImpl, signal: controller.signal, env
+      input: { task: safeTask, groqProposal: plan }, fetchImpl, signal: controller.signal,
+      maxOutputTokens: 1200, env
     });
     const reviewGuard = guarded(reviewRaw, "openrouter", "model");
     const review = validateWorkerOutput(reviewGuard, "OpenRouter reviewer",
@@ -214,7 +215,8 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     }
     const auditRaw = await requestModelPlan({
       provider: "sambanova", model: sambanova.model, instructions: AUDIT_INSTRUCTIONS,
-      input: { task: safeTask, groqProposal: plan, openrouterReview: review }, fetchImpl, signal: controller.signal, env
+      input: { task: safeTask, groqProposal: plan, openrouterReview: review }, fetchImpl, signal: controller.signal,
+      maxOutputTokens: 1200, env
     });
     const auditGuard = guarded(auditRaw, "sambanova", "model");
     const audit = validateWorkerOutput(auditGuard, "SambaNova auditor",
@@ -226,7 +228,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     const cloudflareRaw = await requestModelPlan({
       provider: "cloudflare", model: cloudflare.model, instructions: CLOUDFLARE_AUDIT_INSTRUCTIONS,
       input: { task: safeTask, groqProposal: plan, openrouterReview: review, sambaNovaAudit: audit },
-      fetchImpl, signal: controller.signal, env, maxOutputTokens: 350
+      fetchImpl, signal: controller.signal, env, maxOutputTokens: 1200
     });
     const cloudflareGuard = guarded(cloudflareRaw, "cloudflare", "model");
     const finalAudit = validateWorkerOutput(cloudflareGuard, "Cloudflare auditor",
