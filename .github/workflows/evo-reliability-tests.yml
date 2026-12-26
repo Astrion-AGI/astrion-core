@@ -35,5 +35,6 @@ jobs:
         run: |
           node --check evo/reliability/controller.mjs
           node --check evo/reliability/sentry.mjs
+          node --check evo/reliability/failure-memory.mjs
       - name: Run SENTRY, reliability, autonomous-agent, and engineering orchestrator regression tests
         run: node --test evo/reliability/*.test.mjs evo/code-agent/autonomous-agent.test.mjs evo/code-agent/engineering-orchestrator.test.mjs
