@@ -295,10 +295,10 @@ func _make_track_edge_lines_mesh() -> ArrayMesh:
 		var angle_a := TAU * float(index) / float(TRACK_SEGMENTS)
 		var angle_b := TAU * float(index + 1) / float(TRACK_SEGMENTS)
 		for side_sign in [-1.0, 1.0]:
-			var side_a := _oval_side(angle_a)
-			var side_b := _oval_side(angle_b)
-			var center_a := _oval_point(angle_a) + side_a * side_sign * (ROAD_WIDTH * 0.5 - 0.32) + Vector3.UP * 0.06
-			var center_b := _oval_point(angle_b) + side_b * side_sign * (ROAD_WIDTH * 0.5 - 0.32) + Vector3.UP * 0.06
+			var side_a: Vector3 = _oval_side(angle_a)
+			var side_b: Vector3 = _oval_side(angle_b)
+			var center_a: Vector3 = _oval_point(angle_a) + side_a * side_sign * (ROAD_WIDTH * 0.5 - 0.32) + Vector3.UP * 0.06
+			var center_b: Vector3 = _oval_point(angle_b) + side_b * side_sign * (ROAD_WIDTH * 0.5 - 0.32) + Vector3.UP * 0.06
 			var base := vertices.size()
 			vertices.append_array(PackedVector3Array([
 				center_a + side_a * 0.075, center_a - side_a * 0.075,
