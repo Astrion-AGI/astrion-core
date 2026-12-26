@@ -87,6 +87,20 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   assert.equal(repaired.updatedExistingTask, true);
   assert.match((await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" })).content, /generated = 43/);
   assert.match((await readWorkspaceFile({ taskId, filePath: "games/astrion-racing/scripts/lab/generated_test.gd" })).content, /generated_value := 43/);
+  const currentPatchFile = await readWorkspaceFile({ taskId, filePath: "games/astrion-racing/scripts/lab/generated_test.gd" });
+  const badPatchTask = { objective: "Reject an incorrect deterministic patch hash", files: [{
+    path: "games/astrion-racing/scripts/lab/generated_test.gd", operation: "replace",
+    expectedSha: currentPatchFile.sha, search: "generated_value := 43", replace: "generated_value := 44",
+    resultSha: "0".repeat(40)
+  }] };
+  const badPatchApproval = {
+    taskId, branch: approval.branch, baseSha: result.baseSha,
+    taskHash: createHash("sha256").update(JSON.stringify(badPatchTask)).digest("hex"),
+    approvedBy: ownerId, expiresAt: Date.now() + 60_000,
+    nonce: randomBytes(16).toString("hex"), existingTask: true
+  };
+  await assert.rejects(() => applyWorkspaceTaskChanges({ taskId, task: badPatchTask, approval: badPatchApproval, requestedBy: ownerId }), /reviewed result SHA/);
+  assert.match((await readWorkspaceFile({ taskId, filePath: "games/astrion-racing/scripts/lab/generated_test.gd" })).content, /generated_value := 43/);
   await assert.rejects(() => createWorkspaceTask({ taskId, task, approval, requestedBy: ownerId }), /already exists|already been consumed/i);
   await execFile("git", ["worktree", "remove", "--force", result.workspacePath], { cwd: repo });
   await git(["branch", "-D", approval.branch]);
