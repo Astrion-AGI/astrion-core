@@ -192,3 +192,47 @@ test("incomplete planner schema blocks owner review even when all three reviewer
   assert.equal(decision.blockingFindings[0].provider, "groq");
   assert.equal(decision.blockingFindings[0].type, "incomplete_planner_schema");
 });
+
+
+test("routes ASTRION Racing tasks to all four providers with Galaxy A07 and deterministic-test constraints", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-racing-coordinator-"));
+  const store = createCoordinatorStore({
+    filePath: path.join(dir, "ledger.jsonl"),
+    usagePath: path.join(dir, "clod-usage.jsonl"),
+    cloudflareUsagePath: path.join(dir, "cloudflare-usage.jsonl")
+  });
+  const calls = [];
+  try {
+    const result = await coordinateTask({
+      task: {
+        domain: "racing",
+        objective: "Identify one bounded improvement to ASTRION Racing vehicle handling.",
+        context: "Godot Android racing game. Preserve existing controls and deterministic race simulation.",
+        evidence: ["Target device: Samsung Galaxy A07.", "Prefer headless regression tests and batch phone testing."]
+      },
+      env, store,
+      fetchImpl: async (url, options) => {
+        calls.push({ url, body: JSON.parse(options.body) });
+        const index = calls.length;
+        const output = index === 1 ? plan : index === 2 ? review : index === 3 ? audit : finalAudit;
+        return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] }) };
+      }
+    });
+    assert.equal(calls.length, 4);
+    for (const call of calls) {
+      const messages = call.body.messages || [];
+      const instruction = messages[0]?.content || "";
+      const userInput = messages[1]?.content || "";
+      assert.match(instruction, /ASTRION RACING SPECIALIST CONTEXT/);
+      assert.match(instruction, /Samsung Galaxy A07/);
+      assert.match(instruction, /deterministic vehicle\/race simulation/);
+      assert.match(userInput, /"domain":"racing"/);
+    }
+    assert.equal(result.domain, "racing");
+    assert.equal(result.status, "revision_required", "incomplete planner output must still fail closed");
+    assert.equal(result.authority.mayExecute, false);
+    assert.equal(result.authority.mayWriteFiles, false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
