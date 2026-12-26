@@ -78,6 +78,10 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(diagnostics.plannerProviderSupported, true);
     assert.equal(diagnostics.plannerModel, "openai/gpt-oss-20b");
     assert.equal(diagnostics.plannerCredentialVariable, "ASTRION_GROQ_API_KEY");
+    assert.equal(diagnostics.sentry.active, true);
+    assert.equal(diagnostics.sentry.failurePatterns, 0);
+    assert.equal(diagnostics.sentry.trustedEvidenceRecords, 0);
+    assert.equal(diagnostics.sentry.calibrationStatus, "insufficient_data");
     let token;
     for (let i = 0; i < 20 && !token; i++) {
       try { token = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim(); } catch {}
@@ -144,6 +148,8 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(cookieStatusBody.aiProviderSupported, true);
     assert.equal(cookieStatusBody.aiModel, "openai/gpt-oss-20b");
     assert.equal(cookieStatusBody.aiCredentialVariable, "ASTRION_GROQ_API_KEY");
+    assert.equal(cookieStatusBody.sentry.active, true);
+    assert.equal(cookieStatusBody.sentry.calibrationStatus, "insufficient_data");
     assert.doesNotMatch(JSON.stringify({ diagnostics, cookieStatusBody }), /test-groq-secret-never-return-this/);
 
     const csrfResponse = await fetch(base + "/csrf", { headers: { Cookie: `evo_session=${sessionCookie}` } });
