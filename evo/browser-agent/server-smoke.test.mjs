@@ -146,7 +146,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(cookieStatusBody.aiProvider, "openrouter");
     assert.equal(cookieStatusBody.aiProviderSupported, true);
     assert.equal(cookieStatusBody.aiModel, "openrouter/free");
-    assert.equal(cookieStatusBody.aiCredentialVariable, "ASTRION_GROQ_API_KEY");
+    assert.equal(cookieStatusBody.aiCredentialVariable, "ASTRION_OPENROUTER_API_KEY");
     assert.doesNotMatch(JSON.stringify({ diagnostics, cookieStatusBody }), /test-openrouter-secret-never-return-this/);
 
     const csrfResponse = await fetch(base + "/csrf", { headers: { Cookie: `evo_session=${sessionCookie}` } });
