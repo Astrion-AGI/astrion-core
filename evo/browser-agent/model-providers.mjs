@@ -51,7 +51,7 @@ const PROVIDERS = Object.freeze({
     kind: "chat"
   },
   cloudflare: {
-    endpoint: "https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/run/{MODEL}",
+    endpoint: "https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1/chat/completions",
     keyEnv: "ASTRION_CLOUDFLARE_API_TOKEN",
     defaultModel: "@cf/zai-org/glm-4.7-flash",
     kind: "cloudflare"
@@ -99,7 +99,7 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
     const accountId = typeof env.ASTRION_CLOUDFLARE_ACCOUNT_ID === "string" ? env.ASTRION_CLOUDFLARE_ACCOUNT_ID.trim() : "";
     if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("Cloudflare Account ID is missing or invalid; no provider request was sent.");
     if (selectedModel !== "@cf/zai-org/glm-4.7-flash") throw new TypeError("Cloudflare coordinator is pinned to the free-plan GLM-4.7-Flash model.");
-    return { url: config.endpoint.replace("{ACCOUNT_ID}", accountId).replace("{MODEL}", selectedModel), options: { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ messages: [{ role: "system", content: instructions }, { role: "user", content: prompt }], max_tokens: maxOutputTokens }), signal } };
+    return { url: config.endpoint.replace("{ACCOUNT_ID}", accountId), options: { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: selectedModel, messages: [{ role: "system", content: instructions }, { role: "user", content: prompt }], response_format: { type: "json_object" }, max_tokens: maxOutputTokens, stream: false }), signal } };
   }
   if (provider === "clod" && env.ASTRION_CLOD_FREE_TIER_CONFIRMED !== "true") throw new Error("CLōD free-tier use is not explicitly confirmed; no provider request was sent.");
   if (provider === "clod" && selectedModel !== "clod/gemma-4-31b-it") throw new TypeError("CLōD coordinator is pinned to the free Gemma 4 31B IT model.");
