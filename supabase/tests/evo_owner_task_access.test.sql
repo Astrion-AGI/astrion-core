@@ -73,6 +73,7 @@ DECLARE
   candidate jsonb;
   result jsonb;
   rejected boolean;
+  updated_rows integer;
 BEGIN
   original := jsonb_build_object(
     'taskId', 'task-owner-read-001',
@@ -286,6 +287,10 @@ BEGIN
 
   -- Simulate lease expiry in the authoritative row, then prove that exactly
   -- one fresh bounded claim can take over through the revision-checked RPC.
+  -- Change the authoritative fixture as the migration-test superuser, then
+  -- return to service_role for the RPC under test. This avoids coupling the
+  -- test setup to service-role RLS/bypass configuration.
+  RESET ROLE;
   UPDATE private.evo_engineering_tasks
   SET snapshot = snapshot || jsonb_build_object(
     'result', coalesce(snapshot->'result', '{}'::jsonb) ||
@@ -294,6 +299,11 @@ BEGIN
           jsonb_build_object('leaseExpiresAt',
             (extract(epoch FROM now()) * 1000 - 1000)::bigint)))
   WHERE task_id = 'task-owner-read-001';
+  GET DIAGNOSTICS updated_rows = ROW_COUNT;
+  IF updated_rows <> 1 THEN
+    RAISE EXCEPTION 'Expired-claim test fixture could not update exactly one task row (updated %).', updated_rows;
+  END IF;
+  SET LOCAL ROLE service_role;
   SELECT snapshot INTO original
   FROM private.evo_engineering_tasks
   WHERE task_id = 'task-owner-read-001';
