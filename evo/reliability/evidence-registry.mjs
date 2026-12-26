@@ -27,6 +27,7 @@ export class SentryEvidenceRegistry {
     const key = required(ref, "Evidence reference");
     const evidenceKind = required(kind, "Evidence kind", 80);
     const observedBy = required(observer, "Evidence observer", 120);
+    if (["model", "assistant", "llm", "language-model"].includes(observedBy.toLowerCase())) throw new Error("Model-authored evidence cannot be registered as trusted.");
     const result = required(outcome, "Evidence outcome", 80);
     if (!ALLOWED_KINDS.has(evidenceKind)) throw new TypeError("Unsupported trusted evidence kind: " + evidenceKind);
     if (!ALLOWED_OUTCOMES.has(result)) throw new TypeError("Unsupported trusted evidence outcome: " + result);
