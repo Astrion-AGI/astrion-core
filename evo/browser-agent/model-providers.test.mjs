@@ -65,7 +65,8 @@ test("extracts provider-specific text response formats", () => {
   assert.equal(extractProviderText("anthropic", { content: [{ type: "text", text: "claude output" }] }), "claude output");
   assert.equal(extractProviderText("deepseek", { choices: [{ message: { content: "{\"status\":\"ask\"}" } }] }), "{\"status\":\"ask\"}");
   assert.equal(extractProviderText("qwen", { choices: [{ message: { content: [{ type: "text", text: "qwen output" }] } }] }), "qwen output");
-  assert.equal(extractProviderText("groq", { choices: [{ message: { content: "groq output" } }] }), "groq output");\n  assert.equal(extractProviderText("cloudflare", { result: { response: "cloudflare output" } }), "cloudflare output");
+  assert.equal(extractProviderText("groq", { choices: [{ message: { content: "groq output" } }] }), "groq output");
+  assert.equal(extractProviderText("cloudflare", { result: { response: "cloudflare output" } }), "cloudflare output");
 });
 
 test("sends requests only to fixed provider endpoints", async () => {
