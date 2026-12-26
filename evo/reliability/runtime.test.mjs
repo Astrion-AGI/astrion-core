@@ -105,3 +105,12 @@ test("poor verified calibration automatically warns on high-confidence response 
   });
   assert.ok(result.findings.some(item => item.code === "CALIBRATION_WARNING"));
 });
+test("restores version-one SENTRY runtime snapshots without a calibration ledger", () => {
+  const runtime = new SentryRuntime();
+  runtime.recordTestResult({ ref: "legacy:check", testName: "legacy verified test", status: "success" });
+  const current = runtime.snapshot();
+  const legacy = { schemaVersion: 1, evidence: current.evidence, failures: [] };
+  const restored = SentryRuntime.restore({ snapshot: legacy, verifiedByHost: true });
+  assert.equal(restored.evidenceRegistry.size, 1);
+  assert.equal(restored.calibrationLedger.size, 0);
+});
