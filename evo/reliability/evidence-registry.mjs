@@ -67,7 +67,8 @@ export class SentryEvidenceRegistry {
   snapshot() {
     return Object.freeze([...this.#records.values()].map(record => Object.freeze({
       ref: record.ref,
-      kind: record.kind
+      kind: record.kind,
+      outcome: record.outcome
     })));
   }
 
