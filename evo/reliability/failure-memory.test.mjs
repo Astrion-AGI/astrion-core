@@ -6,7 +6,10 @@ const failedEvidence = [
   { ref: "ci:run-1", kind: "ci_run", outcome: "failure" },
   { ref: "test:run-2", kind: "test_result", outcome: "failed" }
 ];
-const repeatFailureEvidence = [\n  { ref: "ci:run-4", kind: "ci_run", outcome: "failure" }\n];\nconst successfulEvidence = [
+const repeatFailureEvidence = [
+  { ref: "ci:run-4", kind: "ci_run", outcome: "failure" }
+];
+const successfulEvidence = [
   { ref: "ci:run-3", kind: "ci_run", outcome: "success" }
 ];
 
