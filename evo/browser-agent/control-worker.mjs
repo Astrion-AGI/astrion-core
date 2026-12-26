@@ -182,7 +182,8 @@ async function execute(row) {
     if (!stored || stored.requested_by !== row.requested_by ||
         stored.snapshot.state !== "executing" ||
         stored.snapshot.proposalHash !== payload.approval?.taskHash ||
-        (stored.snapshot.proposalBaseSha && stored.snapshot.proposalBaseSha !== payload.approval?.baseSha) ||\n        (stored.snapshot.reviewedArtifactHash && stored.snapshot.reviewedArtifactHash !== payload.approval?.reviewedArtifactHash)) {
+        (stored.snapshot.proposalBaseSha && stored.snapshot.proposalBaseSha !== payload.approval?.baseSha) ||
+        (stored.snapshot.reviewedArtifactHash && stored.snapshot.reviewedArtifactHash !== payload.approval?.reviewedArtifactHash)) {
       throw new Error("Workspace writes require the owner's consumed approval for this exact proposal and reviewed base commit.");
     }
     return payload.approval?.existingTask === true
