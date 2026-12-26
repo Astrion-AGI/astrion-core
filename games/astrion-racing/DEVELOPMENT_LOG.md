@@ -234,3 +234,9 @@
 - Added one 128px one-shot, box-projected circuit ReflectionProbe3D for environment reflections on the metallic hero vehicle.
 - Added deterministic regression coverage for the bounded reflection probe.
 - This is a renderer and scene capability change, not a verified Galaxy A07 performance claim. Android ARM64 export and real-device profiling remain required.
+
+
+## 2026-12-27 — ReflectionProbe API correction
+- Godot 4.4 uses the ReflectionProbe class (not ReflectionProbe3D) and does not expose a resolution property.
+- Corrected the implementation to use the documented ReflectionProbe API, retained UPDATE_ONCE and box projection, and set a bounded LOD threshold and maximum reflection distance to control capture cost.
+- Updated the regression to assert supported properties only.
