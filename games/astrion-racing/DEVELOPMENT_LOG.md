@@ -113,3 +113,11 @@
 - Changes remain inside `games/astrion-racing/`; no external assets, paid services, secrets, deployment or publication were used.
 - GitHub Actions validation is running for this change; results will be recorded after completion.
 - Visual appearance and performance still require physical Android testing.
+
+## 2026-12-26 — Cinematic visual foundation (first production increment)
+- Added distinct Performance, Balanced and Ultra rendering behavior rather than leaving the presets as shadow/ambient-light toggles only.
+- Desktop Balanced/Ultra enable controlled emissive glow; desktop Ultra additionally enables SSAO and stronger shadow tuning.
+- Android remains on the conservative Compatibility path: glow and SSAO are disabled pending measured device support/performance evidence.
+- Added `VISUAL_PRODUCTION_ROADMAP.md` to define the original ASTRION art direction, asset/licence gates, hero-car/track production, adaptive performance and acceptance evidence.
+- This is a rendering-foundation increment, not a claim that the game already matches Asphalt-level art quality.
+- Validation pending: GitHub Actions Godot import, parser, simulation, render-capture and Android export checks. Real-device FPS/thermal profiling remains pending.
