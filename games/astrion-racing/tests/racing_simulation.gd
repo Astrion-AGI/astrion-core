@@ -52,13 +52,14 @@ func _run_simulation() -> void:
 	var cool_windows := race.find_child("CityWindowsCool", true, false) as MultiMeshInstance3D
 	_assert(city != null and city.multimesh.instance_count == 42, "The night circuit must include a batched original high-rise skyline.")
 	_assert(warm_windows != null and warm_windows.multimesh.instance_count > 200, "The skyline must include dense warm illuminated windows.")
+	_assert(warm_windows.multimesh.get_instance_transform(0).origin.y > 1.0 and warm_windows.multimesh.get_instance_transform(warm_windows.multimesh.instance_count - 1).origin.y > 1.0, "All generated city windows must remain above street level.")
 	_assert(cool_windows != null and cool_windows.multimesh.instance_count > 50, "The skyline must include cyan illuminated windows.")
 	var track_lighting := race.find_child("ASTRIONTrackLighting", true, false) as Node3D
-	_assert(track_lighting != null and track_lighting.get_child_count() == 4, "The night circuit must have four broad track illumination pools.")
+	_assert(track_lighting != null and track_lighting.get_child_count() == 8, "The night circuit must have four broad track illumination pools.")
 	var reflection_probe := race.find_child("ASTRIONCircuitReflectionProbe", true, false) as ReflectionProbe
 	_assert(reflection_probe != null and reflection_probe.update_mode == ReflectionProbe.UPDATE_ONCE and reflection_probe.mesh_lod_threshold >= 1.0 and reflection_probe.box_projection, "The metallic hero car must receive a bounded one-shot circuit reflection capture.")
 	for floodlight in track_lighting.get_children():
-		_assert(floodlight is OmniLight3D and floodlight.light_energy >= 2.0 and not floodlight.shadow_enabled, "Mobile track floodlights must be bright and shadowless.")
+		_assert(floodlight is OmniLight3D and floodlight.light_energy >= 3.0 and floodlight.omni_range >= 55.0 and not floodlight.shadow_enabled, "Mobile track floodlights must be bright and shadowless.")
 	_assert(race.camera.position.is_equal_approx(Vector3(0.0, 4.35, 7.8)) and race.camera.fov == 58.0, "The hero car must use tighter cinematic chase framing.")
 	var city_sky := race.world_environment.sky.sky_material as ProceduralSkyMaterial
 	_assert(city_sky != null and city_sky.sky_top_color.r < 0.02, "The production circuit must use a deep night sky.")
