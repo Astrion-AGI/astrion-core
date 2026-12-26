@@ -148,6 +148,27 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(cookieStatusBody.aiCredentialVariable, "ASTRION_OPENROUTER_API_KEY");
     assert.doesNotMatch(JSON.stringify({ diagnostics, cookieStatusBody }), /test-openrouter-secret-never-return-this/);
 
+    const coordinatorStatusResponse = await fetch(base + "/coordinator/status", { headers: { Cookie: `evo_session=${sessionCookie}` } });
+    assert.equal(coordinatorStatusResponse.status, 200);
+    const coordinatorStatus = await coordinatorStatusResponse.json();
+    assert.equal(coordinatorStatus.ready, false, "both free-tier workers must be configured before coordination");
+    assert.equal(coordinatorStatus.groqReady, false);
+    assert.equal(coordinatorStatus.openrouterReady, true);
+    assert.equal(coordinatorStatus.executionEnabled, false);
+    const coordinatorHistory = await fetch(base + "/coordinator/history", { headers: { Cookie: `evo_session=${sessionCookie}` } });
+    assert.deepEqual((await coordinatorHistory.json()).records, []);
+    const coordinatorWithoutCsrf = await fetch(base + "/coordinator", {
+      method: "POST", headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ task: { domain: "research", objective: "test" } })
+    });
+    assert.equal(coordinatorWithoutCsrf.status, 403, "coordinator mutations must require the same CSRF protection as other writes");
+    const coordinatorLocked = await fetch(base + "/coordinator", {
+      method: "POST", headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
+      body: JSON.stringify({ task: { domain: "research", objective: "test" } })
+    });
+    assert.equal(coordinatorLocked.status, 400, "coordinator must fail closed when the Groq worker is not confirmed");
+    assert.match((await coordinatorLocked.json()).error, /not explicitly confirmed/);
+
     const csrfResponse = await fetch(base + "/csrf", { headers: { Cookie: `evo_session=${sessionCookie}` } });
     assert.equal(csrfResponse.status, 200);
     const sessionCsrf = (await csrfResponse.json()).csrfToken;
