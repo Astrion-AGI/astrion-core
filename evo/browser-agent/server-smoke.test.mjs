@@ -148,6 +148,9 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(cookieStatusBody.aiCredentialVariable, "ASTRION_OPENROUTER_API_KEY");
     assert.doesNotMatch(JSON.stringify({ diagnostics, cookieStatusBody }), /test-openrouter-secret-never-return-this/);
 
+    const csrfResponse = await fetch(base + "/csrf", { headers: { Cookie: `evo_session=${sessionCookie}` } });
+    assert.equal(csrfResponse.status, 200);
+    const sessionCsrf = (await csrfResponse.json()).csrfToken;
     const coordinatorStatusResponse = await fetch(base + "/coordinator/status", { headers: { Cookie: `evo_session=${sessionCookie}` } });
     assert.equal(coordinatorStatusResponse.status, 200);
     const coordinatorStatus = await coordinatorStatusResponse.json();
@@ -168,10 +171,6 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     });
     assert.equal(coordinatorLocked.status, 400, "coordinator must fail closed when the Groq worker is not confirmed");
     assert.match((await coordinatorLocked.json()).error, /not explicitly confirmed/);
-
-    const csrfResponse = await fetch(base + "/csrf", { headers: { Cookie: `evo_session=${sessionCookie}` } });
-    assert.equal(csrfResponse.status, 200);
-    const sessionCsrf = (await csrfResponse.json()).csrfToken;
     assert.equal(sessionCsrf, loginBody.csrfToken, "CSRF token must be bound to the authenticated session");
     const missingMutationCsrf = await fetch(base + "/navigate", {
       method: "POST", headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
