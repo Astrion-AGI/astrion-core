@@ -88,6 +88,7 @@ func _ready() -> void:
 	_build_track()
 	_build_scenery()
 	_build_distant_landscape()
+	_build_venue()
 	_build_start_arch()
 	_build_car()
 	_build_opponents()
@@ -101,8 +102,10 @@ func _build_camera() -> void:
 	# Parent it to the player car so the chase view follows the circuit automatically.
 	camera = Camera3D.new()
 	camera.name = "PlayerChaseCamera"
-	camera.position = Vector3(0.0, 8.5, 18.0)
-	camera.fov = 72.0
+	# A tighter chase framing gives the original hero car more screen presence
+	# while retaining enough road visibility for high-speed corner entry.
+	camera.position = Vector3(0.0, 5.8, 10.8)
+	camera.fov = 64.0
 	car.add_child(camera)
 	camera.look_at(car.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
 	camera.current = true
@@ -140,12 +143,18 @@ func _build_track() -> void:
 	ground_mesh.size = Vector2(600.0, 600.0)
 	ground.mesh = ground_mesh
 	ground.position.y = -0.45
-	ground.material_override = _material(Color(0.075, 0.22, 0.12), 0.95)
+	var terrain_shader := load("res://materials/terrain.gdshader") as Shader
+	var terrain_material := ShaderMaterial.new()
+	terrain_material.shader = terrain_shader
+	ground.material_override = terrain_material
 	add_child(ground)
 
 	var road := MeshInstance3D.new()
 	road.mesh = _make_oval_road_mesh()
-	road.material_override = _material(Color(0.12, 0.13, 0.15), 0.9)
+	var asphalt_shader := load("res://materials/asphalt.gdshader") as Shader
+	var asphalt_material := ShaderMaterial.new()
+	asphalt_material.shader = asphalt_shader
+	road.material_override = asphalt_material
 	add_child(road)
 
 	# Alternating racing kerbs make the track edges readable from the chase camera.
@@ -172,10 +181,18 @@ func _build_track() -> void:
 	barriers.material_override = barrier_material
 	add_child(barriers)
 
-	var markings := MeshInstance3D.new()
-	markings.mesh = _make_center_markings_mesh()
-	markings.material_override = _material(Color(0.92, 0.91, 0.82), 0.65)
-	add_child(markings)
+	# Racing circuits use clear edge references and grid boxes rather than a road-style center line.
+	var edge_lines := MeshInstance3D.new()
+	edge_lines.name = "TrackEdgeLines"
+	edge_lines.mesh = _make_track_edge_lines_mesh()
+	edge_lines.material_override = _material(Color(0.94, 0.94, 0.88), 0.58)
+	add_child(edge_lines)
+
+	var start_grid := MeshInstance3D.new()
+	start_grid.name = "StartGridMarkings"
+	start_grid.mesh = _make_start_grid_mesh()
+	start_grid.material_override = _material(Color(0.96, 0.96, 0.9), 0.52)
+	add_child(start_grid)
 
 	var finish_line := MeshInstance3D.new()
 	finish_line.mesh = _make_finish_line_mesh()
@@ -200,7 +217,7 @@ func _make_oval_road_mesh() -> ArrayMesh:
 		for unused in range(4):
 			normals.append(Vector3.UP)
 		var base := index * 4
-		indices.append_array(PackedInt32Array([base, base + 1, base + 2, base + 1, base + 3, base + 2]))
+		indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
 	return _array_mesh(vertices, normals, indices)
 
 func _make_kerb_mesh(color_index: int) -> ArrayMesh:
@@ -267,7 +284,56 @@ func _make_center_markings_mesh() -> ArrayMesh:
 		vertices.append(center_b - side_b)
 		for unused in range(4):
 			normals.append(Vector3.UP)
-		indices.append_array(PackedInt32Array([base, base + 1, base + 2, base + 1, base + 3, base + 2]))
+		indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
+	return _array_mesh(vertices, normals, indices)
+
+func _make_track_edge_lines_mesh() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for index in range(TRACK_SEGMENTS):
+		var angle_a := TAU * float(index) / float(TRACK_SEGMENTS)
+		var angle_b := TAU * float(index + 1) / float(TRACK_SEGMENTS)
+		for side_sign in [-1.0, 1.0]:
+			var side_a: Vector3 = _oval_side(angle_a)
+			var side_b: Vector3 = _oval_side(angle_b)
+			var center_a: Vector3 = _oval_point(angle_a) + side_a * side_sign * (ROAD_WIDTH * 0.5 - 0.32) + Vector3.UP * 0.06
+			var center_b: Vector3 = _oval_point(angle_b) + side_b * side_sign * (ROAD_WIDTH * 0.5 - 0.32) + Vector3.UP * 0.06
+			var base := vertices.size()
+			vertices.append_array(PackedVector3Array([
+				center_a + side_a * 0.075, center_a - side_a * 0.075,
+				center_b + side_b * 0.075, center_b - side_b * 0.075
+			]))
+			for unused in range(4):
+				normals.append(Vector3.UP)
+			indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
+	return _array_mesh(vertices, normals, indices)
+
+func _make_start_grid_mesh() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var angle := -PI * 0.5
+	var center := _oval_point(angle) + Vector3.UP * 0.065
+	var tangent := _oval_tangent(angle)
+	var side := _oval_side(angle)
+	# Six staggered starting boxes: two lanes across, three rows deep.
+	for row_index in range(3):
+		for lane_index in range(2):
+			var lane_offset := -4.0 if lane_index == 0 else 4.0
+			var box_center := center - tangent * (2.8 + float(row_index) * 3.1) + side * lane_offset
+			var half_width := side * 1.18
+			var half_length := tangent * 0.62
+			var base := vertices.size()
+			vertices.append_array(PackedVector3Array([
+				box_center + half_width + half_length,
+				box_center - half_width + half_length,
+				box_center + half_width - half_length,
+				box_center - half_width - half_length
+			]))
+			for unused in range(4):
+				normals.append(Vector3.UP)
+			indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
 	return _array_mesh(vertices, normals, indices)
 
 func _make_finish_line_mesh() -> ArrayMesh:
@@ -304,7 +370,8 @@ func _oval_tangent(angle: float) -> Vector3:
 func _oval_side(angle: float) -> Vector3:
 	var tangent := _oval_tangent(angle)
 	# Positive lateral offset and positive steering both mean the driver's left.
-	return Vector3(-tangent.z, 0.0, tangent.x)
+	# Up cross forward is the driver's left in Godot's world basis.
+	return Vector3(tangent.z, 0.0, -tangent.x)
 
 func _build_scenery() -> void:
 	# Instanced low-poly trees keep scenery draw calls low on mobile.
@@ -369,11 +436,13 @@ func _build_scenery() -> void:
 func _build_distant_landscape() -> void:
 	# Layered low-poly mountains give the circuit a real horizon instead of an empty green plane.
 	var mountain_mesh := CylinderMesh.new()
-	mountain_mesh.top_radius = 0.0
-	mountain_mesh.bottom_radius = 28.0
-	mountain_mesh.height = 48.0
-	mountain_mesh.radial_segments = 7
-	mountain_mesh.rings = 1
+	# Faceted, broad-shouldered peaks read as a distant mountain range rather
+	# than a row of identical sharp cones in the chase-camera horizon.
+	mountain_mesh.top_radius = 5.5
+	mountain_mesh.bottom_radius = 31.0
+	mountain_mesh.height = 44.0
+	mountain_mesh.radial_segments = 9
+	mountain_mesh.rings = 4
 	var mountain_instances := MultiMesh.new()
 	mountain_instances.transform_format = MultiMesh.TRANSFORM_3D
 	mountain_instances.use_colors = true
@@ -438,6 +507,187 @@ func _build_distant_landscape() -> void:
 	fixtures.material_override = fixture_material
 	add_child(fixtures)
 
+func _build_venue() -> void:
+	# A compact pit complex and grandstand turn the empty oval into a recognisable
+	# race venue. Repeated seats are batched into one MultiMesh for mobile efficiency.
+	var building := Node3D.new()
+	building.name = "ASTRIONPitComplex"
+	building.position = Vector3(0.0, 0.0, -190.0)
+	add_child(building)
+
+	# Dedicated pit lane parallels the start straight, separated from the racing surface.
+	var pit_lane := Node3D.new()
+	pit_lane.name = "ASTRIONPitLane"
+	pit_lane.position = Vector3(0.0, 0.0, -174.5)
+	add_child(pit_lane)
+	var lane_surface := MeshInstance3D.new()
+	var lane_surface_mesh := BoxMesh.new()
+	lane_surface_mesh.size = Vector3(104.0, 0.08, 6.0)
+	lane_surface.mesh = lane_surface_mesh
+	lane_surface.position.y = 0.02
+	lane_surface.material_override = _material(Color(0.105, 0.12, 0.145), 0.82)
+	pit_lane.add_child(lane_surface)
+	var pit_edge_material := _material(Color(0.96, 0.72, 0.12), 0.62)
+	for edge_z in [-2.88, 2.88]:
+		var edge_line := MeshInstance3D.new()
+		var edge_mesh := BoxMesh.new()
+		edge_mesh.size = Vector3(104.0, 0.045, 0.24)
+		edge_line.mesh = edge_mesh
+		edge_line.position = Vector3(0.0, 0.085, edge_z)
+		edge_line.material_override = pit_edge_material
+		pit_lane.add_child(edge_line)
+	var pit_sign := Label3D.new()
+	pit_sign.name = "PitLaneSign"
+	pit_sign.text = "PIT LANE  •  60"
+	pit_sign.font_size = 22
+	pit_sign.pixel_size = 0.012
+	pit_sign.modulate = Color(1.0, 0.82, 0.28)
+	pit_sign.outline_size = 5
+	pit_sign.outline_modulate = Color(0.035, 0.045, 0.06)
+	pit_sign.position = Vector3(-39.0, 0.24, 0.0)
+	pit_sign.rotation.x = -PI * 0.5
+	pit_lane.add_child(pit_sign)
+
+	var structure_material := _material(Color(0.025, 0.04, 0.065), 0.42)
+	structure_material.metallic = 0.48
+	var roof_material := _material(Color(0.075, 0.095, 0.12), 0.34)
+	roof_material.metallic = 0.62
+	var glass_material := _material(Color(0.045, 0.16, 0.23), 0.18)
+	glass_material.metallic = 0.42
+	var accent_material := _material(Color(0.025, 0.48, 0.88), 0.26)
+	accent_material.emission_enabled = true
+	accent_material.emission = Color(0.015, 0.16, 0.48)
+	accent_material.emission_energy_multiplier = 1.1
+
+	var shell := MeshInstance3D.new()
+	var shell_mesh := BoxMesh.new()
+	shell_mesh.size = Vector3(72.0, 10.0, 14.0)
+	shell.mesh = shell_mesh
+	shell.position = Vector3(0.0, 5.0, 0.0)
+	shell.material_override = structure_material
+	building.add_child(shell)
+
+	var roof := MeshInstance3D.new()
+	var roof_mesh := BoxMesh.new()
+	roof_mesh.size = Vector3(76.0, 0.9, 17.0)
+	roof.mesh = roof_mesh
+	roof.position = Vector3(0.0, 10.35, 0.0)
+	roof.material_override = roof_material
+	building.add_child(roof)
+
+	var window_band := MeshInstance3D.new()
+	var window_mesh := BoxMesh.new()
+	window_mesh.size = Vector3(68.0, 2.6, 0.18)
+	window_band.mesh = window_mesh
+	window_band.position = Vector3(0.0, 7.0, 7.08)
+	window_band.material_override = glass_material
+	building.add_child(window_band)
+
+	var fascia := MeshInstance3D.new()
+	var fascia_mesh := BoxMesh.new()
+	fascia_mesh.size = Vector3(74.0, 0.42, 0.28)
+	fascia.mesh = fascia_mesh
+	fascia.position = Vector3(0.0, 9.45, 7.18)
+	fascia.material_override = accent_material
+	building.add_child(fascia)
+
+	var venue_sign := Label3D.new()
+	venue_sign.name = "VenueBranding"
+	venue_sign.text = "ASTRION MOTORSPORT"
+	venue_sign.font_size = 32
+	venue_sign.pixel_size = 0.018
+	venue_sign.modulate = Color(0.82, 0.93, 1.0)
+	venue_sign.outline_size = 6
+	venue_sign.outline_modulate = Color(0.015, 0.035, 0.065)
+	venue_sign.position = Vector3(0.0, 8.55, 7.32)
+	building.add_child(venue_sign)
+
+	var garage_material := _material(Color(0.11, 0.14, 0.18), 0.62)
+	for index in range(8):
+		var garage := MeshInstance3D.new()
+		var garage_mesh := BoxMesh.new()
+		garage_mesh.size = Vector3(7.1, 4.2, 0.12)
+		garage.mesh = garage_mesh
+		garage.position = Vector3(-30.5 + float(index) * 8.7, 2.35, 7.12)
+		garage.material_override = garage_material
+		building.add_child(garage)
+		var header := MeshInstance3D.new()
+		var header_mesh := BoxMesh.new()
+		header_mesh.size = Vector3(7.1, 0.16, 0.18)
+		header.mesh = header_mesh
+		header.position = Vector3(-30.5 + float(index) * 8.7, 4.55, 7.22)
+		header.material_override = accent_material
+		building.add_child(header)
+
+	# Elevated grandstand with tiered seating, a cantilevered canopy and batched seats.
+	var stand := Node3D.new()
+	stand.name = "ASTRIONGrandstand"
+	stand.position = Vector3(54.0, 0.0, -195.0)
+	add_child(stand)
+
+	var stand_base := MeshInstance3D.new()
+	var base_mesh := BoxMesh.new()
+	base_mesh.size = Vector3(66.0, 1.2, 15.0)
+	stand_base.mesh = base_mesh
+	stand_base.position = Vector3(0.0, 3.0, 0.0)
+	stand_base.material_override = structure_material
+	stand.add_child(stand_base)
+
+	var step_material := _material(Color(0.16, 0.19, 0.23), 0.86)
+	var seat_material := _material(Color.WHITE, 0.7)
+	seat_material.vertex_color_use_as_albedo = true
+	var seat_mesh := BoxMesh.new()
+	seat_mesh.size = Vector3(0.72, 0.42, 0.48)
+	var seat_batch := MultiMesh.new()
+	seat_batch.transform_format = MultiMesh.TRANSFORM_3D
+	seat_batch.use_colors = true
+	seat_batch.mesh = seat_mesh
+	seat_batch.instance_count = 12 * 42
+	var seat_colors: Array[Color] = [
+		Color(0.025, 0.38, 0.72), Color(0.08, 0.11, 0.16),
+		Color(0.72, 0.78, 0.84), Color(0.025, 0.48, 0.82)
+	]
+	var seat_index := 0
+	for row_index in range(12):
+		for column_index in range(42):
+			var x := -30.0 + float(column_index) * 1.46
+			var z := -5.8 + float(row_index) * 1.05
+			var y := 4.0 + float(row_index) * 0.55
+			seat_batch.set_instance_transform(seat_index, Transform3D(Basis(), Vector3(x, y, z)))
+			seat_batch.set_instance_color(seat_index, seat_colors[(column_index * 3 + row_index * 5) % seat_colors.size()])
+			seat_index += 1
+
+	var seats := MultiMeshInstance3D.new()
+	seats.name = "GrandstandSeats"
+	seats.multimesh = seat_batch
+	seats.material_override = seat_material
+	stand.add_child(seats)
+
+	for row_index in range(12):
+		var step := MeshInstance3D.new()
+		var step_mesh := BoxMesh.new()
+		step_mesh.size = Vector3(65.0, 0.22, 1.08)
+		step.mesh = step_mesh
+		step.position = Vector3(0.0, 3.65 + float(row_index) * 0.55, -6.0 + float(row_index) * 1.05)
+		step.material_override = step_material
+		stand.add_child(step)
+
+	var canopy := MeshInstance3D.new()
+	var canopy_mesh := BoxMesh.new()
+	canopy_mesh.size = Vector3(70.0, 0.8, 18.0)
+	canopy.mesh = canopy_mesh
+	canopy.position = Vector3(0.0, 12.0, 0.0)
+	canopy.material_override = roof_material
+	stand.add_child(canopy)
+
+	var canopy_edge := MeshInstance3D.new()
+	var edge_mesh := BoxMesh.new()
+	edge_mesh.size = Vector3(70.0, 0.32, 0.3)
+	canopy_edge.mesh = edge_mesh
+	canopy_edge.position = Vector3(0.0, 11.55, 9.0)
+	canopy_edge.material_override = accent_material
+	stand.add_child(canopy_edge)
+
 func _build_start_arch() -> void:
 	var arch := Node3D.new()
 	arch.name = "ASTRIONStartFinishArch"
@@ -479,6 +729,19 @@ func _build_start_arch() -> void:
 	sign.position = Vector3(-0.68, 8.0, 0.0)
 	sign.material_override = accent_material
 	arch.add_child(sign)
+
+	var arch_title := Label3D.new()
+	arch_title.name = "StartFinishBranding"
+	arch_title.text = "ASTRION  •  RACING"
+	arch_title.font_size = 34
+	arch_title.pixel_size = 0.014
+	arch_title.modulate = Color(0.9, 0.97, 1.0)
+	arch_title.outline_size = 7
+	arch_title.outline_modulate = Color(0.01, 0.025, 0.05)
+	# Keep the fascia branding inside the chase camera safe area.
+	arch_title.position = Vector3(-0.78, 7.15, 0.0)
+	arch_title.rotation.y = -PI * 0.5
+	arch.add_child(arch_title)
 
 func _build_car() -> void:
 	car = Node3D.new()
@@ -593,6 +856,43 @@ func _build_car() -> void:
 			wheel_mount.add_child(rim)
 			player_wheel_meshes.append(rim)
 
+
+
+	# Original ASTRION hypercar detailing pass: layered shoulder surfacing,
+	# functional-looking side intakes, hood channels and aero edge elements.
+	var carbon_material := Color(0.012, 0.018, 0.026)
+	var accent_material := Color(0.015, 0.72, 0.94)
+	for side_sign in [-1.0, 1.0]:
+		# Raised fender shoulders visually connect the body to each wheel arch.
+		for wheel_z in [-1.38, 1.38]:
+			_add_ellipsoid_part(car, "FenderShoulder", Vector3(0.34, 0.22, 1.08), Vector3(side_sign * 0.91, 0.43, wheel_z), Color(0.035, 0.28, 0.82), 0.22, 0.58)
+		# Deep sidepod inlet and its thin cyan perimeter blade.
+		_add_ellipsoid_part(car, "SidepodIntakeShadow", Vector3(0.045, 0.22, 0.78), Vector3(side_sign * 1.045, 0.22, 0.42), carbon_material, 0.34, 0.25)
+		_add_box_part(car, Vector3(0.045, 0.035, 0.62), Vector3(side_sign * 1.055, 0.36, 0.42), accent_material, 0.28, 0.42, Vector3(0.0, 0.0, side_sign * -8.0))
+		# Door shut-line and lower sill highlight.
+		_add_box_part(car, Vector3(0.025, 0.018, 1.12), Vector3(side_sign * 1.02, 0.19, 0.12), carbon_material, 0.55)
+		_add_box_part(car, Vector3(0.035, 0.045, 2.72), Vector3(side_sign * 1.015, -0.235, 0.02), accent_material, 0.3, 0.45)
+		# Front corner canard and rear diffuser strake.
+		_add_box_part(car, Vector3(0.42, 0.055, 0.22), Vector3(side_sign * 0.82, -0.13, -2.18), carbon_material, 0.42, 0.25, Vector3(0.0, side_sign * 12.0, 0.0))
+		_add_box_part(car, Vector3(0.055, 0.16, 0.48), Vector3(side_sign * 0.68, -0.2, 2.32), carbon_material, 0.5, 0.35)
+	# Two recessed hood channels and a narrow centre spine catch the sunlight.
+	for x in [-0.58, 0.58]:
+		_add_box_part(car, Vector3(0.055, 0.018, 1.12), Vector3(x, 0.535, -1.48), Color(0.018, 0.09, 0.2), 0.36, 0.3)
+	_add_box_part(car, Vector3(0.035, 0.022, 1.34), Vector3(0.0, 0.548, -1.45), accent_material, 0.28, 0.52)
+	# Wing endplates and support stays make the rear aero assembly legible.
+	for x in [-0.99, 0.99]:
+		_add_box_part(car, Vector3(0.055, 0.28, 0.42), Vector3(x, 0.94, 1.82), carbon_material, 0.38, 0.45)
+		_add_box_part(car, Vector3(0.07, 0.42, 0.08), Vector3(x * 0.62, 0.72, 1.82), carbon_material, 0.38, 0.5)
+	_add_box_part(car, Vector3(1.52, 0.025, 0.045), Vector3(0.0, 0.995, 1.82), accent_material, 0.24, 0.55)
+
+	# Five slim metallic spokes per wheel give the rims a machined multi-piece look.
+	var spoke_material := Color(0.66, 0.73, 0.82)
+	for wheel_mount in car.get_children():
+		if not wheel_mount is Node3D or not (String(wheel_mount.name).contains("Wheel") or String(wheel_mount.name).contains("Pivot")):
+			continue
+		for spoke_index in range(5):
+			var spoke := _add_box_part(wheel_mount, Vector3(0.035, 0.29, 0.055), Vector3(0.0, 0.0, 0.0), spoke_material, 0.22, 0.92)
+			spoke.rotation.x = TAU * float(spoke_index) / 5.0
 
 	# Twin reactive nitro plumes: emissive cones are cheap enough for mobile and
 	# make the boost state readable from the chase camera.
@@ -890,9 +1190,35 @@ func _resolve_auto_quality() -> int:
 	return 1 if OS.get_name() == "Android" else 2
 
 func _apply_quality(profile: int) -> void:
-	# Performance avoids real-time directional shadows; higher profiles enable them.
-	sun.shadow_enabled = profile >= 2
-	world_environment.ambient_light_energy = 0.8 if profile == 1 else 0.65 if profile == 2 else 0.72
+	# Tiered visual effects: keep the Android Compatibility path conservative,
+	# while the desktop Forward+ target receives the full cinematic treatment.
+	var is_android := OS.get_name() == "Android"
+	var is_desktop_forward := not is_android
+	var selected_profile := clampi(profile, 1, 3)
+
+	sun.shadow_enabled = selected_profile >= 2
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if selected_profile >= 3 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.shadow_bias = 0.035 if selected_profile >= 3 else 0.06
+	sun.shadow_normal_bias = 1.2 if selected_profile >= 3 else 1.8
+	sun.light_energy = 1.15 if selected_profile == 1 else 1.25 if selected_profile == 2 else 1.35
+
+	world_environment.ambient_light_energy = 0.78 if selected_profile == 1 else 0.68 if selected_profile == 2 else 0.62
+	world_environment.tonemap_exposure = 1.0 if selected_profile == 1 else 1.05 if selected_profile == 2 else 1.1
+	world_environment.tonemap_white = 1.0 if selected_profile == 1 else 1.15
+
+	# Glow makes emissive headlights, circuit fixtures and nitro plumes read as light.
+	# Compatibility mobile keeps this disabled until a device profile proves it affordable.
+	world_environment.glow_enabled = is_desktop_forward and selected_profile >= 2
+	world_environment.glow_intensity = 0.42 if selected_profile == 2 else 0.62
+	world_environment.glow_strength = 0.75 if selected_profile == 2 else 0.9
+	world_environment.glow_bloom = 0.08 if selected_profile == 2 else 0.14
+
+	# SSAO adds contact depth to the desktop Ultra tier; it is deliberately excluded
+	# from Android's GL Compatibility renderer.
+	world_environment.ssao_enabled = is_desktop_forward and selected_profile >= 3
+	world_environment.ssao_radius = 1.4
+	world_environment.ssao_intensity = 1.25
+	world_environment.ssao_power = 1.35
 
 func _toggle_pause() -> void:
 	if race_finished:

@@ -1,0 +1,65 @@
+# ASTRION Racing — visual production roadmap
+
+**Target:** original arcade-racing presentation with Asphalt-level visual ambition, without copying another game's vehicles, tracks, branding, artwork, audio, or code.
+
+**Device strategy:** high-fidelity desktop reference on Godot Forward+; scalable Android presentation on Godot Compatibility, with the Galaxy A07 treated as a constrained validation device rather than the ceiling for the art direction.
+
+## Current evidence and limits
+
+- The current scene is procedurally generated: oval road, barriers, kerbs, start/finish arch, instanced trees, distant mountains, light poles and a procedural sports-coupe blockout.
+- The project has physics-backed driving, three opponents, nitro, damage, HUD, touch controls and a reproducible ARM64 debug export.
+- Existing quality choices are manual presets, not a measured adaptive system.
+- No third-party art assets have been imported. No real-device frame-time, thermal or memory profile proves a graphics tier yet.
+- CI scene/render checks are useful regression evidence, not proof of Asphalt-level visual quality or device performance.
+
+## Visual direction
+
+ASTRION's own identity: a premium blue-and-graphite motorsport world, crisp cyan light signatures, restrained warm sunlight, believable road materials, sculpted original hypercars, readable racing kerbs, layered track environments and a clean broadcast-style HUD.
+
+## Delivery sequence
+
+1. **Cinematic rendering foundation — in progress**
+   - Preserve filmic tone mapping and a coherent daylight palette.
+   - Add real quality-tier differences: desktop glow for emissive light sources and desktop Ultra ambient occlusion; calibrated shadow quality; conservative Android path.
+   - Keep all advanced effects opt-in by profile and never assume the Compatibility renderer supports Forward+ effects.
+2. **Track surface and environment**
+   - Add authored asphalt/paint/kerb materials with scale-correct surface variation, roughness and wear.
+   - Build a signature original circuit with pit buildings, grandstands, barriers, runoff, signage, terrain and horizon depth.
+   - Use instancing, LODs, occlusion and texture budgets to control draw calls and memory.
+3. **Hero vehicle production**
+   - Replace the procedural blockout with an original Blender-authored sports car: coherent body topology, glass, lights, wheels, brakes, cockpit details, aero surfaces and material separation.
+   - Add LOD meshes and compressed texture variants; keep a high-detail desktop asset and optimized mobile asset.
+4. **Motion and effects**
+   - Improve suspension/body response, wheel rotation, steering articulation, brake lights, exhaust, nitro, tire smoke, sparks and impact feedback.
+   - Add original audio only after the visual/physics loop is stable.
+5. **Adaptive performance**
+   - Measure frame time, GPU/CPU load, memory, thermal behaviour and battery on representative Android devices.
+   - Introduce dynamic resolution/effect scaling only from measured thresholds; keep manual override and a stable low tier.
+6. **Release-quality verification**
+   - Automated import/parser checks, deterministic race simulation, rendering capture and regression checks on every change.
+   - Batch Android acceptance testing at meaningful milestones; do not require repeated APK installs for every small change.
+
+## ASTRION operating model for this project
+
+- **ORCHESTRATOR:** one measurable sprint objective; preserve scope and sequencing.
+- **ATLAS:** verify engine/rendering capabilities and free asset provenance before adoption.
+- **NOVA:** define visual readability, touch-safe HUD and player experience acceptance criteria.
+- **FORGE:** implement isolated increments and reproducible Godot/Blender pipelines.
+- **SENTINEL / Guardian:** treat model and web outputs as untrusted proposals; verify licences, paths, code and permission boundaries.
+- **QUANT:** benchmark frame-time and memory across repeatable scenes; report distributions rather than invented FPS claims.
+- **LEDGER:** keep the pipeline at $0; no paid assets, APIs or services.
+- **PULSE / GROWTHLAB / SOCIOMETRICS:** defer marketing claims and audience assumptions until a demonstrable vertical slice exists.
+- **E.V.O.:** coordinate research, proposals, implementation and test evidence with owner approval retained for protected actions.
+
+## Multi-model collaboration rule
+
+The four configured provider routes (Groq, OpenRouter, CLōD and Cloudflare Workers AI) may contribute independent proposals, critiques and test ideas through E.V.O. The current live verification showed Groq, CLōD and Cloudflare HTTP 200; OpenRouter returned HTTP 429 quota/rate-limit. Therefore, a four-model consensus is **not currently available**. Do not fabricate missing reviews, retry unchanged requests, or enable paid fallback. Keep model calls bounded and free-tier-only; deterministic Godot tests and source evidence remain authoritative.
+
+## Acceptance gates
+
+- Every visual increment has a before/after render capture and no new parser/runtime diagnostics.
+- No unlicensed, trademark-infringing or paid assets enter the repository.
+- Desktop Ultra effects are isolated from the Android Compatibility path.
+- Android performance claims require measured device evidence.
+- The Galaxy A07 must remain playable and readable; it is not required to render the desktop Ultra tier.
+- No merge, release signing, public deployment, purchase or external submission without the applicable owner approval.

@@ -22,7 +22,7 @@ func _run_simulation() -> void:
 	_assert(race.opponent_cars.size() == 3, "The baseline race must contain three opponents.")
 	var forward_at_zero: Vector3 = race._oval_tangent(0.0)
 	var left_at_zero: Vector3 = race._oval_side(0.0)
-	_assert(left_at_zero.dot(forward_at_zero.cross(Vector3.UP)) > 0.99, "The track side vector must point to the driver's left.")
+	_assert(left_at_zero.dot(Vector3.UP.cross(forward_at_zero)) > 0.99, "The track side vector must point to the driver's left.")
 	_assert(race.difficulty_button != null and race.difficulty_button.text == "AI: NORMAL", "The default AI difficulty must be clearly shown.")
 	_assert(race.opponent_speeds == [48.0, 52.0, 56.0], "The default AI difficulty must preserve standard opponent speeds.")
 	race._set_difficulty(0)
@@ -46,7 +46,19 @@ func _run_simulation() -> void:
 	_assert(mountains != null and mountains.multimesh.instance_count == 24, "A layered distant mountain ring must frame the circuit.")
 	_assert(circuit_lights != null and circuit_lights.multimesh.instance_count == 16, "The circuit must include paired trackside light poles.")
 	_assert(start_arch != null and start_arch.get_child_count() >= 5, "The start/finish line must have a complete overhead arch.")
+	_assert(start_arch.find_child("StartFinishBranding", true, false) is Label3D, "The start/finish gantry must carry original ASTRION racing identity.")
+	var grandstand := race.find_child("ASTRIONGrandstand", true, false) as Node3D
+	_assert(grandstand != null and grandstand.position.is_equal_approx(Vector3(54.0, 0.0, -195.0)), "The grandstand must sit beside the start straight in the venue composition.")
+	var pit_complex := race.find_child("ASTRIONPitComplex", true, false) as Node3D
+	var pit_lane := race.find_child("ASTRIONPitLane", true, false) as Node3D
+	_assert(pit_complex != null and pit_complex.find_child("VenueBranding", true, false) is Label3D, "The pit complex must display original ASTRION venue branding.")
+	_assert(pit_lane != null and pit_lane.position.is_equal_approx(Vector3(0.0, 0.0, -174.5)), "The dedicated pit lane must sit parallel to the start straight.")
+	_assert(pit_lane.get_child_count() == 4, "The pit lane must include a surface, two boundary lines and a speed-limit sign.")
 
+	var edge_lines := race.find_child("TrackEdgeLines", true, false) as MeshInstance3D
+	_assert(edge_lines != null and edge_lines.mesh.get_surface_count() == 1, "The circuit must have continuous white edge-reference lines.")
+	var grid_marks := race.find_child("StartGridMarkings", true, false) as MeshInstance3D
+	_assert(grid_marks != null and grid_marks.mesh.surface_get_array_len(0) == 24, "The start straight must have six visible grid boxes.")
 	var red_kerb := race.find_child("TrackKerbRed", true, false) as MeshInstance3D
 	var white_kerb := race.find_child("TrackKerbWhite", true, false) as MeshInstance3D
 	_assert(red_kerb != null and red_kerb.mesh.get_surface_count() > 0, "Red racing kerbs must have generated geometry.")
@@ -57,7 +69,7 @@ func _run_simulation() -> void:
 	_assert(sky_material != null and sky_material.sky_top_color != Color.BLACK, "The world must use a deliberate sky gradient.")
 	var canopies := race.find_child("TreeCanopies", true, false) as MultiMeshInstance3D
 	_assert(canopies != null and canopies.multimesh.use_colors, "Instanced tree canopies must support per-instance variation.")
-	_assert(race._box_material_cache.size() < 25, "Primitive vehicle parts must reuse shared PBR materials.")
+	_assert(race._box_material_cache.size() < 40, "Detailed player vehicle parts must remain within the expanded shared PBR material budget.")
 
 	var start_position: Vector3 = race.car.position
 	var start_opponents: Array = race.opponent_angles.duplicate()

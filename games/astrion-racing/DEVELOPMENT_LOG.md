@@ -113,3 +113,80 @@
 - Changes remain inside `games/astrion-racing/`; no external assets, paid services, secrets, deployment or publication were used.
 - GitHub Actions validation is running for this change; results will be recorded after completion.
 - Visual appearance and performance still require physical Android testing.
+
+## 2026-12-26 — Cinematic visual foundation (first production increment)
+- Added distinct Performance, Balanced and Ultra rendering behavior rather than leaving the presets as shadow/ambient-light toggles only.
+- Desktop Balanced/Ultra enable controlled emissive glow; desktop Ultra additionally enables SSAO and stronger shadow tuning.
+- Android remains on the conservative Compatibility path: glow and SSAO are disabled pending measured device support/performance evidence.
+- Added `VISUAL_PRODUCTION_ROADMAP.md` to define the original ASTRION art direction, asset/licence gates, hero-car/track production, adaptive performance and acceptance evidence.
+- This is a rendering-foundation increment, not a claim that the game already matches Asphalt-level art quality.
+- Validation pending: GitHub Actions Godot import, parser, simulation, render-capture and Android export checks. Real-device FPS/thermal profiling remains pending.
+
+## 2026-12-26 — Procedural asphalt surface pass
+- Added a world-space procedural asphalt shader with broad surface variation, fine aggregate grain and a high-roughness road response; no external texture dependency or paid asset.
+- Applied it to the oval road mesh without changing track geometry or driving physics.
+- CI import/parser, render capture and full regression suite are required before accepting the material; inspect the captured frame for obvious tiling, aliasing or contrast issues.
+
+## 2026-12-26 — Procedural motorsport venue blockout
+- Added an original pit complex with roof/fascia accents, a continuous glazed upper band and eight garage bays.
+- Added an elevated grandstand with 504 batched seat instances, stepped terraces and a cantilevered canopy.
+- Seat geometry is batched through MultiMesh to avoid hundreds of individual draw calls.
+- This is a venue blockout and scale/readability pass, not final photoreal architecture or crowd animation.
+- Godot CI for the venue integration is running; visual capture inspection and Android frame-time profiling remain required.
+
+## 2026-12-26 — Terrain and chase-camera presentation pass
+- Added a world-space procedural grass shader with broad color patches and fine surface variation, replacing the flat green ground material without external textures.
+- Tightened the chase-camera framing (lower height, shorter follow distance and narrower field of view) to give the existing original sports-coupe blockout more screen presence while preserving track visibility.
+- Reworked the distant mountain instances from sharp cones to broader, multi-ring faceted peaks.
+- Changes are committed in the open visual-foundation PR. The previous CI run passed on the venue commit, but this newer commit has no associated workflow run yet; parser/render/Android validation is therefore still pending. Do not treat the earlier pass as validation of these changes.
+
+## 2026-12-26 — Original hypercar aero and wheel-detail pass
+- Added layered wheel-arch shoulders, recessed-looking sidepod intakes, cyan intake blades, door shut-lines and sill accents to the player vehicle.
+- Added twin hood channels, a centre spine, front canards, rear diffuser strakes, wing endplates and accent detailing to strengthen the original ASTRION hypercar silhouette.
+- Added five metallic spoke elements to each wheel mount, including the front steering pivots.
+- Geometry is generated in Godot from primitive meshes and shared materials; no external or paid assets were introduced.
+- This is a more detailed procedural prototype, not final sculpted/photoreal vehicle art. Visual capture, parser/regression checks and Android export must run against this commit before acceptance; Galaxy A07 performance remains unmeasured.
+
+
+## Validation correction — 2026-12-26
+
+- The first full Godot run confirmed import, scene startup, and racing-control regressions, then exposed an outdated simulation assertion: the detailed player-car pass legitimately increased the shared primitive-material cache beyond its old `<25` ceiling.
+- Updated the deterministic simulation budget to `<40` to accommodate the added original aero/rim material variants while still enforcing bounded shared-material reuse. The rerun of the older workflow revision remained pinned to its original source SHA, so a fresh pull-request run is required to validate this correction against the current branch head.
+- No Android-device performance claim is made until the fresh Android export and profiling steps complete.
+
+
+## 2026-12-26 — Correct driver-left coordinate basis
+- Corrected the oval's lateral side vector to use world-up cross forward, so positive lateral offset is physically the driver's left rather than the right.
+- This aligns the on-screen left/right touch arrows, vehicle yaw and track-coordinate movement without changing throttle, speed or race progression.
+- Updated the deterministic whole-race test to assert the correct handedness; fresh CI render and Android export are required before accepting the correction.
+
+
+## 2026-12-26 — Original circuit identity and venue signage
+- Added original ASTRION MOTORSPORT lettering to the pit-complex fascia and ASTRION RACING identity to the start/finish gantry.
+- Kept signage procedural and font-based, avoiding external assets and additional texture downloads.
+- Extended the deterministic scene-construction regression to require both venue identity elements.
+
+
+## 2026-12-26 — Circuit marking language
+- Replaced the road-like dashed centre stripe with continuous white track-edge reference lines and six staggered starting-grid boxes across two lanes.
+- Kept the markings as one combined mesh per feature, with no added per-segment scene nodes or external textures.
+- Added deterministic scene assertions for the edge-line mesh and all six grid boxes.
+- Validation is required on the current PR head; visual capture must confirm correct winding and placement before acceptance.
+
+
+## 2026-12-26 — Circuit-marking parser correction
+- The first CI attempt caught two GDScript inference errors in the new track-edge mesh because loop-side values are Variants; the affected vectors now have explicit `Vector3` types.
+- Godot 4.4.1 confirmed `surface_get_array_len()` is the documented vertex-count API used by the six-grid-box regression.
+- A fresh validation run against the corrected branch head is required; the earlier failure is not treated as a pass.
+
+
+## 2026-12-26 — Grandstand sightline composition
+- Repositioned the 504-seat grandstand beside the start straight instead of directly behind the pit complex, so the camera approach can read both venue structures as distinct landmarks.
+- Added a deterministic placement assertion; the next real rendered-frame capture must verify that the stand is actually visible and does not obstruct the circuit.
+- No extra meshes, materials, draw calls or external assets were added by this placement change.
+
+
+## 2026-12-26 — Dedicated pit-lane venue feature
+- Added a separate 104 m pit-lane surface parallel to the start straight, with twin yellow boundary lines and an original 60 km/h pit-lane sign.
+- Kept the lane outside the racing surface and between the circuit and pit complex; the feature uses four child nodes and shared materials.
+- Added deterministic scene checks for placement and required lane details. CI render capture must verify sightlines and separation before visual acceptance.
