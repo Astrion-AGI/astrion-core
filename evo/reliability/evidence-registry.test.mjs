@@ -48,3 +48,21 @@ test("failed CI is preserved as evidence but cannot verify completion", () => {
   assert.equal(result.decision, "reject");
   assert.ok(result.findings.some(item => item.code === "FALSE_COMPLETION"));
 });
+
+test("failed tool results and unrelated evidence kinds cannot certify successful actions", () => {
+  const registry = new SentryEvidenceRegistry();
+  registry.recordToolResult({ ref: "tool:failed", toolName: "browser.click", status: "failed" });
+  registry.recordObservedResult({ ref: "source:1", kind: "web_source", observer: "browser.search", outcome: "observed" });
+  const failed = evaluateSentry({
+    actionClaims: [{ id: "click", status: "succeeded" }],
+    executedActions: [{ id: "click", status: "success", evidenceRef: "tool:failed" }],
+    trustedEvidence: registry.snapshot()
+  });
+  const unrelated = evaluateSentry({
+    actionClaims: [{ id: "click", status: "succeeded" }],
+    executedActions: [{ id: "click", status: "success", evidenceRef: "source:1" }],
+    trustedEvidence: registry.snapshot()
+  });
+  assert.equal(failed.decision, "reject");
+  assert.equal(unrelated.decision, "reject");
+});
