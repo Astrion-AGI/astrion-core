@@ -11,3 +11,4 @@ export {
 } from "./sentry.mjs";
 
 export { SentryEvidenceRegistry } from "./evidence-registry.mjs";
+export { reviewModelResponse, assertModelResponseAcceptable } from "./response-gate.mjs";
