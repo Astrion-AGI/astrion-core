@@ -364,7 +364,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     }
     const auditRaw = await requestModelPlan({
       provider: "clod", model: clod.model, instructions: CLOD_AUDIT_INSTRUCTIONS,
-      input: { task: safeTask, groqProposal: plan, openrouterReview: review }, fetchImpl: timedFetch, signal: controller.signal,
+      input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields }, openrouterReview: review }, fetchImpl: timedFetch, signal: controller.signal,
       maxOutputTokens: 1200, env
     });
     const auditGuard = guarded(auditRaw, "clod", "model");
@@ -376,7 +376,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     }
     const cloudflareRaw = await requestModelPlan({
       provider: "cloudflare", model: cloudflare.model, instructions: CLOUDFLARE_AUDIT_INSTRUCTIONS,
-      input: { task: safeTask, groqProposal: plan, openrouterReview: review, clodAudit: audit },
+      input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields }, openrouterReview: review, clodAudit: audit },
       fetchImpl: timedFetch, signal: controller.signal, env, maxOutputTokens: 1200
     });
     const cloudflareGuard = guarded(cloudflareRaw, "cloudflare", "model");
