@@ -9,6 +9,8 @@ on:
       - "evo/code-agent/engineering-orchestrator.test.mjs"
       - "evo/code-agent/autonomous-agent.mjs"
       - "evo/code-agent/autonomous-agent.test.mjs"
+      - "evo/code-agent/engineering-orchestrator.mjs"
+      - "evo/code-agent/engineering-orchestrator.test.mjs"
       - ".github/workflows/evo-reliability-tests.yml"
   push:
     branches: [feat/evo-reliability-controller]
