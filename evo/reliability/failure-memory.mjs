@@ -137,7 +137,7 @@ export class SentryFailureMemory {
   recordVerifiedCorrection({ strategy, failureCode, correction, evidenceRefs, trustedEvidence, verifiedByHost } = {}) {
     if (verifiedByHost !== true) throw new Error("A correction requires host-side verification.");
     const key = required(strategy, "Strategy", 300);
-    const code = required(failureCode, "Failure code", 100);
+    const code = required(failureCode, "Failure code", 100).toUpperCase();
     const advice = required(correction, "Correction", 1000);
     const sourceRefs = refs(evidenceRefs, "Correction evidence references");
     const trusted = trustedEvidenceMap(trustedEvidence);
