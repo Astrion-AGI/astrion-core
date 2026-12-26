@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: evo-hosted-control-worker
@@ -172,6 +173,7 @@ jobs:
         env:
           ASTRION_SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
           ASTRION_SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
           ASTRION_CODESPACES_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
           ASTRION_CODESPACE_NAME: probable-space-goggles-r7v5gv79wpq5c55qw
           ASTRION_EVO_PROVIDER: groq
