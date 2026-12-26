@@ -89,3 +89,28 @@ test("rejects malformed model-declared claim inventories", () => {
     modelClaimedComplete: "yes"
   }), /must be a boolean/);
 });
+
+
+test("requires host-extracted claims to quote spans from the reviewed response", async () => {
+  await assert.rejects(() => reviewExtractedResponse({
+    responseText: "The report says revenue increased.",
+    extractClaims: async () => ({
+      complete: true,
+      claims: [{ id: "fact-1", text: "Revenue doubled last year.", evidenceRefs: ["source:1"] }]
+    }),
+    trustedEvidence
+  }), /quote a text span/);
+});
+
+test("accepts normalized whitespace in exact extracted response spans", async () => {
+  const result = await reviewExtractedResponse({
+    responseText: "Revenue increased by  12 percent.",
+    extractClaims: async () => ({
+      complete: true,
+      claims: [{ id: "fact-1", text: "Revenue increased by 12 percent.", evidenceRefs: ["source:1"] }]
+    }),
+    trustedEvidence
+  });
+  assert.equal(result.extraction.complete, true);
+  assert.equal(result.evaluation.decision, "accept");
+});
