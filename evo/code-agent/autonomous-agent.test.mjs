@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateCodeTask, repairCodeTask, AUTONOMOUS_CODING_LIMITS } from "./autonomous-agent.mjs";
+import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
+import { SentryFailureMemory } from "../reliability/failure-memory.mjs";
 
 const sha = "a".repeat(40);
 function response(content, status = 200) {
@@ -155,4 +157,33 @@ test("SENTRY rejects a repair proposal that changes the original objective", asy
     testOutput: "AssertionError: mismatch", attempt: 1, env,
     fetchImpl: fetchFor(repair)
   }), /SENTRY blocked a repair proposal for objective drift/);
+});
+
+test("autonomous coding blocks a strategy repeated in verified failure memory before provider use", async () => {
+  const evidence = new SentryEvidenceRegistry();
+  evidence.recordTestResult({ ref: "agent:failure-1", testName: "first failed attempt", status: "failed" });
+  evidence.recordTestResult({ ref: "agent:failure-2", testName: "second failed attempt", status: "failed" });
+  const memory = new SentryFailureMemory();
+  memory.recordVerifiedFailure({
+    strategy: "retry same provider", failureCode: "TIMEOUT", summary: "First timeout",
+    evidenceRefs: ["agent:failure-1"], trustedEvidence: evidence.snapshot(), verifiedByHost: true
+  });
+  memory.recordVerifiedFailure({
+    strategy: "retry same provider", failureCode: "TIMEOUT", summary: "Second timeout",
+    evidenceRefs: ["agent:failure-2"], trustedEvidence: evidence.snapshot(), verifiedByHost: true
+  });
+  let calls = 0;
+  await assert.rejects(generateCodeTask({
+    goal: "Implement the requested feature", files: source, env,
+    failureMemory: memory, proposedStrategy: "retry same provider",
+    fetchImpl: async () => { calls++; throw new Error("provider must not be called"); }
+  }), /SENTRY blocked a repeated coding strategy: REPEATED_FAILED_STRATEGY/);
+  await assert.rejects(repairCodeTask({
+    goal: "Implement the requested feature",
+    previousTask: { objective: "Implement the requested feature", files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const x = 1;" }] },
+    files: source, testOutput: "test failed", attempt: 1, env,
+    failureMemory: memory, proposedStrategy: "retry same provider",
+    fetchImpl: async () => { calls++; throw new Error("provider must not be called"); }
+  }), /SENTRY blocked a repeated repair strategy: REPEATED_FAILED_STRATEGY/);
+  assert.equal(calls, 0);
 });
