@@ -30,3 +30,15 @@ test("ephemeral hosted browser worker restores and persists owner-isolated SENTR
   assert.ok(worker.includes("hostedSentryOwner !== ownerId"));
   assert.ok(worker.includes("const stopped = await stop()"));
 });
+
+
+test("hosted worker revalidates exact engineering approval immediately before linked workspace writes", async () => {
+  const worker = await readFile(new URL("./control-worker.mjs", import.meta.url), "utf8");
+  const applyStart = worker.indexOf('if (request?.workspace === "apply")');
+  const applyEnd = worker.indexOf('if (request?.workspace === "test")', applyStart);
+  const applyBlock = worker.slice(applyStart, applyEnd);
+  assert.ok(worker.includes("assertEngineeringWorkspaceApply"));
+  assert.ok(applyBlock.indexOf("assertEngineeringWorkspaceApply(linkedTask.snapshot") >= 0);
+  assert.ok(applyBlock.indexOf("assertEngineeringWorkspaceApply(linkedTask.snapshot") < applyBlock.indexOf("applyWorkspaceTaskChanges"));
+  assert.ok(applyBlock.indexOf("assertEngineeringWorkspaceApply(linkedTask.snapshot") < applyBlock.indexOf("createWorkspaceTask"));
+});
