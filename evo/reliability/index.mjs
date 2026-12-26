@@ -9,3 +9,5 @@ export {
   evaluateSentry,
   assertSentryAcceptable
 } from "./sentry.mjs";
+
+export { SentryEvidenceRegistry } from "./evidence-registry.mjs";
