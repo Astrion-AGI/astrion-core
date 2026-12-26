@@ -161,8 +161,7 @@ async function stop() {
   return { stopped: false, reason: "E.V.O. did not exit after SIGTERM; no force-kill was attempted." };
 }
 
-function extractReviewExcerpts(content, objective) {
-  const maxBytes = 6_500;
+function extractReviewExcerpts(content, objective, maxBytes = 6_500) {
   if (Buffer.byteLength(content, "utf8") <= maxBytes) return [content];
   const objectiveText = String(objective || "").toLowerCase();
   const terms = (objectiveText.match(/[a-z0-9_]+/g) || []).filter(term => term.length >= 4);
