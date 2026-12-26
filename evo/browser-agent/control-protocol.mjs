@@ -57,7 +57,7 @@ export function validateControlCommand(row) {
         JSON.stringify(payload).length > 2_000_000) throw new Error("engineering_task_attach requires a bounded plan, code proposal and repair count.");
   } else if (row.command === "engineering_task_coordinate_proposal") {
     exact("taskId", "domain", "paths", "context", "evidence", "previousProposal", "testOutput", "attempt");
-    const allowedExtensions = new Set([".gd", ".tscn", ".tres", ".gdshader", ".js", ".mjs", ".ts", ".json", ".md", ".html", ".css", ".yml", ".yaml"]);
+    const allowedExtensions = new Set([".gd", ".tscn", ".tres", ".gdshader", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml"]);
     const paths = payload.paths;
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
         !["engineering", "racing"].includes(payload.domain) ||
