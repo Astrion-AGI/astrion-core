@@ -101,6 +101,7 @@ export function attachEngineeringProposal(task, proposal, {
     next.reviewRecordId = reviewRecordId;
     next.reviewedArtifactHash = reviewedArtifactHash;
   }
+  if (hasReviewBinding) assertReviewedArtifactBinding(next);
   next.result = { ...(next.result && typeof next.result === "object" ? next.result : {}), repairAttempt };
   next.revision += 1;
   next.updatedAt = at;
@@ -116,6 +117,7 @@ export function attachEngineeringProposal(task, proposal, {
 
 export function transitionEngineeringTask(task, { to, actor, message, at = new Date().toISOString(), evidence = null }) {
   if (!task || task.schemaVersion !== 1 || !STATES.has(task.state)) throw new Error("A valid E.V.O. engineering task snapshot is required.");
+  assertReviewedArtifactBinding(task);
   if (!STATES.has(to) || !TRANSITIONS[task.state].has(to)) {
     throw new Error("Illegal engineering task transition: " + task.state + " -> " + String(to));
   }
@@ -149,6 +151,25 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   return next;
 }
 
+function assertReviewedArtifactBinding(task) {
+  if (!task?.reviewedArtifactHash) return true;
+  const plan = validateEngineeringPlan(task.plan);
+  const proposal = validateCodeTask(task.proposal);
+  const proposalHash = createHash("sha256").update(JSON.stringify(proposal)).digest("hex");
+  if (proposalHash !== task.proposalHash) throw new Error("Stored code proposal no longer matches its approved proposal hash.");
+  const planHash = createHash("sha256").update(JSON.stringify(plan)).digest("hex");
+  const expected = createHash("sha256").update(JSON.stringify({
+    repository: task.repository,
+    baseRef: task.baseRef,
+    baseSha: task.proposalBaseSha,
+    sourceSnapshotHash: task.sourceSnapshotHash,
+    planHash,
+    proposalHash
+  })).digest("hex");
+  if (expected !== task.reviewedArtifactHash) throw new Error("Stored plan, source snapshot and code proposal no longer match the reviewed artifact hash.");
+  return true;
+}
+
 export function attachEngineeringPlan(task, plan, { actor, at = new Date().toISOString() } = {}) {
   if (!task || task.state !== "planning") throw new Error("A task must be in planning state before attaching a plan.");
   const next = clone(task);
@@ -162,6 +183,7 @@ export function attachEngineeringPlan(task, plan, { actor, at = new Date().toISO
 
 export function recordEngineeringApproval(task, { approvedBy, taskHash, baseSha, reviewedArtifactHash, expiresAt, at = new Date().toISOString() }) {
   if (!task || task.state !== "awaiting_approval") throw new Error("The task is not awaiting owner approval.");
+  assertReviewedArtifactBinding(task);
   const owner = text(approvedBy, "Approving owner", 128);
   if (owner !== task.requestedBy) throw new Error("Only the requesting owner may approve this engineering task.");
   if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash) || taskHash !== task.proposalHash) throw new Error("Approval must bind to the exact SHA-256 code proposal attached to this task.");
@@ -182,6 +204,7 @@ export function recordEngineeringApproval(task, { approvedBy, taskHash, baseSha,
 
 export function consumeEngineeringApproval(task, { approvedBy, taskHash, now = Date.now() }) {
   if (!task || task.state !== "awaiting_approval") throw new Error("The task must be awaiting approval before an approval can be consumed.");
+  assertReviewedArtifactBinding(task);
   if (approvedBy !== task.requestedBy) throw new Error("Only the requesting owner may consume this engineering approval.");
   if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash) || taskHash !== task.proposalHash) {
     throw new Error("Approval consumption must match the exact current proposal hash.");
@@ -205,6 +228,7 @@ export function consumeEngineeringApproval(task, { approvedBy, taskHash, now = D
 
 export function getEngineeringTaskCapabilities(task) {
   const state = task?.state;
+  assertReviewedArtifactBinding(task);
   return Object.freeze({
     canInspect: ["queued", "inspecting", "blocked", "failed"].includes(state),
     canPlan: ["planning", "blocked"].includes(state),
