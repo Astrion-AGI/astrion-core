@@ -55,6 +55,8 @@ func _run_simulation() -> void:
 	_assert(cool_windows != null and cool_windows.multimesh.instance_count > 50, "The skyline must include cyan illuminated windows.")
 	var track_lighting := race.find_child("ASTRIONTrackLighting", true, false) as Node3D
 	_assert(track_lighting != null and track_lighting.get_child_count() == 4, "The night circuit must have four broad track illumination pools.")
+	var reflection_probe := race.find_child("ASTRIONCircuitReflectionProbe", true, false) as ReflectionProbe3D
+	_assert(reflection_probe != null and reflection_probe.resolution == ReflectionProbe.RESOLUTION_128 and reflection_probe.update_mode == ReflectionProbe.UPDATE_ONCE and reflection_probe.box_projection, "The metallic hero car must receive a bounded one-shot circuit reflection capture.")
 	for floodlight in track_lighting.get_children():
 		_assert(floodlight is OmniLight3D and floodlight.light_energy >= 2.0 and not floodlight.shadow_enabled, "Mobile track floodlights must be bright and shadowless.")
 	_assert(race.camera.position.is_equal_approx(Vector3(0.0, 4.35, 7.8)) and race.camera.fov == 58.0, "The hero car must use tighter cinematic chase framing.")
