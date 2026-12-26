@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { SentryEvidenceRegistry } from "./evidence-registry.mjs";
+import { evaluateSentry } from "./sentry.mjs";
+
+test("records actual tool results and CI observations for SENTRY", () => {
+  const registry = new SentryEvidenceRegistry();
+  registry.recordToolResult({ ref: "tool:1", toolName: "github.fetch_file", status: "success" });
+  registry.recordCiRun({ ref: "ci:1", workflow: "SENTRY tests", conclusion: "success" });
+  registry.recordArtifact({ ref: "artifact:1", artifactType: "git commit", verifiedByHost: true });
+  const result = evaluateSentry({
+    actionClaims: [{ id: "read-file", status: "succeeded" }],
+    executedActions: [{ id: "read-file", status: "success", evidenceRef: "tool:1" }],
+    completionClaim: { claimed: true, artifactRef: "artifact:1", checkRefs: ["ci:1"] },
+    trustedEvidence: registry.snapshot()
+  });
+  assert.equal(result.decision, "accept");
+  assert.equal(registry.size, 3);
+});
+
+test("registry refuses model-controlled or unsupported evidence categories", () => {
+  const registry = new SentryEvidenceRegistry();
+  assert.throws(() => registry.recordObservedResult({
+    ref: "fake:1", kind: "model_assertion", observer: "model", outcome: "success"
+  }), /Unsupported trusted evidence kind/);
+  assert.throws(() => registry.recordArtifact({
+    ref: "artifact:unverified", artifactType: "commit", verifiedByHost: false
+  }), /host-side verification/);
+});
+
+test("evidence references are immutable and cannot be shadowed", () => {
+  const registry = new SentryEvidenceRegistry();
+  registry.recordToolResult({ ref: "tool:1", toolName: "browser", status: "success" });
+  assert.throws(() => registry.recordCiRun({
+    ref: "tool:1", workflow: "fake", conclusion: "success"
+  }), /immutable and unique/);
+  assert.equal(registry.snapshot()[0].kind, "tool_result");
+});
+
+test("failed CI is preserved as evidence but cannot verify completion", () => {
+  const registry = new SentryEvidenceRegistry();
+  registry.recordCiRun({ ref: "ci:failed", workflow: "tests", conclusion: "failure" });
+  registry.recordArtifact({ ref: "artifact:1", artifactType: "commit", verifiedByHost: true });
+  const result = evaluateSentry({
+    completionClaim: { claimed: true, artifactRef: "artifact:1", checkRefs: ["ci:failed"] },
+    trustedEvidence: registry.snapshot()
+  });
+  assert.equal(result.decision, "reject");
+  assert.ok(result.findings.some(item => item.code === "FALSE_COMPLETION"));
+});
