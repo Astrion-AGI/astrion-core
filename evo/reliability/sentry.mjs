@@ -1,3 +1,4 @@
+import { SentryFailureMemory } from "./failure-memory.mjs";
 const MAX_ITEMS = 100;
 const MAX_TEXT = 4000;
 const MAX_RESPONSE_TEXT = 100_000;
@@ -126,7 +127,7 @@ export function evaluateSentry(input = {}) {
   const strategy = input.proposedStrategy === undefined ? null : normalized(text(input.proposedStrategy, "Proposed strategy", 300));
   const failures = [...list(input.priorFailures, "priorFailures")];
   if (input.failureMemory !== undefined) {
-    if (!input.failureMemory || typeof input.failureMemory.priorFailuresFor !== "function" || strategy === null) {
+    if (!(input.failureMemory instanceof SentryFailureMemory) || strategy === null) {
       throw new TypeError("failureMemory must be a host-controlled SENTRY failure memory and proposedStrategy is required.");
     }
     failures.push(...input.failureMemory.priorFailuresFor(strategy));
