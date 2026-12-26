@@ -81,3 +81,22 @@ test("response gate blocks strategies repeated in host-verified failure memory",
   assert.equal(result.decision, "correct");
   assert.ok(result.findings.some(item => item.code === "REPEATED_FAILED_STRATEGY"));
 });
+
+test("host response gate rejects extracted claims absent from reviewed text", () => {
+  assert.throws(() => reviewModelResponse({
+    responseText: "The report is ready.",
+    claimInventoryComplete: true,
+    claims: [{ id: "invented", text: "The report passed every security test.", evidenceRefs: ["source:official"] }],
+    evidenceRegistry: registryWithSource()
+  }), /quote a normalized span/);
+});
+
+test("host response gate normalizes whitespace when binding claims to response text", () => {
+  const result = reviewModelResponse({
+    responseText: "The report passed  all required checks.",
+    claimInventoryComplete: true,
+    claims: [{ id: "c1", text: "The report passed all required checks.", evidenceRefs: ["source:official"] }],
+    evidenceRegistry: registryWithSource()
+  });
+  assert.equal(result.decision, "accept");
+});
