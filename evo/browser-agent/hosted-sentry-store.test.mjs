@@ -74,3 +74,20 @@ test("hosted SENTRY store rejects malformed restored snapshots rather than reset
   });
   await assert.rejects(store.load(), /complete version-2/);
 });
+
+
+test("hosted SENTRY store does not send a bearer header for Supabase secret keys", async () => {
+  let headers;
+  const store = new HostedSentryStore({
+    supabaseUrl: "https://example.supabase.co",
+    serviceKey: "sb_secret_server_only",
+    requestedBy: owner,
+    fetchImpl: async (_url, options) => {
+      headers = options.headers;
+      return response(null);
+    }
+  });
+  await store.load();
+  assert.equal(headers.apikey, "sb_secret_server_only");
+  assert.equal("authorization" in headers, false);
+});
