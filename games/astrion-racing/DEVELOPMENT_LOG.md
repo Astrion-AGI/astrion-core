@@ -153,3 +153,9 @@
 - The first full Godot run confirmed import, scene startup, and racing-control regressions, then exposed an outdated simulation assertion: the detailed player-car pass legitimately increased the shared primitive-material cache beyond its old `<25` ceiling.
 - Updated the deterministic simulation budget to `<40` to accommodate the added original aero/rim material variants while still enforcing bounded shared-material reuse. The rerun of the older workflow revision remained pinned to its original source SHA, so a fresh pull-request run is required to validate this correction against the current branch head.
 - No Android-device performance claim is made until the fresh Android export and profiling steps complete.
+
+
+## 2026-12-26 — Correct driver-left coordinate basis
+- Corrected the oval's lateral side vector to use world-up cross forward, so positive lateral offset is physically the driver's left rather than the right.
+- This aligns the on-screen left/right touch arrows, vehicle yaw and track-coordinate movement without changing throttle, speed or race progression.
+- Updated the deterministic whole-race test to assert the correct handedness; fresh CI render and Android export are required before accepting the correction.
