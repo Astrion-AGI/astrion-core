@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { SentryRuntime } from "../reliability/runtime.mjs";
@@ -11,6 +11,8 @@ test("SENTRY store restores trusted browser failure history after a fresh store 
   const root = await mkdtemp(path.join(os.tmpdir(), "astrion-sentry-store-"));
   try {
     const file = path.join(root, "protected", "runtime.json");
+    await mkdir(path.dirname(file), { recursive: true, mode: 0o777 });
+    await chmod(path.dirname(file), 0o777);
     const firstRuntime = new SentryRuntime();
     recordBrowserActionOutcome(firstRuntime, { strategy: "click:Save draft", outcome: "failed" });
     recordBrowserActionOutcome(firstRuntime, { strategy: "click:Save draft", outcome: "failed" });
