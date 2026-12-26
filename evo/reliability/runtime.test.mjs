@@ -147,3 +147,18 @@ test("runtime blocks repeated strategy before invoking the independent critic", 
   }), /REPEATED_FAILED_STRATEGY/);
   assert.equal(criticCalls, 0);
 });
+
+test("runtime refuses to emit snapshots beyond the durable storage size limit", () => {
+  const runtime = new SentryRuntime();
+  const modelId = "m".repeat(200);
+  const taskRef = "t".repeat(200);
+  for (let index = 0; index < 6000; index++) {
+    runtime.recordConfidencePrediction({
+      id: "prediction-" + index,
+      confidence: 0.5,
+      modelId,
+      taskRef
+    });
+  }
+  assert.throws(() => runtime.snapshot(), /exceeds the size limit/);
+});
