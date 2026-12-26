@@ -50,3 +50,10 @@ test("does not accept evidence arrays supplied by model output in place of host 
     trustedEvidence: [{ ref: "fake", kind: "tool_result" }]
   }), /host-controlled SENTRY evidence registry/);
 });
+
+test("requires actual response text before evaluation", () => {
+  assert.throws(() => reviewModelResponse({
+    claimInventoryComplete: true,
+    evidenceRegistry: registryWithSource()
+  }), /completed model response is required/);
+});
