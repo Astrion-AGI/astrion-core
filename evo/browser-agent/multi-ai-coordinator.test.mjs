@@ -138,7 +138,7 @@ test("withholds overlong Groq planner fields and keeps the plan incomplete", asy
   });
   const longPlan = {
     summary: "Bounded summary", findings: ["Grounded finding"], assumptions: [], unknowns: [],
-    risks: ["Risk"], nextSteps: ["x".repeat(540)], evidenceNeeded: ["Source file"],
+    risks: ["Risk"], nextSteps: ["x".repeat(601)], evidenceNeeded: ["Source file"],
     proposal: "Inspect the source and add a deterministic regression test."
   };
   const calls = [];
@@ -175,7 +175,7 @@ test("repairs a compact Groq plan once and permits review only after the full sc
   const completePlan = {
     summary: "Evidence-first plan", findings: ["One grounded finding"], assumptions: [],
     unknowns: ["Exact source cause remains unknown"], risks: ["Avoid unverified code changes"],
-    nextSteps: ["Inspect the touch input mapping"], evidenceNeeded: ["Relevant input script and deterministic test"],
+    nextSteps: ["Inspect the touch input mapping and trace the action mapping from the Godot input event through the vehicle steering handler; compare left/right sign conventions and add a deterministic regression test that asserts the expected direction for each control. "], evidenceNeeded: ["Relevant input script and deterministic test"],
     proposal: "Inspect the input mapping and add a deterministic regression test; do not change code until verified."
   };
   const calls = [];
