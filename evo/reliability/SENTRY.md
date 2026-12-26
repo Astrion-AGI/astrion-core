@@ -57,3 +57,9 @@ A trusted-evidence registry is a host responsibility. If the host allows the mod
 - The module is side-effect free.
 - It does not execute proposed actions.
 - Rejection is advisory unless the host enforces the result at a decision boundary.
+
+## Trusted evidence registry
+
+Use `SentryEvidenceRegistry` from `evidence-registry.mjs` to keep a host-controlled, append-only index of observed tool results, CI outcomes, and host-verified artifacts. Its `snapshot()` can be passed to `evaluateSentry()`; outcome metadata ensures failed tool calls and failed/skipped CI runs cannot establish success.
+
+Keep the registry and its mutation methods private to the application host. This module does not authenticate its caller; exposing it to a model or accepting model-authored records would invalidate the trust boundary. See [EVIDENCE-REGISTRY.md](./EVIDENCE-REGISTRY.md).
