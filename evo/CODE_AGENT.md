@@ -13,7 +13,7 @@ This is a controlled workspace agent, not an unrestricted shell agent and not ye
 3. Inspect the existing Codespace state or read a permitted project file.
 4. Register a bounded task and select 1–8 relevant source files. For Racing, paths are restricted to `games/astrion-racing/`.
 5. Groq creates a structured 3–12 step plan and bounded code proposal. OpenRouter, CLōD and Cloudflare independently review the same exact source snapshot, plan hash and proposal hash. Any incomplete plan, dissent or missing evidence blocks attachment.
-6. Review the proposal and explicitly approve it. Approval binds the normalized code proposal hash, combined plan/source/proposal artifact hash, exact base commit, task ID, branch, owner identity, expiry and one-use nonce.
+6. Review the proposal and explicitly approve it. Approval binds the normalized code proposal hash, combined plan/source/evidence/proposal artifact hash, exact base commit, task ID, branch, owner identity, expiry and one-use nonce.
 7. The Codespaces worker creates a detached worktree from the exact reviewed base commit and creates the isolated task branch there.
 8. E.V.O. writes only the approved proposal, with expected Git blob SHA checks. Repairs use the same four-provider review gate and must match the exact previous proposal in the isolated worktree.
 9. Run the fixed `code-agent` or `browser-agent` Node test suite and inspect the worktree diff. Godot regression validation remains a GitHub Actions step after a Racing PR is created.
