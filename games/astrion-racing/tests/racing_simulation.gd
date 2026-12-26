@@ -40,6 +40,14 @@ func _run_simulation() -> void:
 	_assert(race.opponent_cars[0].find_child("OpponentSculptedBody", true, false) is MeshInstance3D, "AI cars must use rounded sports-car body geometry.")
 	_assert(race.speed_label != null and race.lap_label != null, "Race HUD must be constructed.")
 	_assert(race.world_environment != null and race.sun != null, "World lighting must be constructed.")
+	var city := race.find_child("ASTRIONCityBuildings", true, false) as MultiMeshInstance3D
+	var warm_windows := race.find_child("CityWindowsWarm", true, false) as MultiMeshInstance3D
+	var cool_windows := race.find_child("CityWindowsCool", true, false) as MultiMeshInstance3D
+	_assert(city != null and city.multimesh.instance_count == 42, "The night circuit must include a batched original high-rise skyline.")
+	_assert(warm_windows != null and warm_windows.multimesh.instance_count > 200, "The skyline must include dense warm illuminated windows.")
+	_assert(cool_windows != null and cool_windows.multimesh.instance_count > 50, "The skyline must include cyan illuminated windows.")
+	var city_sky := race.world_environment.sky.sky_material as ProceduralSkyMaterial
+	_assert(city_sky != null and city_sky.sky_top_color.r < 0.02, "The production circuit must use a deep night sky.")
 	var mountains := race.find_child("DistantMountainRing", true, false) as MultiMeshInstance3D
 	var circuit_lights := race.find_child("CircuitLightPoles", true, false) as MultiMeshInstance3D
 	var start_arch := race.find_child("ASTRIONStartFinishArch", true, false) as Node3D
