@@ -139,8 +139,8 @@ function validateProposalAgainstSnapshot(proposal, snapshot) {
       return file;
     }
     if (file.operation !== "replace") throw new Error("Initial coordinated proposals may update or exact-replace inspected files only; creating uninspected paths is blocked.");
-    const occurrences = source.content.split(file.search).length - 1;
-    if (occurrences !== 1) throw new Error("Exact replacement text must occur once in the full source file: " + file.path);
+    const firstMatch = source.content.indexOf(file.search);
+    if (firstMatch < 0 || source.content.indexOf(file.search, firstMatch + 1) >= 0) throw new Error("Exact replacement text must occur once in the full source file: " + file.path);
     if (!source.reviewContent.some(excerpt => excerpt.includes(file.search))) {
       throw new Error("The exact replacement search text must be present in the reviewer-visible source excerpts.");
     }
