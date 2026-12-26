@@ -221,3 +221,36 @@ test("persists complete trusted evidence so the host can restore the completion 
   });
   assert.equal(completed.result.sentryEvaluation.decision, "accept");
 });
+
+test("a successful host-run engineering test corrects one prior failed strategy occurrence", () => {
+  const task = planningTask();
+  const failed = new SentryEvidenceRegistry();
+  failed.recordTestResult({ ref: "test:repair-failed", testName: "workspace regression suite", status: "failed" });
+  const withFailure = recordEngineeringFailure(task, {
+    strategy: "repair:replace parser",
+    failureCode: "WORKSPACE_TEST_FAILED",
+    summary: "The host-run regression suite failed.",
+    evidenceRefs: ["test:repair-failed"],
+    evidenceRegistry: failed,
+    actor: "host",
+    at
+  });
+  const passed = new SentryEvidenceRegistry();
+  passed.recordTestResult({ ref: "test:repair-passed", testName: "workspace regression suite", status: "success" });
+  const corrected = recordEngineeringEvidence(withFailure, {
+    evidenceRegistry: passed,
+    strategy: "repair:replace parser",
+    correctionEvidenceRefs: ["test:repair-passed"],
+    actor: "host",
+    at
+  });
+  const memory = SentryFailureMemory.restore({
+    events: corrected.sentryFailureEvents,
+    trustedEvidence: corrected.sentryEvidence,
+    verifiedByHost: true
+  });
+  const [lesson] = memory.findRepeatedStrategy("repair:replace parser");
+  assert.equal(lesson.occurrenceCount, 1);
+  assert.equal(lesson.correctionCount, 1);
+  assert.ok(lesson.correctionEvidenceRefs.includes("test:repair-passed"));
+});
