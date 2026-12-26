@@ -201,7 +201,14 @@ test("does not persist or approve when the second worker returns invalid data", 
       task: { domain: "engineering", objective: "Review an engineering proposal" },
       env, store, fetchImpl: async () => {
         calls++;
-        return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(calls === 1 ? plan : { approvedForHumanReview: "yes", summary: "review", disagreements: [], corrections: [], missingEvidence: [], safetyConcerns: [], recommendedNextSteps: [] }) } }] }) };
+        const completePlan = {
+          summary: "Evidence-first plan", findings: ["One finding"], assumptions: [], unknowns: ["Cause unknown"],
+          risks: ["Avoid unsupported changes"], nextSteps: ["Inspect source"], evidenceNeeded: ["Relevant source file"],
+          proposal: "Inspect the relevant source and add a deterministic regression test."
+        };
+        const invalidReview = { approvedForHumanReview: "yes", summary: "review", disagreements: [], corrections: [], missingEvidence: [], safetyConcerns: [], recommendedNextSteps: [] };
+        const output = calls === 1 ? plan : calls === 2 ? completePlan : invalidReview;
+        return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] }) };
       }
     }), /invalid approvedForHumanReview/);
     assert.deepEqual(await store.list(), []);
