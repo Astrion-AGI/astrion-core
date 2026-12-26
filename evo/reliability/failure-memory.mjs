@@ -19,9 +19,21 @@ function refs(value, label) {
   if (!Array.isArray(value) || value.length < 1 || value.length > MAX_REFS) {
     throw new TypeError(label + " must contain between 1 and " + MAX_REFS + " evidence references.");
   }
-  return [...new Set(value.map(item => required(item, label, 500)))];
+  const normalized = value.map(item => required(item, label, 500));
+  if (new Set(normalized).size !== normalized.length) throw new Error(label + " must not contain duplicate references.");
+  return normalized;
 }
 
+function trustedEvidenceMap(value) {
+  if (!Array.isArray(value)) throw new TypeError("Trusted evidence must be an array.");
+  const map = new Map();
+  for (const item of value) {
+    if (!item || typeof item.ref !== "string" || !item.ref.trim()) throw new TypeError("Trusted evidence entries require a reference.");
+    if (map.has(item.ref)) throw new Error("Duplicate trusted evidence reference: " + item.ref);
+    map.set(item.ref, item);
+  }
+  return map;
+}
 function fingerprint(strategy, failureCode) {
   return createHash("sha256")
     .update(normalize(strategy) + "\u0000" + failureCode)
@@ -36,6 +48,25 @@ function fingerprint(strategy, failureCode) {
 export class SentryFailureMemory {
   #entries = new Map();
   #events = [];
+  /** Rebuild memory only when the host supplies trusted historical evidence. */
+  static restore({ events, trustedEvidence, verifiedByHost } = {}) {
+    if (verifiedByHost !== true) throw new Error("Restoring SENTRY memory requires host-side authorization.");
+    if (!Array.isArray(events) || events.length > MAX_ENTRIES * 2) throw new TypeError("SENTRY event snapshot is invalid.");
+    const memory = new SentryFailureMemory();
+    for (const event of events) {
+      if (!event || typeof event !== "object") throw new TypeError("SENTRY snapshot event is malformed.");
+      if (event.type === "verified_failure") {
+        memory.recordVerifiedFailure({ strategy: event.strategy, failureCode: event.failureCode, summary: event.summary, evidenceRefs: event.evidenceRefs, trustedEvidence, verifiedByHost: true });
+      } else if (event.type === "verified_correction") {
+        const failure = memory.#entries.get(event.id);
+        if (!failure) throw new Error("SENTRY snapshot correction has no preceding failure.");
+        memory.recordVerifiedCorrection({ strategy: failure.strategy, failureCode: failure.failureCode, correction: event.correction, evidenceRefs: event.evidenceRefs, trustedEvidence, verifiedByHost: true });
+      } else {
+        throw new Error("Unknown SENTRY snapshot event type.");
+      }
+    }
+    return memory;
+  }
 
   recordVerifiedFailure({
     strategy,
@@ -50,7 +81,7 @@ export class SentryFailureMemory {
     const code = required(failureCode, "Failure code", 100);
     const description = required(summary, "Failure summary", 1000);
     const sourceRefs = refs(evidenceRefs, "Failure evidence references");
-    const trusted = new Map((Array.isArray(trustedEvidence) ? trustedEvidence : []).map(item => [item?.ref, item]));
+    const trusted = trustedEvidenceMap(trustedEvidence);
     const verified = sourceRefs.every(ref => {
       const item = trusted.get(ref);
       return item && ["test_result", "ci_run", "check", "tool_result", "action_result"].includes(item.kind)
@@ -127,6 +158,15 @@ export class SentryFailureMemory {
 
   snapshot() {
     return Object.freeze([...this.#events]);
+  }
+
+
+  priorFailuresFor(strategy) {
+    return Object.freeze(this.findRepeatedStrategy(strategy).map(entry => Object.freeze({
+      strategy: entry.strategy, failureCode: entry.failureCode, summary: entry.summary,
+      outcome: entry.correction ? "corrected" : "failed",
+      evidenceRefs: entry.evidenceRefs, correctionEvidenceRefs: entry.correctionEvidenceRefs
+    })));
   }
 
   get size() {
