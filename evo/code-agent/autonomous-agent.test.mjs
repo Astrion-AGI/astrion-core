@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateCodeTask, repairCodeTask, AUTONOMOUS_CODING_LIMITS } from "./autonomous-agent.mjs";
+import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
+import { SentryFailureMemory } from "../reliability/failure-memory.mjs";
 
 const sha = "a".repeat(40);
 function response(content, status = 200) {
@@ -31,7 +33,7 @@ const source = [{ path: "evo/code-agent/example.mjs", sha, content: "export cons
 
 test("generates a bounded code task using exact source snapshots", async () => {
   const proposal = {
-    objective: "Update example",
+    objective: "Update the example module",
     files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const newValue = 2;\n" }]
   };
   const task = await generateCodeTask({
@@ -62,7 +64,7 @@ test("repairs a failed task using bounded test evidence", async () => {
     files: [{ path: "evo/code-agent/example.mjs", operation: "update", expectedSha: sha, content: "export const result = 1;\n" }]
   };
   const repair = {
-    objective: "Fix helper assertion",
+    objective: "Add helper",
     files: [{ path: "evo/code-agent/example.mjs", operation: "update", expectedSha: sha, content: "export const result = 2;\n" }]
   };
   const result = await repairCodeTask({
@@ -125,5 +127,63 @@ test("repair agent blocks prompt-injected test evidence before provider invocati
     env,
     fetchImpl: async () => { calls++; throw new Error("provider must not be called"); }
   }), /Guardian blocked repair context: possible_prompt_injection/);
+  assert.equal(calls, 0);
+});
+
+test("SENTRY rejects a code proposal that drifts from the requested objective", async () => {
+  const proposal = {
+    objective: "Replace the requested feature with an unrelated task",
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const changed = true;\\n" }]
+  };
+  await assert.rejects(generateCodeTask({
+    goal: "Implement the requested feature",
+    files: source,
+    env,
+    fetchImpl: fetchFor(proposal)
+  }), /SENTRY blocked a code proposal for objective drift/);
+});
+
+test("SENTRY rejects a repair proposal that changes the original objective", async () => {
+  const previousTask = {
+    objective: "Add helper",
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const result = 1;\\n" }]
+  };
+  const repair = {
+    objective: "Do a different task",
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const result = 2;\\n" }]
+  };
+  await assert.rejects(repairCodeTask({
+    goal: "Add helper", previousTask, files: source,
+    testOutput: "AssertionError: mismatch", attempt: 1, env,
+    fetchImpl: fetchFor(repair)
+  }), /SENTRY blocked a repair proposal for objective drift/);
+});
+
+test("autonomous coding blocks a strategy repeated in verified failure memory before provider use", async () => {
+  const evidence = new SentryEvidenceRegistry();
+  evidence.recordTestResult({ ref: "agent:failure-1", testName: "first failed attempt", status: "failed" });
+  evidence.recordTestResult({ ref: "agent:failure-2", testName: "second failed attempt", status: "failed" });
+  const memory = new SentryFailureMemory();
+  memory.recordVerifiedFailure({
+    strategy: "retry same provider", failureCode: "TIMEOUT", summary: "First timeout",
+    evidenceRefs: ["agent:failure-1"], trustedEvidence: evidence.snapshot(), verifiedByHost: true
+  });
+  memory.recordVerifiedFailure({
+    strategy: "retry same provider", failureCode: "TIMEOUT", summary: "Second timeout",
+    evidenceRefs: ["agent:failure-2"], trustedEvidence: evidence.snapshot(), verifiedByHost: true
+  });
+  let calls = 0;
+  await assert.rejects(generateCodeTask({
+    goal: "Implement the requested feature", files: source, env,
+    failureMemory: memory, proposedStrategy: "retry same provider",
+    fetchImpl: async () => { calls++; throw new Error("provider must not be called"); }
+  }), /SENTRY blocked a repeated coding strategy: REPEATED_FAILED_STRATEGY/);
+  await assert.rejects(repairCodeTask({
+    goal: "Implement the requested feature",
+    previousTask: { objective: "Implement the requested feature", files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const x = 1;" }] },
+    files: source, testOutput: "test failed", attempt: 1, env,
+    failureMemory: memory, proposedStrategy: "retry same provider",
+    fetchImpl: async () => { calls++; throw new Error("provider must not be called"); }
+  }), /SENTRY blocked a repeated repair strategy: REPEATED_FAILED_STRATEGY/);
   assert.equal(calls, 0);
 });

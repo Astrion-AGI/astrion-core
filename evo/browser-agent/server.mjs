@@ -7,7 +7,9 @@ import { chromium } from "playwright";
 import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs";
 import { validateAction, isBlockedButton, isBlockedLink, isSensitiveInput, assertApprovalPage } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
-import { generateNextAction } from "./planner.mjs";
+import { generateNextAction, browserSentryRuntime, restoreBrowserSentryRuntime } from "./planner.mjs";
+import { recordBrowserActionOutcome } from "./sentry-outcomes.mjs";
+import { SentrySnapshotStore } from "./sentry-store.mjs";
 import { getProviderConfiguration } from "./model-providers.mjs";
 import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
 import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-policy.mjs";
@@ -37,6 +39,23 @@ await writeFile(ACCESS_KEY_FILE, ACCESS_KEY, { mode: 0o600 });
 const loginAttempts = [];
 const LOGIN_CSRF_TOKEN = crypto.randomBytes(32).toString("hex");
 const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
+const SENTRY_FILE = process.env.ASTRION_SENTRY_STATE_FILE || path.join(os.homedir(), ".astrion", "browser-sentry-runtime.json");
+const sentryStore = new SentrySnapshotStore(SENTRY_FILE);
+await sentryStore.load(restoreBrowserSentryRuntime);
+function browserSentryStatus() {
+  const calibration = browserSentryRuntime.calibrationReport();
+  return {
+    active: true,
+    failurePatterns: browserSentryRuntime.failureMemory.size,
+    trustedEvidenceRecords: browserSentryRuntime.evidenceRegistry.size,
+    calibrationStatus: calibration.status,
+    calibrationSamples: calibration.sampleSize
+  };
+}
+
+async function persistBrowserSentry() {
+  return sentryStore.persist(browserSentryRuntime.snapshot());
+}
 const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
 const plannerRequests = [];
@@ -227,30 +246,52 @@ async function execute(id) {
   if (!item || item.expires < Date.now()) throw new Error("Approval is missing or expired. Prepare the action again.");
   const p = pageReady(), a = item.action;
   assertApprovalPage(p.url(), item.pageUrl);
-  // Re-check the live DOM at execution time: a page can mutate a field after
-  // approval was prepared without changing its URL.
-  if (a.type === "click") {
-    const locator = await locatorFor(p, a.target, "button");
-    const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), type: el.type || "", href: el.getAttribute("href") || "" }));
-    if (isBlockedButton(meta)) throw new Error("The control changed into a blocked action after approval. Prepare again.");
-    await locator.click();
+  const strategy = a.type + ":" + a.target;
+  let attempted = false;
+  let actionCompleted = false;
+  try {
+    // Re-check the live DOM at execution time. Policy and approval failures are
+    // intentionally not recorded as failed strategies because no action ran.
+    if (a.type === "click") {
+      const locator = await locatorFor(p, a.target, "button");
+      const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), type: el.type || "", href: el.getAttribute("href") || "" }));
+      if (isBlockedButton(meta)) throw new Error("The control changed into a blocked action after approval. Prepare again.");
+      attempted = true;
+      await locator.click();
+      actionCompleted = true;
+    }
+    if (a.type === "open_link") {
+      const locator = await locatorFor(p, a.target, "link");
+      const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), href: el.href, download: el.hasAttribute("download") }));
+      if (isBlockedLink(meta) || meta.href !== a.destination) throw new Error("The link changed after approval or is now blocked. Prepare the action again.");
+      const destination = validatePublicUrl(meta.href);
+      await assertPublicResolution(destination.hostname);
+      attempted = true;
+      await p.goto(destination.href, { waitUntil: "domcontentloaded", timeout: 30_000 });
+      actionCompleted = true;
+    }
+    if (a.type === "fill" || a.type === "select") {
+      const locator = await locatorFor(p, a.target, "field");
+      const meta = await locator.evaluate(el => ({ label: el.labels?.[0]?.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder") || "", type: el.getAttribute("type") || "", name: el.getAttribute("name") || "", autocomplete: el.getAttribute("autocomplete") || "" }));
+      if (isSensitiveInput(meta) || /hidden|file/i.test(meta.type)) throw new Error("The field became sensitive after approval. No data was entered.");
+      attempted = true;
+      if (a.type === "fill") await locator.fill(a.value);
+      else await locator.selectOption({ label: a.value });
+      actionCompleted = true;
+    }
+    if (actionCompleted) {
+      recordBrowserActionOutcome(browserSentryRuntime, { strategy, outcome: "success" });
+      await persistBrowserSentry();
+    }
+    return { completed: true, action: a, page: await inspect(), sentry: { failurePatterns: browserSentryRuntime.failureMemory.size } };
+  } catch (error) {
+    if (attempted && !actionCompleted) {
+      const recorded = recordBrowserActionOutcome(browserSentryRuntime, { strategy, outcome: "failed" });
+      await persistBrowserSentry();
+      error.sentry = recorded;
+    }
+    throw error;
   }
-  if (a.type === "open_link") {
-    const locator = await locatorFor(p, a.target, "link");
-    const meta = await locator.evaluate(el => ({ text: (el.innerText || el.getAttribute("aria-label") || "").trim(), href: el.href, download: el.hasAttribute("download") }));
-    if (isBlockedLink(meta) || meta.href !== a.destination) throw new Error("The link changed after approval or is now blocked. Prepare the action again.");
-    const destination = validatePublicUrl(meta.href);
-    await assertPublicResolution(destination.hostname);
-    await p.goto(destination.href, { waitUntil: "domcontentloaded", timeout: 30_000 });
-  }
-  if (a.type === "fill" || a.type === "select") {
-    const locator = await locatorFor(p, a.target, "field");
-    const meta = await locator.evaluate(el => ({ label: el.labels?.[0]?.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder") || "", type: el.getAttribute("type") || "", name: el.getAttribute("name") || "", autocomplete: el.getAttribute("autocomplete") || "" }));
-    if (isSensitiveInput(meta) || /hidden|file/i.test(meta.type)) throw new Error("The field became sensitive after approval. No data was entered.");
-    if (a.type === "fill") await locator.fill(a.value);
-    else await locator.selectOption({ label: a.value });
-  }
-  return { completed: true, action: a, page: await inspect() };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -338,7 +379,8 @@ const server = http.createServer(async (req, res) => {
     dashboardOriginConfigured: !!REMOTE_ORIGIN,
     dashboardOriginMatchesRequest: origin ? origin === REMOTE_ORIGIN : null,
     dashboardOriginCheck: origin ? (origin === REMOTE_ORIGIN ? "matched" : "mismatch") : "not-provided",
-    portListening: !!server.address()
+    portListening: !!server.address(),
+    sentry: browserSentryStatus()
     });
   }
   if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
@@ -439,7 +481,7 @@ const server = http.createServer(async (req, res) => {
     if (req.url === "/csrf" && req.method === "GET") return json(res, 200, { csrfToken: createCsrfToken(TOKEN) });
     if (req.url === "/status" && req.method === "GET") {
       const planner = getProviderConfiguration();
-      return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: planner.configured, aiProvider: planner.provider, aiProviderSupported: planner.supported, aiModel: planner.model, aiCredentialVariable: planner.credentialVariable });
+      return json(res, 200, { status: stopped ? "stopped" : "ready", browserOpen: !!(page && !page.isClosed()), currentUrl: page && !page.isClosed() ? page.url() : null, profile: REMOTE_MODE ? "persistent-codespace" : "persistent-local", aiPlannerConfigured: planner.configured, aiProvider: planner.provider, aiProviderSupported: planner.supported, aiModel: planner.model, aiCredentialVariable: planner.credentialVariable, sentry: browserSentryStatus() });
     }
     if (req.url === "/navigate" && req.method === "POST") {
       const { url } = await body(req), target = validatePublicUrl(url);

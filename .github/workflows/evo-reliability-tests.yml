@@ -1,0 +1,44 @@
+name: E.V.O. SENTRY and reliability tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "evo/reliability/**"
+      - "evo/code-agent/engineering-orchestrator.mjs"
+      - "evo/code-agent/engineering-orchestrator.test.mjs"
+      - "evo/code-agent/autonomous-agent.mjs"
+      - "evo/code-agent/autonomous-agent.test.mjs"
+      - ".github/workflows/evo-reliability-tests.yml"
+  push:
+    branches: [feat/evo-reliability-controller]
+    paths:
+      - "evo/reliability/**"
+      - "evo/code-agent/autonomous-agent.mjs"
+      - "evo/code-agent/autonomous-agent.test.mjs"
+      - "evo/code-agent/engineering-orchestrator.test.mjs"
+      - ".github/workflows/evo-reliability-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  reliability-controller:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Check reliability module syntax
+        run: |
+          node --check evo/reliability/controller.mjs
+          node --check evo/reliability/sentry.mjs
+          node --check evo/reliability/failure-memory.mjs
+          node --check evo/reliability/runtime.mjs
+          node --check evo/reliability/calibration-ledger.mjs
+          node --check evo/reliability/host-clock.mjs
+      - name: Run SENTRY, reliability, autonomous-agent, and engineering orchestrator regression tests
+        run: node --test evo/reliability/*.test.mjs evo/code-agent/autonomous-agent.test.mjs evo/code-agent/engineering-orchestrator.test.mjs

@@ -1,6 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { isValidTenantId, validateEnquiryInput, validateEnquiryUpdate } from "./_shared/validation.ts";
 import { DEFAULT_GATEWAY_POLICY, GeminiGenerateContentAdapter, ModelGateway, ResponsesApiAdapter, selectFreeTierProviders, isGeminiSyntheticTestEligible } from "./_shared/model-gateway.ts";
+import { evaluateSentry } from "../../../evo/reliability/sentry.mjs";
+import { SentryEvidenceRegistry } from "../../../evo/reliability/evidence-registry.mjs";
+import { reviewModelDeclaredClaims } from "../../../evo/reliability/extracted-response-gate.mjs";
 
 const LIVE_AI_CALLS_ENABLED = Deno.env.get("ASTRION_LIVE_AI_CALLS_ENABLED") === "true"; // Default-off deployment gate; E.V.O. only selects explicitly confirmed free providers.
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -210,9 +213,9 @@ Deno.serve(async (request: Request) => {
       return { id: String(row.id), record_type: String(row.record_type), title: String(row.title || "").slice(0,180), created_at: row.created_at, content, score: overlap + recency * 0.25 };
     }).sort((a: any, b: any) => b.score - a.score || Date.parse(b.created_at) - Date.parse(a.created_at));
     const selected = candidates.filter((row: any) => row.score > 0.25).slice(0, 8);
-    const evidence = selected.map((row: any) => ({ id: row.id, record_type: row.record_type, title: row.title, created_at: row.created_at }));
+    const evidence = selected.map((row: any) => ({ id: row.id, evidence_ref: "evo-record:" + row.id, record_type: row.record_type, title: row.title, created_at: row.created_at }));
     const contextText = selected.map((row: any) => ({
-      record_type: row.record_type, title: row.title, content: row.content.slice(0, 900), relevance_score: Number(row.score.toFixed(2))
+      evidence_ref: "evo-record:" + row.id, record_type: row.record_type, title: row.title, content: row.content.slice(0, 900), relevance_score: Number(row.score.toFixed(2))
     }));
     const contextSummary = selected.length
       ? "Retrieved " + selected.length + " relevant workspace records from " + (workspaceRows || []).length + " eligible records. Context is historical workspace material, not independently verified truth."
@@ -224,7 +227,7 @@ Deno.serve(async (request: Request) => {
       "Compare the current feedback with prior memories, decisions, corrections and evaluations. Identify agreements, conflicts and missing evidence where supported.",
       "Never invent a contradiction. If evidence is insufficient, say so. Distinguish recorded facts from assumptions.",
       "Do not claim that you trained a model or changed shared memory.",
-      "Return ONLY valid JSON with string fields recommendation, rationale, experiment, risks, and context_summary.",
+      "Return ONLY valid JSON with string fields recommendation, rationale, experiment, risks, and context_summary, boolean claim_inventory_complete, and a claims array. In claims, list every factual assertion (not recommendations/opinions) as {id, text, evidence_refs}. evidence_refs must contain only exact evidence_ref values supplied in retrieved context. Use an empty array when no supplied record supports the assertion. Never invent evidence references. Set claim_inventory_complete=true only if you checked the full response for factual assertions; otherwise false.",
       "Be concise, evidence-oriented, explicit about uncertainty, and propose measurable low-cost experiments.",
       "For WRONG, propose verification before correction. For REMEMBER, assess durability and sensitivity. For IMPROVE, propose a measurable experiment. For SURPRISE ME, offer a novel but low-cost approach. For CHALLENGE, identify counterarguments and failure modes."
     ].join(" ");
@@ -254,7 +257,7 @@ Deno.serve(async (request: Request) => {
     };
     let mode = "mock";
     let model = "context-retrieval-rules-v1";
-    let agentReviews: Array<{ provider: string; model: string; analysis: typeof analysis }> = [];
+    let agentReviews: Array<{ provider: string; model: string; analysis: typeof analysis; claims: Array<{ id: string; text: string; evidenceRefs: string[] }>; claimInventoryComplete: boolean }> = [];
     if (eligibleProviders.length > 0) {
       try {
         const runIndependentAgent = async (providerName: string) => {
@@ -274,16 +277,28 @@ Deno.serve(async (request: Request) => {
               ? " You are the independent skeptical reviewer: prioritize counterarguments, missing evidence, and failure modes."
               : " You are an independent primary analyst: prioritize a practical recommendation and measurable experiment."),
             untrustedInput,
-            maxOutputTokens: 550,
+            maxOutputTokens: 850,
             estimatedMaxCostUsd: 0,
           });
           const parsed = JSON.parse(result.text);
-          if (!parsed || ["recommendation","rationale","experiment","risks","context_summary"].some((key) => typeof parsed[key] !== "string")) {
-            throw new Error("An agent response did not match E.V.O.'s required structure.");
+          if (!parsed || ["recommendation","rationale","experiment","risks","context_summary"].some((key) => typeof parsed[key] !== "string") ||
+            typeof parsed.claim_inventory_complete !== "boolean" || !Array.isArray(parsed.claims) || parsed.claims.length > 30) {
+            throw new Error("An agent response did not match E.V.O.'s required analysis and claim-inventory structure.");
           }
+          const claims = parsed.claims.map((claim: any, index: number) => {
+            if (!claim || typeof claim.id !== "string" || !claim.id.trim() || claim.id.length > 100 ||
+              typeof claim.text !== "string" || !claim.text.trim() || claim.text.length > 4000 ||
+              !Array.isArray(claim.evidence_refs) || claim.evidence_refs.length > 20 ||
+              claim.evidence_refs.some((ref: unknown) => typeof ref !== "string" || !ref.trim() || ref.length > 500)) {
+              throw new Error("An agent claim entry was malformed at index " + index + ".");
+            }
+            return { id: claim.id.trim(), text: claim.text.trim(), evidenceRefs: claim.evidence_refs };
+          });
           return {
             provider: result.provider,
             model: result.model,
+            claims,
+            claimInventoryComplete: parsed.claim_inventory_complete,
             analysis: {
               recommendation: parsed.recommendation.slice(0, 1200),
               rationale: parsed.rationale.slice(0, 1200),
@@ -303,8 +318,57 @@ Deno.serve(async (request: Request) => {
         return json({ error: "The E.V.O. multi-agent gateway could not complete the review." }, 502, origin);
       }
     }
+    const sentryEvidence = new SentryEvidenceRegistry();
+    for (const row of selected) {
+      sentryEvidence.recordObservedResult({
+        ref: "evo-record:" + row.id,
+        kind: "database_record",
+        observer: "supabase.tenant_scoped_evo_records",
+        outcome: "observed",
+      });
+    }
+    const sentryReviews = agentReviews.length
+      ? agentReviews.map((review) => {
+          const sentryReview = reviewModelDeclaredClaims({
+            responseText: JSON.stringify(review.analysis),
+            modelClaimedComplete: review.claimInventoryComplete,
+            claims: review.claims,
+            trustedEvidence: sentryEvidence.snapshot(),
+          });
+          return {
+            provider: review.provider,
+            model: review.model,
+            extraction: sentryReview.extraction,
+            evaluation: sentryReview.evaluation,
+          };
+        })
+      : [{
+          provider: "deterministic-fallback",
+          model: "context-retrieval-rules-v1",
+          evaluation: evaluateSentry({
+            responseText: JSON.stringify(analysis),
+            claimInventoryComplete: false,
+            claims: [],
+            trustedEvidence: sentryEvidence.snapshot(),
+          }),
+        }];
+    const sentryDecision = sentryReviews.some((review) => review.evaluation.decision === "reject")
+      ? "reject"
+      : sentryReviews.some((review) => review.evaluation.decision === "correct")
+        ? "correct"
+        : "accept";
     return json({
-      analysis, mode, model, agent_reviews: agentReviews, collaboration: { type: agentReviews.length > 1 ? "independent_parallel_reviews" : agentReviews.length === 1 ? "single_provider_review" : "mock_fallback", providers: agentReviews.map((review) => review.provider) }, context: { retrieved_count: (workspaceRows || []).length, selected_count: selected.length, summary: contextSummary, evidence },
+      analysis, mode, model, agent_reviews: agentReviews,
+      sentry_review: {
+        engine: "E.V.O. SENTRY",
+        decision: sentryDecision,
+        requires_human_review: true,
+        evidence_records: sentryEvidence.size,
+        reviews: sentryReviews,
+        limitation: "Model-declared claim inventories are always treated as incomplete until host-controlled extraction is available; human review remains mandatory and no proposal is automatically promoted.",
+      },
+      collaboration: { type: agentReviews.length > 1 ? "independent_parallel_reviews" : agentReviews.length === 1 ? "single_provider_review" : "mock_fallback", providers: agentReviews.map((review) => review.provider) },
+      context: { retrieved_count: (workspaceRows || []).length, selected_count: selected.length, summary: contextSummary, evidence },
       estimated_max_cost_usd: 0, memory_changed: false, model_trained: false
     }, 200, origin);
   }

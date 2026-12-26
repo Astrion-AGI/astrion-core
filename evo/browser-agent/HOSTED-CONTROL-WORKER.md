@@ -17,6 +17,7 @@ The hosted controller runs on GitHub Actions independently of an active Codespac
 - Codespaces lifecycle commands are executed directly by the hosted runner against the GitHub Codespaces API. They do not call the browser service inside the Codespace, so a stopped Codespace can be started.
 - GitHub scheduled starts may be delayed. This is not a continuously running process or a 24/7 guarantee.
 - Browser memory, cookies, and approval state do not persist between invocations.
+- Hosted browser SENTRY failure/evidence history is persisted separately in the private Supabase `evo_browser_sentry_state` store, keyed by the authenticated command owner and protected by optimistic revisions. The hosted browser server receives only a private local snapshot path; it never receives the Supabase service credential. Migration `20261226000100_evo_browser_sentry_state.sql` must be applied before enabling this hosted persistence path.
 
 ## Required repository Actions secrets
 

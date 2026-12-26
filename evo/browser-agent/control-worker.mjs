@@ -1,16 +1,20 @@
 import { spawn } from "node:child_process";
-import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
+import crypto from "node:crypto";
+import { readFile, writeFile, unlink, readlink, open, mkdir, chmod } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
-import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
+import { createEngineeringTask, transitionEngineeringTask, assertEngineeringWorkspaceApply, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, recordEngineeringFailure, recordEngineeringEvidence } from "../code-agent/engineering-orchestrator.mjs";
+import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
+import { SentryFailureMemory } from "../reliability/failure-memory.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
+import { HostedSentryStore } from "./hosted-sentry-store.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
@@ -23,6 +27,11 @@ const BASE = normalizeSupabaseRestBase(process.env.ASTRION_SUPABASE_URL);
 const KEY = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
 const MAX_RUNTIME_MS = getWorkerRuntimeMs(process.env.ASTRION_WORKER_MAX_RUNTIME_MS);
 const CLAIM_RPC = getWorkerClaimRpc(process.env.ASTRION_WORKER_KIND || "codespace");
+const HOSTED_CONTROLLER = CLAIM_RPC === "rpc/evo_claim_controller_command";
+const HOSTED_SENTRY_FILE = path.join("/tmp", "astrion-evo-hosted-sentry", "runtime.json");
+let hostedSentryOwner = null;
+let hostedSentryStore = null;
+let hostedSentryHash = null;
 const POLL_INTERVAL_MS = 2000;
 if (!BASE.startsWith("https://") || !KEY) {
   console.error("E.V.O. control bridge disabled: Supabase URL or service-role secret is missing.");
@@ -56,7 +65,7 @@ async function request(pathname, body) {
   return response.json();
 }
 
-async function api(pathname, method = "GET", payload) {
+async function api(pathname, method = "GET", payload, ownerId) {
   const token = (await readFile(TOKENFILE, "utf8")).trim();
   if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("E.V.O. internal API token is missing or invalid.");
   const headers = { authorization: "Bearer " + token, accept: "application/json" };
@@ -65,14 +74,60 @@ async function api(pathname, method = "GET", payload) {
     headers["content-type"] = "application/json";
     options.body = JSON.stringify(payload);
   }
-  const response = await fetch("http://127.0.0.1:" + PORT + pathname, options);
-  const data = await response.json().catch(() => ({}));
+  if (HOSTED_CONTROLLER && hostedSentryOwner !== ownerId) throw new Error("Hosted browser API request has no matching owner-isolated SENTRY context.");
+  let response, data;
+  try {
+    response = await fetch("http://127.0.0.1:" + PORT + pathname, options);
+    data = await response.json().catch(() => ({}));
+  } finally {
+    // A failed attempted browser action is still evidence; persist even if the HTTP response is lost.
+    if (HOSTED_CONTROLLER) await persistHostedSentryState(ownerId);
+  }
   if (!response.ok) {
     const error = new Error(String(data.error || ("E.V.O. API failed with HTTP " + response.status)).slice(0, 500));
     error.statusCode = response.status;
     throw error;
   }
   return data;
+}
+
+async function loadHostedSentryState(ownerId) {
+  if (!HOSTED_CONTROLLER) return;
+  hostedSentryStore = new HostedSentryStore({
+    supabaseUrl: process.env.ASTRION_SUPABASE_URL,
+    serviceKey: KEY,
+    requestedBy: ownerId
+  });
+  const snapshot = await hostedSentryStore.load();
+  await mkdir(path.dirname(HOSTED_SENTRY_FILE), { recursive: true, mode: 0o700 });
+  await chmod(path.dirname(HOSTED_SENTRY_FILE), 0o700);
+  if (snapshot) {
+    const serialized = JSON.stringify(snapshot);
+    await writeFile(HOSTED_SENTRY_FILE, serialized, { mode: 0o600 });
+    hostedSentryHash = crypto.createHash("sha256").update(serialized).digest("hex");
+  } else {
+    hostedSentryHash = null;
+    await unlink(HOSTED_SENTRY_FILE).catch(error => { if (error?.code !== "ENOENT") throw error; });
+  }
+  hostedSentryOwner = ownerId;
+}
+
+async function persistHostedSentryState(ownerId) {
+  if (!HOSTED_CONTROLLER) return;
+  if (!hostedSentryStore || hostedSentryOwner !== ownerId) {
+    throw new Error("Hosted SENTRY owner context changed before persistence.");
+  }
+  let snapshot;
+  try { snapshot = JSON.parse(await readFile(HOSTED_SENTRY_FILE, "utf8")); }
+  catch (error) {
+    if (error?.code === "ENOENT") return;
+    throw new Error("Hosted SENTRY snapshot could not be read safely: " + String(error?.message || error));
+  }
+  const serialized = JSON.stringify(snapshot);
+  const digest = crypto.createHash("sha256").update(serialized).digest("hex");
+  if (digest === hostedSentryHash) return;
+  await hostedSentryStore.save(snapshot);
+  hostedSentryHash = digest;
 }
 
 async function health() {
@@ -98,12 +153,21 @@ async function waitForApiToken() {
   return false;
 }
 
-async function start() {
-  const current = await health();
+async function start(ownerId) {
+  if (HOSTED_CONTROLLER && (typeof ownerId !== "string" || !/^[0-9a-f-]{36}$/i.test(ownerId))) throw new Error("Hosted browser startup requires an authenticated owner UUID.");
+  let current = await health();
+  if (HOSTED_CONTROLLER && current.online && hostedSentryOwner !== ownerId) {
+    const stopped = await stop();
+    if (!stopped.stopped) throw new Error("Could not safely switch the hosted browser to another owner SENTRY context.");
+    current = await health();
+  }
   if (current.online && await waitForApiToken()) {
+    if (HOSTED_CONTROLLER) hostedSentryOwner = ownerId;
     return { online: true, alreadyRunning: true, diagnostics: current.diagnostics };
   }
+  if (HOSTED_CONTROLLER) await loadHostedSentryState(ownerId);
   const childEnv = { ...process.env, ASTRION_BROWSER_REMOTE: "1", ASTRION_BROWSER_PORT: String(PORT) };
+  if (HOSTED_CONTROLLER) childEnv.ASTRION_SENTRY_STATE_FILE = HOSTED_SENTRY_FILE;
   delete childEnv.ASTRION_SUPABASE_BACKEND_KEY;
   delete childEnv.ASTRION_SUPABASE_SERVICE_ROLE_KEY;
   const logHandle = await open(LOGFILE, "a", 0o600);
@@ -125,6 +189,7 @@ async function start() {
   for (let i = 0; i < 30; i++) {
     const state = await health();
     if (state.online && await waitForApiToken()) {
+      if (HOSTED_CONTROLLER) hostedSentryOwner = ownerId;
       return { online: true, alreadyRunning: false, diagnostics: state.diagnostics };
     }
     await sleep(1000);
@@ -151,6 +216,9 @@ async function stop() {
     try { process.kill(pid, 0); } catch {
       await unlink(PIDFILE).catch(() => {});
       await unlink(TOKENFILE).catch(() => {});
+      hostedSentryOwner = null;
+      hostedSentryStore = null;
+      hostedSentryHash = null;
       return { stopped: true };
     }
     await sleep(500);
@@ -162,7 +230,7 @@ async function execute(row) {
   const payload = validateControlCommand(row);
   const codespacesResult = await handleCodespacesCommand(row.command, row.requested_by);
   if (codespacesResult !== null) return codespacesResult;
-  if (row.command === "start") return start();
+  if (row.command === "start") return start(row.requested_by);
   if (row.command === "stop") return stop();
   if (row.command === "status") return { ...(await health()), worker: "online",
     allowedCommands: CONTROL_COMMANDS };
@@ -173,10 +241,60 @@ async function execute(row) {
   const request = createBrowserApiRequest(row.command, payload);
   if (request?.workspace === "status") return getWorkspaceStatus(payload.taskId);
   if (request?.workspace === "read") return readWorkspaceFile({ taskId: payload.taskId, filePath: payload.path });
-  if (request?.workspace === "apply") return payload.approval?.existingTask === true
-    ? applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
-    : createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
-  if (request?.workspace === "test") return runWorkspaceTests(payload);
+  if (request?.workspace === "apply") {
+    const linkedTask = payload.engineeringTaskId ? await engineeringTaskStore.get(payload.engineeringTaskId) : null;
+    if (payload.engineeringTaskId && (!linkedTask || linkedTask.requested_by !== row.requested_by)) throw new Error("Engineering task was not found for this owner.");
+    if (payload.engineeringTaskId) assertEngineeringWorkspaceApply(linkedTask.snapshot, { requestedBy: row.requested_by, taskHash: payload.approval?.taskHash });
+    const result = payload.approval?.existingTask === true
+      ? await applyWorkspaceTaskChanges({ ...payload, requestedBy: row.requested_by })
+      : await createWorkspaceTask({ ...payload, requestedBy: row.requested_by });
+    if (payload.engineeringTaskId) {
+      const stored = linkedTask;
+      const evidenceRegistry = new SentryEvidenceRegistry();
+      const artifact = evidenceRegistry.recordArtifact({
+        ref: "evo-artifact:" + payload.engineeringTaskId + ":" + result.taskHash,
+        artifactType: "approved isolated workspace update",
+        verifiedByHost: true
+      });
+      const next = recordEngineeringEvidence(stored.snapshot, { evidenceRegistry, actor: "evo-worker" });
+      const saved = await engineeringTaskStore.save(next, stored.revision);
+      return { ...result, sentryArtifactRef: artifact.ref, taskRevision: saved?.revision ?? next.revision };
+    }
+    return result;
+  }
+  if (request?.workspace === "test") {
+    const linkedTask = payload.engineeringTaskId ? await engineeringTaskStore.get(payload.engineeringTaskId) : null;
+    if (payload.engineeringTaskId && (!linkedTask || linkedTask.requested_by !== row.requested_by)) throw new Error("Engineering task was not found for this owner.");
+    const result = await runWorkspaceTests(payload);
+    if (payload.engineeringTaskId) {
+      const stored = linkedTask;
+      const evidenceRegistry = new SentryEvidenceRegistry();
+      const evidence = evidenceRegistry.recordTestResult({
+        ref: "evo-test:" + payload.engineeringTaskId + ":" + crypto.randomUUID(),
+        testName: "E.V.O. " + payload.suite + " workspace suite",
+        status: result.passed ? "success" : "failed"
+      });
+      if (!result.passed) {
+        const next = recordEngineeringFailure(stored.snapshot, {
+          strategy: payload.strategy,
+          failureCode: "WORKSPACE_TEST_FAILED",
+          summary: "The host-executed " + payload.suite + " test suite failed.",
+          evidenceRefs: [evidence.ref],
+          evidenceRegistry,
+          actor: "evo-worker"
+        });
+        const saved = await engineeringTaskStore.save(next, stored.revision);
+        return { ...result, sentry: { failureRecorded: true, strategy: payload.strategy, evidenceRef: evidence.ref }, taskRevision: saved?.revision ?? next.revision };
+      }
+      const next = recordEngineeringEvidence(stored.snapshot, {
+        evidenceRegistry, actor: "evo-worker", strategy: payload.strategy,
+        correctionEvidenceRefs: [evidence.ref]
+      });
+      const saved = await engineeringTaskStore.save(next, stored.revision);
+      return { ...result, sentry: { failureRecorded: false, testEvidenceRef: evidence.ref, correctedPriorFailures: (next.sentryFailureEvents || []).filter(event => event.type === "verified_correction").length }, taskRevision: saved?.revision ?? next.revision };
+    }
+    return result;
+  }
   if (request?.workspace === "engineering-task-create") {
     if (!row.requested_by) throw new Error("An authenticated owner is required to create an engineering task.");
     const allowedRepository = (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core");
@@ -188,7 +306,19 @@ async function execute(row) {
   if (request?.workspace === "engineering-task-transition") {
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    const next = transitionEngineeringTask(stored.snapshot, { to: payload.to, actor: "evo-worker", message: payload.message, evidence: payload.evidence ?? null });
+    const evidenceRegistry = payload.to === "ready_for_review"
+      ? SentryEvidenceRegistry.restore({
+          records: (stored.snapshot.sentryEvidence || []).map(item => ({
+            ...item,
+            observer: item.observer || "evo-engineering-task-history"
+          })),
+          verifiedByHost: true
+        })
+      : null;
+    const next = transitionEngineeringTask(stored.snapshot, {
+      to: payload.to, actor: "evo-worker", message: payload.message,
+      evidence: payload.evidence ?? null, evidenceRegistry
+    });
     const saved = await engineeringTaskStore.save(next, stored.revision);
     return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
   }
@@ -197,7 +327,7 @@ async function execute(row) {
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
     let next = attachEngineeringPlan(stored.snapshot, payload.plan, { actor: "evo-worker" });
     let saved = await engineeringTaskStore.save(next, stored.revision);
-    next = attachEngineeringProposal(saved?.snapshot || next, payload.proposal, { actor: "evo-worker", repairAttempt: payload.repairAttempt ?? 0 });
+    next = attachEngineeringProposal(saved?.snapshot || next, payload.proposal, { actor: "evo-worker", repairAttempt: payload.repairAttempt ?? 0, proposedStrategy: payload.proposedStrategy });
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
     next = transitionEngineeringTask(saved?.snapshot || next, { to: "awaiting_approval", actor: "evo-worker", message: "Validated plan and exact code proposal are ready for owner approval." });
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
@@ -222,17 +352,39 @@ async function execute(row) {
     return { task: stored.snapshot, revision: stored.revision };
   }
 
-  if (request?.workspace === "code-generate") return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." };
-  if (request?.workspace === "code-repair") return { proposal: await repairCodeTask(payload), requiresOwnerApproval: true, message: "Generated repair proposal only. Review it and approve the exact task before any files are written." };
+  if (request?.workspace === "code-generate" || request?.workspace === "code-repair") {
+    let failureMemory = new SentryFailureMemory();
+    let proposedStrategy = payload.proposedStrategy || ((request.workspace === "code-repair" ? "code-repair:" : "code-generate:") + payload.goal.trim());
+    if (payload.engineeringTaskId) {
+      const stored = await engineeringTaskStore.get(payload.engineeringTaskId);
+      if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
+      failureMemory = SentryFailureMemory.restore({
+        events: stored.snapshot.sentryFailureEvents || [],
+        trustedEvidence: stored.snapshot.sentryEvidence || [],
+        verifiedByHost: true
+      });
+    }
+    const input = { ...payload, failureMemory, proposedStrategy };
+    const proposal = request.workspace === "code-generate"
+      ? await generateCodeTask(input)
+      : await repairCodeTask(input);
+    return {
+      proposal,
+      requiresOwnerApproval: true,
+      sentry: { strategy: proposedStrategy, priorFailurePatterns: failureMemory.size },
+      message: "Generated proposal only. Review it and approve the exact task before any files are written."
+    };
+  }
   if (request) {
     // A hosted runner is ephemeral: start its private browser API on demand.
     // The server inherits provider configuration but never receives the Supabase backend key.
     const current = await health();
     if (!current.online) {
-      const started = await start();
+      const started = await start(row.requested_by);
       if (!started.online) throw new Error(started.error || "E.V.O. browser service could not start.");
     }
-    return api(request.path, request.method, request.body);
+    if (HOSTED_CONTROLLER) await start(row.requested_by);
+    return api(request.path, request.method, request.body, row.requested_by);
   }
 }
 

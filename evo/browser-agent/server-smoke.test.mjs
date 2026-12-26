@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import path from "node:path";
-import { readFile } from "node:fs/promises";
+import { readFile, rm, unlink } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Script } from "node:vm";
 
@@ -20,12 +20,16 @@ async function freePort() {
 test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF proof and rejects hostile origins", async () => {
   const port = await freePort();
   const origin = `https://astrion-ci-${port}-${port}.app.github.dev`;
+  const sentryStateDir = `/tmp/astrion-sentry-server-smoke-${port}`;
+  const sentryStateFile = `${sentryStateDir}/runtime.json`;
+  await rm(sentryStateDir, { recursive: true, force: true });
   const child = spawn(process.execPath, ["server.mjs"], {
     cwd: here,
     env: {
       ...process.env,
       ASTRION_BROWSER_REMOTE: "1",
       ASTRION_BROWSER_PORT: String(port),
+      ASTRION_SENTRY_STATE_FILE: sentryStateFile,
       CODESPACES: "true",
       CODESPACE_NAME: `astrion-ci-${port}`,
       GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev",
@@ -78,6 +82,10 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(diagnostics.plannerProviderSupported, true);
     assert.equal(diagnostics.plannerModel, "openai/gpt-oss-20b");
     assert.equal(diagnostics.plannerCredentialVariable, "ASTRION_GROQ_API_KEY");
+    assert.equal(diagnostics.sentry.active, true);
+    assert.equal(diagnostics.sentry.failurePatterns, 0);
+    assert.equal(diagnostics.sentry.trustedEvidenceRecords, 0);
+    assert.equal(diagnostics.sentry.calibrationStatus, "insufficient_data");
     let token;
     for (let i = 0; i < 20 && !token; i++) {
       try { token = (await readFile("/tmp/astrion-evo-api-token", "utf8")).trim(); } catch {}
@@ -144,6 +152,8 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(cookieStatusBody.aiProviderSupported, true);
     assert.equal(cookieStatusBody.aiModel, "openai/gpt-oss-20b");
     assert.equal(cookieStatusBody.aiCredentialVariable, "ASTRION_GROQ_API_KEY");
+    assert.equal(cookieStatusBody.sentry.active, true);
+    assert.equal(cookieStatusBody.sentry.calibrationStatus, "insufficient_data");
     assert.doesNotMatch(JSON.stringify({ diagnostics, cookieStatusBody }), /test-groq-secret-never-return-this/);
 
     const csrfResponse = await fetch(base + "/csrf", { headers: { Cookie: `evo_session=${sessionCookie}` } });
@@ -206,6 +216,18 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const executedUrl = new URL(executedLink.page.url);
     assert.equal(executedUrl.hostname.endsWith("iana.org"), true, "approved link should navigate to its validated public HTTPS destination");
     assert.equal(executedUrl.pathname, "/help/example-domains");
+
+    // The real HTTP prepare/execute path must record host-observed browser evidence
+    // and durably persist the SENTRY snapshot, not merely report an action result.
+    const sentryStatusResponse = await fetch(base + "/status", { headers: { authorization: "Bearer " + internal } });
+    assert.equal(sentryStatusResponse.status, 200);
+    const sentryStatus = (await sentryStatusResponse.json()).sentry;
+    assert.equal(sentryStatus.active, true);
+    assert.equal(sentryStatus.trustedEvidenceRecords, 1, "a successfully executed browser action must create trusted host evidence");
+    const persistedSentry = JSON.parse(await readFile(sentryStateFile, "utf8"));
+    assert.equal(persistedSentry.schemaVersion, 2);
+    assert.equal(persistedSentry.evidence.length, 1, "the real browser action evidence must be present in the persisted SENTRY snapshot");
+
 
     const legacyPrepare = await fetch(base + "/prepare", {
       method: "POST",
@@ -273,5 +295,6 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));
+    await rm(sentryStateDir, { recursive: true, force: true });
   }
 });

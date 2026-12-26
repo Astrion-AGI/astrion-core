@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
 import { validateCodeTask } from "./write-policy.mjs";
+import { evaluateSentry } from "../reliability/sentry.mjs";
+import { SentryEvidenceRegistry } from "../reliability/evidence-registry.mjs";
+import { SentryFailureMemory } from "../reliability/failure-memory.mjs";
 const TASK_ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const STATES = new Set([
   "queued", "inspecting", "planning", "awaiting_approval", "executing",
@@ -54,6 +57,8 @@ export function createEngineeringTask({ taskId, objective, requestedBy, reposito
     approvals: [],
     result: null,
     error: null,
+    sentryEvidence: [],
+    sentryFailureEvents: [],
     events: [{ revision: 0, from: null, to: "queued", actor: "owner", message: "Task accepted.", at: createdAt }]
   };
 }
@@ -79,9 +84,15 @@ export function validateEngineeringPlan(plan) {
   });
 }
 
-export function attachEngineeringProposal(task, proposal, { actor, at = new Date().toISOString(), repairAttempt = 0 } = {}) {
+export function attachEngineeringProposal(task, proposal, { actor, at = new Date().toISOString(), repairAttempt = 0, proposedStrategy } = {}) {
   if (!task || task.state !== "planning") throw new Error("A task must be in planning state before attaching a code proposal.");
   const validated = validateCodeTask(proposal);
+  if ((task.sentryFailureEvents || []).length > 0 && proposedStrategy === undefined) throw new Error("A proposed strategy is required when this task has verified SENTRY failure history.");
+  if (proposedStrategy !== undefined) {
+    const memory = SentryFailureMemory.restore({ events: task.sentryFailureEvents || [], trustedEvidence: task.sentryEvidence || [], verifiedByHost: true });
+    const evaluation = evaluateSentry({ proposedStrategy, failureMemory: memory });
+    if (evaluation.decision !== "accept") throw new Error("E.V.O. SENTRY " + evaluation.decision + ": " + evaluation.findings.map(item => item.code).join(", "));
+  }
   if (!Number.isInteger(repairAttempt) || repairAttempt < 0 || repairAttempt > 2) throw new Error("Repair attempt must be between zero and two.");
   const proposalHash = createHash("sha256").update(JSON.stringify(validated)).digest("hex");
   const next = clone(task);
@@ -95,7 +106,83 @@ export function attachEngineeringProposal(task, proposal, { actor, at = new Date
   return next;
 }
 
-export function transitionEngineeringTask(task, { to, actor, message, at = new Date().toISOString(), evidence = null }) {
+
+function mergeTrustedEvidence(taskEvidence = [], evidenceRegistry) {
+  if (!(evidenceRegistry instanceof SentryEvidenceRegistry)) throw new Error("A host-controlled SENTRY evidence registry is required.");
+  const combined = new Map();
+  for (const item of [...taskEvidence, ...evidenceRegistry.auditSnapshot()]) {
+    const normalized = {
+      ...item,
+      observer: typeof item.observer === "string" && item.observer.trim() ? item.observer : "evo-engineering-task-history"
+    };
+    const prior = combined.get(normalized.ref);
+    if (prior && (prior.kind !== normalized.kind || prior.outcome !== normalized.outcome)) {
+      throw new Error("Conflicting SENTRY evidence history reference: " + normalized.ref);
+    }
+    combined.set(normalized.ref, normalized);
+  }
+  return [...combined.values()];
+}
+
+export function recordEngineeringEvidence(task, { evidenceRegistry, actor, strategy, correction, correctionEvidenceRefs = [], at = new Date().toISOString() } = {}) {
+  if (!task || task.schemaVersion !== 1 || TERMINAL.has(task.state)) throw new Error("A live engineering task is required to record evidence.");
+  const trustedEvidence = mergeTrustedEvidence(task.sentryEvidence || [], evidenceRegistry);
+  let failureEvents = task.sentryFailureEvents || [];
+  if (strategy !== undefined) {
+    const memory = SentryFailureMemory.restore({ events: failureEvents, trustedEvidence, verifiedByHost: true });
+    for (const prior of memory.findRepeatedStrategy(strategy)) {
+      if (prior.correctionCount >= prior.occurrenceCount) continue;
+      memory.recordVerifiedCorrection({
+        strategy: prior.strategy,
+        failureCode: prior.failureCode,
+        correction: correction || "A later host-executed engineering test passed for this strategy.",
+        evidenceRefs: correctionEvidenceRefs,
+        trustedEvidence,
+        verifiedByHost: true
+      });
+    }
+    failureEvents = memory.snapshot();
+  }
+  const next = clone(task);
+  next.sentryEvidence = trustedEvidence;
+  next.sentryFailureEvents = failureEvents;
+  next.revision += 1;
+  next.updatedAt = at;
+  next.events.push({
+    revision: next.revision, from: task.state, to: task.state,
+    actor: text(actor, "Evidence recorder", 128),
+    message: "Attached " + trustedEvidence.length + " host-verified SENTRY evidence records.", at
+  });
+  if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  return next;
+}
+
+/** Record a failed engineering strategy only from host-observed failed execution evidence. */
+export function recordEngineeringFailure(task, { strategy, failureCode, summary, evidenceRefs, evidenceRegistry, actor, at = new Date().toISOString() } = {}) {
+  if (!task || task.schemaVersion !== 1 || TERMINAL.has(task.state)) throw new Error("A live engineering task is required to record a failure.");
+  if (!(evidenceRegistry instanceof SentryEvidenceRegistry)) throw new Error("A host-controlled SENTRY evidence registry is required.");
+  const trustedEvidence = mergeTrustedEvidence(task.sentryEvidence || [], evidenceRegistry);
+  const memory = SentryFailureMemory.restore({
+    events: task.sentryFailureEvents || [], trustedEvidence, verifiedByHost: true
+  });
+  memory.recordVerifiedFailure({ strategy, failureCode, summary, evidenceRefs, trustedEvidence, verifiedByHost: true });
+  const next = clone(task);
+  next.sentryEvidence = trustedEvidence;
+  next.sentryFailureEvents = memory.snapshot();
+  next.revision += 1;
+  next.updatedAt = at;
+  next.events.push({ revision: next.revision, from: task.state, to: task.state, actor: text(actor, "Failure recorder", 128), message: "Recorded host-verified SENTRY failure pattern " + failureCode + ".", at });
+  if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  return next;
+}
+
+
+export function failEngineeringTask(task, { strategy, failureCode, summary, evidenceRefs, evidenceRegistry, actor, message, at = new Date().toISOString() } = {}) {
+  const recorded = recordEngineeringFailure(task, { strategy, failureCode, summary, evidenceRefs, evidenceRegistry, actor, at });
+  return transitionEngineeringTask(recorded, { to: "failed", actor, message: message || summary, at });
+}
+
+export function transitionEngineeringTask(task, { to, actor, message, at = new Date().toISOString(), evidence = null, evidenceRegistry = null }) {
   if (!task || task.schemaVersion !== 1 || !STATES.has(task.state)) throw new Error("A valid E.V.O. engineering task snapshot is required.");
   if (!STATES.has(to) || !TRANSITIONS[task.state].has(to)) {
     throw new Error("Illegal engineering task transition: " + task.state + " -> " + String(to));
@@ -107,6 +194,24 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
     throw new Error("A consumed, unexpired exact code-task approval from the requesting owner is required before execution.");
   }
   if (to === "awaiting_approval" && (!Array.isArray(task.plan) || task.plan.length < 1 || !/^[a-f0-9]{64}$/.test(task.proposalHash || ""))) throw new Error("A reviewed plan and exact code proposal are required before approval.");
+  let sentryEvaluation = null;
+  if (to === "ready_for_review") {
+    if (!(evidenceRegistry instanceof SentryEvidenceRegistry)) {
+      throw new Error("E.V.O. SENTRY reject: FALSE_COMPLETION (host evidence registry required).");
+    }
+    const refs = evidence && typeof evidence === "object" ? evidence : {};
+    sentryEvaluation = evaluateSentry({
+      completionClaim: {
+        claimed: true,
+        artifactRef: refs.artifactRef,
+        checkRefs: refs.checkRefs
+      },
+      trustedEvidence: evidenceRegistry.snapshot()
+    });
+    if (sentryEvaluation.decision !== "accept") {
+      throw new Error("E.V.O. SENTRY " + sentryEvaluation.decision + ": " + sentryEvaluation.findings.map(item => item.code).join(", "));
+    }
+  }
   const next = clone(task);
   const from = next.state;
   next.state = to;
@@ -114,6 +219,7 @@ export function transitionEngineeringTask(task, { to, actor, message, at = new D
   next.updatedAt = at;
   next.error = to === "failed" || to === "blocked" ? note : null;
   if (evidence !== null) next.result = clone(evidence);
+  if (sentryEvaluation) next.result = { ...next.result, sentryEvaluation };
   next.events.push({ revision: next.revision, from, to, actor: who, message: note, at });
   if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
   return next;
@@ -192,6 +298,29 @@ export function getEngineeringTaskCapabilities(task) {
     mayMerge: false,
     mayDeploy: false
   });
+}
+
+/** Enforce the engineering-task approval again at the actual workspace-write boundary. */
+export function assertEngineeringWorkspaceApply(task, { requestedBy, taskHash, now = Date.now() } = {}) {
+  if (!task || task.schemaVersion !== 1 || task.state !== "executing") {
+    throw new Error("Engineering workspace writes require a task in the owner-approved executing state.");
+  }
+  if (typeof requestedBy !== "string" || requestedBy !== task.requestedBy) {
+    throw new Error("Only the requesting owner may apply this engineering task.");
+  }
+  if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash) || taskHash !== task.proposalHash) {
+    throw new Error("Workspace write does not match the exact owner-approved engineering proposal.");
+  }
+  const approval = (task.approvals || []).find(item =>
+    item.scope === "exact-code-task" &&
+    item.approvedBy === requestedBy &&
+    item.taskHash === task.proposalHash &&
+    item.consumed === true &&
+    Number.isFinite(item.expiresAt) &&
+    item.expiresAt > now
+  );
+  if (!approval) throw new Error("A consumed, unexpired exact proposal approval is required at the workspace-write boundary.");
+  return true;
 }
 
 export const ENGINEERING_ORCHESTRATOR_POLICY = Object.freeze({

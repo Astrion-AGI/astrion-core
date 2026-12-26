@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateNextAction, validatePlannerResult } from "./planner.mjs";
+import { generateNextAction, validatePlannerResult, browserSentryRuntime } from "./planner.mjs";
 
 const page = {
   title: "Demo",
@@ -205,4 +205,21 @@ test("browser planner quarantines prompt-injected model output before parsing an
       }) })
     })
   }), /Guardian blocked provider output: possible_prompt_injection/);
+});
+
+
+test("SENTRY blocks a browser strategy after two independently verified failures", async () => {
+  browserSentryRuntime.recordTestResult({ ref: "browser-sentry-failure-1", testName: "first browser strategy failure", status: "failed" });
+  browserSentryRuntime.recordTestResult({ ref: "browser-sentry-failure-2", testName: "second browser strategy failure", status: "failed" });
+  browserSentryRuntime.recordVerifiedFailure({ strategy: "click:Open details", failureCode: "BROWSER_ACTION_FAILED", summary: "First verified failure.", evidenceRefs: ["browser-sentry-failure-1"] });
+  browserSentryRuntime.recordVerifiedFailure({ strategy: "click:Open details", failureCode: "BROWSER_ACTION_FAILED", summary: "Second verified failure.", evidenceRefs: ["browser-sentry-failure-2"] });
+  const result = await generateNextAction({
+    goal: "Open the details panel", page, apiKey: "primary-test-key",
+    fetchImpl: async () => ({ ok: true, json: async () => ({ output_text: JSON.stringify({
+      status: "action", message: "Open details.", action: { type: "click", target: "Open details" }
+    }) }) })
+  });
+  assert.equal(result.status, "ask");
+  assert.equal(result.action, null);
+  assert.match(result.message, /REPEATED_FAILED_STRATEGY/);
 });
