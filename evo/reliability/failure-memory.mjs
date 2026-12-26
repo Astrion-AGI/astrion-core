@@ -197,7 +197,7 @@ export class SentryFailureMemory {
       strategy: entry.strategy, failureCode: entry.failureCode, summary: occurrence.summary,
       outcome: index < entry.correctionCount ? "corrected" : "failed",
       evidenceRefs: occurrence.evidenceRefs, correctionEvidenceRefs: entry.correctionEvidenceRefs
-    })))).slice(-100));
+    }))).slice(-100));
   }
 
   get size() {
