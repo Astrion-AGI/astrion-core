@@ -165,7 +165,7 @@ test("persists host-verified failed strategies and blocks the same strategy in l
   const second = new SentryEvidenceRegistry();
   second.recordCiRun({ ref: "ci:failure-2", workflow: "provider retry check", conclusion: "failure" });
   task = recordEngineeringFailure(task, {
-    strategy: "retry the same provider", failureCode: "RETRY_LOOP", summary: "The retry loop failed again.",
+    strategy: "retry the same provider", failureCode: "TIMEOUT", summary: "The provider timed out again.",
     evidenceRefs: ["ci:failure-2"], evidenceRegistry: second, actor: "host", at
   });
   assert.equal(task.sentryFailureEvents.length, 2);
