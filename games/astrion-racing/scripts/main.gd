@@ -855,6 +855,38 @@ func _build_start_arch() -> void:
 	arch.add_child(arch_title)
 
 
+
+func _make_hypercar_canopy_mesh() -> ArrayMesh:
+	# Cross-sections shape the low windscreen, wide shoulder, roof and tapered rear.
+	var profile: Array[Vector3] = [
+		Vector3(0.42, 0.78, -1.02),
+		Vector3(0.66, 1.08, -0.62),
+		Vector3(0.72, 1.24, -0.08),
+		Vector3(0.64, 1.10, 0.56),
+		Vector3(0.42, 0.76, 1.02)
+	]
+	var ring_segments := 20
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring_index in range(profile.size() - 1):
+		var first: Vector3 = profile[ring_index]
+		var second: Vector3 = profile[ring_index + 1]
+		for segment_index in range(ring_segments):
+			var angle_a := TAU * float(segment_index) / float(ring_segments)
+			var angle_b := TAU * float(segment_index + 1) / float(ring_segments)
+			var a := Vector3(first.x * cos(angle_a), 0.42 + (first.y - 0.42) * (0.5 + 0.5 * sin(angle_a)), first.z)
+			var b := Vector3(first.x * cos(angle_b), 0.42 + (first.y - 0.42) * (0.5 + 0.5 * sin(angle_b)), first.z)
+			var c := Vector3(second.x * cos(angle_a), 0.42 + (second.y - 0.42) * (0.5 + 0.5 * sin(angle_a)), second.z)
+			var d := Vector3(second.x * cos(angle_b), 0.42 + (second.y - 0.42) * (0.5 + 0.5 * sin(angle_b)), second.z)
+			surface.add_vertex(a)
+			surface.add_vertex(c)
+			surface.add_vertex(b)
+			surface.add_vertex(b)
+			surface.add_vertex(c)
+			surface.add_vertex(d)
+	surface.generate_normals()
+	return surface.commit()
+
 func _make_hypercar_body_mesh() -> ArrayMesh:
 	# Longitudinal profile: half-width, vertical radius and centre height,
 	# sampled from the pointed front splitter to the broad rear haunch.
@@ -938,10 +970,25 @@ func _build_car() -> void:
 	_add_ellipsoid_part(car, "SculptedFrontHood", Vector3(1.94, 0.18, 1.42), Vector3(0.0, 0.43, -1.45), Color(0.035, 0.28, 0.82), 0.22, 0.58)
 	_add_ellipsoid_part(car, "SculptedRearDeck", Vector3(1.88, 0.16, 0.94), Vector3(0.0, 0.42, 1.63), Color(0.035, 0.28, 0.82), 0.22, 0.58)
 
-	# A lower, tapered canopy creates a recognisable sports-coupe silhouette.
-	_add_ellipsoid_part(car, "DarkGlassCanopy", Vector3(1.5, 0.62, 1.92), Vector3(0.0, 0.68, 0.1), Color(0.018, 0.045, 0.075), 0.12, 0.3)
-	_add_box_part(car, Vector3(1.42, 0.38, 0.07), Vector3(0.0, 0.72, -0.88), Color(0.06, 0.13, 0.2), 0.12, 0.25, Vector3(-18.0, 0.0, 0.0))
-	_add_box_part(car, Vector3(1.38, 0.34, 0.07), Vector3(0.0, 0.72, 1.1), Color(0.06, 0.13, 0.2), 0.12, 0.25, Vector3(18.0, 0.0, 0.0))
+	# Tapered, multi-section glasshouse replaces the ellipsoid cabin block.
+	var canopy := MeshInstance3D.new()
+	canopy.name = "HypercarCanopy"
+	canopy.mesh = _make_hypercar_canopy_mesh()
+	var canopy_finish := _material(Color(0.012, 0.035, 0.062), 0.12)
+	canopy_finish.metallic = 0.58
+	canopy_finish.clearcoat_enabled = true
+	canopy_finish.clearcoat = 0.92
+	canopy_finish.clearcoat_roughness = 0.08
+	canopy.material_override = canopy_finish
+	car.add_child(canopy)
+	# Sloped laminated windshield and rear glass, inset into the canopy silhouette.
+	var glass_material := _material(Color(0.025, 0.12, 0.19), 0.1)
+	glass_material.metallic = 0.48
+	glass_material.clearcoat_enabled = true
+	glass_material.clearcoat = 0.85
+	_add_box_part(car, Vector3(1.22, 0.045, 0.58), Vector3(0.0, 0.78, -0.78), Color(0.025, 0.12, 0.19), 0.1, 0.52, Vector3(-34.0, 0.0, 0.0))
+	_add_box_part(car, Vector3(1.16, 0.04, 0.5), Vector3(0.0, 0.78, 0.76), Color(0.025, 0.12, 0.19), 0.1, 0.52, Vector3(34.0, 0.0, 0.0))
+	_add_box_part(car, Vector3(0.035, 0.025, 1.12), Vector3(0.0, 1.245, 0.0), Color(0.015, 0.72, 0.94), 0.24, 0.72)
 
 	_add_box_part(car, Vector3(2.02, 0.16, 0.22), Vector3(0.0, -0.03, -2.3), Color(0.018, 0.02, 0.026), 0.48)
 	_add_box_part(car, Vector3(2.02, 0.18, 0.24), Vector3(0.0, -0.04, 2.3), Color(0.018, 0.02, 0.026), 0.48)
@@ -1000,6 +1047,29 @@ func _build_car() -> void:
 			tire.material_override = tire_material
 			wheel_mount.add_child(tire)
 			player_wheel_meshes.append(tire)
+
+			var brake_disc := MeshInstance3D.new()
+			brake_disc.name = "BrakeDisc"
+			var disc_mesh := CylinderMesh.new()
+			disc_mesh.top_radius = 0.29
+			disc_mesh.bottom_radius = 0.29
+			disc_mesh.height = 0.055
+			disc_mesh.radial_segments = 32
+			brake_disc.mesh = disc_mesh
+			brake_disc.rotation_degrees.z = 90.0
+			brake_disc.position.x = signf(x) * 0.075
+			var disc_material := _material(Color(0.32, 0.36, 0.42), 0.3)
+			disc_material.metallic = 0.92
+			brake_disc.material_override = disc_material
+			wheel_mount.add_child(brake_disc)
+			var brake_caliper := MeshInstance3D.new()
+			brake_caliper.name = "BrakeCaliper"
+			var caliper_mesh := BoxMesh.new()
+			caliper_mesh.size = Vector3(0.12, 0.28, 0.16)
+			brake_caliper.mesh = caliper_mesh
+			brake_caliper.position = Vector3(signf(x) * 0.13, 0.13, 0.12)
+			brake_caliper.material_override = _material(Color(0.72, 0.035, 0.045), 0.28)
+			wheel_mount.add_child(brake_caliper)
 
 			var rim := MeshInstance3D.new()
 			var rim_mesh := TorusMesh.new()
