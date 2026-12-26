@@ -204,7 +204,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     const reviewRaw = await requestModelPlan({
       provider: "openrouter", model: openrouter.model, instructions: REVIEW_INSTRUCTIONS,
       input: { task: safeTask, groqProposal: plan }, fetchImpl, signal: controller.signal,
-      maxOutputTokens: 1200, env
+      maxOutputTokens: 4096, env
     });
     const reviewGuard = guarded(reviewRaw, "openrouter", "model");
     const review = validateWorkerOutput(reviewGuard, "OpenRouter reviewer",
