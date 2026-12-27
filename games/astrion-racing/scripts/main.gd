@@ -496,6 +496,10 @@ static func calculate_ai_target_speed(base_speed: float, draft_bonus: float, ove
 	var traffic_adjusted := maxf(base_speed + tactical_boost - maxf(traffic_brake, 0.0), 0.0)
 	return minf(traffic_adjusted, minf(maxf(top_speed, 0.0), maxf(corner_speed_limit, 0.0)))
 
+static func calculate_ai_wet_braking_limit(dry_braking_limit: float, surface_grip: float) -> float:
+	# Reduce rival deceleration in proportion to available tire grip on wet patches.
+	return maxf(dry_braking_limit, 0.0) * sqrt(clampf(surface_grip, 0.55, 1.0))
+
 static func calculate_ai_speed_response(current_speed: float, target_speed: float, acceleration_limit: float, braking_limit: float) -> float:
 	# Use each rival's own powertrain and brake capability rather than one shared response.
 	if target_speed < current_speed:
@@ -2576,11 +2580,15 @@ func _update_opponent_poses(delta: float) -> void:
 		var corner_brake := calculate_ai_corner_brake(speed_snapshot[index], ai_corner_speed_limit)
 		var visible_brake := maxf(traffic_brake, corner_brake)
 		opponent_brake_light_materials[index].emission_energy_multiplier = calculate_ai_brake_light_intensity(visible_brake)
+		var wet_braking_limit := calculate_ai_wet_braking_limit(
+			driver_performance["braking"] * skill_factor,
+			opponent_wet_grip
+		)
 		var speed_response := calculate_ai_speed_response(
 			speed_snapshot[index],
 			target_speed,
 			ai_acceleration,
-			driver_performance["braking"] * skill_factor
+			wet_braking_limit
 		)
 		opponent_actual_speeds[index] = move_toward(speed_snapshot[index], target_speed, speed_response * delta)
 		opponent_angles[index] = angle_snapshot[index] + opponent_actual_speeds[index] * delta / local_radius
