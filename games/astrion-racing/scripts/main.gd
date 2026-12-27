@@ -1133,6 +1133,13 @@ func _build_car() -> void:
 		_configure_spectral_vehicle_wheels(spectral_model)
 		_build_spectral_nitro_flames()
 		_build_vehicle_headlights()
+		# A dedicated clear-coated metallic hood blade keeps the hero livery consistent
+		# across GLTF importer/material variants while adding a readable specular accent.
+		var hood_livery := _add_ellipsoid_part(car, "ASTRIONMetallicHoodLivery", Vector3(0.72, 0.045, 1.05), Vector3(0.0, 0.49, -1.12), Color(0.025, 0.19, 0.68), 0.2, 0.78)
+		var hood_finish := hood_livery.material_override as StandardMaterial3D
+		hood_finish.clearcoat_enabled = true
+		hood_finish.clearcoat = 0.82
+		hood_finish.clearcoat_roughness = 0.12
 		return
 	# The procedural vehicle below remains a safe fallback if the CC0 asset cannot load.
 
