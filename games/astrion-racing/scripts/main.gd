@@ -2367,7 +2367,7 @@ func _build_hud() -> void:
 	race_minimap = Control.new()
 	race_minimap.name = "RaceMinimap"
 	race_minimap.set_script(RaceMinimapScript)
-	race_minimap.custom_minimum_size = Vector2(176.0, 126.0)
+	race_minimap.custom_minimum_size = Vector2(160.0, 112.0)
 	race_minimap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	minimap_panel.add_child(race_minimap)
 
