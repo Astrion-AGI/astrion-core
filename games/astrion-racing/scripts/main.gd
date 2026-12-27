@@ -164,6 +164,17 @@ func _build_track() -> void:
 	road.material_override = _build_asphalt_material()
 	add_child(road)
 
+	# Subtle paired rubber deposits mark the preferred racing line without a costly decal system.
+	var rubber_line := MeshInstance3D.new()
+	rubber_line.name = "ASTRIONRubberizedRacingLine"
+	rubber_line.mesh = _make_rubber_line_mesh()
+	var rubber_material := _material(Color(0.105, 0.112, 0.12), 0.96)
+	rubber_material.metallic = 0.0
+	rubber_material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	rubber_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	rubber_line.material_override = rubber_material
+	add_child(rubber_line)
+
 	# Alternating racing kerbs make the track edges readable from the chase camera.
 	var kerb_red := MeshInstance3D.new()
 	kerb_red.name = "TrackKerbRed"
@@ -231,6 +242,33 @@ func _build_asphalt_material() -> Material:
 	var fallback := ShaderMaterial.new()
 	fallback.shader = asphalt_shader
 	return fallback
+
+func _make_rubber_line_mesh() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for wheel_track in range(2):
+		var lateral := -0.82 if wheel_track == 0 else 0.82
+		var base := vertices.size()
+		for index in range(TRACK_SEGMENTS + 1):
+			var angle := TAU * float(index) / float(TRACK_SEGMENTS)
+			var center := _oval_point(angle) + _oval_side(angle) * lateral
+			var side := _oval_side(angle)
+			vertices.append(center + side * 0.19 + Vector3.UP * 0.043)
+			vertices.append(center - side * 0.19 + Vector3.UP * 0.043)
+			normals.append(Vector3.UP)
+			normals.append(Vector3.UP)
+			if index < TRACK_SEGMENTS:
+				var first := base + index * 2
+				indices.append_array(PackedInt32Array([first, first + 2, first + 1, first + 1, first + 2, first + 3]))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var rubber_mesh := ArrayMesh.new()
+	rubber_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return rubber_mesh
 
 func _make_oval_road_mesh() -> ArrayMesh:
 	var vertices := PackedVector3Array()
