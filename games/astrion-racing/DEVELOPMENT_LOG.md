@@ -352,3 +352,9 @@
 - Faceted ridge geometry pass: replaced the repeated mountain cone with a reusable low-poly multi-peak ridge mesh, including broken crest heights and separate outward-facing slopes. The 24 radial instances remain batched in one MultiMesh; regression now checks the ridge mesh bounds and surface.
 
 - Asphalt material pass: doubled the world-space texture repeat from 4 m to 8 m, reduced normal intensity and specular response, and lowered the diffuse multiplier to avoid the bright tiled/granular look in the chase-camera frame. Added UV-range and matte-response regressions.
+
+
+## 2026-12-27 — Batched skyline facade articulation
+- Added horizontal floor spandrels and five vertical glass-facade mullions to each procedural tower, giving the existing illuminated windows a clearer architectural grid and stronger scale cues.
+- Reused the existing single architecture MultiMesh and deterministic transform/color arrays; no per-window nodes, runtime downloads, or extra draw-call batches were introduced.
+- Validation: Godot import/parser, complete deterministic race suite, rendered-frame review and Android ARM64 export required before acceptance.

@@ -38,6 +38,8 @@ func _run_regressions() -> void:
 	var camera := race_scene.find_child("PlayerChaseCamera", true, false) as Camera3D
 	assert(camera != null, "Race scene must create its chase camera.")
 	assert(camera.current, "Chase camera must be the active camera.")
+	var skyline_architecture := race_scene.find_child("ASTRIONCityArchitectureDetails", true, false) as MultiMeshInstance3D
+	assert(skyline_architecture != null and skyline_architecture.multimesh.instance_count >= 700, "Skyline must retain the batched facade spandrels and vertical mullions across the tower ring.")
 
 	print("ASTRION Racing regression checks passed: steering, acceleration, braking, coasting, speed cap, speed-reactive camera framing and active camera.")
 	race_scene.queue_free()
