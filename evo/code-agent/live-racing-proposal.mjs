@@ -11,7 +11,7 @@ import { selectLatestRacingValidationRuns } from "./racing-ci-evidence.mjs";
 const repository = "Astrion-AGI/astrion-core";
 const sourceDir = process.env.ASTRION_RACING_SOURCE_DIR || "racing-source";
 const sourceRef = process.env.ASTRION_RACING_SOURCE_REF || "feat/astrion-racing-foundation";
-const objective = "Improve deterministic ASTRION Racing AI opponent pacing: propose a minimal, smooth and bounded per-opponent pace variation based only on opponent index and race progress, preserving difficulty presets, race ordering and repeatability. Add deterministic regression coverage. Do not use randomness, expensive physics, per-frame allocations, or protected Asphalt assets, branding, tracks or UI.";
+const objective = "Improve ASTRION Racing AI overtaking with deterministic predictive lane occupancy: project nearby rival and player gaps over a short fixed horizon, avoid predicted lane conflicts, and preserve stable current-lane commitment, traffic braking and repeatability. Add deterministic regression coverage. Do not use randomness, expensive physics, per-frame allocations, or protected Asphalt assets, branding, tracks or UI.";
 if (!/^[A-Za-z0-9._/-]{1,120}$/.test(sourceRef) || sourceRef.includes("..") || sourceRef.startsWith("-")) {
   throw new Error("Invalid Racing source ref.");
 }
@@ -36,7 +36,7 @@ const evidence = racingChecks.map(item =>
 
 const relativePaths = [
   "games/astrion-racing/scripts/main.gd",
-  "games/astrion-racing/tests/racing_regression.gd"
+  "games/astrion-racing/tests/racing_simulation.gd"
 ];
 const rawFiles = await Promise.all(relativePaths.map(async filePath => ({
   path: filePath,
@@ -87,7 +87,7 @@ try {
     task: {
       domain: "racing",
       objective,
-      context: "Only modify the exact inspected paths games/astrion-racing/scripts/main.gd and games/astrion-racing/tests/racing_regression.gd; copy these full paths exactly from repositoryFiles and do not invent or abbreviate paths. The current three-opponent Godot oval-race implementation is in main.gd. Difficulty presets are configured by _set_difficulty; _update_opponent_poses advances opponent_angles using opponent_speeds. Preserve the Samsung Galaxy A07 target. Existing CI evidence is attached and verified against this exact source commit.",
+      context: "Only modify the exact inspected paths games/astrion-racing/scripts/main.gd and games/astrion-racing/tests/racing_simulation.gd; copy these full paths exactly from repositoryFiles and do not invent or abbreviate paths. The current three-opponent Godot oval-race implementation uses per-driver cyclic speed profiles, curvature-aware apex offsets and tactical lane selection. Improve predictive lane conflict avoidance without randomness or per-frame allocations. Preserve the Samsung Galaxy A07 target. Existing CI evidence is attached and verified against this exact source commit.",
       evidence
     },
     sourceSnapshot,
