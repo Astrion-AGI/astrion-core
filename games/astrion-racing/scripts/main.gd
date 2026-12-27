@@ -108,6 +108,7 @@ var player_chassis_visual: Node3D
 var tire_smoke_emitters: Array[GPUParticles3D] = []
 var tire_spray_emitters: Array[GPUParticles3D] = []
 var damage_smoke_emitter: GPUParticles3D
+var impact_spark_emitter: GPUParticles3D
 var current_wet_grip := 1.0
 var previous_speed := 0.0
 var chassis_pitch := 0.0
@@ -209,6 +210,10 @@ static func calculate_damage_drag_multiplier(damage_amount: float) -> float:
 static func calculate_damage_smoke_intensity(damage_amount: float) -> float:
 	# A damaged powertrain starts smoking gradually; keep the plume subtle until serious damage.
 	return clampf((clampf(damage_amount, 0.0, 100.0) - 8.0) / 72.0, 0.0, 0.72)
+
+static func calculate_impact_spark_intensity(relative_speed: float) -> float:
+	# Only meaningful impacts produce visible sparks; severity remains capped.
+	return clampf((absf(relative_speed) - 4.0) / 28.0, 0.0, 1.0)
 
 static func calculate_collision_severity(relative_speed: float) -> float:
 	return clampf(absf(relative_speed) / 40.0, 0.0, 1.0)
@@ -1948,6 +1953,36 @@ func _build_damage_smoke() -> void:
 	damage_smoke_emitter.draw_pass_1 = smoke_quad
 	car.add_child(damage_smoke_emitter)
 
+func _build_impact_sparks() -> void:
+	# A single low-count burst emitter gives collisions a sharp, localized metal-on-metal cue.
+	var spark_material := StandardMaterial3D.new()
+	spark_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spark_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spark_material.albedo_color = Color(1.0, 0.48, 0.12, 0.95)
+	var spark_mesh := QuadMesh.new()
+	spark_mesh.size = Vector2(0.075, 0.075)
+	spark_mesh.material = spark_material
+	impact_spark_emitter = GPUParticles3D.new()
+	impact_spark_emitter.name = "ASTRIONCollisionImpactSparks"
+	impact_spark_emitter.amount = 14
+	impact_spark_emitter.lifetime = 0.32
+	impact_spark_emitter.one_shot = true
+	impact_spark_emitter.explosiveness = 0.92
+	impact_spark_emitter.randomness = 0.8
+	impact_spark_emitter.emitting = false
+	var process_material := ParticleProcessMaterial.new()
+	process_material.direction = Vector3(0.0, 0.28, -0.35)
+	process_material.spread = 58.0
+	process_material.gravity = Vector3(0.0, -5.2, 0.0)
+	process_material.initial_velocity_min = 2.2
+	process_material.initial_velocity_max = 6.8
+	process_material.scale_min = 0.45
+	process_material.scale_max = 1.0
+	process_material.color = Color(1.0, 0.48, 0.12, 0.95)
+	impact_spark_emitter.process_material = process_material
+	impact_spark_emitter.draw_pass_1 = spark_mesh
+	car.add_child(impact_spark_emitter)
+
 func _build_wet_tire_spray() -> void:
 	# Two small GPU emitters add localized water spray only when the tires cross puddles.
 	var spray_material := StandardMaterial3D.new()
@@ -2126,6 +2161,7 @@ func _build_car() -> void:
 	car = Node3D.new()
 	add_child(car)
 	_build_damage_smoke()
+	_build_impact_sparks()
 	# Production hero vehicle: original, unbranded CC0 sports-car asset with
 	# separate paint, glass, aero, cockpit, brake and wheel materials.
 	var spectral_model := _load_spectral_vehicle()
@@ -3219,6 +3255,11 @@ func _resolve_vehicle_collisions(delta: float) -> void:
 		var impact_side := signf(impact_direction.dot(side_2d))
 		var rival_speed := opponent_actual_speeds[opponent_index] if opponent_index < opponent_actual_speeds.size() else speed
 		var relative_speed := absf(speed - rival_speed)
+		var impact_intensity := calculate_impact_spark_intensity(relative_speed)
+		if impact_intensity > 0.0 and impact_spark_emitter != null:
+			impact_spark_emitter.position = Vector3(impact_side * 0.88, 0.48, -0.42)
+			impact_spark_emitter.amount_ratio = lerpf(0.28, 1.0, impact_intensity)
+			impact_spark_emitter.restart()
 		lateral_velocity -= impact_side * calculate_collision_lateral_impulse(relative_speed)
 		lateral_offset = clampf(lateral_offset - impact_side * 0.35, -ROAD_WIDTH * 0.5 + 2.0, ROAD_WIDTH * 0.5 - 2.0)
 		speed = move_toward(speed, 0.0, calculate_collision_speed_loss(relative_speed))
