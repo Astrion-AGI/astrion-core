@@ -9,6 +9,7 @@ declare
   v_status text;
   v_attempts integer;
   v_event_count integer;
+  v_command text;
 begin
   -- Hosted read-only commands are isolated from the Codespace workspace lane.
   insert into private.evo_control_commands(command, payload)
@@ -54,30 +55,30 @@ begin
 
   -- Browser commands, including one-use prepare/execute, stay in the
   -- hosted lane so their ephemeral browser and approval state share one run.
-  insert into private.evo_control_commands(command, payload)
-  values
-    ('navigate', '{"url":"https://example.com"}'::jsonb),
-    ('inspect', '{}'::jsonb),
-    ('plan', '{"goal":"Inspect this public example page."}'::jsonb),
-    ('prepare', '{"action":{"type":"inspect"}}'::jsonb),
-    ('execute', '{"approvalId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'::jsonb);
-
-  for v_id in
-    select id from private.evo_control_commands
-    where command in ('navigate','inspect','plan','prepare','execute')
-      and status='queued'
-    order by created_at,id
+  for v_command in
+    select unnest(array['navigate','inspect','plan','prepare','execute']::text[])
   loop
+    insert into private.evo_control_commands(command, payload)
+    values (v_command,
+      case v_command
+        when 'navigate' then '{"url":"https://example.com"}'::jsonb
+        when 'plan' then '{"goal":"Inspect this public example page."}'::jsonb
+        when 'prepare' then '{"action":{"type":"inspect"}}'::jsonb
+        when 'execute' then '{"approvalId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'::jsonb
+        else '{}'::jsonb
+      end)
+    returning id into v_id;
+
     v_claim := public.evo_claim_command();
     if v_claim is not null then
       raise exception 'Codespace worker claimed a hosted browser command.';
     end if;
     v_claim := public.evo_claim_controller_command();
     if v_claim is null or (v_claim->>'id')::uuid <> v_id then
-      raise exception 'Hosted controller did not claim a browser command.';
+      raise exception 'Hosted controller did not claim a browser command: %.', v_command;
     end if;
     if not public.evo_complete_command(v_id, '{"accepted":true}'::jsonb, null, false) then
-      raise exception 'Hosted browser command could not be completed.';
+      raise exception 'Hosted browser command could not be completed: %.', v_command;
     end if;
   end loop;
 
