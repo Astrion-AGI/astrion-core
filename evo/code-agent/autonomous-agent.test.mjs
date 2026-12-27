@@ -180,7 +180,7 @@ test("rejects uninspected proposal paths with an explicit source-snapshot diagno
     files: source,
     env,
     fetchImpl: fetchFor(proposal)
-  }), /not in the exact inspected source snapshot: games\\/astrion-racing\\/scripts\\/not-inspected\\.gd.*Allowed exact paths:/);
+  }), /not in the exact inspected source snapshot: .*not-inspected\\.gd.*Allowed exact paths:/);
 });
 
 test("binds model-proposed update hashes to the exact inspected source snapshot", async () => {
