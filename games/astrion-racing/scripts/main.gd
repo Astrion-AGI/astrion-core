@@ -2299,6 +2299,7 @@ func _build_hud() -> void:
 	lap_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
 	info_column.add_child(lap_label)
 	sector_label = Label.new()
+	sector_label.name = "SectorTimingLabel"
 	sector_label.text = "SECTOR 01  |  LAST --:--.--  |  BEST --:--.--"
 	sector_label.add_theme_font_size_override("font_size", 14)
 	sector_label.add_theme_color_override("font_color", Color(0.42, 0.84, 1.0))
