@@ -2473,10 +2473,10 @@ func _build_hud() -> void:
 	finish_panel.anchor_top = 0.5
 	finish_panel.anchor_right = 0.5
 	finish_panel.anchor_bottom = 0.5
-	finish_panel.offset_left = -190.0
-	finish_panel.offset_top = -90.0
-	finish_panel.offset_right = 190.0
-	finish_panel.offset_bottom = 90.0
+	finish_panel.offset_left = -230.0
+	finish_panel.offset_top = -132.0
+	finish_panel.offset_right = 230.0
+	finish_panel.offset_bottom = 132.0
 	finish_panel.add_theme_stylebox_override("panel", _make_hud_panel_style(Color(0.08, 0.9, 0.68)))
 	finish_panel.visible = false
 	hud.add_child(finish_panel)
@@ -2485,7 +2485,7 @@ func _build_hud() -> void:
 	finish_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	finish_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	finish_label.add_theme_font_size_override("font_size", 26)
-	finish_label.custom_minimum_size = Vector2(360.0, 150.0)
+	finish_label.custom_minimum_size = Vector2(420.0, 220.0)
 	finish_panel.add_child(finish_label)
 
 func _make_hud_panel_style(accent: Color) -> StyleBoxFlat:
@@ -2642,7 +2642,14 @@ func _finish_race() -> void:
 	pause_button.disabled = true
 	speed_label.text = "ASTRION RACING  |  0 km/h"
 	lap_label.text = "LAP %02d COMPLETE  |  RACE TIME %s" % [RACE_LAPS, _format_race_time(race_elapsed)]
-	finish_label.text = "RACE COMPLETE\nPOSITION %d/%d\nTIME %s" % [_get_race_position(), opponent_cars.size() + 1, _format_race_time(race_elapsed)]
+	var best_lap_text := "--:--.--" if best_lap_time < 0.0 else _format_race_time(best_lap_time)
+	var sector_one := "--:--.--" if best_sector_times[0] < 0.0 else _format_race_time(best_sector_times[0])
+	var sector_two := "--:--.--" if best_sector_times[1] < 0.0 else _format_race_time(best_sector_times[1])
+	var sector_three := "--:--.--" if best_sector_times[2] < 0.0 else _format_race_time(best_sector_times[2])
+	finish_label.text = "RACE COMPLETE\nPOSITION %d/%d\nTIME %s\nBEST LAP %s\nBEST SECTORS  %s  /  %s  /  %s" % [
+		_get_race_position(), opponent_cars.size() + 1, _format_race_time(race_elapsed),
+		best_lap_text, sector_one, sector_two, sector_three
+	]
 	finish_panel.visible = true
 
 func _restart_race() -> void:
