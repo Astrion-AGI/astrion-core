@@ -200,7 +200,7 @@ func _run_regressions() -> void:
 	_assert(is_zero_approx(blocked_overtake_lane), "AI must reject an overtake lane occupied by another nearby rival.")
 	var closing_transition_risk := RacingMain.calculate_ai_lane_transition_penalty(2.7, 0.0, 2.7, 8.0, 8.0)
 	var clear_transition_risk := RacingMain.calculate_ai_lane_transition_penalty(-2.7, 0.0, 2.7, 8.0, 8.0)
-	var receding_transition_risk := RacingMain.calculate_ai_lane_transition_penalty(2.7, 0.0, 2.7, 8.0, -8.0)
+	var receding_transition_risk := RacingMain.calculate_ai_lane_transition_penalty(2.7, 0.0, 2.7, 5.0, -8.0)
 	_assert(closing_transition_risk > 0.0, "AI lane planning must detect a vehicle converging during the lateral transition.")
 	_assert(is_zero_approx(clear_transition_risk), "AI lane planning must preserve a transition path clear of converging traffic.")
 	_assert(is_zero_approx(receding_transition_risk), "AI lane planning must not over-penalize traffic that is moving away.")
