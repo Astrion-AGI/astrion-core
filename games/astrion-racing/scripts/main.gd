@@ -167,7 +167,7 @@ func _build_world() -> void:
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world_environment.ambient_light_color = Color(0.42, 0.52, 0.72)
-	world_environment.ambient_light_energy = 0.42
+	world_environment.ambient_light_energy = 0.58
 	world.environment = world_environment
 	add_child(world)
 
@@ -175,7 +175,7 @@ func _build_world() -> void:
 	sun.rotation_degrees = Vector3(-24.0, -28.0, 0.0)
 	sun.light_energy = 0.22
 	sun.light_color = Color(0.34, 0.48, 0.78)
-	sun.shadow_enabled = true
+	sun.shadow_enabled = false
 	add_child(sun)
 
 func _build_track() -> void:
