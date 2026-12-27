@@ -1493,16 +1493,6 @@ func _make_hypercar_body_mesh() -> ArrayMesh:
 func _build_car() -> void:
 	car = Node3D.new()
 	add_child(car)
-	var hero_fill_light := OmniLight3D.new()
-	hero_fill_light.name = "ASTRIONHeroFillLight"
-	hero_fill_light.position = Vector3(0.0, 3.2, 0.6)
-	hero_fill_light.light_color = Color(0.48, 0.66, 1.0)
-	hero_fill_light.light_energy = 2.4
-	hero_fill_light.omni_range = 14.0
-	hero_fill_light.omni_attenuation = 1.2
-	hero_fill_light.shadow_enabled = false
-	car.add_child(hero_fill_light)
-
 	# Production hero vehicle: original, unbranded CC0 sports-car asset with
 	# separate paint, glass, aero, cockpit, brake and wheel materials.
 	var spectral_model := _load_spectral_vehicle()
@@ -1510,6 +1500,19 @@ func _build_car() -> void:
 		spectral_model.name = "ASTRION_SPECTRAL_GT_RS"
 		# The source asset faces +X; ASTRION's driving convention is -Z.
 		spectral_model.rotation.y = PI * 0.5
+		# The source GLB's long axis is +X and its width axis is Z. Parent the
+		# lights to that rotated model so they land on the actual left/right flanks,
+		# not the car's front/rear centreline (which caused the roof hotspots).
+		for side in [-1.0, 1.0]:
+			var rim_light := OmniLight3D.new()
+			rim_light.name = "ASTRIONHeroRimLightLeft" if side < 0.0 else "ASTRIONHeroRimLightRight"
+			rim_light.position = Vector3(0.0, 0.58, side * 1.05)
+			rim_light.light_color = Color(0.48, 0.68, 1.0) if side < 0.0 else Color(1.0, 0.72, 0.5)
+			rim_light.light_energy = 1.15
+			rim_light.omni_range = 6.5
+			rim_light.omni_attenuation = 1.4
+			rim_light.shadow_enabled = false
+			spectral_model.add_child(rim_light)
 		player_chassis_visual = Node3D.new()
 		player_chassis_visual.name = "PlayerChassisMotionPivot"
 		car.add_child(player_chassis_visual)
