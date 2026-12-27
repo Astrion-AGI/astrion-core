@@ -279,19 +279,13 @@ jobs:
           export/android/android_sdk_path = "$ANDROID_HOME"
           EOF
 
-      - name: Install Godot Android Gradle build template
-        shell: bash
-        run: |
-          godot --headless --editor --path games/astrion-racing --install-android-build-template
-          test -f games/astrion-racing/android/build/build.gradle
-
       - name: Export ARM64 Android debug APK
         shell: bash
         run: |
           set -o pipefail
           mkdir -p build
           APK_PATH="${{ github.workspace }}/build/astrion-racing-debug.apk"
-          godot --headless --verbose --path games/astrion-racing --export-debug "Android" "$APK_PATH" 2>&1 | tee /tmp/godot-android-export.log
+          godot --headless --verbose --path games/astrion-racing --install-android-build-template --export-debug "Android" "$APK_PATH" 2>&1 | tee /tmp/godot-android-export.log
           godot_status=${PIPESTATUS[0]}
           if [ "$godot_status" -ne 0 ]; then
             echo "::error::Godot Android export exited with status $godot_status"
