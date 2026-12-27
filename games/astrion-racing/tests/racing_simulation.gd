@@ -68,6 +68,10 @@ func _run_simulation() -> void:
 	_assert(RacingMain.calculate_player_lateral_grip(75.0, false, 0.5) < RacingMain.calculate_player_lateral_grip(75.0, false, 0.0), "Harder braking must consume some lateral tire grip.")
 	_assert(RacingMain.calculate_player_lateral_grip(75.0, false, 1.0) < RacingMain.calculate_player_lateral_grip(75.0, false, 0.5), "Maximum braking must reduce lateral grip more than partial braking.")
 	_assert(is_equal_approx(RacingMain.calculate_player_lateral_grip(75.0, false, 2.0), RacingMain.calculate_player_lateral_grip(75.0, false, 1.0)), "Brake demand must clamp to its normalized range.")
+	_assert(is_equal_approx(RacingMain.calculate_countersteer_recovery_multiplier(-1.0, 3.0, true), 1.3), "Countersteering must increase drift recovery response.")
+	_assert(is_equal_approx(RacingMain.calculate_countersteer_recovery_multiplier(1.0, 3.0, true), 1.0), "Steering into the slide must not trigger countersteer recovery assist.")
+	_assert(is_equal_approx(RacingMain.calculate_countersteer_recovery_multiplier(-1.0, 3.0, false), 1.0), "Countersteer assist must remain drift-specific.")
+	_assert(is_equal_approx(RacingMain.calculate_countersteer_recovery_multiplier(-1.0, 0.2, true), 1.0), "Countersteer assist must ignore negligible lateral motion.")
 	var no_nearby_cars: Array[float] = []
 	var blocked_middle_lane: Array[float] = [0.0]
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 0.0) > RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 10.0), "AI lane conflicts must become less important as longitudinal separation grows.")
