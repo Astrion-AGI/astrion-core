@@ -6,7 +6,7 @@ config_version=5
 config/name="ASTRION Racing"
 config/icon="res://icon.svg"
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.3", "Forward Plus", "Mobile")
+config/features=PackedStringArray("4.5", "Forward Plus", "Mobile")
 
 [display]
 window/size/viewport_width=1280
@@ -39,3 +39,12 @@ steer_right={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":68), Object(InputEventKey,"physical_keycode":4194313)]
 }
+
+
+[sentry/options]
+dsn="https://cd56e5ff9d2e1847d8397fdeff9241ff@o4512672865517568.ingest.us.sentry.io/4512676273913856"
+send_default_pii=false
+attach_log=false
+attach_screenshot=false
+attach_scene_tree=false
+traces_sample_rate=0.0
