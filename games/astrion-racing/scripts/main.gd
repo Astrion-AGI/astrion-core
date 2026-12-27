@@ -1903,12 +1903,13 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 	else:
 		opponent_lane_offsets[index] = target_lane
 	var lane_velocity := (opponent_lane_offsets[index] - current_lane) / delta if delta > 0.0 else 0.0
-	var target_roll := calculate_ai_chassis_roll(lane_velocity)
+	var target_roll := calculate_ai_chassis_roll(lane_velocity) + calculate_track_bank(angle)
 	var target_steer := calculate_ai_front_wheel_steer(lane_velocity)
 	for wheel in opponent_front_wheel_meshes[index]:
 		wheel.rotation.y = lerpf(wheel.rotation.y, target_steer, clampf(delta * 10.0, 0.0, 1.0)) if delta > 0.0 else target_steer
 	opponent_cars[index].position = center + side * opponent_lane_offsets[index] + Vector3.UP * 0.65
 	opponent_cars[index].rotation.y = atan2(-tangent.x, -tangent.z)
+	opponent_cars[index].rotation.x = atan2(tangent.y, Vector2(tangent.x, tangent.z).length())
 	opponent_cars[index].rotation.z = lerpf(opponent_cars[index].rotation.z, target_roll, clampf(delta * 8.0, 0.0, 1.0)) if delta > 0.0 else target_roll
 
 func _update_opponent_poses(delta: float) -> void:
@@ -2310,20 +2311,21 @@ func _resolve_vehicle_collisions(delta: float) -> void:
 		return
 
 func _update_car_pose(delta: float) -> void:
+	var angle := track_angle - PI * 0.5
+	var tangent := _oval_tangent(angle)
 	var longitudinal_acceleration := 0.0
 	if delta > 0.000001:
 		longitudinal_acceleration = (speed - previous_speed) / delta
 		previous_speed = speed
-	var target_pitch := calculate_chassis_pitch(longitudinal_acceleration)
-	var target_roll := calculate_chassis_roll(steering, lateral_velocity)
+	var grade_pitch := atan2(tangent.y, Vector2(tangent.x, tangent.z).length())
+	var target_pitch := calculate_chassis_pitch(longitudinal_acceleration) + grade_pitch
+	var target_roll := calculate_chassis_roll(steering, lateral_velocity) + calculate_track_bank(angle)
 	var response := clampf(delta * 5.5, 0.0, 1.0)
 	chassis_pitch = lerpf(chassis_pitch, target_pitch, response)
 	chassis_roll = lerpf(chassis_roll, target_roll, response)
 	if player_chassis_visual != null:
 		player_chassis_visual.rotation.x = chassis_pitch
 		player_chassis_visual.rotation.z = chassis_roll
-	var angle := track_angle - PI * 0.5
-	var tangent := _oval_tangent(angle)
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
 	car.position = center + side * lateral_offset + Vector3.UP * 0.65
