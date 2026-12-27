@@ -614,6 +614,7 @@ func _run_simulation() -> void:
 	_assert(finish_race._get_race_position() == 1, "The balanced opponent field must allow the player to win the three-lap race.")
 	_assert(finish_race.finish_panel.visible, "The race-complete overlay must be visible at the finish.")
 	_assert(finish_race.finish_label.text.contains("POSITION 1/4"), "The finish overlay must report the final position.")
+	_assert(finish_race.finish_label.text.contains("BEST LAP") and finish_race.finish_label.text.contains("BEST SECTORS"), "The finish results must summarize the best lap and all three sector records.")
 	_assert(finish_race.speed_label.text.contains("0 km/h"), "The speed HUD must show zero after the finish.")
 	_assert(finish_race.lap_label.text.contains("LAP 03 COMPLETE"), "The lap HUD must show the completed race distance instead of a fourth lap.")
 	var finished_time: float = finish_race.race_elapsed
