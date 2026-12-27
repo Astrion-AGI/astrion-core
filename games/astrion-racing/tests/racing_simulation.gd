@@ -52,6 +52,9 @@ func _run_simulation() -> void:
 	_assert(is_equal_approx(tight_apex_offset, RacingMain.calculate_ai_apex_offset(TAU)), "AI apex planning must remain deterministic across lap wraparound.")
 	var no_nearby_cars: Array[float] = []
 	var blocked_middle_lane: Array[float] = [0.0]
+	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 0.0) > RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 10.0), "AI lane conflicts must become less important as longitudinal separation grows.")
+	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 14.0) == 0.0, "Distant traffic must not reserve a lane outside the safety horizon.")
+	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 3.0, 0.0) == 0.0, "Traffic in a safely separated lane must not block a candidate.")
 	var tactical_lane := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.8, 0.0, 0.0, no_nearby_cars)
 	_assert(is_equal_approx(tactical_lane, RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.8, 0.0, 0.0, no_nearby_cars)), "Tactical lane selection must be deterministic for an identical race state.")
 	var safe_lane := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.8, 0.0, 0.0, blocked_middle_lane)
