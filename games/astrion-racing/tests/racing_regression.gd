@@ -122,8 +122,8 @@ func _run_regressions() -> void:
 	assert(is_zero_approx(blocked_pass), "AI must not initiate an overtake when it is not closing on the car ahead.")
 	var distant_pass := RacingMain.calculate_ai_overtake_lane_target(0.0, 0.0, 24.0, 8.0, 1.0, 1.0, 0.0)
 	assert(is_zero_approx(distant_pass), "AI must not make premature lane changes for distant traffic.")
-	var pass_from_left := RacingMain.calculate_ai_overtake_lane_target(0.0, 2.7, 6.0, 7.0, 1.0, 0.0, 0.0)
-	assert(pass_from_left < 0.0, "AI must select the opposite side when a slower rival occupies its left lane.")
+	var pass_from_left := RacingMain.calculate_ai_overtake_lane_target(2.7, 2.7, 6.0, 7.0, 1.0, 0.0, 0.0)
+	assert(pass_from_left > 2.7, "AI must select an open outer lane when a slower rival occupies its current lane.")
 	var patient_pass := RacingMain.calculate_ai_overtake_lane_target(0.0, 0.0, 8.0, 6.0, 1.25, 1.0, 0.0)
 	assert(patient_pass < committed_pass, "Patient AI personalities must commit more cautiously than assertive drivers.")
 
