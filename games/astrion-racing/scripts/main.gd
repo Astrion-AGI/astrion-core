@@ -91,6 +91,7 @@ var opponent_actual_speeds: Array[float] = []
 var opponent_nitro_charges: Array[float] = []
 var opponent_nitro_active: Array[bool] = []
 var opponent_nitro_flames: Array[Array] = []
+var opponent_tire_spray_emitters: Array[Array] = []
 var opponent_speed_profiles: Array[Array] = []
 var opponent_driver_performance: Array[Dictionary] = []
 var race_position_label: Label
@@ -1881,6 +1882,41 @@ func _build_wet_tire_spray() -> void:
 		car.add_child(spray)
 		tire_spray_emitters.append(spray)
 
+func _build_opponent_wet_tire_spray(opponent: Node3D) -> Array[GPUParticles3D]:
+	# Keep rival spray restrained and local to the rear tyres; no spray on dry asphalt.
+	var emitters: Array[GPUParticles3D] = []
+	var spray_material := StandardMaterial3D.new()
+	spray_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spray_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spray_material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	spray_material.albedo_color = Color(0.36, 0.72, 0.94, 0.28)
+	var spray_quad := QuadMesh.new()
+	spray_quad.size = Vector2(0.12, 0.12)
+	spray_quad.material = spray_material
+	for x in [-0.96, 0.96]:
+		var spray := GPUParticles3D.new()
+		spray.name = "ASTRIONOpponentRearTireWaterSpray"
+		spray.position = Vector3(x, 0.1, 1.3)
+		spray.amount = 8
+		spray.lifetime = 0.34
+		spray.explosiveness = 0.0
+		spray.randomness = 0.48
+		spray.emitting = false
+		var process_material := ParticleProcessMaterial.new()
+		process_material.direction = Vector3(0.0, 0.12, 1.0)
+		process_material.spread = 30.0
+		process_material.gravity = Vector3(0.0, -1.1, 0.0)
+		process_material.initial_velocity_min = 1.0
+		process_material.initial_velocity_max = 2.4
+		process_material.scale_min = 0.045
+		process_material.scale_max = 0.11
+		process_material.color = Color(0.36, 0.72, 0.94, 0.28)
+		spray.process_material = process_material
+		spray.draw_pass_1 = spray_quad
+		opponent.add_child(spray)
+		emitters.append(spray)
+	return emitters
+
 func _build_spectral_brake_lights() -> void:
 	# The imported GLB's tail optics remain art-driven; these ASTRION-owned emissive
 	# brake strips provide a reliable, reactive stop-light signal across renderers.
@@ -2395,6 +2431,7 @@ func _build_opponents() -> void:
 			opponent.add_child(flame)
 			nitro_flames_for_car.append(flame)
 		opponent_nitro_flames.append(nitro_flames_for_car)
+		opponent_tire_spray_emitters.append(_build_opponent_wet_tire_spray(opponent))
 		for x in [-0.62, 0.62]:
 			var headlight := _add_box_part(opponent, Vector3(0.48, 0.075, 0.07), Vector3(x, 0.36, -1.93), Color.WHITE, 0.2)
 			headlight.name = "ASTRIONOpponentHeadlight"
@@ -2467,6 +2504,12 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 	opponent_cars[index].rotation.y = atan2(-tangent.x, -tangent.z)
 	opponent_cars[index].rotation.x = atan2(tangent.y, Vector2(tangent.x, tangent.z).length())
 	opponent_cars[index].rotation.z = lerpf(opponent_cars[index].rotation.z, target_roll, clampf(delta * 8.0, 0.0, 1.0)) if delta > 0.0 else target_roll
+	var spray_surface_point := center + side * opponent_lane_offsets[index]
+	var spray_wet_grip := calculate_wet_surface_grip(spray_surface_point.x, spray_surface_point.z)
+	var spray_intensity := calculate_wet_spray_intensity(spray_wet_grip, opponent_actual_speeds[index])
+	for spray in opponent_tire_spray_emitters[index]:
+		spray.amount_ratio = spray_intensity
+		spray.emitting = spray_intensity > 0.05
 
 func _update_opponent_poses(delta: float) -> void:
 	# Every rival plans from one shared race-state snapshot, avoiding update-order advantages.
