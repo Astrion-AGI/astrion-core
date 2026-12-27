@@ -19,6 +19,7 @@ var _nitro_active := false
 var _drift_active := false
 var _brake_input := 0.0
 var _throttle := 0.0
+var _surface_grip := 1.0
 var _muted := false
 var _previous_engine_gear := 1
 var _shift_envelope := 0.0
@@ -62,6 +63,15 @@ static func calculate_shift_torque_factor(shift_envelope: float) -> float:
 	return lerpf(1.0, 0.42, clampf(shift_envelope, 0.0, 1.0))
 
 
+static func calculate_wet_spray_mix(surface_grip: float, vehicle_speed: float) -> float:
+	# A soft broadband tire-water hiss rises with puddle depth and road speed.
+	if absf(vehicle_speed) < 6.0:
+		return 0.0
+	var wet_ratio := clampf((1.0 - clampf(surface_grip, 0.55, 1.0)) / 0.126, 0.0, 1.0)
+	var speed_ratio := clampf((absf(vehicle_speed) - 6.0) / 38.0, 0.0, 1.0)
+	return wet_ratio * speed_ratio * 0.45
+
+
 static func calculate_tire_scrub_mix(vehicle_speed: float, lateral_speed: float, drift_active: bool) -> float:
 	if not drift_active or absf(vehicle_speed) < 7.0:
 		return 0.0
@@ -86,13 +96,14 @@ func _ready() -> void:
 	_playback = _player.get_stream_playback() as AudioStreamGeneratorPlayback
 
 
-func set_vehicle_state(vehicle_speed: float, nitro_active: bool, drift_active: bool, brake_input: float, throttle: float, lateral_speed: float = 0.0) -> void:
+func set_vehicle_state(vehicle_speed: float, nitro_active: bool, drift_active: bool, brake_input: float, throttle: float, lateral_speed: float = 0.0, surface_grip: float = 1.0) -> void:
 	_vehicle_speed = maxf(vehicle_speed, 0.0)
 	_lateral_speed = lateral_speed
 	_nitro_active = nitro_active
 	_drift_active = drift_active
 	_brake_input = clampf(brake_input, 0.0, 1.0)
 	_throttle = clampf(throttle, 0.0, 1.0)
+	_surface_grip = clampf(surface_grip, 0.55, 1.0)
 
 
 func set_paused(value: bool) -> void:
@@ -116,6 +127,7 @@ func _process(delta: float) -> void:
 	_smoothed_engine_frequency = lerpf(_smoothed_engine_frequency, target_engine_frequency, clampf(delta * 8.0, 0.0, 1.0))
 	var engine_frequency := _smoothed_engine_frequency
 	var scrub_mix := calculate_tire_scrub_mix(_vehicle_speed, _lateral_speed, _drift_active)
+	var wet_spray_mix := calculate_wet_spray_mix(_surface_grip, _vehicle_speed)
 	var engine_level := (0.075 + _throttle * 0.11) * OUTPUT_GAIN * shift_torque
 	var nitro_whine_level := 0.035 if _nitro_active else 0.0
 	var shift_crackle_level := calculate_shift_crackle_mix(_shift_envelope, _throttle)
@@ -130,7 +142,8 @@ func _process(delta: float) -> void:
 		var tire_scrub := noise_sample * scrub_mix * 0.075
 		var brake_hiss := noise_sample * brake_hiss_level
 		var shift_crackle := noise_sample * shift_crackle_level
-		var sample_value := (engine_wave * engine_level + intake_whine + tire_scrub + brake_hiss + shift_crackle)
+		var wet_tire_hiss := noise_sample * wet_spray_mix * 0.045
+		var sample_value := (engine_wave * engine_level + intake_whine + tire_scrub + brake_hiss + shift_crackle + wet_tire_hiss)
 		if _muted:
 			sample_value = 0.0
 		sample_value = clampf(sample_value, -0.92, 0.92)
