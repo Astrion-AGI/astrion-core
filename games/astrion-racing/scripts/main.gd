@@ -53,6 +53,8 @@ var opponent_angles: Array[float] = []
 var opponent_speeds: Array[float] = [48.0, 52.0, 56.0]
 const AI_SPEED_PRESETS: Array[Array] = [[40.0, 44.0, 48.0], [48.0, 52.0, 56.0], [54.0, 58.0, 62.0]]
 var opponent_offsets: Array[float] = [-3.4, 0.0, 3.4]
+var opponent_lane_offsets: Array[float] = []
+var opponent_actual_speeds: Array[float] = []
 var race_position_label: Label
 var nitro_label: Label
 var damage_label: Label
@@ -84,6 +86,36 @@ static func calculate_ai_lane_offset(base_offset: float, progress_angle: float, 
 	# Each driver makes a restrained, deterministic racing-line adjustment instead of
 	# following a perfectly fixed rail; the narrow amplitude keeps every car in-lane.
 	return base_offset + sin(progress_angle * 1.7 + phase) * 0.42
+
+static func choose_ai_tactical_lane(base_offset: float, current_offset: float, phase: float, player_gap: float, player_offset: float, nearby_offsets: Array[float]) -> float:
+	# Five predictable racing lanes provide passing room without random decisions.
+	# Current-lane bias and a phase-based tie-break prevent rapid left/right oscillation.
+	var candidates: Array[float] = [-5.4, -2.7, 0.0, 2.7, 5.4]
+	var preferred_side := signf(sin(phase))
+	var best_lane := clampf(base_offset, -5.4, 5.4)
+	var best_score := INF
+	for candidate in candidates:
+		var score := absf(candidate - base_offset) * 0.16 + absf(candidate - current_offset) * 0.34
+		score += absf(candidate - (base_offset + preferred_side * 0.35)) * 0.015
+		for occupied_offset in nearby_offsets:
+			if absf(candidate - occupied_offset) < 2.4:
+				score += 80.0
+		if absf(player_gap) < 22.0 and absf(candidate - player_offset) < 2.4:
+			score += 65.0 * (1.0 - absf(player_gap) / 22.0)
+		if score < best_score:
+			best_score = score
+			best_lane = candidate
+	return best_lane
+
+static func calculate_ai_draft_bonus(gap_ahead: float, lane_gap: float) -> float:
+	if gap_ahead < 4.0 or gap_ahead > 18.0 or lane_gap > 2.2:
+		return 0.0
+	return clampf((18.0 - gap_ahead) / 14.0 * 3.0, 0.0, 3.0)
+
+static func calculate_ai_overtake_bonus(gap_ahead: float, lane_gap: float) -> float:
+	if gap_ahead <= 0.0 or gap_ahead > 10.0 or lane_gap < 2.3:
+		return 0.0
+	return clampf((10.0 - gap_ahead) / 10.0 * 1.8, 0.0, 1.8)
 
 func _ready() -> void:
 	physics_parameters["max_speed"] = MAX_SPEED
@@ -1457,15 +1489,31 @@ func _build_opponents() -> void:
 		opponent_cars.append(opponent)
 		opponent_wheel_meshes.append(opponent_wheels)
 		opponent_angles.append(start_angles[index])
+		opponent_lane_offsets.append(opponent_offsets[index])
+		opponent_actual_speeds.append(opponent_speeds[index])
 		_update_opponent_pose(index)
 
-func _update_opponent_pose(index: int) -> void:
+func _update_opponent_pose(index: int, delta: float = 0.0) -> void:
 	var angle := opponent_angles[index] - PI * 0.5
 	var tangent := _oval_tangent(angle)
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
-	var lane_offset := calculate_ai_lane_offset(opponent_offsets[index], opponent_angles[index], float(index) * 2.1)
-	opponent_cars[index].position = center + side * lane_offset + Vector3.UP * 0.65
+	var base_lane := calculate_ai_lane_offset(opponent_offsets[index], opponent_angles[index], float(index) * 2.1)
+	var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle)).length(), 1.0)
+	var player_gap := wrapf(track_angle - opponent_angles[index], -PI, PI) * local_radius
+	var nearby_offsets: Array[float] = []
+	for other_index in range(opponent_cars.size()):
+		if other_index == index:
+			continue
+		var other_gap := wrapf(opponent_angles[other_index] - opponent_angles[index], -PI, PI) * local_radius
+		if absf(other_gap) < 14.0:
+			nearby_offsets.append(opponent_lane_offsets[other_index])
+	var target_lane := choose_ai_tactical_lane(base_lane, opponent_lane_offsets[index], float(index) * 2.1, player_gap, lateral_offset, nearby_offsets)
+	if delta > 0.0:
+		opponent_lane_offsets[index] = move_toward(opponent_lane_offsets[index], target_lane, 3.2 * delta)
+	else:
+		opponent_lane_offsets[index] = target_lane
+	opponent_cars[index].position = center + side * opponent_lane_offsets[index] + Vector3.UP * 0.65
 	opponent_cars[index].rotation.y = atan2(-tangent.x, -tangent.z)
 
 func _update_opponent_poses(delta: float) -> void:
@@ -1473,11 +1521,22 @@ func _update_opponent_poses(delta: float) -> void:
 		var angle := opponent_angles[index] - PI * 0.5
 		var derivative := Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle))
 		var local_radius := maxf(derivative.length(), 1.0)
-		opponent_angles[index] += opponent_speeds[index] * delta / local_radius
-		var wheel_step := opponent_speeds[index] * delta / 0.36
+		var draft_bonus := 0.0
+		var overtake_bonus := 0.0
+		for other_index in range(opponent_cars.size()):
+			if other_index == index:
+				continue
+			var gap_ahead := wrapf(opponent_angles[other_index] - opponent_angles[index], -PI, PI) * local_radius
+			var lane_gap := absf(opponent_lane_offsets[other_index] - opponent_lane_offsets[index])
+			draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(gap_ahead, lane_gap))
+			overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(gap_ahead, lane_gap))
+		var target_speed := opponent_speeds[index] + draft_bonus + overtake_bonus
+		opponent_actual_speeds[index] = move_toward(opponent_actual_speeds[index], target_speed, 2.4 * delta)
+		opponent_angles[index] += opponent_actual_speeds[index] * delta / local_radius
+		var wheel_step := opponent_actual_speeds[index] * delta / 0.36
 		for wheel in opponent_wheel_meshes[index]:
 			wheel.rotation.x += wheel_step
-		_update_opponent_pose(index)
+		_update_opponent_pose(index, delta)
 
 func _get_race_position() -> int:
 	var opponents_ahead := 0
