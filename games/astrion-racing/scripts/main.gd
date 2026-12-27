@@ -18,6 +18,7 @@ const COAST_DECELERATION := 6.0
 const STEERING_RATE := 2.0
 const TAU := PI * 2.0
 const BicycleDynamics = preload("res://scripts/lab/bicycle_dynamics.gd")
+const RaceMinimapScript = preload("res://scripts/ui/race_minimap.gd")
 const PHYSICS_STEP := 1.0 / 60.0
 const CAMERA_BASE_FOV := 62.0
 const CAMERA_SPEED_FOV_GAIN := 8.0
@@ -95,6 +96,7 @@ var finish_label: Label
 var _box_material_cache: Dictionary = {}
 var nitro_gauge: ProgressBar
 var damage_gauge: ProgressBar
+var race_minimap: Control
 
 
 static func resolve_steering_input(left_action: float, right_action: float, left_touch: bool, right_touch: bool) -> float:
@@ -2352,6 +2354,23 @@ func _build_hud() -> void:
 	_style_hud_button(restart_button, Color(1.0, 0.48, 0.22))
 	top_bar.add_child(restart_button)
 
+	var minimap_panel := PanelContainer.new()
+	minimap_panel.name = "RaceMinimapPanel"
+	minimap_panel.anchor_left = 1.0
+	minimap_panel.anchor_right = 1.0
+	minimap_panel.offset_left = -214.0
+	minimap_panel.offset_right = -24.0
+	minimap_panel.offset_top = 82.0
+	minimap_panel.offset_bottom = 222.0
+	minimap_panel.add_theme_stylebox_override("panel", _make_hud_panel_style(Color(0.08, 0.72, 1.0)))
+	hud.add_child(minimap_panel)
+	race_minimap = Control.new()
+	race_minimap.name = "RaceMinimap"
+	race_minimap.set_script(RaceMinimapScript)
+	race_minimap.custom_minimum_size = Vector2(176.0, 126.0)
+	race_minimap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	minimap_panel.add_child(race_minimap)
+
 	var steering_group := HBoxContainer.new()
 	steering_group.anchor_top = 1.0
 	steering_group.anchor_bottom = 1.0
@@ -2699,6 +2718,7 @@ func _process(delta: float) -> void:
 		for wheel in player_wheel_meshes:
 			wheel.rotation.x += player_wheel_step
 	_update_opponent_poses(delta)
+	race_minimap.call("set_race_state", track_angle, opponent_angles)
 	_resolve_vehicle_collisions(delta)
 	var crossed_lap := int(floor(maxf(track_angle, 0.0) / TAU))
 	if crossed_lap > completed_laps:
