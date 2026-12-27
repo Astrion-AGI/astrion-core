@@ -48,7 +48,7 @@ func _rebuild_track_geometry() -> void:
 		]))
 	queue_redraw()
 
-func set_race_state(player_angle: float, opponent_angles: Array[float]) -> void:
+func set_race_state(player_angle: float, opponent_angles: Array) -> void:
 	player_progress = fposmod(player_angle, TAU)
 	# Keep the rival buffer allocated across frames; resize only when the grid size changes.
 	if rival_progress.size() != opponent_angles.size():
