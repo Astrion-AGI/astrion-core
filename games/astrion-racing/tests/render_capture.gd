@@ -61,6 +61,41 @@ func _capture_frame() -> void:
 		quit(1)
 		return
 
+	race.call("_toggle_camera_mode")
+	await process_frame
+	await process_frame
+	await process_frame
+	var cockpit_image: Image = root.get_viewport().get_texture().get_image()
+	if cockpit_image == null or cockpit_image.is_empty():
+		push_error("ASTRION cockpit capture failed: viewport returned an empty image.")
+		quit(1)
+		return
+	var cockpit_path := OS.get_environment("ASTRION_COCKPIT_CAPTURE_PATH")
+	if cockpit_path.is_empty():
+		cockpit_path = "user://astrion-racing-cockpit-smoke.png"
+	var cockpit_save_error := cockpit_image.save_png(cockpit_path)
+	if cockpit_save_error != OK:
+		push_error("ASTRION cockpit capture failed to save PNG: %s" % error_string(cockpit_save_error))
+		quit(1)
+		return
+	var cockpit_visible_pixels := 0
+	var cockpit_sample_count := 0
+	for y in range(0, cockpit_image.get_height(), SAMPLE_STEP):
+		for x in range(0, cockpit_image.get_width(), SAMPLE_STEP):
+			var pixel := cockpit_image.get_pixel(x, y)
+			var luminance := pixel.r * 0.2126 + pixel.g * 0.7152 + pixel.b * 0.0722
+			if luminance > 0.12:
+				cockpit_visible_pixels += 1
+			cockpit_sample_count += 1
+	var cockpit_visible_ratio := float(cockpit_visible_pixels) / float(maxi(cockpit_sample_count, 1))
+	print("ASTRION cockpit frame: %dx%d visible_ratio=%.3f path=%s" % [
+		cockpit_image.get_width(), cockpit_image.get_height(), cockpit_visible_ratio, cockpit_path
+	])
+	if cockpit_visible_ratio < MIN_VISIBLE_RATIO:
+		push_error("ASTRION cockpit capture failed: cockpit view is mostly dark/empty.")
+		quit(1)
+		return
+	print("ASTRION cockpit-view visual smoke test passed.")
 	print("ASTRION rendered-frame visual smoke test passed.")
 	race.queue_free()
 	quit(0)
