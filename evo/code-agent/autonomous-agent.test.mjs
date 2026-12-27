@@ -127,3 +127,30 @@ test("repair agent blocks prompt-injected test evidence before provider invocati
   }), /Guardian blocked repair context: possible_prompt_injection/);
   assert.equal(calls, 0);
 });
+
+test("uses exact bounded review excerpts instead of sending large full files to the coding model", async () => {
+  const largeContent = "x".repeat(80_000) + "\nexport const target = true;\n";
+  const excerpt = "export const target = true;";
+  let modelFile;
+  const proposal = {
+    objective: "Make the target false",
+    files: [{ path: "evo/code-agent/example.mjs", operation: "replace", expectedSha: sha, search: excerpt, replace: "export const target = false;" }]
+  };
+  await generateCodeTask({
+    goal: "Make the target false",
+    files: [{ path: "evo/code-agent/example.mjs", sha, content: largeContent, reviewContent: [excerpt] }],
+    env,
+    fetchImpl: async (url, options) => {
+      const body = JSON.parse(options.body);
+      const prompt = JSON.parse(body.messages[1].content);
+      modelFile = prompt.repositoryFiles[0];
+      return response(proposal);
+    }
+  });
+  assert.deepEqual(modelFile, {
+    path: "evo/code-agent/example.mjs",
+    sha,
+    reviewContent: [excerpt]
+  });
+  assert.equal(Object.hasOwn(modelFile, "content"), false);
+});
