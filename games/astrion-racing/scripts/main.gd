@@ -108,6 +108,9 @@ var player_chassis_visual: Node3D
 var tire_smoke_emitters: Array[GPUParticles3D] = []
 var tire_spray_emitters: Array[GPUParticles3D] = []
 var current_wet_grip := 1.0
+var tire_wear_percent := 0.0
+var tire_temperature_c := 72.0
+var tire_condition_label: Label
 var previous_speed := 0.0
 var chassis_pitch := 0.0
 var chassis_roll := 0.0
@@ -255,6 +258,28 @@ static func _asphalt_value_noise(point: Vector2) -> float:
 	var c := _asphalt_hash21(cell + Vector2(0.0, 1.0))
 	var d := _asphalt_hash21(cell + Vector2.ONE)
 	return lerpf(lerpf(a, b, local.x), lerpf(c, d, local.x), local.y)
+
+static func calculate_tire_wear_rate(vehicle_speed: float, lateral_slip: float, drift: bool, brake_demand: float) -> float:
+	# Wear accumulates slowly in normal driving and faster under sustained slip or braking.
+	var speed_ratio := clampf(absf(vehicle_speed) / MAX_SPEED, 0.0, 1.0)
+	var slip_ratio := clampf(absf(lateral_slip) / 12.0, 0.0, 1.0)
+	var stress := 0.008 + slip_ratio * 0.04 + (0.018 if drift else 0.0) + clampf(brake_demand, 0.0, 1.0) * 0.006
+	return speed_ratio * stress
+
+
+static func calculate_tire_temperature_target(vehicle_speed: float, lateral_slip: float, drift: bool, brake_demand: float) -> float:
+	var speed_ratio := clampf(absf(vehicle_speed) / MAX_SPEED, 0.0, 1.0)
+	var slip_ratio := clampf(absf(lateral_slip) / 12.0, 0.0, 1.0)
+	return 72.0 + speed_ratio * 14.0 + slip_ratio * 8.0 + (10.0 if drift else 0.0) + clampf(brake_demand, 0.0, 1.0) * 4.0
+
+
+static func calculate_tire_condition_grip(temperature_c: float, wear_percent: float) -> float:
+	# A broad operating window rewards warming the tires without making thermal management twitchy.
+	var cold_penalty := clampf((65.0 - temperature_c) / 35.0, 0.0, 1.0) * 0.10
+	var hot_penalty := clampf((temperature_c - 105.0) / 45.0, 0.0, 1.0) * 0.12
+	var wear_penalty := clampf(wear_percent, 0.0, 100.0) * 0.0018
+	return clampf(1.0 - cold_penalty - hot_penalty - wear_penalty, 0.72, 1.0)
+
 
 static func calculate_wet_spray_intensity(surface_grip: float, vehicle_speed: float) -> float:
 	if vehicle_speed < 8.0:
@@ -2797,6 +2822,11 @@ func _build_hud() -> void:
 	damage_label.add_theme_font_size_override("font_size", 16)
 	damage_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
 	info_column.add_child(damage_label)
+	tire_condition_label = Label.new()
+	tire_condition_label.text = "TYRES 72°C  |  WEAR 0%"
+	tire_condition_label.add_theme_font_size_override("font_size", 13)
+	tire_condition_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
+	info_column.add_child(tire_condition_label)
 
 	nitro_gauge = _make_hud_gauge("NitroGauge", Color(0.08, 0.78, 1.0))
 	info_column.add_child(nitro_gauge)
@@ -3101,7 +3131,14 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		physics_state["lateral_speed"] = 0.0
 		physics_state["yaw_rate"] = 0.0
 		var surface_point := _oval_point(angle) + _oval_side(angle) * lateral_offset
-		var wet_grip := calculate_wet_surface_grip(surface_point.x, surface_point.z)
+		var tire_target_temperature := calculate_tire_temperature_target(speed, lateral_velocity, drift, brake_input)
+		tire_temperature_c = move_toward(tire_temperature_c, tire_target_temperature, 4.0 * PHYSICS_STEP)
+		tire_wear_percent = clampf(
+			tire_wear_percent + calculate_tire_wear_rate(speed, lateral_velocity, drift, brake_input) * PHYSICS_STEP,
+			0.0, 100.0
+		)
+		var tire_condition_grip := calculate_tire_condition_grip(tire_temperature_c, tire_wear_percent)
+		var wet_grip := calculate_wet_surface_grip(surface_point.x, surface_point.z) * tire_condition_grip
 		current_wet_grip = wet_grip
 		draft_multiplier = _calculate_player_slipstream_multiplier() if throttle > 0.0 and brake_input <= 0.0 else 1.0
 		physics_state = BicycleDynamics.step(physics_state, {
@@ -3294,6 +3331,8 @@ func _process(delta: float) -> void:
 	race_position_label.text = "POSITION %d/%d" % [_get_race_position(), opponent_cars.size() + 1]
 	nitro_label.text = "NITRO %d%%" % int(round(nitro_charge))
 	damage_label.text = "DAMAGE %d%%" % int(round(damage))
+	tire_condition_label.text = "TYRES %d°C  |  WEAR %.1f%%" % [int(round(tire_temperature_c)), tire_wear_percent]
+	tire_condition_label.add_theme_color_override("font_color", Color(1.0, 0.68, 0.24) if tire_temperature_c > 105.0 or tire_wear_percent > 55.0 else Color(0.66, 0.81, 0.92))
 	nitro_gauge.value = nitro_charge
 	damage_gauge.value = damage
 	if completed_laps >= RACE_LAPS:
