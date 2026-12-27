@@ -1,4 +1,0 @@
-project_id = "astrion-business-assistant"
-
-[functions.api]
-verify_jwt = false # API validates user JWTs internally; health route is public.

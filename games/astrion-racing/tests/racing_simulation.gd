@@ -205,6 +205,10 @@ func _run_simulation() -> void:
 	print("ASTRION simulation checkpoint: braking segment complete.")
 	_assert(race.speed < speed_before_braking, "Brake input must reduce speed.")
 	_assert(race.speed >= 0.0, "Braking must never reverse the vehicle.")
+	_assert(race.player_brake_lights.size() == 2, "The player car must expose both rear brake lamps.")
+	_assert(race.player_brake_light_material.emission_energy_multiplier > 3.0, "Both player brake lamps must brighten while braking.")
+	race._update_player_brake_lights(0.0)
+	_assert(is_equal_approx(race.player_brake_light_material.emission_energy_multiplier, 0.8), "Brake lamps must return to tail-light intensity after releasing the pedal.")
 
 	# Nitro consumes a finite charge and temporarily increases acceleration/top speed.
 	var nitro_charge_before: float = race.nitro_charge
