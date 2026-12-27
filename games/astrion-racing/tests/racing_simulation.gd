@@ -75,10 +75,30 @@ func _run_simulation() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_ai_corner_brake(42.0, 42.0), 0.0), "AI corner brake feedback must stay off when speed is within the corner limit.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_corner_brake(50.0, 42.0), 8.0), "AI corner brake feedback must scale with speed above the corner limit.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_corner_brake(80.0, 42.0), 14.0), "AI corner brake feedback must clamp to the lamp controller maximum.")
-	var current_preview_cap := RacingMain.calculate_ai_corner_speed_limit(-1.0)
-	var lookahead_preview_cap := RacingMain.calculate_ai_preview_corner_speed_limit(-1.0, 135.0)
-	_assert(lookahead_preview_cap < current_preview_cap, "AI must begin braking for a tighter bend before reaching its local curvature zone.")
-	_assert(is_equal_approx(lookahead_preview_cap, RacingMain.calculate_ai_preview_corner_speed_limit(-1.0 + TAU, 135.0)), "AI preview braking must remain deterministic across lap wraparound.")
+	var speed_profile := RacingMain.calculate_ai_cyclic_speed_profile(128, 24.0, 8.0, 9.0, 62.0)
+	var repeated_speed_profile := RacingMain.calculate_ai_cyclic_speed_profile(128, 24.0, 8.0, 9.0, 62.0)
+	_assert(speed_profile.size() == 128, "AI speed planning must create a bounded 128-sample closed-lap profile.")
+	_assert(speed_profile == repeated_speed_profile, "AI speed profiles must be deterministic for identical track and vehicle limits.")
+	var curve_limits_valid := true
+	var acceleration_envelope_valid := true
+	var braking_envelope_valid := true
+	for profile_index in range(speed_profile.size()):
+		var profile_angle := TAU * float(profile_index) / float(speed_profile.size())
+		var next_profile_index := (profile_index + 1) % speed_profile.size()
+		var segment_distance := RacingMain.calculate_ai_profile_segment_distance(profile_angle, speed_profile.size())
+		var current_speed_squared := speed_profile[profile_index] * speed_profile[profile_index]
+		var next_speed_squared := speed_profile[next_profile_index] * speed_profile[next_profile_index]
+		if speed_profile[profile_index] > RacingMain.calculate_ai_corner_speed_limit(profile_angle) + 0.001 or speed_profile[profile_index] > 62.001:
+			curve_limits_valid = false
+		if next_speed_squared > current_speed_squared + 2.0 * 8.0 * segment_distance + 0.02:
+			acceleration_envelope_valid = false
+		if current_speed_squared > next_speed_squared + 2.0 * 9.0 * segment_distance + 0.02:
+			braking_envelope_valid = false
+	_assert(curve_limits_valid, "AI speed profiles must respect every local curvature and top-speed cap.")
+	_assert(acceleration_envelope_valid, "AI speed profiles must respect the forward acceleration envelope, including lap wraparound.")
+	_assert(braking_envelope_valid, "AI speed profiles must respect the backward braking envelope, including lap wraparound.")
+	_assert(is_equal_approx(RacingMain.sample_ai_speed_profile(speed_profile, 0.0), RacingMain.sample_ai_speed_profile(speed_profile, TAU)), "AI speed-profile sampling must wrap deterministically at the start/finish line.")
+	_assert(RacingMain.sample_ai_speed_profile([], 0.0) == 0.0, "AI speed-profile sampling must fail safely when no profile is available.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_brake_light_intensity(0.0), 1.8), "AI tail lamps must retain their normal night-running intensity.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_brake_light_intensity(-5.0), 1.8), "Negative braking inputs must not dim AI tail lamps below their normal intensity.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_brake_light_intensity(28.0), 5.6), "AI brake-light intensity must saturate at its defined maximum instead of growing without bound.")
