@@ -547,7 +547,6 @@ func _build_asphalt_material() -> Material:
 		pbr.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 		pbr.roughness = 0.88
 		pbr.metallic = 0.0
-		pbr.specular = 0.28
 		pbr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		pbr.cull_mode = BaseMaterial3D.CULL_DISABLED
 		return pbr
