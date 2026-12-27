@@ -29,8 +29,8 @@ func _run_simulation() -> void:
 
 	_assert(race.car != null, "Player vehicle must be constructed.")
 	_assert(race.camera != null and race.camera.current, "A live chase camera must be active.")
-	var car_forward := -race.car.global_transform.basis.z.normalized()
-	var camera_forward := -race.camera.global_transform.basis.z.normalized()
+	var car_forward: Vector3 = -race.car.global_transform.basis.z.normalized()
+	var camera_forward: Vector3 = -race.camera.global_transform.basis.z.normalized()
 	_assert(camera_forward.dot(car_forward) > 0.95, "The chase camera must look down the track ahead instead of aiming back at the vehicle.")
 	_assert(race.opponent_cars.size() == 3, "The baseline race must contain three opponents.")
 	_assert(race.opponent_brake_light_materials.size() == 3, "Every AI rival must expose an independently controlled brake-light material.")
