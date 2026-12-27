@@ -107,6 +107,7 @@ var player_brake_light_material: StandardMaterial3D
 var player_chassis_visual: Node3D
 var tire_smoke_emitters: Array[GPUParticles3D] = []
 var tire_spray_emitters: Array[GPUParticles3D] = []
+var damage_smoke_emitter: GPUParticles3D
 var current_wet_grip := 1.0
 var previous_speed := 0.0
 var chassis_pitch := 0.0
@@ -204,6 +205,10 @@ static func calculate_damage_steering_factor(damage_amount: float) -> float:
 static func calculate_damage_drag_multiplier(damage_amount: float) -> float:
 	return 1.0 + clampf(damage_amount, 0.0, 100.0) * 0.0018
 
+
+static func calculate_damage_smoke_intensity(damage_amount: float) -> float:
+	# A damaged powertrain starts smoking gradually; keep the plume subtle until serious damage.
+	return clampf((clampf(damage_amount, 0.0, 100.0) - 8.0) / 72.0, 0.0, 0.72)
 
 static func calculate_collision_severity(relative_speed: float) -> float:
 	return clampf(absf(relative_speed) / 40.0, 0.0, 1.0)
@@ -1912,6 +1917,37 @@ func _build_drift_smoke() -> void:
 		car.add_child(smoke)
 		tire_smoke_emitters.append(smoke)
 
+func _build_damage_smoke() -> void:
+	# One restrained rear-engine plume communicates accumulated mechanical damage.
+	var smoke_material := StandardMaterial3D.new()
+	smoke_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smoke_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smoke_material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	smoke_material.albedo_color = Color(0.24, 0.27, 0.3, 0.34)
+	var smoke_quad := QuadMesh.new()
+	smoke_quad.size = Vector2(0.62, 0.62)
+	smoke_quad.material = smoke_material
+	damage_smoke_emitter = GPUParticles3D.new()
+	damage_smoke_emitter.name = "ASTRIONDamagedEngineSmoke"
+	damage_smoke_emitter.position = Vector3(0.0, 0.42, 2.05)
+	damage_smoke_emitter.amount = 18
+	damage_smoke_emitter.lifetime = 1.05
+	damage_smoke_emitter.explosiveness = 0.0
+	damage_smoke_emitter.randomness = 0.72
+	damage_smoke_emitter.emitting = false
+	var process_material := ParticleProcessMaterial.new()
+	process_material.direction = Vector3(0.0, 0.82, 0.22)
+	process_material.spread = 18.0
+	process_material.gravity = Vector3(0.0, 0.18, 0.0)
+	process_material.initial_velocity_min = 0.35
+	process_material.initial_velocity_max = 0.9
+	process_material.scale_min = 0.24
+	process_material.scale_max = 0.58
+	process_material.color = Color(0.24, 0.27, 0.3, 0.34)
+	damage_smoke_emitter.process_material = process_material
+	damage_smoke_emitter.draw_pass_1 = smoke_quad
+	car.add_child(damage_smoke_emitter)
+
 func _build_wet_tire_spray() -> void:
 	# Two small GPU emitters add localized water spray only when the tires cross puddles.
 	var spray_material := StandardMaterial3D.new()
@@ -2089,6 +2125,7 @@ func _make_hypercar_body_mesh() -> ArrayMesh:
 func _build_car() -> void:
 	car = Node3D.new()
 	add_child(car)
+	_build_damage_smoke()
 	# Production hero vehicle: original, unbranded CC0 sports-car asset with
 	# separate paint, glass, aero, cockpit, brake and wheel materials.
 	var spectral_model := _load_spectral_vehicle()
@@ -3262,6 +3299,9 @@ func _process(delta: float) -> void:
 	_step_player_physics(throttle, brake_input, steering, drift_active, nitro_active, delta)
 	if racing_audio != null:
 		racing_audio.set_vehicle_state(speed, nitro_active, drift_active, brake_input, throttle, lateral_velocity, current_wet_grip)
+	var damage_smoke_intensity := calculate_damage_smoke_intensity(damage)
+	damage_smoke_emitter.amount_ratio = damage_smoke_intensity
+	damage_smoke_emitter.emitting = damage_smoke_intensity > 0.0
 	var drift_smoke_intensity := calculate_drift_smoke_intensity(drift_active, speed, lateral_velocity)
 	for smoke in tire_smoke_emitters:
 		smoke.amount_ratio = drift_smoke_intensity
