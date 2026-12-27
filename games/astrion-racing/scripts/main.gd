@@ -184,14 +184,14 @@ static func calculate_ai_overtake_bonus(gap_ahead: float, lane_gap: float) -> fl
 		return 0.0
 	return clampf((10.0 - gap_ahead) / 10.0 * 1.8, 0.0, 1.8)
 
-static func calculate_ai_traffic_brake(gap_ahead: float, lane_gap: float, closing_speed: float) -> float:
-	# A car that cannot safely pass must lift/brake before reaching the rear bumper.
-	# The response is deterministic and fades with distance, lateral separation and closing speed.
-	if gap_ahead <= 0.0 or gap_ahead > 12.0 or lane_gap >= 2.4 or closing_speed <= 0.0:
+static func calculate_ai_traffic_brake(gap_ahead: float, lane_gap: float, closing_speed: float, braking_limit: float = 9.0, safety_buffer: float = 2.5) -> float:
+	# Estimate the deceleration needed to avoid reaching a slower car's rear bumper.
+	# This gives faster-closing traffic an earlier, physically grounded response.
+	if gap_ahead <= 0.0 or gap_ahead > 12.0 or lane_gap >= 2.4 or closing_speed <= 0.0 or braking_limit <= 0.0:
 		return 0.0
-	var distance_urgency := 1.0 - clampf((gap_ahead - 3.0) / 9.0, 0.0, 1.0)
-	var closing_urgency := clampf(closing_speed / 24.0, 0.0, 1.0)
-	return clampf(distance_urgency * closing_urgency * 14.0, 0.0, 14.0)
+	var available_distance := maxf(gap_ahead - maxf(safety_buffer, 0.0), 0.5)
+	var required_deceleration := closing_speed * closing_speed / (2.0 * available_distance)
+	return clampf(required_deceleration / braking_limit * 14.0, 0.0, 14.0)
 
 static func calculate_ai_brake_light_intensity(traffic_brake: float) -> float:
 	# Keep tail lamps visible at cruise and brighten them proportionally under braking.
