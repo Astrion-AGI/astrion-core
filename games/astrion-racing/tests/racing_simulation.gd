@@ -13,6 +13,8 @@ func _initialize() -> void:
 	call_deferred("_run_simulation")
 
 func _run_simulation() -> void:
+	_assert(RacingMain.resolve_auto_quality_for_platform(true) == 2, "Android Auto quality must start on Balanced rather than the reduced Performance preset.")
+	_assert(RacingMain.resolve_auto_quality_for_platform(false) == 2, "Desktop Auto quality must retain the Balanced baseline.")
 	var race: Variant = load("res://scenes/main.tscn").instantiate()
 	root.add_child(race)
 	race.set_process(false)
