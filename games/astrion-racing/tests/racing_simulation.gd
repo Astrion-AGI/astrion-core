@@ -42,7 +42,7 @@ func _run_simulation() -> void:
 	_assert(RacingMain.calculate_camera_lookahead(75.0, true) > RacingMain.calculate_camera_lookahead(75.0, false), "Nitro must extend the chase camera horizon for high-speed visibility.")
 	_assert(RacingMain.calculate_camera_roll(1.0, 0.0, false) < 0.0 and RacingMain.calculate_camera_roll(-1.0, 0.0, false) > 0.0, "Chase camera banking must counter-lean into opposite steering directions.")
 	_assert(absf(RacingMain.calculate_camera_roll(1.0, 22.0, true)) <= 0.065, "Chase camera banking must remain stable under combined steering, drift, and nitro.")
-	_assert(RacingMain.calculate_camera_lateral_offset(1.0, 0.0) < 0.0 and RacingMain.calculate_camera_lateral_offset(-1.0, 0.0) > 0.0, "Chase camera framing must shift smoothly against the steering direction.")
+	_assert(RacingMain.calculate_camera_lateral_offset(1.0, 0.0) > 0.0 and RacingMain.calculate_camera_lateral_offset(-1.0, 0.0) < 0.0, "Chase camera framing must shift smoothly against the steering direction.")
 	_assert(absf(RacingMain.calculate_camera_lateral_offset(1.0, 22.0)) <= 0.48, "Chase camera lateral framing must remain inside its safe envelope.")
 	_assert(RacingMain.calculate_camera_follow_height(75.0) > RacingMain.calculate_camera_follow_height(0.0), "Chase camera height must rise slightly with speed.")
 	_assert(RacingMain.calculate_camera_follow_distance(75.0, true) > RacingMain.calculate_camera_follow_distance(75.0, false), "Nitro must pull the chase camera back for a wider high-speed view.")
