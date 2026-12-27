@@ -35,7 +35,10 @@ func _rebuild_track_geometry() -> void:
 
 func set_race_state(player_angle: float, opponent_angles: Array) -> void:
 	player_progress = fposmod(player_angle, TAU)
-	rival_progress = opponent_angles.duplicate()
+	if rival_progress.size() != opponent_angles.size():
+		rival_progress.resize(opponent_angles.size())
+	for index in range(opponent_angles.size()):
+		rival_progress[index] = float(opponent_angles[index])
 	queue_redraw()
 
 func _track_point(progress: float, center: Vector2, radius: Vector2) -> Vector2:
