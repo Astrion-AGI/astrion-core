@@ -83,6 +83,7 @@ var player_wheel_meshes: Array[MeshInstance3D] = []
 var player_wheel_spin_pivots: Array[Node3D] = []
 var player_front_wheel_pivots: Array[Node3D] = []
 var opponent_wheel_meshes: Array[Array] = []
+var opponent_front_wheel_meshes: Array[Array] = []
 var opponent_brake_light_materials: Array[StandardMaterial3D] = []
 var race_finished := false
 var finish_panel: PanelContainer
@@ -224,6 +225,10 @@ static func calculate_chassis_roll(steer_input: float, lateral_speed_input: floa
 static func calculate_ai_chassis_roll(lane_change_rate: float) -> float:
 	# Rival bodies lean subtly into deterministic lane transitions; clamp abrupt corrections.
 	return clampf(lane_change_rate * 0.008, -0.055, 0.055)
+
+static func calculate_ai_front_wheel_steer(lane_change_rate: float) -> float:
+	# Front wheels visibly anticipate a lane transition without snapping at high speed.
+	return clampf(-lane_change_rate * 0.035, -0.12, 0.12)
 
 static func calculate_ai_draft_bonus(gap_ahead: float, lane_gap: float) -> float:
 	if gap_ahead < 4.0 or gap_ahead > 18.0 or lane_gap > 2.2:
@@ -1743,6 +1748,7 @@ func _build_opponents() -> void:
 	var start_angles: Array[float] = [0.55, 1.1, 1.65]
 	for index in range(colors.size()):
 		var opponent_wheels: Array[MeshInstance3D] = []
+		var opponent_front_wheels: Array[MeshInstance3D] = []
 		var opponent := Node3D.new()
 		_add_ellipsoid_part(opponent, "OpponentSculptedBody", Vector3(1.98, 0.54, 4.34), Vector3(0.0, 0.12, 0.0), colors[index], 0.25, 0.46)
 		_add_ellipsoid_part(opponent, "OpponentGlassCanopy", Vector3(1.42, 0.58, 1.82), Vector3(0.0, 0.62, 0.12), Color(0.018, 0.045, 0.075), 0.12, 0.28)
@@ -1764,6 +1770,8 @@ func _build_opponents() -> void:
 				tire.material_override = tire_material
 				opponent.add_child(tire)
 				opponent_wheels.append(tire)
+				if is_equal_approx(z, -1.28):
+					opponent_front_wheels.append(tire)
 
 				var rim := MeshInstance3D.new()
 				var rim_mesh := CylinderMesh.new()
@@ -1777,6 +1785,8 @@ func _build_opponents() -> void:
 				rim.material_override = rim_material
 				opponent.add_child(rim)
 				opponent_wheels.append(rim)
+				if is_equal_approx(z, -1.28):
+					opponent_front_wheels.append(rim)
 
 		# Aerodynamic details give every field car a readable GT silhouette.
 		var splitter := _add_box_part(opponent, Vector3(2.08, 0.07, 0.48), Vector3(0.0, -0.12, -1.98), Color(0.025, 0.032, 0.042), 0.42, 0.58)
@@ -1832,6 +1842,7 @@ func _build_opponents() -> void:
 		add_child(opponent)
 		opponent_cars.append(opponent)
 		opponent_wheel_meshes.append(opponent_wheels)
+		opponent_front_wheel_meshes.append(opponent_front_wheels)
 		opponent_angles.append(start_angles[index])
 		opponent_lane_offsets.append(opponent_offsets[index])
 		opponent_actual_speeds.append(opponent_speeds[index])
@@ -1876,6 +1887,9 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 		opponent_lane_offsets[index] = target_lane
 	var lane_velocity := (opponent_lane_offsets[index] - current_lane) / delta if delta > 0.0 else 0.0
 	var target_roll := calculate_ai_chassis_roll(lane_velocity)
+	var target_steer := calculate_ai_front_wheel_steer(lane_velocity)
+	for wheel in opponent_front_wheel_meshes[index]:
+		wheel.rotation.y = lerpf(wheel.rotation.y, target_steer, clampf(delta * 10.0, 0.0, 1.0)) if delta > 0.0 else target_steer
 	opponent_cars[index].position = center + side * opponent_lane_offsets[index] + Vector3.UP * 0.65
 	opponent_cars[index].rotation.y = atan2(-tangent.x, -tangent.z)
 	opponent_cars[index].rotation.z = lerpf(opponent_cars[index].rotation.z, target_roll, clampf(delta * 8.0, 0.0, 1.0)) if delta > 0.0 else target_roll
