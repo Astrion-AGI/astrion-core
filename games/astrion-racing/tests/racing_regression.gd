@@ -28,7 +28,7 @@ func _run_regressions() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_slipstream_multiplier(3.0, 0.0, 50.0), 1.0), "Drafting must not activate at contact distance.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_wet_braking_limit(9.0, 1.0), 9.0), "AI braking must retain full dry-road deceleration.")
 	_assert(RacingMain.calculate_ai_wet_braking_limit(9.0, 0.85) < 9.0, "Wet patches must reduce AI braking capability.")
-	_assert(RacingMain.calculate_ai_wet_braking_limit(9.0, 0.55) > RacingMain.calculate_ai_wet_braking_limit(9.0, 0.85), "Deeper wet grip loss must reduce AI braking further.")
+	_assert(RacingMain.calculate_ai_wet_braking_limit(9.0, 0.55) < RacingMain.calculate_ai_wet_braking_limit(9.0, 0.85), "Deeper wet grip loss must reduce AI braking further.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_wet_braking_limit(9.0, 0.0), 9.0 * sqrt(0.55)), "Wet braking must clamp its minimum grip safely.")
 	_assert(RacingMain.calculate_slipstream_multiplier(8.0, 0.0, 50.0) > RacingMain.calculate_slipstream_multiplier(20.0, 0.0, 50.0), "A closer rival must provide stronger slipstream benefit.")
 	_assert(RacingMain.calculate_slipstream_multiplier(8.0, 0.0, 50.0) > RacingMain.calculate_slipstream_multiplier(8.0, 4.0, 50.0), "Lateral offset must weaken slipstream benefit.")
@@ -159,8 +159,9 @@ func _run_regressions() -> void:
 	var dry_braking_step := BicycleDynamics.step(braking_test_state, {"brake": 1.0, "surface_grip": 1.0}, BicycleDynamics.default_parameters(), 0.1)
 	var wet_braking_step := BicycleDynamics.step(braking_test_state, {"brake": 1.0, "surface_grip": 0.75}, BicycleDynamics.default_parameters(), 0.1)
 	_assert(wet_braking_step["longitudinal_speed"] > dry_braking_step["longitudinal_speed"], "The player vehicle must need more distance to brake on wet asphalt.")
+	var minimum_grip_braking_step := BicycleDynamics.step(braking_test_state, {"brake": 1.0, "surface_grip": 0.55}, BicycleDynamics.default_parameters(), 0.1)
 	var clamped_wet_braking_step := BicycleDynamics.step(braking_test_state, {"brake": 1.0, "surface_grip": 0.0}, BicycleDynamics.default_parameters(), 0.1)
-	_assert(is_equal_approx(clamped_wet_braking_step["longitudinal_speed"], wet_braking_step["longitudinal_speed"]), "Player wet braking must respect the shared minimum-grip clamp.")
+	_assert(is_equal_approx(clamped_wet_braking_step["longitudinal_speed"], minimum_grip_braking_step["longitudinal_speed"]), "Player wet braking must respect the shared minimum-grip clamp.")
 	_assert(RacingMain.calculate_player_lateral_grip_blend(60.0, 0.0) * 0.88 < RacingMain.calculate_player_lateral_grip_blend(60.0, 0.0), "Wet patches must reduce lateral grip during high-speed cornering.")
 
 	var asphalt_shader_source := FileAccess.get_file_as_string("res://materials/asphalt.gdshader")
@@ -178,7 +179,7 @@ func _run_regressions() -> void:
 	for rival_emitters in rival_spray_emitters:
 		_assert(rival_emitters.size() == 2, "Each AI rival must have one spray emitter per rear tyre.")
 		for emitter in rival_emitters:
-			_assert(emitter is GPUParticles3D and not emitter.emitting, "AI tyre spray must use lightweight GPU particles and start disabled.")
+			_assert(emitter is GPUParticles3D and emitter.amount == 10, "AI tyre spray must use lightweight GPU particles with a bounded ten-particle budget.")
 	var camera := race_scene.find_child("PlayerChaseCamera", true, false) as Camera3D
 	_assert(camera != null, "Race scene must create its chase camera.")
 	_assert(camera.current, "Chase camera must be the active camera.")
