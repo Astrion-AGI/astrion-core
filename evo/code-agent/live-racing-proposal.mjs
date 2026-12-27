@@ -87,7 +87,7 @@ try {
     task: {
       domain: "racing",
       objective,
-      context: "Target the current three-opponent Godot oval-race implementation in main.gd. Difficulty presets are configured by _set_difficulty; _update_opponent_poses advances opponent_angles using opponent_speeds. Preserve the low-end Samsung Galaxy A07 target. Existing CI evidence is attached and verified against this exact source commit.",
+      context: "Only modify the exact inspected paths games/astrion-racing/scripts/main.gd and games/astrion-racing/tests/racing_regression.gd; copy these full paths exactly from repositoryFiles and do not invent or abbreviate paths. The current three-opponent Godot oval-race implementation is in main.gd. Difficulty presets are configured by _set_difficulty; _update_opponent_poses advances opponent_angles using opponent_speeds. Preserve the Samsung Galaxy A07 target. Existing CI evidence is attached and verified against this exact source commit.",
       evidence
     },
     sourceSnapshot,
