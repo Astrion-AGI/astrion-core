@@ -22,6 +22,12 @@ func _run_regressions() -> void:
 	assert(is_equal_approx(RacingMain.calculate_drift_smoke_intensity(true, 30.0, 8.0), 1.0), "Strong lateral slip must reach full tire-smoke intensity.")
 	assert(is_equal_approx(RacingMain.calculate_drift_smoke_intensity(true, 75.0, 20.0), 1.0), "Tire-smoke intensity must remain bounded at maximum speed.")
 
+	assert(is_equal_approx(RacingMain.calculate_opponent_proximity_awareness(30.0, 20.0), 0.0), "Distant rivals must not trigger proximity caution.")
+	assert(RacingMain.calculate_opponent_proximity_awareness(12.0, 0.0) > 0.0, "Nearby rivals must register proximity even at equal speed.")
+	assert(RacingMain.calculate_opponent_proximity_awareness(8.0, 24.0) > RacingMain.calculate_opponent_proximity_awareness(8.0, 0.0), "Fast-closing rivals must trigger stronger caution.")
+	assert(is_equal_approx(RacingMain.calculate_opponent_proximity_awareness(0.0, 100.0), 1.0), "Immediate high-speed proximity must clamp to full awareness.")
+	assert(is_equal_approx(RacingMain.calculate_opponent_safe_speed(100.0, 0.0), 100.0), "AI must retain full pace with no nearby traffic.")
+	assert(is_equal_approx(RacingMain.calculate_opponent_safe_speed(100.0, 1.0), 62.0), "AI must reduce speed under maximum proximity caution.")
 	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(0.0), 0.8), "Tail lamps must retain a low night-running glow without braking.")
 	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(0.5), 2.5), "Brake-lamp brightness must scale smoothly with half pedal pressure.")
 	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(1.0), 4.2), "Full braking must produce maximum brake-lamp intensity.")
