@@ -69,6 +69,8 @@ func _run_simulation() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_player_lateral_grip(75.0, true), 0.42), "Drift grip must remain inside its controlled high-speed target.")
 	_assert(is_equal_approx(RacingMain.calculate_player_lateral_grip(75.0, false, 0.0), 0.86), "Unbraked high-speed cornering must retain its baseline grip.")
 	_assert(RacingMain.calculate_player_lateral_grip(75.0, false, 0.0, 1.0) < RacingMain.calculate_player_lateral_grip(75.0, false, 0.0, 0.0), "Strong steering demand must consume part of the tire's combined-force budget.")
+	_assert(RacingMain.calculate_player_lateral_grip(75.0, false, 0.0, 0.0, 1.0) < RacingMain.calculate_player_lateral_grip(75.0, false, 0.0, 0.0, 0.0), "Drive traction must consume part of the tire's shared force budget.")
+	_assert(RacingMain.calculate_player_lateral_grip(75.0, false, 0.0, 1.0, 1.0) < RacingMain.calculate_player_lateral_grip(75.0, false, 0.0, 1.0, 0.0), "Powering out while cornering must reduce lateral grip compared with coasting.")
 	_assert(RacingMain.calculate_player_lateral_grip(75.0, false, 1.0, 1.0) < RacingMain.calculate_player_lateral_grip(75.0, false, 1.0, 0.0), "Simultaneous steering and braking must reduce lateral grip more than braking alone.")
 	_assert(is_equal_approx(RacingMain.calculate_player_lateral_grip(75.0, false, 2.0, 2.0), RacingMain.calculate_player_lateral_grip(75.0, false, 1.0, 1.0)), "Combined tire-load inputs must clamp to normalized limits.")
 	_assert(RacingMain.calculate_player_lateral_grip(75.0, false, 0.5) < RacingMain.calculate_player_lateral_grip(75.0, false, 0.0), "Harder braking must consume some lateral tire grip.")
