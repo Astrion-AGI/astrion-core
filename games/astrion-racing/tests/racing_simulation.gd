@@ -242,6 +242,24 @@ func _run_simulation() -> void:
 				spectral_paint_surfaces += 1
 				_assert(paint_material.albedo_color.r >= 0.05 and paint_material.albedo_color.g >= 0.2 and paint_material.albedo_color.b >= 0.55 and paint_material.clearcoat_enabled, "Hero blue paint must retain a readable metallic clearcoat finish under night lighting.")
 	_assert(spectral_paint_surfaces > 0, "The imported hero car must expose tuned blue paint surfaces.")
+	var smoked_glass_surfaces := 0
+	var dark_cockpit_leather_surfaces := 0
+	for glass_node in hero_vehicle.find_children("*", "MeshInstance3D", true, false):
+		var glass_mesh := glass_node as MeshInstance3D
+		if glass_mesh.mesh == null:
+			continue
+		for glass_surface in range(glass_mesh.mesh.get_surface_count()):
+			var glass_material := glass_mesh.get_active_material(glass_surface) as StandardMaterial3D
+			if glass_material == null:
+				continue
+			if glass_material.resource_name == "Smoked Smart Glass":
+				smoked_glass_surfaces += 1
+				_assert(glass_material.albedo_color.r <= 0.004 and glass_material.albedo_color.g <= 0.01 and glass_material.clearcoat_enabled, "Panoramic hero glazing must retain a deep smoked finish with clearcoat.")
+			elif glass_material.resource_name == "Burgundy Performance Leather":
+				dark_cockpit_leather_surfaces += 1
+				_assert(glass_material.albedo_color.r <= 0.05 and glass_material.roughness >= 0.65, "Cockpit upholstery must remain dark and matte beneath the panoramic glazing.")
+	_assert(smoked_glass_surfaces > 0, "The imported hero car must expose tuned panoramic smoked-glass surfaces.")
+	_assert(dark_cockpit_leather_surfaces > 0, "The imported hero car must expose darkened performance-leather cockpit surfaces.")
 
 	_assert(left_rim_light.get_parent() == hero_vehicle and right_rim_light.get_parent() == hero_vehicle and left_rim_light.position.z < 0.0 and right_rim_light.position.z > 0.0, "Hero rim lights must follow the rotated GLB local side axis instead of illuminating its roof from the car centreline.")
 	_assert(hero_vehicle != null and is_equal_approx(hero_vehicle.rotation.y, PI * 0.5), "The unbranded production hero vehicle must be oriented to ASTRION's -Z driving convention.")
