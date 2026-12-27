@@ -160,10 +160,7 @@ func _build_track() -> void:
 
 	var road := MeshInstance3D.new()
 	road.mesh = _make_oval_road_mesh()
-	var asphalt_shader := load("res://materials/asphalt.gdshader") as Shader
-	var asphalt_material := ShaderMaterial.new()
-	asphalt_material.shader = asphalt_shader
-	road.material_override = asphalt_material
+	road.material_override = _build_asphalt_material()
 	add_child(road)
 
 	# Alternating racing kerbs make the track edges readable from the chase camera.
@@ -208,10 +205,38 @@ func _build_track() -> void:
 	finish_line.material_override = _material(Color(0.96, 0.96, 0.9), 0.5)
 	add_child(finish_line)
 
+func _build_asphalt_material() -> Material:
+	# Prefer the bundled, CC0 Poly Haven PBR set; keep the procedural shader as an
+	# offline-safe fallback for editor sessions where the optional maps are absent.
+	const texture_root := "res://assets/textures/asphalt_02_2k/"
+	const diffuse_path := texture_root + "asphalt_02_diff_2k.jpg"
+	const normal_path := texture_root + "asphalt_02_nor_gl_2k.jpg"
+	const roughness_path := texture_root + "asphalt_02_rough_2k.jpg"
+	if ResourceLoader.exists(diffuse_path) and ResourceLoader.exists(normal_path) and ResourceLoader.exists(roughness_path):
+		var pbr := StandardMaterial3D.new()
+		pbr.albedo_texture = load(diffuse_path) as Texture2D
+		pbr.normal_enabled = true
+		pbr.normal_texture = load(normal_path) as Texture2D
+		pbr.normal_scale = 0.62
+		pbr.roughness_texture = load(roughness_path) as Texture2D
+		pbr.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		pbr.roughness = 0.88
+		pbr.metallic = 0.0
+		pbr.specular = 0.48
+		pbr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		pbr.cull_mode = BaseMaterial3D.CULL_DISABLED
+		return pbr
+	var asphalt_shader := load("res://materials/asphalt.gdshader") as Shader
+	var fallback := ShaderMaterial.new()
+	fallback.shader = asphalt_shader
+	return fallback
+
 func _make_oval_road_mesh() -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
+	var uvs := PackedVector2Array()
+	var distance_along := 0.0
 	for index in range(TRACK_SEGMENTS):
 		var angle := TAU * float(index) / float(TRACK_SEGMENTS)
 		var next_angle := TAU * float(index + 1) / float(TRACK_SEGMENTS)
@@ -223,11 +248,25 @@ func _make_oval_road_mesh() -> ArrayMesh:
 		vertices.append(center - side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
 		vertices.append(next_center + next_side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
 		vertices.append(next_center - next_side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
+		var segment_length := center.distance_to(next_center)
+		var u_start := distance_along / 4.0
+		var u_end := (distance_along + segment_length) / 4.0
+		var v_repeat := ROAD_WIDTH / 4.0
+		uvs.append_array(PackedVector2Array([Vector2(u_start, 0.0), Vector2(u_start, v_repeat), Vector2(u_end, 0.0), Vector2(u_end, v_repeat)]))
+		distance_along += segment_length
 		for unused in range(4):
 			normals.append(Vector3.UP)
 		var base := index * 4
 		indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
-	return _array_mesh(vertices, normals, indices)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var road_mesh := ArrayMesh.new()
+	road_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return road_mesh
 
 func _make_kerb_mesh(color_index: int) -> ArrayMesh:
 	var vertices := PackedVector3Array()
