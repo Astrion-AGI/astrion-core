@@ -16,6 +16,9 @@ func _initialize() -> void:
 func _run_simulation() -> void:
 	_assert(RacingMain.resolve_auto_quality_for_platform(true) == 2, "Android Auto quality must start on Balanced rather than the reduced Performance preset.")
 	_assert(RacingMain.resolve_auto_quality_for_platform(false) == 2, "Desktop Auto quality must retain the Balanced baseline.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(0.0, false), 18.0), "The chase camera must retain a stable baseline road preview at rest.")
+	_assert(RacingMain.calculate_camera_lookahead(75.0, false) > RacingMain.calculate_camera_lookahead(20.0, false), "The chase camera must reveal more road as vehicle speed rises.")
+	_assert(RacingMain.calculate_camera_lookahead(75.0, true) > RacingMain.calculate_camera_lookahead(75.0, false), "Nitro must extend the chase camera horizon for high-speed visibility.")
 	_assert(RacingMain.calculate_chassis_pitch(8.0) > 0.0, "Acceleration must produce a subtle rearward weight-transfer pitch cue.")
 	_assert(RacingMain.calculate_chassis_pitch(-20.0) < 0.0, "Braking must produce a forward weight-transfer pitch cue.")
 	_assert(RacingMain.calculate_chassis_roll(0.7, 0.0) < 0.0, "Left steering must produce an outward body-roll cue.")
