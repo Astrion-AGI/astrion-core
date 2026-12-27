@@ -2,6 +2,7 @@ extends SceneTree
 
 const RacingMain = preload("res://scripts/main.gd")
 const RacingAudio = preload("res://scripts/audio/procedural_racing_audio.gd")
+const BicycleDynamics = preload("res://scripts/lab/bicycle_dynamics.gd")
 
 func _initialize() -> void:
 	call_deferred("_run_regressions")
@@ -22,6 +23,18 @@ func _run_regressions() -> void:
 	assert(is_equal_approx(RacingAudio.calculate_shift_crackle_mix(1.0, 0.0), 0.0), "Exhaust shift transient must not trigger on closed throttle.")
 	assert(RacingAudio.calculate_shift_crackle_mix(1.0, 1.0) > RacingAudio.calculate_shift_crackle_mix(0.5, 0.5), "Loaded upshifts must produce a stronger transient.")
 	assert(RacingAudio.calculate_shift_crackle_mix(2.0, 2.0) <= 0.035, "Exhaust transient must remain subtle and bounded.")
+	assert(is_equal_approx(RacingMain.calculate_slipstream_multiplier(3.0, 0.0, 50.0), 1.0), "Drafting must not activate at contact distance.")
+	assert(RacingMain.calculate_slipstream_multiplier(8.0, 0.0, 50.0) > RacingMain.calculate_slipstream_multiplier(20.0, 0.0, 50.0), "A closer rival must provide stronger slipstream benefit.")
+	assert(RacingMain.calculate_slipstream_multiplier(8.0, 0.0, 50.0) > RacingMain.calculate_slipstream_multiplier(8.0, 4.0, 50.0), "Lateral offset must weaken slipstream benefit.")
+	assert(is_equal_approx(RacingMain.calculate_slipstream_multiplier(8.0, 0.0, 15.0), 1.0), "Slipstream must require meaningful road speed.")
+	assert(RacingMain.calculate_slipstream_multiplier(8.0, 0.0, 50.0) <= 1.10, "Slipstream power gain must remain bounded.")
+	var draft_test_state := BicycleDynamics.default_state()
+	draft_test_state["longitudinal_speed"] = 50.0
+	var normal_coast := BicycleDynamics.step(draft_test_state, {"drag_multiplier": 1.0}, BicycleDynamics.default_parameters(), 1.0 / 60.0)
+	var drafted_coast := BicycleDynamics.step(draft_test_state, {"drag_multiplier": 1.0 / RacingMain.calculate_slipstream_multiplier(8.0, 0.0, 50.0)}, BicycleDynamics.default_parameters(), 1.0 / 60.0)
+	assert(drafted_coast["longitudinal_speed"] > normal_coast["longitudinal_speed"], "Slipstream must reduce aerodynamic drag rather than artificially multiplying engine throttle.")
+	var excessive_draft := BicycleDynamics.step(draft_test_state, {"drag_multiplier": 0.0}, BicycleDynamics.default_parameters(), 1.0 / 60.0)
+	assert(excessive_draft["longitudinal_speed"] <= 50.0, "Slipstream drag reduction must remain physically bounded.")
 	assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, true, false), 1.0), "Left touch must steer left.")
 	assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, false, true), -1.0), "Right touch must steer right.")
 	assert(is_equal_approx(RacingMain.resolve_steering_input(1.0, 0.0, false, false), 1.0), "Left keyboard action must steer left.")
