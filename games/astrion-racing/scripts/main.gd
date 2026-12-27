@@ -452,6 +452,10 @@ static func calculate_ai_lane_transition_penalty(candidate_offset: float, curren
 	if transition_duration <= 0.0 or safety_distance <= 0.0:
 		return 0.0
 	var closing_toward := relative_closing_speed * signf(longitudinal_gap)
+	# A widening gap is not a reason to abort a lane change; match the
+	# convergence convention used by the destination-lane conflict model.
+	if closing_toward < -0.5:
+		return 0.0
 	var maximum_penalty := 0.0
 	for sample_index in range(1, 5):
 		var progress := float(sample_index) / 4.0
