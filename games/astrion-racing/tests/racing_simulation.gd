@@ -101,6 +101,19 @@ func _run_simulation() -> void:
 	_assert(white_kerb != null and white_kerb.mesh.get_surface_count() > 0, "White racing kerbs must have generated geometry.")
 	var red_kerb_vertices: PackedVector3Array = red_kerb.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	_assert(red_kerb_vertices.size() >= 2000, "Racing kerbs must use fine enough stripes to read as curb blocks.")
+	var asphalt_road := race.find_child("ASTRIONAsphaltRoad", true, false) as MeshInstance3D
+	_assert(asphalt_road != null and asphalt_road.mesh != null, "The circuit must expose its generated asphalt road mesh.")
+	if asphalt_road != null and asphalt_road.mesh != null:
+		var asphalt_arrays: Array = asphalt_road.mesh.surface_get_arrays(0)
+		var asphalt_vertices: PackedVector3Array = asphalt_arrays[Mesh.ARRAY_VERTEX]
+		var asphalt_uvs: PackedVector2Array = asphalt_arrays[Mesh.ARRAY_TEX_UV]
+		_assert(asphalt_uvs.size() == asphalt_vertices.size(), "The asphalt road must provide continuous tiled UVs for real PBR maps.")
+		var asphalt_material: Material = asphalt_road.material_override
+		if asphalt_material is StandardMaterial3D:
+			var asphalt_pbr := asphalt_material as StandardMaterial3D
+			_assert(asphalt_pbr.albedo_texture != null and asphalt_pbr.normal_enabled and asphalt_pbr.normal_texture != null and asphalt_pbr.roughness_texture != null, "The verified CC0 asphalt PBR path must load diffuse, OpenGL normal and roughness maps together.")
+		else:
+			_assert(asphalt_material is ShaderMaterial, "The asphalt surface must retain its procedural fallback when optional CC0 maps are unavailable.")
 	var sky_material := race.world_environment.sky.sky_material as ProceduralSkyMaterial
 	_assert(sky_material != null and sky_material.sky_top_color != Color.BLACK, "The world must use a deliberate sky gradient.")
 	var canopies := race.find_child("TreeCanopies", true, false) as MultiMeshInstance3D
