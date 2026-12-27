@@ -123,16 +123,17 @@ static func calculate_ai_apex_offset(progress_angle: float, maximum_shift: float
 	var corner_weight := clampf((1.0 / maxf(radius, 1.0) - 1.0 / broad_radius) / (1.0 / tight_radius - 1.0 / broad_radius), 0.0, 1.0)
 	return -clampf(maximum_shift, 0.0, 1.5) * corner_weight
 
-static func calculate_ai_lane_conflict_penalty(candidate_offset: float, occupied_offset: float, longitudinal_gap: float, safety_distance: float = 14.0) -> float:
+static func calculate_ai_lane_conflict_penalty(candidate_offset: float, occupied_offset: float, longitudinal_gap: float, relative_closing_speed: float = 0.0, safety_distance: float = 14.0) -> float:
 	# A car is a lane conflict only while it is close in both track distance and lateral space.
-	# This lets rivals plan a pass around distant traffic instead of treating every car as a blocked lane.
+	# Imminent convergence receives a stronger penalty than traffic that is pulling away.
 	if safety_distance <= 0.0 or absf(longitudinal_gap) >= safety_distance:
 		return 0.0
 	var lateral_weight := 1.0 - clampf((absf(candidate_offset - occupied_offset) - 1.4) / 1.0, 0.0, 1.0)
 	var longitudinal_weight := 1.0 - clampf(absf(longitudinal_gap) / safety_distance, 0.0, 1.0)
-	return 80.0 * lateral_weight * longitudinal_weight
+	var convergence_weight := 0.35 + 0.65 * clampf(relative_closing_speed / 12.0, 0.0, 1.0)
+	return 80.0 * lateral_weight * longitudinal_weight * convergence_weight
 
-static func choose_ai_tactical_lane(base_offset: float, current_offset: float, phase: float, player_gap: float, player_offset: float, nearby_offsets: Array[float], nearby_gaps: Array[float] = []) -> float:
+static func choose_ai_tactical_lane(base_offset: float, current_offset: float, phase: float, player_gap: float, player_offset: float, nearby_offsets: Array[float], nearby_gaps: Array[float] = [], nearby_closing_speeds: Array[float] = []) -> float:
 	# Five predictable racing lanes provide passing room without random decisions.
 	# Current-lane bias and a phase-based tie-break prevent rapid left/right oscillation.
 	var candidates: Array[float] = [-5.4, -2.7, 0.0, 2.7, 5.4]
@@ -144,7 +145,8 @@ static func choose_ai_tactical_lane(base_offset: float, current_offset: float, p
 		score += absf(candidate - (base_offset + preferred_side * 0.35)) * 0.015
 		for nearby_index in range(nearby_offsets.size()):
 			var longitudinal_gap := nearby_gaps[nearby_index] if nearby_index < nearby_gaps.size() else 0.0
-			score += calculate_ai_lane_conflict_penalty(candidate, nearby_offsets[nearby_index], longitudinal_gap)
+			var closing_speed := nearby_closing_speeds[nearby_index] if nearby_index < nearby_closing_speeds.size() else 0.0
+			score += calculate_ai_lane_conflict_penalty(candidate, nearby_offsets[nearby_index], longitudinal_gap, closing_speed)
 		# Preserve a slipstream when safely behind; move off-line only in the close-range danger zone.
 		if absf(player_gap) < 12.0 and absf(candidate - player_offset) < 2.4:
 			score += 65.0 * (1.0 - absf(player_gap) / 12.0)
@@ -1721,6 +1723,7 @@ func _update_opponent_pose(index: int, delta: float = 0.0) -> void:
 	var player_gap := wrapf(track_angle - opponent_angles[index], -PI, PI) * local_radius
 	var nearby_offsets: Array[float] = []
 	var nearby_gaps: Array[float] = []
+	var nearby_closing_speeds: Array[float] = []
 	for other_index in range(opponent_cars.size()):
 		if other_index == index:
 			continue
@@ -1728,7 +1731,9 @@ func _update_opponent_pose(index: int, delta: float = 0.0) -> void:
 		if absf(other_gap) < 14.0:
 			nearby_offsets.append(opponent_lane_offsets[other_index])
 			nearby_gaps.append(other_gap)
-	var target_lane := choose_ai_tactical_lane(base_lane, opponent_lane_offsets[index], float(index) * 2.1, player_gap, lateral_offset, nearby_offsets, nearby_gaps)
+			var relative_closing_speed := opponent_actual_speeds[index] - opponent_actual_speeds[other_index] if other_gap > 0.0 else opponent_actual_speeds[other_index] - opponent_actual_speeds[index]
+			nearby_closing_speeds.append(relative_closing_speed)
+	var target_lane := choose_ai_tactical_lane(base_lane, opponent_lane_offsets[index], float(index) * 2.1, player_gap, lateral_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds)
 	if delta > 0.0:
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
 		opponent_lane_offsets[index] = move_toward(opponent_lane_offsets[index], target_lane, (3.0 + 4.5 * driver_aggression) * delta)
