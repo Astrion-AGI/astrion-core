@@ -105,6 +105,8 @@ var player_brake_lights: Array[MeshInstance3D] = []
 var player_brake_light_material: StandardMaterial3D
 var player_chassis_visual: Node3D
 var tire_smoke_emitters: Array[GPUParticles3D] = []
+var tire_spray_emitters: Array[GPUParticles3D] = []
+var current_wet_grip := 1.0
 var previous_speed := 0.0
 var chassis_pitch := 0.0
 var chassis_roll := 0.0
@@ -236,6 +238,41 @@ static func calculate_player_lateral_grip(vehicle_speed: float, drift: bool, bra
 	var braking_ratio := clampf(brake_demand, 0.0, 1.0)
 	var combined_force_factor := sqrt(maxf(0.25, 1.0 - braking_ratio * braking_ratio * 0.55))
 	return base_grip * combined_force_factor
+
+static func _asphalt_hash21(point: Vector2) -> float:
+	var sample := Vector2(fposmod(point.x * 123.34, 1.0), fposmod(point.y * 456.21, 1.0))
+	var dot_value := sample.dot(sample + Vector2.ONE * 45.32)
+	sample += Vector2.ONE * dot_value
+	return fposmod(sample.x * sample.y, 1.0)
+
+static func _asphalt_value_noise(point: Vector2) -> float:
+	var cell := Vector2(floorf(point.x), floorf(point.y))
+	var local := Vector2(point.x - cell.x, point.y - cell.y)
+	local = Vector2(local.x * local.x * (3.0 - 2.0 * local.x), local.y * local.y * (3.0 - 2.0 * local.y))
+	var a := _asphalt_hash21(cell)
+	var b := _asphalt_hash21(cell + Vector2(1.0, 0.0))
+	var c := _asphalt_hash21(cell + Vector2(0.0, 1.0))
+	var d := _asphalt_hash21(cell + Vector2.ONE)
+	return lerpf(lerpf(a, b, local.x), lerpf(c, d, local.x), local.y)
+
+static func calculate_wet_spray_intensity(surface_grip: float, vehicle_speed: float) -> float:
+	if vehicle_speed < 8.0:
+		return 0.0
+	var wet_ratio := clampf((1.0 - clampf(surface_grip, 0.55, 1.0)) / 0.126, 0.0, 1.0)
+	var speed_ratio := clampf(vehicle_speed / 35.0, 0.0, 1.0)
+	return wet_ratio * speed_ratio
+
+static func calculate_wet_corner_speed_limit(dry_speed_limit: float, surface_grip: float) -> float:
+	# Corner speed scales with the square root of available lateral grip.
+	return maxf(dry_speed_limit, 0.0) * sqrt(clampf(surface_grip, 0.55, 1.0))
+
+static func calculate_wet_surface_grip(world_x: float, world_z: float) -> float:
+	# Match the asphalt shader's world-space puddle field so wet handling lines up
+	# with the visible patches instead of relying on a separate random weather map.
+	var puddle_noise := _asphalt_value_noise(Vector2(world_x, world_z) * 0.19 + Vector2(17.3, 8.1))
+	var mask_position := clampf((puddle_noise - 0.73) / (0.91 - 0.73), 0.0, 1.0)
+	var puddle_mask := mask_position * mask_position * (3.0 - 2.0 * mask_position) * 0.42
+	return 1.0 - puddle_mask * 0.30
 
 static func calculate_player_lateral_grip_blend(vehicle_speed: float, drift_blend: float, brake_demand: float = 0.0) -> float:
 	# Continuous drift engagement avoids an abrupt grip step when the driver taps the drift control.
@@ -1806,6 +1843,39 @@ func _build_drift_smoke() -> void:
 		car.add_child(smoke)
 		tire_smoke_emitters.append(smoke)
 
+func _build_wet_tire_spray() -> void:
+	# Two small GPU emitters add localized water spray only when the tires cross puddles.
+	var spray_material := StandardMaterial3D.new()
+	spray_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spray_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spray_material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	spray_material.albedo_color = Color(0.36, 0.72, 0.94, 0.34)
+	var spray_quad := QuadMesh.new()
+	spray_quad.size = Vector2(0.14, 0.14)
+	spray_quad.material = spray_material
+	for x in [-0.94, 0.94]:
+		var spray := GPUParticles3D.new()
+		spray.name = "ASTRIONRearTireWaterSpray"
+		spray.position = Vector3(x, 0.1, 1.32)
+		spray.amount = 10
+		spray.lifetime = 0.34
+		spray.explosiveness = 0.0
+		spray.randomness = 0.48
+		spray.emitting = false
+		var process_material := ParticleProcessMaterial.new()
+		process_material.direction = Vector3(0.0, 0.12, 1.0)
+		process_material.spread = 30.0
+		process_material.gravity = Vector3(0.0, -1.1, 0.0)
+		process_material.initial_velocity_min = 1.1
+		process_material.initial_velocity_max = 2.8
+		process_material.scale_min = 0.05
+		process_material.scale_max = 0.13
+		process_material.color = Color(0.36, 0.72, 0.94, 0.34)
+		spray.process_material = process_material
+		spray.draw_pass_1 = spray_quad
+		car.add_child(spray)
+		tire_spray_emitters.append(spray)
+
 func _build_spectral_brake_lights() -> void:
 	# The imported GLB's tail optics remain art-driven; these ASTRION-owned emissive
 	# brake strips provide a reliable, reactive stop-light signal across renderers.
@@ -1942,6 +2012,7 @@ func _build_car() -> void:
 		player_chassis_visual.add_child(spectral_model)
 		_build_spectral_brake_lights()
 		_build_drift_smoke()
+		_build_wet_tire_spray()
 		_configure_spectral_vehicle_wheels(spectral_model)
 		_build_spectral_nitro_flames()
 		_build_vehicle_headlights()
@@ -2428,6 +2499,9 @@ func _update_opponent_poses(delta: float) -> void:
 		if index < opponent_speed_profiles.size():
 			corner_speed_limit = sample_ai_speed_profile(opponent_speed_profiles[index], angle_snapshot[index])
 		corner_speed_limit *= sqrt(skill_factor)
+		var opponent_surface_point := _oval_point(angle) + _oval_side(angle) * lane_snapshot[index]
+		var opponent_wet_grip := calculate_wet_surface_grip(opponent_surface_point.x, opponent_surface_point.z)
+		corner_speed_limit = calculate_wet_corner_speed_limit(corner_speed_limit, opponent_wet_grip)
 		var ai_nitro := should_activate_ai_nitro(player_gap_ahead, player_lane_gap, corner_speed_limit, traffic_brake, speed_snapshot[index], opponent_nitro_charges[index], opponent_nitro_active[index])
 		opponent_nitro_active[index] = ai_nitro
 		opponent_nitro_charges[index] = calculate_ai_nitro_charge(opponent_nitro_charges[index], ai_nitro, delta)
@@ -2913,9 +2987,13 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		physics_state["heading"] = 0.0
 		physics_state["lateral_speed"] = 0.0
 		physics_state["yaw_rate"] = 0.0
+		var surface_point := _oval_point(angle) + _oval_side(angle) * lateral_offset
+		var wet_grip := calculate_wet_surface_grip(surface_point.x, surface_point.z)
+		current_wet_grip = wet_grip
 		draft_multiplier = _calculate_player_slipstream_multiplier() if throttle > 0.0 and brake_input <= 0.0 else 1.0
 		physics_state = BicycleDynamics.step(physics_state, {
 			"throttle": throttle * calculate_traction_control_factor(throttle, speed, lateral_velocity, drift),
+			"surface_grip": wet_grip,
 			"drag_multiplier": 1.0 / draft_multiplier,
 			"brake": brake_input * calculate_abs_brake_factor(brake_input, speed, lateral_velocity),
 			"steer": 0.0,
@@ -2926,7 +3004,7 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 
 		# Arcade lateral inertia: drift mode lowers lateral grip and lets the rear slide longer.
 		player_drift_blend = move_toward(player_drift_blend, 1.0 if drift else 0.0, (3.2 if drift else 2.2) * PHYSICS_STEP)
-		var lateral_grip := calculate_player_lateral_grip_blend(speed, player_drift_blend, brake_input)
+		var lateral_grip := calculate_player_lateral_grip_blend(speed, player_drift_blend, brake_input) * wet_grip
 		var steering_authority := calculate_speed_sensitive_steering_factor(speed, drift)
 		var target_lateral_velocity := calculate_player_lateral_target_velocity(steer_input, speed, drift) * steering_authority
 		var recovery_assist := calculate_countersteer_recovery_multiplier(steer_input, lateral_velocity, drift)
@@ -3043,6 +3121,10 @@ func _process(delta: float) -> void:
 	for smoke in tire_smoke_emitters:
 		smoke.amount_ratio = drift_smoke_intensity
 		smoke.emitting = drift_smoke_intensity > 0.0
+	var wet_spray_intensity := calculate_wet_spray_intensity(current_wet_grip, speed)
+	for spray in tire_spray_emitters:
+		spray.amount_ratio = wet_spray_intensity
+		spray.emitting = wet_spray_intensity > 0.08
 	_update_player_brake_lights(brake_input)
 	_update_car_pose(delta)
 	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
