@@ -58,9 +58,26 @@ func _run_simulation() -> void:
 	_assert(race.opponent_wheel_meshes.size() == 3, "Each opponent must have an animated wheel set.")
 	_assert(race.opponent_wheel_meshes[0].size() == 8, "Opponent wheel sets must include four tires and four rims.")
 	_assert(race.opponent_cars[0].find_child("OpponentSculptedBody", true, false) is MeshInstance3D, "AI cars must use rounded sports-car body geometry.")
-	_assert(_count_named_meshes(race.opponent_cars[0], "ASTRIONOpponentHeadlight") == 2, "Every AI car must have twin emissive front lamps.")
-	_assert(_count_named_meshes(race.opponent_cars[0], "ASTRIONOpponentRearWing") == 1, "Every AI car must have a readable rear aero wing.")
-	_assert(_count_named_meshes(race.opponent_cars[0], "ASTRIONOpponentFrontSplitter") == 1 and _count_named_meshes(race.opponent_cars[0], "ASTRIONOpponentSideSkirt") == 2, "Every AI car must include a front splitter and paired side skirts.")
+	var ai_front_lamps := 0
+	var ai_splitters := 0
+	var ai_rear_wings := 0
+	var ai_side_skirts := 0
+	for ai_mesh in race.opponent_cars[0].find_children("*", "MeshInstance3D", true, false):
+		var ai_part := ai_mesh as MeshInstance3D
+		var ai_paint := ai_part.get_active_material(0) as StandardMaterial3D
+		if ai_paint != null and ai_paint.emission_enabled and ai_part.position.z < -1.5:
+			ai_front_lamps += 1
+		if ai_part.mesh is BoxMesh:
+			var part_size: Vector3 = (ai_part.mesh as BoxMesh).size
+			if part_size.is_equal_approx(Vector3(2.08, 0.07, 0.48)):
+				ai_splitters += 1
+			elif part_size.is_equal_approx(Vector3(2.02, 0.09, 0.42)):
+				ai_rear_wings += 1
+			elif part_size.is_equal_approx(Vector3(0.14, 0.16, 2.55)):
+				ai_side_skirts += 1
+	_assert(ai_front_lamps == 2, "Every AI car must have twin emissive front lamps.")
+	_assert(ai_rear_wings == 1, "Every AI car must have a readable rear aero wing.")
+	_assert(ai_splitters == 1 and ai_side_skirts == 2, "Every AI car must include a front splitter and paired side skirts.")
 	_assert(race.speed_label != null and race.lap_label != null, "Race HUD must be constructed.")
 	_assert(race.world_environment != null and race.sun != null, "World lighting must be constructed.")
 	var city := race.find_child("ASTRIONCityBuildings", true, false) as MultiMeshInstance3D
