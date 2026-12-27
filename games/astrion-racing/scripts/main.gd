@@ -446,6 +446,29 @@ static func calculate_ai_lane_conflict_penalty(candidate_offset: float, occupied
 		var urgency := 1.0 - clampf(time_to_contact / 3.0, 0.0, 1.0)
 		convergence_weight = 0.2 + 0.8 * urgency
 	return 80.0 * lateral_weight * longitudinal_weight * convergence_weight
+static func calculate_ai_lane_transition_penalty(candidate_offset: float, current_offset: float, occupied_offset: float, longitudinal_gap: float, relative_closing_speed: float, transition_duration: float = 0.8, safety_distance: float = 8.0) -> float:
+	# Score the full lateral path, not just the destination lane. Predict whether
+	# the rival will reach the car while the steering transition is still underway.
+	if transition_duration <= 0.0 or safety_distance <= 0.0:
+		return 0.0
+	var closing_toward := relative_closing_speed * signf(longitudinal_gap)
+	# A widening gap is not a reason to abort a lane change; match the
+	# convergence convention used by the destination-lane conflict model.
+	if closing_toward < -0.5:
+		return 0.0
+	var maximum_penalty := 0.0
+	for sample_index in range(1, 5):
+		var progress := float(sample_index) / 4.0
+		var predicted_lane := lerpf(current_offset, candidate_offset, progress)
+		var predicted_gap := maxf(absf(longitudinal_gap) - closing_toward * transition_duration * progress, 0.0)
+		if predicted_gap >= safety_distance:
+			continue
+		var lateral_clearance := absf(predicted_lane - occupied_offset)
+		var lateral_weight := 1.0 - clampf((lateral_clearance - 1.4) / 1.0, 0.0, 1.0)
+		var longitudinal_weight := 1.0 - clampf(predicted_gap / safety_distance, 0.0, 1.0)
+		maximum_penalty = maxf(maximum_penalty, 34.0 * lateral_weight * longitudinal_weight)
+	return maximum_penalty
+
 static func calculate_ai_lane_candidate_score(candidate: float, base_offset: float, current_offset: float, preferred_side: float, player_gap: float, player_offset: float, nearby_offsets: Array[float], nearby_gaps: Array[float], nearby_closing_speeds: Array[float], player_closing_speed: float, traffic_caution: float = 1.0, side_bias: float = 0.0, surface_grip: float = 1.0) -> float:
 	var score := absf(candidate - base_offset) * 0.16 + absf(candidate - current_offset) * 0.34
 	# Prefer a drier line only when the grip advantage is large enough to outweigh
@@ -460,8 +483,10 @@ static func calculate_ai_lane_candidate_score(candidate: float, base_offset: flo
 		var longitudinal_gap := nearby_gaps[nearby_index] if nearby_index < nearby_gaps.size() else 0.0
 		var closing_speed := nearby_closing_speeds[nearby_index] if nearby_index < nearby_closing_speeds.size() else 0.0
 		score += calculate_ai_lane_conflict_penalty(candidate, nearby_offsets[nearby_index], longitudinal_gap, closing_speed) * caution
+		score += calculate_ai_lane_transition_penalty(candidate, current_offset, nearby_offsets[nearby_index], longitudinal_gap, closing_speed) * caution
 	# Treat the player like any other moving rival; ignore traffic that is pulling away.
 	score += calculate_ai_lane_conflict_penalty(candidate, player_offset, player_gap, player_closing_speed, 12.0) * caution
+	score += calculate_ai_lane_transition_penalty(candidate, current_offset, player_offset, player_gap, player_closing_speed) * caution
 	return score
 
 static func should_switch_ai_lane(current_score: float, best_score: float, minimum_improvement: float = 6.0) -> bool:
