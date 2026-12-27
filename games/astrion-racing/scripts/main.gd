@@ -154,12 +154,13 @@ static func calculate_ai_apex_offset(progress_angle: float, maximum_shift: float
 	return -clampf(maximum_shift, 0.0, 1.5) * corner_weight
 
 static func calculate_ai_lane_conflict_penalty(candidate_offset: float, occupied_offset: float, longitudinal_gap: float, relative_closing_speed: float = 0.0, safety_distance: float = 14.0) -> float:
-	# A car is a lane conflict only while it is close in both track distance and lateral space.
-	# Imminent convergence receives a stronger penalty than traffic that is pulling away.
-	if safety_distance <= 0.0 or absf(longitudinal_gap) >= safety_distance:
+	# Expand the prediction horizon for fast-closing traffic so a rival starts
+	# avoiding a convergence before it becomes an immediate collision threat.
+	var predictive_distance := clampf(safety_distance + maxf(relative_closing_speed, 0.0) * 1.25, safety_distance, 32.0)
+	if predictive_distance <= 0.0 or absf(longitudinal_gap) >= predictive_distance:
 		return 0.0
 	var lateral_weight := 1.0 - clampf((absf(candidate_offset - occupied_offset) - 1.4) / 1.0, 0.0, 1.0)
-	var longitudinal_weight := 1.0 - clampf(absf(longitudinal_gap) / safety_distance, 0.0, 1.0)
+	var longitudinal_weight := 1.0 - clampf(absf(longitudinal_gap) / predictive_distance, 0.0, 1.0)
 	var convergence_weight := 0.35
 	if relative_closing_speed < -0.5:
 		convergence_weight = 0.0
