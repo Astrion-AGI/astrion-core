@@ -62,6 +62,10 @@ var damage_label: Label
 var nitro_flames: Array[MeshInstance3D] = []
 var player_brake_lights: Array[MeshInstance3D] = []
 var player_brake_light_material: StandardMaterial3D
+var player_chassis_visual: Node3D
+var previous_speed := 0.0
+var chassis_pitch := 0.0
+var chassis_roll := 0.0
 var player_wheel_meshes: Array[MeshInstance3D] = []
 var player_wheel_spin_pivots: Array[Node3D] = []
 var player_front_wheel_pivots: Array[Node3D] = []
@@ -110,6 +114,14 @@ static func choose_ai_tactical_lane(base_offset: float, current_offset: float, p
 			best_score = score
 			best_lane = candidate
 	return best_lane
+
+static func calculate_chassis_pitch(longitudinal_acceleration: float) -> float:
+	# Weight transfer is exaggerated slightly for readable arcade braking/acceleration cues.
+	return clampf(longitudinal_acceleration * 0.003, -0.085, 0.045)
+
+static func calculate_chassis_roll(steer_input: float, lateral_speed_input: float) -> float:
+	# Roll follows steering load and lateral slip, with a strict visual envelope.
+	return clampf(-steer_input * 0.055 - lateral_speed_input * 0.006, -0.075, 0.075)
 
 static func calculate_ai_draft_bonus(gap_ahead: float, lane_gap: float) -> float:
 	if gap_ahead < 4.0 or gap_ahead > 18.0 or lane_gap > 2.2:
@@ -1066,6 +1078,24 @@ func _group_spectral_wheel(model: Node3D, pivot_name: String, prefix: String, is
 	if is_front:
 		player_front_wheel_pivots.append(pivot)
 
+func _build_spectral_brake_lights() -> void:
+	# The imported GLB's tail optics remain art-driven; these ASTRION-owned emissive
+	# brake strips provide a reliable, reactive stop-light signal across renderers.
+	player_brake_light_material = _material(Color(0.8, 0.025, 0.035), 0.2)
+	player_brake_light_material.emission_enabled = true
+	player_brake_light_material.emission = Color(0.7, 0.015, 0.02)
+	player_brake_light_material.emission_energy_multiplier = 0.8
+	for x in [-0.72, 0.72]:
+		var lamp := MeshInstance3D.new()
+		lamp.name = "ASTRIONReactiveBrakeLamp"
+		var lamp_mesh := BoxMesh.new()
+		lamp_mesh.size = Vector3(0.42, 0.085, 0.055)
+		lamp.mesh = lamp_mesh
+		lamp.position = Vector3(x, 0.39, 2.22)
+		lamp.material_override = player_brake_light_material
+		car.add_child(lamp)
+		player_brake_lights.append(lamp)
+
 func _build_spectral_nitro_flames() -> void:
 	var flame_material := _material(Color(0.12, 0.62, 1.0), 0.22)
 	flame_material.emission_enabled = true
@@ -1165,7 +1195,11 @@ func _build_car() -> void:
 		spectral_model.name = "ASTRION_SPECTRAL_GT_RS"
 		# The source asset faces +X; ASTRION's driving convention is -Z.
 		spectral_model.rotation.y = PI * 0.5
-		car.add_child(spectral_model)
+		player_chassis_visual = Node3D.new()
+		player_chassis_visual.name = "PlayerChassisMotionPivot"
+		car.add_child(player_chassis_visual)
+		player_chassis_visual.add_child(spectral_model)
+		_build_spectral_brake_lights()
 		_configure_spectral_vehicle_wheels(spectral_model)
 		_build_spectral_nitro_flames()
 		_build_vehicle_headlights()
@@ -1878,7 +1912,19 @@ func _resolve_vehicle_collisions(delta: float) -> void:
 		collision_cooldown = 0.65
 		return
 
-func _update_car_pose(_delta: float) -> void:
+func _update_car_pose(delta: float) -> void:
+	var longitudinal_acceleration := 0.0
+	if delta > 0.000001:
+		longitudinal_acceleration = (speed - previous_speed) / delta
+		previous_speed = speed
+	var target_pitch := calculate_chassis_pitch(longitudinal_acceleration)
+	var target_roll := calculate_chassis_roll(steering, lateral_velocity)
+	var response := clampf(delta * 5.5, 0.0, 1.0)
+	chassis_pitch = lerpf(chassis_pitch, target_pitch, response)
+	chassis_roll = lerpf(chassis_roll, target_roll, response)
+	if player_chassis_visual != null:
+		player_chassis_visual.rotation.x = chassis_pitch
+		player_chassis_visual.rotation.z = chassis_roll
 	var angle := track_angle - PI * 0.5
 	var tangent := _oval_tangent(angle)
 	var center := _oval_point(angle)
