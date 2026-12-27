@@ -42,7 +42,8 @@ func _run_regressions() -> void:
 	assert(is_zero_approx(receding_rival_lane), "AI must not weave away from a rival that is pulling away.")
 	var blocked_by_two_rivals := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.7, 7.0, 0.0, [0.0, 2.7], [6.0, -4.0], [9.0, -3.0], 8.0)
 	assert(absf(blocked_by_two_rivals) >= 2.6, "AI must consider multiple rival lanes and choose a safer passing corridor.")
-	assert(RacingMain.should_switch_ai_lane(12.0, 5.0), "AI must accept a meaningful safety improvement.")
+	assert(RacingMain.should_switch_ai_lane(11.0, 5.0), "AI must accept a safety gain at the exact switching threshold.")
+	assert(not RacingMain.should_switch_ai_lane(10.99, 5.0), "AI must reject a gain just below the switching threshold.")
 	assert(not RacingMain.should_switch_ai_lane(8.0, 5.0), "AI must reject marginal lane changes to prevent weaving.")
 
 	var race_scene: Node = load("res://scenes/main.tscn").instantiate()
