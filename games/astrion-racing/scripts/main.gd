@@ -63,6 +63,7 @@ var nitro_flames: Array[MeshInstance3D] = []
 var player_brake_lights: Array[MeshInstance3D] = []
 var player_brake_light_material: StandardMaterial3D
 var player_chassis_visual: Node3D
+var tire_smoke_emitters: Array[CPUParticles3D] = []
 var previous_speed := 0.0
 var chassis_pitch := 0.0
 var chassis_roll := 0.0
@@ -114,6 +115,9 @@ static func choose_ai_tactical_lane(base_offset: float, current_offset: float, p
 			best_score = score
 			best_lane = candidate
 	return best_lane
+
+static func should_emit_drift_smoke(drift_active: bool, vehicle_speed: float) -> bool:
+	return drift_active and vehicle_speed > 12.0
 
 static func calculate_chassis_pitch(longitudinal_acceleration: float) -> float:
 	# Weight transfer is exaggerated slightly for readable arcade braking/acceleration cues.
@@ -1078,6 +1082,39 @@ func _group_spectral_wheel(model: Node3D, pivot_name: String, prefix: String, is
 	if is_front:
 		player_front_wheel_pivots.append(pivot)
 
+func _build_drift_smoke() -> void:
+	# Two small CPU particle emitters keep drift feedback renderer-compatible and bounded.
+	var smoke_material := StandardMaterial3D.new()
+	smoke_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smoke_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smoke_material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	smoke_material.albedo_color = Color(0.62, 0.7, 0.8, 0.32)
+	var smoke_quad := QuadMesh.new()
+	smoke_quad.size = Vector2(0.46, 0.46)
+	smoke_quad.material = smoke_material
+	for x in [-0.94, 0.94]:
+		var smoke := CPUParticles3D.new()
+		smoke.name = "ASTRIONRearTireSmoke"
+		smoke.position = Vector3(x, 0.08, 1.32)
+		smoke.amount = 12
+		smoke.lifetime = 0.58
+		smoke.explosiveness = 0.0
+		smoke.randomness = 0.62
+		smoke.emitting = false
+		var process_material := ParticleProcessMaterial.new()
+		process_material.direction = Vector3(0.0, 0.28, 1.0)
+		process_material.spread = 24.0
+		process_material.gravity = Vector3(0.0, 0.42, 0.0)
+		process_material.initial_velocity_min = 0.45
+		process_material.initial_velocity_max = 1.35
+		process_material.scale_min = 0.18
+		process_material.scale_max = 0.42
+		process_material.color = Color(0.62, 0.7, 0.8, 0.32)
+		smoke.process_material = process_material
+		smoke.draw_pass_1 = smoke_quad
+		car.add_child(smoke)
+		tire_smoke_emitters.append(smoke)
+
 func _build_spectral_brake_lights() -> void:
 	# The imported GLB's tail optics remain art-driven; these ASTRION-owned emissive
 	# brake strips provide a reliable, reactive stop-light signal across renderers.
@@ -1200,6 +1237,7 @@ func _build_car() -> void:
 		car.add_child(player_chassis_visual)
 		player_chassis_visual.add_child(spectral_model)
 		_build_spectral_brake_lights()
+		_build_drift_smoke()
 		_configure_spectral_vehicle_wheels(spectral_model)
 		_build_spectral_nitro_flames()
 		_build_vehicle_headlights()
@@ -1951,6 +1989,7 @@ func _process(delta: float) -> void:
 		touch_right
 	)
 
+	var drift_active := touch_drift or Input.is_key_pressed(KEY_SHIFT)
 	var nitro_requested := touch_nitro or Input.is_key_pressed(KEY_SPACE)
 	var nitro_active := nitro_requested and throttle > 0.0 and nitro_charge > 0.0
 	if nitro_active:
@@ -1964,7 +2003,10 @@ func _process(delta: float) -> void:
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
 	for wheel_pivot in player_front_wheel_pivots:
 		wheel_pivot.rotation.y = steering * 0.42
-	_step_player_physics(throttle, brake_input, steering, touch_drift or Input.is_key_pressed(KEY_SHIFT), nitro_active, delta)
+	_step_player_physics(throttle, brake_input, steering, drift_active, nitro_active, delta)
+	var drift_smoke_active := should_emit_drift_smoke(drift_active, speed)
+	for smoke in tire_smoke_emitters:
+		smoke.emitting = drift_smoke_active
 	_update_player_brake_lights(brake_input)
 	_update_car_pose(delta)
 	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
