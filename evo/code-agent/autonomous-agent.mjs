@@ -42,6 +42,12 @@ function parseTask(raw, snapshots = []) {
         const path = typeof file.path === "string" ? file.path.trim() : file.path;
         const source = sourceByPath.get(path);
         if (["update", "replace"].includes(file.operation) && !source) {
+          // Preserve the central write-policy's path/type checks before reporting
+          // a source-snapshot mismatch. This keeps protected-path denials precise.
+          validateCodeTask({
+            objective: value.objective,
+            files: [{ ...file, path, expectedSha: "0".repeat(40) }]
+          });
           throw new Error(
             "Model proposed an update/replace path that is not in the exact inspected source snapshot: " +
             String(path).slice(0, 300) + ". Allowed exact paths: " + inspectedPaths.join(", ")
