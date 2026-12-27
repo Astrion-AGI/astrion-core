@@ -93,7 +93,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          godot --headless --path games/astrion-racing --script res://tests/racing_simulation.gd 2>&1 | tee /tmp/godot-simulation.log
+          timeout --signal=TERM --kill-after=15s 600s godot --headless --path games/astrion-racing --script res://tests/racing_simulation.gd 2>&1 | tee /tmp/godot-simulation.log
           godot_status=${PIPESTATUS[0]}
           if [ "$godot_status" -ne 0 ]; then
             echo "::error::Whole-race simulation exited with status $godot_status"

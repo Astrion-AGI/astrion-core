@@ -9,11 +9,14 @@ const SIMULATION_SECONDS := 3.0
 const RacingMain = preload("res://scripts/main.gd")
 
 var _failed := false
+var _last_checkpoint_msec: int = 0
 
 func _initialize() -> void:
 	call_deferred("_run_simulation")
 
 func _run_simulation() -> void:
+	_last_checkpoint_msec = Time.get_ticks_msec()
+	_simulation_started_msec = _last_checkpoint_msec
 	_assert(RacingMain.resolve_auto_quality_for_platform(true) == 2, "Android Auto quality must start on Balanced rather than the reduced Performance preset.")
 	_assert(RacingMain.resolve_auto_quality_for_platform(false) == 2, "Desktop Auto quality must retain the Balanced baseline.")
 	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(0.0, false), 9.0), "The chase camera must retain a stable baseline road preview at rest.")
@@ -33,9 +36,11 @@ func _run_simulation() -> void:
 	_assert(not RacingMain.should_emit_drift_smoke(false, 60.0), "Tire smoke must remain off outside drift mode.")
 	_assert(not RacingMain.should_emit_drift_smoke(true, 8.0), "Tire smoke must remain off at low speed.")
 	_assert(RacingMain.should_emit_drift_smoke(true, 24.0), "Tire smoke must activate for a sustained high-speed drift.")
+	_checkpoint("static controller assertions passed; constructing the full race scene.")
 	var race: Variant = load("res://scenes/main.tscn").instantiate()
 	root.add_child(race)
 	race.set_process(false)
+	_checkpoint("full race scene instantiated; beginning node and visual assertions.")
 
 	_assert(race.car != null, "Player vehicle must be constructed.")
 	_assert(race.camera != null and race.camera.current, "A live chase camera must be active.")
@@ -226,6 +231,7 @@ func _run_simulation() -> void:
 	_assert(left_rim_light.light_energy <= 1.2 and right_rim_light.light_energy <= 1.2 and left_rim_light.omni_range >= 5.0 and right_rim_light.omni_range >= 5.0 and not left_rim_light.shadow_enabled and not right_rim_light.shadow_enabled, "Hero rim lighting must stay broad, low-power and mobile-friendly.")
 	var hero_vehicle := race.car.find_child("ASTRION_SPECTRAL_GT_RS", true, false) as Node3D
 	var spectral_paint_surfaces := 0
+	_checkpoint("hero vehicle hierarchy assertions passed; inspecting detailed paint surfaces.")
 	for paint_node in hero_vehicle.find_children("*", "MeshInstance3D", true, false):
 		var paint_mesh := paint_node as MeshInstance3D
 		if paint_mesh.mesh == null:
@@ -242,6 +248,7 @@ func _run_simulation() -> void:
 	var hero_meshes: Array = hero_vehicle.find_children("*", "MeshInstance3D", true, false) if hero_vehicle != null else []
 	_assert(hero_meshes.size() >= 200, "The production hero car must retain its detailed multi-part GLB geometry.")
 	var hero_has_clearcoat_paint := false
+	_checkpoint("hero paint surface inspection passed; inspecting player mesh materials.")
 	for mesh_node in race.car.find_children("*", "MeshInstance3D", true, false):
 		var paint := (mesh_node as MeshInstance3D).get_active_material(0) as StandardMaterial3D
 		if paint != null and paint.clearcoat_enabled and paint.metallic > 0.5:
@@ -259,6 +266,7 @@ func _run_simulation() -> void:
 	var ai_splitters := 0
 	var ai_rear_wings := 0
 	var ai_side_skirts := 0
+	_checkpoint("player mesh inspection passed; inspecting rival vehicle materials.")
 	for ai_mesh in race.opponent_cars[0].find_children("*", "MeshInstance3D", true, false):
 		var ai_part := ai_mesh as MeshInstance3D
 		var ai_paint := ai_part.get_active_material(0) as StandardMaterial3D
@@ -371,7 +379,7 @@ func _run_simulation() -> void:
 	_assert(canopies.multimesh.mesh is CylinderMesh and upper_canopies != null and upper_canopies.multimesh.mesh is CylinderMesh and is_zero_approx((canopies.multimesh.mesh as CylinderMesh).top_radius) and is_zero_approx((upper_canopies.multimesh.mesh as CylinderMesh).top_radius) and upper_canopies.multimesh.instance_count == canopies.multimesh.instance_count, "Trackside trees must use two aligned, instanced tapered foliage tiers rather than round lollipop crowns.")
 	_assert(race._box_material_cache.size() < 40, "Detailed player vehicle parts must remain within the expanded shared PBR material budget.")
 
-	print("ASTRION simulation checkpoint: scene and visual assertions passed.")
+	_checkpoint("all scene, mesh and visual assertions passed; beginning deterministic driving segments.")
 	var start_position: Vector3 = race.car.position
 	var start_opponents: Array = race.opponent_angles.duplicate()
 
@@ -380,7 +388,7 @@ func _run_simulation() -> void:
 	for frame in range(int(SIMULATION_SECONDS / SIMULATION_STEP)):
 		race._process(SIMULATION_STEP)
 
-	print("ASTRION simulation checkpoint: sustained throttle segment complete.")
+	_checkpoint("sustained throttle segment complete.")
 	_assert(race.speed > 0.0, "Throttle must accelerate the player.")
 	_assert(race.speed <= RacingMain.MAX_SPEED, "Simulation must never exceed the speed cap.")
 	_assert(race.track_angle > 0.1, "Sustained throttle must advance the player around the circuit.")
@@ -408,7 +416,7 @@ func _run_simulation() -> void:
 	for frame in range(30):
 		race._process(STEP)
 	race.touch_left = false
-	print("ASTRION simulation checkpoint: left steering segment complete.")
+	_checkpoint("left steering segment complete.")
 	_assert(race.lateral_offset > previous_offset, "Left steering must move the car toward the left side.")
 	_assert(race.player_front_wheel_pivots[0].rotation.y > 0.0, "Front wheel assemblies must visibly steer left with positive player-left input.")
 	var left_offset: float = race.lateral_offset
@@ -425,7 +433,7 @@ func _run_simulation() -> void:
 	for frame in range(120):
 		race._process(STEP)
 	race.touch_brake = false
-	print("ASTRION simulation checkpoint: braking segment complete.")
+	_checkpoint("braking segment complete.")
 	_assert(race.speed < speed_before_braking, "Brake input must reduce speed.")
 	_assert(race.speed >= 0.0, "Braking must never reverse the vehicle.")
 	_assert(race.player_brake_lights.size() == 2, "The player car must expose both rear brake lamps.")
@@ -444,7 +452,7 @@ func _run_simulation() -> void:
 	_assert(race.nitro_flames[0].visible and race.nitro_flames[1].visible, "Nitro exhaust effects must activate while boosting.")
 	_assert(race.camera.fov > 72.0, "The chase camera must widen its field of view during nitro.")
 	race.touch_nitro = false
-	print("ASTRION simulation checkpoint: nitro segment complete.")
+	_checkpoint("nitro segment complete.")
 	_assert(race.nitro_charge < nitro_charge_before, "Holding nitro must consume its charge.")
 	_assert(race.speed > speed_before_nitro, "Nitro must increase acceleration while throttle is held.")
 	race.touch_nitro = false
@@ -479,7 +487,7 @@ func _run_simulation() -> void:
 	race.physics_state["longitudinal_speed"] = 40.0
 	var damage_before_opponent: float = race.damage
 	race._resolve_vehicle_collisions(STEP)
-	print("ASTRION simulation checkpoint: barrier and opponent collision checks complete.")
+	_checkpoint("barrier and opponent collision checks complete.")
 	_assert(race.speed < 40.0, "Opponent impact must reduce player speed.")
 	_assert(race.damage > damage_before_opponent, "Opponent impact must increase vehicle damage.")
 	race.opponent_cars[0].position = saved_opponent_position
@@ -500,7 +508,7 @@ func _run_simulation() -> void:
 	finish_race.speed = 70.0
 	finish_race.touch_accelerate = true
 	finish_race._process(STEP)
-	print("ASTRION simulation checkpoint: finish-boundary update complete.")
+	_checkpoint("finish-boundary update complete.")
 	_assert(finish_race.race_finished, "A three-lap race must end automatically when the player completes the target laps.")
 	_assert(finish_race.completed_laps == RacingMain.RACE_LAPS, "The race must finish on the configured lap count.")
 	_assert(finish_race._get_race_position() == 1, "The balanced opponent field must allow the player to win the three-lap race.")
@@ -522,9 +530,16 @@ func _run_simulation() -> void:
 		return
 
 	print("ASTRION visual budget: red_kerb_vertices=%d shared_box_materials=%d" % [red_kerb_vertices.size(), race._box_material_cache.size()])
-	print("ASTRION Racing simulation passed: scene construction, camera, HUD, lighting, kerbs, foliage variation, shared materials, AI movement, full lap, steering, braking and barrier response.")
+	_checkpoint("ASTRION Racing simulation passed: scene construction, camera, HUD, lighting, kerbs, foliage variation, shared materials, AI movement, full lap, steering, braking and barrier response.")
 	finish_race.queue_free()
 	quit(0)
+
+func _checkpoint(message: String) -> void:
+	var now := Time.get_ticks_msec()
+	print("ASTRION simulation timing: +%d ms | total %d ms | %s" % [now - _last_checkpoint_msec, now - _simulation_started_msec, message])
+	_last_checkpoint_msec = now
+
+var _simulation_started_msec: int = 0
 
 func _assert(condition: bool, message: String) -> void:
 	if not condition:
