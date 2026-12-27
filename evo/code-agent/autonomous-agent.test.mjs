@@ -155,6 +155,35 @@ test("uses exact bounded review excerpts instead of sending large full files to 
   assert.equal(Object.hasOwn(modelFile, "content"), false);
 });
 
+test("trims surrounding whitespace before binding a model proposal to its exact inspected source path", async () => {
+  const proposal = {
+    objective: "Update example",
+    files: [{ path: "  " + source[0].path + "  ", operation: "update", expectedSha: "model-invented", content: "export const newValue = 4;\n" }]
+  };
+  const task = await generateCodeTask({
+    goal: "Update the example module",
+    files: source,
+    env,
+    fetchImpl: fetchFor(proposal)
+  });
+  assert.equal(task.files[0].path, source[0].path);
+  assert.equal(task.files[0].expectedSha, sha);
+});
+
+test("rejects uninspected proposal paths with an explicit source-snapshot diagnostic", async () => {
+  const proposal = {
+    objective: "Update example",
+    files: [{ path: "games/astrion-racing/scripts/not-inspected.gd", operation: "replace", search: "old value", replace: "new value" }]
+  };
+  await assert.rejects(generateCodeTask({
+    goal: "Update the example module",
+    files: source,
+    env,
+    fetchImpl: fetchFor(proposal)
+  }), error => error.message.includes("not in the exact inspected source snapshot") &&
+    error.message.includes("not-inspected.gd") && error.message.includes("Allowed exact paths:"));
+});
+
 test("binds model-proposed update hashes to the exact inspected source snapshot", async () => {
   const proposal = {
     objective: "Update example",

@@ -10,6 +10,7 @@ on:
       - feat/racing-cinematic-visual-foundation
       - feat/racing-ai-traffic-safety
       - feat/racing-ai-brake-light-feedback
+      - feat/racing-ai-driver-personalities
     paths:
       - "games/astrion-racing/**"
   workflow_dispatch:
@@ -17,7 +18,7 @@ on:
       source_ref:
         description: Racing source branch to inspect (must have passing Godot validation)
         required: true
-        default: feat/astrion-racing-foundation
+        default: feat/racing-ai-driver-personalities
 
 permissions:
   contents: read
@@ -58,6 +59,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           ASTRION_RACING_SOURCE_DIR: racing-source
           ASTRION_RACING_SOURCE_REF: ${{ github.event_name == 'push' && github.ref_name || inputs.source_ref }}
+          ASTRION_EVO_REVIEW_TIMEOUT_MS: '300000'
           ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY }}
           ASTRION_GROQ_FREE_TIER_CONFIRMED: 'true'
           ASTRION_OPENROUTER_API_KEY: ${{ secrets.ASTRION_OPENROUTER_API_KEY }}

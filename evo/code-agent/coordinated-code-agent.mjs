@@ -173,6 +173,12 @@ function parseReview(raw, provider) {
   return value;
 }
 
+export function resolveReviewTimeoutMs(env = process.env) {
+  const requested = Number(env.ASTRION_EVO_REVIEW_TIMEOUT_MS ?? 300_000);
+  if (!Number.isFinite(requested)) return 300_000;
+  return Math.min(300_000, Math.max(30_000, Math.floor(requested)));
+}
+
 export async function generateReviewedCodeProposal({
   task, sourceSnapshot, env = process.env, fetchImpl = fetch,
   store = createCoordinatorStore(), now = () => new Date()
@@ -187,7 +193,7 @@ export async function generateReviewedCodeProposal({
   const cloudflare = assertFreeProvider("cloudflare", env);
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 180_000);
+  const timeout = setTimeout(() => controller.abort(), resolveReviewTimeoutMs(env));
   const boundedFetch = (url, options = {}) => fetchImpl(url, {
     ...options,
     signal: options.signal || controller.signal

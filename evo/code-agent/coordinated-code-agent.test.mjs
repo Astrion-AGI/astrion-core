@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { generateReviewedCodeProposal, attachReviewedProposal } from "./coordinated-code-agent.mjs";
+import { generateReviewedCodeProposal, attachReviewedProposal, resolveReviewTimeoutMs } from "./coordinated-code-agent.mjs";
 import {
   createEngineeringTask, transitionEngineeringTask, recordEngineeringApproval,
   consumeEngineeringApproval, getEngineeringTaskCapabilities
@@ -359,4 +359,12 @@ test("rejects reviewer excerpts that are not exact substrings of the full source
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("bounds the free-tier coordinated review timeout to the workflow safety window", () => {
+  assert.equal(resolveReviewTimeoutMs({}), 300_000);
+  assert.equal(resolveReviewTimeoutMs({ ASTRION_EVO_REVIEW_TIMEOUT_MS: "180000" }), 180_000);
+  assert.equal(resolveReviewTimeoutMs({ ASTRION_EVO_REVIEW_TIMEOUT_MS: "1" }), 30_000);
+  assert.equal(resolveReviewTimeoutMs({ ASTRION_EVO_REVIEW_TIMEOUT_MS: "600000" }), 300_000);
+  assert.equal(resolveReviewTimeoutMs({ ASTRION_EVO_REVIEW_TIMEOUT_MS: "invalid" }), 300_000);
 });

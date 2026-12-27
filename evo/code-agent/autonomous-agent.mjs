@@ -8,7 +8,7 @@ const MAX_REPAIR_ATTEMPTS = 2;
 
 const CODING_INSTRUCTIONS = `You are E.V.O., an autonomous software engineering assistant working in an isolated task worktree.
 Return exactly one JSON object: {"objective":"...","files":[{"path":"...","operation":"create|update|replace","expectedSha":"... for update or replace","content":"complete file content for create/update","search":"exact unique source excerpt for replace","replace":"updated excerpt for replace"}]}.
-Use only the supplied repository files and task. Never invent existing file contents or hashes.
+Use only the supplied repository files and task. Every update/replace path must exactly copy one supplied repositoryFiles[].path value, including its full directory prefix and case; never invent, shorten or normalize a path. Never invent existing file contents or hashes.
 For updates, copy the supplied exact Git blob SHA into expectedSha. For creates, use operation create. For files with reviewContent excerpts, or whenever full updated content would exceed the 2.5 KB proposal bound, use operation replace with a short exact search excerpt contained in one reviewContent item and a bounded replacement; never return the whole large file. The worker verifies the full file SHA, unique search match and deterministic result hash.
 Only modify allowlisted paths under agents/, evo/, product/, research/, prototype/, or games/. Never modify secrets, credentials, package manifests, lockfiles, GitHub workflows, deployment configuration, or dependencies.
 Prefer the smallest coherent change. Include or update tests when appropriate. Do not claim tests passed.
@@ -18,7 +18,7 @@ Return valid JSON only; no markdown fences or commentary.`;
 
 const REPAIR_INSTRUCTIONS = `You are E.V.O., repairing your own proposed code after a test failure in an isolated worktree.
 Return exactly one JSON object: {"objective":"...","files":[{"path":"...","operation":"create|update|replace","expectedSha":"... for update or replace","content":"complete file content for create/update","search":"exact unique source excerpt for replace","replace":"updated excerpt for replace"}]}.
-Use only the supplied files, previous proposal and test output. Never invent file contents or hashes.
+Use only the supplied files, previous proposal and test output. Every update/replace path must exactly copy one supplied currentRepositoryFiles[].path value, including its full directory prefix and case; never invent, shorten or normalize a path. Never invent file contents or hashes.
 For updates, expectedSha must be the exact supplied current Git blob SHA. For files with reviewContent excerpts, or whenever full updated content would exceed the 2.5 KB proposal bound, use operation replace with a short exact search excerpt contained in one excerpt and a bounded replacement; never return the whole large file. For creates, use operation create.
 Only modify allowlisted source/test/documentation paths. Never change dependencies, secrets, manifests, workflows, deployment configuration or permissions.
 Make the smallest repair that addresses the observed failure. If the failure cannot be diagnosed from supplied evidence, return an empty files array.
@@ -32,13 +32,30 @@ function parseTask(raw, snapshots = []) {
   // update/replace to the exact locally inspected source snapshot instead.
   if (value && Array.isArray(value.files)) {
     const sourceByPath = new Map(snapshots.map(file => [file.path, file]));
+    const inspectedPaths = snapshots.map(file => file.path);
     value = {
       ...value,
       files: value.files.map(file => {
-        const source = sourceByPath.get(file?.path);
+        if (!file || typeof file !== "object" || Array.isArray(file)) return file;
+        // Trim accidental surrounding whitespace, but never fuzzy-match or
+        // redirect a model-proposed path to a different repository file.
+        const path = typeof file.path === "string" ? file.path.trim() : file.path;
+        const source = sourceByPath.get(path);
+        if (["update", "replace"].includes(file.operation) && !source) {
+          // Preserve the central write-policy's path/type checks before reporting
+          // a source-snapshot mismatch. This keeps protected-path denials precise.
+          validateCodeTask({
+            objective: value.objective,
+            files: [{ ...file, path, expectedSha: "0".repeat(40) }]
+          });
+          throw new Error(
+            "Model proposed an update/replace path that is not in the exact inspected source snapshot: " +
+            String(path).slice(0, 300) + ". Allowed exact paths: " + inspectedPaths.join(", ")
+          );
+        }
         return source && ["update", "replace"].includes(file.operation)
-          ? { ...file, expectedSha: source.sha }
-          : file;
+          ? { ...file, path, expectedSha: source.sha }
+          : { ...file, path };
       })
     };
   }
