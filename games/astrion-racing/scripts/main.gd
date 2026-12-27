@@ -2509,7 +2509,7 @@ static func calculate_ai_overtake_lane_target(current_lane: float, blocker_lane:
 	for traffic_index in range(nearby_offsets.size()):
 		var candidate_lane := calculate_ai_overtake_lane_target(
 			current_lane, nearby_offsets[traffic_index], nearby_gaps[traffic_index],
-			current_speed - (current_speed - nearby_closing_speeds[traffic_index]),
+			nearby_closing_speeds[traffic_index],
 			driver_personality["pass_patience"], driver_personality["side_bias"], float(index) * 2.1
 		)
 		if absf(candidate_lane - base_lane) > absf(overtake_lane - base_lane):
