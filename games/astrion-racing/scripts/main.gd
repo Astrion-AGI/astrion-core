@@ -249,6 +249,13 @@ static func calculate_ai_corner_brake(current_speed: float, corner_speed_limit: 
 	# Convert the speed overshoot into a bounded brake-lamp demand shared with traffic braking.
 	return clampf(current_speed - corner_speed_limit, 0.0, 14.0)
 
+static func calculate_ai_target_speed(base_speed: float, draft_bonus: float, overtake_bonus: float, aggression: float, traffic_brake: float, top_speed: float, corner_speed_limit: float) -> float:
+	# Slipstream and clean passing can help a rival reach its own performance ceiling,
+	# but must never push it beyond its configured powertrain or the upcoming corner limit.
+	var tactical_boost := (maxf(draft_bonus, 0.0) + maxf(overtake_bonus, 0.0)) * clampf(aggression, 0.0, 1.5)
+	var traffic_adjusted := maxf(base_speed + tactical_boost - maxf(traffic_brake, 0.0), 0.0)
+	return minf(traffic_adjusted, minf(maxf(top_speed, 0.0), maxf(corner_speed_limit, 0.0)))
+
 static func calculate_ai_speed_response(current_speed: float, target_speed: float, acceleration_limit: float, braking_limit: float) -> float:
 	# Use each rival's own powertrain and brake capability rather than one shared response.
 	if target_speed < current_speed:
@@ -1825,13 +1832,20 @@ func _update_opponent_poses(delta: float) -> void:
 		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, opponent_actual_speeds[index] - speed))
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
 		var driver_performance := calculate_ai_driver_performance(index)
-		var target_speed := opponent_speeds[index] + (draft_bonus + overtake_bonus) * driver_aggression - traffic_brake
 		# Slow for the circuit's tighter elliptical bends; accelerate more gently than braking.
 		var corner_speed_limit := calculate_ai_corner_speed_limit(opponent_angles[index])
 		if index < opponent_speed_profiles.size():
 			corner_speed_limit = sample_ai_speed_profile(opponent_speed_profiles[index], opponent_angles[index])
+		var target_speed := calculate_ai_target_speed(
+			opponent_speeds[index],
+			draft_bonus,
+			overtake_bonus,
+			driver_aggression,
+			traffic_brake,
+			driver_performance["top_speed"],
+			corner_speed_limit
+		)
 		var corner_brake := calculate_ai_corner_brake(opponent_actual_speeds[index], corner_speed_limit)
-		target_speed = minf(target_speed, corner_speed_limit)
 		var visible_brake := maxf(traffic_brake, corner_brake)
 		opponent_brake_light_materials[index].emission_energy_multiplier = calculate_ai_brake_light_intensity(visible_brake)
 		var speed_response := calculate_ai_speed_response(
