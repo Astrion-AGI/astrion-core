@@ -31,6 +31,11 @@ func _run_simulation() -> void:
 	_assert(race.camera != null and race.camera.current, "A live chase camera must be active.")
 	_assert(race.opponent_cars.size() == 3, "The baseline race must contain three opponents.")
 	_assert(race.opponent_brake_light_materials.size() == 3, "Every AI rival must expose an independently controlled brake-light material.")
+	var ai_brake_material_ids: Array[int] = []
+	for brake_material in race.opponent_brake_light_materials:
+		ai_brake_material_ids.append(brake_material.get_instance_id())
+	ai_brake_material_ids.sort()
+	_assert(ai_brake_material_ids.size() == 3 and ai_brake_material_ids[0] != ai_brake_material_ids[1] and ai_brake_material_ids[1] != ai_brake_material_ids[2], "Each rival must own a unique brake-light material so one car cannot change another car's lamps.")
 	var forward_at_zero: Vector3 = race._oval_tangent(0.0)
 	var left_at_zero: Vector3 = race._oval_side(0.0)
 	_assert(left_at_zero.dot(Vector3.UP.cross(forward_at_zero)) > 0.99, "The track side vector must point to the driver's left.")
@@ -58,6 +63,8 @@ func _run_simulation() -> void:
 	_assert(RacingMain.calculate_ai_traffic_brake(5.0, 0.8, -4.0) == 0.0, "AI must not brake when the lead car is pulling away.")
 	_assert(RacingMain.calculate_ai_traffic_brake(20.0, 0.8, 24.0) == 0.0, "AI traffic braking must remain inactive outside the safety distance.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_brake_light_intensity(0.0), 1.8), "AI tail lamps must retain their normal night-running intensity.")
+	_assert(is_equal_approx(RacingMain.calculate_ai_brake_light_intensity(-5.0), 1.8), "Negative braking inputs must not dim AI tail lamps below their normal intensity.")
+	_assert(is_equal_approx(RacingMain.calculate_ai_brake_light_intensity(28.0), 5.6), "AI brake-light intensity must saturate at its defined maximum instead of growing without bound.")
 	_assert(RacingMain.calculate_ai_brake_light_intensity(14.0) > RacingMain.calculate_ai_brake_light_intensity(3.5), "AI brake lamps must brighten proportionally to the traffic braking response.")
 	race._set_difficulty(0)
 	_assert(race.opponent_speeds == [40.0, 44.0, 48.0] and race.difficulty_button.text == "AI: EASY" and is_equal_approx(race.ai_tactical_aggression, 0.45), "Easy difficulty must lower opponent speeds and tactical aggression.")
