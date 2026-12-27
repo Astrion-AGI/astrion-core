@@ -11,29 +11,49 @@ const RIVAL_COLORS: Array[Color] = [
 
 var player_progress := 0.0
 var rival_progress: Array[float] = []
+var _cached_size := Vector2.ZERO
+var _cached_center := Vector2.ZERO
+var _cached_radius := Vector2.ZERO
+var _cached_outer := PackedVector2Array()
+var _cached_inner := PackedVector2Array()
 
-func set_race_state(player_angle: float, opponent_angles: Array[float]) -> void:
+func _ready() -> void:
+	resized.connect(_rebuild_track_geometry)
+	_rebuild_track_geometry()
+
+func _rebuild_track_geometry() -> void:
+	_cached_size = size
+	_cached_center = size * 0.5 + Vector2(0.0, 3.0)
+	_cached_radius = Vector2(maxf(size.x * 0.34, 1.0), maxf(size.y * 0.32, 1.0))
+	_cached_outer.clear()
+	_cached_inner.clear()
+	for sample in range(TRACK_SAMPLES + 1):
+		var angle := TAU * float(sample) / float(TRACK_SAMPLES)
+		_cached_outer.append(_track_point(angle, _cached_center, _cached_radius + Vector2(7.0, 7.0)))
+		_cached_inner.append(_track_point(angle, _cached_center, _cached_radius - Vector2(7.0, 7.0)))
+	queue_redraw()
+
+func set_race_state(player_angle: float, opponent_angles: Array) -> void:
 	player_progress = fposmod(player_angle, TAU)
-	rival_progress = opponent_angles.duplicate()
+	if rival_progress.size() != opponent_angles.size():
+		rival_progress.resize(opponent_angles.size())
+	for index in range(opponent_angles.size()):
+		rival_progress[index] = float(opponent_angles[index])
 	queue_redraw()
 
 func _track_point(progress: float, center: Vector2, radius: Vector2) -> Vector2:
 	return center + Vector2(sin(progress) * radius.x, -cos(progress) * radius.y)
 
 func _draw() -> void:
-	var center := size * 0.5 + Vector2(0.0, 3.0)
-	var radius := Vector2(maxf(size.x * 0.34, 1.0), maxf(size.y * 0.32, 1.0))
-	var outer := PackedVector2Array()
-	var inner := PackedVector2Array()
-	for sample in range(TRACK_SAMPLES + 1):
-		var angle := TAU * float(sample) / float(TRACK_SAMPLES)
-		outer.append(_track_point(angle, center, radius + Vector2(7.0, 7.0)))
-		inner.append(_track_point(angle, center, radius - Vector2(7.0, 7.0)))
-	draw_polyline(outer, Color(0.07, 0.12, 0.2, 0.95), 13.0, true)
-	draw_polyline(inner, Color(0.07, 0.12, 0.2, 0.95), 13.0, true)
-	draw_polyline(outer, TRACK_COLOR, 1.2, true)
-	draw_polyline(inner, TRACK_COLOR, 1.2, true)
-	# Start/finish marker at the top of the circuit.
+	if _cached_size != size or _cached_outer.is_empty():
+		_rebuild_track_geometry()
+	var center := _cached_center
+	var radius := _cached_radius
+	# Circuit geometry is cached on resize; the 60 Hz draw only updates moving markers.
+	draw_polyline(_cached_outer, Color(0.07, 0.12, 0.2, 0.95), 13.0, true)
+	draw_polyline(_cached_inner, Color(0.07, 0.12, 0.2, 0.95), 13.0, true)
+	draw_polyline(_cached_outer, TRACK_COLOR, 1.2, true)
+	draw_polyline(_cached_inner, TRACK_COLOR, 1.2, true)
 	var start_point := _track_point(0.0, center, radius)
 	draw_line(start_point + Vector2(-5.0, 0.0), start_point + Vector2(5.0, 0.0), Color(0.95, 0.96, 1.0), 2.0, true)
 	for index in range(rival_progress.size()):
