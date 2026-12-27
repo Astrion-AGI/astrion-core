@@ -156,7 +156,7 @@ func _run_regressions() -> void:
 	for rival_emitters in rival_spray_emitters:
 		_assert(rival_emitters.size() == 2, "Each AI rival must have one spray emitter per rear tyre.")
 		for emitter in rival_emitters:
-			_assert(emitter is GPUParticles3D and not emitter.emitting, "AI tyre spray must use lightweight GPU particles and start disabled.")
+			_assert(emitter is GPUParticles3D and emitter.amount == 10, "AI tyre spray must use lightweight GPU particles with a bounded ten-particle budget.")
 	var camera := race_scene.find_child("PlayerChaseCamera", true, false) as Camera3D
 	_assert(camera != null, "Race scene must create its chase camera.")
 	_assert(camera.current, "Chase camera must be the active camera.")
