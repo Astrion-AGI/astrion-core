@@ -52,6 +52,8 @@ func _run_regressions() -> void:
 	draft_test_state["longitudinal_speed"] = 50.0
 	var normal_coast := BicycleDynamics.step(draft_test_state, {"drag_multiplier": 1.0}, BicycleDynamics.default_parameters(), 1.0 / 60.0)
 	var drafted_coast := BicycleDynamics.step(draft_test_state, {"drag_multiplier": 1.0 / RacingMain.calculate_slipstream_multiplier(8.0, 0.0, 50.0)}, BicycleDynamics.default_parameters(), 1.0 / 60.0)
+	var damaged_coast := BicycleDynamics.step(draft_test_state, {"drag_multiplier": RacingMain.calculate_damage_drag_multiplier(100.0)}, BicycleDynamics.default_parameters(), 1.0 / 60.0)
+	_assert(damaged_coast["longitudinal_speed"] < normal_coast["longitudinal_speed"], "Collision damage must increase aerodynamic drag in the vehicle dynamics model.")
 	_assert(drafted_coast["longitudinal_speed"] > normal_coast["longitudinal_speed"], "Slipstream must reduce aerodynamic drag rather than artificially multiplying engine throttle.")
 	var excessive_draft := BicycleDynamics.step(draft_test_state, {"drag_multiplier": 0.0}, BicycleDynamics.default_parameters(), 1.0 / 60.0)
 	_assert(excessive_draft["longitudinal_speed"] <= 50.0, "Slipstream drag reduction must remain physically bounded.")
