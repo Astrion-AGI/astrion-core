@@ -261,7 +261,13 @@ func _run_simulation() -> void:
 	_assert(hero_vehicle.find_child("FrontLeftWheelPivot", true, false) is Node3D and hero_vehicle.find_child("RearRightWheelPivot", true, false) is Node3D, "Imported wheel hardware must be grouped around steer/spin pivots.")
 	_assert(race.opponent_wheel_meshes.size() == 3, "Each opponent must have an animated wheel set.")
 	_assert(race.opponent_wheel_meshes[0].size() == 8, "Opponent wheel sets must include four tires and four rims.")
-	_assert(race.opponent_cars[0].find_child("OpponentSculptedBody", true, false) is MeshInstance3D, "AI cars must use rounded sports-car body geometry.")
+	var first_ai_body := race.opponent_cars[0].find_child("OpponentSculptedBody", true, false) as MeshInstance3D
+	var second_ai_body := race.opponent_cars[1].find_child("OpponentSculptedBody", true, false) as MeshInstance3D
+	var first_ai_canopy := race.opponent_cars[0].find_child("OpponentGlassCanopy", true, false) as MeshInstance3D
+	var second_ai_canopy := race.opponent_cars[1].find_child("OpponentGlassCanopy", true, false) as MeshInstance3D
+	_assert(first_ai_body != null and first_ai_body.mesh is ArrayMesh and second_ai_body.mesh == first_ai_body.mesh, "AI rivals must share the sculpted multi-section body mesh to preserve geometry quality without duplicating uploads.")
+	_assert(first_ai_canopy != null and first_ai_canopy.mesh is ArrayMesh and second_ai_canopy.mesh == first_ai_canopy.mesh, "AI rivals must share the tapered hypercar canopy mesh.")
+	_assert(first_ai_body.material_override != second_ai_body.material_override, "Each rival must retain its own paint material and identity.")
 	var ai_front_lamps := 0
 	var ai_splitters := 0
 	var ai_rear_wings := 0
