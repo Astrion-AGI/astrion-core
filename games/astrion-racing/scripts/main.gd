@@ -153,6 +153,12 @@ static func calculate_ai_apex_offset(progress_angle: float, maximum_shift: float
 	var corner_weight := clampf((1.0 / maxf(radius, 1.0) - 1.0 / broad_radius) / (1.0 / tight_radius - 1.0 / broad_radius), 0.0, 1.0)
 	return -clampf(maximum_shift, 0.0, 1.5) * corner_weight
 
+static func calculate_ai_predictive_apex_offset(progress_angle: float, maximum_shift: float = 1.1, preview_angle: float = 0.18) -> float:
+	# Begin moving toward the next tighter apex before reaching its curvature peak.
+	var current_apex := calculate_ai_apex_offset(progress_angle, maximum_shift)
+	var preview_apex := calculate_ai_apex_offset(progress_angle + clampf(preview_angle, 0.0, 0.5), maximum_shift)
+	return lerpf(current_apex, minf(current_apex, preview_apex), 0.45)
+
 static func calculate_ai_lane_conflict_penalty(candidate_offset: float, occupied_offset: float, longitudinal_gap: float, relative_closing_speed: float = 0.0, safety_distance: float = 14.0) -> float:
 	# Expand the prediction horizon for fast-closing traffic so a rival starts
 	# avoiding a convergence before it becomes an immediate collision threat.
@@ -1769,7 +1775,7 @@ func _update_opponent_pose(index: int, delta: float = 0.0) -> void:
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
 	var base_lane := calculate_ai_lane_offset(opponent_offsets[index], opponent_angles[index], float(index) * 2.1)
-	base_lane += calculate_ai_apex_offset(opponent_angles[index], calculate_ai_driver_apex_shift(index))
+	base_lane += calculate_ai_predictive_apex_offset(opponent_angles[index], calculate_ai_driver_apex_shift(index))
 	var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle)).length(), 1.0)
 	var player_gap := wrapf(track_angle - opponent_angles[index], -PI, PI) * local_radius
 	var nearby_offsets: Array[float] = []
