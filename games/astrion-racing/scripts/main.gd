@@ -74,6 +74,7 @@ var player_wheel_meshes: Array[MeshInstance3D] = []
 var player_wheel_spin_pivots: Array[Node3D] = []
 var player_front_wheel_pivots: Array[Node3D] = []
 var opponent_wheel_meshes: Array[Array] = []
+var opponent_brake_light_materials: Array[StandardMaterial3D] = []
 var race_finished := false
 var finish_panel: PanelContainer
 var finish_label: Label
@@ -153,6 +154,10 @@ static func calculate_ai_traffic_brake(gap_ahead: float, lane_gap: float, closin
 	var distance_urgency := 1.0 - clampf((gap_ahead - 3.0) / 9.0, 0.0, 1.0)
 	var closing_urgency := clampf(closing_speed / 24.0, 0.0, 1.0)
 	return clampf(distance_urgency * closing_urgency * 14.0, 0.0, 14.0)
+
+static func calculate_ai_brake_light_intensity(traffic_brake: float) -> float:
+	# Keep tail lamps visible at cruise and brighten them proportionally under braking.
+	return 1.8 + clampf(traffic_brake / 14.0, 0.0, 1.0) * 3.8
 
 func _ready() -> void:
 	physics_parameters["max_speed"] = MAX_SPEED
@@ -1573,6 +1578,7 @@ func _build_opponents() -> void:
 		taillight_material.emission_enabled = true
 		taillight_material.emission = Color(1.0, 0.018, 0.008)
 		taillight_material.emission_energy_multiplier = 1.8
+		opponent_brake_light_materials.append(taillight_material)
 		for x in [-0.62, 0.62]:
 			var headlight := _add_box_part(opponent, Vector3(0.48, 0.075, 0.07), Vector3(x, 0.36, -1.93), Color.WHITE, 0.2)
 			headlight.name = "ASTRIONOpponentHeadlight"
@@ -1636,6 +1642,7 @@ func _update_opponent_poses(delta: float) -> void:
 		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap))
 		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, opponent_actual_speeds[index] - speed))
 		var target_speed := opponent_speeds[index] + (draft_bonus + overtake_bonus) * ai_tactical_aggression - traffic_brake
+		opponent_brake_light_materials[index].emission_energy_multiplier = calculate_ai_brake_light_intensity(traffic_brake)
 		opponent_actual_speeds[index] = move_toward(opponent_actual_speeds[index], target_speed, 2.4 * delta)
 		opponent_angles[index] += opponent_actual_speeds[index] * delta / local_radius
 		var wheel_step := opponent_actual_speeds[index] * delta / 0.36
