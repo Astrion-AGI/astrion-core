@@ -159,6 +159,18 @@ static func calculate_ai_brake_light_intensity(traffic_brake: float) -> float:
 	# Keep tail lamps visible at cruise and brighten them proportionally under braking.
 	return 1.8 + clampf(traffic_brake / 14.0, 0.0, 1.0) * 3.8
 
+static func calculate_ai_corner_speed_limit(progress_angle: float, lateral_acceleration_limit: float = 24.0) -> float:
+	# Ellipse curvature radius: (a²sin²θ + b²cos²θ)^(3/2) / (a·b).
+	# Use a bounded lateral-acceleration envelope so rivals lift before tighter bends.
+	if lateral_acceleration_limit <= 0.0:
+		return 0.0
+	var angle := progress_angle - PI * 0.5
+	var sin_angle := sin(angle)
+	var cos_angle := cos(angle)
+	var radius_term := pow(pow(TRACK_RADIUS_X, 2.0) * sin_angle * sin_angle + pow(TRACK_RADIUS_Z, 2.0) * cos_angle * cos_angle, 1.5)
+	var curvature_radius := radius_term / (TRACK_RADIUS_X * TRACK_RADIUS_Z)
+	return sqrt(maxf(curvature_radius, 0.0) * lateral_acceleration_limit)
+
 func _ready() -> void:
 	physics_parameters["max_speed"] = MAX_SPEED
 	physics_state = BicycleDynamics.default_state()
@@ -1642,8 +1654,11 @@ func _update_opponent_poses(delta: float) -> void:
 		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap))
 		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, opponent_actual_speeds[index] - speed))
 		var target_speed := opponent_speeds[index] + (draft_bonus + overtake_bonus) * ai_tactical_aggression - traffic_brake
+		# Slow for the circuit's tighter elliptical bends; accelerate more gently than braking.
+		target_speed = minf(target_speed, calculate_ai_corner_speed_limit(opponent_angles[index]))
 		opponent_brake_light_materials[index].emission_energy_multiplier = calculate_ai_brake_light_intensity(traffic_brake)
-		opponent_actual_speeds[index] = move_toward(opponent_actual_speeds[index], target_speed, 2.4 * delta)
+		var speed_response := 9.0 if target_speed < opponent_actual_speeds[index] else 2.4
+		opponent_actual_speeds[index] = move_toward(opponent_actual_speeds[index], target_speed, speed_response * delta)
 		opponent_angles[index] += opponent_actual_speeds[index] * delta / local_radius
 		var wheel_step := opponent_actual_speeds[index] * delta / 0.36
 		for wheel in opponent_wheel_meshes[index]:
