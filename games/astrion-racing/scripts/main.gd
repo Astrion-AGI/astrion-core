@@ -1907,7 +1907,6 @@ func _update_opponent_poses(delta: float) -> void:
 		if index < opponent_speed_profiles.size():
 			corner_speed_limit = sample_ai_speed_profile(opponent_speed_profiles[index], angle_snapshot[index])
 		corner_speed_limit *= sqrt(skill_factor)
-		var player_lane_gap := absf(lateral_offset - lane_snapshot[index])
 		var ai_nitro := should_activate_ai_nitro(player_gap_ahead, player_lane_gap, corner_speed_limit, traffic_brake, speed_snapshot[index], opponent_nitro_charges[index])
 		opponent_nitro_active[index] = ai_nitro
 		opponent_nitro_charges[index] = calculate_ai_nitro_charge(opponent_nitro_charges[index], ai_nitro, delta)
