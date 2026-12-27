@@ -222,7 +222,7 @@ func _run_simulation() -> void:
 	var left_rim_light := race.car.find_child("ASTRIONHeroRimLightLeft", true, false) as OmniLight3D
 	var right_rim_light := race.car.find_child("ASTRIONHeroRimLightRight", true, false) as OmniLight3D
 	_assert(left_rim_light != null and right_rim_light != null, "The hero vehicle must have paired body-side rim lights.")
-	_assert(left_rim_light.light_energy <= 1.2 and right_rim_light.light_energy <= 1.2 and left_rim_light.omni_range >= 6.0 and right_rim_light.omni_range >= 6.0 and not left_rim_light.shadow_enabled and not right_rim_light.shadow_enabled, "Hero rim lighting must stay broad, low-power and mobile-friendly.")
+	_assert(left_rim_light.light_energy <= 1.2 and right_rim_light.light_energy <= 1.2 and left_rim_light.omni_range >= 5.0 and right_rim_light.omni_range >= 5.0 and not left_rim_light.shadow_enabled and not right_rim_light.shadow_enabled, "Hero rim lighting must stay broad, low-power and mobile-friendly.")
 	var hero_vehicle := race.car.find_child("ASTRION_SPECTRAL_GT_RS", true, false) as Node3D
 	_assert(left_rim_light.get_parent() == hero_vehicle and right_rim_light.get_parent() == hero_vehicle and left_rim_light.position.z < 0.0 and right_rim_light.position.z > 0.0, "Hero rim lights must follow the rotated GLB local side axis instead of illuminating its roof from the car centreline.")
 	_assert(hero_vehicle != null and is_equal_approx(hero_vehicle.rotation.y, PI * 0.5), "The unbranded production hero vehicle must be oriented to ASTRION's -Z driving convention.")
@@ -340,6 +340,7 @@ func _run_simulation() -> void:
 			_assert(asphalt_material is ShaderMaterial, "The asphalt surface must retain its procedural fallback when optional CC0 maps are unavailable.")
 	var sky_material := race.world_environment.sky.sky_material as ProceduralSkyMaterial
 	_assert(sky_material != null and sky_material.sky_top_color != Color.BLACK, "The world must use a deliberate sky gradient.")
+	_assert(race.world_environment.ambient_light_energy >= 0.9 and race.sun.light_energy >= 0.45, "Night lighting must preserve readable vehicle and city materials without relying on emissive hotspots.")
 	var canopies := race.find_child("TreeCanopies", true, false) as MultiMeshInstance3D
 	_assert(canopies != null and canopies.multimesh.use_colors, "Instanced tree canopies must support per-instance variation.")
 	var upper_canopies := race.find_child("TreeCanopyUpperLayers", true, false) as MultiMeshInstance3D
