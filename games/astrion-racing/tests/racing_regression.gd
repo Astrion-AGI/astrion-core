@@ -112,6 +112,9 @@ func _run_regressions() -> void:
 	var coasting_speed := RacingMain.calculate_speed(30.0, 0.0, 0.0, 1.0)
 	assert(coasting_speed < 30.0, "Coasting must reduce speed.")
 
+	assert(is_equal_approx(RacingMain.calculate_wet_corner_speed_limit(60.0, 1.0), 60.0), "AI corner speed must remain unchanged on dry asphalt.")
+	assert(is_equal_approx(RacingMain.calculate_wet_corner_speed_limit(60.0, 0.81), 54.0), "AI corner speed must scale with the square root of available wet grip.")
+	assert(RacingMain.calculate_wet_corner_speed_limit(60.0, 0.55) < 60.0, "AI rivals must reduce corner speed on slippery puddles.")
 	var dry_surface_grip := RacingMain.calculate_wet_surface_grip(0.0, 0.0)
 	var puddle_grip_samples: Array[float] = []
 	for sample_x in range(-40, 41, 2):
