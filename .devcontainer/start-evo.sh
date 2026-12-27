@@ -91,10 +91,10 @@ if [[ -f "$PIDFILE" ]]; then
 fi
 
 # Repair missing dependencies or Chromium in an existing Codespace.
-if ! node --input-type=module -e "import { chromium } from 'playwright'; import { existsSync } from 'node:fs'; await import('@sentry/node'); process.exit(existsSync(chromium.executablePath()) ? 0 : 1)" 2>/dev/null; then
-  if ! node -e "import('playwright').then(() => process.exit(0)).catch(() => process.exit(1))"; then
-    npm install --no-audit --no-fund
-  fi
+if ! node --input-type=module -e "await import('playwright'); await import('@sentry/node')" 2>/dev/null; then
+  npm install --no-audit --no-fund
+fi
+if ! node --input-type=module -e "import { chromium } from 'playwright'; import { existsSync } from 'node:fs'; process.exit(existsSync(chromium.executablePath()) ? 0 : 1)" 2>/dev/null; then
   npx playwright install --with-deps chromium
 fi
 
