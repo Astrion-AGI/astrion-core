@@ -180,7 +180,8 @@ test("rejects uninspected proposal paths with an explicit source-snapshot diagno
     files: source,
     env,
     fetchImpl: fetchFor(proposal)
-  }), /not in the exact inspected source snapshot: .*not-inspected\\.gd.*Allowed exact paths:/);
+  }), error => error.message.includes("not in the exact inspected source snapshot") &&
+    error.message.includes("not-inspected.gd") && error.message.includes("Allowed exact paths:"));
 });
 
 test("binds model-proposed update hashes to the exact inspected source snapshot", async () => {
