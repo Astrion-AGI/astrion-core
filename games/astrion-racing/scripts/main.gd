@@ -92,6 +92,7 @@ var opponent_lane_offsets: Array[float] = []
 var opponent_actual_speeds: Array[float] = []
 var opponent_tire_wear: Array[float] = []
 var opponent_tire_temperature: Array[float] = []
+var opponent_tire_compounds: Array[int] = []
 var opponent_nitro_charges: Array[float] = []
 var opponent_nitro_active: Array[bool] = []
 var opponent_nitro_flames: Array[Array] = []
@@ -306,6 +307,20 @@ static func calculate_ai_tire_wear_rate(vehicle_speed: float, corner_load_ratio:
 	var corner_load := clampf(corner_load_ratio, 0.0, 1.0)
 	var brake_ratio := clampf(brake_demand, 0.0, 1.0)
 	return speed_ratio * (0.006 + corner_load * 0.018 + brake_ratio * 0.012)
+
+static func calculate_tire_compound_wear_multiplier(compound_index: int) -> float:
+	# Soft tires trade short-run grip for faster degradation; hard tires favor endurance.
+	match clampi(compound_index, 0, 2):
+		0:
+			return 1.35
+		1:
+			return 1.0
+		_:
+			return 0.78
+
+static func calculate_tire_compound_grip(condition_grip: float, compound_index: int) -> float:
+	var grip_multiplier := 1.035 if compound_index == 0 else 1.0 if compound_index == 1 else 0.975
+	return clampf(condition_grip * grip_multiplier, 0.55, 1.04)
 
 static func calculate_ai_tire_temperature_step(current_temperature: float, corner_load_ratio: float, brake_demand: float, vehicle_speed: float, delta: float, ambient_temperature: float = 24.0) -> float:
 	if delta <= 0.0:
@@ -2636,6 +2651,8 @@ func _build_opponents() -> void:
 		opponent_actual_speeds.append(opponent_speeds[index])
 		opponent_tire_wear.append(0.0)
 		opponent_tire_temperature.append(70.0)
+		# Patient driver uses hard, balanced driver medium, assertive driver soft.
+		opponent_tire_compounds.append(2 if index == 0 else 1 if index == 1 else 0)
 		opponent_nitro_charges.append(100.0)
 		opponent_nitro_active.append(false)
 		_update_opponent_pose(index)
@@ -2765,9 +2782,9 @@ func _update_opponent_poses(delta: float) -> void:
 		var opponent_wet_grip := calculate_wet_surface_grip(opponent_surface_point.x, opponent_surface_point.z)
 		var ai_corner_load := clampf((speed_snapshot[index] * speed_snapshot[index] / local_radius) / 24.0, 0.0, 1.0)
 		var ai_brake_demand := clampf(traffic_brake, 0.0, 1.0)
-		opponent_tire_wear[index] = clampf(opponent_tire_wear[index] + calculate_ai_tire_wear_rate(speed_snapshot[index], ai_corner_load, ai_brake_demand) * delta, 0.0, 100.0)
+		opponent_tire_wear[index] = clampf(opponent_tire_wear[index] + calculate_ai_tire_wear_rate(speed_snapshot[index], ai_corner_load, ai_brake_demand) * calculate_tire_compound_wear_multiplier(opponent_tire_compounds[index]) * delta, 0.0, 100.0)
 		opponent_tire_temperature[index] = calculate_ai_tire_temperature_step(opponent_tire_temperature[index], ai_corner_load, ai_brake_demand, speed_snapshot[index], delta)
-		var opponent_tire_grip := calculate_tire_condition_grip(opponent_tire_wear[index], opponent_tire_temperature[index])
+		var opponent_tire_grip := calculate_tire_compound_grip(calculate_tire_condition_grip(opponent_tire_wear[index], opponent_tire_temperature[index]), opponent_tire_compounds[index])
 		var opponent_combined_grip := opponent_wet_grip * opponent_tire_grip
 		corner_speed_limit = calculate_wet_corner_speed_limit(corner_speed_limit, opponent_combined_grip)
 		var ai_nitro := should_activate_ai_nitro(player_gap_ahead, player_lane_gap, corner_speed_limit, traffic_brake, speed_snapshot[index], opponent_nitro_charges[index], opponent_nitro_active[index])
