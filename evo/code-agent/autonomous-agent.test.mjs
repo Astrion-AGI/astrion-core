@@ -154,3 +154,17 @@ test("uses exact bounded review excerpts instead of sending large full files to 
   });
   assert.equal(Object.hasOwn(modelFile, "content"), false);
 });
+
+test("binds model-proposed update hashes to the exact inspected source snapshot", async () => {
+  const proposal = {
+    objective: "Update example",
+    files: [{ path: source[0].path, operation: "update", expectedSha: "model-invented", content: "export const newValue = 3;\n" }]
+  };
+  const task = await generateCodeTask({
+    goal: "Update the example module",
+    files: source,
+    env,
+    fetchImpl: fetchFor(proposal)
+  });
+  assert.equal(task.files[0].expectedSha, sha);
+});
