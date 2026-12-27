@@ -1993,6 +1993,18 @@ func _build_opponents() -> void:
 		headlight_material.emission_enabled = true
 		headlight_material.emission = Color(0.38, 0.68, 1.0)
 		headlight_material.emission_energy_multiplier = 2.2
+		# A single broad, shadowless beam per rival lights the road without adding
+		# two separate dynamic lights to every AI vehicle on mobile hardware.
+		var headlight_beam := SpotLight3D.new()
+		headlight_beam.name = "ASTRIONOpponentHeadlightBeam"
+		headlight_beam.position = Vector3(0.0, 0.34, -2.0)
+		headlight_beam.light_color = Color(0.72, 0.84, 1.0)
+		headlight_beam.light_energy = 2.4
+		headlight_beam.spot_range = 38.0
+		headlight_beam.spot_angle = 42.0
+		headlight_beam.spot_angle_attenuation = 1.4
+		headlight_beam.shadow_enabled = false
+		opponent.add_child(headlight_beam)
 		var taillight_material := _material(Color(0.95, 0.035, 0.025), 0.22)
 		taillight_material.emission_enabled = true
 		taillight_material.emission = Color(1.0, 0.018, 0.008)
