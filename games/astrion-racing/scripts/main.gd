@@ -1544,8 +1544,10 @@ func _set_difficulty(index: int) -> void:
 		difficulty_button.text = "AI: " + names[difficulty_level]
 
 func _resolve_auto_quality() -> int:
-	# Conservative mobile default; the A07 is a test target, not a graphics ceiling.
-	return 1 if OS.get_name() == "Android" else 2
+	# Start Android on Balanced rather than Performance: the Galaxy A07's
+	# Vulkan-capable Mali-G57 class hardware can use the Mobile renderer's
+	# shadow and glow path. Performance remains selectable if profiling needs it.
+	return 2 if OS.get_name() == "Android" else 2
 
 func _apply_quality(profile: int) -> void:
 	# Tiered visual effects: keep the Android Compatibility path conservative,
