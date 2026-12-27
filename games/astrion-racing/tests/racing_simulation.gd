@@ -16,6 +16,9 @@ func _initialize() -> void:
 func _run_simulation() -> void:
 	_assert(RacingMain.resolve_auto_quality_for_platform(true) == 2, "Android Auto quality must start on Balanced rather than the reduced Performance preset.")
 	_assert(RacingMain.resolve_auto_quality_for_platform(false) == 2, "Desktop Auto quality must retain the Balanced baseline.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(0.0, false), 18.0), "The chase camera must retain a stable baseline road preview at rest.")
+	_assert(RacingMain.calculate_camera_lookahead(75.0, false) > RacingMain.calculate_camera_lookahead(20.0, false), "The chase camera must reveal more road as vehicle speed rises.")
+	_assert(RacingMain.calculate_camera_lookahead(75.0, true) > RacingMain.calculate_camera_lookahead(75.0, false), "Nitro must extend the chase camera horizon for high-speed visibility.")
 	_assert(RacingMain.calculate_chassis_pitch(8.0) > 0.0, "Acceleration must produce a subtle rearward weight-transfer pitch cue.")
 	_assert(RacingMain.calculate_chassis_pitch(-20.0) < 0.0, "Braking must produce a forward weight-transfer pitch cue.")
 	_assert(RacingMain.calculate_chassis_roll(0.7, 0.0) < 0.0, "Left steering must produce an outward body-roll cue.")
@@ -78,6 +81,8 @@ func _run_simulation() -> void:
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 5.0, 12.0) > RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 5.0, -12.0), "AI lane planning must prioritize converging traffic over cars pulling away.")
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 3.0, 12.0) > RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 9.0, 12.0), "AI lane planning must prioritize the shorter time-to-contact when closing speeds match.")
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 14.0) == 0.0, "Distant traffic must not reserve a lane outside the safety horizon.")
+	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 20.0, 12.0) > 0.0, "Fast-closing traffic must reserve a lane before entering the immediate collision horizon.")
+	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 33.0, 24.0) == 0.0, "Predictive lane avoidance must remain bounded at extreme closing speeds.")
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 3.0, 0.0) == 0.0, "Traffic in a safely separated lane must not block a candidate.")
 	var tactical_lane := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.8, 0.0, 0.0, no_nearby_cars)
 	_assert(is_equal_approx(tactical_lane, RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.8, 0.0, 0.0, no_nearby_cars)), "Tactical lane selection must be deterministic for an identical race state.")

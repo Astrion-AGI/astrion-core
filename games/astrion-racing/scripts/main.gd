@@ -97,6 +97,10 @@ static func calculate_camera_fov(vehicle_speed: float, nitro_active: bool) -> fl
 		return CAMERA_NITRO_FOV
 	return CAMERA_BASE_FOV + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * CAMERA_SPEED_FOV_GAIN
 
+static func calculate_camera_lookahead(vehicle_speed: float, nitro_active: bool) -> float:
+	# Extend the road preview as speed rises, with an extra horizon during nitro.
+	return 18.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 8.0 + (4.0 if nitro_active else 0.0)
+
 static func calculate_speed(current_speed: float, throttle: float, brake_input: float, delta: float) -> float:
 	# Brake takes priority if both pedals are held.
 	if brake_input > 0.0:
@@ -150,12 +154,13 @@ static func calculate_ai_apex_offset(progress_angle: float, maximum_shift: float
 	return -clampf(maximum_shift, 0.0, 1.5) * corner_weight
 
 static func calculate_ai_lane_conflict_penalty(candidate_offset: float, occupied_offset: float, longitudinal_gap: float, relative_closing_speed: float = 0.0, safety_distance: float = 14.0) -> float:
-	# A car is a lane conflict only while it is close in both track distance and lateral space.
-	# Imminent convergence receives a stronger penalty than traffic that is pulling away.
-	if safety_distance <= 0.0 or absf(longitudinal_gap) >= safety_distance:
+	# Expand the prediction horizon for fast-closing traffic so a rival starts
+	# avoiding a convergence before it becomes an immediate collision threat.
+	var predictive_distance := clampf(safety_distance + maxf(relative_closing_speed, 0.0) * 1.25, safety_distance, 32.0)
+	if predictive_distance <= 0.0 or absf(longitudinal_gap) >= predictive_distance:
 		return 0.0
 	var lateral_weight := 1.0 - clampf((absf(candidate_offset - occupied_offset) - 1.4) / 1.0, 0.0, 1.0)
-	var longitudinal_weight := 1.0 - clampf(absf(longitudinal_gap) / safety_distance, 0.0, 1.0)
+	var longitudinal_weight := 1.0 - clampf(absf(longitudinal_gap) / predictive_distance, 0.0, 1.0)
 	var convergence_weight := 0.35
 	if relative_closing_speed < -0.5:
 		convergence_weight = 0.0
@@ -354,7 +359,7 @@ func _build_camera() -> void:
 	camera.position = Vector3(0.0, 4.0, 7.0)
 	camera.fov = CAMERA_BASE_FOV
 	car.add_child(camera)
-	camera.look_at(car.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	camera.look_at(car.global_position + (-car.global_transform.basis.z.normalized()) * calculate_camera_lookahead(0.0, false) + Vector3.UP * 1.2, Vector3.UP)
 	camera.current = true
 
 func _build_world() -> void:
@@ -2230,6 +2235,9 @@ func _process(delta: float) -> void:
 	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
 	var target_fov := calculate_camera_fov(speed, nitro_active)
 	camera.fov = lerpf(camera.fov, target_fov, minf(delta * 4.0, 1.0))
+	var camera_forward := -car.global_transform.basis.z.normalized()
+	var camera_target := car.global_position + camera_forward * calculate_camera_lookahead(speed, nitro_active) + Vector3.UP * 1.2
+	camera.look_at(camera_target, Vector3.UP)
 	for flame in nitro_flames:
 		flame.visible = nitro_active
 	# Rotate the wheel meshes from travelled distance; no animation nodes or physics bodies needed.
