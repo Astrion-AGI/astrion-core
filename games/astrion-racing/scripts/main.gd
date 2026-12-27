@@ -1543,11 +1543,12 @@ func _set_difficulty(index: int) -> void:
 		var names := ["EASY", "NORMAL", "HARD"]
 		difficulty_button.text = "AI: " + names[difficulty_level]
 
+static func resolve_auto_quality_for_platform(is_android: bool) -> int:
+	# Android starts on Balanced; Performance remains selectable if profiling needs it.
+	return 2
+
 func _resolve_auto_quality() -> int:
-	# Start Android on Balanced rather than Performance: the Galaxy A07's
-	# Vulkan-capable Mali-G57 class hardware can use the Mobile renderer's
-	# shadow and glow path. Performance remains selectable if profiling needs it.
-	return 2 if OS.get_name() == "Android" else 2
+	return resolve_auto_quality_for_platform(OS.get_name() == "Android")
 
 func _apply_quality(profile: int) -> void:
 	# Tiered visual effects: keep the Android Compatibility path conservative,
