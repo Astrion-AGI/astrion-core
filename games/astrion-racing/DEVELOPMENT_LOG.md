@@ -270,3 +270,9 @@
 - Added deterministic assertions for the Android Auto quality baseline and both hero-car headlights.
 - Poly Haven's official API and CC0 licence were rechecked for the Asphalt 02 PBR set. Exact 2K diffuse, OpenGL normal, and roughness maps are available; import is pending because the repository workflow currently supports text writes only and binary asset transfer needs a separate approved path.
 - Validation is pending in GitHub Actions run #202. No on-device FPS or visual-quality claim is made until the A07 is measured.
+
+
+## 2026-12-27 — Deterministic AI racing-line behaviour
+- Replaced fixed-rail opponent placement with a restrained, per-driver racing-line offset that evolves with track progress and a stable driver phase.
+- The adjustment is deterministic, bounded to 0.42 m around each driver's assigned lane, and adds visible line variation without introducing random state or changing opponent pace presets.
+- Added regression checks for deterministic repeatability, non-zero line variation and the strict lane envelope.
