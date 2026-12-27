@@ -115,17 +115,18 @@ static func calculate_player_lateral_target_velocity(steer_input: float, vehicle
 	var speed_factor := clampf(vehicle_speed, 0.0, MAX_SPEED) * 0.0624
 	return clampf(steer_input, -1.0, 1.0) * speed_factor * (1.35 if drift else 1.0)
 
-static func calculate_player_lateral_grip(vehicle_speed: float, drift: bool, brake_demand: float = 0.0, steer_demand: float = 0.0) -> float:
+static func calculate_player_lateral_grip(vehicle_speed: float, drift: bool, brake_demand: float = 0.0, steer_demand: float = 0.0, throttle_demand: float = 0.0) -> float:
 	# Grip eases down progressively at speed, while drift deliberately releases more rear grip.
-	# Braking and cornering share a tire-load budget, so simultaneous hard inputs
-	# naturally reduce lateral response instead of granting unlimited combined grip.
+	# Braking, drive traction and cornering share a tire-load budget, so combined
+	# inputs reduce lateral response instead of granting unlimited grip in every axis.
 	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
 	var normal_grip := lerpf(1.0, 0.86, speed_ratio)
 	var drift_grip := lerpf(0.52, 0.42, speed_ratio)
 	var base_grip := drift_grip if drift else normal_grip
 	var braking_ratio := clampf(brake_demand, 0.0, 1.0)
 	var steering_ratio := clampf(absf(steer_demand), 0.0, 1.0)
-	var combined_force_factor := sqrt(maxf(0.25, 1.0 - braking_ratio * braking_ratio * 0.55 - steering_ratio * steering_ratio * 0.12))
+	var throttle_ratio := clampf(throttle_demand, 0.0, 1.0)
+	var combined_force_factor := sqrt(maxf(0.25, 1.0 - braking_ratio * braking_ratio * 0.55 - steering_ratio * steering_ratio * 0.12 - throttle_ratio * throttle_ratio * 0.08))
 	return base_grip * combined_force_factor
 
 static func calculate_countersteer_recovery_multiplier(steer_input: float, lateral_velocity_input: float, drift: bool) -> float:
@@ -2165,7 +2166,7 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		track_angle += speed * PHYSICS_STEP / local_radius
 
 		# Arcade lateral inertia: drift mode lowers lateral grip and lets the rear slide longer.
-		var lateral_grip := calculate_player_lateral_grip(speed, drift, brake_input, steer_input)
+		var lateral_grip := calculate_player_lateral_grip(speed, drift, brake_input, steer_input, throttle)
 		var target_lateral_velocity := calculate_player_lateral_target_velocity(steer_input, speed, drift)
 		var recovery_assist := calculate_countersteer_recovery_multiplier(steer_input, lateral_velocity, drift)
 		lateral_velocity = move_toward(
