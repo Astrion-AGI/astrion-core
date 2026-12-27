@@ -32,6 +32,19 @@ func _run_regressions() -> void:
 	var coasting_speed := RacingMain.calculate_speed(30.0, 0.0, 0.0, 1.0)
 	assert(coasting_speed < 30.0, "Coasting must reduce speed.")
 
+	# Tactical AI must leave a blocked lane when a rival is closing, but avoid
+	# unnecessary weaving when traffic is clear or moving away.
+	var clear_lane := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.0, 40.0, 0.0, [])
+	assert(is_zero_approx(clear_lane), "AI must hold its racing line when the road ahead is clear.")
+	var closing_rival_lane := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.0, 5.0, 0.0, [], [], [], 12.0)
+	assert(absf(closing_rival_lane) >= 2.6, "AI must select a separate tactical lane when a rival is close and closing.")
+	var receding_rival_lane := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.0, 5.0, 0.0, [], [], [], -12.0)
+	assert(is_zero_approx(receding_rival_lane), "AI must not weave away from a rival that is pulling away.")
+	var blocked_by_two_rivals := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.7, 7.0, 0.0, [0.0, 2.7], [6.0, -4.0], [9.0, -3.0], 8.0)
+	assert(absf(blocked_by_two_rivals) >= 2.6, "AI must consider multiple rival lanes and choose a safer passing corridor.")
+	assert(RacingMain.should_switch_ai_lane(12.0, 5.0), "AI must accept a meaningful safety improvement.")
+	assert(not RacingMain.should_switch_ai_lane(8.0, 5.0), "AI must reject marginal lane changes to prevent weaving.")
+
 	var race_scene: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(race_scene)
 	await process_frame
@@ -41,6 +54,6 @@ func _run_regressions() -> void:
 	var skyline_architecture := race_scene.find_child("ASTRIONCityArchitectureDetails", true, false) as MultiMeshInstance3D
 	assert(skyline_architecture != null and skyline_architecture.multimesh.instance_count >= 700, "Skyline must retain the batched facade spandrels and vertical mullions across the tower ring.")
 
-	print("ASTRION Racing regression checks passed: steering, acceleration, braking, coasting, speed cap, speed-reactive camera framing and active camera.")
+	print("ASTRION Racing regression checks passed: vehicle controls, camera, tactical lane selection, closing/receding traffic, multi-rival passing and lane-change hysteresis.")
 	race_scene.queue_free()
 	quit()
