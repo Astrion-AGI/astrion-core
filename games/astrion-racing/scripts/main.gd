@@ -104,6 +104,7 @@ var race_position_label: Label
 var nitro_label: Label
 var damage_label: Label
 var tire_condition_label: Label
+var tire_compound_selector: OptionButton
 var near_miss_label: Label
 var near_miss_flash_remaining := 0.0
 var previous_opponent_pass_gaps: Array[float] = []
@@ -322,6 +323,9 @@ static func calculate_tire_compound_wear_multiplier(compound_index: int) -> floa
 static func calculate_tire_compound_grip(condition_grip: float, compound_index: int) -> float:
 	var grip_multiplier := 1.035 if compound_index == 0 else 1.0 if compound_index == 1 else 0.975
 	return clampf(condition_grip * grip_multiplier, 0.55, 1.04)
+
+static func calculate_compound_tire_wear_rate(base_rate: float, compound_index: int) -> float:
+	return maxf(base_rate, 0.0) * calculate_tire_compound_wear_multiplier(compound_index)
 
 static func calculate_tire_compound_temperature_factor(temperature: float, compound_index: int) -> float:
 	# Soft rubber works hottest; hard rubber reaches its useful window earlier.
@@ -2986,6 +2990,16 @@ func _build_hud() -> void:
 	tire_condition_label.add_theme_font_size_override("font_size", 14)
 	tire_condition_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
 	info_column.add_child(tire_condition_label)
+	tire_compound_selector = OptionButton.new()
+	tire_compound_selector.name = "PlayerTireCompoundSelector"
+	tire_compound_selector.custom_minimum_size = Vector2(150.0, 32.0)
+	tire_compound_selector.add_item("SOFT • peak grip", 0)
+	tire_compound_selector.add_item("MEDIUM • balanced", 1)
+	tire_compound_selector.add_item("HARD • endurance", 2)
+	tire_compound_selector.select(player_tire_compound)
+	tire_compound_selector.item_selected.connect(_on_player_tire_compound_selected)
+	_style_hud_button(tire_compound_selector, Color(0.08, 0.72, 1.0))
+	info_column.add_child(tire_compound_selector)
 	damage_label.add_theme_font_size_override("font_size", 16)
 	damage_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
 	info_column.add_child(damage_label)
@@ -3176,6 +3190,13 @@ func _set_touch_drift(value: bool) -> void:
 func _set_touch_nitro(value: bool) -> void:
 	touch_nitro = value
 
+func _on_player_tire_compound_selected(index: int) -> void:
+	if race_started:
+		return
+	player_tire_compound = clampi(index, 0, 2)
+	if tire_compound_selector != null:
+		tire_compound_selector.select(player_tire_compound)
+
 func _on_quality_selected(index: int) -> void:
 	_apply_quality(_resolve_auto_quality() if index == 0 else index)
 
@@ -3295,7 +3316,7 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		var surface_point := _oval_point(angle) + _oval_side(angle) * lateral_offset
 		var wet_grip := calculate_wet_surface_grip(surface_point.x, surface_point.z)
 		current_wet_grip = wet_grip
-		tire_wear = clampf(tire_wear + calculate_tire_wear_rate(speed, lateral_velocity, brake_input, drift) * PHYSICS_STEP, 0.0, 100.0)
+		tire_wear = clampf(tire_wear + calculate_compound_tire_wear_rate(calculate_tire_wear_rate(speed, lateral_velocity, brake_input, drift), player_tire_compound) * PHYSICS_STEP, 0.0, 100.0)
 		tire_temperature = calculate_tire_temperature_step(tire_temperature, speed, lateral_velocity, brake_input, drift, PHYSICS_STEP)
 		var tire_grip := calculate_tire_compound_grip(calculate_tire_condition_grip(tire_wear, tire_temperature), player_tire_compound) * calculate_tire_compound_temperature_factor(tire_temperature, player_tire_compound)
 		var combined_surface_grip := wet_grip * tire_grip
@@ -3405,6 +3426,8 @@ func _process(delta: float) -> void:
 			countdown_label.text = str(ceili(countdown_remaining))
 		else:
 			race_started = true
+			if tire_compound_selector != null:
+				tire_compound_selector.disabled = true
 			start_lights_green = true
 			_set_start_lights(true)
 			countdown_label.text = "GO!"
@@ -3506,7 +3529,7 @@ func _process(delta: float) -> void:
 	race_position_label.text = "POSITION %d/%d" % [_get_race_position(), opponent_cars.size() + 1]
 	nitro_label.text = "NITRO %d%%" % int(round(nitro_charge))
 	damage_label.text = "DAMAGE %d%%" % int(round(damage))
-	var tire_grip_percent := int(round(calculate_tire_condition_grip(tire_wear, tire_temperature) * 100.0))
+	var tire_grip_percent := int(round(calculate_tire_compound_grip(calculate_tire_condition_grip(tire_wear, tire_temperature), player_tire_compound) * calculate_tire_compound_temperature_factor(tire_temperature, player_tire_compound) * 100.0))
 	tire_condition_label.text = "TYRES %s %d%%  |  %d°C  |  GRIP %d%%" % [tire_compound_name(player_tire_compound), 100 - int(round(tire_wear)), int(round(tire_temperature)), tire_grip_percent]
 	tire_condition_label.add_theme_color_override("font_color", Color(1.0, 0.56, 0.28) if tire_grip_percent < 88 else Color(0.66, 0.81, 0.92))
 	nitro_gauge.value = nitro_charge
