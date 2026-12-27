@@ -79,6 +79,9 @@ func _run_simulation() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_countersteer_recovery_multiplier(-1.0, 3.0, false), 1.0), "Countersteer assist must remain drift-specific.")
 	_assert(is_equal_approx(RacingMain.calculate_countersteer_recovery_multiplier(-1.0, 0.2, true), 1.0), "Countersteer assist must ignore negligible lateral motion.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_lane_change_rate(0.5, 0.0), 5.25), "AI lane-change pace must retain its aggression-based baseline without urgent traffic.")
+	_assert(RacingMain.calculate_ai_lane_change_rate(0.5, 0.0, 64.0) < RacingMain.calculate_ai_lane_change_rate(0.5, 0.0, 12.0), "AI lane changes must become smoother at high racing speeds.")
+	_assert(RacingMain.calculate_ai_lane_change_rate(0.5, 20.0, 64.0) > RacingMain.calculate_ai_lane_change_rate(0.5, 0.0, 64.0), "High-speed AI must still react faster to urgent closing traffic.")
+	_assert(RacingMain.calculate_ai_lane_change_rate(2.0, 80.0, 1000.0) <= 6.2, "AI lane-change stability must remain bounded at extreme speed and aggression.")
 	_assert(RacingMain.calculate_ai_lane_change_rate(0.5, 20.0) > RacingMain.calculate_ai_lane_change_rate(0.5, 0.0), "AI must commit to evasive lane changes faster when traffic closes rapidly.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_lane_change_rate(2.0, 80.0), 10.0), "AI lane-change urgency must clamp aggression and closing speed to a stable maximum.")
 	var no_nearby_cars: Array[float] = []
