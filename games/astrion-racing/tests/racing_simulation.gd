@@ -20,6 +20,9 @@ func _run_simulation() -> void:
 	_assert(RacingMain.calculate_chassis_pitch(-20.0) < 0.0, "Braking must produce a forward weight-transfer pitch cue.")
 	_assert(RacingMain.calculate_chassis_roll(0.7, 0.0) < 0.0, "Left steering must produce an outward body-roll cue.")
 	_assert(absf(RacingMain.calculate_chassis_roll(1.0, 20.0)) <= 0.075, "Chassis roll must remain inside its visual stability envelope.")
+	_assert(not RacingMain.should_emit_drift_smoke(false, 60.0), "Tire smoke must remain off outside drift mode.")
+	_assert(not RacingMain.should_emit_drift_smoke(true, 8.0), "Tire smoke must remain off at low speed.")
+	_assert(RacingMain.should_emit_drift_smoke(true, 24.0), "Tire smoke must activate for a sustained high-speed drift.")
 	var race: Variant = load("res://scenes/main.tscn").instantiate()
 	root.add_child(race)
 	race.set_process(false)
@@ -57,6 +60,7 @@ func _run_simulation() -> void:
 	_assert(race.player_wheel_spin_pivots.size() == 4, "The detailed hero car must expose four complete wheel assemblies for rolling animation.")
 	_assert(race.player_front_wheel_pivots.size() == 2, "The imported hero car must steer both front wheel assemblies.")
 	_assert(race.player_brake_lights.size() == 2 and race.player_brake_light_material != null, "The imported hero car must expose two reactive brake lamps.")
+	_assert(race.tire_smoke_emitters.size() == 2, "The player vehicle must expose two bounded rear tire-smoke emitters.")
 	_assert(race.car.find_children("*", "SpotLight3D", true, false).size() == 2, "The hero car must have twin forward-facing headlights.")
 	var hero_vehicle := race.car.find_child("ASTRION_SPECTRAL_GT_RS", true, false) as Node3D
 	_assert(hero_vehicle != null and is_equal_approx(hero_vehicle.rotation.y, PI * 0.5), "The unbranded production hero vehicle must be oriented to ASTRION's -Z driving convention.")
@@ -239,6 +243,13 @@ func _run_simulation() -> void:
 	print("ASTRION simulation checkpoint: nitro segment complete.")
 	_assert(race.nitro_charge < nitro_charge_before, "Holding nitro must consume its charge.")
 	_assert(race.speed > speed_before_nitro, "Nitro must increase acceleration while throttle is held.")
+	race.touch_nitro = false
+	race.touch_drift = true
+	race._process(STEP)
+	_assert(race.tire_smoke_emitters[0].emitting and race.tire_smoke_emitters[1].emitting, "Both rear tires must emit smoke during a high-speed drift.")
+	race.touch_drift = false
+	race._process(STEP)
+	_assert(not race.tire_smoke_emitters[0].emitting and not race.tire_smoke_emitters[1].emitting, "Both rear tire-smoke emitters must stop when drift input is released.")
 
 	# Force a controlled barrier contact and verify speed loss, lateral clamping and damage.
 	var barrier_limit := RacingMain.ROAD_WIDTH * 0.5 - 2.0
