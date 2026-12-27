@@ -7,6 +7,9 @@ const ROAD_WIDTH := 18.0
 const TRACK_RADIUS_X := 112.0
 const TRACK_RADIUS_Z := 158.0
 const TRACK_SEGMENTS := 128
+const TRACK_ELEVATION_MAJOR := 2.8
+const TRACK_ELEVATION_MINOR := 0.9
+const TRACK_BANK_AMPLITUDE := 0.055
 const ACCELERATION := 6.0 # m/s^2: progressive arcade acceleration
 const MAX_SPEED := 75.0 # 270 km/h provisional cap
 const RACE_LAPS := 3
@@ -595,18 +598,20 @@ func _make_oval_road_mesh() -> ArrayMesh:
 		var next_center := _oval_point(next_angle)
 		var side := _oval_side(angle)
 		var next_side := _oval_side(next_angle)
-		vertices.append(center + side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
-		vertices.append(center - side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
-		vertices.append(next_center + next_side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
-		vertices.append(next_center - next_side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
+		var tangent := (next_center - center).normalized()
+		var surface_side := (side + next_side).normalized()
+		var surface_normal := tangent.cross(surface_side).normalized()
+		vertices.append(center + side * ROAD_WIDTH * 0.5 + surface_normal * 0.02)
+		vertices.append(center - side * ROAD_WIDTH * 0.5 + surface_normal * 0.02)
+		vertices.append(next_center + next_side * ROAD_WIDTH * 0.5 + surface_normal * 0.02)
+		vertices.append(next_center - next_side * ROAD_WIDTH * 0.5 + surface_normal * 0.02)
 		var segment_length := center.distance_to(next_center)
 		var u_start := distance_along * u_scale
 		var u_end := (distance_along + segment_length) * u_scale
 		var v_repeat := ROAD_WIDTH / 4.0
 		uvs.append_array(PackedVector2Array([Vector2(u_start, 0.0), Vector2(u_start, v_repeat), Vector2(u_end, 0.0), Vector2(u_end, v_repeat)]))
-		var tangent := (next_center - center).normalized()
 		for unused in range(4):
-			normals.append(Vector3.UP)
+			normals.append(surface_normal)
 			tangents.append_array(PackedFloat32Array([tangent.x, tangent.y, tangent.z, -1.0]))
 		distance_along += segment_length
 		var base := index * 4
@@ -763,17 +768,29 @@ func _array_mesh(vertices: PackedVector3Array, normals: PackedVector3Array, indi
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return result
 
+static func calculate_track_elevation(angle: float) -> float:
+	# Two smooth, overlapping elevation waves create a gentle hill and compression without sharp grade changes.
+	return TRACK_ELEVATION_MAJOR * sin(angle) + TRACK_ELEVATION_MINOR * sin(angle * 3.0)
+
+static func calculate_track_elevation_slope(angle: float) -> float:
+	return TRACK_ELEVATION_MAJOR * cos(angle) + TRACK_ELEVATION_MINOR * 3.0 * cos(angle * 3.0)
+
+static func calculate_track_bank(angle: float) -> float:
+	# A restrained 3-degree banking envelope supports the visual racing line without destabilizing arcade handling.
+	return sin(angle * 2.0) * TRACK_BANK_AMPLITUDE
+
 func _oval_point(angle: float) -> Vector3:
-	return Vector3(TRACK_RADIUS_X * cos(angle), 0.0, TRACK_RADIUS_Z * sin(angle))
+	return Vector3(TRACK_RADIUS_X * cos(angle), calculate_track_elevation(angle), TRACK_RADIUS_Z * sin(angle))
 
 func _oval_tangent(angle: float) -> Vector3:
-	return Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle)).normalized()
+	return Vector3(-TRACK_RADIUS_X * sin(angle), calculate_track_elevation_slope(angle), TRACK_RADIUS_Z * cos(angle)).normalized()
 
 func _oval_side(angle: float) -> Vector3:
 	var tangent := _oval_tangent(angle)
 	# Positive lateral offset and positive steering both mean the driver's left.
-	# Up cross forward is the driver's left in Godot's world basis.
-	return Vector3(tangent.z, 0.0, -tangent.x)
+	# Rotate the horizontal left vector around the 3D tangent to form the banked road cross-section.
+	var flat_side := Vector3(tangent.z, 0.0, -tangent.x).normalized()
+	return flat_side.rotated(tangent, calculate_track_bank(angle)).normalized()
 
 func _build_scenery() -> void:
 	# Instanced low-poly trees keep scenery draw calls low on mobile.
