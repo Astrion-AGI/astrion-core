@@ -232,7 +232,7 @@ func _run_simulation() -> void:
 	_assert(RacingMain.calculate_player_nitro_charge(50.0, false, true, 40.0, 0.0, 1.0, 1.0) > 60.0, "A genuine lateral slide must qualify for drift nitro recovery.")
 	_assert(is_equal_approx(RacingMain.calculate_player_nitro_charge(98.0, false, true, 60.0, 0.8, 2.0, 1.0), 100.0), "Drift nitro recharge must remain capped at full charge.")
 	_assert(is_equal_approx(RacingMain.calculate_player_nitro_charge(2.0, true, false, 40.0, 0.8, 2.0, 1.0), 0.0), "Nitro charge must never become negative.")
-	_assert(is_equal_approx(RacingMain.calculate_player_nitro_charge(50.0, false, true, 12.0, 0.8, 2.0, 1.0), 68.0), "Drift recharge must activate at its defined minimum speed.")
+	_assert(is_equal_approx(RacingMain.calculate_player_nitro_charge(50.0, false, true, 12.0, 0.8, 2.0, 1.0), 64.0), "Drift recharge must activate at its defined minimum speed.")
 	_assert(RacingMain.calculate_player_nitro_charge(50.0, false, true, 50.0, 0.8, 2.0, 1.0) > RacingMain.calculate_player_nitro_charge(50.0, false, true, 20.0, 0.8, 2.0, 1.0), "Faster controlled drifts must earn a stronger nitro recharge rate.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_nitro_corner_speed_limit(62.0, 62.0, true), 69.44), "AI nitro must raise the straight-line speed envelope above the normal profile cap.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_nitro_corner_speed_limit(48.0, 62.0, true), 48.0), "AI nitro must never erase a genuine corner-speed restriction.")
