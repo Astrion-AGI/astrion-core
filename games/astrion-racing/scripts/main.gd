@@ -146,14 +146,15 @@ static func calculate_camera_follow_height(vehicle_speed: float) -> float:
 static func calculate_camera_follow_distance(vehicle_speed: float, nitro_active: bool) -> float:
 	return 8.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 1.15 + (0.45 if nitro_active else 0.0)
 
-static func calculate_player_nitro_charge(current_charge: float, nitro_active: bool, drift_active: bool, vehicle_speed: float, delta: float) -> float:
+static func calculate_player_nitro_charge(current_charge: float, nitro_active: bool, drift_active: bool, vehicle_speed: float, steering_input: float, lateral_velocity_input: float, delta: float) -> float:
 	var charge := clampf(current_charge, 0.0, 100.0)
 	var elapsed := maxf(delta, 0.0)
 	if nitro_active:
 		return maxf(charge - 28.0 * elapsed, 0.0)
 	var recharge_rate := 10.0
-	# Reward a controlled, meaningful-speed drift with faster nitro recovery.
-	if drift_active and vehicle_speed >= 12.0:
+	var meaningful_drift := absf(steering_input) >= 0.18 or absf(lateral_velocity_input) >= 0.75
+	# Reward a controlled, meaningful-speed slide, not merely holding the drift button.
+	if drift_active and vehicle_speed >= 12.0 and meaningful_drift:
 		recharge_rate += lerpf(8.0, 18.0, clampf((vehicle_speed - 12.0) / 38.0, 0.0, 1.0))
 	return minf(charge + recharge_rate * elapsed, 100.0)
 
@@ -2832,7 +2833,7 @@ func _process(delta: float) -> void:
 	var drift_active := touch_drift or Input.is_key_pressed(KEY_SHIFT)
 	var nitro_requested := touch_nitro or Input.is_key_pressed(KEY_SPACE)
 	var nitro_active := nitro_requested and throttle > 0.0 and nitro_charge > 0.0
-	nitro_charge = calculate_player_nitro_charge(nitro_charge, nitro_active, drift_active, speed, delta)
+	nitro_charge = calculate_player_nitro_charge(nitro_charge, nitro_active, drift_active, speed, steering, lateral_velocity, delta)
 	physics_parameters["max_speed"] = MAX_SPEED * (1.2 if nitro_active else 1.0)
 	physics_parameters["max_engine_force"] = 8500.0 * (1.75 if nitro_active else 1.0) * (1.0 - damage * 0.002)
 
