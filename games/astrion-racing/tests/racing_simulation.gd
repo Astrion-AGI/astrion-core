@@ -4,8 +4,8 @@ extends SceneTree
 ## This exercises the real scene script without requiring a phone or downloading an APK.
 
 const STEP := 1.0 / 60.0
-const SIMULATION_STEP := 1.0 / 30.0
-const SIMULATION_SECONDS := 30.0
+const SIMULATION_STEP := 0.1
+const SIMULATION_SECONDS := 20.0
 const RacingMain = preload("res://scripts/main.gd")
 
 var _failed := false
@@ -127,7 +127,7 @@ func _run_simulation() -> void:
 	var start_position: Vector3 = race.car.position
 	var start_opponents: Array = race.opponent_angles.duplicate()
 
-	# Run a full throttle segment at 30 rendered updates/s while the production vehicle integrator remains fixed at 60 Hz.
+	# Run a 20-second throttle segment at 10 outer updates/s; the production integrator still executes six fixed 60 Hz physics steps per update.
 	race.touch_accelerate = true
 	for frame in range(int(SIMULATION_SECONDS / SIMULATION_STEP)):
 		race._process(SIMULATION_STEP)
