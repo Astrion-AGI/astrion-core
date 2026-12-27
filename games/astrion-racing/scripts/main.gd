@@ -1492,6 +1492,15 @@ func _make_hypercar_body_mesh() -> ArrayMesh:
 func _build_car() -> void:
 	car = Node3D.new()
 	add_child(car)
+	var hero_fill_light := OmniLight3D.new()
+	hero_fill_light.name = "ASTRIONHeroFillLight"
+	hero_fill_light.position = Vector3(0.0, 3.2, 0.6)
+	hero_fill_light.light_color = Color(0.48, 0.66, 1.0)
+	hero_fill_light.light_energy = 2.4
+	hero_fill_light.omni_range = 14.0
+	hero_fill_light.omni_attenuation = 1.2
+	hero_fill_light.shadow_enabled = false
+	car.add_child(hero_fill_light)
 
 	# Production hero vehicle: original, unbranded CC0 sports-car asset with
 	# separate paint, glass, aero, cockpit, brake and wheel materials.
@@ -1509,15 +1518,6 @@ func _build_car() -> void:
 		_configure_spectral_vehicle_wheels(spectral_model)
 		_build_spectral_nitro_flames()
 		_build_vehicle_headlights()
-		var hero_fill_light := OmniLight3D.new()
-		hero_fill_light.name = "ASTRIONHeroFillLight"
-		hero_fill_light.position = Vector3(0.0, 3.2, 0.6)
-		hero_fill_light.light_color = Color(0.48, 0.66, 1.0)
-		hero_fill_light.light_energy = 2.4
-		hero_fill_light.omni_range = 14.0
-		hero_fill_light.omni_attenuation = 1.2
-		hero_fill_light.shadow_enabled = false
-		car.add_child(hero_fill_light)
 		# A dedicated clear-coated metallic hood blade keeps the hero livery consistent
 		# across GLTF importer/material variants while adding a readable specular accent.
 		var hood_livery := _add_ellipsoid_part(car, "ASTRIONMetallicHoodLivery", Vector3(0.72, 0.045, 1.05), Vector3(0.0, 0.49, -1.12), Color(0.025, 0.19, 0.68), 0.2, 0.78)
