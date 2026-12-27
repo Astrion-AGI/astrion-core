@@ -16,6 +16,10 @@ func _initialize() -> void:
 func _run_simulation() -> void:
 	_assert(RacingMain.resolve_auto_quality_for_platform(true) == 2, "Android Auto quality must start on Balanced rather than the reduced Performance preset.")
 	_assert(RacingMain.resolve_auto_quality_for_platform(false) == 2, "Desktop Auto quality must retain the Balanced baseline.")
+	_assert(RacingMain.calculate_chassis_pitch(8.0) > 0.0, "Acceleration must produce a subtle rearward weight-transfer pitch cue.")
+	_assert(RacingMain.calculate_chassis_pitch(-20.0) < 0.0, "Braking must produce a forward weight-transfer pitch cue.")
+	_assert(RacingMain.calculate_chassis_roll(0.7, 0.0) < 0.0, "Left steering must produce an outward body-roll cue.")
+	_assert(absf(RacingMain.calculate_chassis_roll(1.0, 20.0)) <= 0.075, "Chassis roll must remain inside its visual stability envelope.")
 	var race: Variant = load("res://scenes/main.tscn").instantiate()
 	root.add_child(race)
 	race.set_process(false)
@@ -52,6 +56,7 @@ func _run_simulation() -> void:
 	race._set_difficulty(1)
 	_assert(race.player_wheel_spin_pivots.size() == 4, "The detailed hero car must expose four complete wheel assemblies for rolling animation.")
 	_assert(race.player_front_wheel_pivots.size() == 2, "The imported hero car must steer both front wheel assemblies.")
+	_assert(race.player_brake_lights.size() == 2 and race.player_brake_light_material != null, "The imported hero car must expose two reactive brake lamps.")
 	_assert(race.car.find_children("*", "SpotLight3D", true, false).size() == 2, "The hero car must have twin forward-facing headlights.")
 	var hero_vehicle := race.car.find_child("ASTRION_SPECTRAL_GT_RS", true, false) as Node3D
 	_assert(hero_vehicle != null and is_equal_approx(hero_vehicle.rotation.y, PI * 0.5), "The unbranded production hero vehicle must be oriented to ASTRION's -Z driving convention.")
