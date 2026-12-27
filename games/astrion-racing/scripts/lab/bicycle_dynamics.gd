@@ -94,9 +94,11 @@ static func step(state: Dictionary, controls: Dictionary, parameters: Dictionary
 	var speed_ratio: float = clampf(absf(longitudinal_speed) / max_speed, 0.0, 1.0)
 	var steering_scale: float = lerpf(1.0, parameters["high_speed_steering_scale"], speed_ratio)
 	var steering_angle: float = -steer * float(parameters["max_steering_angle"]) * steering_scale
+	var surface_grip: float = clampf(controls.get("surface_grip", 1.0), 0.55, 1.0)
 	var drive_force: float = throttle * parameters["max_engine_force"]
-	var braking_force: float = brake * parameters["max_brake_force"]
-	var tire_forces: Dictionary = calculate_tire_forces(state, steering_angle, parameters, drift, drive_force, braking_force, float(controls.get("surface_grip", 1.0)))
+	# Wet tires have less longitudinal braking capacity as well as less cornering grip.
+	var braking_force: float = brake * parameters["max_brake_force"] * surface_grip
+	var tire_forces: Dictionary = calculate_tire_forces(state, steering_angle, parameters, drift, drive_force, braking_force, surface_grip)
 	var front_force: float = tire_forces["front_force"]
 	var rear_force: float = tire_forces["rear_force"]
 	var brake_direction: float = signf(longitudinal_speed) if absf(longitudinal_speed) > 0.1 else 0.0
