@@ -80,6 +80,11 @@ static func calculate_speed(current_speed: float, throttle: float, brake_input: 
 		return minf(current_speed + ACCELERATION * throttle * delta, MAX_SPEED)
 	return move_toward(current_speed, 0.0, COAST_DECELERATION * delta)
 
+static func calculate_ai_lane_offset(base_offset: float, progress_angle: float, phase: float) -> float:
+	# Each driver makes a restrained, deterministic racing-line adjustment instead of
+	# following a perfectly fixed rail; the narrow amplitude keeps every car in-lane.
+	return base_offset + sin(progress_angle * 1.7 + phase) * 0.42
+
 func _ready() -> void:
 	physics_parameters["max_speed"] = MAX_SPEED
 	physics_state = BicycleDynamics.default_state()
@@ -1330,7 +1335,8 @@ func _update_opponent_pose(index: int) -> void:
 	var tangent := _oval_tangent(angle)
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
-	opponent_cars[index].position = center + side * opponent_offsets[index] + Vector3.UP * 0.65
+	var lane_offset := calculate_ai_lane_offset(opponent_offsets[index], opponent_angles[index], float(index) * 2.1)
+	opponent_cars[index].position = center + side * lane_offset + Vector3.UP * 0.65
 	opponent_cars[index].rotation.y = atan2(-tangent.x, -tangent.z)
 
 func _update_opponent_poses(delta: float) -> void:
