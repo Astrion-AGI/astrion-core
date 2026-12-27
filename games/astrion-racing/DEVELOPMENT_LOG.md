@@ -276,3 +276,9 @@
 - Replaced fixed-rail opponent placement with a restrained, per-driver racing-line offset that evolves with track progress and a stable driver phase.
 - The adjustment is deterministic, bounded to 0.42 m around each driver's assigned lane, and adds visible line variation without introducing random state or changing opponent pace presets.
 - Added regression checks for deterministic repeatability, non-zero line variation and the strict lane envelope.
+
+
+## 2026-12-27 — GT field-car aero and lighting pass
+- Added front splitters, rear diffusers, paired side skirts, mirrors, hood accents, wing supports and rear wings to all three AI vehicles.
+- Added paired emissive headlamps and tail lamps so the field reads clearly on the night circuit and remains visually differentiated by each car's body colour.
+- Added deterministic scene assertions for the new opponent-car details. The additions use shared primitive materials where possible and no external runtime dependencies.
