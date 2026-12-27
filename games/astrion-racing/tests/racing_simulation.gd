@@ -69,6 +69,10 @@ func _run_simulation() -> void:
 	var cached_track_size: Vector2 = minimap._cached_size
 	minimap.call("set_race_state", 2.0, [1.0, 3.0, 5.0])
 	_assert(minimap._cached_size == cached_track_size and minimap._cached_outer.size() == 97, "Race-state updates must reuse cached circuit geometry instead of rebuilding it every frame.")
+	minimap.size = cached_track_size + Vector2(24.0, 16.0)
+	_assert(minimap._cached_size == minimap.size and minimap._cached_outer.size() == 97, "The minimap must rebuild its cached circuit path when the HUD is resized.")
+	minimap.call("set_race_state", -0.5, [1.0, 3.0, 5.0])
+	_assert(is_equal_approx(minimap.player_progress, TAU - 0.5), "The minimap must wrap negative player angles into the circuit lap range.")
 	_assert(race.difficulty_button.get_theme_color("font_color") == Color(0.88, 0.95, 1.0), "HUD controls must retain high-contrast cool-white typography.")
 	_assert(race.opponent_speeds == [48.0, 52.0, 56.0] and is_equal_approx(race.ai_tactical_aggression, 0.75), "Normal AI must preserve standard speeds and balanced tactical aggression.")
 	var ai_lane_sample := RacingMain.calculate_ai_lane_offset(-3.4, 1.25, 0.0)
