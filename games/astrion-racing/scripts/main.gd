@@ -328,8 +328,11 @@ static func calculate_ai_lane_conflict_penalty(candidate_offset: float, occupied
 		var urgency := 1.0 - clampf(time_to_contact / 3.0, 0.0, 1.0)
 		convergence_weight = 0.2 + 0.8 * urgency
 	return 80.0 * lateral_weight * longitudinal_weight * convergence_weight
-static func calculate_ai_lane_candidate_score(candidate: float, base_offset: float, current_offset: float, preferred_side: float, player_gap: float, player_offset: float, nearby_offsets: Array[float], nearby_gaps: Array[float], nearby_closing_speeds: Array[float], player_closing_speed: float, traffic_caution: float = 1.0, side_bias: float = 0.0) -> float:
+static func calculate_ai_lane_candidate_score(candidate: float, base_offset: float, current_offset: float, preferred_side: float, player_gap: float, player_offset: float, nearby_offsets: Array[float], nearby_gaps: Array[float], nearby_closing_speeds: Array[float], player_closing_speed: float, traffic_caution: float = 1.0, side_bias: float = 0.0, surface_grip: float = 1.0) -> float:
 	var score := absf(candidate - base_offset) * 0.16 + absf(candidate - current_offset) * 0.34
+	# Prefer a drier line only when the grip advantage is large enough to outweigh
+	# normal racing-line and traffic costs; this avoids weather-driven lane weaving.
+	score += (1.0 - clampf(surface_grip, 0.55, 1.0)) * 45.0
 	# A driver's stable passing-side preference is deliberately a soft tie-break,
 	# never strong enough to override a clear safety advantage.
 	var preferred_lane := preferred_side * 0.35 + clampf(side_bias, -1.0, 1.0) * 0.22
@@ -347,16 +350,18 @@ static func should_switch_ai_lane(current_score: float, best_score: float, minim
 	# A meaningful safety gain is required before leaving the current lane.
 	return current_score - best_score >= maxf(minimum_improvement, 0.0)
 
-static func choose_ai_tactical_lane(base_offset: float, current_offset: float, phase: float, player_gap: float, player_offset: float, nearby_offsets: Array[float], nearby_gaps: Array[float] = [], nearby_closing_speeds: Array[float] = [], player_closing_speed: float = 0.0, traffic_caution: float = 1.0, side_bias: float = 0.0) -> float:
+static func choose_ai_tactical_lane(base_offset: float, current_offset: float, phase: float, player_gap: float, player_offset: float, nearby_offsets: Array[float], nearby_gaps: Array[float] = [], nearby_closing_speeds: Array[float] = [], player_closing_speed: float = 0.0, traffic_caution: float = 1.0, side_bias: float = 0.0, current_surface_grip: float = 1.0, candidate_surface_grips: Array[float] = []) -> float:
 	# Five predictable racing lanes provide passing room without random decisions.
 	# A switching margin prevents marginal score changes from causing lane weaving.
 	var candidates: Array[float] = [-5.4, -2.7, 0.0, 2.7, 5.4]
 	var preferred_side := signf(sin(phase))
 	var best_lane := clampf(base_offset, -5.4, 5.4)
 	var best_score := INF
-	var current_score := calculate_ai_lane_candidate_score(current_offset, base_offset, current_offset, preferred_side, player_gap, player_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds, player_closing_speed, traffic_caution, side_bias)
-	for candidate in candidates:
-		var score := calculate_ai_lane_candidate_score(candidate, base_offset, current_offset, preferred_side, player_gap, player_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds, player_closing_speed, traffic_caution, side_bias)
+	var current_score := calculate_ai_lane_candidate_score(current_offset, base_offset, current_offset, preferred_side, player_gap, player_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds, player_closing_speed, traffic_caution, side_bias, current_surface_grip)
+	for candidate_index in range(candidates.size()):
+		var candidate := candidates[candidate_index]
+		var candidate_grip := candidate_surface_grips[candidate_index] if candidate_index < candidate_surface_grips.size() else 1.0
+		var score := calculate_ai_lane_candidate_score(candidate, base_offset, current_offset, preferred_side, player_gap, player_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds, player_closing_speed, traffic_caution, side_bias, candidate_grip)
 		if score < best_score:
 			best_score = score
 			best_lane = candidate
@@ -2441,7 +2446,13 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 			nearby_closing_speeds.append(relative_closing_speed)
 	var player_closing_speed := current_speed - speed
 	var driver_personality := calculate_ai_driver_personality(index)
-	var target_lane := choose_ai_tactical_lane(base_lane, current_lane, float(index) * 2.1, player_gap, lateral_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds, player_closing_speed, driver_personality["traffic_caution"], driver_personality["side_bias"])
+	var current_surface_point := center + side * current_lane
+	var current_surface_grip := calculate_wet_surface_grip(current_surface_point.x, current_surface_point.z)
+	var candidate_surface_grips: Array[float] = []
+	for candidate_lane in [-5.4, -2.7, 0.0, 2.7, 5.4]:
+		var candidate_surface_point := center + side * float(candidate_lane)
+		candidate_surface_grips.append(calculate_wet_surface_grip(candidate_surface_point.x, candidate_surface_point.z))
+	var target_lane := choose_ai_tactical_lane(base_lane, current_lane, float(index) * 2.1, player_gap, lateral_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds, player_closing_speed, driver_personality["traffic_caution"], driver_personality["side_bias"], current_surface_grip, candidate_surface_grips)
 	if delta > 0.0:
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
 		opponent_lane_offsets[index] = move_toward(current_lane, target_lane, calculate_ai_lane_change_rate(current_speed, driver_aggression) * delta)
