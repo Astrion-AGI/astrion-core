@@ -279,6 +279,8 @@ func _run_simulation() -> void:
 	for floodlight in track_lighting.get_children():
 		_assert(floodlight is OmniLight3D and floodlight.light_energy >= 5.0 and floodlight.omni_range >= 68.0 and not floodlight.shadow_enabled, "Mobile track floodlights must be bright and shadowless.")
 	_assert(race.camera.position.is_equal_approx(Vector3(0.0, 5.0, 8.0)) and is_equal_approx(race.camera.fov, 62.0), "The hero car must use tighter cinematic chase framing.")
+	var terrain_ground := race.find_child("ASTRIONTerrainGround", true, false) as MeshInstance3D
+	_assert(terrain_ground != null and terrain_ground.position.y < -absf(RacingMain.TRACK_ELEVATION_MAJOR) - absf(RacingMain.TRACK_ELEVATION_MINOR), "The terrain plane must remain below the circuit low points so it cannot occlude the asphalt mesh.")
 	var city_sky := race.world_environment.sky.sky_material as ProceduralSkyMaterial
 	_assert(city_sky != null and city_sky.sky_top_color.r < 0.02, "The production circuit must use a deep night sky.")
 	var mountains := race.find_child("DistantMountainRing", true, false) as MultiMeshInstance3D
