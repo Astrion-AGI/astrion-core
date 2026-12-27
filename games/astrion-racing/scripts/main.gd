@@ -21,6 +21,7 @@ const TAU := PI * 2.0
 const BicycleDynamics = preload("res://scripts/lab/bicycle_dynamics.gd")
 const RaceMinimapScript = preload("res://scripts/ui/race_minimap.gd")
 const RaceRecordStore = preload("res://scripts/race_record_store.gd")
+const ProceduralEngineAudio = preload("res://scripts/audio/procedural_engine_audio.gd")
 const PHYSICS_STEP := 1.0 / 60.0
 const CAMERA_BASE_FOV := 62.0
 const CAMERA_SPEED_FOV_GAIN := 8.0
@@ -90,6 +91,7 @@ var opponent_driver_performance: Array[Dictionary] = []
 var race_position_label: Label
 var nitro_label: Label
 var damage_label: Label
+var engine_audio_player: AudioStreamPlayer3D
 var nitro_flames: Array[MeshInstance3D] = []
 var player_brake_lights: Array[MeshInstance3D] = []
 var player_brake_light_material: StandardMaterial3D
@@ -444,11 +446,34 @@ func _ready() -> void:
 	_build_venue()
 	_build_start_arch()
 	_build_car()
+	_build_engine_audio()
 	_build_opponents()
 	_build_hud()
 	_update_car_pose(0.0)
 	_build_camera()
 	_apply_quality(_resolve_auto_quality())
+
+
+func _build_engine_audio() -> void:
+	engine_audio_player = AudioStreamPlayer3D.new()
+	engine_audio_player.name = "ASTRIONProceduralEngine"
+	engine_audio_player.stream = ProceduralEngineAudio.create_engine_stream()
+	engine_audio_player.volume_db = ProceduralEngineAudio.calculate_volume_db(0.0, 0.0, false)
+	engine_audio_player.unit_size = 18.0
+	engine_audio_player.max_distance = 95.0
+	engine_audio_player.attenuation_filter_cutoff_hz = 9200.0
+	engine_audio_player.max_polyphony = 1
+	car.add_child(engine_audio_player)
+	engine_audio_player.play()
+
+
+func _update_engine_audio(throttle: float, nitro_active: bool, delta: float) -> void:
+	if not engine_audio_player:
+		return
+	var target_pitch := ProceduralEngineAudio.calculate_pitch(speed, throttle, nitro_active)
+	var target_volume := ProceduralEngineAudio.calculate_volume_db(throttle, speed, nitro_active)
+	engine_audio_player.pitch_scale = lerpf(engine_audio_player.pitch_scale, target_pitch, minf(delta * 5.0, 1.0))
+	engine_audio_player.volume_db = lerpf(engine_audio_player.volume_db, target_volume, minf(delta * 7.0, 1.0))
 
 func _build_camera() -> void:
 	# The main scene is procedural, so it must create its own active camera.
@@ -2762,6 +2787,8 @@ func _update_player_brake_lights(brake_input: float) -> void:
 
 func _process(delta: float) -> void:
 	if paused or race_finished:
+		if engine_audio_player:
+			engine_audio_player.volume_db = -80.0
 		return
 	if not race_started:
 		countdown_remaining = maxf(countdown_remaining - delta, 0.0)
@@ -2791,6 +2818,7 @@ func _process(delta: float) -> void:
 	var drift_active := touch_drift or Input.is_key_pressed(KEY_SHIFT)
 	var nitro_requested := touch_nitro or Input.is_key_pressed(KEY_SPACE)
 	var nitro_active := nitro_requested and throttle > 0.0 and nitro_charge > 0.0
+	_update_engine_audio(throttle, nitro_active, delta)
 	if nitro_active:
 		nitro_charge = maxf(nitro_charge - 28.0 * delta, 0.0)
 	else:
