@@ -135,6 +135,8 @@ func _run_simulation() -> void:
 	_assert(red_kerb_vertices.size() >= 2000, "Racing kerbs must use fine enough stripes to read as curb blocks.")
 	var rubber_line := race.find_child("ASTRIONRubberizedRacingLine", true, false) as MeshInstance3D
 	_assert(rubber_line != null and rubber_line.mesh != null and rubber_line.mesh.surface_get_array_len(0) >= (RacingMain.TRACK_SEGMENTS + 1) * 4, "The circuit must carry two continuous wheel-width rubber deposits along its racing line.")
+	var rubber_material := rubber_line.material_override as StandardMaterial3D if rubber_line != null else null
+	_assert(rubber_material != null and rubber_material.albedo_color.r >= 0.15 and rubber_material.specular_mode == BaseMaterial3D.SPECULAR_DISABLED, "Wet-night tire deposits must remain visibly graphite rather than black painted stripes.")
 	var asphalt_road := race.find_child("ASTRIONAsphaltRoad", true, false) as MeshInstance3D
 	_assert(asphalt_road != null and asphalt_road.mesh != null, "The circuit must expose its generated asphalt road mesh.")
 	if asphalt_road != null and asphalt_road.mesh != null:
