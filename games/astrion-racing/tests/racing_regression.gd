@@ -15,6 +15,9 @@ func _run_regressions() -> void:
 	assert(is_equal_approx(RacingMain.calculate_camera_fov(0.0, false), 62.0), "Chase camera must frame the hero car closely at low speed.")
 	assert(is_equal_approx(RacingMain.calculate_camera_fov(75.0, false), 70.0), "Camera FOV must widen progressively with speed.")
 	assert(is_equal_approx(RacingMain.calculate_camera_fov(20.0, true), 76.0), "Nitro must trigger a distinct speed-camera cue.")
+	assert(is_equal_approx(RacingMain.calculate_camera_lookahead(0.0, false), 9.0), "The stationary chase camera must prioritize visible racing surface over the distant horizon.")
+	assert(is_equal_approx(RacingMain.calculate_camera_lookahead(75.0, false), 17.0), "High-speed camera lookahead must extend progressively for corner preview.")
+	assert(is_equal_approx(RacingMain.calculate_camera_lookahead(75.0, true), 21.0), "Nitro camera lookahead must retain an additional horizon cue.")
 
 	var speed_after_three_seconds := RacingMain.calculate_speed(0.0, 1.0, 0.0, 3.0)
 	assert(is_equal_approx(speed_after_three_seconds, 18.0), "Acceleration must be progressive; 3 seconds should not reach top speed.")
