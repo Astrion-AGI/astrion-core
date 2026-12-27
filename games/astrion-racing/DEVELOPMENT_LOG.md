@@ -263,3 +263,10 @@
 - Grouped each front/rear tire, sidewall, brake disc, caliper, rim, spokes, hub and tread components under four wheel pivots; front pivots steer and all four spin from travelled distance.
 - Added reactive nitro plumes at the imported car's rear and extended regression coverage for the 200+ mesh hero car, clearcoat body material, four brake assemblies and wheel pivots.
 - Asset is CC0 and unbranded. The imported high-detail model is a first production base, not final ASTRION-exclusive vehicle design; livery, draw-call consolidation, mobile LOD and A07 profiling remain.
+
+## 2026-12-27 — Android visual baseline and hero-car lighting
+- Changed Android Auto quality from Performance to Balanced. The A07 is the actual target device; the lower preset is still available for fallback if measured frame pacing requires it.
+- Added two forward-facing, shadowless spotlights to the imported Spectral GT RS so the road receives local headlight illumination without adding mobile shadow-map cost.
+- Added deterministic assertions for the Android Auto quality baseline and both hero-car headlights.
+- Poly Haven's official API and CC0 licence were rechecked for the Asphalt 02 PBR set. Exact 2K diffuse, OpenGL normal, and roughness maps are available; import is pending because the repository workflow currently supports text writes only and binary asset transfer needs a separate approved path.
+- Validation is pending in GitHub Actions run #202. No on-device FPS or visual-quality claim is made until the A07 is measured.
