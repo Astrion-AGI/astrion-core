@@ -130,6 +130,12 @@ func _run_regressions() -> void:
 	_assert(pass_from_left > 2.7, "AI must select an open outer lane when a slower rival occupies its current lane.")
 	var patient_pass := RacingMain.calculate_ai_overtake_lane_target(0.0, 0.0, 8.0, 6.0, 1.25, 1.0, 0.0)
 	_assert(patient_pass < committed_pass, "Patient AI personalities must commit more cautiously than assertive drivers.")
+	var clear_overtake_lane := RacingMain.calculate_ai_safe_overtake_lane(2.7, 0.0, [0.0, -2.7], [6.0, 12.0], 0)
+	_assert(is_equal_approx(clear_overtake_lane, 2.7), "A clear adjacent lane should remain available when distant traffic does not block it.")
+	var blocked_overtake_lane := RacingMain.calculate_ai_safe_overtake_lane(2.7, 0.0, [0.0, 2.7], [6.0, 4.0], 0)
+	_assert(is_zero_approx(blocked_overtake_lane), "AI must reject an overtake lane occupied by another nearby rival.")
+	var edge_overtake_lane := RacingMain.calculate_ai_safe_overtake_lane(9.0, 0.0, [], [])
+	_assert(is_equal_approx(edge_overtake_lane, 5.4), "AI overtake lanes must remain inside track lateral bounds.")
 
 	var dry_lane_choice := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.0, 100.0, 0.0, [], [], [], 0.0, 1.0, 0.0, 0.70, [0.70, 0.70, 0.70, 1.0, 0.70])
 	_assert(is_equal_approx(dry_lane_choice, 2.7), "AI rivals should choose a safer dry adjacent lane when the current line is substantially wetter.")
