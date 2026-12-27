@@ -87,11 +87,22 @@ jobs:
           cache: npm
           cache-dependency-path: evo/browser-agent/package-lock.json
 
+      - name: Restore cached Playwright Chromium
+        if: steps.guard.outputs.ready == 'true'
+        id: playwright-cache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809
+        with:
+          path: ~/.cache/ms-playwright
+          key: evo-playwright-chromium-${{ runner.os }}-${{ hashFiles('evo/browser-agent/package-lock.json') }}
+
       - name: Install browser worker dependencies
         if: steps.guard.outputs.ready == 'true'
         working-directory: evo/browser-agent
         run: |
           npm ci --no-audit --no-fund
+          if [[ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]]; then
+            npx playwright install chromium
+          fi
 
       # Codespace SSH is an optional acceleration path. If the existing
       # container has not yet been rebuilt with the repository's sshd feature,
