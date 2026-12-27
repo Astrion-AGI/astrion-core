@@ -130,7 +130,13 @@ static func calculate_ai_lane_conflict_penalty(candidate_offset: float, occupied
 		return 0.0
 	var lateral_weight := 1.0 - clampf((absf(candidate_offset - occupied_offset) - 1.4) / 1.0, 0.0, 1.0)
 	var longitudinal_weight := 1.0 - clampf(absf(longitudinal_gap) / safety_distance, 0.0, 1.0)
-	var convergence_weight := 0.0 if relative_closing_speed < -0.5 else 0.35 + 0.65 * clampf(relative_closing_speed / 12.0, 0.0, 1.0)
+	var convergence_weight := 0.0
+	if relative_closing_speed > 0.5:
+		# Time-to-contact makes a fast-closing rival more urgent than a distant,
+		# slowly converging car, while preserving a small baseline avoidance margin.
+		var time_to_contact := absf(longitudinal_gap) / relative_closing_speed
+		var urgency := 1.0 - clampf(time_to_contact / 3.0, 0.0, 1.0)
+		convergence_weight = 0.2 + 0.8 * urgency
 	return 80.0 * lateral_weight * longitudinal_weight * convergence_weight
 
 static func choose_ai_tactical_lane(base_offset: float, current_offset: float, phase: float, player_gap: float, player_offset: float, nearby_offsets: Array[float], nearby_gaps: Array[float] = [], nearby_closing_speeds: Array[float] = [], player_closing_speed: float = 0.0) -> float:
