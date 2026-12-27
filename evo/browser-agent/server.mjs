@@ -312,7 +312,8 @@ const server = http.createServer(async (req, res) => {
     dashboardOriginConfigured: !!REMOTE_ORIGIN,
     dashboardOriginMatchesRequest: origin ? origin === REMOTE_ORIGIN : null,
     dashboardOriginCheck: origin ? (origin === REMOTE_ORIGIN ? "matched" : "mismatch") : "not-provided",
-    portListening: !!server.address()
+    portListening: !!server.address(),
+    sentryConfigured: Boolean(process.env.SENTRY_DSN)
     });
   }
   if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
@@ -460,11 +461,13 @@ const server = http.createServer(async (req, res) => {
     }
     return json(res, 404, { error: "Unknown endpoint." });
   } catch (error) {
+    globalThis.__ASTRION_SENTRY__?.captureException(error);
     return json(res, error.statusCode || 400, { error: String(error?.message || error).slice(0,500) });
   }
 });
 
 server.on("error", error => {
+  globalThis.__ASTRION_SENTRY__?.captureException(error);
   console.error("E.V.O. server listener error:", error?.code || error?.message || error);
   process.exitCode = 1;
   if (error?.code === "EADDRINUSE") console.error("Port is already occupied. Check the recorded E.V.O. PID and forwarded port configuration.");
