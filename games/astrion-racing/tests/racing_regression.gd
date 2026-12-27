@@ -28,7 +28,7 @@ func _run_regressions() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_slipstream_multiplier(3.0, 0.0, 50.0), 1.0), "Drafting must not activate at contact distance.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_wet_braking_limit(9.0, 1.0), 9.0), "AI braking must retain full dry-road deceleration.")
 	_assert(RacingMain.calculate_ai_wet_braking_limit(9.0, 0.85) < 9.0, "Wet patches must reduce AI braking capability.")
-	_assert(RacingMain.calculate_ai_wet_braking_limit(9.0, 0.55) > RacingMain.calculate_ai_wet_braking_limit(9.0, 0.85), "Deeper wet grip loss must reduce AI braking further.")
+	_assert(RacingMain.calculate_ai_wet_braking_limit(9.0, 0.55) < RacingMain.calculate_ai_wet_braking_limit(9.0, 0.85), "Deeper wet grip loss must reduce AI braking further.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_wet_braking_limit(9.0, 0.0), 9.0 * sqrt(0.55)), "Wet braking must clamp its minimum grip safely.")
 	_assert(RacingMain.calculate_slipstream_multiplier(8.0, 0.0, 50.0) > RacingMain.calculate_slipstream_multiplier(20.0, 0.0, 50.0), "A closer rival must provide stronger slipstream benefit.")
 	_assert(RacingMain.calculate_slipstream_multiplier(8.0, 0.0, 50.0) > RacingMain.calculate_slipstream_multiplier(8.0, 4.0, 50.0), "Lateral offset must weaken slipstream benefit.")
