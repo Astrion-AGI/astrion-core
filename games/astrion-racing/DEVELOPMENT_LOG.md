@@ -297,3 +297,5 @@
 - Retained the procedural noise asphalt shader as a graceful fallback when optional maps cannot be fetched, so runtime gameplay has no network dependency.
 - Added regression coverage for road UV completeness and both the full PBR and fallback material paths.
 - Source asset: https://polyhaven.com/a/asphalt_02 (CC0; texture files are fetched from Poly Haven's official asset CDN).
+
+- Completed the road's PBR mesh data with seam-safe longitudinal UV repeats and per-vertex tangent frames, so the normal map has a valid tangent basis instead of relying on diffuse-only mapping.
