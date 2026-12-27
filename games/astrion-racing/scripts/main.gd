@@ -60,6 +60,8 @@ var race_position_label: Label
 var nitro_label: Label
 var damage_label: Label
 var nitro_flames: Array[MeshInstance3D] = []
+var player_brake_lights: Array[MeshInstance3D] = []
+var player_brake_light_material: StandardMaterial3D
 var player_wheel_meshes: Array[MeshInstance3D] = []
 var player_wheel_spin_pivots: Array[Node3D] = []
 var player_front_wheel_pivots: Array[Node3D] = []
@@ -1257,17 +1259,19 @@ func _build_car() -> void:
 		headlight.material_override = headlight_material
 		car.add_child(headlight)
 
-	var taillight_material := _material(Color(0.8, 0.025, 0.035), 0.2)
-	taillight_material.emission_enabled = true
-	taillight_material.emission = Color(0.7, 0.015, 0.02)
+	player_brake_light_material = _material(Color(0.8, 0.025, 0.035), 0.2)
+	player_brake_light_material.emission_enabled = true
+	player_brake_light_material.emission = Color(0.7, 0.015, 0.02)
+	player_brake_light_material.emission_energy_multiplier = 0.8
 	for x in [-0.7, 0.7]:
 		var taillight := MeshInstance3D.new()
 		var taillight_mesh := BoxMesh.new()
 		taillight_mesh.size = Vector3(0.42, 0.12, 0.05)
 		taillight.mesh = taillight_mesh
 		taillight.position = Vector3(x, 0.28, 2.31)
-		taillight.material_override = taillight_material
+		taillight.material_override = player_brake_light_material
 		car.add_child(taillight)
+		player_brake_lights.append(taillight)
 
 	for x in [-1.0, 1.0]:
 		_add_box_part(car, Vector3(0.2, 0.13, 0.28), Vector3(x * 1.03, 0.62, -0.42), Color(0.025, 0.035, 0.05), 0.22, 0.35)
@@ -1882,6 +1886,12 @@ func _update_car_pose(_delta: float) -> void:
 	car.position = center + side * lateral_offset + Vector3.UP * 0.65
 	car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.12 - lateral_velocity * 0.01
 
+func _update_player_brake_lights(brake_input: float) -> void:
+	if player_brake_light_material == null:
+		return
+	# Brake lamps brighten sharply under pedal pressure, then return to tail-light glow.
+	player_brake_light_material.emission_energy_multiplier = 3.8 if brake_input > 0.05 else 0.8
+
 func _process(delta: float) -> void:
 	if paused or race_finished:
 		return
@@ -1909,6 +1919,7 @@ func _process(delta: float) -> void:
 	for wheel_pivot in player_front_wheel_pivots:
 		wheel_pivot.rotation.y = -steering * 0.42
 	_step_player_physics(throttle, brake_input, steering, touch_drift or Input.is_key_pressed(KEY_SHIFT), nitro_active, delta)
+	_update_player_brake_lights(brake_input)
 	_update_car_pose(delta)
 	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
 	var target_fov := 72.0 + (8.0 if nitro_active else clampf(speed / MAX_SPEED, 0.0, 1.0) * 4.0)
