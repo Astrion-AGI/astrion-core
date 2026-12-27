@@ -210,10 +210,13 @@ static func calculate_ai_draft_bonus(gap_ahead: float, lane_gap: float) -> float
 		return 0.0
 	return clampf((18.0 - gap_ahead) / 14.0 * 3.0, 0.0, 3.0)
 
-static func calculate_ai_overtake_bonus(gap_ahead: float, lane_gap: float) -> float:
-	if gap_ahead <= 0.0 or gap_ahead > 10.0 or lane_gap < 2.3:
+static func calculate_ai_overtake_bonus(gap_ahead: float, lane_gap: float, closing_speed: float = 1.0) -> float:
+	# Only spend acceleration on a pass when the rival is actually being reeled in.
+	if gap_ahead <= 0.0 or gap_ahead > 10.0 or lane_gap < 2.3 or closing_speed <= 0.0:
 		return 0.0
-	return clampf((10.0 - gap_ahead) / 10.0 * 1.8, 0.0, 1.8)
+	var gap_factor := clampf((10.0 - gap_ahead) / 10.0, 0.0, 1.0)
+	var closing_factor := clampf(closing_speed / 8.0, 0.25, 1.25)
+	return clampf(gap_factor * 1.8 * closing_factor, 0.0, 2.25)
 
 static func calculate_ai_traffic_brake(gap_ahead: float, lane_gap: float, closing_speed: float, braking_limit: float = 9.0, safety_buffer: float = 2.5) -> float:
 	# Estimate the deceleration needed to avoid reaching a slower car's rear bumper.
@@ -1829,16 +1832,17 @@ func _update_opponent_poses(delta: float) -> void:
 			var gap_ahead := wrapf(opponent_angles[other_index] - opponent_angles[index], -PI, PI) * local_radius
 			var lane_gap := absf(opponent_lane_offsets[other_index] - opponent_lane_offsets[index])
 			draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(gap_ahead, lane_gap))
-			overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(gap_ahead, lane_gap))
 			var closing_speed := opponent_actual_speeds[index] - opponent_actual_speeds[other_index]
+			overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(gap_ahead, lane_gap, closing_speed))
 			traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(gap_ahead, lane_gap, closing_speed))
 		# Treat the player as a real rival: draft behind them, then use an open
 		# adjacent lane and a short acceleration burst to attempt a clean pass.
 		var player_gap_ahead := wrapf(track_angle - opponent_angles[index], -PI, PI) * local_radius
 		var player_lane_gap := absf(lateral_offset - opponent_lane_offsets[index])
 		draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(player_gap_ahead, player_lane_gap))
-		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap))
-		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, opponent_actual_speeds[index] - speed))
+		var player_closing_speed := opponent_actual_speeds[index] - speed
+		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap, player_closing_speed))
+		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, player_closing_speed))
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
 		var driver_performance := calculate_ai_driver_performance(index)
 		var target_speed := opponent_speeds[index] + (draft_bonus + overtake_bonus) * driver_aggression - traffic_brake
