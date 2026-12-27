@@ -301,6 +301,8 @@ func _run_simulation() -> void:
 	var circuit_lights := race.find_child("CircuitLightPoles", true, false) as MultiMeshInstance3D
 	var start_arch := race.find_child("ASTRIONStartFinishArch", true, false) as Node3D
 	_assert(mountains != null and mountains.multimesh.instance_count == 24, "A layered distant mountain ring must frame the circuit.")
+	var mountain_shape := mountains.multimesh.mesh as CylinderMesh if mountains != null else null
+	_assert(mountain_shape != null and mountain_shape.top_radius >= 12.0 and mountain_shape.bottom_radius >= 35.0 and mountain_shape.height <= 35.0, "Distant mountains must use broad ridgeline crowns rather than narrow repeated spikes.")
 	_assert(circuit_lights != null and circuit_lights.multimesh.instance_count == 16, "The circuit must include paired trackside light poles.")
 	_assert(start_arch != null and start_arch.get_child_count() >= 5, "The start/finish line must have a complete overhead arch.")
 	_assert(start_arch.find_child("StartFinishBranding", true, false) is Label3D, "The start/finish gantry must carry original ASTRION racing identity.")

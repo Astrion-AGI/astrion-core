@@ -880,13 +880,14 @@ func _build_scenery() -> void:
 func _build_distant_landscape() -> void:
 	# Layered low-poly mountains give the circuit a real horizon instead of an empty green plane.
 	var mountain_mesh := CylinderMesh.new()
-	# Faceted, broad-shouldered peaks read as a distant mountain range rather
-	# than a row of identical sharp cones in the chase-camera horizon.
-	mountain_mesh.top_radius = 5.5
-	mountain_mesh.bottom_radius = 31.0
-	mountain_mesh.height = 44.0
-	mountain_mesh.radial_segments = 9
-	mountain_mesh.rings = 4
+	# Broad, broken ridgelines avoid the repeated needle-cone silhouette that
+	# dominated the night skyline. A wide crown and varied rotation/scale create
+	# overlapping mountain shoulders while keeping one instanced draw call.
+	mountain_mesh.top_radius = 12.5
+	mountain_mesh.bottom_radius = 36.0
+	mountain_mesh.height = 34.0
+	mountain_mesh.radial_segments = 8
+	mountain_mesh.rings = 5
 	var mountain_instances := MultiMesh.new()
 	mountain_instances.transform_format = MultiMesh.TRANSFORM_3D
 	mountain_instances.use_colors = true
@@ -900,8 +901,8 @@ func _build_distant_landscape() -> void:
 		var angle := TAU * float(index) / 24.0
 		var height_scale := 0.72 + float((index * 7) % 9) * 0.075
 		var width_scale := 0.78 + float((index * 5) % 6) * 0.09
-		var mountain_position := Vector3(cos(angle) * 258.0, 23.0 * height_scale - 0.5, sin(angle) * 258.0)
-		var mountain_basis := Basis().scaled(Vector3(width_scale, height_scale, width_scale))
+		var mountain_position := Vector3(cos(angle) * 258.0, 17.0 * height_scale - 0.5, sin(angle) * 258.0)
+		var mountain_basis := Basis(Vector3.UP, angle * 0.37 + float(index % 3) * 0.19).scaled(Vector3(width_scale, height_scale, width_scale))
 		mountain_instances.set_instance_transform(index, Transform3D(mountain_basis, mountain_position))
 		mountain_instances.set_instance_color(index, mountain_colors[index % mountain_colors.size()])
 	var mountains := MultiMeshInstance3D.new()
