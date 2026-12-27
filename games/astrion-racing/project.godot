@@ -42,7 +42,7 @@ steer_right={
 
 
 [sentry/options]
-dsn=""
+dsn="https://cd56e5ff9d2e1847d8397fdeff9241ff@o4512672865517568.ingest.us.sentry.io/4512676273913856"
 send_default_pii=false
 attach_log=false
 attach_screenshot=false
