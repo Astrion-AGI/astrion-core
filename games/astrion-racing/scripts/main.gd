@@ -457,7 +457,10 @@ func _build_track() -> void:
 	var ground_mesh := PlaneMesh.new()
 	ground_mesh.size = Vector2(600.0, 600.0)
 	ground.mesh = ground_mesh
-	ground.position.y = -0.45
+	ground.name = "ASTRIONTerrainGround"
+	# The track undulates down to -3.7 m; keep the terrain well below its lowest point.
+	# A higher plane was clipping the road mesh and made the entire circuit look like grass.
+	ground.position.y = -4.6
 	var terrain_shader := load("res://materials/terrain.gdshader") as Shader
 	var terrain_material := ShaderMaterial.new()
 	terrain_material.shader = terrain_shader
