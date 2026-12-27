@@ -91,7 +91,7 @@ if [[ -f "$PIDFILE" ]]; then
 fi
 
 # Repair missing dependencies or Chromium in an existing Codespace.
-if ! node --input-type=module -e "import { chromium } from 'playwright'; import { existsSync } from 'node:fs'; process.exit(existsSync(chromium.executablePath()) ? 0 : 1)" 2>/dev/null; then
+if ! node --input-type=module -e "import { chromium } from 'playwright'; import { existsSync } from 'node:fs'; await import('@sentry/node'); process.exit(existsSync(chromium.executablePath()) ? 0 : 1)" 2>/dev/null; then
   if ! node -e "import('playwright').then(() => process.exit(0)).catch(() => process.exit(1))"; then
     npm install --no-audit --no-fund
   fi
@@ -99,7 +99,7 @@ if ! node --input-type=module -e "import { chromium } from 'playwright'; import 
 fi
 
 # Launch Node directly so the recorded PID is the actual server process.
-nohup env -u ASTRION_SUPABASE_BACKEND_KEY -u ASTRION_SUPABASE_SERVICE_ROLE_KEY ASTRION_BROWSER_REMOTE=1 ASTRION_BROWSER_PORT="$PORT" node server.mjs >"$LOG" 2>&1 </dev/null 9>&- &
+nohup env -u ASTRION_SUPABASE_BACKEND_KEY -u ASTRION_SUPABASE_SERVICE_ROLE_KEY ASTRION_BROWSER_REMOTE=1 ASTRION_BROWSER_PORT="$PORT" node --import ./instrument.mjs server.mjs >"$LOG" 2>&1 </dev/null 9>&- &
 SERVER_PID=$!
 echo "$SERVER_PID" > "$PIDFILE"
 
