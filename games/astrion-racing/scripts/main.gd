@@ -491,6 +491,18 @@ static func calculate_ai_driver_personality(driver_index: int) -> Dictionary:
 static func calculate_ai_driver_apex_shift(driver_index: int) -> float:
 	return 0.82 if driver_index == 0 else 1.1 if driver_index == 1 else 1.35
 
+static func calculate_ai_racing_line_offset(progress_angle: float, driver_index: int, vehicle_speed: float) -> float:
+	# Look through the next section of track so rivals prepare for corner entry
+	# and unwind toward the exit instead of following a purely local apex point.
+	var current_apex := calculate_ai_apex_offset(progress_angle, calculate_ai_driver_apex_shift(driver_index))
+	var angle := progress_angle - PI * 0.5
+	var local_radius := maxf(Vector2(-TRACK_RADIUS_X * sin(angle), TRACK_RADIUS_Z * cos(angle)).length(), 1.0)
+	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
+	var lookahead_distance := lerpf(4.0, 15.0, speed_ratio)
+	var lookahead_angle := progress_angle + lookahead_distance / local_radius
+	var future_apex := calculate_ai_apex_offset(lookahead_angle, calculate_ai_driver_apex_shift(driver_index))
+	return clampf(lerpf(current_apex, future_apex, 0.38), -1.5, 0.0)
+
 static func calculate_ai_profile_segment_distance(progress_angle: float, sample_count: int) -> float:
 	if sample_count <= 0:
 		return 0.0
@@ -2350,7 +2362,7 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
 	var base_lane := calculate_ai_lane_offset(opponent_offsets[index], traffic_angle, float(index) * 2.1)
-	base_lane += calculate_ai_apex_offset(traffic_angle, calculate_ai_driver_apex_shift(index))
+	base_lane += calculate_ai_racing_line_offset(traffic_angle, index, current_speed)
 	var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(traffic_angle - PI * 0.5), 0.0, TRACK_RADIUS_Z * cos(traffic_angle - PI * 0.5)).length(), 1.0)
 	var player_gap := wrapf(track_angle - traffic_angle, -PI, PI) * local_radius
 	var nearby_offsets: Array[float] = []
