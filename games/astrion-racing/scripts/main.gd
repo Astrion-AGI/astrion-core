@@ -804,11 +804,18 @@ func _build_scenery() -> void:
 	trunk_mesh.height = 4.0
 	trunk_mesh.radial_segments = 6
 
-	var crown_mesh := SphereMesh.new()
-	crown_mesh.radius = 2.1
-	crown_mesh.height = 4.2
-	crown_mesh.radial_segments = 8
-	crown_mesh.rings = 4
+	# Layered tapered crowns replace the old round lollipop foliage with a
+	# deliberate conifer silhouette while keeping the entire tree system instanced.
+	var crown_mesh := ConeMesh.new()
+	crown_mesh.top_radius = 0.0
+	crown_mesh.bottom_radius = 2.25
+	crown_mesh.height = 4.6
+	crown_mesh.radial_segments = 7
+	var upper_crown_mesh := ConeMesh.new()
+	upper_crown_mesh.top_radius = 0.0
+	upper_crown_mesh.bottom_radius = 1.62
+	upper_crown_mesh.height = 3.2
+	upper_crown_mesh.radial_segments = 7
 
 	var tree_count := TRACK_SEGMENTS
 	var trunks := MultiMesh.new()
@@ -822,6 +829,11 @@ func _build_scenery() -> void:
 	# Configure optional instance channels before allocating the instance buffer.
 	crowns.use_colors = true
 	crowns.instance_count = tree_count
+	var upper_crowns := MultiMesh.new()
+	upper_crowns.transform_format = MultiMesh.TRANSFORM_3D
+	upper_crowns.mesh = upper_crown_mesh
+	upper_crowns.use_colors = true
+	upper_crowns.instance_count = tree_count
 	var foliage_tones: Array[Color] = [
 		Color(0.055, 0.25, 0.105),
 		Color(0.075, 0.31, 0.13),
@@ -837,9 +849,13 @@ func _build_scenery() -> void:
 			var scale_factor := 1.0 + float((index + instance_index) % 3) * 0.08
 			var trunk_transform := Transform3D(Basis().scaled(Vector3(scale_factor, scale_factor, scale_factor)), tree_position + Vector3.UP * 2.0)
 			var crown_transform := Transform3D(Basis().scaled(Vector3(scale_factor, scale_factor, scale_factor)), tree_position + Vector3.UP * 5.0)
+			var upper_crown_transform := Transform3D(Basis().scaled(Vector3(scale_factor * 0.78, scale_factor * 0.78, scale_factor * 0.78)), tree_position + Vector3.UP * 6.25)
+			var foliage_tone := foliage_tones[(index + instance_index) % foliage_tones.size()]
 			trunks.set_instance_transform(instance_index, trunk_transform)
 			crowns.set_instance_transform(instance_index, crown_transform)
-			crowns.set_instance_color(instance_index, foliage_tones[(index + instance_index) % foliage_tones.size()])
+			crowns.set_instance_color(instance_index, foliage_tone)
+			upper_crowns.set_instance_transform(instance_index, upper_crown_transform)
+			upper_crowns.set_instance_color(instance_index, foliage_tone.lightened(0.08))
 			instance_index += 1
 
 	var trunk_instance := MultiMeshInstance3D.new()
@@ -848,13 +864,18 @@ func _build_scenery() -> void:
 	trunk_instance.material_override = _material(Color(0.22, 0.12, 0.07), 0.95)
 	add_child(trunk_instance)
 
+	var foliage_material := _material(Color.WHITE, 0.92)
+	foliage_material.vertex_color_use_as_albedo = true
 	var crown_instance := MultiMeshInstance3D.new()
 	crown_instance.name = "TreeCanopies"
 	crown_instance.multimesh = crowns
-	var foliage_material := _material(Color.WHITE, 0.92)
-	foliage_material.vertex_color_use_as_albedo = true
 	crown_instance.material_override = foliage_material
 	add_child(crown_instance)
+	var upper_crown_instance := MultiMeshInstance3D.new()
+	upper_crown_instance.name = "TreeCanopyUpperLayers"
+	upper_crown_instance.multimesh = upper_crowns
+	upper_crown_instance.material_override = foliage_material
+	add_child(upper_crown_instance)
 
 func _build_distant_landscape() -> void:
 	# Layered low-poly mountains give the circuit a real horizon instead of an empty green plane.
