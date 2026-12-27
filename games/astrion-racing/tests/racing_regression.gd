@@ -74,6 +74,10 @@ func _run_regressions() -> void:
 	_assert(RacingMain.calculate_damage_steering_factor(75.0) < RacingMain.calculate_damage_steering_factor(20.0), "Heavy damage must reduce steering precision more than light damage.")
 	_assert(RacingMain.calculate_damage_steering_factor(100.0) >= 0.82, "Damage must preserve controllable steering authority.")
 	_assert(RacingMain.calculate_damage_drag_multiplier(100.0) > RacingMain.calculate_damage_drag_multiplier(0.0), "Body damage must increase aerodynamic drag.")
+	_assert(is_equal_approx(RacingMain.calculate_damage_smoke_intensity(0.0), 0.0), "An undamaged engine must not emit mechanical smoke.")
+	_assert(is_equal_approx(RacingMain.calculate_damage_smoke_intensity(8.0), 0.0), "Minor cosmetic damage must not emit engine smoke.")
+	_assert(RacingMain.calculate_damage_smoke_intensity(50.0) > RacingMain.calculate_damage_smoke_intensity(20.0), "Mechanical smoke must intensify with accumulated damage.")
+	_assert(RacingMain.calculate_damage_smoke_intensity(100.0) <= 0.72, "Engine smoke must remain visually restrained at maximum damage.")
 	_assert(is_equal_approx(RacingMain.calculate_damage_drag_multiplier(100.0), 1.18), "Damage drag penalty must remain bounded.")
 	_assert(is_equal_approx(RacingMain.calculate_collision_severity(0.0), 0.0), "Matched-speed contact must use minimum impact severity.")
 	_assert(is_equal_approx(RacingMain.calculate_collision_severity(40.0), 1.0), "High-speed closing impact must reach maximum severity.")
@@ -221,6 +225,8 @@ func _run_regressions() -> void:
 	var camera := race_scene.find_child("PlayerChaseCamera", true, false) as Camera3D
 	_assert(camera != null, "Race scene must create its chase camera.")
 	_assert(camera.current, "Chase camera must be the active camera.")
+	var damage_smoke := race_scene.find_child("ASTRIONDamagedEngineSmoke", true, false) as GPUParticles3D
+	_assert(damage_smoke != null and damage_smoke.amount == 18, "The player car must own one bounded GPU emitter for damage-responsive engine smoke.")
 	var skyline_architecture := race_scene.find_child("ASTRIONCityArchitectureDetails", true, false) as MultiMeshInstance3D
 	_assert(skyline_architecture != null and skyline_architecture.multimesh.instance_count >= 700, "Skyline must retain the batched facade spandrels and vertical mullions across the tower ring.")
 	var garage_light_batch := race_scene.find_child("ASTRIONPitGarageLEDStrips", true, false) as MultiMeshInstance3D
