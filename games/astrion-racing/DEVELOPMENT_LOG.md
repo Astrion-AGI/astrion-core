@@ -334,3 +334,5 @@
 
 - CI screenshot review found the idle chase camera looked too close to the horizon: its 18 m base lookahead and elevated target kept most of the near racing surface out of frame. Reframed the camera slightly higher/back with a lower target and reduced idle lookahead to 9 m; speed and nitro still extend preview to 17 m and 21 m. Added deterministic camera-framing regression assertions. Require a new rendered-frame review before accepting the visual change.
 - Sentry compatibility research: the official current Godot SDK 1.x/2.x requires Godot 4.5+, while this project is pinned to 4.4.1. The legacy 0.x line supports 4.3+, but is pre-1.0. Do not silently add the unsupported current SDK or transmit telemetry without an owner-provided DSN and explicit opt-in. Revisit Sentry after a validated engine upgrade; retain local CI/log diagnostics in the meantime.
+
+- CI caught two simulation assertions still hard-coded to the previous 18 m camera baseline and (0, 4, 7) camera offset. Updated those fixture expectations to the intentional 9 m baseline and (0, 5, 8) camera transform; no gameplay simulation logic changed. Awaiting the rerun before accepting the camera pass.
