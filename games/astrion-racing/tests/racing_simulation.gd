@@ -40,6 +40,7 @@ func _run_simulation() -> void:
 	_assert(race.car != null, "Player vehicle must be constructed.")
 	_assert(race.camera != null and race.camera.current, "A live chase camera must be active.")
 	_assert(race.opponent_cars.size() == 3, "The baseline race must contain three opponents.")
+	_assert(race.opponent_driver_performance.size() == race.opponent_cars.size() and race.opponent_speed_profiles.size() == race.opponent_cars.size(), "AI driver capabilities and cyclic speed profiles must be prepared once and cached for the race.")
 	_assert(race.opponent_brake_light_materials.size() == 3, "Every AI rival must expose an independently controlled brake-light material.")
 	var ai_brake_material_ids: Array[int] = []
 	for brake_material in race.opponent_brake_light_materials:
