@@ -2,7 +2,7 @@
 
 Research date: 2026-12-25  
 Budget rule: $0; no asset purchases or paid subscriptions.  
-Status: research only — no third-party assets have been downloaded or imported yet.
+Status: research plus verified integration. The CC0 Spectral GT RS hero model is integrated locally; Poly Haven asphalt PBR maps are prepared reproducibly by CI and retained as a procedural-fallback-safe build input. Candidate assets below remain research-only until their individual intake gates are completed.
 
 ## Candidate sources
 
