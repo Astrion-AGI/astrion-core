@@ -213,6 +213,10 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Prepare pinned Sentry Godot SDK 2.6.1
+        shell: bash
+        run: bash games/astrion-racing/scripts/prepare_sentry_sdk.sh
+
       - name: Prepare verified CC0 asphalt PBR maps
         shell: bash
         run: bash games/astrion-racing/scripts/prepare_cc0_assets.sh
@@ -256,10 +260,10 @@ jobs:
             -storepass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
             -alias "$GODOT_ANDROID_KEYSTORE_DEBUG_USER" >/dev/null
 
-      - name: Set up Godot 4.4.1 and Android export templates
+      - name: Set up Godot 4.5.2 and Android export templates
         uses: chickensoft-games/setup-godot@v2.4.3
         with:
-          version: 4.4.1
+          version: 4.5.2
           use-dotnet: false
           include-templates: true
 
