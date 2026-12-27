@@ -2154,7 +2154,7 @@ func _update_car_pose(delta: float) -> void:
 	car.position = center + side * lateral_offset + Vector3.UP * 0.65
 	# Godot's +Y yaw turns the car's -Z nose toward local -X; driver-left is local +X.
 	# Invert the visual yaw and wheel angle so steering, lateral motion and wheel direction agree.
-	car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.12 + lateral_velocity * 0.01
+	car.rotation.y = atan2(-tangent.x, -tangent.z) + steering * 0.12 + lateral_velocity * 0.01
 
 func _update_player_brake_lights(brake_input: float) -> void:
 	if player_brake_light_material == null:
@@ -2188,7 +2188,7 @@ func _process(delta: float) -> void:
 	race_elapsed += delta
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
 	for wheel_pivot in player_front_wheel_pivots:
-		wheel_pivot.rotation.y = -steering * 0.42
+		wheel_pivot.rotation.y = steering * 0.42
 	_step_player_physics(throttle, brake_input, steering, drift_active, nitro_active, delta)
 	var drift_smoke_active := should_emit_drift_smoke(drift_active, speed)
 	for smoke in tire_smoke_emitters:
