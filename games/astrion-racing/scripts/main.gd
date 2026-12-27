@@ -260,6 +260,11 @@ static func calculate_ai_driver_performance(driver_index: int) -> Dictionary:
 		_:
 			return {"lateral_acceleration": 25.5, "acceleration": 8.5, "braking": 9.4, "top_speed": 64.0}
 
+static func calculate_ai_lane_change_rate(driver_aggression: float, fastest_closing_speed: float) -> float:
+	# Let rivals commit to a safe escape lane faster when another car is rapidly closing.
+	var urgency := clampf(maxf(fastest_closing_speed, 0.0) / 20.0, 0.0, 1.0)
+	return clampf(3.0 + 4.5 * clampf(driver_aggression, 0.0, 1.0) + urgency * 2.5, 3.0, 10.0)
+
 static func calculate_ai_driver_aggression(base_aggression: float, driver_index: int) -> float:
 	var style_factor := 0.82 if driver_index == 0 else 1.0 if driver_index == 1 else 1.15
 	return clampf(base_aggression * style_factor, 0.0, 1.5)
@@ -1775,6 +1780,7 @@ func _update_opponent_pose(index: int, delta: float = 0.0) -> void:
 	var nearby_offsets: Array[float] = []
 	var nearby_gaps: Array[float] = []
 	var nearby_closing_speeds: Array[float] = []
+	var fastest_closing_speed := 0.0
 	for other_index in range(opponent_cars.size()):
 		if other_index == index:
 			continue
@@ -1784,11 +1790,13 @@ func _update_opponent_pose(index: int, delta: float = 0.0) -> void:
 			nearby_gaps.append(other_gap)
 			var relative_closing_speed := opponent_actual_speeds[index] - opponent_actual_speeds[other_index] if other_gap > 0.0 else opponent_actual_speeds[other_index] - opponent_actual_speeds[index]
 			nearby_closing_speeds.append(relative_closing_speed)
+			fastest_closing_speed = maxf(fastest_closing_speed, relative_closing_speed)
 	var player_closing_speed := opponent_actual_speeds[index] - speed if player_gap > 0.0 else speed - opponent_actual_speeds[index]
+	fastest_closing_speed = maxf(fastest_closing_speed, player_closing_speed)
 	var target_lane := choose_ai_tactical_lane(base_lane, opponent_lane_offsets[index], float(index) * 2.1, player_gap, lateral_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds, player_closing_speed)
 	if delta > 0.0:
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
-		opponent_lane_offsets[index] = move_toward(opponent_lane_offsets[index], target_lane, (3.0 + 4.5 * driver_aggression) * delta)
+		opponent_lane_offsets[index] = move_toward(opponent_lane_offsets[index], target_lane, calculate_ai_lane_change_rate(driver_aggression, fastest_closing_speed) * delta)
 	else:
 		opponent_lane_offsets[index] = target_lane
 	opponent_cars[index].position = center + side * opponent_lane_offsets[index] + Vector3.UP * 0.65
