@@ -101,6 +101,8 @@ func _run_simulation() -> void:
 	_assert(white_kerb != null and white_kerb.mesh.get_surface_count() > 0, "White racing kerbs must have generated geometry.")
 	var red_kerb_vertices: PackedVector3Array = red_kerb.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	_assert(red_kerb_vertices.size() >= 2000, "Racing kerbs must use fine enough stripes to read as curb blocks.")
+	var rubber_line := race.find_child("ASTRIONRubberizedRacingLine", true, false) as MeshInstance3D
+	_assert(rubber_line != null and rubber_line.mesh != null and rubber_line.mesh.surface_get_array_len(0) >= (RacingMain.TRACK_SEGMENTS + 1) * 4, "The circuit must carry two continuous wheel-width rubber deposits along its racing line.")
 	var asphalt_road := race.find_child("ASTRIONAsphaltRoad", true, false) as MeshInstance3D
 	_assert(asphalt_road != null and asphalt_road.mesh != null, "The circuit must expose its generated asphalt road mesh.")
 	if asphalt_road != null and asphalt_road.mesh != null:
