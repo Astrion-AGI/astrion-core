@@ -317,3 +317,9 @@
 - Updated asphalt geometry to generate slope- and banking-aware normals and tangent frames for the bundled PBR normal map.
 - Added deterministic regressions for elevation rise/descent, seam continuity, normalized perpendicular track axes, opposing bank directions and upward-facing road normals.
 - This is a first elevation/banking foundation, not the final signature circuit. Corner variety, elevation amplitude tuning, scenery integration and rendered-frame review remain subject to CI evidence.
+
+
+## 2026-12-27 — Night-scene readability pass
+- Reviewed the actual CI-rendered frame rather than relying only on scene smoke tests; the road and hero bodywork were too dark to read clearly.
+- Increased the shadowless track-light coverage and balanced ambient/exposure settings, lifted the procedural asphalt's dry/wet albedo, and added a bounded shadowless hero-vehicle fill light.
+- Added regressions for the floodlight envelope and hero fill light. The next CI rendered frame must be reviewed before treating the lighting adjustment as accepted.
