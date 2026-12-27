@@ -211,7 +211,7 @@ func _run_simulation() -> void:
 	var finish_race: Variant = load("res://scenes/main.tscn").instantiate()
 	root.add_child(finish_race)
 	finish_race.set_process(false)
-	finish_race.track_angle = TAU * float(RacingMain.RACE_LAPS - 1) + 0.001
+	finish_race.track_angle = TAU * float(RacingMain.RACE_LAPS) - 0.001
 	finish_race.physics_state["longitudinal_speed"] = 70.0
 	finish_race.speed = 70.0
 	finish_race.touch_accelerate = true
