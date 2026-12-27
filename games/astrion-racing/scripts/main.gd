@@ -40,6 +40,7 @@ var physics_parameters: Dictionary = BicycleDynamics.default_parameters()
 var physics_state: Dictionary = BicycleDynamics.default_state()
 var physics_accumulator := 0.0
 var lateral_velocity := 0.0
+var player_drift_blend := 0.0
 var nitro_charge := 100.0
 var damage := 0.0
 var collision_cooldown := 0.0
@@ -205,6 +206,16 @@ static func calculate_player_lateral_grip(vehicle_speed: float, drift: bool, bra
 	var normal_grip := lerpf(1.0, 0.86, speed_ratio)
 	var drift_grip := lerpf(0.52, 0.42, speed_ratio)
 	var base_grip := drift_grip if drift else normal_grip
+	var braking_ratio := clampf(brake_demand, 0.0, 1.0)
+	var combined_force_factor := sqrt(maxf(0.25, 1.0 - braking_ratio * braking_ratio * 0.55))
+	return base_grip * combined_force_factor
+
+static func calculate_player_lateral_grip_blend(vehicle_speed: float, drift_blend: float, brake_demand: float = 0.0) -> float:
+	# Continuous drift engagement avoids an abrupt grip step when the driver taps the drift control.
+	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
+	var normal_grip := lerpf(1.0, 0.86, speed_ratio)
+	var drift_grip := lerpf(0.52, 0.42, speed_ratio)
+	var base_grip := lerpf(normal_grip, drift_grip, clampf(drift_blend, 0.0, 1.0))
 	var braking_ratio := clampf(brake_demand, 0.0, 1.0)
 	var combined_force_factor := sqrt(maxf(0.25, 1.0 - braking_ratio * braking_ratio * 0.55))
 	return base_grip * combined_force_factor
@@ -2787,7 +2798,8 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		track_angle += speed * PHYSICS_STEP / local_radius
 
 		# Arcade lateral inertia: drift mode lowers lateral grip and lets the rear slide longer.
-		var lateral_grip := calculate_player_lateral_grip(speed, drift, brake_input)
+		player_drift_blend = move_toward(player_drift_blend, 1.0 if drift else 0.0, (3.2 if drift else 2.2) * PHYSICS_STEP)
+		var lateral_grip := calculate_player_lateral_grip_blend(speed, player_drift_blend, brake_input)
 		var steering_authority := calculate_speed_sensitive_steering_factor(speed, drift)
 		var target_lateral_velocity := calculate_player_lateral_target_velocity(steer_input, speed, drift) * steering_authority
 		var recovery_assist := calculate_countersteer_recovery_multiplier(steer_input, lateral_velocity, drift)
