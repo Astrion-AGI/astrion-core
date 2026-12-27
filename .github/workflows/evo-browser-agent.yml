@@ -53,6 +53,8 @@ jobs:
         run: bash -n ../../.devcontainer/start-evo.sh
       - name: Check JavaScript syntax
         run: |
+          node --check instrument.mjs
+          node --import ./instrument.mjs -e "if (globalThis.__ASTRION_SENTRY__) process.exit(1)"
           node --check server.mjs
           node --check browser-guard.mjs
           node --check csrf-policy.mjs
