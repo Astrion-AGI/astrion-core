@@ -50,6 +50,11 @@ func _run_simulation() -> void:
 	_assert(tight_apex_offset < broad_apex_offset and tight_apex_offset < 0.0, "AI racing lines must favor the inside apex more strongly through tighter bends.")
 	_assert(absf(broad_apex_offset) < 0.001, "AI apex bias must fade on the oval's broadest arcs.")
 	_assert(is_equal_approx(tight_apex_offset, RacingMain.calculate_ai_apex_offset(TAU)), "AI apex planning must remain deterministic across lap wraparound.")
+	_assert(is_equal_approx(RacingMain.resolve_steering_input(1.0, 0.0, false, false), 1.0), "Keyboard left input must resolve to positive, driver-left steering.")
+	_assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 1.0, false, false), -1.0), "Keyboard right input must resolve to negative, driver-right steering.")
+	_assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, true, false), 1.0), "Touch left input must resolve to positive, driver-left steering.")
+	_assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, false, true), -1.0), "Touch right input must resolve to negative, driver-right steering.")
+	_assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, true, true), 0.0), "Simultaneous left and right touch input must cancel without steering bias.")
 	var no_nearby_cars: Array[float] = []
 	var blocked_middle_lane: Array[float] = [0.0]
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 0.0) > RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 10.0), "AI lane conflicts must become less important as longitudinal separation grows.")
