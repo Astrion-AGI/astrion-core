@@ -41,6 +41,7 @@ var sun: DirectionalLight3D
 var pause_button: Button
 var difficulty_button: Button
 var difficulty_level := 1
+var ai_tactical_aggression := 0.75
 var paused := false
 var touch_accelerate := false
 var touch_brake := false
@@ -1511,7 +1512,7 @@ func _update_opponent_pose(index: int, delta: float = 0.0) -> void:
 			nearby_offsets.append(opponent_lane_offsets[other_index])
 	var target_lane := choose_ai_tactical_lane(base_lane, opponent_lane_offsets[index], float(index) * 2.1, player_gap, lateral_offset, nearby_offsets)
 	if delta > 0.0:
-		opponent_lane_offsets[index] = move_toward(opponent_lane_offsets[index], target_lane, 3.2 * delta)
+		opponent_lane_offsets[index] = move_toward(opponent_lane_offsets[index], target_lane, (3.0 + 4.5 * ai_tactical_aggression) * delta)
 	else:
 		opponent_lane_offsets[index] = target_lane
 	opponent_cars[index].position = center + side * opponent_lane_offsets[index] + Vector3.UP * 0.65
@@ -1537,7 +1538,7 @@ func _update_opponent_poses(delta: float) -> void:
 		var player_lane_gap := absf(lateral_offset - opponent_lane_offsets[index])
 		draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(player_gap_ahead, player_lane_gap))
 		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap))
-		var target_speed := opponent_speeds[index] + draft_bonus + overtake_bonus
+		var target_speed := opponent_speeds[index] + (draft_bonus + overtake_bonus) * ai_tactical_aggression
 		opponent_actual_speeds[index] = move_toward(opponent_actual_speeds[index], target_speed, 2.4 * delta)
 		opponent_angles[index] += opponent_actual_speeds[index] * delta / local_radius
 		var wheel_step := opponent_actual_speeds[index] * delta / 0.36
@@ -1740,6 +1741,7 @@ func _cycle_difficulty() -> void:
 func _set_difficulty(index: int) -> void:
 	difficulty_level = clampi(index, 0, AI_SPEED_PRESETS.size() - 1)
 	opponent_speeds.assign(AI_SPEED_PRESETS[difficulty_level])
+	ai_tactical_aggression = [0.45, 0.75, 1.0][difficulty_level]
 	if difficulty_button != null:
 		var names := ["EASY", "NORMAL", "HARD"]
 		difficulty_button.text = "AI: " + names[difficulty_level]
