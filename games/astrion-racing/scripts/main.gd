@@ -1083,7 +1083,7 @@ func _group_spectral_wheel(model: Node3D, pivot_name: String, prefix: String, is
 		player_front_wheel_pivots.append(pivot)
 
 func _build_drift_smoke() -> void:
-	# Two small CPU particle emitters keep drift feedback renderer-compatible and bounded.
+	# Two bounded GPU emitters keep drift feedback inexpensive on the mobile renderer.
 	var smoke_material := StandardMaterial3D.new()
 	smoke_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	smoke_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -1093,7 +1093,7 @@ func _build_drift_smoke() -> void:
 	smoke_quad.size = Vector2(0.46, 0.46)
 	smoke_quad.material = smoke_material
 	for x in [-0.94, 0.94]:
-		var smoke := CPUParticles3D.new()
+		var smoke := GPUParticles3D.new()
 		smoke.name = "ASTRIONRearTireSmoke"
 		smoke.position = Vector3(x, 0.08, 1.32)
 		smoke.amount = 12
