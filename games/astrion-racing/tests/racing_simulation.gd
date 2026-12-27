@@ -68,7 +68,9 @@ func _run_simulation() -> void:
 	_assert(minimap._cached_outer.size() == 97 and minimap._cached_inner.size() == 97 and minimap._cached_centerline.size() == 97, "The minimap must precompute its outer, inner and racing-line geometry.")
 	_assert(minimap._cached_flow_arrows.size() == 8, "The minimap must precompute eight directional racing-line chevrons.")
 	var cached_track_size: Vector2 = minimap._cached_size
+	var rival_buffer_size: int = minimap.rival_progress.size()
 	minimap.call("set_race_state", 2.0, [1.0, 3.0, 5.0])
+	_assert(minimap.rival_progress.size() == rival_buffer_size, "The minimap must reuse its fixed rival marker buffer across live race updates.")
 	_assert(minimap._cached_size == cached_track_size and minimap._cached_outer.size() == 97 and minimap._cached_centerline.size() == 97 and minimap._cached_flow_arrows.size() == 8, "Race-state updates must reuse cached circuit geometry and direction markers instead of rebuilding them every frame.")
 	minimap.size = cached_track_size + Vector2(24.0, 16.0)
 	_assert(minimap._cached_size == minimap.size and minimap._cached_outer.size() == 97 and minimap._cached_centerline.size() == 97 and minimap._cached_flow_arrows.size() == 8, "The minimap must rebuild its cached circuit path and direction markers when the HUD is resized.")
