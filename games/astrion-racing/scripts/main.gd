@@ -798,6 +798,39 @@ func _oval_side(angle: float) -> Vector3:
 	var flat_side := Vector3(tangent.z, 0.0, -tangent.x).normalized()
 	return flat_side.rotated(tangent, calculate_track_bank(angle)).normalized()
 
+func _make_faceted_conifer_crown_mesh(base_radius: float, height: float, phase: float) -> ArrayMesh:
+	# Asymmetric, layered boughs break the repeated traffic-cone silhouette.
+	# A small deterministic radial wave gives every tier a natural faceted edge.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ring_heights: Array[float] = [-height * 0.5, -height * 0.12, height * 0.22, height * 0.5]
+	var ring_radii: Array[float] = [base_radius * 0.76, base_radius, base_radius * 0.46, 0.0]
+	var segments := 11
+	for ring in range(ring_heights.size() - 1):
+		for segment in range(segments):
+			var next_segment := (segment + 1) % segments
+			var angle0 := TAU * float(segment) / float(segments) + phase
+			var angle1 := TAU * float(next_segment) / float(segments) + phase
+			var wave0 := 1.0 + 0.13 * sin(float(segment) * 2.7 + phase + float(ring) * 1.3)
+			var wave1 := 1.0 + 0.13 * sin(float(next_segment) * 2.7 + phase + float(ring) * 1.3)
+			var lower0 := Vector3(cos(angle0) * ring_radii[ring] * wave0, ring_heights[ring], sin(angle0) * ring_radii[ring] * wave0)
+			var lower1 := Vector3(cos(angle1) * ring_radii[ring] * wave1, ring_heights[ring], sin(angle1) * ring_radii[ring] * wave1)
+			var upper0 := Vector3(cos(angle0) * ring_radii[ring + 1] * wave0, ring_heights[ring + 1], sin(angle0) * ring_radii[ring + 1] * wave0)
+			var upper1 := Vector3(cos(angle1) * ring_radii[ring + 1] * wave1, ring_heights[ring + 1], sin(angle1) * ring_radii[ring + 1] * wave1)
+			# Separate triangles preserve crisp low-poly facets under venue lighting.
+			surface.add_vertex(lower0); surface.add_vertex(upper1); surface.add_vertex(lower1)
+			surface.add_vertex(lower0); surface.add_vertex(upper0); surface.add_vertex(upper1)
+	var bottom_center := Vector3(0.0, ring_heights[0], 0.0)
+	for segment in range(segments):
+		var next_segment := (segment + 1) % segments
+		var angle0 := TAU * float(segment) / float(segments) + phase
+		var angle1 := TAU * float(next_segment) / float(segments) + phase
+		var edge0 := Vector3(cos(angle0) * ring_radii[0], ring_heights[0], sin(angle0) * ring_radii[0])
+		var edge1 := Vector3(cos(angle1) * ring_radii[0], ring_heights[0], sin(angle1) * ring_radii[0])
+		surface.add_vertex(bottom_center); surface.add_vertex(edge1); surface.add_vertex(edge0)
+	surface.generate_normals()
+	return surface.commit()
+
 func _build_scenery() -> void:
 	# Instanced low-poly trees keep scenery draw calls low on mobile.
 	var trunk_mesh := CylinderMesh.new()
@@ -808,16 +841,8 @@ func _build_scenery() -> void:
 
 	# Layered tapered crowns replace the old round lollipop foliage with a
 	# deliberate conifer silhouette while keeping the entire tree system instanced.
-	var crown_mesh := CylinderMesh.new()
-	crown_mesh.top_radius = 0.0
-	crown_mesh.bottom_radius = 2.25
-	crown_mesh.height = 4.6
-	crown_mesh.radial_segments = 7
-	var upper_crown_mesh := CylinderMesh.new()
-	upper_crown_mesh.top_radius = 0.0
-	upper_crown_mesh.bottom_radius = 1.62
-	upper_crown_mesh.height = 3.2
-	upper_crown_mesh.radial_segments = 7
+	var crown_mesh := _make_faceted_conifer_crown_mesh(2.25, 4.6, 1.0)
+	var upper_crown_mesh := _make_faceted_conifer_crown_mesh(1.62, 3.2, 2.4)
 
 	var tree_count := TRACK_SEGMENTS
 	var trunks := MultiMesh.new()
