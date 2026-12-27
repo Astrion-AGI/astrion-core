@@ -431,8 +431,8 @@ func _build_world() -> void:
 	world_environment.background_mode = Environment.BG_SKY
 	world_environment.sky = Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.006, 0.012, 0.035)
-	sky_material.sky_horizon_color = Color(0.045, 0.075, 0.12)
+	sky_material.sky_top_color = Color(0.012, 0.022, 0.055)
+	sky_material.sky_horizon_color = Color(0.075, 0.115, 0.18)
 	sky_material.ground_bottom_color = Color(0.008, 0.012, 0.022)
 	sky_material.ground_horizon_color = Color(0.025, 0.045, 0.07)
 	sky_material.sun_angle_max = 24.0
@@ -440,15 +440,15 @@ func _build_world() -> void:
 	world_environment.sky.sky_material = sky_material
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	world_environment.ambient_light_color = Color(0.42, 0.52, 0.72)
-	world_environment.ambient_light_energy = 0.68
+	world_environment.ambient_light_color = Color(0.52, 0.61, 0.78)
+	world_environment.ambient_light_energy = 0.92
 	world.environment = world_environment
 	add_child(world)
 
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-24.0, -28.0, 0.0)
-	sun.light_energy = 0.22
-	sun.light_color = Color(0.34, 0.48, 0.78)
+	sun.light_energy = 0.48
+	sun.light_color = Color(0.48, 0.59, 0.82)
 	sun.shadow_enabled = false
 	add_child(sun)
 
@@ -1530,10 +1530,10 @@ func _build_car() -> void:
 		for side in [-1.0, 1.0]:
 			var rim_light := OmniLight3D.new()
 			rim_light.name = "ASTRIONHeroRimLightLeft" if side < 0.0 else "ASTRIONHeroRimLightRight"
-			rim_light.position = Vector3(0.0, 0.58, side * 1.05)
+			rim_light.position = Vector3(0.0, 0.38, side * 1.28)
 			rim_light.light_color = Color(0.48, 0.68, 1.0) if side < 0.0 else Color(1.0, 0.72, 0.5)
-			rim_light.light_energy = 1.15
-			rim_light.omni_range = 6.5
+			rim_light.light_energy = 0.62
+			rim_light.omni_range = 5.5
 			rim_light.omni_attenuation = 1.4
 			rim_light.shadow_enabled = false
 			spectral_model.add_child(rim_light)
