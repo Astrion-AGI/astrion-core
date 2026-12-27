@@ -57,6 +57,12 @@ func _run_regressions() -> void:
 	_assert(drafted_coast["longitudinal_speed"] > normal_coast["longitudinal_speed"], "Slipstream must reduce aerodynamic drag rather than artificially multiplying engine throttle.")
 	var excessive_draft := BicycleDynamics.step(draft_test_state, {"drag_multiplier": 0.0}, BicycleDynamics.default_parameters(), 1.0 / 60.0)
 	_assert(excessive_draft["longitudinal_speed"] <= 50.0, "Slipstream drag reduction must remain physically bounded.")
+	var frame_samples: Array[float] = [40.0, 10.0, 30.0, 20.0]
+	_assert(is_zero_approx(RacingMain.calculate_frame_time_percentile([], 0.95)), "Frame-time percentile must safely handle an empty sample window.")
+	_assert(is_equal_approx(RacingMain.calculate_frame_time_percentile(frame_samples, 0.50), 25.0), "Frame-time p50 must interpolate the median of an even sample window.")
+	_assert(is_equal_approx(RacingMain.calculate_frame_time_percentile(frame_samples, 0.95), 38.5), "Frame-time p95 must interpolate the upper tail without rounding to a misleading sample.")
+	_assert(is_equal_approx(RacingMain.calculate_frame_time_percentile(frame_samples, -1.0), 10.0) and is_equal_approx(RacingMain.calculate_frame_time_percentile(frame_samples, 2.0), 40.0), "Frame-time percentiles must clamp invalid quantile inputs to the sample range.")
+	_assert(frame_samples == [40.0, 10.0, 30.0, 20.0], "Frame-time percentile calculation must not reorder the live sample buffer.")
 	_assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, true, false), 1.0), "Left touch must steer left.")
 	_assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, false, true), -1.0), "Right touch must steer right.")
 	_assert(is_equal_approx(RacingMain.resolve_steering_input(1.0, 0.0, false, false), 1.0), "Left keyboard action must steer left.")

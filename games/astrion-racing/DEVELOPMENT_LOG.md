@@ -1,5 +1,12 @@
 # ASTRION Racing development log
 
+## 2026-12-27 — Runtime performance telemetry
+- Added an opt-in in-game Stats overlay, available from the HUD and F3, with a rolling 180-frame window.
+- Reports measured frame-time p50/p95, engine FPS, process/physics time, draw calls, runtime renderer/driver, GPU adapter and static memory when the build exposes it.
+- Keeps collection and percentile sorting inactive while the overlay is closed; release builds clearly report when static memory telemetry is unavailable.
+- Added deterministic percentile regressions and extended the batched Galaxy A07 acceptance checklist.
+- Metrics are instrumentation only; no device FPS or performance claims are inferred from CI.
+
 ## 2026-12-25 — Touch prototype and renderer strategy
 - Added on-screen hold controls for steering, throttle and brake.
 - Added pause/resume and race restart controls.

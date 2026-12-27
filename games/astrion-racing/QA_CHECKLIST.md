@@ -41,6 +41,7 @@ Functional checks:
 - [ ] Quality settings do not cause crashes or missing effects.
 
 Performance checks:
+- [ ] Open the in-game Stats overlay and record actual renderer, driver, GPU, FPS, frame-time p50/p95, process/physics time, draw calls and available memory.
 - [ ] Complete one sustained race session and record frame-time distribution.
 - [ ] Check for stutter, thermal throttling, memory growth and battery behaviour.
 - [ ] Compare Performance/Balanced/Ultra only after the default profile is stable.

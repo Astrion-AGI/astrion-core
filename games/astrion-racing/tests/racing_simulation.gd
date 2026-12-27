@@ -67,6 +67,13 @@ func _run_simulation() -> void:
 	_assert(race.racing_audio != null and race.racing_audio.get_script() == RacingAudio, "The live race scene must own its procedural audio controller.")
 	_assert(race.racing_audio._player.stream is AudioStreamGenerator and race.racing_audio._player.playing, "The engine audio must use a live generated stream without external sample files.")
 	race.racing_audio.set_paused(true)
+	_assert(race.performance_overlay != null and not race.performance_overlay.visible, "Runtime performance telemetry must be available but hidden by default.")
+	race._toggle_performance_overlay()
+	for _sample_index in range(31):
+		race._update_performance_telemetry(1.0 / 60.0)
+	_assert(race.performance_overlay.visible and race.performance_overlay_label.text.contains("FRAME p50") and race.performance_overlay_label.text.contains("DEVICE"), "The in-game Stats overlay must expose live frame-time and device diagnostics.")
+	race._toggle_performance_overlay()
+	_assert(not race.performance_overlay.visible and race.performance_frame_samples.is_empty(), "Closing the Stats overlay must stop collection and clear its rolling sample buffer.")
 	_checkpoint("full race scene instantiated; beginning node and visual assertions.")
 
 	# Grid countdown must hold every car and start the race only on green.
