@@ -205,6 +205,19 @@ static func calculate_damage_drag_multiplier(damage_amount: float) -> float:
 	return 1.0 + clampf(damage_amount, 0.0, 100.0) * 0.0018
 
 
+static func calculate_collision_severity(relative_speed: float) -> float:
+	return clampf(absf(relative_speed) / 40.0, 0.0, 1.0)
+
+static func calculate_collision_damage(relative_speed: float) -> float:
+	return lerpf(5.0, 20.0, calculate_collision_severity(relative_speed))
+
+static func calculate_collision_speed_loss(relative_speed: float) -> float:
+	return lerpf(5.0, 17.0, calculate_collision_severity(relative_speed))
+
+static func calculate_collision_lateral_impulse(relative_speed: float) -> float:
+	return lerpf(1.2, 3.4, calculate_collision_severity(relative_speed))
+
+
 static func calculate_speed(current_speed: float, throttle: float, brake_input: float, delta: float) -> float:
 	# Brake takes priority if both pedals are held.
 	if brake_input > 0.0:
@@ -3160,17 +3173,20 @@ func _resolve_vehicle_collisions(delta: float) -> void:
 	var player_position := Vector2(car.position.x, car.position.z)
 	var side := _oval_side(track_angle - PI * 0.5)
 	var side_2d := Vector2(side.x, side.z)
-	for opponent in opponent_cars:
+	for opponent_index in range(opponent_cars.size()):
+		var opponent := opponent_cars[opponent_index]
 		var opponent_position := Vector2(opponent.position.x, opponent.position.z)
 		if player_position.distance_to(opponent_position) >= 3.1:
 			continue
 		var impact_direction := (opponent_position - player_position).normalized()
 		var impact_side := signf(impact_direction.dot(side_2d))
-		lateral_velocity -= impact_side * 3.0
+		var rival_speed := opponent_actual_speeds[opponent_index] if opponent_index < opponent_actual_speeds.size() else speed
+		var relative_speed := absf(speed - rival_speed)
+		lateral_velocity -= impact_side * calculate_collision_lateral_impulse(relative_speed)
 		lateral_offset = clampf(lateral_offset - impact_side * 0.35, -ROAD_WIDTH * 0.5 + 2.0, ROAD_WIDTH * 0.5 - 2.0)
-		speed = move_toward(speed, 0.0, 12.0)
+		speed = move_toward(speed, 0.0, calculate_collision_speed_loss(relative_speed))
 		physics_state["longitudinal_speed"] = speed
-		damage = minf(damage + 12.0, 100.0)
+		damage = minf(damage + calculate_collision_damage(relative_speed), 100.0)
 		collision_cooldown = 0.65
 		return
 
