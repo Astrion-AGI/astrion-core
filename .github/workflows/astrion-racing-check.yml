@@ -33,7 +33,7 @@ jobs:
       - name: Install Godot 4
         uses: chickensoft-games/setup-godot@v2.4.3
         with:
-          version: 4.4.1
+          version: 4.5.1
           use-dotnet: false
 
       - name: Prepare verified CC0 asphalt PBR maps
@@ -248,7 +248,7 @@ jobs:
             -storepass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
             -alias "$GODOT_ANDROID_KEYSTORE_DEBUG_USER" >/dev/null
 
-      - name: Set up Godot 4.4.1 and Android export templates
+      - name: Set up Godot 4.5.1 and Android export templates
         uses: chickensoft-games/setup-godot@v2.4.3
         with:
           version: 4.4.1
