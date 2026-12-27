@@ -47,6 +47,8 @@ var collision_cooldown := 0.0
 var car: Node3D
 var camera: Camera3D
 var speed_label: Label
+var gear_label: Label
+var rpm_gauge: ProgressBar
 var lap_label: Label
 var race_elapsed := 0.0
 var race_started := false
@@ -2541,6 +2543,14 @@ func _build_hud() -> void:
 	speed_label.add_theme_font_size_override("font_size", 24)
 	speed_label.add_theme_color_override("font_color", Color(0.88, 0.96, 1.0))
 	info_column.add_child(speed_label)
+	gear_label = Label.new()
+	gear_label.name = "EngineGearTelemetry"
+	gear_label.text = "GEAR 1  |  RPM 2240"
+	gear_label.add_theme_font_size_override("font_size", 16)
+	gear_label.add_theme_color_override("font_color", Color(0.24, 0.88, 1.0))
+	info_column.add_child(gear_label)
+	rpm_gauge = _make_hud_gauge("EngineRpmGauge", Color(0.16, 0.82, 1.0))
+	info_column.add_child(rpm_gauge)
 	lap_label = Label.new()
 	lap_label.text = "LAP 01  |  TIME 00:00.00  |  BEST --:--.--"
 	lap_label.add_theme_font_size_override("font_size", 16)
@@ -3033,6 +3043,10 @@ func _process(delta: float) -> void:
 	var lap_number := completed_laps + 1
 	var current_lap_time := race_elapsed - lap_started_at
 	speed_label.text = "ASTRION RACING  |  %d km/h" % int(absf(speed) * 3.6)
+	var engine_gear := RacingAudio.calculate_engine_gear(speed)
+	var engine_rpm_ratio := RacingAudio.calculate_engine_rpm_ratio(speed)
+	gear_label.text = "GEAR %d  |  RPM %04d" % [engine_gear, int(round(800.0 + engine_rpm_ratio * 7200.0))]
+	rpm_gauge.value = engine_rpm_ratio * 100.0
 	lap_label.text = "LAP %02d  |  TIME %s  |  BEST %s" % [lap_number, _format_race_time(current_lap_time), "--:--.--" if best_lap_time < 0.0 else _format_race_time(best_lap_time)]
 	race_position_label.text = "POSITION %d/%d" % [_get_race_position(), opponent_cars.size() + 1]
 	nitro_label.text = "NITRO %d%%" % int(round(nitro_charge))
