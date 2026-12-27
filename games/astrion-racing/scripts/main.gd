@@ -92,6 +92,10 @@ var opponent_driver_performance: Array[Dictionary] = []
 var race_position_label: Label
 var nitro_label: Label
 var damage_label: Label
+var near_miss_label: Label
+var near_miss_flash_remaining := 0.0
+var previous_opponent_pass_gaps: Array[float] = []
+var opponent_near_miss_lap_rewards: Array[int] = []
 var nitro_flames: Array[MeshInstance3D] = []
 var player_brake_lights: Array[MeshInstance3D] = []
 var player_brake_light_material: StandardMaterial3D
@@ -316,6 +320,14 @@ static func calculate_drift_smoke_intensity(drift_active: bool, vehicle_speed: f
 	var speed_intensity := clampf((vehicle_speed - 12.0) / 18.0, 0.0, 1.0)
 	var slip_intensity := clampf(absf(lateral_speed_input) / 8.0, 0.0, 1.0)
 	return clampf(speed_intensity * (0.28 + slip_intensity * 0.72), 0.0, 1.0)
+
+static func calculate_near_miss_nitro_bonus(lateral_gap: float, closing_speed: float) -> float:
+	# Reward a clean high-speed pass with visible lateral clearance; never reward contact.
+	if lateral_gap < 2.2 or lateral_gap > 6.0 or closing_speed < 3.5:
+		return 0.0
+	var clearance_quality := 1.0 - clampf((lateral_gap - 2.2) / 3.8, 0.0, 1.0)
+	var speed_quality := clampf((closing_speed - 3.5) / 14.0, 0.0, 1.0)
+	return clampf(4.0 + clearance_quality * 4.0 + speed_quality * 2.0, 0.0, 10.0)
 
 static func calculate_opponent_proximity_awareness(distance: float, relative_speed: float) -> float:
 	# AI awareness rises as a rival closes; faster closing rates demand earlier caution.
@@ -2260,6 +2272,9 @@ func _build_opponents() -> void:
 		opponent_wheel_meshes.append(opponent_wheels)
 		opponent_front_wheel_meshes.append(opponent_front_wheels)
 		opponent_angles.append(start_angles[index])
+		var initial_gap := wrapf(start_angles[index] - track_angle, -PI, PI) * TRACK_RADIUS_Z
+		previous_opponent_pass_gaps.append(initial_gap)
+		opponent_near_miss_lap_rewards.append(-1)
 		opponent_lane_offsets.append(opponent_offsets[index])
 		opponent_actual_speeds.append(opponent_speeds[index])
 		opponent_nitro_charges.append(100.0)
@@ -2387,6 +2402,26 @@ func _update_opponent_poses(delta: float) -> void:
 			wheel.rotation.x += wheel_step
 	for index in range(opponent_cars.size()):
 		_update_opponent_pose(index, delta, angle_snapshot, lane_snapshot, speed_snapshot)
+func _update_near_miss_rewards(delta: float) -> void:
+	near_miss_flash_remaining = maxf(near_miss_flash_remaining - delta, 0.0)
+	near_miss_label.visible = near_miss_flash_remaining > 0.0
+	for index in range(opponent_cars.size()):
+		var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(opponent_angles[index] - PI * 0.5), 0.0, TRACK_RADIUS_Z * cos(opponent_angles[index] - PI * 0.5)).length(), 1.0)
+		var gap_ahead := wrapf(opponent_angles[index] - track_angle, -PI, PI) * local_radius
+		var previous_gap := previous_opponent_pass_gaps[index]
+		var lateral_gap := absf(lateral_offset - opponent_lane_offsets[index])
+		var closing_speed := speed - opponent_actual_speeds[index]
+		# A positive-to-negative gap crossing is a completed player overtake, not a rival passing the player.
+		if previous_gap > 0.75 and gap_ahead <= 0.75 and opponent_near_miss_lap_rewards[index] != completed_laps:
+			var bonus := calculate_near_miss_nitro_bonus(lateral_gap, closing_speed)
+			if bonus > 0.0:
+				nitro_charge = minf(nitro_charge + bonus, 100.0)
+				opponent_near_miss_lap_rewards[index] = completed_laps
+				near_miss_label.text = "NEAR MISS  +%d%% NITRO" % int(round(bonus))
+				near_miss_flash_remaining = 1.25
+				near_miss_label.visible = true
+		previous_opponent_pass_gaps[index] = gap_ahead
+
 func _get_race_position() -> int:
 	var opponents_ahead := 0
 	for opponent_angle in opponent_angles:
@@ -2486,6 +2521,12 @@ func _build_hud() -> void:
 	race_position_label.add_theme_font_size_override("font_size", 16)
 	race_position_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
 	info_column.add_child(race_position_label)
+	near_miss_label = Label.new()
+	near_miss_label.text = ""
+	near_miss_label.visible = false
+	near_miss_label.add_theme_font_size_override("font_size", 15)
+	near_miss_label.add_theme_color_override("font_color", Color(0.18, 0.92, 1.0))
+	info_column.add_child(near_miss_label)
 	nitro_label = Label.new()
 	nitro_label.text = "NITRO 100%"
 	nitro_label.add_theme_font_size_override("font_size", 16)
@@ -2940,6 +2981,7 @@ func _process(delta: float) -> void:
 		for wheel in player_wheel_meshes:
 			wheel.rotation.x += player_wheel_step
 	_update_opponent_poses(delta)
+	_update_near_miss_rewards(delta)
 	_record_sector_crossings(previous_track_angle, track_angle)
 	race_minimap.call("set_race_state", track_angle, opponent_angles)
 	_resolve_vehicle_collisions(delta)
