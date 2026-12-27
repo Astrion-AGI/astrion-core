@@ -41,6 +41,7 @@ var physics_state: Dictionary = BicycleDynamics.default_state()
 var physics_accumulator := 0.0
 var lateral_velocity := 0.0
 var player_drift_blend := 0.0
+var draft_multiplier := 1.0
 var nitro_charge := 100.0
 var damage := 0.0
 var collision_cooldown := 0.0
@@ -128,6 +129,15 @@ static func resolve_steering_input(left_action: float, right_action: float, left
 	var input_value := left_action - right_action
 	input_value += (1.0 if left_touch else 0.0) - (1.0 if right_touch else 0.0)
 	return clampf(input_value, -1.0, 1.0)
+
+static func calculate_slipstream_multiplier(distance_ahead: float, lateral_gap: float, vehicle_speed: float) -> float:
+	# A rival directly ahead reduces aerodynamic drag; the effect fades with distance and offset.
+	if vehicle_speed < 20.0 or distance_ahead < 3.5 or distance_ahead > 25.0 or lateral_gap > 3.8:
+		return 1.0
+	var distance_factor := 1.0 - clampf((distance_ahead - 3.5) / 21.5, 0.0, 1.0)
+	var lateral_factor := 1.0 - clampf(lateral_gap / 3.8, 0.0, 1.0)
+	return 1.0 + 0.10 * distance_factor * lateral_factor
+
 
 static func calculate_camera_fov(vehicle_speed: float, nitro_active: bool) -> float:
 	if nitro_active:
@@ -2880,6 +2890,17 @@ func _finish_race() -> void:
 func _restart_race() -> void:
 	get_tree().reload_current_scene()
 
+func _calculate_player_slipstream_multiplier() -> float:
+	var best_multiplier := 1.0
+	var angle := track_angle - PI * 0.5
+	var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle)).length(), 1.0)
+	for index in range(opponent_angles.size()):
+		var distance_ahead := wrapf(opponent_angles[index] - track_angle, -PI, PI) * local_radius
+		var lateral_gap := absf(lateral_offset - opponent_lane_offsets[index])
+		best_multiplier = maxf(best_multiplier, calculate_slipstream_multiplier(distance_ahead, lateral_gap, speed))
+	return best_multiplier
+
+
 func _step_player_physics(throttle: float, brake_input: float, steer_input: float, drift: bool, nitro: bool, delta: float) -> void:
 	physics_accumulator += minf(delta, 0.1)
 	while physics_accumulator + 0.0000001 >= PHYSICS_STEP:
@@ -2892,8 +2913,9 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		physics_state["heading"] = 0.0
 		physics_state["lateral_speed"] = 0.0
 		physics_state["yaw_rate"] = 0.0
+		draft_multiplier = _calculate_player_slipstream_multiplier() if throttle > 0.0 and brake_input <= 0.0 else 1.0
 		physics_state = BicycleDynamics.step(physics_state, {
-			"throttle": throttle * calculate_traction_control_factor(throttle, speed, lateral_velocity, drift),
+			"throttle": throttle * draft_multiplier * calculate_traction_control_factor(throttle, speed, lateral_velocity, drift),
 			"brake": brake_input * calculate_abs_brake_factor(brake_input, speed, lateral_velocity),
 			"steer": 0.0,
 			"drift": false
@@ -3069,7 +3091,8 @@ func _process(delta: float) -> void:
 	var abs_factor := calculate_abs_brake_factor(brake_input, speed, lateral_velocity)
 	var traction_cut := int(round((1.0 - traction_factor) * 100.0))
 	var abs_modulation := int(round((1.0 - abs_factor) * 100.0))
-	assist_label.text = "TCS %s  |  ABS %s" % [("CUT %d%%" % traction_cut) if traction_cut > 0 else "READY", ("MOD %d%%" % abs_modulation) if abs_modulation > 0 else "READY"]
+	var draft_status := "  |  DRAFT +%d%%" % int(round((draft_multiplier - 1.0) * 100.0)) if draft_multiplier > 1.005 else ""
+	assist_label.text = "TCS %s  |  ABS %s%s" % [("CUT %d%%" % traction_cut) if traction_cut > 0 else "READY", ("MOD %d%%" % abs_modulation) if abs_modulation > 0 else "READY", draft_status]
 	assist_label.add_theme_color_override("font_color", Color(1.0, 0.68, 0.24) if traction_cut > 0 or abs_modulation > 0 else Color(0.42, 0.84, 1.0))
 	lap_label.text = "LAP %02d  |  TIME %s  |  BEST %s" % [lap_number, _format_race_time(current_lap_time), "--:--.--" if best_lap_time < 0.0 else _format_race_time(best_lap_time)]
 	race_position_label.text = "POSITION %d/%d" % [_get_race_position(), opponent_cars.size() + 1]
