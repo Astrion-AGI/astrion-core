@@ -40,8 +40,6 @@ steer_right={
 "events": [Object(InputEventKey,"physical_keycode":68), Object(InputEventKey,"physical_keycode":4194313)]
 }
 
-[editor_plugins]
-enabled=PackedStringArray("res://addons/sentry/plugin.cfg")
 
 [sentry/options]
 dsn=""
