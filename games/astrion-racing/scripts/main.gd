@@ -1439,20 +1439,36 @@ func _tune_spectral_paint_materials(model: Node3D) -> void:
 			if not source_material is StandardMaterial3D:
 				continue
 			var source_standard := source_material as StandardMaterial3D
-			if source_standard.resource_name != "Spectral Blue — Clearcoat" and source_standard.resource_name != "Midnight Blue — Shadow Panels":
+			var material_name := source_standard.resource_name
+			if material_name not in ["Spectral Blue — Clearcoat", "Midnight Blue — Shadow Panels", "Smoked Smart Glass", "Burgundy Performance Leather"]:
 				continue
 			var tuned := source_standard.duplicate() as StandardMaterial3D
-			if source_standard.resource_name == "Spectral Blue — Clearcoat":
-				tuned.albedo_color = Color(0.055, 0.24, 0.62, source_standard.albedo_color.a)
-				tuned.metallic = 0.72
-				tuned.roughness = 0.23
-				tuned.clearcoat_enabled = true
-				tuned.clearcoat = 0.9
-				tuned.clearcoat_roughness = 0.16
-			else:
-				tuned.albedo_color = Color(0.018, 0.055, 0.15, source_standard.albedo_color.a)
-				tuned.metallic = 0.58
-				tuned.roughness = 0.29
+			match material_name:
+				"Spectral Blue — Clearcoat":
+					tuned.albedo_color = Color(0.055, 0.24, 0.62, source_standard.albedo_color.a)
+					tuned.metallic = 0.72
+					tuned.roughness = 0.23
+					tuned.clearcoat_enabled = true
+					tuned.clearcoat = 0.9
+					tuned.clearcoat_roughness = 0.16
+				"Midnight Blue — Shadow Panels":
+					tuned.albedo_color = Color(0.018, 0.055, 0.15, source_standard.albedo_color.a)
+					tuned.metallic = 0.58
+					tuned.roughness = 0.29
+				"Smoked Smart Glass":
+					# Darken the panoramic glazing so the cockpit reads as a sealed
+					# performance-car cabin instead of exposing bright seat shapes.
+					tuned.albedo_color = Color(0.002, 0.006, 0.014, source_standard.albedo_color.a)
+					tuned.metallic = 0.42
+					tuned.roughness = 0.16
+					tuned.clearcoat_enabled = true
+					tuned.clearcoat = 0.95
+					tuned.clearcoat_roughness = 0.08
+				"Burgundy Performance Leather":
+					# Keep the cockpit upholstery detailed but visually subordinate
+					# beneath the dark panoramic roof glass.
+					tuned.albedo_color = Color(0.035, 0.008, 0.012, source_standard.albedo_color.a)
+					tuned.roughness = 0.72
 			mesh_instance.set_surface_override_material(surface_index, tuned)
 
 func _configure_spectral_vehicle_wheels(model: Node3D) -> void:
