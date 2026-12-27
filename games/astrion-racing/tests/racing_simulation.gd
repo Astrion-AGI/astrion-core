@@ -60,6 +60,10 @@ func _run_simulation() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_player_lateral_target_velocity(1.0, 75.0, false), 4.68), "Normal top-speed lateral response must preserve the validated handling envelope.")
 	_assert(RacingMain.calculate_player_lateral_target_velocity(1.0, 75.0, true) > RacingMain.calculate_player_lateral_target_velocity(1.0, 75.0, false), "Drift mode must permit a larger controlled lateral slide.")
 	_assert(is_equal_approx(RacingMain.calculate_player_lateral_target_velocity(2.0, 75.0, false), 4.68), "Lateral response must clamp steering input to its normalized range.")
+	_assert(is_equal_approx(RacingMain.calculate_player_lateral_grip(0.0, false), 1.0), "Normal tire grip must be strongest at low speed.")
+	_assert(RacingMain.calculate_player_lateral_grip(75.0, false) < RacingMain.calculate_player_lateral_grip(20.0, false), "Normal tire grip must ease down progressively at high speed.")
+	_assert(RacingMain.calculate_player_lateral_grip(75.0, true) < RacingMain.calculate_player_lateral_grip(75.0, false), "Drift must reduce tire grip below normal high-speed cornering.")
+	_assert(is_equal_approx(RacingMain.calculate_player_lateral_grip(75.0, true), 0.42), "Drift grip must remain inside its controlled high-speed target.")
 	var no_nearby_cars: Array[float] = []
 	var blocked_middle_lane: Array[float] = [0.0]
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 0.0) > RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 10.0), "AI lane conflicts must become less important as longitudinal separation grows.")
