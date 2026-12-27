@@ -63,7 +63,7 @@ var nitro_flames: Array[MeshInstance3D] = []
 var player_brake_lights: Array[MeshInstance3D] = []
 var player_brake_light_material: StandardMaterial3D
 var player_chassis_visual: Node3D
-var tire_smoke_emitters: Array[CPUParticles3D] = []
+var tire_smoke_emitters: Array[GPUParticles3D] = []
 var previous_speed := 0.0
 var chassis_pitch := 0.0
 var chassis_roll := 0.0
