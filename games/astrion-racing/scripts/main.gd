@@ -261,6 +261,11 @@ static func calculate_ai_speed_response(current_speed: float, target_speed: floa
 		return maxf(braking_limit, 0.0)
 	return maxf(acceleration_limit, 0.0) * 0.32
 
+static func calculate_ai_skill_factor(race_time: float, driver_index: int) -> float:
+	# A slow, deterministic pace rhythm makes rivals feel less mechanical without rubber-banding.
+	var phase := float(driver_index) * 2.1
+	return 0.99 + 0.01 * sin(TAU * maxf(race_time, 0.0) / 100.0 + phase)
+
 static func calculate_ai_driver_performance(driver_index: int) -> Dictionary:
 	# Distinct deterministic driving capabilities create recognizable rival styles.
 	match driver_index:
