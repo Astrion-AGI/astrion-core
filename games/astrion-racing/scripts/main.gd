@@ -19,6 +19,11 @@ const PHYSICS_STEP := 1.0 / 60.0
 const CAMERA_BASE_FOV := 62.0
 const CAMERA_SPEED_FOV_GAIN := 8.0
 const CAMERA_NITRO_FOV := 76.0
+const AI_SPEED_PROFILE_SAMPLES := 128
+const AI_SPEED_PROFILE_MAX_LATERAL_ACCEL := 24.0
+const AI_SPEED_PROFILE_MAX_ACCEL := 8.0
+const AI_SPEED_PROFILE_MAX_BRAKE := 9.0
+const AI_SPEED_PROFILE_TOP_SPEED := 62.0
 
 var speed := 0.0
 var steering := 0.0
@@ -59,6 +64,7 @@ const AI_SPEED_PRESETS: Array[Array] = [[40.0, 44.0, 48.0], [48.0, 52.0, 56.0], 
 var opponent_offsets: Array[float] = [-3.4, 0.0, 3.4]
 var opponent_lane_offsets: Array[float] = []
 var opponent_actual_speeds: Array[float] = []
+var opponent_speed_profile: Array[float] = []
 var race_position_label: Label
 var nitro_label: Label
 var damage_label: Label
@@ -188,21 +194,53 @@ static func calculate_ai_corner_brake(current_speed: float, corner_speed_limit: 
 	# Convert the speed overshoot into a bounded brake-lamp demand shared with traffic braking.
 	return clampf(current_speed - corner_speed_limit, 0.0, 14.0)
 
-static func calculate_ai_preview_corner_speed_limit(progress_angle: float, local_radius: float, lookahead_distance: float = 55.0, braking_deceleration: float = 9.0) -> float:
-	# Preview the tightest bend and propagate its speed limit backwards through braking distance.
-	var safe_speed := calculate_ai_corner_speed_limit(progress_angle)
-	if lookahead_distance <= 0.0 or braking_deceleration <= 0.0:
-		return safe_speed
-	var sample_radius := maxf(local_radius, 1.0)
-	for sample_index in range(1, 9):
-		var distance_ahead := lookahead_distance * float(sample_index) / 8.0
-		var sample_angle := progress_angle + distance_ahead / sample_radius
-		var corner_speed := calculate_ai_corner_speed_limit(sample_angle)
-		var braking_envelope := sqrt(corner_speed * corner_speed + 2.0 * braking_deceleration * distance_ahead)
-		safe_speed = minf(safe_speed, braking_envelope)
-	return safe_speed
+static func calculate_ai_profile_segment_distance(progress_angle: float, sample_count: int) -> float:
+	if sample_count <= 0:
+		return 0.0
+	var angle := progress_angle - PI * 0.5
+	var derivative := Vector2(-TRACK_RADIUS_X * sin(angle), TRACK_RADIUS_Z * cos(angle))
+	return derivative.length() * TAU / float(sample_count)
+
+static func calculate_ai_cyclic_speed_profile(sample_count: int = AI_SPEED_PROFILE_SAMPLES, lateral_acceleration_limit: float = AI_SPEED_PROFILE_MAX_LATERAL_ACCEL, acceleration_limit: float = AI_SPEED_PROFILE_MAX_ACCEL, braking_limit: float = AI_SPEED_PROFILE_MAX_BRAKE, top_speed: float = AI_SPEED_PROFILE_TOP_SPEED) -> Array[float]:
+	# Build a deterministic curvature speed cap, then solve the closed-loop
+	# acceleration and braking envelopes with repeated forward/backward sweeps.
+	var count := clampi(sample_count, 16, 512)
+	var profile: Array[float] = []
+	var segment_distances: Array[float] = []
+	for index in range(count):
+		var progress_angle := TAU * float(index) / float(count)
+		var curve_limit := calculate_ai_corner_speed_limit(progress_angle, lateral_acceleration_limit)
+		profile.append(minf(maxf(top_speed, 0.0), curve_limit))
+		segment_distances.append(calculate_ai_profile_segment_distance(progress_angle, count))
+	var max_acceleration := maxf(acceleration_limit, 0.0)
+	var max_braking := maxf(braking_limit, 0.0)
+	for sweep in range(24):
+		var changed := false
+		for index in range(count):
+			var next_index := (index + 1) % count
+			var reachable_speed := sqrt(maxf(profile[index] * profile[index] + 2.0 * max_acceleration * segment_distances[index], 0.0))
+			if profile[next_index] > reachable_speed + 0.0001:
+				profile[next_index] = reachable_speed
+				changed = true
+		for index in range(count - 1, -1, -1):
+			var next_index := (index + 1) % count
+			var braking_speed := sqrt(maxf(profile[next_index] * profile[next_index] + 2.0 * max_braking * segment_distances[index], 0.0))
+			if profile[index] > braking_speed + 0.0001:
+				profile[index] = braking_speed
+				changed = true
+		if not changed:
+			break
+	return profile
+
+static func sample_ai_speed_profile(profile: Array[float], progress_angle: float) -> float:
+	if profile.is_empty():
+		return 0.0
+	var wrapped_angle := fposmod(progress_angle, TAU)
+	var sample_index := clampi(int(wrapped_angle / TAU * float(profile.size())), 0, profile.size() - 1)
+	return profile[sample_index]
 
 func _ready() -> void:
+	opponent_speed_profile = calculate_ai_cyclic_speed_profile()
 	physics_parameters["max_speed"] = MAX_SPEED
 	physics_state = BicycleDynamics.default_state()
 	physics_state["position"] = Vector2(0.0, -TRACK_RADIUS_Z)
@@ -1687,7 +1725,7 @@ func _update_opponent_poses(delta: float) -> void:
 		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, opponent_actual_speeds[index] - speed))
 		var target_speed := opponent_speeds[index] + (draft_bonus + overtake_bonus) * ai_tactical_aggression - traffic_brake
 		# Slow for the circuit's tighter elliptical bends; accelerate more gently than braking.
-		var corner_speed_limit := calculate_ai_preview_corner_speed_limit(opponent_angles[index], local_radius)
+		var corner_speed_limit := sample_ai_speed_profile(opponent_speed_profile, opponent_angles[index])
 		var corner_brake := calculate_ai_corner_brake(opponent_actual_speeds[index], corner_speed_limit)
 		target_speed = minf(target_speed, corner_speed_limit)
 		var visible_brake := maxf(traffic_brake, corner_brake)
