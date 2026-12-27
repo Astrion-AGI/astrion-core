@@ -21,16 +21,16 @@ fi
 echo "Inspecting Sentry SDK archive layout:"
 unzip -Z1 "$TMP_ZIP" | sed -n '1,35p'
 unzip -q "$TMP_ZIP" -d "$TMP_DIR"
-PLUGIN_CFG="$(find "$TMP_DIR" -type f -path '*/addons/sentry/plugin.cfg' -print -quit)"
-if [[ -z "$PLUGIN_CFG" ]]; then
-  echo "::error::The pinned Sentry archive does not contain addons/sentry/plugin.cfg."
+EXTENSION_FILE="$(find "$TMP_DIR" -type f -path '*/addons/sentry/sentry.gdextension' -print -quit)"
+if [[ -z "$EXTENSION_FILE" ]]; then
+  echo "::error::The pinned Sentry archive does not contain addons/sentry/sentry.gdextension."
   find "$TMP_DIR" -maxdepth 4 -type f | sed -n '1,50p'
   exit 1
 fi
 
-SOURCE_DIR="${PLUGIN_CFG%/plugin.cfg}"
+SOURCE_DIR="${EXTENSION_FILE%/sentry.gdextension}"
 mkdir -p "$ROOT/addons"
 rm -rf "$ROOT/addons/sentry"
 cp -a "$SOURCE_DIR" "$ROOT/addons/sentry"
-test -f "$ROOT/addons/sentry/plugin.cfg"
+test -f "$ROOT/addons/sentry/sentry.gdextension"
 echo "Pinned Sentry Godot SDK ${VERSION} verified and installed."
