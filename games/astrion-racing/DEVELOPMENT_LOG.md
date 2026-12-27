@@ -299,3 +299,8 @@
 - Source asset: https://polyhaven.com/a/asphalt_02 (CC0; texture files are fetched from Poly Haven's official asset CDN).
 
 - Completed the road's PBR mesh data with seam-safe longitudinal UV repeats and per-vertex tangent frames, so the normal map has a valid tangent basis instead of relying on diffuse-only mapping.
+
+
+## 2026-12-27 — Rubbered-in racing line
+- Added two continuous, subtle rubber deposits following the oval racing line at realistic left/right tire-track spacing, using one lightweight static mesh and a high-roughness dark rubber finish.
+- Added a scene regression ensuring both wheel tracks remain continuous around the full circuit.
