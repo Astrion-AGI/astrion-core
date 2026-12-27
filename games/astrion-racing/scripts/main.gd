@@ -100,8 +100,9 @@ static func choose_ai_tactical_lane(base_offset: float, current_offset: float, p
 		for occupied_offset in nearby_offsets:
 			if absf(candidate - occupied_offset) < 2.4:
 				score += 80.0
-		if absf(player_gap) < 22.0 and absf(candidate - player_offset) < 2.4:
-			score += 65.0 * (1.0 - absf(player_gap) / 22.0)
+		# Preserve a slipstream when safely behind; move off-line only in the close-range danger zone.
+		if absf(player_gap) < 12.0 and absf(candidate - player_offset) < 2.4:
+			score += 65.0 * (1.0 - absf(player_gap) / 12.0)
 		if score < best_score:
 			best_score = score
 			best_lane = candidate
@@ -1530,6 +1531,12 @@ func _update_opponent_poses(delta: float) -> void:
 			var lane_gap := absf(opponent_lane_offsets[other_index] - opponent_lane_offsets[index])
 			draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(gap_ahead, lane_gap))
 			overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(gap_ahead, lane_gap))
+		# Treat the player as a real rival: draft behind them, then use an open
+		# adjacent lane and a short acceleration burst to attempt a clean pass.
+		var player_gap_ahead := wrapf(track_angle - opponent_angles[index], -PI, PI) * local_radius
+		var player_lane_gap := absf(lateral_offset - opponent_lane_offsets[index])
+		draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(player_gap_ahead, player_lane_gap))
+		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap))
 		var target_speed := opponent_speeds[index] + draft_bonus + overtake_bonus
 		opponent_actual_speeds[index] = move_toward(opponent_actual_speeds[index], target_speed, 2.4 * delta)
 		opponent_angles[index] += opponent_actual_speeds[index] * delta / local_radius
