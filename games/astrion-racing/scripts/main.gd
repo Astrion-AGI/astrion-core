@@ -93,6 +93,9 @@ var race_finished := false
 var finish_panel: PanelContainer
 var finish_label: Label
 var _box_material_cache: Dictionary = {}
+var nitro_gauge: ProgressBar
+var damage_gauge: ProgressBar
+
 
 static func resolve_steering_input(left_action: float, right_action: float, left_touch: bool, right_touch: bool) -> float:
 	# Positive steering means left. The oval's side vector points to the driver's left.
@@ -2305,6 +2308,12 @@ func _build_hud() -> void:
 	damage_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
 	info_column.add_child(damage_label)
 
+	nitro_gauge = _make_hud_gauge("NitroGauge", Color(0.08, 0.78, 1.0))
+	info_column.add_child(nitro_gauge)
+	damage_gauge = _make_hud_gauge("DamageGauge", Color(1.0, 0.28, 0.18))
+	damage_gauge.fill_mode = ProgressBar.FILL_END_TO_BEGIN
+	info_column.add_child(damage_gauge)
+
 	var top_bar := HBoxContainer.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	top_bar.position = Vector2(-424.0, 24.0)
@@ -2400,6 +2409,24 @@ func _make_hud_panel_style(accent: Color) -> StyleBoxFlat:
 	style.content_margin_top = 10.0
 	style.content_margin_bottom = 10.0
 	return style
+
+func _make_hud_gauge(gauge_name: String, accent: Color) -> ProgressBar:
+	var gauge := ProgressBar.new()
+	gauge.name = gauge_name
+	gauge.custom_minimum_size = Vector2(260.0, 7.0)
+	gauge.min_value = 0.0
+	gauge.max_value = 100.0
+	gauge.show_percentage = false
+	gauge.value = 100.0 if gauge_name == "NitroGauge" else 0.0
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.08, 0.13, 0.19, 0.92)
+	track.set_corner_radius_all(4)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = accent
+	fill.set_corner_radius_all(4)
+	gauge.add_theme_stylebox_override("background", track)
+	gauge.add_theme_stylebox_override("fill", fill)
+	return gauge
 
 func _style_hud_button(button: Button, accent: Color) -> void:
 	var normal := StyleBoxFlat.new()
@@ -2688,6 +2715,8 @@ func _process(delta: float) -> void:
 	race_position_label.text = "POSITION %d/%d" % [_get_race_position(), opponent_cars.size() + 1]
 	nitro_label.text = "NITRO %d%%" % int(round(nitro_charge))
 	damage_label.text = "DAMAGE %d%%" % int(round(damage))
+	nitro_gauge.value = nitro_charge
+	damage_gauge.value = damage
 	if completed_laps >= RACE_LAPS:
 		_finish_race()
 
