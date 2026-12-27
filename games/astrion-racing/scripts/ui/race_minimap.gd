@@ -33,7 +33,7 @@ func _rebuild_track_geometry() -> void:
 		_cached_inner.append(_track_point(angle, _cached_center, _cached_radius - Vector2(7.0, 7.0)))
 	queue_redraw()
 
-func set_race_state(player_angle: float, opponent_angles: Array[float]) -> void:
+func set_race_state(player_angle: float, opponent_angles: Array) -> void:
 	player_progress = fposmod(player_angle, TAU)
 	rival_progress = opponent_angles.duplicate()
 	queue_redraw()
