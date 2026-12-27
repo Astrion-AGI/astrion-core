@@ -104,6 +104,19 @@ static func calculate_ai_lane_offset(base_offset: float, progress_angle: float, 
 	# following a perfectly fixed rail; the narrow amplitude keeps every car in-lane.
 	return base_offset + sin(progress_angle * 1.7 + phase) * 0.42
 
+static func calculate_ai_apex_offset(progress_angle: float, maximum_shift: float = 1.1) -> float:
+	# Bias the racing line toward the inside at tighter bends, fading out on broad arcs.
+	# The track's outward side vector is positive, so the inside apex is negative.
+	var angle := progress_angle - PI * 0.5
+	var sin_angle := sin(angle)
+	var cos_angle := cos(angle)
+	var radius_term := pow(pow(TRACK_RADIUS_X, 2.0) * sin_angle * sin_angle + pow(TRACK_RADIUS_Z, 2.0) * cos_angle * cos_angle, 1.5)
+	var radius := radius_term / (TRACK_RADIUS_X * TRACK_RADIUS_Z)
+	var tight_radius := minf(TRACK_RADIUS_X * TRACK_RADIUS_X / TRACK_RADIUS_Z, TRACK_RADIUS_Z * TRACK_RADIUS_Z / TRACK_RADIUS_X)
+	var broad_radius := maxf(TRACK_RADIUS_X * TRACK_RADIUS_X / TRACK_RADIUS_Z, TRACK_RADIUS_Z * TRACK_RADIUS_Z / TRACK_RADIUS_X)
+	var corner_weight := clampf((1.0 / maxf(radius, 1.0) - 1.0 / broad_radius) / (1.0 / tight_radius - 1.0 / broad_radius), 0.0, 1.0)
+	return -clampf(maximum_shift, 0.0, 1.5) * corner_weight
+
 static func choose_ai_tactical_lane(base_offset: float, current_offset: float, phase: float, player_gap: float, player_offset: float, nearby_offsets: Array[float]) -> float:
 	# Five predictable racing lanes provide passing room without random decisions.
 	# Current-lane bias and a phase-based tie-break prevent rapid left/right oscillation.
@@ -1630,6 +1643,7 @@ func _update_opponent_pose(index: int, delta: float = 0.0) -> void:
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
 	var base_lane := calculate_ai_lane_offset(opponent_offsets[index], opponent_angles[index], float(index) * 2.1)
+	base_lane += calculate_ai_apex_offset(opponent_angles[index])
 	var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle)).length(), 1.0)
 	var player_gap := wrapf(track_angle - opponent_angles[index], -PI, PI) * local_radius
 	var nearby_offsets: Array[float] = []

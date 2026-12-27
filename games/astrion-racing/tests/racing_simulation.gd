@@ -45,6 +45,11 @@ func _run_simulation() -> void:
 	_assert(is_equal_approx(ai_lane_sample, RacingMain.calculate_ai_lane_offset(-3.4, 1.25, 0.0)), "AI racing-line decisions must be deterministic for the same race state.")
 	_assert(absf(ai_lane_sample + 3.4) <= 0.42, "AI racing-line variation must stay inside its safe lane envelope.")
 	_assert(not is_equal_approx(ai_lane_sample, -3.4), "AI opponents must make subtle racing-line adjustments instead of remaining on fixed rails.")
+	var tight_apex_offset := RacingMain.calculate_ai_apex_offset(0.0)
+	var broad_apex_offset := RacingMain.calculate_ai_apex_offset(PI * 0.5)
+	_assert(tight_apex_offset < broad_apex_offset and tight_apex_offset < 0.0, "AI racing lines must favor the inside apex more strongly through tighter bends.")
+	_assert(absf(broad_apex_offset) < 0.001, "AI apex bias must fade on the oval's broadest arcs.")
+	_assert(is_equal_approx(tight_apex_offset, RacingMain.calculate_ai_apex_offset(TAU)), "AI apex planning must remain deterministic across lap wraparound.")
 	var no_nearby_cars: Array[float] = []
 	var blocked_middle_lane: Array[float] = [0.0]
 	var tactical_lane := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.8, 0.0, 0.0, no_nearby_cars)
