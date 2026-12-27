@@ -297,9 +297,14 @@ static func calculate_ai_cyclic_speed_profile(sample_count: int = AI_SPEED_PROFI
 static func sample_ai_speed_profile(profile: Array[float], progress_angle: float) -> float:
 	if profile.is_empty():
 		return 0.0
+	# Interpolate between neighboring cyclic samples so AI throttle/brake targets
+	# change continuously instead of stepping at each profile boundary.
 	var wrapped_angle := fposmod(progress_angle, TAU)
-	var sample_index := clampi(int(wrapped_angle / TAU * float(profile.size())), 0, profile.size() - 1)
-	return profile[sample_index]
+	var sample_position := wrapped_angle / TAU * float(profile.size())
+	var lower_index := int(floor(sample_position)) % profile.size()
+	var upper_index := (lower_index + 1) % profile.size()
+	var blend := sample_position - floor(sample_position)
+	return lerpf(profile[lower_index], profile[upper_index], blend)
 
 func _ready() -> void:
 	opponent_speed_profiles.clear()
