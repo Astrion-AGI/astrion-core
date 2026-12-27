@@ -106,7 +106,7 @@ static func calculate_camera_fov(vehicle_speed: float, nitro_active: bool) -> fl
 
 static func calculate_camera_lookahead(vehicle_speed: float, nitro_active: bool) -> float:
 	# Extend the road preview as speed rises, with an extra horizon during nitro.
-	return 18.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 8.0 + (4.0 if nitro_active else 0.0)
+	return 9.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 8.0 + (4.0 if nitro_active else 0.0)
 
 static func calculate_speed(current_speed: float, throttle: float, brake_input: float, delta: float) -> float:
 	# Brake takes priority if both pedals are held.
@@ -419,10 +419,10 @@ func _build_camera() -> void:
 	camera.name = "PlayerChaseCamera"
 	# A tighter chase framing gives the original hero car more screen presence
 	# while retaining enough road visibility for high-speed corner entry.
-	camera.position = Vector3(0.0, 4.0, 7.0)
+	camera.position = Vector3(0.0, 5.0, 8.0)
 	camera.fov = CAMERA_BASE_FOV
 	car.add_child(camera)
-	camera.look_at(car.global_position + (-car.global_transform.basis.z.normalized()) * calculate_camera_lookahead(0.0, false) + Vector3.UP * 1.2, Vector3.UP)
+	camera.look_at(car.global_position + (-car.global_transform.basis.z.normalized()) * calculate_camera_lookahead(0.0, false) + Vector3.UP * 0.25, Vector3.UP)
 	camera.current = true
 
 func _build_world() -> void:
@@ -2389,7 +2389,7 @@ func _process(delta: float) -> void:
 	var target_fov := calculate_camera_fov(speed, nitro_active)
 	camera.fov = lerpf(camera.fov, target_fov, minf(delta * 4.0, 1.0))
 	var camera_forward := -car.global_transform.basis.z.normalized()
-	var camera_target := car.global_position + camera_forward * calculate_camera_lookahead(speed, nitro_active) + Vector3.UP * 1.2
+	var camera_target := car.global_position + camera_forward * calculate_camera_lookahead(speed, nitro_active) + Vector3.UP * 0.25
 	camera.look_at(camera_target, Vector3.UP)
 	for flame in nitro_flames:
 		flame.visible = nitro_active
