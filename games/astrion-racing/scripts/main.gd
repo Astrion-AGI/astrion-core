@@ -1031,6 +1031,19 @@ func _build_city_skyline() -> void:
 			architectural_transforms.append(Transform3D(facing.scaled(Vector3(0.16, beacon_height, 0.16)), beacon_position))
 			architectural_colors.append(Color(0.95, 0.58, 0.24))
 		var floors := int(height / 2.6)
+		# Fine facade articulation turns the skyline from plain boxes into readable
+		# glass-and-steel towers. Horizontal spandrels and vertical mullions share
+		# the existing architecture MultiMesh, adding no per-window scene nodes.
+		for floor_index in range(floors + 1):
+			var band_y := 1.05 + float(floor_index) * 2.6
+			var band_position := center + facing * Vector3(0.0, band_y, -depth * 0.5 - 0.13)
+			architectural_transforms.append(Transform3D(facing.scaled(Vector3(width * 0.94, 0.12, 0.18)), band_position))
+			architectural_colors.append(Color(0.075, 0.12, 0.17))
+		for mullion_index in range(5):
+			var mullion_x := (float(mullion_index) - 2.0) * width * 0.22
+			var mullion_position := center + facing * Vector3(mullion_x, 0.0, -depth * 0.5 - 0.14)
+			architectural_transforms.append(Transform3D(facing.scaled(Vector3(0.105, height * 0.91, 0.16)), mullion_position))
+			architectural_colors.append(Color(0.11, 0.17, 0.23))
 		for floor_index in range(floors):
 			for column_index in range(3):
 				if (index * 17 + floor_index * 5 + column_index * 3) % 5 == 0:
