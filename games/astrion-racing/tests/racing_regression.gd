@@ -1,11 +1,15 @@
 extends SceneTree
 
 const RacingMain = preload("res://scripts/main.gd")
+const RacingAudio = preload("res://scripts/audio/procedural_racing_audio.gd")
 
 func _initialize() -> void:
 	call_deferred("_run_regressions")
 
 func _run_regressions() -> void:
+	assert(is_equal_approx(RacingAudio.calculate_shift_torque_factor(0.0), 1.0), "Engine audio must return to full level after a gear shift.")
+	assert(is_equal_approx(RacingAudio.calculate_shift_torque_factor(1.0), 0.42), "A gear change must create a short, audible torque-cut cue.")
+	assert(is_equal_approx(RacingAudio.calculate_shift_torque_factor(0.5), 0.71), "The gear-shift torque cut must decay smoothly.")
 	assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, true, false), 1.0), "Left touch must steer left.")
 	assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, false, true), -1.0), "Right touch must steer right.")
 	assert(is_equal_approx(RacingMain.resolve_steering_input(1.0, 0.0, false, false), 1.0), "Left keyboard action must steer left.")
