@@ -1779,40 +1779,51 @@ func _build_opponents() -> void:
 		opponent_actual_speeds.append(opponent_speeds[index])
 		_update_opponent_pose(index)
 
-func _update_opponent_pose(index: int, delta: float = 0.0) -> void:
+func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array[float] = [], traffic_lanes: Array[float] = [], traffic_speeds: Array[float] = []) -> void:
+	var has_traffic_snapshot := traffic_angles.size() == opponent_cars.size() and traffic_lanes.size() == opponent_cars.size() and traffic_speeds.size() == opponent_cars.size()
+	var traffic_angle := traffic_angles[index] if has_traffic_snapshot else opponent_angles[index]
+	var current_lane := traffic_lanes[index] if has_traffic_snapshot else opponent_lane_offsets[index]
+	var current_speed := traffic_speeds[index] if has_traffic_snapshot else opponent_actual_speeds[index]
 	var angle := opponent_angles[index] - PI * 0.5
 	var tangent := _oval_tangent(angle)
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
-	var base_lane := calculate_ai_lane_offset(opponent_offsets[index], opponent_angles[index], float(index) * 2.1)
-	base_lane += calculate_ai_apex_offset(opponent_angles[index], calculate_ai_driver_apex_shift(index))
-	var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle)).length(), 1.0)
-	var player_gap := wrapf(track_angle - opponent_angles[index], -PI, PI) * local_radius
+	var base_lane := calculate_ai_lane_offset(opponent_offsets[index], traffic_angle, float(index) * 2.1)
+	base_lane += calculate_ai_apex_offset(traffic_angle, calculate_ai_driver_apex_shift(index))
+	var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(traffic_angle - PI * 0.5), 0.0, TRACK_RADIUS_Z * cos(traffic_angle - PI * 0.5)).length(), 1.0)
+	var player_gap := wrapf(track_angle - traffic_angle, -PI, PI) * local_radius
 	var nearby_offsets: Array[float] = []
 	var nearby_gaps: Array[float] = []
 	var nearby_closing_speeds: Array[float] = []
 	for other_index in range(opponent_cars.size()):
 		if other_index == index:
 			continue
-		var other_gap := wrapf(opponent_angles[other_index] - opponent_angles[index], -PI, PI) * local_radius
+		var other_angle := traffic_angles[other_index] if has_traffic_snapshot else opponent_angles[other_index]
+		var other_lane := traffic_lanes[other_index] if has_traffic_snapshot else opponent_lane_offsets[other_index]
+		var other_speed := traffic_speeds[other_index] if has_traffic_snapshot else opponent_actual_speeds[other_index]
+		var other_gap := wrapf(other_angle - traffic_angle, -PI, PI) * local_radius
 		if absf(other_gap) < 14.0:
-			nearby_offsets.append(opponent_lane_offsets[other_index])
+			nearby_offsets.append(other_lane)
 			nearby_gaps.append(other_gap)
-			var relative_closing_speed := opponent_actual_speeds[index] - opponent_actual_speeds[other_index] if other_gap > 0.0 else opponent_actual_speeds[other_index] - opponent_actual_speeds[index]
+			var relative_closing_speed := current_speed - other_speed if other_gap > 0.0 else other_speed - current_speed
 			nearby_closing_speeds.append(relative_closing_speed)
-	var player_closing_speed := opponent_actual_speeds[index] - speed if player_gap > 0.0 else speed - opponent_actual_speeds[index]
-	var target_lane := choose_ai_tactical_lane(base_lane, opponent_lane_offsets[index], float(index) * 2.1, player_gap, lateral_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds, player_closing_speed)
+	var player_closing_speed := current_speed - speed if player_gap > 0.0 else speed - current_speed
+	var target_lane := choose_ai_tactical_lane(base_lane, current_lane, float(index) * 2.1, player_gap, lateral_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds, player_closing_speed)
 	if delta > 0.0:
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
-		opponent_lane_offsets[index] = move_toward(opponent_lane_offsets[index], target_lane, calculate_ai_lane_change_rate(opponent_actual_speeds[index], driver_aggression) * delta)
+		opponent_lane_offsets[index] = move_toward(current_lane, target_lane, calculate_ai_lane_change_rate(current_speed, driver_aggression) * delta)
 	else:
 		opponent_lane_offsets[index] = target_lane
 	opponent_cars[index].position = center + side * opponent_lane_offsets[index] + Vector3.UP * 0.65
 	opponent_cars[index].rotation.y = atan2(-tangent.x, -tangent.z)
 
 func _update_opponent_poses(delta: float) -> void:
+	# Every rival plans from one shared race-state snapshot, avoiding update-order advantages.
+	var angle_snapshot: Array[float] = opponent_angles.duplicate()
+	var lane_snapshot: Array[float] = opponent_lane_offsets.duplicate()
+	var speed_snapshot: Array[float] = opponent_actual_speeds.duplicate()
 	for index in range(opponent_cars.size()):
-		var angle := opponent_angles[index] - PI * 0.5
+		var angle := angle_snapshot[index] - PI * 0.5
 		var derivative := Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle))
 		var local_radius := maxf(derivative.length(), 1.0)
 		var draft_bonus := 0.0
@@ -1821,26 +1832,26 @@ func _update_opponent_poses(delta: float) -> void:
 		for other_index in range(opponent_cars.size()):
 			if other_index == index:
 				continue
-			var gap_ahead := wrapf(opponent_angles[other_index] - opponent_angles[index], -PI, PI) * local_radius
-			var lane_gap := absf(opponent_lane_offsets[other_index] - opponent_lane_offsets[index])
+			var gap_ahead := wrapf(angle_snapshot[other_index] - angle_snapshot[index], -PI, PI) * local_radius
+			var lane_gap := absf(lane_snapshot[other_index] - lane_snapshot[index])
 			draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(gap_ahead, lane_gap))
 			overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(gap_ahead, lane_gap))
-			var closing_speed := opponent_actual_speeds[index] - opponent_actual_speeds[other_index]
+			var closing_speed := speed_snapshot[index] - speed_snapshot[other_index]
 			traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(gap_ahead, lane_gap, closing_speed))
 		# Treat the player as a real rival: draft behind them, then use an open
 		# adjacent lane and a short acceleration burst to attempt a clean pass.
-		var player_gap_ahead := wrapf(track_angle - opponent_angles[index], -PI, PI) * local_radius
-		var player_lane_gap := absf(lateral_offset - opponent_lane_offsets[index])
+		var player_gap_ahead := wrapf(track_angle - angle_snapshot[index], -PI, PI) * local_radius
+		var player_lane_gap := absf(lateral_offset - lane_snapshot[index])
 		draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(player_gap_ahead, player_lane_gap))
 		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap))
-		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, opponent_actual_speeds[index] - speed))
+		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, speed_snapshot[index] - speed))
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
 		var driver_performance := calculate_ai_driver_performance(index)
 		var skill_factor := calculate_ai_skill_factor(race_elapsed, index)
 		# Slow for the circuit's tighter elliptical bends; apply the driver's live pace rhythm to grip.
-		var corner_speed_limit := calculate_ai_corner_speed_limit(opponent_angles[index])
+		var corner_speed_limit := calculate_ai_corner_speed_limit(angle_snapshot[index])
 		if index < opponent_speed_profiles.size():
-			corner_speed_limit = sample_ai_speed_profile(opponent_speed_profiles[index], opponent_angles[index])
+			corner_speed_limit = sample_ai_speed_profile(opponent_speed_profiles[index], angle_snapshot[index])
 		corner_speed_limit *= sqrt(skill_factor)
 		var target_speed := calculate_ai_target_speed(
 			opponent_speeds[index] * skill_factor,
@@ -1851,22 +1862,22 @@ func _update_opponent_poses(delta: float) -> void:
 			driver_performance["top_speed"] * skill_factor,
 			corner_speed_limit
 		)
-		var corner_brake := calculate_ai_corner_brake(opponent_actual_speeds[index], corner_speed_limit)
+		var corner_brake := calculate_ai_corner_brake(speed_snapshot[index], corner_speed_limit)
 		var visible_brake := maxf(traffic_brake, corner_brake)
 		opponent_brake_light_materials[index].emission_energy_multiplier = calculate_ai_brake_light_intensity(visible_brake)
 		var speed_response := calculate_ai_speed_response(
-			opponent_actual_speeds[index],
+			speed_snapshot[index],
 			target_speed,
 			driver_performance["acceleration"] * skill_factor,
 			driver_performance["braking"] * skill_factor
 		)
-		opponent_actual_speeds[index] = move_toward(opponent_actual_speeds[index], target_speed, speed_response * delta)
-		opponent_angles[index] += opponent_actual_speeds[index] * delta / local_radius
+		opponent_actual_speeds[index] = move_toward(speed_snapshot[index], target_speed, speed_response * delta)
+		opponent_angles[index] = angle_snapshot[index] + opponent_actual_speeds[index] * delta / local_radius
 		var wheel_step := opponent_actual_speeds[index] * delta / 0.36
 		for wheel in opponent_wheel_meshes[index]:
 			wheel.rotation.x += wheel_step
-		_update_opponent_pose(index, delta)
-
+	for index in range(opponent_cars.size()):
+		_update_opponent_pose(index, delta, angle_snapshot, lane_snapshot, speed_snapshot)
 func _get_race_position() -> int:
 	var opponents_ahead := 0
 	for opponent_angle in opponent_angles:
