@@ -1,7 +1,7 @@
 extends Node3D
 
 ## Procedural night-city circuit with a detailed hero vehicle, chase camera and touch HUD.
-## Replace primitive geometry with original art assets in later milestones.
+## Original hero vehicle, cinematic night circuit, chase camera and touch HUD.
 
 const ROAD_WIDTH := 18.0
 const TRACK_RADIUS_X := 112.0
@@ -16,6 +16,9 @@ const STEERING_RATE := 2.0
 const TAU := PI * 2.0
 const BicycleDynamics = preload("res://scripts/lab/bicycle_dynamics.gd")
 const PHYSICS_STEP := 1.0 / 60.0
+const CAMERA_BASE_FOV := 62.0
+const CAMERA_SPEED_FOV_GAIN := 8.0
+const CAMERA_NITRO_FOV := 76.0
 
 var speed := 0.0
 var steering := 0.0
@@ -81,6 +84,11 @@ static func resolve_steering_input(left_action: float, right_action: float, left
 	var input_value := left_action - right_action
 	input_value += (1.0 if left_touch else 0.0) - (1.0 if right_touch else 0.0)
 	return clampf(input_value, -1.0, 1.0)
+
+static func calculate_camera_fov(vehicle_speed: float, nitro_active: bool) -> float:
+	if nitro_active:
+		return CAMERA_NITRO_FOV
+	return CAMERA_BASE_FOV + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * CAMERA_SPEED_FOV_GAIN
 
 static func calculate_speed(current_speed: float, throttle: float, brake_input: float, delta: float) -> float:
 	# Brake takes priority if both pedals are held.
@@ -165,8 +173,8 @@ func _build_camera() -> void:
 	camera.name = "PlayerChaseCamera"
 	# A tighter chase framing gives the original hero car more screen presence
 	# while retaining enough road visibility for high-speed corner entry.
-	camera.position = Vector3(0.0, 4.35, 7.8)
-	camera.fov = 58.0
+	camera.position = Vector3(0.0, 4.0, 7.0)
+	camera.fov = CAMERA_BASE_FOV
 	car.add_child(camera)
 	camera.look_at(car.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
 	camera.current = true
@@ -2010,7 +2018,7 @@ func _process(delta: float) -> void:
 	_update_player_brake_lights(brake_input)
 	_update_car_pose(delta)
 	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
-	var target_fov := 72.0 + (8.0 if nitro_active else clampf(speed / MAX_SPEED, 0.0, 1.0) * 4.0)
+	var target_fov := calculate_camera_fov(speed, nitro_active)
 	camera.fov = lerpf(camera.fov, target_fov, minf(delta * 4.0, 1.0))
 	for flame in nitro_flames:
 		flame.visible = nitro_active
