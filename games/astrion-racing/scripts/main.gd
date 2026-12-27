@@ -470,7 +470,7 @@ func _build_engine_audio() -> void:
 func _update_engine_audio(throttle: float, nitro_active: bool, delta: float) -> void:
 	if not engine_audio_player:
 		return
-	var target_pitch := ProceduralEngineAudio.calculate_pitch(speed, nitro_active)
+	var target_pitch := ProceduralEngineAudio.calculate_pitch(speed, throttle, nitro_active)
 	var target_volume := ProceduralEngineAudio.calculate_volume_db(throttle, speed, nitro_active)
 	engine_audio_player.pitch_scale = lerpf(engine_audio_player.pitch_scale, target_pitch, minf(delta * 5.0, 1.0))
 	engine_audio_player.volume_db = lerpf(engine_audio_player.volume_db, target_volume, minf(delta * 7.0, 1.0))
