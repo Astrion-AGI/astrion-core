@@ -441,7 +441,7 @@ func _build_world() -> void:
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world_environment.ambient_light_color = Color(0.42, 0.52, 0.72)
-	world_environment.ambient_light_energy = 0.58
+	world_environment.ambient_light_energy = 0.68
 	world.environment = world_environment
 	add_child(world)
 
@@ -533,6 +533,7 @@ func _build_asphalt_material() -> Material:
 	if ResourceLoader.exists(diffuse_path) and ResourceLoader.exists(normal_path) and ResourceLoader.exists(roughness_path):
 		var pbr := StandardMaterial3D.new()
 		pbr.albedo_texture = load(diffuse_path) as Texture2D
+		pbr.albedo_color = Color(1.12, 1.12, 1.12)
 		pbr.normal_enabled = true
 		pbr.normal_texture = load(normal_path) as Texture2D
 		pbr.normal_scale = 0.62
@@ -1041,8 +1042,8 @@ func _build_track_lighting() -> void:
 		light.name = "CircuitFloodlight" + str(index + 1)
 		light.position = _oval_point(angle) + Vector3.UP * 10.5
 		light.light_color = Color(0.72, 0.82, 1.0)
-		light.light_energy = 3.5
-		light.omni_range = 58.0
+		light.light_energy = 5.5
+		light.omni_range = 70.0
 		light.omni_attenuation = 1.25
 		light.shadow_enabled = false
 		lighting.add_child(light)
@@ -1492,6 +1493,15 @@ func _make_hypercar_body_mesh() -> ArrayMesh:
 func _build_car() -> void:
 	car = Node3D.new()
 	add_child(car)
+	var hero_fill_light := OmniLight3D.new()
+	hero_fill_light.name = "ASTRIONHeroFillLight"
+	hero_fill_light.position = Vector3(0.0, 3.2, 0.6)
+	hero_fill_light.light_color = Color(0.48, 0.66, 1.0)
+	hero_fill_light.light_energy = 2.4
+	hero_fill_light.omni_range = 14.0
+	hero_fill_light.omni_attenuation = 1.2
+	hero_fill_light.shadow_enabled = false
+	car.add_child(hero_fill_light)
 
 	# Production hero vehicle: original, unbranded CC0 sports-car asset with
 	# separate paint, glass, aero, cockpit, brake and wheel materials.
@@ -2201,10 +2211,10 @@ func _apply_quality(profile: int) -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if selected_profile >= 3 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.shadow_bias = 0.035 if selected_profile >= 3 else 0.06
 	sun.shadow_normal_bias = 1.2 if selected_profile >= 3 else 1.8
-	sun.light_energy = 1.15 if selected_profile == 1 else 1.25 if selected_profile == 2 else 1.35
+	sun.light_energy = 1.3 if selected_profile == 1 else 1.4 if selected_profile == 2 else 1.5
 
-	world_environment.ambient_light_energy = 0.92 if selected_profile == 1 else 0.86 if selected_profile == 2 else 0.8
-	world_environment.tonemap_exposure = 1.0 if selected_profile == 1 else 1.05 if selected_profile == 2 else 1.1
+	world_environment.ambient_light_energy = 1.12 if selected_profile == 1 else 1.05 if selected_profile == 2 else 0.98
+	world_environment.tonemap_exposure = 1.08 if selected_profile == 1 else 1.15 if selected_profile == 2 else 1.18
 	world_environment.tonemap_white = 1.0 if selected_profile == 1 else 1.15
 
 	# Glow makes emissive headlights, circuit fixtures and nitro plumes read as light.

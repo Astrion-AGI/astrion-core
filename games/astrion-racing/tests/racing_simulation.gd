@@ -219,6 +219,8 @@ func _run_simulation() -> void:
 	_assert(race.player_brake_lights.size() == 2 and race.player_brake_light_material != null, "The imported hero car must expose two reactive brake lamps.")
 	_assert(race.tire_smoke_emitters.size() == 2, "The player vehicle must expose two bounded rear tire-smoke emitters.")
 	_assert(race.car.find_children("*", "SpotLight3D", true, false).size() == 2, "The hero car must have twin forward-facing headlights.")
+	var hero_fill_light := race.car.find_child("ASTRIONHeroFillLight", true, false) as OmniLight3D
+	_assert(hero_fill_light != null and hero_fill_light.light_energy >= 2.0 and hero_fill_light.omni_range >= 12.0 and not hero_fill_light.shadow_enabled, "The hero vehicle must retain a bounded shadowless fill light for readable bodywork at night.")
 	var hero_vehicle := race.car.find_child("ASTRION_SPECTRAL_GT_RS", true, false) as Node3D
 	_assert(hero_vehicle != null and is_equal_approx(hero_vehicle.rotation.y, PI * 0.5), "The unbranded production hero vehicle must be oriented to ASTRION's -Z driving convention.")
 	var hero_meshes: Array = hero_vehicle.find_children("*", "MeshInstance3D", true, false) if hero_vehicle != null else []
@@ -272,7 +274,7 @@ func _run_simulation() -> void:
 	var reflection_probe := race.find_child("ASTRIONCircuitReflectionProbe", true, false) as ReflectionProbe
 	_assert(reflection_probe != null and reflection_probe.update_mode == ReflectionProbe.UPDATE_ONCE and reflection_probe.mesh_lod_threshold >= 1.0 and reflection_probe.box_projection, "The metallic hero car must receive a bounded one-shot circuit reflection capture.")
 	for floodlight in track_lighting.get_children():
-		_assert(floodlight is OmniLight3D and floodlight.light_energy >= 3.0 and floodlight.omni_range >= 55.0 and not floodlight.shadow_enabled, "Mobile track floodlights must be bright and shadowless.")
+		_assert(floodlight is OmniLight3D and floodlight.light_energy >= 5.0 and floodlight.omni_range >= 68.0 and not floodlight.shadow_enabled, "Mobile track floodlights must be bright and shadowless.")
 	_assert(race.camera.position.is_equal_approx(Vector3(0.0, 4.0, 7.0)) and is_equal_approx(race.camera.fov, 62.0), "The hero car must use tighter cinematic chase framing.")
 	var city_sky := race.world_environment.sky.sky_material as ProceduralSkyMaterial
 	_assert(city_sky != null and city_sky.sky_top_color.r < 0.02, "The production circuit must use a deep night sky.")
