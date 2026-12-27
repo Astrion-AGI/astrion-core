@@ -38,6 +38,8 @@ func _run_simulation() -> void:
 	_assert(is_equal_approx(tactical_lane, RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.8, 0.0, 0.0, no_nearby_cars)), "Tactical lane selection must be deterministic for an identical race state.")
 	var safe_lane := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.8, 0.0, 0.0, blocked_middle_lane)
 	_assert(absf(safe_lane) >= 2.7, "AI must choose an unoccupied lane instead of following a nearby opponent into the same space.")
+	var player_draft_lane := RacingMain.choose_ai_tactical_lane(-3.4, -3.4, 1.2, 15.0, -3.4, no_nearby_cars)
+	_assert(absf(player_draft_lane + 3.4) < 1.0, "AI should hold the slipstream lane while safely drafting behind the player.")
 	var player_avoidance_lane := RacingMain.choose_ai_tactical_lane(-3.4, -3.4, 1.2, 8.0, -3.4, no_nearby_cars)
 	_assert(absf(player_avoidance_lane + 3.4) >= 2.0, "AI must move off-line when closing on the player in the same lane.")
 	_assert(absf(safe_lane) <= 5.4 and absf(player_avoidance_lane) <= 5.4, "Tactical lane selection must remain inside the circuit's safe racing envelope.")
