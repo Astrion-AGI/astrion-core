@@ -1037,6 +1037,7 @@ func _build_car() -> void:
 		car.add_child(spectral_model)
 		_configure_spectral_vehicle_wheels(spectral_model)
 		_build_spectral_nitro_flames()
+		_build_vehicle_headlights()
 		return
 	# The procedural vehicle below remains a safe fallback if the CC0 asset cannot load.
 
@@ -1257,6 +1258,22 @@ func _build_car() -> void:
 		car.add_child(flame)
 		nitro_flames.append(flame)
 
+
+func _build_vehicle_headlights() -> void:
+	# Twin forward-facing, shadowless spotlights illuminate nearby road geometry
+	# without the cost of real-time shadow maps on the mobile renderer.
+	for x in [-0.62, 0.62]:
+		var lamp := SpotLight3D.new()
+		lamp.name = "ASTRIONHeadlight"
+		lamp.position = Vector3(x, 0.34, -2.02)
+		lamp.rotation = Vector3.ZERO
+		lamp.light_color = Color(0.78, 0.88, 1.0)
+		lamp.light_energy = 3.8
+		lamp.spot_range = 82.0
+		lamp.spot_angle = 34.0
+		lamp.spot_angle_attenuation = 1.35
+		lamp.shadow_enabled = false
+		car.add_child(lamp)
 
 func _build_opponents() -> void:
 	# Three lightweight original AI cars keep the first race readable on mobile.
