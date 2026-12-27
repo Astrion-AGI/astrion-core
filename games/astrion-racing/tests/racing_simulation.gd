@@ -122,6 +122,7 @@ func _run_simulation() -> void:
 	_assert(RacingMain.calculate_ai_traffic_brake(4.0, 0.8, 8.0) > RacingMain.calculate_ai_traffic_brake(10.0, 0.8, 8.0), "AI traffic braking must increase as the available stopping distance shrinks.")
 	_assert(RacingMain.calculate_ai_traffic_brake(5.0, 0.8, 12.0, 0.0) == 0.0, "AI traffic braking must fail safe when the braking capability is disabled.")
 	_assert(RacingMain.calculate_ai_traffic_brake(11.0, 0.8, 4.0, 9.0, 5.0) > RacingMain.calculate_ai_traffic_brake(11.0, 0.8, 4.0, 9.0, 1.0), "AI traffic braking must respect a larger safety buffer.")
+	_assert(RacingMain.calculate_ai_traffic_brake(5.0, 0.8, 8.0, 9.4) < RacingMain.calculate_ai_traffic_brake(5.0, 0.8, 8.0, 9.0), "AI rivals with stronger brakes must need less brake demand for the same traffic approach.")
 	var center_corner_speed := RacingMain.calculate_ai_corner_speed_limit(0.0)
 	var outer_lane_corner_speed := RacingMain.calculate_ai_lane_corner_speed_limit(0.0, 5.4, center_corner_speed, 64.0)
 	var inner_lane_corner_speed := RacingMain.calculate_ai_lane_corner_speed_limit(0.0, -5.4, center_corner_speed, 64.0)

@@ -1833,6 +1833,7 @@ func _update_opponent_poses(delta: float) -> void:
 		var draft_bonus := 0.0
 		var overtake_bonus := 0.0
 		var traffic_brake := 0.0
+		var driver_performance := calculate_ai_driver_performance(index)
 		for other_index in range(opponent_cars.size()):
 			if other_index == index:
 				continue
@@ -1841,7 +1842,7 @@ func _update_opponent_poses(delta: float) -> void:
 			draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(gap_ahead, lane_gap))
 			var closing_speed := opponent_actual_speeds[index] - opponent_actual_speeds[other_index]
 			overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(gap_ahead, lane_gap, closing_speed))
-			traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(gap_ahead, lane_gap, closing_speed))
+			traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(gap_ahead, lane_gap, closing_speed, driver_performance["braking"]))
 		# Treat the player as a real rival: draft behind them, then use an open
 		# adjacent lane and a short acceleration burst to attempt a clean pass.
 		var player_gap_ahead := wrapf(track_angle - opponent_angles[index], -PI, PI) * local_radius
@@ -1849,9 +1850,8 @@ func _update_opponent_poses(delta: float) -> void:
 		draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(player_gap_ahead, player_lane_gap))
 		var player_closing_speed := opponent_actual_speeds[index] - speed
 		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap, player_closing_speed))
-		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, player_closing_speed))
+		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, player_closing_speed, driver_performance["braking"]))
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
-		var driver_performance := calculate_ai_driver_performance(index)
 		var target_speed := opponent_speeds[index] + (draft_bonus + overtake_bonus) * driver_aggression - traffic_brake
 		# Slow for the circuit's tighter elliptical bends; accelerate more gently than braking.
 		var corner_speed_limit := calculate_ai_corner_speed_limit(opponent_angles[index])
