@@ -62,6 +62,8 @@ func _run_regressions() -> void:
 	assert(RacingMain.calculate_abs_brake_factor(1.0, 60.0, 8.0) < 1.0, "ABS must ease braking when high-speed lateral slip approaches the grip limit.")
 	assert(RacingMain.calculate_abs_brake_factor(1.0, 60.0, 80.0) >= 0.82, "ABS intervention must remain bounded.")
 	assert(is_equal_approx(RacingMain.calculate_abs_brake_factor(0.15, 60.0, 80.0), 1.0), "ABS must ignore very light brake input.")
+	assert(RacingMain.calculate_traction_control_factor(1.0, 60.0, 8.0, false) < 1.0, "HUD traction intervention must report a non-zero cut when TCS is active.")
+	assert(RacingMain.calculate_abs_brake_factor(1.0, 60.0, 8.0) < 1.0, "HUD ABS modulation must report a non-zero intervention when ABS is active.")
 
 	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(0.0), 0.8), "Tail lamps must retain a low night-running glow without braking.")
 	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(0.5), 2.5), "Brake-lamp brightness must scale smoothly with half pedal pressure.")
