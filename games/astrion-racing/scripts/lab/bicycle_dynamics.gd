@@ -22,7 +22,8 @@ static func default_parameters() -> Dictionary:
 		"max_steering_angle": 0.48,
 		"high_speed_steering_scale": 0.42,
 		"drift_rear_grip": 0.48,
-		"front_brake_bias": 0.62
+		"front_brake_bias": 0.62,
+		"center_of_mass_height": 0.55
 	}
 
 static func default_state() -> Dictionary:
@@ -44,8 +45,16 @@ static func calculate_tire_forces(state: Dictionary, steering_angle: float, para
 	var yaw_rate: float = state["yaw_rate"]
 	var safe_speed: float = maxf(absf(longitudinal_speed), 1.0)
 
-	var front_normal_load: float = mass * GRAVITY * rear_axle / wheelbase
-	var rear_normal_load: float = mass * GRAVITY * front_axle / wheelbase
+	var static_front_load: float = mass * GRAVITY * rear_axle / wheelbase
+	var static_rear_load: float = mass * GRAVITY * front_axle / wheelbase
+	var estimated_drag: float = parameters["drag_coefficient"] * longitudinal_speed * absf(longitudinal_speed)
+	var estimated_longitudinal_acceleration: float = (drive_force - braking_force - estimated_drag) / mass
+	# Positive acceleration transfers load rearward; braking transfers it forward.
+	# Bound transfer so neither axle becomes airborne in this single-track approximation.
+	var load_transfer: float = mass * parameters["center_of_mass_height"] * estimated_longitudinal_acceleration / wheelbase
+	load_transfer = clampf(load_transfer, -static_rear_load * 0.9, static_front_load * 0.9)
+	var front_normal_load: float = static_front_load - load_transfer
+	var rear_normal_load: float = static_rear_load + load_transfer
 	var friction: float = parameters["friction_coefficient"]
 	var rear_grip_factor: float = parameters["drift_rear_grip"] if drift else 1.0
 	# Each axle shares one friction circle between lateral cornering and longitudinal drive/braking.
@@ -68,7 +77,10 @@ static func calculate_tire_forces(state: Dictionary, steering_angle: float, para
 		"front_slip_angle": front_slip_angle,
 		"rear_slip_angle": rear_slip_angle,
 		"front_limit": front_limit,
-		"rear_limit": rear_limit
+		"rear_limit": rear_limit,
+		"front_normal_load": front_normal_load,
+		"rear_normal_load": rear_normal_load,
+		"longitudinal_load_transfer": load_transfer
 	}
 
 static func step(state: Dictionary, controls: Dictionary, parameters: Dictionary, delta: float) -> Dictionary:

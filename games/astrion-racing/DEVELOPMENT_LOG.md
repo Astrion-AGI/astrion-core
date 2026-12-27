@@ -317,3 +317,10 @@
 - Updated asphalt geometry to generate slope- and banking-aware normals and tangent frames for the bundled PBR normal map.
 - Added deterministic regressions for elevation rise/descent, seam continuity, normalized perpendicular track axes, opposing bank directions and upward-facing road normals.
 - This is a first elevation/banking foundation, not the final signature circuit. Corner variety, elevation amplitude tuning, scenery integration and rendered-frame review remain subject to CI evidence.
+
+
+## 2026-12-27 — Bicycle lab longitudinal axle-load transfer
+- Extended the isolated bicycle-dynamics candidate with a bounded center-of-mass-height load-transfer estimate: acceleration moves normal load rearward and braking moves it forward.
+- The axle normal loads remain positive and conserve total vehicle weight; each axle's lateral-force limit is then recomputed against its shared longitudinal/lateral grip budget.
+- Added regression coverage for braking/acceleration transfer direction, total-load conservation, combined grip consumption and extreme-braking bounds.
+- This remains an isolated physics-lab experiment. The production arcade controller is unchanged; any adoption requires deterministic A/B lap, stability and CPU evidence.
