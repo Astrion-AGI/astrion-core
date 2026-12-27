@@ -141,6 +141,13 @@ func _run_regressions() -> void:
 	var dry_tire_forces := BicycleDynamics.calculate_tire_forces(BicycleDynamics.default_state(), 0.0, BicycleDynamics.default_parameters(), false, 0.0, 0.0, 1.0)
 	var wet_tire_forces := BicycleDynamics.calculate_tire_forces(BicycleDynamics.default_state(), 0.0, BicycleDynamics.default_parameters(), false, 0.0, 0.0, 0.88)
 	assert(wet_tire_forces["front_limit"] < dry_tire_forces["front_limit"] and wet_tire_forces["rear_limit"] < dry_tire_forces["rear_limit"], "Wet surface grip must reduce both axle friction-circle limits.")
+	var braking_test_state := BicycleDynamics.default_state()
+	braking_test_state["longitudinal_speed"] = 40.0
+	var dry_braking_step := BicycleDynamics.step(braking_test_state, {"brake": 1.0, "surface_grip": 1.0}, BicycleDynamics.default_parameters(), 0.1)
+	var wet_braking_step := BicycleDynamics.step(braking_test_state, {"brake": 1.0, "surface_grip": 0.75}, BicycleDynamics.default_parameters(), 0.1)
+	assert(wet_braking_step["longitudinal_speed"] > dry_braking_step["longitudinal_speed"], "The player vehicle must need more distance to brake on wet asphalt.")
+	var clamped_wet_braking_step := BicycleDynamics.step(braking_test_state, {"brake": 1.0, "surface_grip": 0.0}, BicycleDynamics.default_parameters(), 0.1)
+	assert(is_equal_approx(clamped_wet_braking_step["longitudinal_speed"], wet_braking_step["longitudinal_speed"]), "Player wet braking must respect the shared minimum-grip clamp.")
 	assert(RacingMain.calculate_player_lateral_grip_blend(60.0, 0.0) * 0.88 < RacingMain.calculate_player_lateral_grip_blend(60.0, 0.0), "Wet patches must reduce lateral grip during high-speed cornering.")
 
 	var asphalt_shader_source := FileAccess.get_file_as_string("res://materials/asphalt.gdshader")
