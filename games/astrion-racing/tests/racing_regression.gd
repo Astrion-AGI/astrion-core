@@ -198,6 +198,12 @@ func _run_regressions() -> void:
 	_assert(is_equal_approx(clear_overtake_lane, 2.7), "A clear adjacent lane should remain available when distant traffic does not block it.")
 	var blocked_overtake_lane := RacingMain.calculate_ai_safe_overtake_lane(2.7, 0.0, [0.0, 2.7], [6.0, 4.0], 0)
 	_assert(is_zero_approx(blocked_overtake_lane), "AI must reject an overtake lane occupied by another nearby rival.")
+	var closing_transition_risk := RacingMain.calculate_ai_lane_transition_penalty(2.7, 0.0, 2.7, 8.0, 8.0)
+	var clear_transition_risk := RacingMain.calculate_ai_lane_transition_penalty(-2.7, 0.0, 2.7, 8.0, 8.0)
+	var receding_transition_risk := RacingMain.calculate_ai_lane_transition_penalty(2.7, 0.0, 2.7, 8.0, -8.0)
+	_assert(closing_transition_risk > 0.0, "AI lane planning must detect a vehicle converging during the lateral transition.")
+	_assert(is_zero_approx(clear_transition_risk), "AI lane planning must preserve a transition path clear of converging traffic.")
+	_assert(is_zero_approx(receding_transition_risk), "AI lane planning must not over-penalize traffic that is moving away.")
 	var edge_overtake_lane := RacingMain.calculate_ai_safe_overtake_lane(9.0, 0.0, [], [])
 	_assert(is_equal_approx(edge_overtake_lane, 5.4), "AI overtake lanes must remain inside track lateral bounds.")
 
