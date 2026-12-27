@@ -15,6 +15,10 @@ func _run_regressions() -> void:
 	assert(is_equal_approx(RacingMain.resolve_steering_input(1.0, 0.0, false, false), 1.0), "Left keyboard action must steer left.")
 	assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 1.0, false, false), -1.0), "Right keyboard action must steer right.")
 	assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, false, false), 0.0), "Neutral steering must remain centered.")
+	assert(is_equal_approx(RacingMain.calculate_speed_sensitive_steering_factor(0.0, false), 1.0), "Steering must retain full authority at rest.")
+	assert(RacingMain.calculate_speed_sensitive_steering_factor(75.0, false) < RacingMain.calculate_speed_sensitive_steering_factor(75.0, true), "Drift must preserve more steering authority than normal high-speed driving.")
+	assert(RacingMain.calculate_speed_sensitive_steering_factor(75.0, false) >= 0.72, "High-speed steering taper must retain at least 72% authority.")
+	assert(is_equal_approx(RacingMain.calculate_speed_sensitive_steering_factor(100.0, false), RacingMain.calculate_speed_sensitive_steering_factor(75.0, false)), "Steering taper must clamp above the vehicle speed limit.")
 
 	assert(is_equal_approx(RacingMain.calculate_drift_smoke_intensity(false, 50.0, 8.0), 0.0), "Tire smoke must remain off outside a drift.")
 	assert(is_equal_approx(RacingMain.calculate_drift_smoke_intensity(true, 10.0, 8.0), 0.0), "Tire smoke must remain off below the minimum drift speed.")

@@ -172,6 +172,12 @@ static func calculate_player_lateral_target_velocity(steer_input: float, vehicle
 	var speed_factor := clampf(vehicle_speed, 0.0, MAX_SPEED) * 0.0624
 	return clampf(steer_input, -1.0, 1.0) * speed_factor * (1.35 if drift else 1.0)
 
+static func calculate_speed_sensitive_steering_factor(vehicle_speed: float, drift: bool) -> float:
+	# Taper steering authority at speed to prevent abrupt lane snaps; drift keeps more yaw freedom.
+	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
+	var high_speed_taper := 0.16 if drift else 0.28
+	return 1.0 - pow(speed_ratio, 1.35) * high_speed_taper
+
 static func calculate_traction_control_factor(throttle: float, vehicle_speed: float, lateral_speed_input: float, drift: bool) -> float:
 	# A light arcade traction aid trims power only when normal cornering slip grows excessive.
 	# Intentional drift remains fully driver-controlled; low-speed launches are unaffected.
@@ -2782,7 +2788,8 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 
 		# Arcade lateral inertia: drift mode lowers lateral grip and lets the rear slide longer.
 		var lateral_grip := calculate_player_lateral_grip(speed, drift, brake_input)
-		var target_lateral_velocity := calculate_player_lateral_target_velocity(steer_input, speed, drift)
+		var steering_authority := calculate_speed_sensitive_steering_factor(speed, drift)
+		var target_lateral_velocity := calculate_player_lateral_target_velocity(steer_input, speed, drift) * steering_authority
 		var recovery_assist := calculate_countersteer_recovery_multiplier(steer_input, lateral_velocity, drift)
 		lateral_velocity = move_toward(
 			lateral_velocity, target_lateral_velocity, 16.0 * lateral_grip * recovery_assist * PHYSICS_STEP
