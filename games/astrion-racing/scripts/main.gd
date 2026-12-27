@@ -221,6 +221,10 @@ static func calculate_chassis_roll(steer_input: float, lateral_speed_input: floa
 	# Roll follows steering load and lateral slip, with a strict visual envelope.
 	return clampf(-steer_input * 0.055 - lateral_speed_input * 0.006, -0.075, 0.075)
 
+static func calculate_ai_chassis_roll(lane_change_rate: float) -> float:
+	# Rival bodies lean subtly into deterministic lane transitions; clamp abrupt corrections.
+	return clampf(lane_change_rate * 0.008, -0.055, 0.055)
+
 static func calculate_ai_draft_bonus(gap_ahead: float, lane_gap: float) -> float:
 	if gap_ahead < 4.0 or gap_ahead > 18.0 or lane_gap > 2.2:
 		return 0.0
@@ -1870,8 +1874,11 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 		opponent_lane_offsets[index] = move_toward(current_lane, target_lane, calculate_ai_lane_change_rate(current_speed, driver_aggression) * delta)
 	else:
 		opponent_lane_offsets[index] = target_lane
+	var lane_velocity := (opponent_lane_offsets[index] - current_lane) / delta if delta > 0.0 else 0.0
+	var target_roll := calculate_ai_chassis_roll(lane_velocity)
 	opponent_cars[index].position = center + side * opponent_lane_offsets[index] + Vector3.UP * 0.65
 	opponent_cars[index].rotation.y = atan2(-tangent.x, -tangent.z)
+	opponent_cars[index].rotation.z = lerpf(opponent_cars[index].rotation.z, target_roll, clampf(delta * 8.0, 0.0, 1.0)) if delta > 0.0 else target_roll
 
 func _update_opponent_poses(delta: float) -> void:
 	# Every rival plans from one shared race-state snapshot, avoiding update-order advantages.
