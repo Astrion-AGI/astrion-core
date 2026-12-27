@@ -102,7 +102,7 @@ static func step(state: Dictionary, controls: Dictionary, parameters: Dictionary
 	var front_force: float = tire_forces["front_force"]
 	var rear_force: float = tire_forces["rear_force"]
 	var brake_direction: float = signf(longitudinal_speed) if absf(longitudinal_speed) > 0.1 else 0.0
-	var drag_multiplier: float = clampf(controls.get("drag_multiplier", 1.0), 0.55, 1.0)
+	var drag_multiplier: float = clampf(controls.get("drag_multiplier", 1.0), 0.55, 1.25)
 	var aerodynamic_drag: float = parameters["drag_coefficient"] * longitudinal_speed * absf(longitudinal_speed) * drag_multiplier
 	var longitudinal_acceleration: float = (drive_force - brake_direction * braking_force - aerodynamic_drag) / mass + lateral_speed * yaw_rate
 	if longitudinal_speed <= 0.0 and longitudinal_acceleration < 0.0:
