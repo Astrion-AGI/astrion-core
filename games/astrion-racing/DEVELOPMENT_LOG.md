@@ -358,3 +358,12 @@
 - Added horizontal floor spandrels and five vertical glass-facade mullions to each procedural tower, giving the existing illuminated windows a clearer architectural grid and stronger scale cues.
 - Reused the existing single architecture MultiMesh and deterministic transform/color arrays; no per-window nodes, runtime downloads, or extra draw-call batches were introduced.
 - Validation: Godot import/parser, complete deterministic race suite, rendered-frame review and Android ARM64 export required before acceptance.
+
+
+## 2026-12-27 — AI racecraft personalities and engine sound foundation
+- Added three deterministic rival racecraft profiles: a slipstream specialist, a balanced racer and an aggressive passer. Their drafting and clean-overtake multipliers feed the live AI tactical-speed calculation without changing grip or the vehicle physics envelope.
+- Added regression checks that verify both the personality ordering and its measurable effect on passing pace.
+- Added a compact, one-second 24 kHz mono PCM engine loop synthesized locally at startup. The waveform loops on an integer-cycle boundary and requires no downloaded audio assets or runtime network access.
+- Integrated a spatial player on the hero vehicle; pitch and gain respond smoothly to speed, throttle and nitro, and the sound fades while paused or after the finish.
+- Added deterministic checks for waveform format, loop bounds, buffer size and pitch/gain response.
+- Validation: Godot 4.4.1 import, parser, headless scene, deterministic race, AI/physics benchmarks, rendered-frame capture and Android ARM64 export are required before acceptance. No APK is distributed and no device test is requested.
