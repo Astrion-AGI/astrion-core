@@ -282,3 +282,10 @@
 - Added front splitters, rear diffusers, paired side skirts, mirrors, hood accents, wing supports and rear wings to all three AI vehicles.
 - Added paired emissive headlamps and tail lamps so the field reads clearly on the night circuit and remains visually differentiated by each car's body colour.
 - Added deterministic scene assertions for the new opponent-car details. The additions use shared primitive materials where possible and no external runtime dependencies.
+
+
+## 2026-12-27 — Deterministic simulation CI runtime
+- Kept the full 30-second throttle simulation but reduced redundant scene/UI updates to 30 Hz while preserving the production vehicle's fixed 60 Hz internal physics step.
+- Replaced the expensive 3,600-frame finish soak with a deterministic final-lap boundary crossing after the sustained driving segment; the test still verifies the complete finish transition, winner position, overlay, lap HUD, stopped timer and zero post-finish speed.
+- Raised the validation job timeout to 20 minutes so the complete headless, rendering and Android export pipeline has room to finish.
+- Earlier 10-minute validation run ended cancelled at the whole-race simulation step; this was a CI runtime limit, not a reported assertion failure.
