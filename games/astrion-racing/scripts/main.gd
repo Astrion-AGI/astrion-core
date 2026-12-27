@@ -253,6 +253,10 @@ static func _asphalt_value_noise(point: Vector2) -> float:
 	var d := _asphalt_hash21(cell + Vector2.ONE)
 	return lerpf(lerpf(a, b, local.x), lerpf(c, d, local.x), local.y)
 
+static func calculate_wet_corner_speed_limit(dry_speed_limit: float, surface_grip: float) -> float:
+	# Corner speed scales with the square root of available lateral grip.
+	return maxf(dry_speed_limit, 0.0) * sqrt(clampf(surface_grip, 0.55, 1.0))
+
 static func calculate_wet_surface_grip(world_x: float, world_z: float) -> float:
 	# Match the asphalt shader's world-space puddle field so wet handling lines up
 	# with the visible patches instead of relying on a separate random weather map.
@@ -2396,6 +2400,9 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 	var driver_personality := calculate_ai_driver_personality(index)
 	var target_lane := choose_ai_tactical_lane(base_lane, current_lane, float(index) * 2.1, player_gap, lateral_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds, player_closing_speed, driver_personality["traffic_caution"], driver_personality["side_bias"])
 	if delta > 0.0:
+		var opponent_surface_point := _oval_point(angle) + _oval_side(angle) * lane_snapshot[index]
+		var opponent_wet_grip := calculate_wet_surface_grip(opponent_surface_point.x, opponent_surface_point.z)
+		corner_speed_limit = calculate_wet_corner_speed_limit(corner_speed_limit, opponent_wet_grip)
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
 		opponent_lane_offsets[index] = move_toward(current_lane, target_lane, calculate_ai_lane_change_rate(current_speed, driver_aggression) * delta)
 	else:
