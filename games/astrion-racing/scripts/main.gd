@@ -237,6 +237,30 @@ static func calculate_player_lateral_grip(vehicle_speed: float, drift: bool, bra
 	var combined_force_factor := sqrt(maxf(0.25, 1.0 - braking_ratio * braking_ratio * 0.55))
 	return base_grip * combined_force_factor
 
+static func _asphalt_hash21(point: Vector2) -> float:
+	var sample := Vector2(fposmod(point.x * 123.34, 1.0), fposmod(point.y * 456.21, 1.0))
+	var dot_value := sample.dot(sample + Vector2.ONE * 45.32)
+	sample += Vector2.ONE * dot_value
+	return fposmod(sample.x * sample.y, 1.0)
+
+static func _asphalt_value_noise(point: Vector2) -> float:
+	var cell := Vector2(floorf(point.x), floorf(point.y))
+	var local := Vector2(point.x - cell.x, point.y - cell.y)
+	local = Vector2(local.x * local.x * (3.0 - 2.0 * local.x), local.y * local.y * (3.0 - 2.0 * local.y))
+	var a := _asphalt_hash21(cell)
+	var b := _asphalt_hash21(cell + Vector2(1.0, 0.0))
+	var c := _asphalt_hash21(cell + Vector2(0.0, 1.0))
+	var d := _asphalt_hash21(cell + Vector2.ONE)
+	return lerpf(lerpf(a, b, local.x), lerpf(c, d, local.x), local.y)
+
+static func calculate_wet_surface_grip(world_x: float, world_z: float) -> float:
+	# Match the asphalt shader's world-space puddle field so wet handling lines up
+	# with the visible patches instead of relying on a separate random weather map.
+	var puddle_noise := _asphalt_value_noise(Vector2(world_x, world_z) * 0.19 + Vector2(17.3, 8.1))
+	var mask_position := clampf((puddle_noise - 0.73) / (0.91 - 0.73), 0.0, 1.0)
+	var puddle_mask := mask_position * mask_position * (3.0 - 2.0 * mask_position) * 0.42
+	return 1.0 - puddle_mask * 0.30
+
 static func calculate_player_lateral_grip_blend(vehicle_speed: float, drift_blend: float, brake_demand: float = 0.0) -> float:
 	# Continuous drift engagement avoids an abrupt grip step when the driver taps the drift control.
 	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
@@ -2926,7 +2950,9 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 
 		# Arcade lateral inertia: drift mode lowers lateral grip and lets the rear slide longer.
 		player_drift_blend = move_toward(player_drift_blend, 1.0 if drift else 0.0, (3.2 if drift else 2.2) * PHYSICS_STEP)
-		var lateral_grip := calculate_player_lateral_grip_blend(speed, player_drift_blend, brake_input)
+		var surface_point := _oval_point(angle) + _oval_side(angle) * lateral_offset
+		var wet_grip := calculate_wet_surface_grip(surface_point.x, surface_point.z)
+		var lateral_grip := calculate_player_lateral_grip_blend(speed, player_drift_blend, brake_input) * wet_grip
 		var steering_authority := calculate_speed_sensitive_steering_factor(speed, drift)
 		var target_lateral_velocity := calculate_player_lateral_target_velocity(steer_input, speed, drift) * steering_authority
 		var recovery_assist := calculate_countersteer_recovery_multiplier(steer_input, lateral_velocity, drift)
