@@ -200,7 +200,7 @@ func _build_track() -> void:
 	var rubber_line := MeshInstance3D.new()
 	rubber_line.name = "ASTRIONRubberizedRacingLine"
 	rubber_line.mesh = _make_rubber_line_mesh()
-	var rubber_material := _material(Color(0.105, 0.112, 0.12), 0.96)
+	var rubber_material := _material(Color(0.16, 0.17, 0.18), 0.96)
 	rubber_material.metallic = 0.0
 	rubber_material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	rubber_material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -580,8 +580,8 @@ func _build_distant_landscape() -> void:
 	mountain_instances.mesh = mountain_mesh
 	mountain_instances.instance_count = 24
 	var mountain_colors: Array[Color] = [
-		Color(0.19, 0.25, 0.31), Color(0.23, 0.29, 0.34),
-		Color(0.27, 0.32, 0.36), Color(0.16, 0.22, 0.29)
+		Color(0.09, 0.13, 0.17), Color(0.11, 0.15, 0.19),
+		Color(0.13, 0.17, 0.21), Color(0.075, 0.115, 0.16)
 	]
 	for index in range(24):
 		var angle := TAU * float(index) / 24.0
