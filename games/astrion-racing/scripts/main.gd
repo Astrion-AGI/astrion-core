@@ -448,6 +448,18 @@ static func calculate_ai_overtake_lane_target(current_lane: float, blocker_lane:
 	var commitment := clampf(approach_factor * closing_factor * patience_factor, 0.0, 1.0)
 	return lerpf(current_lane, target_lane, commitment)
 
+static func calculate_ai_safe_overtake_lane(candidate_lane: float, current_lane: float, traffic_lanes: Array, traffic_gaps: Array, ignored_traffic_index: int = -1) -> float:
+	# Reject a pass lane if another nearby vehicle occupies the same lateral corridor.
+	if traffic_lanes.size() != traffic_gaps.size():
+		return current_lane
+	var bounded_candidate := clampf(candidate_lane, -5.4, 5.4)
+	for traffic_index in range(traffic_lanes.size()):
+		if traffic_index == ignored_traffic_index or absf(traffic_gaps[traffic_index]) > 8.0:
+			continue
+		if absf(bounded_candidate - traffic_lanes[traffic_index]) < 2.4:
+			return current_lane
+	return bounded_candidate
+
 static func calculate_ai_overtake_bonus(gap_ahead: float, lane_gap: float, pass_patience: float = 1.0) -> float:
 	if gap_ahead <= 0.0 or gap_ahead > 10.0 or lane_gap < 2.3:
 		return 0.0
@@ -2514,14 +2526,16 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 			nearby_closing_speeds[traffic_index],
 			driver_personality["pass_patience"], driver_personality["side_bias"], float(index) * 2.1
 		)
-		if absf(candidate_lane - base_lane) > absf(overtake_lane - base_lane):
+		candidate_lane = calculate_ai_safe_overtake_lane(candidate_lane, current_lane, nearby_offsets, nearby_gaps, traffic_index)
+		if absf(candidate_lane - current_lane) > 0.05 and absf(candidate_lane - base_lane) > absf(overtake_lane - base_lane):
 			overtake_lane = candidate_lane
 	if player_gap > 0.0 and player_gap <= 20.0 and player_closing_speed >= 0.75:
 		var player_overtake_lane := calculate_ai_overtake_lane_target(
 			current_lane, lateral_offset, player_gap, player_closing_speed,
 			driver_personality["pass_patience"], driver_personality["side_bias"], float(index) * 2.1
 		)
-		if absf(player_overtake_lane - base_lane) > absf(overtake_lane - base_lane):
+		player_overtake_lane = calculate_ai_safe_overtake_lane(player_overtake_lane, current_lane, nearby_offsets, nearby_gaps)
+		if absf(player_overtake_lane - current_lane) > 0.05 and absf(player_overtake_lane - base_lane) > absf(overtake_lane - base_lane):
 			overtake_lane = player_overtake_lane
 	base_lane = overtake_lane
 	var current_surface_point := center + side * current_lane
