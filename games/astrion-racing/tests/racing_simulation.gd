@@ -306,12 +306,12 @@ func _run_simulation() -> void:
 	var rubber_material := rubber_line.material_override as StandardMaterial3D if rubber_line != null else null
 	_assert(rubber_material != null and rubber_material.albedo_color.r >= 0.15 and rubber_material.specular_mode == BaseMaterial3D.SPECULAR_DISABLED, "Wet-night tire deposits must remain visibly graphite rather than black painted stripes.")
 	var asphalt_road := race.find_child("ASTRIONAsphaltRoad", true, false) as MeshInstance3D
-	var uphill_point := race._oval_point(PI * 0.5)
-	var downhill_point := race._oval_point(PI * 1.5)
+	var uphill_point: Vector3 = race._oval_point(PI * 0.5)
+	var downhill_point: Vector3 = race._oval_point(PI * 1.5)
 	_assert(uphill_point.y > 1.0 and downhill_point.y < -1.0, "The circuit must include a smooth elevation rise and descent.")
 	_assert(is_zero_approx(race._oval_point(0.0).y) and is_zero_approx(race._oval_point(TAU).y), "Track elevation must remain continuous at the start/finish seam.")
-	var banked_tangent := race._oval_tangent(PI * 0.25)
-	var banked_side := race._oval_side(PI * 0.25)
+	var banked_tangent: Vector3 = race._oval_tangent(PI * 0.25)
+	var banked_side: Vector3 = race._oval_side(PI * 0.25)
 	_assert(is_equal_approx(banked_tangent.length(), 1.0) and is_equal_approx(banked_side.length(), 1.0), "The 3D track frame must retain normalized tangent and lateral axes.")
 	_assert(absf(banked_tangent.dot(banked_side)) < 0.0001 and absf(banked_side.y) > 0.01, "The track lateral axis must stay perpendicular to the tangent and reflect road banking.")
 	_assert(RacingMain.calculate_track_bank(PI * 0.25) > 0.0 and RacingMain.calculate_track_bank(PI * 0.75) < 0.0, "Circuit banking must transition deterministically between opposite turns.")
