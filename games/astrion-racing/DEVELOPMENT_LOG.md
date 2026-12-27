@@ -289,3 +289,11 @@
 - Replaced the expensive 3,600-frame finish soak with a deterministic final-lap boundary crossing after the sustained driving segment; the test still verifies the complete finish transition, winner position, overlay, lap HUD, stopped timer and zero post-finish speed.
 - Raised the validation job timeout to 20 minutes so the complete headless, rendering and Android export pipeline has room to finish.
 - Earlier 10-minute validation run ended cancelled at the whole-race simulation step; this was a CI runtime limit, not a reported assertion failure.
+
+
+## 2026-12-27 — Real asphalt PBR surface
+- Added a verified, offline-bundled CC0 Poly Haven Asphalt 02 material path using 2K diffuse, OpenGL normal and roughness maps; the maps are downloaded with MD5 verification during CI preparation and packaged into the Android debug build.
+- Added continuous road UVs scaled in physical distance so the asphalt texture tiles consistently around the oval and across its width instead of stretching over the full mesh.
+- Retained the procedural noise asphalt shader as a graceful fallback when optional maps cannot be fetched, so runtime gameplay has no network dependency.
+- Added regression coverage for road UV completeness and both the full PBR and fallback material paths.
+- Source asset: https://polyhaven.com/a/asphalt_02 (CC0; texture files are fetched from Poly Haven's official asset CDN).
