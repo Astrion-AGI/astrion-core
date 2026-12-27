@@ -2485,8 +2485,42 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 			nearby_gaps.append(other_gap)
 			var relative_closing_speed := current_speed - other_speed
 			nearby_closing_speeds.append(relative_closing_speed)
+static func calculate_ai_overtake_lane_target(current_lane: float, blocker_lane: float, gap_ahead: float, closing_speed: float, pass_patience: float, side_bias: float, phase: float) -> float:
+	# Commit toward a clear adjacent lane before reaching a slower rival.
+	if gap_ahead <= 0.0 or gap_ahead > 20.0 or closing_speed < 0.75:
+		return current_lane
+	var direction := signf(current_lane - blocker_lane)
+	if absf(current_lane - blocker_lane) < 2.3:
+		direction = signf(side_bias)
+		if is_zero_approx(direction):
+			direction = 1.0 if sin(phase) >= 0.0 else -1.0
+	var target_lane := clampf(blocker_lane + direction * 2.7, -5.4, 5.4)
+	if absf(target_lane - blocker_lane) < 2.3:
+		target_lane = clampf(blocker_lane - direction * 2.7, -5.4, 5.4)
+	var approach_factor := 1.0 - clampf((gap_ahead - 4.0) / 16.0, 0.0, 1.0)
+	var closing_factor := clampf((closing_speed - 0.75) / 7.25, 0.0, 1.0)
+	var patience_factor := 1.0 / clampf(pass_patience, 0.75, 1.25)
+	var commitment := clampf(approach_factor * closing_factor * patience_factor, 0.0, 1.0)
+	return lerpf(current_lane, target_lane, commitment)
+
 	var player_closing_speed := current_speed - speed
 	var driver_personality := calculate_ai_driver_personality(index)
+	var overtake_lane := base_lane
+	for traffic_index in range(nearby_offsets.size()):
+		var candidate_lane := calculate_ai_overtake_lane_target(
+			current_lane, nearby_offsets[traffic_index], nearby_gaps[traffic_index],
+			current_speed - (current_speed - nearby_closing_speeds[traffic_index]),
+			driver_personality["pass_patience"], driver_personality["side_bias"], float(index) * 2.1
+		)
+		if absf(candidate_lane - base_lane) > absf(overtake_lane - base_lane):
+			overtake_lane = candidate_lane
+	var player_overtake_lane := calculate_ai_overtake_lane_target(
+		current_lane, lateral_offset, player_gap, player_closing_speed,
+		driver_personality["pass_patience"], driver_personality["side_bias"], float(index) * 2.1
+	)
+	if absf(player_overtake_lane - base_lane) > absf(overtake_lane - base_lane):
+		overtake_lane = player_overtake_lane
+	base_lane = overtake_lane
 	var current_surface_point := center + side * current_lane
 	var current_surface_grip := calculate_wet_surface_grip(current_surface_point.x, current_surface_point.z)
 	var candidate_surface_grips: Array[float] = []
