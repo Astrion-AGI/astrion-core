@@ -107,7 +107,9 @@ func _run_simulation() -> void:
 		var asphalt_arrays: Array = asphalt_road.mesh.surface_get_arrays(0)
 		var asphalt_vertices: PackedVector3Array = asphalt_arrays[Mesh.ARRAY_VERTEX]
 		var asphalt_uvs: PackedVector2Array = asphalt_arrays[Mesh.ARRAY_TEX_UV]
+		var asphalt_tangents: PackedFloat32Array = asphalt_arrays[Mesh.ARRAY_TANGENT]
 		_assert(asphalt_uvs.size() == asphalt_vertices.size(), "The asphalt road must provide continuous tiled UVs for real PBR maps.")
+		_assert(asphalt_tangents.size() == asphalt_vertices.size() * 4, "The asphalt road must provide tangent frames so the normal map shades correctly.")
 		var asphalt_material: Material = asphalt_road.material_override
 		if asphalt_material is StandardMaterial3D:
 			var asphalt_pbr := asphalt_material as StandardMaterial3D
