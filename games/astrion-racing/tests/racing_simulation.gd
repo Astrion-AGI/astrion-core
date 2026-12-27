@@ -7,6 +7,7 @@ const STEP := 1.0 / 60.0
 const SIMULATION_STEP := 0.1
 const SIMULATION_SECONDS := 3.0
 const RacingMain = preload("res://scripts/main.gd")
+const RaceRecordStore = preload("res://scripts/race_record_store.gd")
 
 var _failed := false
 var _last_checkpoint_msec: int = 0
@@ -17,6 +18,15 @@ func _initialize() -> void:
 func _run_simulation() -> void:
 	_last_checkpoint_msec = Time.get_ticks_msec()
 	_simulation_started_msec = _last_checkpoint_msec
+	# Persistent records must survive reloads locally and remain isolated per circuit.
+	var records_path := "user://astrion_racing_test_records.cfg"
+	_assert(RaceRecordStore.save_track_records("test_circuit", 91.25, [30.1, 30.4, 30.75], records_path), "The local track-record store must save lap and sector records.")
+	var loaded_records := RaceRecordStore.load_track_records("test_circuit", records_path)
+	var loaded_sectors: Array = loaded_records.get("best_sectors", [])
+	_assert(is_equal_approx(float(loaded_records.get("best_lap", -1.0)), 91.25), "The best lap must persist across game sessions.")
+	_assert(loaded_sectors.size() == 3 and is_equal_approx(float(loaded_sectors[1]), 30.4), "All three best sector splits must persist.")
+	var isolated_records := RaceRecordStore.load_track_records("another_circuit", records_path)
+	_assert(float(isolated_records.get("best_lap", -1.0)) < 0.0, "Track records must remain isolated by circuit identifier.")
 	_assert(RacingMain.resolve_auto_quality_for_platform(true) == 2, "Android Auto quality must start on Balanced rather than the reduced Performance preset.")
 	_assert(RacingMain.resolve_auto_quality_for_platform(false) == 2, "Desktop Auto quality must retain the Balanced baseline.")
 	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(0.0, false), 9.0), "The chase camera must retain a stable baseline road preview at rest.")
