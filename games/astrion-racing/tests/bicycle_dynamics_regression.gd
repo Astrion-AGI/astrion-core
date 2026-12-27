@@ -47,8 +47,16 @@ func _run_tests() -> void:
 	var driven_tires := Model.calculate_tire_forces(extreme_state, 0.4, parameters, false, 7000.0, 0.0)
 	var braking_tires := Model.calculate_tire_forces(extreme_state, 0.4, parameters, false, 0.0, 12000.0)
 	_assert(driven_tires["rear_limit"] < normal_tires["rear_limit"], "Rear-wheel drive must reduce rear lateral grip while accelerating.")
-	_assert(braking_tires["front_limit"] < normal_tires["front_limit"], "Front-biased braking must reduce front lateral grip.")
+	_assert(braking_tires["front_normal_load"] > normal_tires["front_normal_load"], "Braking must transfer normal load toward the front axle.")
+	_assert(braking_tires["rear_normal_load"] < normal_tires["rear_normal_load"], "Braking must unload the rear axle.")
+	_assert(braking_tires["front_limit"] + braking_tires["rear_limit"] < normal_tires["front_limit"] + normal_tires["rear_limit"], "Combined braking and cornering must consume the total lateral grip budget.")
 	_assert(braking_tires["rear_limit"] < normal_tires["rear_limit"], "Braking must also consume rear-axle grip.")
+	var accelerating_tires := Model.calculate_tire_forces(extreme_state, 0.4, parameters, false, 7000.0, 0.0)
+	_assert(accelerating_tires["rear_normal_load"] > normal_tires["rear_normal_load"], "Acceleration must transfer normal load toward the driven rear axle.")
+	_assert(accelerating_tires["front_normal_load"] < normal_tires["front_normal_load"], "Acceleration must unload the front axle.")
+	_assert(is_equal_approx(accelerating_tires["front_normal_load"] + accelerating_tires["rear_normal_load"], parameters["mass"] * Model.GRAVITY), "Longitudinal load transfer must conserve total vehicle normal load.")
+	var extreme_braking_tires := Model.calculate_tire_forces(extreme_state, 0.4, parameters, false, 0.0, 100000.0)
+	_assert(extreme_braking_tires["front_normal_load"] > 0.0 and extreme_braking_tires["rear_normal_load"] > 0.0, "Extreme braking must not create negative axle normal loads.")
 
 	# Repeat a mixed-input run to catch unstable numeric growth.
 	var mixed := Model.default_state()
