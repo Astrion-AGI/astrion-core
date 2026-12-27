@@ -2139,6 +2139,8 @@ func _update_car_pose(delta: float) -> void:
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
 	car.position = center + side * lateral_offset + Vector3.UP * 0.65
+	# Godot's +Y yaw turns the car's -Z nose toward local -X; driver-left is local +X.
+	# Invert the visual yaw and wheel angle so steering, lateral motion and wheel direction agree.
 	car.rotation.y = atan2(-tangent.x, -tangent.z) + steering * 0.12 + lateral_velocity * 0.01
 
 func _update_player_brake_lights(brake_input: float) -> void:
