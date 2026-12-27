@@ -83,11 +83,17 @@ export async function generateCodeTask({
   if (guardedGoal.decision !== "allow_untrusted_data") throw new Error("AI Security Guardian blocked coding objective: " + guardedGoal.reason + ".");
   const guardedSources = evaluateAiProposal({ provider: "code-agent", action: "propose_code", source: "repository", content: JSON.stringify(snapshots) });
   if (guardedSources.decision !== "allow_untrusted_data") throw new Error("AI Security Guardian blocked repository context: " + guardedSources.reason + ".");
+  // Keep the full snapshots locally for exact SHA and patch verification, but
+  // send only the bounded reviewer excerpts to the model when available. Large
+  // Godot source files otherwise exceed free-tier TPM limits before generation.
+  const modelFiles = snapshots.map(file => file.reviewContent
+    ? { path: file.path, sha: file.sha, reviewContent: file.reviewContent }
+    : { path: file.path, sha: file.sha, content: file.content });
   const raw = await requestModelPlan({
     provider: provider || env.ASTRION_EVO_PROVIDER || "groq",
     model, apiKey, env, fetchImpl,
     instructions: CODING_INSTRUCTIONS,
-    input: { objective: goal.trim(), repositoryFiles: snapshots },
+    input: { objective: goal.trim(), repositoryFiles: modelFiles },
     maxOutputTokens: 6000
   });
   const guardedOutput = evaluateAiProposal({ provider: provider || env.ASTRION_EVO_PROVIDER || "groq", action: "propose_code", source: "model", content: raw });
