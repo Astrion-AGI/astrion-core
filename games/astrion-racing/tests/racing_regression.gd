@@ -148,6 +148,13 @@ func _run_regressions() -> void:
 	var race_scene: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(race_scene)
 	await process_frame
+	var rival_spray_emitters: Array = race_scene.get("opponent_tire_spray_emitters")
+	var rival_cars: Array = race_scene.get("opponent_cars")
+	assert(rival_spray_emitters.size() == rival_cars.size() and rival_cars.size() == 3, "Every AI rival must own a matching pair of wet-road spray emitters.")
+	for rival_emitters in rival_spray_emitters:
+		assert(rival_emitters.size() == 2, "Each AI rival must have one spray emitter per rear tyre.")
+		for emitter in rival_emitters:
+			assert(emitter is GPUParticles3D and not emitter.emitting, "AI tyre spray must use lightweight GPU particles and start disabled.")
 	var camera := race_scene.find_child("PlayerChaseCamera", true, false) as Camera3D
 	assert(camera != null, "Race scene must create its chase camera.")
 	assert(camera.current, "Chase camera must be the active camera.")
