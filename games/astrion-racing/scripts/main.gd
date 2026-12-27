@@ -280,6 +280,10 @@ static func calculate_drift_smoke_intensity(drift_active: bool, vehicle_speed: f
 	var slip_intensity := clampf(absf(lateral_speed_input) / 8.0, 0.0, 1.0)
 	return clampf(speed_intensity * (0.28 + slip_intensity * 0.72), 0.0, 1.0)
 
+static func calculate_brake_light_energy(brake_input: float) -> float:
+	# Tail lamps remain visible; pedal pressure smoothly raises brake-lamp intensity.
+	return lerpf(0.8, 4.2, clampf(brake_input, 0.0, 1.0))
+
 static func calculate_chassis_pitch(longitudinal_acceleration: float) -> float:
 	# Weight transfer is exaggerated slightly for readable arcade braking/acceleration cues.
 	return clampf(longitudinal_acceleration * 0.003, -0.085, 0.045)
@@ -2808,8 +2812,8 @@ func _update_car_pose(delta: float) -> void:
 func _update_player_brake_lights(brake_input: float) -> void:
 	if player_brake_light_material == null:
 		return
-	# Brake lamps brighten sharply under pedal pressure, then return to tail-light glow.
-	player_brake_light_material.emission_energy_multiplier = 3.8 if brake_input > 0.05 else 0.8
+	# Brake lamps respond continuously to pedal pressure instead of snapping on/off.
+	player_brake_light_material.emission_energy_multiplier = calculate_brake_light_energy(brake_input)
 
 func _process(delta: float) -> void:
 	if paused or race_finished:

@@ -22,6 +22,12 @@ func _run_regressions() -> void:
 	assert(is_equal_approx(RacingMain.calculate_drift_smoke_intensity(true, 30.0, 8.0), 1.0), "Strong lateral slip must reach full tire-smoke intensity.")
 	assert(is_equal_approx(RacingMain.calculate_drift_smoke_intensity(true, 75.0, 20.0), 1.0), "Tire-smoke intensity must remain bounded at maximum speed.")
 
+	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(0.0), 0.8), "Tail lamps must retain a low night-running glow without braking.")
+	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(0.5), 2.5), "Brake-lamp brightness must scale smoothly with half pedal pressure.")
+	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(1.0), 4.2), "Full braking must produce maximum brake-lamp intensity.")
+	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(2.0), 4.2), "Brake-lamp intensity must clamp over-range pedal input.")
+	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(-1.0), 0.8), "Brake-lamp intensity must clamp negative pedal input.")
+
 	assert(is_equal_approx(RacingMain.calculate_camera_fov(0.0, false), 62.0), "Chase camera must frame the hero car closely at low speed.")
 	assert(is_equal_approx(RacingMain.calculate_camera_fov(75.0, false), 70.0), "Camera FOV must widen progressively with speed.")
 	assert(is_equal_approx(RacingMain.calculate_camera_fov(20.0, true), 76.0), "Nitro must trigger a distinct speed-camera cue.")
