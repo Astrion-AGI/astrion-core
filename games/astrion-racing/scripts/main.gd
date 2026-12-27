@@ -313,7 +313,7 @@ static func calculate_ai_tire_temperature_step(current_temperature: float, corne
 	var corner_load := clampf(corner_load_ratio, 0.0, 1.0)
 	var brake_ratio := clampf(brake_demand, 0.0, 1.0)
 	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
-	var heat_rate := corner_load * 3.0 + brake_ratio * 4.0
+	var heat_rate := corner_load * 2.0 + brake_ratio * 2.0
 	var cooling_rate := maxf(current_temperature - ambient_temperature, 0.0) * (0.012 + speed_ratio * 0.025)
 	return clampf(current_temperature + (heat_rate - cooling_rate) * delta, ambient_temperature, 180.0)
 
