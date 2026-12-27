@@ -347,6 +347,17 @@ static func calculate_ai_driver_aggression(base_aggression: float, driver_index:
 	var style_factor := 0.82 if driver_index == 0 else 1.0 if driver_index == 1 else 1.15
 	return clampf(base_aggression * style_factor, 0.0, 1.5)
 
+static func calculate_ai_driver_racecraft(driver_index: int) -> Dictionary:
+	# Three readable rival identities: a patient slipstream specialist, a balanced racer,
+	# and a committed overtaker. Multipliers affect tactical opportunities, never grip.
+	match driver_index:
+		0:
+			return {"drafting": 1.18, "passing": 0.72}
+		1:
+			return {"drafting": 1.0, "passing": 1.0}
+		_:
+			return {"drafting": 0.86, "passing": 1.24}
+
 static func calculate_ai_driver_apex_shift(driver_index: int) -> float:
 	return 0.82 if driver_index == 0 else 1.1 if driver_index == 1 else 1.35
 
@@ -2230,6 +2241,9 @@ func _update_opponent_poses(delta: float) -> void:
 		draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(player_gap_ahead, player_lane_gap))
 		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap))
 		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, speed_snapshot[index] - speed))
+		var racecraft := calculate_ai_driver_racecraft(index)
+		draft_bonus *= float(racecraft["drafting"])
+		overtake_bonus *= float(racecraft["passing"])
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
 		var driver_performance: Dictionary = opponent_driver_performance[index]
 		var skill_factor := calculate_ai_skill_factor(race_elapsed, index)
