@@ -19,6 +19,10 @@ static func create_engine_stream() -> AudioStreamWAV:
 		value += sin(phase * 2.0 + 0.16) * 0.22
 		value += sin(phase * 3.0 + 0.37) * 0.13
 		value += sin(phase * 4.0 + 0.61) * 0.075
+		value += sin(phase * 5.0 + 0.83) * 0.045
+		value += sin(phase * 6.0 + 1.07) * 0.035
+		value += sin(phase * 7.0 + 1.31) * 0.025
+		value += sin(phase * 8.0 + 1.55) * 0.018
 		value += sin(phase * 0.5 + 0.2) * 0.08
 		value = clampf(value, -0.92, 0.92)
 		pcm.encode_s16(sample_index * 2, int(round(value * 32767.0)))
@@ -32,9 +36,10 @@ static func create_engine_stream() -> AudioStreamWAV:
 	stream.loop_end = sample_count
 	return stream
 
-static func calculate_pitch(speed_mps: float, nitro_active: bool) -> float:
+static func calculate_pitch(speed_mps: float, throttle: float, nitro_active: bool) -> float:
 	var speed_ratio := clampf(absf(speed_mps) / 75.0, 0.0, 1.0)
-	var pitch := 0.78 + pow(speed_ratio, 0.72) * 1.72
+	var engine_load := clampf(throttle, 0.0, 1.0)
+	var pitch := 0.78 + pow(speed_ratio, 0.72) * 1.58 + engine_load * 0.28
 	if nitro_active:
 		pitch += 0.12
 	return clampf(pitch, 0.78, 2.65)
