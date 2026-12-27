@@ -138,7 +138,7 @@ static func calculate_camera_roll(steer_input: float, lateral_velocity_input: fl
 
 static func calculate_camera_lateral_offset(steer_input: float, lateral_velocity_input: float) -> float:
 	# A small counter-shift keeps the car composed in frame during a fast turn.
-	return clampf(-clampf(steer_input, -1.0, 1.0) * 0.28 - lateral_velocity_input * 0.018, -0.48, 0.48)
+	return clampf(clampf(steer_input, -1.0, 1.0) * 0.28 + lateral_velocity_input * 0.018, -0.48, 0.48)
 
 static func calculate_camera_follow_height(vehicle_speed: float) -> float:
 	return 5.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.42
