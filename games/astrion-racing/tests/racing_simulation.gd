@@ -343,7 +343,7 @@ func _run_simulation() -> void:
 	var canopies := race.find_child("TreeCanopies", true, false) as MultiMeshInstance3D
 	_assert(canopies != null and canopies.multimesh.use_colors, "Instanced tree canopies must support per-instance variation.")
 	var upper_canopies := race.find_child("TreeCanopyUpperLayers", true, false) as MultiMeshInstance3D
-	_assert(canopies.multimesh.mesh is ConeMesh and upper_canopies != null and upper_canopies.multimesh.mesh is ConeMesh and upper_canopies.multimesh.instance_count == canopies.multimesh.instance_count, "Trackside trees must use two aligned, instanced tapered foliage tiers rather than round lollipop crowns.")
+	_assert(canopies.multimesh.mesh is CylinderMesh and upper_canopies != null and upper_canopies.multimesh.mesh is CylinderMesh and is_zero_approx((canopies.multimesh.mesh as CylinderMesh).top_radius) and is_zero_approx((upper_canopies.multimesh.mesh as CylinderMesh).top_radius) and upper_canopies.multimesh.instance_count == canopies.multimesh.instance_count, "Trackside trees must use two aligned, instanced tapered foliage tiers rather than round lollipop crowns.")
 	_assert(race._box_material_cache.size() < 40, "Detailed player vehicle parts must remain within the expanded shared PBR material budget.")
 
 	print("ASTRION simulation checkpoint: scene and visual assertions passed.")
