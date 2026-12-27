@@ -973,6 +973,8 @@ func _build_city_skyline() -> void:
 	var cool_transforms: Array[Transform3D] = []
 	var minimum_window_height := INF
 	var maximum_window_height := -INF
+	var architectural_transforms: Array[Transform3D] = []
+	var architectural_colors: Array[Color] = []
 	for index in range(BUILDING_COUNT):
 		var angle := TAU * float(index) / float(BUILDING_COUNT)
 		var radius := 224.0 + float((index * 13) % 7) * 8.0
@@ -984,6 +986,20 @@ func _build_city_skyline() -> void:
 		var building_basis := facing.scaled(Vector3(width, height, depth))
 		building_batch.set_instance_transform(index, Transform3D(building_basis, center))
 		building_batch.set_instance_color(index, building_palette[index % building_palette.size()])
+		# Roof caps, facade fins and sparse aerial beacons break up the repeated box silhouettes.
+		var roof_position := center + Vector3.UP * (height * 0.5 + 0.34)
+		architectural_transforms.append(Transform3D(facing.scaled(Vector3(width * 1.08, 0.68, depth * 1.08)), roof_position))
+		architectural_colors.append(Color(0.16, 0.22, 0.31))
+		for fin_side in [-1.0, 1.0]:
+			var fin_local := Vector3(fin_side * width * 0.43, 0.0, -depth * 0.5 - 0.11)
+			var fin_position := center + facing * fin_local
+			architectural_transforms.append(Transform3D(facing.scaled(Vector3(0.2, height * 0.94, 0.16)), fin_position))
+			architectural_colors.append(Color(0.12, 0.34, 0.48))
+		if index % 3 == 0:
+			var beacon_height := maxf(height * 0.2, 4.0)
+			var beacon_position := center + Vector3.UP * (height * 0.5 + beacon_height * 0.5 + 0.55)
+			architectural_transforms.append(Transform3D(facing.scaled(Vector3(0.16, beacon_height, 0.16)), beacon_position))
+			architectural_colors.append(Color(0.95, 0.58, 0.24))
 		var floors := int(height / 2.6)
 		for floor_index in range(floors):
 			for column_index in range(3):
@@ -1014,6 +1030,24 @@ func _build_city_skyline() -> void:
 	buildings.multimesh = building_batch
 	buildings.material_override = facade_material
 	add_child(buildings)
+
+	var architecture_mesh := BoxMesh.new()
+	var architecture_batch := MultiMesh.new()
+	architecture_batch.transform_format = MultiMesh.TRANSFORM_3D
+	architecture_batch.use_colors = true
+	architecture_batch.mesh = architecture_mesh
+	architecture_batch.instance_count = architectural_transforms.size()
+	for index in range(architectural_transforms.size()):
+		architecture_batch.set_instance_transform(index, architectural_transforms[index])
+		architecture_batch.set_instance_color(index, architectural_colors[index])
+	var architecture_material := _material(Color.WHITE, 0.38)
+	architecture_material.metallic = 0.52
+	architecture_material.vertex_color_use_as_albedo = true
+	var architecture := MultiMeshInstance3D.new()
+	architecture.name = "ASTRIONCityArchitectureDetails"
+	architecture.multimesh = architecture_batch
+	architecture.material_override = architecture_material
+	add_child(architecture)
 
 	var warm_batch := MultiMesh.new()
 	warm_batch.transform_format = MultiMesh.TRANSFORM_3D

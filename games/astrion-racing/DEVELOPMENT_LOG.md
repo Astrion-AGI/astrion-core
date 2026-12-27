@@ -344,3 +344,5 @@
 - Night readability pass: raised controlled ambient and directional fill so painted vehicle surfaces and city architecture retain readable form; softened the paired hero-car rim lights to reduce concentrated blue roof hotspots. Added deterministic lighting-budget assertions; rendered-frame review required before acceptance.
 
 - Hero paint material diagnosis: the imported Spectral Blue PBR factor was only RGB 0.012/0.075/0.23, making the hero body nearly black at night. Added a narrowly scoped material pass that brightens the blue clearcoat paint and shadow panels while leaving glass, carbon, rubber, brakes and emissive parts untouched; regression verifies the imported paint surfaces and clearcoat response.
+
+- City architecture pass: added a single batched detail layer for varied roof caps, paired vertical facade fins and sparse rooftop beacons across the skyline. All details use one MultiMesh draw call with deterministic per-instance colors; added a regression for the expected detail population.
