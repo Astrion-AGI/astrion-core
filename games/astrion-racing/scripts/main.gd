@@ -19,6 +19,7 @@ const STEERING_RATE := 2.0
 const TAU := PI * 2.0
 const BicycleDynamics = preload("res://scripts/lab/bicycle_dynamics.gd")
 const RaceMinimapScript = preload("res://scripts/ui/race_minimap.gd")
+const RaceRecordStore = preload("res://scripts/race_record_store.gd")
 const PHYSICS_STEP := 1.0 / 60.0
 const CAMERA_BASE_FOV := 62.0
 const CAMERA_SPEED_FOV_GAIN := 8.0
@@ -404,6 +405,11 @@ func _ready() -> void:
 			driver_performance["braking"],
 			driver_performance["top_speed"]
 		))
+	var saved_track_records := RaceRecordStore.load_track_records("night_city_circuit")
+	best_lap_time = float(saved_track_records.get("best_lap", -1.0))
+	var saved_sector_times: Array = saved_track_records.get("best_sectors", [])
+	for sector_index in range(mini(best_sector_times.size(), saved_sector_times.size())):
+		best_sector_times[sector_index] = float(saved_sector_times[sector_index])
 	physics_parameters["max_speed"] = MAX_SPEED
 	physics_state = BicycleDynamics.default_state()
 	physics_state["position"] = Vector2(0.0, -TRACK_RADIUS_Z)
@@ -2738,6 +2744,7 @@ func _process(delta: float) -> void:
 		var finished_lap_time := race_elapsed - lap_started_at
 		if best_lap_time < 0.0 or finished_lap_time < best_lap_time:
 			best_lap_time = finished_lap_time
+			RaceRecordStore.save_track_records("night_city_circuit", best_lap_time, best_sector_times)
 		lap_started_at = race_elapsed
 
 	var lap_number := completed_laps + 1
@@ -2771,6 +2778,7 @@ func _record_sector_crossings(previous_angle: float, current_angle: float) -> vo
 		sector_times[completed_sector] = split_time
 		if best_sector_times[completed_sector] < 0.0 or split_time < best_sector_times[completed_sector]:
 			best_sector_times[completed_sector] = split_time
+			RaceRecordStore.save_track_records("night_city_circuit", best_lap_time, best_sector_times)
 		sector_started_at = race_elapsed
 	if sector_label != null:
 		var current_sector := calculate_sector_index(current_angle)
