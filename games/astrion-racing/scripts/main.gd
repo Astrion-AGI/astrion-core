@@ -1751,7 +1751,9 @@ func _apply_quality(profile: int) -> void:
 	var is_desktop_forward := not is_android
 	var selected_profile := clampi(profile, 1, 3)
 
-	sun.shadow_enabled = selected_profile >= 2
+	# The night circuit is lit by practical shadowless floodlights; directional moon
+	# shadows create broad black bands across the racing surface and waste mobile GPU time.
+	sun.shadow_enabled = false
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if selected_profile >= 3 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.shadow_bias = 0.035 if selected_profile >= 3 else 0.06
 	sun.shadow_normal_bias = 1.2 if selected_profile >= 3 else 1.8
