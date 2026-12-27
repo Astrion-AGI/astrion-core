@@ -9,6 +9,7 @@ declare
   v_status text;
   v_attempts integer;
   v_event_count integer;
+  v_command text;
 begin
   -- Hosted read-only commands are isolated from the Codespace workspace lane.
   insert into private.evo_control_commands(command, payload)
@@ -52,14 +53,47 @@ begin
     raise exception 'Successful retry did not complete the command.';
   end if;
 
+  -- Browser commands, including one-use prepare/execute, stay in the
+  -- hosted lane so their ephemeral browser and approval state share one run.
+  for v_command in
+    select unnest(array['navigate','inspect','plan','prepare','execute']::text[])
+  loop
+    insert into private.evo_control_commands(command, payload)
+    values (v_command,
+      case v_command
+        when 'navigate' then '{"url":"https://example.com"}'::jsonb
+        when 'plan' then '{"goal":"Inspect this public example page."}'::jsonb
+        when 'prepare' then '{"action":{"type":"inspect"}}'::jsonb
+        when 'execute' then '{"approvalId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'::jsonb
+        else '{}'::jsonb
+      end)
+    returning id into v_id;
+
+    v_claim := public.evo_claim_command();
+    if v_claim is not null then
+      raise exception 'Codespace worker claimed a hosted browser command.';
+    end if;
+    v_claim := public.evo_claim_controller_command();
+    if v_claim is null or (v_claim->>'id')::uuid <> v_id then
+      raise exception 'Hosted controller did not claim a browser command: %.', v_command;
+    end if;
+    if not public.evo_complete_command(v_id, '{"accepted":true}'::jsonb, null, false) then
+      raise exception 'Hosted browser command could not be completed: %.', v_command;
+    end if;
+  end loop;
+
   -- Even a transient error must never automatically replay an execute command.
   insert into private.evo_control_commands(command, payload)
-  values ('execute', '{"approvalId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'::jsonb)
+  values ('execute', '{"approvalId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}'::jsonb)
   returning id into v_id;
 
   v_claim := public.evo_claim_command();
+  if v_claim is not null then
+    raise exception 'Codespace worker claimed hosted execute command.';
+  end if;
+  v_claim := public.evo_claim_controller_command();
   if v_claim is null or (v_claim->>'id')::uuid <> v_id then
-    raise exception 'Codespace worker did not claim execute command for fail-closed test.';
+    raise exception 'Hosted controller did not claim execute command for fail-closed test.';
   end if;
 
   perform public.evo_complete_command(v_id, null, 'temporary transport error', true);
@@ -102,14 +136,14 @@ begin
   set status = 'completed', completed_at = now()
   where id = v_id;
 
-  -- An expired execute lease fails closed; it is never replayed.
+  -- An expired hosted execute lease fails closed; it is never replayed.
   insert into private.evo_control_commands(command, payload)
-  values ('execute', '{"approvalId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}'::jsonb)
+  values ('execute', '{"approvalId":"cccccccccccccccccccccccccccccccccccc"}'::jsonb)
   returning id into v_id;
 
-  v_claim := public.evo_claim_command();
+  v_claim := public.evo_claim_controller_command();
   if (v_claim->>'id')::uuid <> v_id then
-    raise exception 'Expired Codespace execute test command was not claimed.';
+    raise exception 'Expired hosted execute test command was not claimed.';
   end if;
 
   update private.evo_control_commands
@@ -117,10 +151,10 @@ begin
       lease_expires_at = now() - interval '3 minutes'
   where id = v_id;
 
-  perform public.evo_claim_command();
+  perform public.evo_claim_controller_command();
   select status into v_status from private.evo_control_commands where id = v_id;
   if v_status <> 'failed' then
-    raise exception 'Expired Codespace execute command was incorrectly requeued.';
+    raise exception 'Expired hosted execute command was incorrectly requeued.';
   end if;
 
   -- Exhausting the bounded attempt budget dead-letters an expired hosted read command.
