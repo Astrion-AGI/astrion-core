@@ -111,6 +111,13 @@ static func calculate_player_lateral_target_velocity(steer_input: float, vehicle
 	var speed_factor := clampf(vehicle_speed, 0.0, MAX_SPEED) * 0.0624
 	return clampf(steer_input, -1.0, 1.0) * speed_factor * (1.35 if drift else 1.0)
 
+static func calculate_player_lateral_grip(vehicle_speed: float, drift: bool) -> float:
+	# Grip eases down progressively at speed, while drift deliberately releases more rear grip.
+	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
+	var normal_grip := lerpf(1.0, 0.86, speed_ratio)
+	var drift_grip := lerpf(0.52, 0.42, speed_ratio)
+	return drift_grip if drift else normal_grip
+
 static func calculate_ai_lane_offset(base_offset: float, progress_angle: float, phase: float) -> float:
 	# Each driver makes a restrained, deterministic racing-line adjustment instead of
 	# following a perfectly fixed rail; the narrow amplitude keeps every car in-lane.
@@ -2088,7 +2095,7 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		track_angle += speed * PHYSICS_STEP / local_radius
 
 		# Arcade lateral inertia: drift mode lowers lateral grip and lets the rear slide longer.
-		var lateral_grip := 0.52 if drift else 1.0
+		var lateral_grip := calculate_player_lateral_grip(speed, drift)
 		var target_lateral_velocity := calculate_player_lateral_target_velocity(steer_input, speed, drift)
 		lateral_velocity = move_toward(
 			lateral_velocity, target_lateral_velocity, 16.0 * lateral_grip * PHYSICS_STEP
