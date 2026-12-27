@@ -21,6 +21,7 @@ const TAU := PI * 2.0
 const BicycleDynamics = preload("res://scripts/lab/bicycle_dynamics.gd")
 const RaceMinimapScript = preload("res://scripts/ui/race_minimap.gd")
 const RaceRecordStore = preload("res://scripts/race_record_store.gd")
+const RacingAudio = preload("res://scripts/audio/procedural_racing_audio.gd")
 const PHYSICS_STEP := 1.0 / 60.0
 const CAMERA_BASE_FOV := 62.0
 const CAMERA_SPEED_FOV_GAIN := 8.0
@@ -111,6 +112,7 @@ var _box_material_cache: Dictionary = {}
 var nitro_gauge: ProgressBar
 var damage_gauge: ProgressBar
 var race_minimap: Control
+var racing_audio: Node
 
 
 static func resolve_steering_input(left_action: float, right_action: float, left_touch: bool, right_touch: bool) -> float:
@@ -438,6 +440,9 @@ func _ready() -> void:
 	_update_car_pose(0.0)
 	_build_camera()
 	_apply_quality(_resolve_auto_quality())
+	racing_audio = RacingAudio.new()
+	racing_audio.name = "ProceduralRacingAudio"
+	add_child(racing_audio)
 
 func _build_camera() -> void:
 	# The main scene is procedural, so it must create its own active camera.
@@ -2625,10 +2630,15 @@ func _toggle_pause() -> void:
 		return
 	paused = not paused
 	pause_button.text = "Resume" if paused else "Pause"
+	if racing_audio != null:
+		racing_audio.set_paused(paused)
 
 func _finish_race() -> void:
 	race_finished = true
 	speed = 0.0
+	if racing_audio != null:
+		racing_audio.set_vehicle_state(0.0, false, false, 0.0, 0.0)
+		racing_audio.set_paused(true)
 	touch_accelerate = false
 	touch_brake = false
 	touch_left = false
@@ -2790,6 +2800,8 @@ func _process(delta: float) -> void:
 	for wheel_pivot in player_front_wheel_pivots:
 		wheel_pivot.rotation.y = steering * 0.42
 	_step_player_physics(throttle, brake_input, steering, drift_active, nitro_active, delta)
+	if racing_audio != null:
+		racing_audio.set_vehicle_state(speed, nitro_active, drift_active, brake_input, throttle)
 	var drift_smoke_active := should_emit_drift_smoke(drift_active, speed)
 	for smoke in tire_smoke_emitters:
 		smoke.emitting = drift_smoke_active
