@@ -340,3 +340,5 @@
 - Rendered-frame diagnosis found the actual flat-ground defect: the 600 m terrain plane was at Y=-0.45 while the banked/elevated circuit descends to roughly Y=-3.7, so the terrain physically covered the asphalt on the starting straight. Lowered the terrain to Y=-4.6, named it for diagnostics, and added a deterministic assertion that it remains below the full track-elevation envelope. The camera reframing remains as a separate composition improvement; the next screenshot must confirm asphalt and track markings are now visible.
 
 - Visual polish pass: replaced the round trackside tree crowns with two aligned, tapered low-poly conifer tiers. Both tiers use MultiMesh instancing, preserve per-instance foliage color variation, and add only one extra scenery draw call for the full circuit. Added a regression that checks both cone meshes and matching instance counts.
+
+- Clean engine compatibility branch: migrated the project feature metadata and both CI Godot setup references to 4.5.1. This is a separate validation-only draft; Sentry remains uninstalled and telemetry remains disabled until the engine migration and Android export path are verified.
