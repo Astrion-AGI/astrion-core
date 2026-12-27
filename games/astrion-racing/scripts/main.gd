@@ -297,7 +297,8 @@ func _build_camera() -> void:
 	camera.position = Vector3(0.0, 4.0, 7.0)
 	camera.fov = CAMERA_BASE_FOV
 	car.add_child(camera)
-	camera.look_at(car.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	var car_forward := -car.global_transform.basis.z.normalized()
+	camera.look_at(car.global_position + car_forward * 18.0 + Vector3.UP * 1.2, Vector3.UP)
 	camera.current = true
 
 func _build_world() -> void:
