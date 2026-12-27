@@ -37,8 +37,12 @@ jobs:
       - name: Install Godot 4
         uses: chickensoft-games/setup-godot@v2.4.3
         with:
-          version: 4.4.1
+          version: 4.5.2
           use-dotnet: false
+
+      - name: Prepare pinned Sentry Godot SDK 2.6.1
+        shell: bash
+        run: bash games/astrion-racing/scripts/prepare_sentry_sdk.sh
 
       - name: Prepare verified CC0 asphalt PBR maps
         shell: bash
@@ -263,13 +267,19 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$HOME/.config/godot"
-          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
+          cat > "$HOME/.config/godot/editor_settings-4.5.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
           export/android/java_sdk_path = "$JAVA_HOME"
           export/android/android_sdk_path = "$ANDROID_HOME"
           EOF
+
+      - name: Install Godot Android Gradle build template
+        shell: bash
+        run: |
+          godot --headless --editor --path games/astrion-racing --install-android-build-template
+          test -f games/astrion-racing/android/build/build.gradle
 
       - name: Export ARM64 Android debug APK
         shell: bash
