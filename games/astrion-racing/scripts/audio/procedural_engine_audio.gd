@@ -1,5 +1,4 @@
 extends RefCounted
-class_name ProceduralEngineAudio
 
 ## Small, deterministic, runtime-generated engine loop.
 ## The waveform is synthesized once; runtime work is limited to pitch and gain updates.
