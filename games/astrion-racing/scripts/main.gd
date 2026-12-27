@@ -64,6 +64,9 @@ const AI_SPEED_PRESETS: Array[Array] = [[40.0, 44.0, 48.0], [48.0, 52.0, 56.0], 
 var opponent_offsets: Array[float] = [-3.4, 0.0, 3.4]
 var opponent_lane_offsets: Array[float] = []
 var opponent_actual_speeds: Array[float] = []
+var opponent_nitro_charges: Array[float] = []
+var opponent_nitro_active: Array[bool] = []
+var opponent_nitro_flames: Array[Array] = []
 var opponent_speed_profiles: Array[Array] = []
 var race_position_label: Label
 var nitro_label: Label
@@ -245,6 +248,14 @@ static func calculate_ai_traffic_brake(gap_ahead: float, lane_gap: float, closin
 	var required_deceleration := closing_speed * closing_speed / (2.0 * available_distance)
 	return clampf(required_deceleration / braking_limit * 14.0, 0.0, 14.0)
 
+static func should_activate_ai_nitro(player_gap_ahead: float, player_lane_gap: float, corner_speed_limit: float, traffic_brake: float, current_speed: float, nitro_charge: float) -> bool:
+	# Spend boost only when chasing a reachable rival on an open, fast section.
+	return player_gap_ahead >= 8.0 and player_gap_ahead <= 34.0 and player_lane_gap >= 2.3 and corner_speed_limit >= 52.0 and traffic_brake < 1.5 and current_speed >= 36.0 and nitro_charge > 5.0
+
+static func calculate_ai_nitro_charge(current_charge: float, active: bool, delta: float, drain_rate: float = 25.0, recharge_rate: float = 7.0) -> float:
+	if active:
+		return maxf(current_charge - maxf(drain_rate, 0.0) * maxf(delta, 0.0), 0.0)
+	return minf(current_charge + maxf(recharge_rate, 0.0) * maxf(delta, 0.0), 100.0)
 static func calculate_ai_brake_light_intensity(traffic_brake: float) -> float:
 	# Keep tail lamps visible at cruise and brighten them proportionally under braking.
 	return 1.8 + clampf(traffic_brake / 14.0, 0.0, 1.0) * 3.8
@@ -1781,6 +1792,25 @@ func _build_opponents() -> void:
 		taillight_material.emission = Color(1.0, 0.018, 0.008)
 		taillight_material.emission_energy_multiplier = 1.8
 		opponent_brake_light_materials.append(taillight_material)
+		var nitro_flames_for_car: Array[MeshInstance3D] = []
+		var nitro_material := _material(Color(1.0, 0.22, 0.035), 0.24)
+		nitro_material.emission_enabled = true
+		nitro_material.emission = Color(1.0, 0.12, 0.015)
+		nitro_material.emission_energy_multiplier = 5.0
+		for x in [-0.48, 0.48]:
+			var flame := MeshInstance3D.new()
+			var flame_mesh := SphereMesh.new()
+			flame_mesh.radius = 0.5
+			flame_mesh.height = 1.0
+			flame.mesh = flame_mesh
+			flame.scale = Vector3(0.12, 0.12, 0.58)
+			flame.position = Vector3(x, 0.12, 2.22)
+			flame.material_override = nitro_material
+			flame.visible = false
+			flame.name = "ASTRIONOpponentNitroFlame"
+			opponent.add_child(flame)
+			nitro_flames_for_car.append(flame)
+		opponent_nitro_flames.append(nitro_flames_for_car)
 		for x in [-0.62, 0.62]:
 			var headlight := _add_box_part(opponent, Vector3(0.48, 0.075, 0.07), Vector3(x, 0.36, -1.93), Color.WHITE, 0.2)
 			headlight.name = "ASTRIONOpponentHeadlight"
@@ -1794,6 +1824,8 @@ func _build_opponents() -> void:
 		opponent_angles.append(start_angles[index])
 		opponent_lane_offsets.append(opponent_offsets[index])
 		opponent_actual_speeds.append(opponent_speeds[index])
+		opponent_nitro_charges.append(100.0)
+		opponent_nitro_active.append(false)
 		_update_opponent_pose(index)
 
 func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array[float] = [], traffic_lanes: Array[float] = [], traffic_speeds: Array[float] = []) -> void:
@@ -1870,13 +1902,21 @@ func _update_opponent_poses(delta: float) -> void:
 		if index < opponent_speed_profiles.size():
 			corner_speed_limit = sample_ai_speed_profile(opponent_speed_profiles[index], angle_snapshot[index])
 		corner_speed_limit *= sqrt(skill_factor)
+		var player_lane_gap := absf(lateral_offset - lane_snapshot[index])
+		var ai_nitro := should_activate_ai_nitro(player_gap_ahead, player_lane_gap, corner_speed_limit, traffic_brake, speed_snapshot[index], opponent_nitro_charges[index])
+		opponent_nitro_active[index] = ai_nitro
+		opponent_nitro_charges[index] = calculate_ai_nitro_charge(opponent_nitro_charges[index], ai_nitro, delta)
+		for flame in opponent_nitro_flames[index]:
+			flame.visible = ai_nitro
+		var ai_top_speed: float = driver_performance["top_speed"] * skill_factor * (1.12 if ai_nitro else 1.0)
+		var ai_acceleration: float = driver_performance["acceleration"] * skill_factor * (1.45 if ai_nitro else 1.0)
 		var target_speed := calculate_ai_target_speed(
 			opponent_speeds[index] * skill_factor,
 			draft_bonus,
 			overtake_bonus,
 			driver_aggression,
 			traffic_brake,
-			driver_performance["top_speed"] * skill_factor,
+			ai_top_speed,
 			corner_speed_limit
 		)
 		var corner_brake := calculate_ai_corner_brake(speed_snapshot[index], corner_speed_limit)
@@ -1885,7 +1925,7 @@ func _update_opponent_poses(delta: float) -> void:
 		var speed_response := calculate_ai_speed_response(
 			speed_snapshot[index],
 			target_speed,
-			driver_performance["acceleration"] * skill_factor,
+			ai_acceleration,
 			driver_performance["braking"] * skill_factor
 		)
 		opponent_actual_speeds[index] = move_toward(speed_snapshot[index], target_speed, speed_response * delta)
