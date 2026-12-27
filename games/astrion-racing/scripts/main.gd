@@ -122,6 +122,15 @@ static func calculate_player_lateral_grip(vehicle_speed: float, drift: bool, bra
 	var combined_force_factor := sqrt(maxf(0.25, 1.0 - braking_ratio * braking_ratio * 0.55))
 	return base_grip * combined_force_factor
 
+static func calculate_countersteer_recovery_multiplier(steer_input: float, lateral_velocity_input: float, drift: bool) -> float:
+	# During a drift, countersteering should catch the rear slide faster than holding the slide open.
+	if not drift or absf(lateral_velocity_input) < 0.4:
+		return 1.0
+	var steering := clampf(steer_input, -1.0, 1.0)
+	if is_zero_approx(steering) or signf(steering) == signf(lateral_velocity_input):
+		return 1.0
+	return 1.3
+
 static func calculate_ai_lane_offset(base_offset: float, progress_angle: float, phase: float) -> float:
 	# Each driver makes a restrained, deterministic racing-line adjustment instead of
 	# following a perfectly fixed rail; the narrow amplitude keeps every car in-lane.
@@ -2101,8 +2110,9 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		# Arcade lateral inertia: drift mode lowers lateral grip and lets the rear slide longer.
 		var lateral_grip := calculate_player_lateral_grip(speed, drift, brake_input)
 		var target_lateral_velocity := calculate_player_lateral_target_velocity(steer_input, speed, drift)
+		var recovery_assist := calculate_countersteer_recovery_multiplier(steer_input, lateral_velocity, drift)
 		lateral_velocity = move_toward(
-			lateral_velocity, target_lateral_velocity, 16.0 * lateral_grip * PHYSICS_STEP
+			lateral_velocity, target_lateral_velocity, 16.0 * lateral_grip * recovery_assist * PHYSICS_STEP
 		)
 		lateral_offset += lateral_velocity * PHYSICS_STEP
 		var lateral_limit := ROAD_WIDTH * 0.5 - 2.0
