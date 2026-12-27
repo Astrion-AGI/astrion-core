@@ -45,12 +45,11 @@ func _run_simulation() -> void:
 	var hero_meshes: Array = hero_vehicle.find_children("*", "MeshInstance3D", true, false) if hero_vehicle != null else []
 	_assert(hero_meshes.size() >= 200, "The production hero car must retain its detailed multi-part GLB geometry.")
 	var hero_has_clearcoat_paint := false
-	if hero_vehicle != null:
-		for mesh_node in hero_vehicle.find_children("*", "MeshInstance3D", true, false):
-			var paint := (mesh_node as MeshInstance3D).get_active_material(0) as StandardMaterial3D
-			if paint != null and paint.clearcoat_enabled and paint.metallic > 0.5:
-				hero_has_clearcoat_paint = true
-				break
+	for mesh_node in race.car.find_children("*", "MeshInstance3D", true, false):
+		var paint := (mesh_node as MeshInstance3D).get_active_material(0) as StandardMaterial3D
+		if paint != null and paint.clearcoat_enabled and paint.metallic > 0.5:
+			hero_has_clearcoat_paint = true
+			break
 	_assert(hero_has_clearcoat_paint, "The hero vehicle must retain at least one clearcoat metallic paint surface.")
 	var brake_discs: Array = hero_vehicle.find_children("*Brake_Disc", "MeshInstance3D", true, false) if hero_vehicle != null else []
 	var brake_calipers: Array = hero_vehicle.find_children("*Brake_Caliper", "MeshInstance3D", true, false) if hero_vehicle != null else []
