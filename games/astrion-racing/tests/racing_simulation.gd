@@ -54,6 +54,9 @@ func _run_simulation() -> void:
 	_assert(race.opponent_wheel_meshes.size() == 3, "Each opponent must have an animated wheel set.")
 	_assert(race.opponent_wheel_meshes[0].size() == 8, "Opponent wheel sets must include four tires and four rims.")
 	_assert(race.opponent_cars[0].find_child("OpponentSculptedBody", true, false) is MeshInstance3D, "AI cars must use rounded sports-car body geometry.")
+	_assert(race.opponent_cars[0].find_children("ASTRIONOpponentHeadlight", "MeshInstance3D", true, false).size() == 2, "Every AI car must have twin emissive front lamps.")
+	_assert(race.opponent_cars[0].find_child("ASTRIONOpponentRearWing", true, false) is MeshInstance3D, "Every AI car must have a readable rear aero wing.")
+	_assert(race.opponent_cars[0].find_child("ASTRIONOpponentFrontSplitter", true, false) is MeshInstance3D and race.opponent_cars[0].find_children("ASTRIONOpponentSideSkirt", "MeshInstance3D", true, false).size() == 2, "Every AI car must include a front splitter and paired side skirts.")
 	_assert(race.speed_label != null and race.lap_label != null, "Race HUD must be constructed.")
 	_assert(race.world_environment != null and race.sun != null, "World lighting must be constructed.")
 	var city := race.find_child("ASTRIONCityBuildings", true, false) as MultiMeshInstance3D
