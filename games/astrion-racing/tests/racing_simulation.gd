@@ -23,10 +23,11 @@ func _run_simulation() -> void:
 	_assert(engine_loop.format == AudioStreamWAV.FORMAT_16_BITS and engine_loop.mix_rate == 24000, "The procedural engine loop must use compact 24 kHz 16-bit PCM.")
 	_assert(engine_loop.loop_mode == AudioStreamWAV.LOOP_FORWARD and engine_loop.loop_end == 24000, "The engine waveform must loop over its complete seamless one-second sample.")
 	_assert(engine_loop.data.size() == 48000, "The mono engine loop must contain exactly one second of PCM data.")
-	var idle_engine_pitch := ProceduralEngineAudio.calculate_pitch(0.0, false)
-	var high_speed_engine_pitch := ProceduralEngineAudio.calculate_pitch(65.0, false)
-	var nitro_engine_pitch := ProceduralEngineAudio.calculate_pitch(65.0, true)
+	var idle_engine_pitch := ProceduralEngineAudio.calculate_pitch(0.0, 0.0, false)
+	var high_speed_engine_pitch := ProceduralEngineAudio.calculate_pitch(65.0, 0.0, false)
+	var nitro_engine_pitch := ProceduralEngineAudio.calculate_pitch(65.0, 0.0, true)
 	_assert(high_speed_engine_pitch > idle_engine_pitch and nitro_engine_pitch > high_speed_engine_pitch, "Engine pitch must rise with speed and nitro load.")
+	_assert(ProceduralEngineAudio.calculate_pitch(0.0, 1.0, false) > idle_engine_pitch, "Engine pitch must rise when the throttle is blipped while stationary.")
 	_assert(ProceduralEngineAudio.calculate_volume_db(1.0, 65.0, true) > ProceduralEngineAudio.calculate_volume_db(0.0, 0.0, false), "Engine loudness must react to throttle, speed and nitro.")
 	# Persistent records must survive reloads locally and remain isolated per circuit.
 	var records_path := "user://astrion_racing_test_records.cfg"
