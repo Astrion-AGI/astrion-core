@@ -1836,17 +1836,19 @@ func _update_opponent_poses(delta: float) -> void:
 		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, opponent_actual_speeds[index] - speed))
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
 		var driver_performance := calculate_ai_driver_performance(index)
-		# Slow for the circuit's tighter elliptical bends; accelerate more gently than braking.
+		var skill_factor := calculate_ai_skill_factor(race_elapsed, index)
+		# Slow for the circuit's tighter elliptical bends; apply the driver's live pace rhythm to grip.
 		var corner_speed_limit := calculate_ai_corner_speed_limit(opponent_angles[index])
 		if index < opponent_speed_profiles.size():
 			corner_speed_limit = sample_ai_speed_profile(opponent_speed_profiles[index], opponent_angles[index])
+		corner_speed_limit *= sqrt(skill_factor)
 		var target_speed := calculate_ai_target_speed(
-			opponent_speeds[index],
+			opponent_speeds[index] * skill_factor,
 			draft_bonus,
 			overtake_bonus,
 			driver_aggression,
 			traffic_brake,
-			driver_performance["top_speed"],
+			driver_performance["top_speed"] * skill_factor,
 			corner_speed_limit
 		)
 		var corner_brake := calculate_ai_corner_brake(opponent_actual_speeds[index], corner_speed_limit)
@@ -1855,8 +1857,8 @@ func _update_opponent_poses(delta: float) -> void:
 		var speed_response := calculate_ai_speed_response(
 			opponent_actual_speeds[index],
 			target_speed,
-			driver_performance["acceleration"],
-			driver_performance["braking"]
+			driver_performance["acceleration"] * skill_factor,
+			driver_performance["braking"] * skill_factor
 		)
 		opponent_actual_speeds[index] = move_toward(opponent_actual_speeds[index], target_speed, speed_response * delta)
 		opponent_angles[index] += opponent_actual_speeds[index] * delta / local_radius
