@@ -61,6 +61,9 @@ func _run_simulation() -> void:
 	_assert(is_equal_approx(tactical_lane, RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.8, 0.0, 0.0, no_nearby_cars)), "Tactical lane selection must be deterministic for an identical race state.")
 	var safe_lane := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.8, 0.0, 0.0, blocked_middle_lane)
 	_assert(absf(safe_lane) >= 2.7, "AI must choose an unoccupied lane instead of following a nearby opponent into the same space.")
+	var congested_lanes: Array[float] = [-2.7, 0.0, 2.7]
+	var outer_escape_lane := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.8, 0.0, 0.0, congested_lanes)
+	_assert(absf(outer_escape_lane) >= 5.4, "AI must evaluate several nearby rivals together and use a clear outer lane when the middle three lanes are occupied.")
 	var player_draft_lane := RacingMain.choose_ai_tactical_lane(-3.4, -3.4, 1.2, 15.0, -3.4, no_nearby_cars)
 	_assert(absf(player_draft_lane + 3.4) < 1.0, "AI should hold the slipstream lane while safely drafting behind the player.")
 	var player_avoidance_lane := RacingMain.choose_ai_tactical_lane(-3.4, -3.4, 1.2, 8.0, -3.4, no_nearby_cars, [], [], 12.0)
