@@ -530,7 +530,7 @@ func _run_simulation() -> void:
 		return
 
 	print("ASTRION visual budget: red_kerb_vertices=%d shared_box_materials=%d" % [red_kerb_vertices.size(), race._box_material_cache.size()])
-	_checkpoint("simulation passed: scene construction, camera, HUD, lighting, kerbs, foliage variation, shared materials, AI movement, full lap, steering, braking and barrier response.")
+	_checkpoint("ASTRION Racing simulation passed: scene construction, camera, HUD, lighting, kerbs, foliage variation, shared materials, AI movement, full lap, steering, braking and barrier response.")
 	finish_race.queue_free()
 	quit(0)
 
