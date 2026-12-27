@@ -193,6 +193,12 @@ static func choose_ai_tactical_lane(base_offset: float, current_offset: float, p
 			best_lane = candidate
 	return best_lane
 
+static func calculate_ai_lane_change_rate(vehicle_speed: float, aggression: float) -> float:
+	# Fast rivals make calmer lateral transitions to avoid high-speed weaving.
+	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
+	var speed_rate := lerpf(5.2, 2.2, speed_ratio)
+	return speed_rate * lerpf(0.85, 1.15, clampf(aggression, 0.0, 1.0))
+
 static func should_emit_drift_smoke(drift_active: bool, vehicle_speed: float) -> bool:
 	return drift_active and vehicle_speed > 12.0
 
@@ -1787,7 +1793,7 @@ func _update_opponent_pose(index: int, delta: float = 0.0) -> void:
 	var target_lane := choose_ai_tactical_lane(base_lane, opponent_lane_offsets[index], float(index) * 2.1, player_gap, lateral_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds, player_closing_speed)
 	if delta > 0.0:
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
-		opponent_lane_offsets[index] = move_toward(opponent_lane_offsets[index], target_lane, (3.0 + 4.5 * driver_aggression) * delta)
+		opponent_lane_offsets[index] = move_toward(opponent_lane_offsets[index], target_lane, calculate_ai_lane_change_rate(opponent_actual_speeds[index], driver_aggression) * delta)
 	else:
 		opponent_lane_offsets[index] = target_lane
 	opponent_cars[index].position = center + side * opponent_lane_offsets[index] + Vector3.UP * 0.65
