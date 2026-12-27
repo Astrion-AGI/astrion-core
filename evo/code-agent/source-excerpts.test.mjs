@@ -65,12 +65,21 @@ test("live Racing proposal runner parses without executing provider requests", (
   assert.doesNotThrow(() => execFileSync(process.execPath, ["--check", runner], { stdio: "pipe" }));
 });
 
-test("live Racing workflow is manual-only, read-only and preserves daily free-tier counters", async () => {
+test("live Racing workflow reviews only allowlisted source pushes and manual dispatches", async () => {
   const workflowPath = fileURLToPath(new URL("../../.github/workflows/evo-live-racing-proposal.yml", import.meta.url));
   const workflow = await readFile(workflowPath, "utf8");
   assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /if: github\.ref == 'refs\/heads\/main'/);
-  assert.doesNotMatch(workflow, /^\s*(?:push|pull_request):/m);
+  assert.match(workflow, /push:\n\s+branches:/);
+  for (const branch of [
+    "feat/astrion-racing-foundation",
+    "feat/racing-cinematic-visual-foundation",
+    "feat/racing-ai-traffic-safety",
+    "feat/racing-ai-brake-light-feedback"
+  ]) assert.ok(workflow.includes("- " + branch));
+  assert.match(workflow, /games\/astrion-racing\/\*\*/);
+  assert.match(workflow, /github\.event_name == 'push' && github\.ref_name/);
+  assert.match(workflow, /github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'/);
+  assert.doesNotMatch(workflow, /^\s*pull_request:/m);
   assert.match(workflow, /contents: read/);
   assert.match(workflow, /checks: read/);
   assert.match(workflow, /cancel-in-progress: false/);
