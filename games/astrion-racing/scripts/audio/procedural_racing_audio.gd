@@ -14,6 +14,7 @@ var _smoothed_engine_frequency := 48.0
 var _whine_phase := 0.0
 var _noise_state: int = 73421
 var _vehicle_speed := 0.0
+var _lateral_speed := 0.0
 var _nitro_active := false
 var _drift_active := false
 var _brake_input := 0.0
@@ -61,10 +62,15 @@ static func calculate_shift_torque_factor(shift_envelope: float) -> float:
 	return lerpf(1.0, 0.42, clampf(shift_envelope, 0.0, 1.0))
 
 
-static func calculate_tire_scrub_mix(vehicle_speed: float, drift_active: bool) -> float:
-	if not drift_active:
+static func calculate_tire_scrub_mix(vehicle_speed: float, lateral_speed: float, drift_active: bool) -> float:
+	if not drift_active or absf(vehicle_speed) < 7.0:
 		return 0.0
-	return clampf((absf(vehicle_speed) - 7.0) / 34.0, 0.0, 0.72)
+	# Tire noise follows actual lateral slip instead of the drift button alone.
+	var reference_slip := maxf(absf(vehicle_speed) * 0.045, 0.8)
+	var slip_ratio := absf(lateral_speed) / reference_slip
+	var slip_intensity := clampf((slip_ratio - 0.22) / 1.35, 0.0, 1.0)
+	var speed_intensity := clampf((absf(vehicle_speed) - 7.0) / 34.0, 0.0, 1.0)
+	return speed_intensity * slip_intensity * 0.72
 
 
 func _ready() -> void:
@@ -80,8 +86,9 @@ func _ready() -> void:
 	_playback = _player.get_stream_playback() as AudioStreamGeneratorPlayback
 
 
-func set_vehicle_state(vehicle_speed: float, nitro_active: bool, drift_active: bool, brake_input: float, throttle: float) -> void:
+func set_vehicle_state(vehicle_speed: float, nitro_active: bool, drift_active: bool, brake_input: float, throttle: float, lateral_speed: float = 0.0) -> void:
 	_vehicle_speed = maxf(vehicle_speed, 0.0)
+	_lateral_speed = lateral_speed
 	_nitro_active = nitro_active
 	_drift_active = drift_active
 	_brake_input = clampf(brake_input, 0.0, 1.0)
@@ -108,7 +115,7 @@ func _process(delta: float) -> void:
 	var target_engine_frequency := calculate_engine_frequency(_vehicle_speed, _nitro_active)
 	_smoothed_engine_frequency = lerpf(_smoothed_engine_frequency, target_engine_frequency, clampf(delta * 8.0, 0.0, 1.0))
 	var engine_frequency := _smoothed_engine_frequency
-	var scrub_mix := calculate_tire_scrub_mix(_vehicle_speed, _drift_active)
+	var scrub_mix := calculate_tire_scrub_mix(_vehicle_speed, _lateral_speed, _drift_active)
 	var engine_level := (0.075 + _throttle * 0.11) * OUTPUT_GAIN * shift_torque
 	var nitro_whine_level := 0.035 if _nitro_active else 0.0
 	var shift_crackle_level := calculate_shift_crackle_mix(_shift_envelope, _throttle)

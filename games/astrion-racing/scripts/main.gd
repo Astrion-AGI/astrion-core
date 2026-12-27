@@ -3005,7 +3005,7 @@ func _process(delta: float) -> void:
 		wheel_pivot.rotation.y = steering * 0.42
 	_step_player_physics(throttle, brake_input, steering, drift_active, nitro_active, delta)
 	if racing_audio != null:
-		racing_audio.set_vehicle_state(speed, nitro_active, drift_active, brake_input, throttle)
+		racing_audio.set_vehicle_state(speed, nitro_active, drift_active, brake_input, throttle, lateral_velocity)
 	var drift_smoke_intensity := calculate_drift_smoke_intensity(drift_active, speed, lateral_velocity)
 	for smoke in tire_smoke_emitters:
 		smoke.amount_ratio = drift_smoke_intensity

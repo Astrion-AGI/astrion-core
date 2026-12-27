@@ -34,7 +34,7 @@ func _run_simulation() -> void:
 	_assert(RacingAudio.calculate_engine_frequency(75.0, false) > RacingAudio.calculate_engine_frequency(64.1, false), "Engine pitch must climb again through the highest gear.")
 	_assert(RacingAudio.calculate_engine_rpm_ratio(-20.0) >= 0.0 and RacingAudio.calculate_engine_rpm_ratio(200.0) <= 1.0, "Engine RPM mapping must clamp reverse and over-speed inputs safely.")
 	_assert(RacingAudio.calculate_engine_frequency(60.0, true) > RacingAudio.calculate_engine_frequency(60.0, false), "Nitro must add a higher engine note.")
-	_assert(is_zero_approx(RacingAudio.calculate_tire_scrub_mix(40.0, false)) and RacingAudio.calculate_tire_scrub_mix(40.0, true) > 0.0, "Tire scrub audio must activate only during a high-speed drift.")
+	_assert(is_zero_approx(RacingAudio.calculate_tire_scrub_mix(40.0, 0.0, true)) and RacingAudio.calculate_tire_scrub_mix(40.0, 4.0, true) > 0.0, "Tire scrub audio must scale with actual lateral slip during a high-speed drift.")
 	_assert(RacingMain.resolve_auto_quality_for_platform(true) == 2, "Android Auto quality must start on Balanced rather than the reduced Performance preset.")
 	_assert(RacingMain.resolve_auto_quality_for_platform(false) == 2, "Desktop Auto quality must retain the Balanced baseline.")
 	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(0.0, false), 9.0), "The chase camera must retain a stable baseline road preview at rest.")
