@@ -55,6 +55,11 @@ func _run_simulation() -> void:
 	_assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, true, false), 1.0), "Touch left input must resolve to positive, driver-left steering.")
 	_assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, false, true), -1.0), "Touch right input must resolve to negative, driver-right steering.")
 	_assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, true, true), 0.0), "Simultaneous left and right touch input must cancel without steering bias.")
+	_assert(is_equal_approx(RacingMain.calculate_player_lateral_target_velocity(1.0, 0.0, false), 0.0), "A stationary car must not generate artificial lateral velocity from steering input.")
+	_assert(RacingMain.calculate_player_lateral_target_velocity(1.0, 40.0, false) > RacingMain.calculate_player_lateral_target_velocity(1.0, 20.0, false), "Normal lateral response must scale with vehicle speed.")
+	_assert(is_equal_approx(RacingMain.calculate_player_lateral_target_velocity(1.0, 75.0, false), 4.68), "Normal top-speed lateral response must preserve the validated handling envelope.")
+	_assert(RacingMain.calculate_player_lateral_target_velocity(1.0, 75.0, true) > RacingMain.calculate_player_lateral_target_velocity(1.0, 75.0, false), "Drift mode must permit a larger controlled lateral slide.")
+	_assert(is_equal_approx(RacingMain.calculate_player_lateral_target_velocity(2.0, 75.0, false), 4.68), "Lateral response must clamp steering input to its normalized range.")
 	var no_nearby_cars: Array[float] = []
 	var blocked_middle_lane: Array[float] = [0.0]
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 0.0) > RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 10.0), "AI lane conflicts must become less important as longitudinal separation grows.")
