@@ -1,6 +1,6 @@
 extends Node3D
 
-## Procedural oval circuit with a placeholder car, chase camera and touch HUD.
+## Procedural night-city circuit with a detailed hero vehicle, chase camera and touch HUD.
 ## Replace primitive geometry with original art assets in later milestones.
 
 const ROAD_WIDTH := 18.0
@@ -1032,7 +1032,7 @@ func _build_start_arch() -> void:
 
 
 func _load_spectral_vehicle() -> Node3D:
-	# The CC0 GLB is stored as five local base64 resource chunks to keep each
+	# The CC0 GLB is stored as six local base64 resource chunks to keep each
 	# Git blob upload manageable; this reconstructs it offline with no network.
 	var encoded_glb := ""
 	for part_index in range(6):
