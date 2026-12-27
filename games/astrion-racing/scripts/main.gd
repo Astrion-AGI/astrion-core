@@ -130,8 +130,10 @@ static func calculate_ai_lane_conflict_penalty(candidate_offset: float, occupied
 		return 0.0
 	var lateral_weight := 1.0 - clampf((absf(candidate_offset - occupied_offset) - 1.4) / 1.0, 0.0, 1.0)
 	var longitudinal_weight := 1.0 - clampf(absf(longitudinal_gap) / safety_distance, 0.0, 1.0)
-	var convergence_weight := 0.0
-	if relative_closing_speed > 0.5:
+	var convergence_weight := 0.35
+	if relative_closing_speed < -0.5:
+		convergence_weight = 0.0
+	elif relative_closing_speed > 0.5:
 		# Time-to-contact makes a fast-closing rival more urgent than a distant,
 		# slowly converging car, while preserving a small baseline avoidance margin.
 		var time_to_contact := absf(longitudinal_gap) / relative_closing_speed
