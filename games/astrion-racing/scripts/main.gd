@@ -170,28 +170,37 @@ static func calculate_ai_lane_conflict_penalty(candidate_offset: float, occupied
 		var urgency := 1.0 - clampf(time_to_contact / 3.0, 0.0, 1.0)
 		convergence_weight = 0.2 + 0.8 * urgency
 	return 80.0 * lateral_weight * longitudinal_weight * convergence_weight
+static func calculate_ai_lane_candidate_score(candidate: float, base_offset: float, current_offset: float, preferred_side: float, player_gap: float, player_offset: float, nearby_offsets: Array[float], nearby_gaps: Array[float], nearby_closing_speeds: Array[float], player_closing_speed: float) -> float:
+	var score := absf(candidate - base_offset) * 0.16 + absf(candidate - current_offset) * 0.34
+	score += absf(candidate - (base_offset + preferred_side * 0.35)) * 0.015
+	for nearby_index in range(nearby_offsets.size()):
+		var longitudinal_gap := nearby_gaps[nearby_index] if nearby_index < nearby_gaps.size() else 0.0
+		var closing_speed := nearby_closing_speeds[nearby_index] if nearby_index < nearby_closing_speeds.size() else 0.0
+		score += calculate_ai_lane_conflict_penalty(candidate, nearby_offsets[nearby_index], longitudinal_gap, closing_speed)
+	# Treat the player like any other moving rival; ignore traffic that is pulling away.
+	score += calculate_ai_lane_conflict_penalty(candidate, player_offset, player_gap, player_closing_speed, 12.0)
+	return score
+
+static func should_switch_ai_lane(current_score: float, best_score: float, minimum_improvement: float = 6.0) -> bool:
+	# A meaningful safety gain is required before leaving the current lane.
+	return current_score - best_score >= maxf(minimum_improvement, 0.0)
+
 static func choose_ai_tactical_lane(base_offset: float, current_offset: float, phase: float, player_gap: float, player_offset: float, nearby_offsets: Array[float], nearby_gaps: Array[float] = [], nearby_closing_speeds: Array[float] = [], player_closing_speed: float = 0.0) -> float:
 	# Five predictable racing lanes provide passing room without random decisions.
-	# Current-lane bias and a phase-based tie-break prevent rapid left/right oscillation.
+	# A switching margin prevents marginal score changes from causing lane weaving.
 	var candidates: Array[float] = [-5.4, -2.7, 0.0, 2.7, 5.4]
 	var preferred_side := signf(sin(phase))
 	var best_lane := clampf(base_offset, -5.4, 5.4)
 	var best_score := INF
+	var current_score := calculate_ai_lane_candidate_score(current_offset, base_offset, current_offset, preferred_side, player_gap, player_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds, player_closing_speed)
 	for candidate in candidates:
-		var score := absf(candidate - base_offset) * 0.16 + absf(candidate - current_offset) * 0.34
-		score += absf(candidate - (base_offset + preferred_side * 0.35)) * 0.015
-		for nearby_index in range(nearby_offsets.size()):
-			var longitudinal_gap := nearby_gaps[nearby_index] if nearby_index < nearby_gaps.size() else 0.0
-			var closing_speed := nearby_closing_speeds[nearby_index] if nearby_index < nearby_closing_speeds.size() else 0.0
-			score += calculate_ai_lane_conflict_penalty(candidate, nearby_offsets[nearby_index], longitudinal_gap, closing_speed)
-		# Treat the player like any other moving rival: avoid imminent convergence,
-		# but do not abandon a lane merely because a car is nearby and pulling away.
-		score += calculate_ai_lane_conflict_penalty(candidate, player_offset, player_gap, player_closing_speed, 12.0)
+		var score := calculate_ai_lane_candidate_score(candidate, base_offset, current_offset, preferred_side, player_gap, player_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds, player_closing_speed)
 		if score < best_score:
 			best_score = score
 			best_lane = candidate
+	if not should_switch_ai_lane(current_score, best_score):
+		return clampf(current_offset, -5.4, 5.4)
 	return best_lane
-
 static func calculate_ai_lane_change_rate(vehicle_speed: float, aggression: float) -> float:
 	# Fast rivals make calmer lateral transitions to avoid high-speed weaving.
 	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
