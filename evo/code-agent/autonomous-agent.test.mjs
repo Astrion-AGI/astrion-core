@@ -158,7 +158,7 @@ test("uses exact bounded review excerpts instead of sending large full files to 
 test("trims surrounding whitespace before binding a model proposal to its exact inspected source path", async () => {
   const proposal = {
     objective: "Update example",
-    files: [{ path: "  " + source[0].path + "  ", operation: "update", expectedSha: "model-invented", content: "export const newValue = 4;\\n" }]
+    files: [{ path: "  " + source[0].path + "  ", operation: "update", expectedSha: "model-invented", content: "export const newValue = 4;\n" }]
   };
   const task = await generateCodeTask({
     goal: "Update the example module",
