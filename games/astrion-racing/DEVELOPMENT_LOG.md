@@ -329,3 +329,5 @@
 - Reviewed the CI-rendered night-scene frame after the first readability pass. The centered roof fill created a concentrated cyan hotspot while the dark metallic side body remained difficult to read.
 - Replaced it with paired low-mounted, low-power shadowless rim lights: cool blue on one flank and warm neutral on the other. This should reveal the sculpted body sides with less concentrated glare and bounded mobile lighting cost.
 - Added regression checks for both lights, their range, power ceiling and disabled shadows. The next rendered frame remains the acceptance check.
+
+- Follow-up inspection found the previous rim lights were parented to the unrotated vehicle root, so their X offsets aligned with the imported GLB's longitudinal axis and produced roof/front-rear hotspots. Reparented them to the rotated GLB and moved them onto its local Z side axis; regression now verifies the parent and opposite flank positions. The next CI-rendered frame is the required visual acceptance check.
