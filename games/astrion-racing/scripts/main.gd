@@ -49,6 +49,7 @@ var camera: Camera3D
 var speed_label: Label
 var gear_label: Label
 var rpm_gauge: ProgressBar
+var assist_label: Label
 var lap_label: Label
 var race_elapsed := 0.0
 var race_started := false
@@ -2532,7 +2533,7 @@ func _build_hud() -> void:
 	var info_panel := PanelContainer.new()
 	info_panel.name = "RaceTelemetryPanel"
 	info_panel.position = Vector2(24.0, 24.0)
-	info_panel.custom_minimum_size = Vector2(400.0, 166.0)
+	info_panel.custom_minimum_size = Vector2(400.0, 190.0)
 	info_panel.add_theme_stylebox_override("panel", _make_hud_panel_style(Color(0.08, 0.72, 1.0)))
 	hud.add_child(info_panel)
 
@@ -2551,6 +2552,12 @@ func _build_hud() -> void:
 	info_column.add_child(gear_label)
 	rpm_gauge = _make_hud_gauge("EngineRpmGauge", Color(0.16, 0.82, 1.0))
 	info_column.add_child(rpm_gauge)
+	assist_label = Label.new()
+	assist_label.name = "DrivingAssistTelemetry"
+	assist_label.text = "TCS READY  |  ABS READY"
+	assist_label.add_theme_font_size_override("font_size", 13)
+	assist_label.add_theme_color_override("font_color", Color(0.42, 0.84, 1.0))
+	info_column.add_child(assist_label)
 	lap_label = Label.new()
 	lap_label.text = "LAP 01  |  TIME 00:00.00  |  BEST --:--.--"
 	lap_label.add_theme_font_size_override("font_size", 16)
@@ -3047,6 +3054,12 @@ func _process(delta: float) -> void:
 	var engine_rpm_ratio := RacingAudio.calculate_engine_rpm_ratio(speed)
 	gear_label.text = "GEAR %d  |  RPM %04d" % [engine_gear, int(round(800.0 + engine_rpm_ratio * 7200.0))]
 	rpm_gauge.value = engine_rpm_ratio * 100.0
+	var traction_factor := calculate_traction_control_factor(throttle, speed, lateral_velocity, drift_active)
+	var abs_factor := calculate_abs_brake_factor(brake_input, speed, lateral_velocity)
+	var traction_cut := int(round((1.0 - traction_factor) * 100.0))
+	var abs_modulation := int(round((1.0 - abs_factor) * 100.0))
+	assist_label.text = "TCS %s  |  ABS %s" % [("CUT %d%%" % traction_cut) if traction_cut > 0 else "READY", ("MOD %d%%" % abs_modulation) if abs_modulation > 0 else "READY"]
+	assist_label.add_theme_color_override("font_color", Color(1.0, 0.68, 0.24) if traction_cut > 0 or abs_modulation > 0 else Color(0.42, 0.84, 1.0))
 	lap_label.text = "LAP %02d  |  TIME %s  |  BEST %s" % [lap_number, _format_race_time(current_lap_time), "--:--.--" if best_lap_time < 0.0 else _format_race_time(best_lap_time)]
 	race_position_label.text = "POSITION %d/%d" % [_get_race_position(), opponent_cars.size() + 1]
 	nitro_label.text = "NITRO %d%%" % int(round(nitro_charge))
