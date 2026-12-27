@@ -112,7 +112,7 @@ func _run_regressions() -> void:
 	var coasting_speed := RacingMain.calculate_speed(30.0, 0.0, 0.0, 1.0)
 	assert(coasting_speed < 30.0, "Coasting must reduce speed.")
 
-	var dry_lane_choice := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.0, 100.0, 0.0, [], [], [], 0.0, 1.0, 0.0, 0.70, [1.0, 1.0, 0.70, 1.0, 1.0])
+	var dry_lane_choice := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.0, 100.0, 0.0, [], [], [], 0.0, 1.0, 0.0, 0.70, [0.70, 0.70, 0.70, 1.0, 0.70])
 	assert(is_equal_approx(dry_lane_choice, 2.7), "AI rivals should choose a safer dry adjacent lane when the current line is substantially wetter.")
 	var equal_grip_lane_choice := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.0, 100.0, 0.0, [], [], [], 0.0, 1.0, 0.0, 1.0, [1.0, 1.0, 1.0, 1.0, 1.0])
 	assert(is_equal_approx(equal_grip_lane_choice, 0.0), "AI rivals must retain their normal racing line when all candidate lanes have equal grip.")
