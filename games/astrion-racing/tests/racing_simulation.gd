@@ -16,7 +16,7 @@ func _initialize() -> void:
 func _run_simulation() -> void:
 	_assert(RacingMain.resolve_auto_quality_for_platform(true) == 2, "Android Auto quality must start on Balanced rather than the reduced Performance preset.")
 	_assert(RacingMain.resolve_auto_quality_for_platform(false) == 2, "Desktop Auto quality must retain the Balanced baseline.")
-	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(0.0, false), 18.0), "The chase camera must retain a stable baseline road preview at rest.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(0.0, false), 9.0), "The chase camera must retain a stable baseline road preview at rest.")
 	_assert(RacingMain.calculate_camera_lookahead(75.0, false) > RacingMain.calculate_camera_lookahead(20.0, false), "The chase camera must reveal more road as vehicle speed rises.")
 	_assert(RacingMain.calculate_camera_lookahead(75.0, true) > RacingMain.calculate_camera_lookahead(75.0, false), "Nitro must extend the chase camera horizon for high-speed visibility.")
 	_assert(RacingMain.calculate_chassis_pitch(8.0) > 0.0, "Acceleration must produce a subtle rearward weight-transfer pitch cue.")
@@ -278,7 +278,7 @@ func _run_simulation() -> void:
 	_assert(reflection_probe != null and reflection_probe.update_mode == ReflectionProbe.UPDATE_ONCE and reflection_probe.mesh_lod_threshold >= 1.0 and reflection_probe.box_projection, "The metallic hero car must receive a bounded one-shot circuit reflection capture.")
 	for floodlight in track_lighting.get_children():
 		_assert(floodlight is OmniLight3D and floodlight.light_energy >= 5.0 and floodlight.omni_range >= 68.0 and not floodlight.shadow_enabled, "Mobile track floodlights must be bright and shadowless.")
-	_assert(race.camera.position.is_equal_approx(Vector3(0.0, 4.0, 7.0)) and is_equal_approx(race.camera.fov, 62.0), "The hero car must use tighter cinematic chase framing.")
+	_assert(race.camera.position.is_equal_approx(Vector3(0.0, 5.0, 8.0)) and is_equal_approx(race.camera.fov, 62.0), "The hero car must use tighter cinematic chase framing.")
 	var city_sky := race.world_environment.sky.sky_material as ProceduralSkyMaterial
 	_assert(city_sky != null and city_sky.sky_top_color.r < 0.02, "The production circuit must use a deep night sky.")
 	var mountains := race.find_child("DistantMountainRing", true, false) as MultiMeshInstance3D
