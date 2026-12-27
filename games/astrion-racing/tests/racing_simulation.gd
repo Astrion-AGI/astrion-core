@@ -36,9 +36,11 @@ func _run_simulation() -> void:
 	_assert(not RacingMain.should_emit_drift_smoke(false, 60.0), "Tire smoke must remain off outside drift mode.")
 	_assert(not RacingMain.should_emit_drift_smoke(true, 8.0), "Tire smoke must remain off at low speed.")
 	_assert(RacingMain.should_emit_drift_smoke(true, 24.0), "Tire smoke must activate for a sustained high-speed drift.")
+	_checkpoint("static controller assertions passed; constructing the full race scene.")
 	var race: Variant = load("res://scenes/main.tscn").instantiate()
 	root.add_child(race)
 	race.set_process(false)
+	_checkpoint("full race scene instantiated; beginning node and visual assertions.")
 
 	_assert(race.car != null, "Player vehicle must be constructed.")
 	_assert(race.camera != null and race.camera.current, "A live chase camera must be active.")
@@ -229,6 +231,7 @@ func _run_simulation() -> void:
 	_assert(left_rim_light.light_energy <= 1.2 and right_rim_light.light_energy <= 1.2 and left_rim_light.omni_range >= 5.0 and right_rim_light.omni_range >= 5.0 and not left_rim_light.shadow_enabled and not right_rim_light.shadow_enabled, "Hero rim lighting must stay broad, low-power and mobile-friendly.")
 	var hero_vehicle := race.car.find_child("ASTRION_SPECTRAL_GT_RS", true, false) as Node3D
 	var spectral_paint_surfaces := 0
+	_checkpoint("hero vehicle hierarchy assertions passed; inspecting detailed paint surfaces.")
 	for paint_node in hero_vehicle.find_children("*", "MeshInstance3D", true, false):
 		var paint_mesh := paint_node as MeshInstance3D
 		if paint_mesh.mesh == null:
@@ -245,6 +248,7 @@ func _run_simulation() -> void:
 	var hero_meshes: Array = hero_vehicle.find_children("*", "MeshInstance3D", true, false) if hero_vehicle != null else []
 	_assert(hero_meshes.size() >= 200, "The production hero car must retain its detailed multi-part GLB geometry.")
 	var hero_has_clearcoat_paint := false
+	_checkpoint("hero paint surface inspection passed; inspecting player mesh materials.")
 	for mesh_node in race.car.find_children("*", "MeshInstance3D", true, false):
 		var paint := (mesh_node as MeshInstance3D).get_active_material(0) as StandardMaterial3D
 		if paint != null and paint.clearcoat_enabled and paint.metallic > 0.5:
@@ -262,6 +266,7 @@ func _run_simulation() -> void:
 	var ai_splitters := 0
 	var ai_rear_wings := 0
 	var ai_side_skirts := 0
+	_checkpoint("player mesh inspection passed; inspecting rival vehicle materials.")
 	for ai_mesh in race.opponent_cars[0].find_children("*", "MeshInstance3D", true, false):
 		var ai_part := ai_mesh as MeshInstance3D
 		var ai_paint := ai_part.get_active_material(0) as StandardMaterial3D
@@ -374,7 +379,7 @@ func _run_simulation() -> void:
 	_assert(canopies.multimesh.mesh is CylinderMesh and upper_canopies != null and upper_canopies.multimesh.mesh is CylinderMesh and is_zero_approx((canopies.multimesh.mesh as CylinderMesh).top_radius) and is_zero_approx((upper_canopies.multimesh.mesh as CylinderMesh).top_radius) and upper_canopies.multimesh.instance_count == canopies.multimesh.instance_count, "Trackside trees must use two aligned, instanced tapered foliage tiers rather than round lollipop crowns.")
 	_assert(race._box_material_cache.size() < 40, "Detailed player vehicle parts must remain within the expanded shared PBR material budget.")
 
-	_checkpoint("scene and visual assertions passed.")
+	_checkpoint("all scene, mesh and visual assertions passed; beginning deterministic driving segments.")
 	var start_position: Vector3 = race.car.position
 	var start_opponents: Array = race.opponent_angles.duplicate()
 
