@@ -2527,7 +2527,7 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 			driver_personality["pass_patience"], driver_personality["side_bias"], float(index) * 2.1
 		)
 		candidate_lane = calculate_ai_safe_overtake_lane(candidate_lane, current_lane, nearby_offsets, nearby_gaps, traffic_index)
-		if absf(candidate_lane - base_lane) > absf(overtake_lane - base_lane):
+		if absf(candidate_lane - current_lane) > 0.05 and absf(candidate_lane - base_lane) > absf(overtake_lane - base_lane):
 			overtake_lane = candidate_lane
 	if player_gap > 0.0 and player_gap <= 20.0 and player_closing_speed >= 0.75:
 		var player_overtake_lane := calculate_ai_overtake_lane_target(
@@ -2535,7 +2535,7 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 			driver_personality["pass_patience"], driver_personality["side_bias"], float(index) * 2.1
 		)
 		player_overtake_lane = calculate_ai_safe_overtake_lane(player_overtake_lane, current_lane, nearby_offsets, nearby_gaps)
-		if absf(player_overtake_lane - base_lane) > absf(overtake_lane - base_lane):
+		if absf(player_overtake_lane - current_lane) > 0.05 and absf(player_overtake_lane - base_lane) > absf(overtake_lane - base_lane):
 			overtake_lane = player_overtake_lane
 	base_lane = overtake_lane
 	var current_surface_point := center + side * current_lane
