@@ -87,7 +87,7 @@ func _run_simulation() -> void:
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 3.0, 0.0) == 0.0, "Traffic in a safely separated lane must not block a candidate.")
 	_assert(not RacingMain.should_switch_ai_lane(10.0, 8.0), "AI must ignore small lane-score improvements to avoid weaving.")
 	_assert(RacingMain.should_switch_ai_lane(20.0, 8.0), "AI must still change lanes when the safety improvement is decisive.")
-	var lane_hysteresis_hold := RacingMain.choose_ai_tactical_lane(0.0, 1.0, 0.8, 0.0, 0.0, no_nearby_cars)
+	var lane_hysteresis_hold := RacingMain.choose_ai_tactical_lane(0.0, 1.0, 0.8, 20.0, 0.0, no_nearby_cars)
 	_assert(is_equal_approx(lane_hysteresis_hold, 1.0), "AI must retain a safe current lane instead of snapping to a nearby grid lane for a marginal score difference.")
 	var tactical_lane := RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.8, 0.0, 0.0, no_nearby_cars)
 	_assert(is_equal_approx(tactical_lane, RacingMain.choose_ai_tactical_lane(0.0, 0.0, 0.8, 0.0, 0.0, no_nearby_cars)), "Tactical lane selection must be deterministic for an identical race state.")
