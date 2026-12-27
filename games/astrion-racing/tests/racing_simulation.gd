@@ -358,7 +358,7 @@ func _run_simulation() -> void:
 		if asphalt_material is StandardMaterial3D:
 			var asphalt_pbr := asphalt_material as StandardMaterial3D
 			_assert(asphalt_pbr.albedo_texture != null and asphalt_pbr.normal_enabled and asphalt_pbr.normal_texture != null and asphalt_pbr.roughness_texture != null, "The verified CC0 asphalt PBR path must load diffuse, OpenGL normal and roughness maps together.")
-			_assert(asphalt_pbr.normal_scale <= 0.4 and asphalt_pbr.specular <= 0.3 and asphalt_pbr.albedo_color.r < 0.95, "The asphalt PBR response must stay matte and avoid over-bright granular highlights.")
+			_assert(asphalt_pbr.normal_scale <= 0.4 and asphalt_pbr.metallic <= 0.05 and asphalt_pbr.roughness >= 0.8 and asphalt_pbr.albedo_color.r < 0.95, "The asphalt PBR response must stay matte and avoid over-bright granular highlights.")
 		else:
 			_assert(asphalt_material is ShaderMaterial, "The asphalt surface must retain its procedural fallback when optional CC0 maps are unavailable.")
 	var sky_material := race.world_environment.sky.sky_material as ProceduralSkyMaterial
