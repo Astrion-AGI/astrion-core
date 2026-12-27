@@ -222,7 +222,7 @@ func _run_simulation() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_ai_nitro_charge(98.0, false, 2.0), 100.0), "AI nitro recharge must remain capped at full charge.")
 	_assert(is_equal_approx(RacingMain.calculate_player_nitro_charge(50.0, true, true, 40.0, 0.8, 2.0, 1.0), 22.0), "Active nitro must drain at its normal rate even when the car is drifting.")
 	_assert(is_equal_approx(RacingMain.calculate_player_nitro_charge(50.0, false, false, 40.0, 0.8, 2.0, 1.0), 60.0), "Nitro must retain its baseline recharge rate outside a drift.")
-	_assert(RacingMain.calculate_player_nitro_charge(50.0, false, true, 40.0, 0.8, 2.0, 1.0) > RacingMain.calculate_player_nitro_charge(50.0, false, false, 40.0, 1.0), "A sustained high-speed drift must recharge more nitro than ordinary coasting.")
+	_assert(RacingMain.calculate_player_nitro_charge(50.0, false, true, 40.0, 0.8, 2.0, 1.0) > RacingMain.calculate_player_nitro_charge(50.0, false, false, 40.0, 0.0, 0.0, 1.0), "A sustained high-speed drift must recharge more nitro than ordinary coasting.")
 	_assert(is_equal_approx(RacingMain.calculate_player_nitro_charge(50.0, false, true, 5.0, 0.8, 2.0, 1.0), 60.0), "Low-speed sliding must not exploit the drift nitro recharge bonus.")
 	_assert(is_equal_approx(RacingMain.calculate_player_nitro_charge(50.0, false, true, 40.0, 0.0, 0.0, 1.0), 60.0), "Holding drift while driving straight must not earn bonus nitro.")
 	_assert(RacingMain.calculate_player_nitro_charge(50.0, false, true, 40.0, 0.0, 1.0, 1.0) > 60.0, "A genuine lateral slide must qualify for drift nitro recovery.")
