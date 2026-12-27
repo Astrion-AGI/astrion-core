@@ -105,6 +105,8 @@ var player_brake_lights: Array[MeshInstance3D] = []
 var player_brake_light_material: StandardMaterial3D
 var player_chassis_visual: Node3D
 var tire_smoke_emitters: Array[GPUParticles3D] = []
+var tire_spray_emitters: Array[GPUParticles3D] = []
+var current_wet_grip := 1.0
 var previous_speed := 0.0
 var chassis_pitch := 0.0
 var chassis_roll := 0.0
@@ -252,6 +254,13 @@ static func _asphalt_value_noise(point: Vector2) -> float:
 	var c := _asphalt_hash21(cell + Vector2(0.0, 1.0))
 	var d := _asphalt_hash21(cell + Vector2.ONE)
 	return lerpf(lerpf(a, b, local.x), lerpf(c, d, local.x), local.y)
+
+static func calculate_wet_spray_intensity(surface_grip: float, vehicle_speed: float) -> float:
+	if vehicle_speed < 8.0:
+		return 0.0
+	var wet_ratio := clampf((1.0 - clampf(surface_grip, 0.55, 1.0)) / 0.126, 0.0, 1.0)
+	var speed_ratio := clampf(vehicle_speed / 35.0, 0.0, 1.0)
+	return wet_ratio * speed_ratio
 
 static func calculate_wet_corner_speed_limit(dry_speed_limit: float, surface_grip: float) -> float:
 	# Corner speed scales with the square root of available lateral grip.
@@ -1834,6 +1843,39 @@ func _build_drift_smoke() -> void:
 		car.add_child(smoke)
 		tire_smoke_emitters.append(smoke)
 
+func _build_wet_tire_spray() -> void:
+	# Two small GPU emitters add localized water spray only when the tires cross puddles.
+	var spray_material := StandardMaterial3D.new()
+	spray_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spray_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spray_material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	spray_material.albedo_color = Color(0.36, 0.72, 0.94, 0.34)
+	var spray_quad := QuadMesh.new()
+	spray_quad.size = Vector2(0.14, 0.14)
+	spray_quad.material = spray_material
+	for x in [-0.94, 0.94]:
+		var spray := GPUParticles3D.new()
+		spray.name = "ASTRIONRearTireWaterSpray"
+		spray.position = Vector3(x, 0.1, 1.32)
+		spray.amount = 10
+		spray.lifetime = 0.34
+		spray.explosiveness = 0.0
+		spray.randomness = 0.48
+		spray.emitting = false
+		var process_material := ParticleProcessMaterial.new()
+		process_material.direction = Vector3(0.0, 0.12, 1.0)
+		process_material.spread = 30.0
+		process_material.gravity = Vector3(0.0, -1.1, 0.0)
+		process_material.initial_velocity_min = 1.1
+		process_material.initial_velocity_max = 2.8
+		process_material.scale_min = 0.05
+		process_material.scale_max = 0.13
+		process_material.color = Color(0.36, 0.72, 0.94, 0.34)
+		spray.process_material = process_material
+		spray.draw_pass_1 = spray_quad
+		car.add_child(spray)
+		tire_spray_emitters.append(spray)
+
 func _build_spectral_brake_lights() -> void:
 	# The imported GLB's tail optics remain art-driven; these ASTRION-owned emissive
 	# brake strips provide a reliable, reactive stop-light signal across renderers.
@@ -1970,6 +2012,7 @@ func _build_car() -> void:
 		player_chassis_visual.add_child(spectral_model)
 		_build_spectral_brake_lights()
 		_build_drift_smoke()
+		_build_wet_tire_spray()
 		_configure_spectral_vehicle_wheels(spectral_model)
 		_build_spectral_nitro_flames()
 		_build_vehicle_headlights()
@@ -2946,6 +2989,7 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		physics_state["yaw_rate"] = 0.0
 		var surface_point := _oval_point(angle) + _oval_side(angle) * lateral_offset
 		var wet_grip := calculate_wet_surface_grip(surface_point.x, surface_point.z)
+		current_wet_grip = wet_grip
 		draft_multiplier = _calculate_player_slipstream_multiplier() if throttle > 0.0 and brake_input <= 0.0 else 1.0
 		physics_state = BicycleDynamics.step(physics_state, {
 			"throttle": throttle * calculate_traction_control_factor(throttle, speed, lateral_velocity, drift),
@@ -3077,6 +3121,10 @@ func _process(delta: float) -> void:
 	for smoke in tire_smoke_emitters:
 		smoke.amount_ratio = drift_smoke_intensity
 		smoke.emitting = drift_smoke_intensity > 0.0
+	var wet_spray_intensity := calculate_wet_spray_intensity(current_wet_grip, speed)
+	for spray in tire_spray_emitters:
+		spray.amount_ratio = wet_spray_intensity
+		spray.emitting = wet_spray_intensity > 0.08
 	_update_player_brake_lights(brake_input)
 	_update_car_pose(delta)
 	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
