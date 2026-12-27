@@ -237,6 +237,15 @@ func _make_oval_road_mesh() -> ArrayMesh:
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
 	var uvs := PackedVector2Array()
+	var tangents := PackedFloat32Array()
+	var total_length := 0.0
+	for index in range(TRACK_SEGMENTS):
+		var angle := TAU * float(index) / float(TRACK_SEGMENTS)
+		var next_angle := TAU * float(index + 1) / float(TRACK_SEGMENTS)
+		total_length += _oval_point(angle).distance_to(_oval_point(next_angle))
+	# Round the longitudinal repeat count so the final UV meets the first at the seam.
+	var longitudinal_repeats := maxf(roundf(total_length / 4.0), 1.0)
+	var u_scale := longitudinal_repeats / total_length
 	var distance_along := 0.0
 	for index in range(TRACK_SEGMENTS):
 		var angle := TAU * float(index) / float(TRACK_SEGMENTS)
@@ -250,13 +259,15 @@ func _make_oval_road_mesh() -> ArrayMesh:
 		vertices.append(next_center + next_side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
 		vertices.append(next_center - next_side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
 		var segment_length := center.distance_to(next_center)
-		var u_start := distance_along / 4.0
-		var u_end := (distance_along + segment_length) / 4.0
+		var u_start := distance_along * u_scale
+		var u_end := (distance_along + segment_length) * u_scale
 		var v_repeat := ROAD_WIDTH / 4.0
 		uvs.append_array(PackedVector2Array([Vector2(u_start, 0.0), Vector2(u_start, v_repeat), Vector2(u_end, 0.0), Vector2(u_end, v_repeat)]))
-		distance_along += segment_length
+		var tangent := (next_center - center).normalized()
 		for unused in range(4):
 			normals.append(Vector3.UP)
+			tangents.append_array(PackedFloat32Array([tangent.x, tangent.y, tangent.z, -1.0]))
+		distance_along += segment_length
 		var base := index * 4
 		indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
 	var arrays: Array = []
@@ -264,6 +275,7 @@ func _make_oval_road_mesh() -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TANGENT] = tangents
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var road_mesh := ArrayMesh.new()
 	road_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
