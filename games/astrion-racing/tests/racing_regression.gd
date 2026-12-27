@@ -112,6 +112,12 @@ func _run_regressions() -> void:
 	var coasting_speed := RacingMain.calculate_speed(30.0, 0.0, 0.0, 1.0)
 	assert(coasting_speed < 30.0, "Coasting must reduce speed.")
 
+	var asphalt_shader_source := FileAccess.get_file_as_string("res://materials/asphalt.gdshader")
+	assert(asphalt_shader_source.contains("ripple_a") and asphalt_shader_source.contains("ripple_b"), "Wet asphalt must retain layered animated puddle ripples.")
+	assert(asphalt_shader_source.contains("dFdx(ripple_height)") and asphalt_shader_source.contains("dFdy(ripple_height)"), "Wet puddle ripples must perturb the specular normal response.")
+	assert(asphalt_shader_source.contains("TIME * 2.2") and asphalt_shader_source.contains("TIME * 1.6"), "Puddle reflections must animate at two restrained frequencies.")
+	assert(asphalt_shader_source.contains("0.16 + ripple_crest * 0.08"), "Wet patches must vary roughness with the moving ripple crest.")
+
 	var race_scene: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(race_scene)
 	await process_frame
