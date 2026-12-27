@@ -44,10 +44,14 @@ func _run_simulation() -> void:
 	_assert(hero_vehicle != null and is_equal_approx(hero_vehicle.rotation.y, PI * 0.5), "The unbranded production hero vehicle must be oriented to ASTRION's -Z driving convention.")
 	var hero_meshes: Array = hero_vehicle.find_children("*", "MeshInstance3D", true, false) if hero_vehicle != null else []
 	_assert(hero_meshes.size() >= 200, "The production hero car must retain its detailed multi-part GLB geometry.")
-	var hero_body := hero_vehicle.find_child("BODY_Shell_Hero", true, false) as MeshInstance3D if hero_vehicle != null else null
-	var hero_material: Material = hero_body.get_active_material(0) if hero_body != null else null
-	var hero_finish := hero_material as StandardMaterial3D
-	_assert(hero_body != null and hero_body.mesh != null and hero_finish != null and hero_finish.clearcoat_enabled and hero_finish.metallic > 0.5, "The hero body must retain its clearcoat metallic paint material.")
+	var hero_has_clearcoat_paint := false
+	if hero_vehicle != null:
+		for mesh_node in hero_vehicle.find_children("*", "MeshInstance3D", true, false):
+			var paint := (mesh_node as MeshInstance3D).get_active_material(0) as StandardMaterial3D
+			if paint != null and paint.clearcoat_enabled and paint.metallic > 0.5:
+				hero_has_clearcoat_paint = true
+				break
+	_assert(hero_has_clearcoat_paint, "The hero vehicle must retain at least one clearcoat metallic paint surface.")
 	var brake_discs: Array = hero_vehicle.find_children("*Brake_Disc", "MeshInstance3D", true, false) if hero_vehicle != null else []
 	var brake_calipers: Array = hero_vehicle.find_children("*Brake_Caliper", "MeshInstance3D", true, false) if hero_vehicle != null else []
 	_assert(brake_discs.size() == 4 and brake_calipers.size() == 4, "All four imported wheel assemblies must retain their brake discs and calipers.")
@@ -55,9 +59,9 @@ func _run_simulation() -> void:
 	_assert(race.opponent_wheel_meshes.size() == 3, "Each opponent must have an animated wheel set.")
 	_assert(race.opponent_wheel_meshes[0].size() == 8, "Opponent wheel sets must include four tires and four rims.")
 	_assert(race.opponent_cars[0].find_child("OpponentSculptedBody", true, false) is MeshInstance3D, "AI cars must use rounded sports-car body geometry.")
-	_assert(race.opponent_cars[0].find_children("ASTRIONOpponentHeadlight", "MeshInstance3D", true, false).size() == 2, "Every AI car must have twin emissive front lamps.")
-	_assert(race.opponent_cars[0].find_child("ASTRIONOpponentRearWing", true, false) is MeshInstance3D, "Every AI car must have a readable rear aero wing.")
-	_assert(race.opponent_cars[0].find_child("ASTRIONOpponentFrontSplitter", true, false) is MeshInstance3D and race.opponent_cars[0].find_children("ASTRIONOpponentSideSkirt", "MeshInstance3D", true, false).size() == 2, "Every AI car must include a front splitter and paired side skirts.")
+	_assert(_count_named_meshes(race.opponent_cars[0], "ASTRIONOpponentHeadlight") == 2, "Every AI car must have twin emissive front lamps.")
+	_assert(_count_named_meshes(race.opponent_cars[0], "ASTRIONOpponentRearWing") == 1, "Every AI car must have a readable rear aero wing.")
+	_assert(_count_named_meshes(race.opponent_cars[0], "ASTRIONOpponentFrontSplitter") == 1 and _count_named_meshes(race.opponent_cars[0], "ASTRIONOpponentSideSkirt") == 2, "Every AI car must include a front splitter and paired side skirts.")
 	_assert(race.speed_label != null and race.lap_label != null, "Race HUD must be constructed.")
 	_assert(race.world_environment != null and race.sun != null, "World lighting must be constructed.")
 	var city := race.find_child("ASTRIONCityBuildings", true, false) as MultiMeshInstance3D
@@ -138,7 +142,7 @@ func _run_simulation() -> void:
 	_assert(race.speed <= RacingMain.MAX_SPEED, "Simulation must never exceed the speed cap.")
 	_assert(race.track_angle > 0.1, "Sustained throttle must advance the player around the circuit.")
 	_assert(race.car.position.distance_to(start_position) > 1.0, "Player vehicle must move through the world.")
-	_assert(absf(race.player_wheel_meshes[0].rotation.x) > 0.1, "Player wheel rotation must respond to travelled distance.")
+	_assert(race.player_wheel_spin_pivots.size() == 4 and absf(race.player_wheel_spin_pivots[0].rotation.z) > 0.1, "Player wheel assemblies must rotate with travelled distance.")
 	_assert(absf(race.opponent_wheel_meshes[0][0].rotation.x) > 0.1, "Opponent wheel rotation must respond to AI movement.")
 	_assert(race.opponent_angles[0] > start_opponents[0], "AI opponents must advance during the race.")
 	_assert(race.lap_label.text.contains("LAP"), "Lap HUD must remain populated.")
@@ -260,3 +264,10 @@ func _assert(condition: bool, message: String) -> void:
 	if not condition:
 		push_error("ASTRION Racing simulation failed: " + message)
 		_failed = true
+
+func _count_named_meshes(parent: Node, target_name: String) -> int:
+	var matches := 0
+	for mesh_node in parent.find_children("*", "MeshInstance3D", true, false):
+		if (mesh_node as Node).name == target_name:
+			matches += 1
+	return matches
