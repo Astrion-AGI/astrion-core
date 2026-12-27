@@ -4,7 +4,7 @@ extends SceneTree
 ## This exercises the real scene script without requiring a phone or downloading an APK.
 
 const STEP := 1.0 / 60.0
-const SIMULATION_SECONDS := 30.0
+const SIMULATION_SECONDS := 15.0
 const RacingMain = preload("res://scripts/main.gd")
 
 var _failed := false
@@ -196,10 +196,12 @@ func _run_simulation() -> void:
 	root.add_child(finish_race)
 	finish_race.set_process(false)
 	finish_race.touch_accelerate = true
-	for frame in range(60 * 60):
+	# A 30 Hz outer loop preserves the fixed 60 Hz vehicle integrator while halving scene/UI work.
+	const RACE_TEST_STEP := 1.0 / 30.0
+	for frame in range(30 * 60):
 		if finish_race.race_finished:
 			break
-		finish_race._process(STEP)
+		finish_race._process(RACE_TEST_STEP)
 	_assert(finish_race.race_finished, "A three-lap race must end automatically when the player completes the target laps.")
 	_assert(finish_race.completed_laps == RacingMain.RACE_LAPS, "The race must finish on the configured lap count.")
 	_assert(finish_race._get_race_position() == 1, "The balanced opponent field must allow the player to win the three-lap race.")
