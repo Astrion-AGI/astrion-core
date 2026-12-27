@@ -259,6 +259,18 @@ static func _asphalt_value_noise(point: Vector2) -> float:
 	var d := _asphalt_hash21(cell + Vector2.ONE)
 	return lerpf(lerpf(a, b, local.x), lerpf(c, d, local.x), local.y)
 
+static func calculate_damage_engine_factor(damage_percent: float) -> float:
+	return lerpf(1.0, 0.80, clampf(damage_percent / 100.0, 0.0, 1.0))
+
+
+static func calculate_damage_grip_factor(damage_percent: float) -> float:
+	return lerpf(1.0, 0.84, clampf(damage_percent / 100.0, 0.0, 1.0))
+
+
+static func calculate_damage_steering_factor(damage_percent: float) -> float:
+	return lerpf(1.0, 0.86, clampf(damage_percent / 100.0, 0.0, 1.0))
+
+
 static func calculate_tire_wear_rate(vehicle_speed: float, lateral_slip: float, drift: bool, brake_demand: float) -> float:
 	# Wear accumulates slowly in normal driving and faster under sustained slip or braking.
 	var speed_ratio := clampf(absf(vehicle_speed) / MAX_SPEED, 0.0, 1.0)
@@ -3138,7 +3150,8 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 			0.0, 100.0
 		)
 		var tire_condition_grip := calculate_tire_condition_grip(tire_temperature_c, tire_wear_percent)
-		var wet_grip := calculate_wet_surface_grip(surface_point.x, surface_point.z) * tire_condition_grip
+		var damage_grip := calculate_damage_grip_factor(damage)
+		var wet_grip := calculate_wet_surface_grip(surface_point.x, surface_point.z) * tire_condition_grip * damage_grip
 		current_wet_grip = wet_grip
 		draft_multiplier = _calculate_player_slipstream_multiplier() if throttle > 0.0 and brake_input <= 0.0 else 1.0
 		physics_state = BicycleDynamics.step(physics_state, {
@@ -3156,7 +3169,8 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		player_drift_blend = move_toward(player_drift_blend, 1.0 if drift else 0.0, (3.2 if drift else 2.2) * PHYSICS_STEP)
 		var lateral_grip := calculate_player_lateral_grip_blend(speed, player_drift_blend, brake_input) * wet_grip
 		var steering_authority := calculate_speed_sensitive_steering_factor(speed, drift)
-		var target_lateral_velocity := calculate_player_lateral_target_velocity(steer_input, speed, drift) * steering_authority
+		var damage_steering := calculate_damage_steering_factor(damage)
+		var target_lateral_velocity := calculate_player_lateral_target_velocity(steer_input, speed, drift) * steering_authority * damage_steering
 		var recovery_assist := calculate_countersteer_recovery_multiplier(steer_input, lateral_velocity, drift)
 		lateral_velocity = move_toward(
 			lateral_velocity, target_lateral_velocity, 16.0 * lateral_grip * recovery_assist * PHYSICS_STEP
@@ -3257,7 +3271,7 @@ func _process(delta: float) -> void:
 	var nitro_active := nitro_requested and throttle > 0.0 and nitro_charge > 0.0
 	nitro_charge = calculate_player_nitro_charge(nitro_charge, nitro_active, drift_active, speed, steering, lateral_velocity, delta)
 	physics_parameters["max_speed"] = MAX_SPEED * (1.2 if nitro_active else 1.0)
-	physics_parameters["max_engine_force"] = 8500.0 * (1.75 if nitro_active else 1.0) * (1.0 - damage * 0.002)
+	physics_parameters["max_engine_force"] = 8500.0 * (1.75 if nitro_active else 1.0) * calculate_damage_engine_factor(damage)
 
 	var previous_track_angle := track_angle
 	race_elapsed += delta
