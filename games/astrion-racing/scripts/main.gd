@@ -48,6 +48,10 @@ var race_elapsed := 0.0
 var lap_started_at := 0.0
 var completed_laps := 0
 var best_lap_time := -1.0
+var sector_started_at := 0.0
+var sector_times: Array[float] = [-1.0, -1.0, -1.0]
+var best_sector_times: Array[float] = [-1.0, -1.0, -1.0]
+var sector_label: Label
 var world_environment: Environment
 var sun: DirectionalLight3D
 var pause_button: Button
@@ -2278,7 +2282,7 @@ func _build_hud() -> void:
 	var info_panel := PanelContainer.new()
 	info_panel.name = "RaceTelemetryPanel"
 	info_panel.position = Vector2(24.0, 24.0)
-	info_panel.custom_minimum_size = Vector2(400.0, 142.0)
+	info_panel.custom_minimum_size = Vector2(400.0, 166.0)
 	info_panel.add_theme_stylebox_override("panel", _make_hud_panel_style(Color(0.08, 0.72, 1.0)))
 	hud.add_child(info_panel)
 
@@ -2294,6 +2298,11 @@ func _build_hud() -> void:
 	lap_label.add_theme_font_size_override("font_size", 16)
 	lap_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
 	info_column.add_child(lap_label)
+	sector_label = Label.new()
+	sector_label.text = "SECTOR 01  |  LAST --:--.--  |  BEST --:--.--"
+	sector_label.add_theme_font_size_override("font_size", 14)
+	sector_label.add_theme_color_override("font_color", Color(0.42, 0.84, 1.0))
+	info_column.add_child(sector_label)
 	race_position_label = Label.new()
 	race_position_label.text = "POSITION 4/4"
 	race_position_label.add_theme_font_size_override("font_size", 16)
@@ -2691,6 +2700,7 @@ func _process(delta: float) -> void:
 	physics_parameters["max_speed"] = MAX_SPEED * (1.2 if nitro_active else 1.0)
 	physics_parameters["max_engine_force"] = 8500.0 * (1.75 if nitro_active else 1.0) * (1.0 - damage * 0.002)
 
+	var previous_track_angle := track_angle
 	race_elapsed += delta
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
 	for wheel_pivot in player_front_wheel_pivots:
@@ -2718,6 +2728,7 @@ func _process(delta: float) -> void:
 		for wheel in player_wheel_meshes:
 			wheel.rotation.x += player_wheel_step
 	_update_opponent_poses(delta)
+	_record_sector_crossings(previous_track_angle, track_angle)
 	race_minimap.call("set_race_state", track_angle, opponent_angles)
 	_resolve_vehicle_collisions(delta)
 	var crossed_lap := int(floor(maxf(track_angle, 0.0) / TAU))
@@ -2746,6 +2757,28 @@ func _format_race_time(seconds: float) -> String:
 	var whole_seconds := int(centiseconds / 100) % 60
 	var hundredths := centiseconds % 100
 	return "%02d:%02d.%02d" % [minutes, whole_seconds, hundredths]
+
+static func calculate_sector_index(progress_angle: float) -> int:
+	return clampi(int(floor(fposmod(progress_angle, TAU) / (TAU / 3.0))), 0, 2)
+
+func _record_sector_crossings(previous_angle: float, current_angle: float) -> void:
+	var previous_sequence := int(floor(maxf(previous_angle, 0.0) / (TAU / 3.0)))
+	var current_sequence := int(floor(maxf(current_angle, 0.0) / (TAU / 3.0)))
+	if current_sequence <= previous_sequence:
+		return
+	for sequence in range(previous_sequence + 1, current_sequence + 1):
+		var completed_sector := posmod(sequence - 1, 3)
+		var split_time := maxf(race_elapsed - sector_started_at, 0.0)
+		sector_times[completed_sector] = split_time
+		if best_sector_times[completed_sector] < 0.0 or split_time < best_sector_times[completed_sector]:
+			best_sector_times[completed_sector] = split_time
+		sector_started_at = race_elapsed
+	if sector_label != null:
+		var current_sector := posmod(current_sequence, 3)
+		var last_sector := posmod(current_sector - 1, 3)
+		var last_time := "--:--.--" if sector_times[last_sector] < 0.0 else _format_race_time(sector_times[last_sector])
+		var best_time := "--:--.--" if best_sector_times[last_sector] < 0.0 else _format_race_time(best_sector_times[last_sector])
+		sector_label.text = "SECTOR %02d  |  LAST %s  |  BEST %s" % [current_sector + 1, last_time, best_time]
 
 func _material(color: Color, roughness: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
