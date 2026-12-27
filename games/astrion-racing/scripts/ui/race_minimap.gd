@@ -16,6 +16,8 @@ var _cached_center := Vector2.ZERO
 var _cached_radius := Vector2.ZERO
 var _cached_outer := PackedVector2Array()
 var _cached_inner := PackedVector2Array()
+var _cached_centerline := PackedVector2Array()
+var _cached_flow_arrows: Array[PackedVector2Array] = []
 
 func _ready() -> void:
 	resized.connect(_rebuild_track_geometry)
@@ -27,15 +29,32 @@ func _rebuild_track_geometry() -> void:
 	_cached_radius = Vector2(maxf(size.x * 0.34, 1.0), maxf(size.y * 0.32, 1.0))
 	_cached_outer.clear()
 	_cached_inner.clear()
+	_cached_centerline.clear()
+	_cached_flow_arrows.clear()
 	for sample in range(TRACK_SAMPLES + 1):
 		var angle := TAU * float(sample) / float(TRACK_SAMPLES)
 		_cached_outer.append(_track_point(angle, _cached_center, _cached_radius + Vector2(7.0, 7.0)))
 		_cached_inner.append(_track_point(angle, _cached_center, _cached_radius - Vector2(7.0, 7.0)))
+		_cached_centerline.append(_track_point(angle, _cached_center, _cached_radius))
+	for arrow_index in range(8):
+		var angle := TAU * float(arrow_index) / 8.0
+		var arrow_center := _track_point(angle, _cached_center, _cached_radius)
+		var tangent := Vector2(cos(angle) * _cached_radius.x, sin(angle) * _cached_radius.y).normalized()
+		var normal := Vector2(-tangent.y, tangent.x)
+		_cached_flow_arrows.append(PackedVector2Array([
+			arrow_center + tangent * 4.0,
+			arrow_center - tangent * 3.0 + normal * 2.8,
+			arrow_center - tangent * 3.0 - normal * 2.8
+		]))
 	queue_redraw()
 
 func set_race_state(player_angle: float, opponent_angles: Array) -> void:
 	player_progress = fposmod(player_angle, TAU)
-	rival_progress = opponent_angles.duplicate()
+	# Keep the rival buffer allocated across frames; resize only when the grid size changes.
+	if rival_progress.size() != opponent_angles.size():
+		rival_progress.resize(opponent_angles.size())
+	for index in range(opponent_angles.size()):
+		rival_progress[index] = opponent_angles[index]
 	queue_redraw()
 
 func _track_point(progress: float, center: Vector2, radius: Vector2) -> Vector2:
@@ -51,6 +70,10 @@ func _draw() -> void:
 	draw_polyline(_cached_inner, Color(0.07, 0.12, 0.2, 0.95), 13.0, true)
 	draw_polyline(_cached_outer, TRACK_COLOR, 1.2, true)
 	draw_polyline(_cached_inner, TRACK_COLOR, 1.2, true)
+	draw_polyline(_cached_centerline, Color(0.48, 0.67, 0.78, 0.34), 0.8, true)
+	for arrow in _cached_flow_arrows:
+		draw_line(arrow[1], arrow[0], Color(0.42, 0.7, 0.83, 0.72), 1.4, true)
+		draw_line(arrow[0], arrow[2], Color(0.42, 0.7, 0.83, 0.72), 1.4, true)
 	var start_point := _track_point(0.0, center, radius)
 	draw_line(start_point + Vector2(-5.0, 0.0), start_point + Vector2(5.0, 0.0), Color(0.95, 0.96, 1.0), 2.0, true)
 	for index in range(rival_progress.size()):
