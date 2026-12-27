@@ -2271,31 +2271,38 @@ func _build_hud() -> void:
 	layer.add_child(hud)
 
 	var info_panel := PanelContainer.new()
+	info_panel.name = "RaceTelemetryPanel"
 	info_panel.position = Vector2(24.0, 24.0)
 	info_panel.custom_minimum_size = Vector2(400.0, 142.0)
+	info_panel.add_theme_stylebox_override("panel", _make_hud_panel_style(Color(0.08, 0.72, 1.0)))
 	hud.add_child(info_panel)
 
 	var info_column := VBoxContainer.new()
 	info_panel.add_child(info_column)
 	speed_label = Label.new()
 	speed_label.text = "ASTRION RACING  |  0 km/h  |  LAP 01"
-	speed_label.add_theme_font_size_override("font_size", 22)
+	speed_label.add_theme_font_size_override("font_size", 24)
+	speed_label.add_theme_color_override("font_color", Color(0.88, 0.96, 1.0))
 	info_column.add_child(speed_label)
 	lap_label = Label.new()
 	lap_label.text = "LAP 01  |  TIME 00:00.00  |  BEST --:--.--"
 	lap_label.add_theme_font_size_override("font_size", 16)
+	lap_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
 	info_column.add_child(lap_label)
 	race_position_label = Label.new()
 	race_position_label.text = "POSITION 4/4"
 	race_position_label.add_theme_font_size_override("font_size", 16)
+	race_position_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
 	info_column.add_child(race_position_label)
 	nitro_label = Label.new()
 	nitro_label.text = "NITRO 100%"
 	nitro_label.add_theme_font_size_override("font_size", 16)
+	nitro_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
 	info_column.add_child(nitro_label)
 	damage_label = Label.new()
 	damage_label.text = "DAMAGE 0%"
 	damage_label.add_theme_font_size_override("font_size", 16)
+	damage_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
 	info_column.add_child(damage_label)
 
 	var top_bar := HBoxContainer.new()
@@ -2311,6 +2318,7 @@ func _build_hud() -> void:
 	quality_selector.add_item("Balanced", 2)
 	quality_selector.add_item("Ultra", 3)
 	quality_selector.selected = 0
+	_style_hud_button(quality_selector, Color(0.08, 0.72, 1.0))
 	quality_selector.item_selected.connect(_on_quality_selected)
 	top_bar.add_child(quality_selector)
 
@@ -2318,18 +2326,21 @@ func _build_hud() -> void:
 	difficulty_button.text = "AI: NORMAL"
 	difficulty_button.custom_minimum_size = Vector2(100.0, 44.0)
 	difficulty_button.pressed.connect(_cycle_difficulty)
+	_style_hud_button(difficulty_button, Color(0.08, 0.72, 1.0))
 	top_bar.add_child(difficulty_button)
 
 	pause_button = Button.new()
 	pause_button.text = "Pause"
 	pause_button.custom_minimum_size = Vector2(84.0, 44.0)
 	pause_button.pressed.connect(_toggle_pause)
+	_style_hud_button(pause_button, Color(0.08, 0.72, 1.0))
 	top_bar.add_child(pause_button)
 
 	var restart_button := Button.new()
 	restart_button.text = "Restart"
 	restart_button.custom_minimum_size = Vector2(84.0, 44.0)
 	restart_button.pressed.connect(_restart_race)
+	_style_hud_button(restart_button, Color(1.0, 0.48, 0.22))
 	top_bar.add_child(restart_button)
 
 	var steering_group := HBoxContainer.new()
@@ -2367,6 +2378,7 @@ func _build_hud() -> void:
 	finish_panel.offset_top = -90.0
 	finish_panel.offset_right = 190.0
 	finish_panel.offset_bottom = 90.0
+	finish_panel.add_theme_stylebox_override("panel", _make_hud_panel_style(Color(0.08, 0.9, 0.68)))
 	finish_panel.visible = false
 	hud.add_child(finish_panel)
 	finish_label = Label.new()
@@ -2377,12 +2389,45 @@ func _build_hud() -> void:
 	finish_label.custom_minimum_size = Vector2(360.0, 150.0)
 	finish_panel.add_child(finish_label)
 
+func _make_hud_panel_style(accent: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.012, 0.026, 0.055, 0.84)
+	style.border_color = Color(accent.r, accent.g, accent.b, 0.68)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(10)
+	style.content_margin_left = 14.0
+	style.content_margin_right = 14.0
+	style.content_margin_top = 10.0
+	style.content_margin_bottom = 10.0
+	return style
+
+func _style_hud_button(button: Button, accent: Color) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.018, 0.038, 0.075, 0.88)
+	normal.border_color = Color(accent.r, accent.g, accent.b, 0.55)
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(8)
+	normal.content_margin_left = 9.0
+	normal.content_margin_right = 9.0
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.035, 0.095, 0.15, 0.96)
+	hover.border_color = Color(accent.r, accent.g, accent.b, 0.95)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(accent.r * 0.16, accent.g * 0.16, accent.b * 0.16, 0.96)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_color_override("font_color", Color(0.88, 0.95, 1.0))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_pressed_color", Color.WHITE)
+
 func _add_hold_button(parent: HBoxContainer, caption: String, callback: Callable) -> void:
 	var button := Button.new()
 	button.text = caption
 	button.custom_minimum_size = Vector2(92.0, 76.0)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_font_size_override("font_size", 22)
+	_style_hud_button(button, Color(0.08, 0.72, 1.0))
 	button.button_down.connect(callback.bind(true))
 	button.button_up.connect(callback.bind(false))
 	parent.add_child(button)
