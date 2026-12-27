@@ -182,6 +182,16 @@ static func calculate_traction_control_factor(throttle: float, vehicle_speed: fl
 	var intervention := clampf((slip_ratio - 1.0) / 0.8, 0.0, 1.0)
 	return 1.0 - intervention * 0.28
 
+static func calculate_abs_brake_factor(brake_input: float, vehicle_speed: float, lateral_speed_input: float) -> float:
+	# Preserve braking in a straight line; ease pedal force only when cornering slip
+	# approaches the tire's lateral grip envelope at meaningful road speed.
+	if brake_input <= 0.15 or vehicle_speed < 12.0:
+		return 1.0
+	var reference_slip := maxf(vehicle_speed * 0.045, 0.8)
+	var lateral_demand := absf(lateral_speed_input) / reference_slip
+	var intervention := clampf((lateral_demand - 0.85) / 0.9, 0.0, 1.0)
+	return 1.0 - intervention * 0.18
+
 static func calculate_player_lateral_grip(vehicle_speed: float, drift: bool, brake_demand: float = 0.0) -> float:
 	# Grip eases down progressively at speed, while drift deliberately releases more rear grip.
 	# Hard braking consumes part of the tire's combined-force budget, so cornering grip falls smoothly.
@@ -2763,7 +2773,7 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		physics_state["yaw_rate"] = 0.0
 		physics_state = BicycleDynamics.step(physics_state, {
 			"throttle": throttle * calculate_traction_control_factor(throttle, speed, lateral_velocity, drift),
-			"brake": brake_input,
+			"brake": brake_input * calculate_abs_brake_factor(brake_input, speed, lateral_velocity),
 			"steer": 0.0,
 			"drift": false
 		}, physics_parameters, PHYSICS_STEP)
