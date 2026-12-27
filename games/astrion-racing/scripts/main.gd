@@ -71,6 +71,7 @@ var opponent_nitro_charges: Array[float] = []
 var opponent_nitro_active: Array[bool] = []
 var opponent_nitro_flames: Array[Array] = []
 var opponent_speed_profiles: Array[Array] = []
+var opponent_driver_performance: Array[Dictionary] = []
 var race_position_label: Label
 var nitro_label: Label
 var damage_label: Label
@@ -383,8 +384,10 @@ static func sample_ai_speed_profile(profile: Array[float], progress_angle: float
 
 func _ready() -> void:
 	opponent_speed_profiles.clear()
+	opponent_driver_performance.clear()
 	for driver_index in range(opponent_speeds.size()):
 		var driver_performance := calculate_ai_driver_performance(driver_index)
+		opponent_driver_performance.append(driver_performance)
 		opponent_speed_profiles.append(calculate_ai_cyclic_speed_profile(
 			AI_SPEED_PROFILE_SAMPLES,
 			driver_performance["lateral_acceleration"],
@@ -2085,7 +2088,7 @@ func _update_opponent_poses(delta: float) -> void:
 		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap))
 		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, speed_snapshot[index] - speed))
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
-		var driver_performance := calculate_ai_driver_performance(index)
+		var driver_performance: Dictionary = opponent_driver_performance[index]
 		var skill_factor := calculate_ai_skill_factor(race_elapsed, index)
 		# Slow for the circuit's tighter elliptical bends; apply the driver's live pace rhythm to grip.
 		var corner_speed_limit := calculate_ai_corner_speed_limit(angle_snapshot[index])
