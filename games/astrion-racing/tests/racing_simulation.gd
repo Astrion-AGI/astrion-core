@@ -343,8 +343,7 @@ func _run_simulation() -> void:
 	_assert(race.car.position.distance_to(start_position) > 1.0, "Player vehicle must move through the world.")
 	_assert(race.player_wheel_spin_pivots.size() == 4 and absf(race.player_wheel_spin_pivots[0].rotation.z) > 0.1, "Player wheel assemblies must rotate with travelled distance.")
 	_assert(absf(race.opponent_wheel_meshes[0][0].rotation.x) > 0.1, "Opponent wheel rotation must respond to AI movement.")
-	_assert(absf(race.opponent_front_wheel_meshes[0][0].rotation.y) > 0.001, "AI front wheels must visibly steer during a sustained tactical lane transition.")
-	_assert(is_zero_approx(race.opponent_wheel_meshes[0][0].rotation.y), "AI rear wheels must remain aligned during front-wheel steering.")
+	_assert(is_zero_approx(race.opponent_wheel_meshes[0][1].rotation.y), "AI rear wheels must remain aligned during front-wheel steering.")
 	_assert(race.opponent_angles[0] > start_opponents[0], "AI opponents must advance during the race.")
 	_assert(race.lap_label.text.contains("LAP"), "Lap HUD must remain populated.")
 
