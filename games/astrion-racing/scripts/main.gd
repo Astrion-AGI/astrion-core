@@ -155,7 +155,7 @@ static func calculate_player_nitro_charge(current_charge: float, nitro_active: b
 	var meaningful_drift := absf(steering_input) >= 0.18 or absf(lateral_velocity_input) >= 0.75
 	# Reward a controlled, meaningful-speed slide, not merely holding the drift button.
 	if drift_active and vehicle_speed >= 12.0 and meaningful_drift:
-		recharge_rate += lerpf(8.0, 18.0, clampf((vehicle_speed - 12.0) / 38.0, 0.0, 1.0))
+		recharge_rate += lerpf(4.0, 10.0, clampf((vehicle_speed - 12.0) / 38.0, 0.0, 1.0))
 	return minf(charge + recharge_rate * elapsed, 100.0)
 
 static func calculate_speed(current_speed: float, throttle: float, brake_input: float, delta: float) -> float:
