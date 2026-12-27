@@ -264,10 +264,12 @@ static func calculate_ai_draft_bonus(gap_ahead: float, lane_gap: float) -> float
 		return 0.0
 	return clampf((18.0 - gap_ahead) / 14.0 * 3.0, 0.0, 3.0)
 
-static func calculate_ai_overtake_bonus(gap_ahead: float, lane_gap: float) -> float:
+static func calculate_ai_overtake_bonus(gap_ahead: float, lane_gap: float, pass_patience: float = 1.0) -> float:
 	if gap_ahead <= 0.0 or gap_ahead > 10.0 or lane_gap < 2.3:
 		return 0.0
-	return clampf((10.0 - gap_ahead) / 10.0 * 1.8, 0.0, 1.8)
+	# Patient drivers wait for a stronger opportunity; assertive drivers commit sooner.
+	var commitment := 1.0 / clampf(pass_patience, 0.75, 1.25)
+	return clampf((10.0 - gap_ahead) / 10.0 * 1.8 * commitment, 0.0, 2.2)
 
 static func calculate_ai_traffic_braking_distance(closing_speed: float, braking_limit: float, safety_buffer: float = 2.5) -> float:
 	if closing_speed <= 0.0 or braking_limit <= 0.0:
@@ -2228,6 +2230,7 @@ func _update_opponent_poses(delta: float) -> void:
 	var lane_snapshot: Array[float] = opponent_lane_offsets.duplicate()
 	var speed_snapshot: Array[float] = opponent_actual_speeds.duplicate()
 	for index in range(opponent_cars.size()):
+		var driver_personality := calculate_ai_driver_personality(index)
 		var angle := angle_snapshot[index] - PI * 0.5
 		var derivative := Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle))
 		var local_radius := maxf(derivative.length(), 1.0)
@@ -2240,16 +2243,16 @@ func _update_opponent_poses(delta: float) -> void:
 			var gap_ahead := wrapf(angle_snapshot[other_index] - angle_snapshot[index], -PI, PI) * local_radius
 			var lane_gap := absf(lane_snapshot[other_index] - lane_snapshot[index])
 			draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(gap_ahead, lane_gap))
-			overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(gap_ahead, lane_gap))
+			overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(gap_ahead, lane_gap, driver_personality["pass_patience"]))
 			var closing_speed := speed_snapshot[index] - speed_snapshot[other_index]
-			traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(gap_ahead, lane_gap, closing_speed))
+			traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(gap_ahead, lane_gap, closing_speed, 9.0, 2.5 * driver_personality["defensive_awareness"]))
 		# Treat the player as a real rival: draft behind them, then use an open
 		# adjacent lane and a short acceleration burst to attempt a clean pass.
 		var player_gap_ahead := wrapf(track_angle - angle_snapshot[index], -PI, PI) * local_radius
 		var player_lane_gap := absf(lateral_offset - lane_snapshot[index])
 		draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(player_gap_ahead, player_lane_gap))
-		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap))
-		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, speed_snapshot[index] - speed))
+		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap, driver_personality["pass_patience"]))
+		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, speed_snapshot[index] - speed, 9.0, 2.5 * driver_personality["defensive_awareness"]))
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
 		var driver_performance: Dictionary = opponent_driver_performance[index]
 		var skill_factor := calculate_ai_skill_factor(race_elapsed, index)
