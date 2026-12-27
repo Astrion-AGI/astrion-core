@@ -533,6 +533,7 @@ func _build_asphalt_material() -> Material:
 	if ResourceLoader.exists(diffuse_path) and ResourceLoader.exists(normal_path) and ResourceLoader.exists(roughness_path):
 		var pbr := StandardMaterial3D.new()
 		pbr.albedo_texture = load(diffuse_path) as Texture2D
+		pbr.albedo_color = Color(1.12, 1.12, 1.12)
 		pbr.normal_enabled = true
 		pbr.normal_texture = load(normal_path) as Texture2D
 		pbr.normal_scale = 0.62
