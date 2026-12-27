@@ -549,8 +549,12 @@ func _run_simulation() -> void:
 	race.track_angle = 0.0
 	race.race_elapsed = 0.0
 	race.sector_started_at = 0.0
-	race.sector_times = [-1.0, -1.0, -1.0]
-	race.best_sector_times = [-1.0, -1.0, -1.0]
+	race.sector_times[0] = -1.0
+	race.sector_times[1] = -1.0
+	race.sector_times[2] = -1.0
+	race.best_sector_times[0] = -1.0
+	race.best_sector_times[1] = -1.0
+	race.best_sector_times[2] = -1.0
 	race.race_elapsed = 10.0
 	race._record_sector_crossings(0.0, TAU / 3.0 + 0.01)
 	_assert(is_equal_approx(race.sector_times[0], 10.0) and is_equal_approx(race.best_sector_times[0], 10.0), "Sector one must record its split and best time at the first checkpoint.")
