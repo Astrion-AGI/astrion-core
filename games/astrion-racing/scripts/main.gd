@@ -122,10 +122,6 @@ static func resolve_steering_input(left_action: float, right_action: float, left
 	input_value += (1.0 if left_touch else 0.0) - (1.0 if right_touch else 0.0)
 	return clampf(input_value, -1.0, 1.0)
 
-static func calculate_visual_steering_angle(steer_input: float, maximum_angle: float) -> float:
-	# Godot rotates a -Z-facing wheel toward -X for positive Y yaw; invert so positive means driver-left (+X).
-	return -clampf(steer_input, -1.0, 1.0) * maxf(maximum_angle, 0.0)
-
 static func calculate_camera_fov(vehicle_speed: float, nitro_active: bool) -> float:
 	if nitro_active:
 		return CAMERA_NITRO_FOV
@@ -2865,7 +2861,7 @@ func _update_car_pose(delta: float) -> void:
 	car.position = center + side * lateral_offset + Vector3.UP * 0.65
 	# Godot's +Y yaw turns the car's -Z nose toward local -X; driver-left is local +X.
 	# Invert the visual yaw and wheel angle so steering, lateral motion and wheel direction agree.
-	car.rotation.y = atan2(-tangent.x, -tangent.z) + calculate_visual_steering_angle(steering, 0.12) + lateral_velocity * 0.01
+	car.rotation.y = atan2(-tangent.x, -tangent.z) + steering * 0.12 + lateral_velocity * 0.01
 
 func _update_player_brake_lights(brake_input: float) -> void:
 	if player_brake_light_material == null:
@@ -2912,7 +2908,7 @@ func _process(delta: float) -> void:
 	race_elapsed += delta
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
 	for wheel_pivot in player_front_wheel_pivots:
-		wheel_pivot.rotation.y = calculate_visual_steering_angle(steering, 0.42)
+		wheel_pivot.rotation.y = steering * 0.42
 	_step_player_physics(throttle, brake_input, steering, drift_active, nitro_active, delta)
 	if racing_audio != null:
 		racing_audio.set_vehicle_state(speed, nitro_active, drift_active, brake_input, throttle)
