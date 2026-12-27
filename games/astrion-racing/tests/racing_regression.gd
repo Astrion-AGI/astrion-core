@@ -35,6 +35,13 @@ func _run_regressions() -> void:
 	assert(RacingMain.calculate_traction_control_factor(1.0, 60.0, 80.0, false) >= 0.72, "Traction control power cut must remain bounded.")
 	assert(is_equal_approx(RacingMain.calculate_traction_control_factor(0.0, 60.0, 80.0, false), 1.0), "Traction control must not affect a closed throttle.")
 
+	assert(is_equal_approx(RacingMain.calculate_abs_brake_factor(0.0, 60.0, 20.0), 1.0), "ABS must not act when the brake is released.")
+	assert(is_equal_approx(RacingMain.calculate_abs_brake_factor(1.0, 8.0, 20.0), 1.0), "ABS must preserve low-speed braking.")
+	assert(is_equal_approx(RacingMain.calculate_abs_brake_factor(1.0, 60.0, 0.0), 1.0), "ABS must preserve full straight-line braking.")
+	assert(RacingMain.calculate_abs_brake_factor(1.0, 60.0, 8.0) < 1.0, "ABS must ease braking when high-speed lateral slip approaches the grip limit.")
+	assert(RacingMain.calculate_abs_brake_factor(1.0, 60.0, 80.0) >= 0.82, "ABS intervention must remain bounded.")
+	assert(is_equal_approx(RacingMain.calculate_abs_brake_factor(0.15, 60.0, 80.0), 1.0), "ABS must ignore very light brake input.")
+
 	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(0.0), 0.8), "Tail lamps must retain a low night-running glow without braking.")
 	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(0.5), 2.5), "Brake-lamp brightness must scale smoothly with half pedal pressure.")
 	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(1.0), 4.2), "Full braking must produce maximum brake-lamp intensity.")
