@@ -248,8 +248,10 @@ static func calculate_ai_traffic_brake(gap_ahead: float, lane_gap: float, closin
 	var required_deceleration := closing_speed * closing_speed / (2.0 * available_distance)
 	return clampf(required_deceleration / braking_limit * 14.0, 0.0, 14.0)
 
-static func should_activate_ai_nitro(player_gap_ahead: float, player_lane_gap: float, corner_speed_limit: float, traffic_brake: float, current_speed: float, nitro_charge: float) -> bool:
-	# Spend boost only when chasing a reachable rival on an open, fast section.
+static func should_activate_ai_nitro(player_gap_ahead: float, player_lane_gap: float, corner_speed_limit: float, traffic_brake: float, current_speed: float, nitro_charge: float, currently_active: bool = false) -> bool:
+	# Use separate launch and sustain gates so a committed boost does not chatter at threshold boundaries.
+	if currently_active:
+		return player_gap_ahead >= 5.0 and player_gap_ahead <= 42.0 and player_lane_gap >= 1.8 and corner_speed_limit >= 54.0 and traffic_brake < 3.0 and current_speed >= 30.0 and nitro_charge > 1.0
 	return player_gap_ahead >= 8.0 and player_gap_ahead <= 34.0 and player_lane_gap >= 2.3 and corner_speed_limit >= 58.0 and traffic_brake < 1.5 and current_speed >= 36.0 and nitro_charge > 5.0
 
 static func calculate_ai_nitro_corner_speed_limit(corner_speed_limit: float, driver_top_speed: float, nitro_active: bool) -> float:
@@ -1907,7 +1909,7 @@ func _update_opponent_poses(delta: float) -> void:
 		if index < opponent_speed_profiles.size():
 			corner_speed_limit = sample_ai_speed_profile(opponent_speed_profiles[index], angle_snapshot[index])
 		corner_speed_limit *= sqrt(skill_factor)
-		var ai_nitro := should_activate_ai_nitro(player_gap_ahead, player_lane_gap, corner_speed_limit, traffic_brake, speed_snapshot[index], opponent_nitro_charges[index])
+		var ai_nitro := should_activate_ai_nitro(player_gap_ahead, player_lane_gap, corner_speed_limit, traffic_brake, speed_snapshot[index], opponent_nitro_charges[index], opponent_nitro_active[index])
 		opponent_nitro_active[index] = ai_nitro
 		opponent_nitro_charges[index] = calculate_ai_nitro_charge(opponent_nitro_charges[index], ai_nitro, delta)
 		for flame in opponent_nitro_flames[index]:
