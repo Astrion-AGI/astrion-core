@@ -172,6 +172,16 @@ static func calculate_player_lateral_target_velocity(steer_input: float, vehicle
 	var speed_factor := clampf(vehicle_speed, 0.0, MAX_SPEED) * 0.0624
 	return clampf(steer_input, -1.0, 1.0) * speed_factor * (1.35 if drift else 1.0)
 
+static func calculate_traction_control_factor(throttle: float, vehicle_speed: float, lateral_speed_input: float, drift: bool) -> float:
+	# A light arcade traction aid trims power only when normal cornering slip grows excessive.
+	# Intentional drift remains fully driver-controlled; low-speed launches are unaffected.
+	if drift or throttle <= 0.0 or vehicle_speed < 8.0:
+		return 1.0
+	var reference_slip := maxf(vehicle_speed * 0.045, 0.8)
+	var slip_ratio := absf(lateral_speed_input) / reference_slip
+	var intervention := clampf((slip_ratio - 1.0) / 0.8, 0.0, 1.0)
+	return 1.0 - intervention * 0.28
+
 static func calculate_player_lateral_grip(vehicle_speed: float, drift: bool, brake_demand: float = 0.0) -> float:
 	# Grip eases down progressively at speed, while drift deliberately releases more rear grip.
 	# Hard braking consumes part of the tire's combined-force budget, so cornering grip falls smoothly.
@@ -2752,7 +2762,7 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		physics_state["lateral_speed"] = 0.0
 		physics_state["yaw_rate"] = 0.0
 		physics_state = BicycleDynamics.step(physics_state, {
-			"throttle": throttle,
+			"throttle": throttle * calculate_traction_control_factor(throttle, speed, lateral_velocity, drift),
 			"brake": brake_input,
 			"steer": 0.0,
 			"drift": false
