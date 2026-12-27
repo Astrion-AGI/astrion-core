@@ -1805,9 +1805,9 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 		if absf(other_gap) < 14.0:
 			nearby_offsets.append(other_lane)
 			nearby_gaps.append(other_gap)
-			var relative_closing_speed := current_speed - other_speed if other_gap > 0.0 else other_speed - current_speed
+			var relative_closing_speed := current_speed - other_speed
 			nearby_closing_speeds.append(relative_closing_speed)
-	var player_closing_speed := current_speed - speed if player_gap > 0.0 else speed - current_speed
+	var player_closing_speed := current_speed - speed
 	var target_lane := choose_ai_tactical_lane(base_lane, current_lane, float(index) * 2.1, player_gap, lateral_offset, nearby_offsets, nearby_gaps, nearby_closing_speeds, player_closing_speed)
 	if delta > 0.0:
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
