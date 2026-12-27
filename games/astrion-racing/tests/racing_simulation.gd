@@ -342,6 +342,8 @@ func _run_simulation() -> void:
 	_assert(sky_material != null and sky_material.sky_top_color != Color.BLACK, "The world must use a deliberate sky gradient.")
 	var canopies := race.find_child("TreeCanopies", true, false) as MultiMeshInstance3D
 	_assert(canopies != null and canopies.multimesh.use_colors, "Instanced tree canopies must support per-instance variation.")
+	var upper_canopies := race.find_child("TreeCanopyUpperLayers", true, false) as MultiMeshInstance3D
+	_assert(canopies.multimesh.mesh is ConeMesh and upper_canopies != null and upper_canopies.multimesh.mesh is ConeMesh and upper_canopies.multimesh.instance_count == canopies.multimesh.instance_count, "Trackside trees must use two aligned, instanced tapered foliage tiers rather than round lollipop crowns.")
 	_assert(race._box_material_cache.size() < 40, "Detailed player vehicle parts must remain within the expanded shared PBR material budget.")
 
 	print("ASTRION simulation checkpoint: scene and visual assertions passed.")
