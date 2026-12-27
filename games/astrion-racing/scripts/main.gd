@@ -303,7 +303,7 @@ static func sample_ai_speed_profile(profile: Array[float], progress_angle: float
 	var sample_position := wrapped_angle / TAU * float(profile.size())
 	var lower_index := int(floor(sample_position)) % profile.size()
 	var upper_index := (lower_index + 1) % profile.size()
-	var blend := sample_position - floor(sample_position)
+	var blend: float = sample_position - floor(sample_position)
 	return lerpf(profile[lower_index], profile[upper_index], blend)
 
 func _ready() -> void:
