@@ -8,6 +8,7 @@ const OUTPUT_GAIN := 0.22
 var _player: AudioStreamPlayer
 var _playback: AudioStreamGeneratorPlayback
 var _phase := 0.0
+var _smoothed_engine_frequency := 48.0
 var _whine_phase := 0.0
 var _noise_state: int = 73421
 var _vehicle_speed := 0.0
@@ -18,9 +19,33 @@ var _throttle := 0.0
 var _muted := false
 
 
+static func calculate_engine_gear(vehicle_speed: float) -> int:
+	var speed := clampf(absf(vehicle_speed), 0.0, 75.0)
+	if speed < 14.0:
+		return 1
+	if speed < 27.0:
+		return 2
+	if speed < 40.0:
+		return 3
+	if speed < 52.0:
+		return 4
+	if speed < 64.0:
+		return 5
+	return 6
+
+
+static func calculate_engine_rpm_ratio(vehicle_speed: float) -> float:
+	var speed := clampf(absf(vehicle_speed), 0.0, 75.0)
+	var gear := calculate_engine_gear(speed)
+	var gear_lows: Array[float] = [0.0, 14.0, 27.0, 40.0, 52.0, 64.0]
+	var gear_highs: Array[float] = [14.0, 27.0, 40.0, 52.0, 64.0, 75.0]
+	var progress := clampf((speed - gear_lows[gear - 1]) / (gear_highs[gear - 1] - gear_lows[gear - 1]), 0.0, 1.0)
+	# Each upshift drops revs, then the engine climbs naturally within the new gear.
+	return 0.28 + progress * 0.72
+
+
 static func calculate_engine_frequency(vehicle_speed: float, nitro_active: bool) -> float:
-	var speed_ratio := clampf(absf(vehicle_speed) / 75.0, 0.0, 1.0)
-	var base_frequency := lerpf(48.0, 176.0, speed_ratio)
+	var base_frequency := lerpf(48.0, 176.0, calculate_engine_rpm_ratio(vehicle_speed))
 	return base_frequency * (1.12 if nitro_active else 1.0)
 
 
@@ -55,14 +80,16 @@ func set_paused(value: bool) -> void:
 	_muted = value
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _playback == null:
 		return
 	var frames_available := _playback.get_frames_available()
 	if frames_available <= 0:
 		return
 
-	var engine_frequency := calculate_engine_frequency(_vehicle_speed, _nitro_active)
+	var target_engine_frequency := calculate_engine_frequency(_vehicle_speed, _nitro_active)
+	_smoothed_engine_frequency = lerpf(_smoothed_engine_frequency, target_engine_frequency, clampf(delta * 8.0, 0.0, 1.0))
+	var engine_frequency := _smoothed_engine_frequency
 	var scrub_mix := calculate_tire_scrub_mix(_vehicle_speed, _drift_active)
 	var engine_level := (0.075 + _throttle * 0.11) * OUTPUT_GAIN
 	var nitro_whine_level := 0.035 if _nitro_active else 0.0
