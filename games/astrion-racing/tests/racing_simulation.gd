@@ -274,7 +274,9 @@ func _run_simulation() -> void:
 	race.steering = 0.5
 	race.lateral_velocity = 0.0
 	race._update_car_pose(0.0)
-	_assert(race.car.rotation.y < straight_yaw, "Positive left steering must rotate the car nose toward the left side of the track.")
+	var driver_left: Vector3 = race._oval_side(race.track_angle - PI * 0.5)
+	var car_forward_after_left: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, race.car.rotation.y)
+	_assert(car_forward_after_left.dot(driver_left) > 0.0, "Positive left steering must rotate the car nose toward the driver-left side of the track.")
 	race.steering = 0.0
 	race._update_car_pose(0.0)
 
@@ -286,7 +288,7 @@ func _run_simulation() -> void:
 	race.touch_left = false
 	print("ASTRION simulation checkpoint: left steering segment complete.")
 	_assert(race.lateral_offset > previous_offset, "Left steering must move the car toward the left side.")
-	_assert(race.player_front_wheel_pivots[0].rotation.y < 0.0, "Front wheel assemblies must visibly steer left with positive player-left input.")
+	_assert(race.player_front_wheel_pivots[0].rotation.y > 0.0, "Front wheel assemblies must visibly steer left with positive player-left input.")
 	var left_offset: float = race.lateral_offset
 	race.touch_right = true
 	for frame in range(90):
