@@ -159,6 +159,7 @@ func _build_track() -> void:
 	add_child(ground)
 
 	var road := MeshInstance3D.new()
+	road.name = "ASTRIONAsphaltRoad"
 	road.mesh = _make_oval_road_mesh()
 	road.material_override = _build_asphalt_material()
 	add_child(road)
