@@ -53,12 +53,8 @@ test("supports an objective-only plan without repository context", async () => {
   assert.equal(plan.repositoryContext, undefined);
 });
 
-test("rejects plans missing inspection, tests, or final review", async () => {
-  for (const steps of [
-    valid.steps.slice(1),
-    valid.steps.filter(step => step.kind !== "test"),
-    valid.steps.slice(0, -1)
-  ]) {
+test("rejects plans missing inspection or final review", async () => {
+  for (const steps of [valid.steps.slice(1), valid.steps.slice(0, -1)]) {
     await assert.rejects(createEngineeringPlan({
       objective: "Improve E.V.O.",
       env,
@@ -67,19 +63,32 @@ test("rejects plans missing inspection, tests, or final review", async () => {
   }
 });
 
-test("requires a test after every code-proposal step", async () => {
+test("inserts a deterministic read-only test step after a code repair when the model omits one", async () => {
   const steps = [
     valid.steps[0],
     valid.steps[1],
-    valid.steps[2],
     { id: "repair", kind: "code_repair", description: "Prepare one bounded repair proposal." },
     valid.steps[3]
   ];
-  await assert.rejects(createEngineeringPlan({
+  const plan = await createEngineeringPlan({
     objective: "Improve E.V.O.",
     env,
     fetchImpl: fetchFor({ steps })
-  }), /followed by a test/);
+  });
+  const repairIndex = plan.steps.findIndex(step => step.id === "repair");
+  assert.equal(plan.steps[repairIndex + 1].kind, "test");
+  assert.equal(plan.steps[repairIndex + 1].requiresApproval, false);
+  assert.equal(plan.steps.at(-1).kind, "review");
+});
+
+test("adds a test step when the model omits all test steps", async () => {
+  const steps = [valid.steps[0], valid.steps[1], valid.steps[3]];
+  const plan = await createEngineeringPlan({
+    objective: "Improve E.V.O.",
+    env,
+    fetchImpl: fetchFor({ steps })
+  });
+  assert.ok(plan.steps.some(step => step.kind === "test"));
 });
 
 test("rejects unsafe repository refs and oversized context before provider calls", async () => {

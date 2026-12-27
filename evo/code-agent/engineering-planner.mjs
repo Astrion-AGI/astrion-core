@@ -24,11 +24,35 @@ function parseModelPlan(raw) {
   if (steps.at(-1).kind !== "review") throw new Error("An engineering plan must end with review.");
   const writeIndexes = steps.map((step, index) => ["code_generate", "code_repair"].includes(step.kind) ? index : -1).filter(index => index >= 0);
   if (writeIndexes.length > 3) throw new Error("An engineering plan may contain at most three code-proposal steps.");
-  if (writeIndexes.some(index => !steps.slice(index + 1).some(step => step.kind === "test"))) {
-    throw new Error("Every code-proposal step must be followed by a test step.");
+
+  // Models occasionally omit a test step after a repair/proposal. Repair that
+  // structural omission deterministically instead of discarding an otherwise
+  // useful plan. The inserted step is still validated and remains read-only.
+  const normalized = [];
+  const ids = new Set(steps.map(step => step.id));
+  for (let index = 0; index < steps.length; index++) {
+    const step = steps[index];
+    normalized.push(step);
+    if (["code_generate", "code_repair"].includes(step.kind) &&
+        !steps.slice(index + 1).some(next => next.kind === "test")) {
+      let id = "test-" + step.id;
+      let suffix = 2;
+      while (ids.has(id)) id = "test-" + step.id + "-" + suffix++;
+      ids.add(id);
+      normalized.push({
+        id,
+        order: normalized.length + 1,
+        kind: "test",
+        description: "Run the relevant deterministic regression suite and record failures before review.",
+        requiresApproval: false
+      });
+    }
   }
-  if (!steps.some(step => step.kind === "test")) throw new Error("An engineering plan must include a test step.");
-  return steps;
+  if (normalized.length > 12) throw new Error("An engineering plan must contain at most 12 steps after safety normalization.");
+  if (!normalized.some(step => step.kind === "test")) {
+    throw new Error("An engineering plan must include a test step.");
+  }
+  return normalized.map((step, index) => ({ ...step, order: index + 1 }));
 }
 
 export async function createEngineeringPlan({
