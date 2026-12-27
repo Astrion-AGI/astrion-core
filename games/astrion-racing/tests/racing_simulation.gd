@@ -340,6 +340,7 @@ func _run_simulation() -> void:
 			_assert(asphalt_material is ShaderMaterial, "The asphalt surface must retain its procedural fallback when optional CC0 maps are unavailable.")
 	var sky_material := race.world_environment.sky.sky_material as ProceduralSkyMaterial
 	_assert(sky_material != null and sky_material.sky_top_color != Color.BLACK, "The world must use a deliberate sky gradient.")
+	_assert(race.world_environment.ambient_light_energy >= 0.9 and race.sun.light_energy >= 0.45, "Night lighting must preserve readable vehicle and city materials without relying on emissive hotspots.")
 	var canopies := race.find_child("TreeCanopies", true, false) as MultiMeshInstance3D
 	_assert(canopies != null and canopies.multimesh.use_colors, "Instanced tree canopies must support per-instance variation.")
 	var upper_canopies := race.find_child("TreeCanopyUpperLayers", true, false) as MultiMeshInstance3D
