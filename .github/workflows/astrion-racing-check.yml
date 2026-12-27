@@ -61,7 +61,7 @@ jobs:
             echo "::error::Godot import exited with status $godot_status"
             exit "$godot_status"
           fi
-          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:' /tmp/godot-import.log; then
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:' /tmp/godot-import.log; then
             echo "::error::Godot reported a script or engine error during import"
             exit 1
           fi
@@ -76,7 +76,7 @@ jobs:
             echo "::error::Godot smoke test exited with status $godot_status"
             exit "$godot_status"
           fi
-          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:' /tmp/godot-smoke.log; then
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:' /tmp/godot-smoke.log; then
             echo "::error::Godot reported a script or engine error during the smoke test"
             exit 1
           fi
@@ -91,7 +91,7 @@ jobs:
             echo "::error::Racing regression checks exited with status $godot_status"
             exit "$godot_status"
           fi
-          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:|Assertion failed' /tmp/godot-regression.log; then
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Assertion failed' /tmp/godot-regression.log; then
             echo "::error::Godot reported a racing regression failure"
             exit 1
           fi
@@ -107,7 +107,7 @@ jobs:
             echo "::error::Whole-race simulation exited with status $godot_status"
             exit "$godot_status"
           fi
-          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:|simulation failed' /tmp/godot-simulation.log; then
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|simulation failed' /tmp/godot-simulation.log; then
             echo "::error::Godot reported a whole-race simulation failure"
             exit 1
           fi
@@ -123,7 +123,7 @@ jobs:
             echo "::error::Bicycle dynamics lab exited with status $godot_status"
             exit "$godot_status"
           fi
-          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:|physics lab failed' /tmp/godot-bicycle-lab.log; then
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|physics lab failed' /tmp/godot-bicycle-lab.log; then
             echo "::error::Godot reported a bicycle dynamics regression failure"
             exit 1
           fi
@@ -139,7 +139,7 @@ jobs:
             echo "::error::VehicleBody3D benchmark exited with status $godot_status"
             exit "$godot_status"
           fi
-          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:|shared A/B benchmark failed' /tmp/godot-vehiclebody.log; then
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|shared A/B benchmark failed' /tmp/godot-vehiclebody.log; then
             echo "::error::Godot reported a VehicleBody3D benchmark failure"
             exit 1
           fi
@@ -155,7 +155,7 @@ jobs:
             echo "::error::Pure-pursuit track AI benchmark exited with status $godot_status"
             exit "$godot_status"
           fi
-          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:|track AI benchmark failed' /tmp/godot-track-ai.log; then
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|track AI benchmark failed' /tmp/godot-track-ai.log; then
             echo "::error::Godot reported a pure-pursuit track AI failure"
             exit 1
           fi
@@ -185,7 +185,7 @@ jobs:
             echo "::error::Rendered-frame capture exited with status $godot_status"
             exit "$godot_status"
           fi
-          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:|render capture failed' /tmp/godot-render.log; then
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|render capture failed' /tmp/godot-render.log; then
             echo "::error::Godot reported a rendered-frame capture failure"
             exit 1
           fi
@@ -291,7 +291,7 @@ jobs:
             echo "::error::Godot Android export exited with status $godot_status"
             exit "$godot_status"
           fi
-          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|ERROR:' /tmp/godot-android-export.log; then
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:' /tmp/godot-android-export.log; then
             echo "::error::Godot reported an error during Android export"
             exit 1
           fi
