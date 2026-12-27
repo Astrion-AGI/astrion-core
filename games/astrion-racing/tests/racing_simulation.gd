@@ -224,6 +224,18 @@ func _run_simulation() -> void:
 	_assert(left_rim_light != null and right_rim_light != null, "The hero vehicle must have paired body-side rim lights.")
 	_assert(left_rim_light.light_energy <= 1.2 and right_rim_light.light_energy <= 1.2 and left_rim_light.omni_range >= 5.0 and right_rim_light.omni_range >= 5.0 and not left_rim_light.shadow_enabled and not right_rim_light.shadow_enabled, "Hero rim lighting must stay broad, low-power and mobile-friendly.")
 	var hero_vehicle := race.car.find_child("ASTRION_SPECTRAL_GT_RS", true, false) as Node3D
+	var spectral_paint_surfaces := 0
+	for paint_node in hero_vehicle.find_children("*", "MeshInstance3D", true, false):
+		var paint_mesh := paint_node as MeshInstance3D
+		if paint_mesh.mesh == null:
+			continue
+		for surface_index in range(paint_mesh.mesh.get_surface_count()):
+			var paint_material := paint_mesh.get_active_material(surface_index) as StandardMaterial3D
+			if paint_material != null and paint_material.resource_name == "Spectral Blue — Clearcoat":
+				spectral_paint_surfaces += 1
+				_assert(paint_material.albedo_color.r >= 0.05 and paint_material.albedo_color.g >= 0.2 and paint_material.albedo_color.b >= 0.55 and paint_material.clearcoat_enabled, "Hero blue paint must retain a readable metallic clearcoat finish under night lighting.")
+	_assert(spectral_paint_surfaces > 0, "The imported hero car must expose tuned blue paint surfaces.")
+
 	_assert(left_rim_light.get_parent() == hero_vehicle and right_rim_light.get_parent() == hero_vehicle and left_rim_light.position.z < 0.0 and right_rim_light.position.z > 0.0, "Hero rim lights must follow the rotated GLB local side axis instead of illuminating its roof from the car centreline.")
 	_assert(hero_vehicle != null and is_equal_approx(hero_vehicle.rotation.y, PI * 0.5), "The unbranded production hero vehicle must be oriented to ASTRION's -Z driving convention.")
 	var hero_meshes: Array = hero_vehicle.find_children("*", "MeshInstance3D", true, false) if hero_vehicle != null else []

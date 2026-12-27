@@ -1347,6 +1347,35 @@ func _load_spectral_vehicle() -> Node3D:
 		return null
 	return document.generate_scene(state) as Node3D
 
+func _tune_spectral_paint_materials(model: Node3D) -> void:
+	# The source car uses near-black blue PBR factors that lose their body shape
+	# under a night camera. Lift only its two blue paint families; preserve glass,
+	# carbon, rubber, brake and emissive materials unchanged.
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		for surface_index in range(mesh_instance.mesh.get_surface_count()):
+			var source_material := mesh_instance.get_active_material(surface_index)
+			if not source_material is StandardMaterial3D:
+				continue
+			var source_standard := source_material as StandardMaterial3D
+			if source_standard.resource_name != "Spectral Blue — Clearcoat" and source_standard.resource_name != "Midnight Blue — Shadow Panels":
+				continue
+			var tuned := source_standard.duplicate() as StandardMaterial3D
+			if source_standard.resource_name == "Spectral Blue — Clearcoat":
+				tuned.albedo_color = Color(0.055, 0.24, 0.62, source_standard.albedo_color.a)
+				tuned.metallic = 0.72
+				tuned.roughness = 0.23
+				tuned.clearcoat_enabled = true
+				tuned.clearcoat = 0.9
+				tuned.clearcoat_roughness = 0.16
+			else:
+				tuned.albedo_color = Color(0.018, 0.055, 0.15, source_standard.albedo_color.a)
+				tuned.metallic = 0.58
+				tuned.roughness = 0.29
+			mesh_instance.set_surface_override_material(surface_index, tuned)
+
 func _configure_spectral_vehicle_wheels(model: Node3D) -> void:
 	_group_spectral_wheel(model, "FrontLeftWheelPivot", "Front_Left_", true)
 	_group_spectral_wheel(model, "FrontRightWheelPivot", "Front_Right_", true)
@@ -1522,6 +1551,7 @@ func _build_car() -> void:
 	var spectral_model := _load_spectral_vehicle()
 	if spectral_model != null:
 		spectral_model.name = "ASTRION_SPECTRAL_GT_RS"
+		_tune_spectral_paint_materials(spectral_model)
 		# The source asset faces +X; ASTRION's driving convention is -Z.
 		spectral_model.rotation.y = PI * 0.5
 		# The source GLB's long axis is +X and its width axis is Z. Parent the
