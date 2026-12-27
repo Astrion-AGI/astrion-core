@@ -32,6 +32,7 @@ func _run_simulation() -> void:
 	race._set_difficulty(1)
 	_assert(race.player_wheel_spin_pivots.size() == 4, "The detailed hero car must expose four complete wheel assemblies for rolling animation.")
 	_assert(race.player_front_wheel_pivots.size() == 2, "The imported hero car must steer both front wheel assemblies.")
+	_assert(race.car.find_children("*", "SpotLight3D", true, false).size() == 2, "The hero car must have twin forward-facing headlights.")
 	var hero_vehicle := race.car.find_child("ASTRION_SPECTRAL_GT_RS", true, false) as Node3D
 	_assert(hero_vehicle != null and is_equal_approx(hero_vehicle.rotation.y, PI * 0.5), "The unbranded production hero vehicle must be oriented to ASTRION's -Z driving convention.")
 	var hero_meshes: Array = hero_vehicle.find_children("*", "MeshInstance3D", true, false) if hero_vehicle != null else []
