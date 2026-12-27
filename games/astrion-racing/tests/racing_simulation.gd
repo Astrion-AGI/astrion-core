@@ -185,7 +185,8 @@ func _run_simulation() -> void:
 	race.steering = 0.5
 	race.lateral_velocity = 0.0
 	race._update_car_pose(0.0)
-	_assert(race.car.rotation.y > straight_yaw, "Positive left steering must rotate the car nose toward the left side of the track.")	race.steering = 0.0
+	_assert(race.car.rotation.y > straight_yaw, "Positive left steering must rotate the car nose toward the left side of the track.")
+	race.steering = 0.0
 	race._update_car_pose(0.0)
 
 	# Verify steering produces a lateral response and does not escape the road.
