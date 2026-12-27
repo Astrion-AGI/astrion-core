@@ -30,6 +30,13 @@ func _run_regressions() -> void:
 	_assert(RacingMain.calculate_tire_condition_grip(85.0, 0.0) > RacingMain.calculate_tire_condition_grip(35.0, 0.0), "Cold tires must provide less grip than tires in their operating window.")
 	_assert(RacingMain.calculate_tire_condition_grip(125.0, 0.0) < RacingMain.calculate_tire_condition_grip(85.0, 0.0), "Overheated tires must lose grip.")
 	_assert(RacingMain.calculate_tire_condition_grip(200.0, 200.0) >= 0.72, "Tire condition grip must retain a safe lower bound.")
+	_assert(is_equal_approx(RacingMain.calculate_damage_engine_factor(0.0), 1.0), "Undamaged engine output must remain unchanged.")
+	_assert(RacingMain.calculate_damage_engine_factor(100.0) < RacingMain.calculate_damage_engine_factor(50.0), "Engine output must degrade progressively with damage.")
+	_assert(is_equal_approx(RacingMain.calculate_damage_engine_factor(100.0), 0.80), "Maximum damage must retain a bounded engine output.")
+	_assert(RacingMain.calculate_damage_grip_factor(100.0) < RacingMain.calculate_damage_grip_factor(0.0), "Body damage must reduce available grip.")
+	_assert(RacingMain.calculate_damage_steering_factor(100.0) < RacingMain.calculate_damage_steering_factor(0.0), "Body damage must reduce steering response.")
+	_assert(RacingMain.calculate_damage_grip_factor(200.0) >= 0.84, "Damage grip effect must clamp at its safe lower bound.")
+
 	_assert(is_zero_approx(RacingAudio.calculate_wet_spray_mix(1.0, 60.0)), "Wet tire audio must remain silent on dry asphalt.")
 	_assert(is_zero_approx(RacingAudio.calculate_wet_spray_mix(0.88, 0.0)), "Wet tire audio must remain silent when stationary.")
 	_assert(RacingAudio.calculate_wet_spray_mix(0.88, 35.0) > RacingAudio.calculate_wet_spray_mix(0.94, 35.0), "Deeper puddles must create stronger tire-water audio.")
