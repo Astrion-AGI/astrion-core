@@ -13,6 +13,7 @@ const TRACK_BANK_AMPLITUDE := 0.055
 const ACCELERATION := 6.0 # m/s^2: progressive arcade acceleration
 const MAX_SPEED := 75.0 # 270 km/h provisional cap
 const RACE_LAPS := 3
+const START_COUNTDOWN_SECONDS := 3.0
 const BRAKE_POWER := 28.0 # m/s^2; braking stops instead of reversing
 const COAST_DECELERATION := 6.0
 const STEERING_RATE := 2.0
@@ -46,6 +47,14 @@ var camera: Camera3D
 var speed_label: Label
 var lap_label: Label
 var race_elapsed := 0.0
+var race_started := false
+var countdown_remaining := START_COUNTDOWN_SECONDS
+var go_flash_remaining := 0.0
+var countdown_label: Label
+var start_light_meshes: Array[MeshInstance3D] = []
+var start_light_red_material: StandardMaterial3D
+var start_light_green_material: StandardMaterial3D
+var start_lights_green := false
 var lap_started_at := 0.0
 var completed_laps := 0
 var best_lap_time := -1.0
@@ -442,6 +451,14 @@ func _build_camera() -> void:
 	car.add_child(camera)
 	camera.look_at(car.global_position + (-car.global_transform.basis.z.normalized()) * calculate_camera_lookahead(0.0, false) + Vector3.UP * 0.25, Vector3.UP)
 	camera.current = true
+
+func _set_start_lights(green: bool) -> void:
+	if start_light_meshes.is_empty():
+		return
+	var material := start_light_green_material if green else start_light_red_material
+	for start_light in start_light_meshes:
+		start_light.material_override = material
+
 
 func _build_world() -> void:
 	var world := WorldEnvironment.new()
@@ -1445,6 +1462,26 @@ func _build_start_arch() -> void:
 	sign.material_override = accent_material
 	arch.add_child(sign)
 
+	start_light_red_material = _material(Color(1.0, 0.035, 0.025), 0.18)
+	start_light_red_material.emission_enabled = true
+	start_light_red_material.emission = Color(1.0, 0.015, 0.008)
+	start_light_red_material.emission_energy_multiplier = 3.2
+	start_light_green_material = _material(Color(0.04, 1.0, 0.28), 0.18)
+	start_light_green_material.emission_enabled = true
+	start_light_green_material.emission = Color(0.02, 1.0, 0.16)
+	start_light_green_material.emission_energy_multiplier = 3.2
+	for light_index in range(5):
+		var start_light := MeshInstance3D.new()
+		start_light.name = "RaceStartLight%02d" % light_index
+		var light_mesh := SphereMesh.new()
+		light_mesh.radius = 0.27
+		light_mesh.height = 0.54
+		start_light.mesh = light_mesh
+		start_light.position = Vector3(0.0, 8.82, -4.0 + float(light_index) * 2.0)
+		start_light.material_override = start_light_red_material
+		arch.add_child(start_light)
+		start_light_meshes.append(start_light)
+
 	var arch_title := Label3D.new()
 	arch_title.name = "StartFinishBranding"
 	arch_title.text = "ASTRION  •  RACING"
@@ -2285,6 +2322,24 @@ func _build_hud() -> void:
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(hud)
 
+	countdown_label = Label.new()
+	countdown_label.name = "RaceStartCountdown"
+	countdown_label.text = "3"
+	countdown_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	countdown_label.anchor_top = 0.29
+	countdown_label.anchor_bottom = 0.29
+	countdown_label.offset_left = -100.0
+	countdown_label.offset_right = 100.0
+	countdown_label.offset_top = -42.0
+	countdown_label.offset_bottom = 58.0
+	countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	countdown_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	countdown_label.add_theme_font_size_override("font_size", 76)
+	countdown_label.add_theme_color_override("font_color", Color(0.9, 0.97, 1.0))
+	countdown_label.add_theme_color_override("font_outline_color", Color(0.01, 0.035, 0.075, 0.96))
+	countdown_label.add_theme_constant_override("outline_size", 12)
+	hud.add_child(countdown_label)
+
 	var info_panel := PanelContainer.new()
 	info_panel.name = "RaceTelemetryPanel"
 	info_panel.position = Vector2(24.0, 24.0)
@@ -2687,6 +2742,21 @@ func _update_player_brake_lights(brake_input: float) -> void:
 func _process(delta: float) -> void:
 	if paused or race_finished:
 		return
+	if not race_started:
+		countdown_remaining = maxf(countdown_remaining - delta, 0.0)
+		if countdown_remaining > 0.0:
+			countdown_label.text = str(ceili(countdown_remaining))
+		else:
+			race_started = true
+			start_lights_green = true
+			_set_start_lights(true)
+			countdown_label.text = "GO!"
+			go_flash_remaining = 0.65
+		return
+	if go_flash_remaining > 0.0:
+		go_flash_remaining = maxf(go_flash_remaining - delta, 0.0)
+		if go_flash_remaining <= 0.0:
+			countdown_label.visible = false
 
 	var throttle := maxf(Input.get_action_strength("accelerate"), 1.0 if touch_accelerate else 0.0)
 	var brake_input := maxf(Input.get_action_strength("brake"), 1.0 if touch_brake else 0.0)

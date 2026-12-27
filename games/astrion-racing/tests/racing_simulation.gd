@@ -52,6 +52,22 @@ func _run_simulation() -> void:
 	race.set_process(false)
 	_checkpoint("full race scene instantiated; beginning node and visual assertions.")
 
+	# Grid countdown must hold every car and start the race only on green.
+	var grid_opponent_angles: Array = race.opponent_angles.duplicate()
+	_assert(not race.race_started and is_equal_approx(race.countdown_remaining, 3.0), "A new race must begin with a three-second grid countdown.")
+	race._process(1.0)
+	_assert(race.countdown_label.text == "2" and is_equal_approx(race.race_elapsed, 0.0), "The countdown must display two and keep race time stopped.")
+	_assert(race.opponent_angles == grid_opponent_angles, "AI opponents must remain stationary during the start countdown.")
+	race._process(1.0)
+	_assert(race.countdown_label.text == "1" and race.opponent_angles == grid_opponent_angles, "The final red-light phase must keep all rivals stationary.")
+	race._process(1.0)
+	_assert(race.race_started and race.start_lights_green and race.countdown_label.text == "GO!", "The green lights must release the field and show GO.")
+	_assert(race.start_light_meshes.size() == 5 and race.start_light_meshes[0].material_override == race.start_light_green_material, "All five overhead start lights must switch to green together.")
+	race._process(0.7)
+	_assert(not race.countdown_label.visible and race.race_elapsed > 0.0, "The GO indicator must clear after launch while race timing begins.")
+
+
+
 	_assert(race.car != null, "Player vehicle must be constructed.")
 	_assert(race.camera != null and race.camera.current, "A live chase camera must be active.")
 	_assert(race.opponent_cars.size() == 3, "The baseline race must contain three opponents.")
