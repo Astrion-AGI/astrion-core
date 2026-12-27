@@ -3,6 +3,7 @@ extends SceneTree
 const RacingMain = preload("res://scripts/main.gd")
 const RacingAudio = preload("res://scripts/audio/procedural_racing_audio.gd")
 const BicycleDynamics = preload("res://scripts/lab/bicycle_dynamics.gd")
+const RaceRecordStore = preload("res://scripts/race_record_store.gd")
 
 var _failed := false
 
@@ -36,6 +37,18 @@ func _run_regressions() -> void:
 	_assert(RacingMain.calculate_damage_grip_factor(100.0) < RacingMain.calculate_damage_grip_factor(0.0), "Body damage must reduce available grip.")
 	_assert(RacingMain.calculate_damage_steering_factor(100.0) < RacingMain.calculate_damage_steering_factor(0.0), "Body damage must reduce steering response.")
 	_assert(RacingMain.calculate_damage_grip_factor(200.0) >= 0.84, "Damage grip effect must clamp at its safe lower bound.")
+	var record_test_path := "user://astrion_racing_record_regression.cfg"
+	var absolute_record_test_path := ProjectSettings.globalize_path(record_test_path)
+	if FileAccess.file_exists(record_test_path):
+		DirAccess.remove_absolute(absolute_record_test_path)
+	_assert(RaceRecordStore.save_race_records("test_circuit", 125.0, 3, record_test_path), "Race records must save the first completed result.")
+	_assert(RaceRecordStore.save_race_records("test_circuit", 119.0, 2, record_test_path), "Improved race time and position must save.")
+	_assert(RaceRecordStore.save_race_records("test_circuit", 130.0, 4, record_test_path), "Slower later results must not prevent record persistence.")
+	var personal_records := RaceRecordStore.load_track_records("test_circuit", record_test_path)
+	_assert(is_equal_approx(float(personal_records.get("best_race_time", -1.0)), 119.0), "Personal best race time must retain the fastest completed race.")
+	_assert(int(personal_records.get("best_finish_position", 0)) == 2, "Personal best finish position must retain the highest placing.")
+	_assert(not RaceRecordStore.save_race_records("test_circuit", 0.0, 1, record_test_path), "Invalid race times must not overwrite personal records.")
+	DirAccess.remove_absolute(absolute_record_test_path)
 
 	_assert(is_zero_approx(RacingAudio.calculate_wet_spray_mix(1.0, 60.0)), "Wet tire audio must remain silent on dry asphalt.")
 	_assert(is_zero_approx(RacingAudio.calculate_wet_spray_mix(0.88, 0.0)), "Wet tire audio must remain silent when stationary.")

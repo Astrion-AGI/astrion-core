@@ -67,6 +67,8 @@ var best_lap_time := -1.0
 var sector_started_at := 0.0
 var sector_times: Array[float] = [-1.0, -1.0, -1.0]
 var best_sector_times: Array[float] = [-1.0, -1.0, -1.0]
+var best_race_time := -1.0
+var best_finish_position := 0
 var sector_label: Label
 var world_environment: Environment
 var sun: DirectionalLight3D
@@ -670,6 +672,8 @@ func _ready() -> void:
 			driver_performance["top_speed"]
 		))
 	var saved_track_records := RaceRecordStore.load_track_records("night_city_circuit")
+	best_race_time = float(saved_track_records.get("best_race_time", -1.0))
+	best_finish_position = int(saved_track_records.get("best_finish_position", 0))
 	best_lap_time = float(saved_track_records.get("best_lap", -1.0))
 	var saved_sector_times: Array = saved_track_records.get("best_sectors", [])
 	for sector_index in range(mini(best_sector_times.size(), saved_sector_times.size())):
@@ -3106,13 +3110,19 @@ func _finish_race() -> void:
 	pause_button.disabled = true
 	speed_label.text = "ASTRION RACING  |  0 km/h"
 	lap_label.text = "LAP %02d COMPLETE  |  RACE TIME %s" % [RACE_LAPS, _format_race_time(race_elapsed)]
+	var finish_position := _get_race_position()
+	RaceRecordStore.save_race_records("night_city_circuit", race_elapsed, finish_position)
+	var updated_records := RaceRecordStore.load_track_records("night_city_circuit")
+	best_race_time = float(updated_records.get("best_race_time", -1.0))
+	best_finish_position = int(updated_records.get("best_finish_position", 0))
+	var best_race_text := "--:--.--" if best_race_time < 0.0 else _format_race_time(best_race_time)
 	var best_lap_text := "--:--.--" if best_lap_time < 0.0 else _format_race_time(best_lap_time)
 	var sector_one := "--:--.--" if best_sector_times[0] < 0.0 else _format_race_time(best_sector_times[0])
 	var sector_two := "--:--.--" if best_sector_times[1] < 0.0 else _format_race_time(best_sector_times[1])
 	var sector_three := "--:--.--" if best_sector_times[2] < 0.0 else _format_race_time(best_sector_times[2])
-	finish_label.text = "RACE COMPLETE\nPOSITION %d/%d\nTIME %s\nBEST LAP %s\nBEST SECTORS  %s  /  %s  /  %s" % [
-		_get_race_position(), opponent_cars.size() + 1, _format_race_time(race_elapsed),
-		best_lap_text, sector_one, sector_two, sector_three
+	finish_label.text = "RACE COMPLETE\nPOSITION %d/%d\nTIME %s\nPERSONAL BEST %s\nBEST LAP %s\nBEST SECTORS  %s  /  %s  /  %s" % [
+		finish_position, opponent_cars.size() + 1, _format_race_time(race_elapsed),
+		best_race_text, best_lap_text, sector_one, sector_two, sector_three
 	]
 	finish_panel.visible = true
 
