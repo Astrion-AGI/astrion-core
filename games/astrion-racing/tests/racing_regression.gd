@@ -224,6 +224,14 @@ func _run_regressions() -> void:
 	var camera := race_scene.find_child("PlayerChaseCamera", true, false) as Camera3D
 	_assert(camera != null, "Race scene must create its chase camera.")
 	_assert(camera.current, "Chase camera must be the active camera.")
+	var cockpit_camera := race_scene.find_child("PlayerCockpitCamera", true, false) as Camera3D
+	_assert(cockpit_camera != null and not cockpit_camera.current, "Cockpit camera must be present but inactive at race start.")
+	var camera_mode_button := race_scene.get("camera_mode_button") as Button
+	_assert(camera_mode_button != null and camera_mode_button.text == "COCKPIT", "Camera toggle must advertise the alternate cockpit view.")
+	race_scene.call("_toggle_camera_mode")
+	_assert(cockpit_camera.current and camera_mode_button.text == "CHASE", "Selecting cockpit view must activate the cockpit camera and update the toggle.")
+	race_scene.call("_toggle_camera_mode")
+	_assert(camera.current and camera_mode_button.text == "COCKPIT", "Returning to chase view must reactivate the chase camera.")
 	var skyline_architecture := race_scene.find_child("ASTRIONCityArchitectureDetails", true, false) as MultiMeshInstance3D
 	_assert(skyline_architecture != null and skyline_architecture.multimesh.instance_count >= 700, "Skyline must retain the batched facade spandrels and vertical mullions across the tower ring.")
 	var garage_light_batch := race_scene.find_child("ASTRIONPitGarageLEDStrips", true, false) as MultiMeshInstance3D
