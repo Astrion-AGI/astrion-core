@@ -130,6 +130,22 @@ static func calculate_camera_lookahead(vehicle_speed: float, nitro_active: bool)
 	# Extend the road preview as speed rises, with an extra horizon during nitro.
 	return 9.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 8.0 + (4.0 if nitro_active else 0.0)
 
+static func calculate_camera_roll(steer_input: float, lateral_velocity_input: float, nitro_active: bool) -> float:
+	# Subtle banking sells cornering forces without obscuring the road on mobile.
+	var steering_bank := -clampf(steer_input, -1.0, 1.0) * 0.032
+	var slip_bank := -clampf(lateral_velocity_input / 22.0, -1.0, 1.0) * 0.026
+	return clampf(steering_bank + slip_bank + (-0.008 if nitro_active else 0.0), -0.065, 0.065)
+
+static func calculate_camera_lateral_offset(steer_input: float, lateral_velocity_input: float) -> float:
+	# A small counter-shift keeps the car composed in frame during a fast turn.
+	return clampf(-clampf(steer_input, -1.0, 1.0) * 0.28 - lateral_velocity_input * 0.018, -0.48, 0.48)
+
+static func calculate_camera_follow_height(vehicle_speed: float) -> float:
+	return 5.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.42
+
+static func calculate_camera_follow_distance(vehicle_speed: float, nitro_active: bool) -> float:
+	return 8.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 1.15 + (0.45 if nitro_active else 0.0)
+
 static func calculate_speed(current_speed: float, throttle: float, brake_input: float, delta: float) -> float:
 	# Brake takes priority if both pedals are held.
 	if brake_input > 0.0:
@@ -2831,6 +2847,11 @@ func _process(delta: float) -> void:
 	var camera_forward := -car.global_transform.basis.z.normalized()
 	var camera_target := car.global_position + camera_forward * calculate_camera_lookahead(speed, nitro_active) + Vector3.UP * 0.25
 	camera.look_at(camera_target, Vector3.UP)
+	var camera_follow_weight := minf(delta * 3.5, 1.0)
+	camera.position.x = lerpf(camera.position.x, calculate_camera_lateral_offset(steering, lateral_velocity), camera_follow_weight)
+	camera.position.y = lerpf(camera.position.y, calculate_camera_follow_height(speed), camera_follow_weight)
+	camera.position.z = lerpf(camera.position.z, calculate_camera_follow_distance(speed, nitro_active), camera_follow_weight)
+	camera.rotation.z = lerpf(camera.rotation.z, calculate_camera_roll(steering, lateral_velocity, nitro_active), minf(delta * 4.5, 1.0))
 	for flame in nitro_flames:
 		flame.visible = nitro_active
 	# Rotate the wheel meshes from travelled distance; no animation nodes or physics bodies needed.
