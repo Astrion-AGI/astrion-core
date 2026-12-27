@@ -806,12 +806,12 @@ func _build_scenery() -> void:
 
 	# Layered tapered crowns replace the old round lollipop foliage with a
 	# deliberate conifer silhouette while keeping the entire tree system instanced.
-	var crown_mesh := ConeMesh.new()
+	var crown_mesh := CylinderMesh.new()
 	crown_mesh.top_radius = 0.0
 	crown_mesh.bottom_radius = 2.25
 	crown_mesh.height = 4.6
 	crown_mesh.radial_segments = 7
-	var upper_crown_mesh := ConeMesh.new()
+	var upper_crown_mesh := CylinderMesh.new()
 	upper_crown_mesh.top_radius = 0.0
 	upper_crown_mesh.bottom_radius = 1.62
 	upper_crown_mesh.height = 3.2
