@@ -79,6 +79,9 @@ func _run_simulation() -> void:
 	var blocked_middle_lane: Array[float] = [0.0]
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 0.0) > RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 10.0), "AI lane conflicts must become less important as longitudinal separation grows.")
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 5.0, 12.0) > RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 5.0, -12.0), "AI lane planning must prioritize converging traffic over cars pulling away.")
+	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, -5.0, -12.0) > RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, -5.0, 12.0), "AI lane planning must detect a faster rival approaching from behind, but ignore one falling back.")
+	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, -5.0, 12.0) == 0.0, "A faster AI car pulling away behind must not trigger an unnecessary lane change.")
+	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 5.0, -12.0) == 0.0, "A slower car ahead that is pulling away must not trigger an unnecessary lane change.")
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 3.0, 12.0) > RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 9.0, 12.0), "AI lane planning must prioritize the shorter time-to-contact when closing speeds match.")
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 14.0) == 0.0, "Distant traffic must not reserve a lane outside the safety horizon.")
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 3.0, 0.0) == 0.0, "Traffic in a safely separated lane must not block a candidate.")
