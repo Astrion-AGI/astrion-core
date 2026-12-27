@@ -1072,27 +1072,44 @@ func _build_city_skyline() -> void:
 			architectural_transforms.append(Transform3D(facing.scaled(Vector3(0.105, height * 0.91, 0.16)), mullion_position))
 			architectural_colors.append(Color(0.11, 0.17, 0.23))
 		for floor_index in range(floors):
+			var window_y := 1.7 + float(floor_index) * 2.45
 			for column_index in range(3):
 				if (index * 17 + floor_index * 5 + column_index * 3) % 5 == 0:
 					continue
-				var local_window := Vector3(
-					(float(column_index) - 1.0) * width * 0.27,
-					0.0,
-					-depth * 0.5 - 0.06
-				)
-				var window_offset := facing * local_window
-				var window_position := Vector3(
-					center.x + window_offset.x,
-					1.7 + float(floor_index) * 2.45,
-					center.z + window_offset.z
-				)
-				minimum_window_height = minf(minimum_window_height, window_position.y)
-				maximum_window_height = maxf(maximum_window_height, window_position.y)
-				var window_transform := Transform3D(facing, window_position)
+				# Front facade: three vertical bays of recessed illuminated glazing.
+				var front_local := Vector3((float(column_index) - 1.0) * width * 0.27, 0.0, -depth * 0.5 - 0.06)
+				var front_position := center + facing * Vector3(front_local.x, window_y - center.y, front_local.z)
+				var front_transform := Transform3D(facing, front_position)
+				# Wrap the same floor grid around both side elevations. The rotated
+				# window basis keeps each pane flush with the side wall, not floating.
+				var side_basis := facing * Basis(Vector3.UP, PI * 0.5)
+				for side_sign in [-1.0, 1.0]:
+					var side_local := Vector3(side_sign * (width * 0.5 + 0.055), window_y - center.y, (float(column_index) - 1.0) * depth * 0.27)
+					var side_position := center + facing * side_local
+					var side_transform := Transform3D(side_basis, side_position)
+					var side_key := index + floor_index + column_index + int(side_sign)
+					if side_key % 4 == 0:
+						cool_transforms.append(side_transform)
+					else:
+						warm_transforms.append(side_transform)
+				minimum_window_height = minf(minimum_window_height, window_y)
+				maximum_window_height = maxf(maximum_window_height, window_y)
 				if (index + floor_index + column_index) % 4 == 0:
-					cool_transforms.append(window_transform)
+					cool_transforms.append(front_transform)
 				else:
-					warm_transforms.append(window_transform)
+					warm_transforms.append(front_transform)
+		# Side mullions and floor spandrels continue the steel rhythm around the tower.
+		for side_sign in [-1.0, 1.0]:
+			var side_basis := facing * Basis(Vector3.UP, PI * 0.5)
+			for mullion_index in range(5):
+				var local_z := (float(mullion_index) - 2.0) * depth * 0.22
+				var mullion_position := center + facing * Vector3(side_sign * (width * 0.5 + 0.12), 0.0, local_z)
+				architectural_transforms.append(Transform3D(side_basis.scaled(Vector3(0.105, height * 0.91, 0.16)), mullion_position))
+				architectural_colors.append(Color(0.11, 0.17, 0.23))
+			for floor_index in range(floors + 1):
+				var band_position := center + facing * Vector3(side_sign * (width * 0.5 + 0.12), 1.05 + float(floor_index) * 2.6 - center.y, 0.0)
+				architectural_transforms.append(Transform3D(side_basis.scaled(Vector3(depth * 0.94, 0.12, 0.18)), band_position))
+				architectural_colors.append(Color(0.075, 0.12, 0.17))
 	var facade_material := _material(Color.WHITE, 0.82)
 	facade_material.vertex_color_use_as_albedo = true
 	var buildings := MultiMeshInstance3D.new()

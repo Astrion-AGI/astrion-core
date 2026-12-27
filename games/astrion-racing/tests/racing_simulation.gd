@@ -319,7 +319,7 @@ func _run_simulation() -> void:
 	var city_architecture := race.find_child("ASTRIONCityArchitectureDetails", true, false) as MultiMeshInstance3D
 	_assert(city != null and city.multimesh.instance_count == 42, "The night circuit must include a batched original high-rise skyline.")
 	_assert(city_architecture != null and city_architecture.multimesh.instance_count >= 140, "The skyline must include batched roof caps, vertical facade fins and rooftop beacons for architectural variety.")
-	_assert(warm_windows != null and warm_windows.multimesh.instance_count > 200, "The skyline must include dense warm illuminated windows.")
+	_assert(warm_windows != null and warm_windows.multimesh.instance_count > 700, "The skyline must illuminate front and side elevations with a dense wraparound warm window grid.")
 	_assert(float(warm_windows.get_meta("minimum_window_height", -INF)) > 1.0 and float(warm_windows.get_meta("maximum_window_height", -INF)) > 20.0, "The generated city window grid must span from street level to upper floors.")
 	_assert(cool_windows != null and cool_windows.multimesh.instance_count > 50, "The skyline must include cyan illuminated windows.")
 	var track_lighting := race.find_child("ASTRIONTrackLighting", true, false) as Node3D
