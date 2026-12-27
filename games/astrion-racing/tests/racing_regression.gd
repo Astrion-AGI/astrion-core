@@ -6,6 +6,8 @@ const BicycleDynamics = preload("res://scripts/lab/bicycle_dynamics.gd")
 
 var _failed := false
 
+# Aggregate failed checks so CI always exits with a useful failure summary.
+
 func _initialize() -> void:
 	call_deferred("_run_regressions")
 
