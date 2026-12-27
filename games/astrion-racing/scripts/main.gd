@@ -2764,8 +2764,6 @@ static func calculate_sector_index(progress_angle: float) -> int:
 func _record_sector_crossings(previous_angle: float, current_angle: float) -> void:
 	var previous_sequence := int(floor(maxf(previous_angle, 0.0) / (TAU / 3.0)))
 	var current_sequence := int(floor(maxf(current_angle, 0.0) / (TAU / 3.0)))
-	if current_sequence <= previous_sequence:
-		return
 	for sequence in range(previous_sequence + 1, current_sequence + 1):
 		var completed_sector := posmod(sequence - 1, 3)
 		var split_time := maxf(race_elapsed - sector_started_at, 0.0)
@@ -2774,11 +2772,12 @@ func _record_sector_crossings(previous_angle: float, current_angle: float) -> vo
 			best_sector_times[completed_sector] = split_time
 		sector_started_at = race_elapsed
 	if sector_label != null:
-		var current_sector := posmod(current_sequence, 3)
+		var current_sector := calculate_sector_index(current_angle)
 		var last_sector := posmod(current_sector - 1, 3)
+		var live_time := _format_race_time(maxf(race_elapsed - sector_started_at, 0.0))
 		var last_time := "--:--.--" if sector_times[last_sector] < 0.0 else _format_race_time(sector_times[last_sector])
 		var best_time := "--:--.--" if best_sector_times[last_sector] < 0.0 else _format_race_time(best_sector_times[last_sector])
-		sector_label.text = "SECTOR %02d  |  LAST %s  |  BEST %s" % [current_sector + 1, last_time, best_time]
+		sector_label.text = "S%d  LIVE %s  LAST %s  BEST %s" % [current_sector + 1, live_time, last_time, best_time]
 
 func _material(color: Color, roughness: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
