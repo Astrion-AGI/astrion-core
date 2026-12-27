@@ -19,6 +19,8 @@ var _drift_active := false
 var _brake_input := 0.0
 var _throttle := 0.0
 var _muted := false
+var _previous_engine_gear := 1
+var _shift_envelope := 0.0
 
 
 static func calculate_engine_gear(vehicle_speed: float) -> int:
@@ -47,6 +49,11 @@ static func calculate_engine_rpm_ratio(vehicle_speed: float) -> float:
 static func calculate_engine_frequency(vehicle_speed: float, nitro_active: bool) -> float:
 	var base_frequency := lerpf(48.0, 176.0, calculate_engine_rpm_ratio(vehicle_speed))
 	return base_frequency * (1.12 if nitro_active else 1.0)
+
+
+static func calculate_shift_torque_factor(shift_envelope: float) -> float:
+	# Briefly unload the engine during a shift, then restore full drive tone.
+	return lerpf(1.0, 0.42, clampf(shift_envelope, 0.0, 1.0))
 
 
 static func calculate_tire_scrub_mix(vehicle_speed: float, drift_active: bool) -> float:
@@ -87,11 +94,17 @@ func _process(delta: float) -> void:
 	if frames_available <= 0:
 		return
 
+	var current_gear := calculate_engine_gear(_vehicle_speed)
+	if current_gear != _previous_engine_gear:
+		_previous_engine_gear = current_gear
+		_shift_envelope = 1.0
+	_shift_envelope = move_toward(_shift_envelope, 0.0, maxf(delta, 0.0) / 0.085)
+	var shift_torque := calculate_shift_torque_factor(_shift_envelope)
 	var target_engine_frequency := calculate_engine_frequency(_vehicle_speed, _nitro_active)
 	_smoothed_engine_frequency = lerpf(_smoothed_engine_frequency, target_engine_frequency, clampf(delta * 8.0, 0.0, 1.0))
 	var engine_frequency := _smoothed_engine_frequency
 	var scrub_mix := calculate_tire_scrub_mix(_vehicle_speed, _drift_active)
-	var engine_level := (0.075 + _throttle * 0.11) * OUTPUT_GAIN
+	var engine_level := (0.075 + _throttle * 0.11) * OUTPUT_GAIN * shift_torque
 	var nitro_whine_level := 0.035 if _nitro_active else 0.0
 	var brake_hiss_level := _brake_input * 0.018
 	for frame_index in range(frames_available):
