@@ -73,6 +73,9 @@ var sector_label: Label
 var world_environment: Environment
 var sun: DirectionalLight3D
 var pause_button: Button
+var camera_mode_button: Button
+var cockpit_camera: Camera3D
+var cockpit_view_active := false
 var difficulty_button: Button
 var difficulty_level := 1
 var ai_tactical_aggression := 0.75
@@ -713,6 +716,13 @@ func _build_camera() -> void:
 	car.add_child(camera)
 	camera.look_at(car.global_position + (-car.global_transform.basis.z.normalized()) * calculate_camera_lookahead(0.0, false) + Vector3.UP * 0.25, Vector3.UP)
 	camera.current = true
+	cockpit_camera = Camera3D.new()
+	cockpit_camera.name = "PlayerCockpitCamera"
+	cockpit_camera.position = Vector3(0.0, 1.02, -0.18)
+	cockpit_camera.rotation = Vector3(0.0, 0.0, 0.0)
+	cockpit_camera.fov = 82.0
+	cockpit_camera.near = 0.06
+	car.add_child(cockpit_camera)
 
 func _set_start_lights(green: bool) -> void:
 	if start_light_meshes.is_empty():
@@ -2852,8 +2862,8 @@ func _build_hud() -> void:
 
 	var top_bar := HBoxContainer.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_bar.position = Vector2(-424.0, 24.0)
-	top_bar.size = Vector2(400.0, 48.0)
+	top_bar.position = Vector2(-500.0, 24.0)
+	top_bar.size = Vector2(476.0, 48.0)
 	hud.add_child(top_bar)
 
 	var quality_selector := OptionButton.new()
@@ -2880,6 +2890,12 @@ func _build_hud() -> void:
 	pause_button.pressed.connect(_toggle_pause)
 	_style_hud_button(pause_button, Color(0.08, 0.72, 1.0))
 	top_bar.add_child(pause_button)
+	camera_mode_button = Button.new()
+	camera_mode_button.text = "COCKPIT"
+	camera_mode_button.custom_minimum_size = Vector2(84.0, 44.0)
+	camera_mode_button.pressed.connect(_toggle_camera_mode)
+	_style_hud_button(camera_mode_button, Color(0.08, 0.72, 1.0))
+	top_bar.add_child(camera_mode_button)
 
 	var restart_button := Button.new()
 	restart_button.text = "Restart"
@@ -3126,6 +3142,15 @@ func _finish_race() -> void:
 	]
 	finish_panel.visible = true
 
+func _toggle_camera_mode() -> void:
+	cockpit_view_active = not cockpit_view_active
+	if cockpit_view_active:
+		cockpit_camera.make_current()
+		camera_mode_button.text = "CHASE"
+	else:
+		camera.make_current()
+		camera_mode_button.text = "COCKPIT"
+
 func _restart_race() -> void:
 	get_tree().reload_current_scene()
 
@@ -3301,18 +3326,21 @@ func _process(delta: float) -> void:
 		spray.emitting = wet_spray_intensity > 0.08
 	_update_player_brake_lights(brake_input)
 	_update_car_pose(delta)
-	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
-	var target_fov := calculate_camera_fov(speed, nitro_active)
-	camera.fov = lerpf(camera.fov, target_fov, minf(delta * 4.0, 1.0))
-	var camera_forward := -car.global_transform.basis.z.normalized()
-	var camera_target := car.global_position + camera_forward * calculate_camera_lookahead(speed, nitro_active) + Vector3.UP * 0.25
-	camera.look_at(camera_target, Vector3.UP)
-	var camera_follow_weight := minf(delta * 3.5, 1.0)
-	var camera_vibration := calculate_camera_vibration(speed, lateral_velocity, nitro_active, race_elapsed)
-	camera.position.x = lerpf(camera.position.x, calculate_camera_lateral_offset(steering, lateral_velocity) + camera_vibration.x, camera_follow_weight)
-	camera.position.y = lerpf(camera.position.y, calculate_camera_follow_height(speed) + camera_vibration.y, camera_follow_weight)
-	camera.position.z = lerpf(camera.position.z, calculate_camera_follow_distance(speed, nitro_active), camera_follow_weight)
-	camera.rotation.z = lerpf(camera.rotation.z, calculate_camera_roll(steering, lateral_velocity, nitro_active), minf(delta * 4.5, 1.0))
+	if cockpit_view_active:
+		cockpit_camera.fov = lerpf(cockpit_camera.fov, 82.0 + (5.0 if nitro_active else 0.0) + clampf(speed / MAX_SPEED, 0.0, 1.0) * 2.0, minf(delta * 3.0, 1.0))
+	# Chase-camera feedback remains warm while cockpit mode is active, so switching back is seamless.
+	if not cockpit_view_active:
+		var target_fov := calculate_camera_fov(speed, nitro_active)
+		camera.fov = lerpf(camera.fov, target_fov, minf(delta * 4.0, 1.0))
+		var camera_forward := -car.global_transform.basis.z.normalized()
+		var camera_target := car.global_position + camera_forward * calculate_camera_lookahead(speed, nitro_active) + Vector3.UP * 0.25
+		camera.look_at(camera_target, Vector3.UP)
+		var camera_follow_weight := minf(delta * 3.5, 1.0)
+		var camera_vibration := calculate_camera_vibration(speed, lateral_velocity, nitro_active, race_elapsed)
+		camera.position.x = lerpf(camera.position.x, calculate_camera_lateral_offset(steering, lateral_velocity) + camera_vibration.x, camera_follow_weight)
+		camera.position.y = lerpf(camera.position.y, calculate_camera_follow_height(speed) + camera_vibration.y, camera_follow_weight)
+		camera.position.z = lerpf(camera.position.z, calculate_camera_follow_distance(speed, nitro_active), camera_follow_weight)
+		camera.rotation.z = lerpf(camera.rotation.z, calculate_camera_roll(steering, lateral_velocity, nitro_active), minf(delta * 4.5, 1.0))
 	for flame in nitro_flames:
 		flame.visible = nitro_active
 	# Rotate the wheel meshes from travelled distance; no animation nodes or physics bodies needed.
