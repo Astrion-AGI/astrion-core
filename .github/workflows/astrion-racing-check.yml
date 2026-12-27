@@ -7,6 +7,7 @@ on:
       - feat/astrion-racing-autonomous-lab
       - feat/racing-ai-driver-racecraft-personalities
       - feat/racing-cinematic-chase-camera-dynamics
+      - feat/racing-drift-nitro-economy
     paths:
       - "games/astrion-racing/**"
       - ".github/workflows/astrion-racing-check.yml"
