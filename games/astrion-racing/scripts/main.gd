@@ -250,7 +250,12 @@ static func calculate_ai_traffic_brake(gap_ahead: float, lane_gap: float, closin
 
 static func should_activate_ai_nitro(player_gap_ahead: float, player_lane_gap: float, corner_speed_limit: float, traffic_brake: float, current_speed: float, nitro_charge: float) -> bool:
 	# Spend boost only when chasing a reachable rival on an open, fast section.
-	return player_gap_ahead >= 8.0 and player_gap_ahead <= 34.0 and player_lane_gap >= 2.3 and corner_speed_limit >= 52.0 and traffic_brake < 1.5 and current_speed >= 36.0 and nitro_charge > 5.0
+	return player_gap_ahead >= 8.0 and player_gap_ahead <= 34.0 and player_lane_gap >= 2.3 and corner_speed_limit >= 58.0 and traffic_brake < 1.5 and current_speed >= 36.0 and nitro_charge > 5.0
+
+static func calculate_ai_nitro_corner_speed_limit(corner_speed_limit: float, driver_top_speed: float, nitro_active: bool) -> float:
+	if not nitro_active or corner_speed_limit < 58.0:
+		return maxf(corner_speed_limit, 0.0)
+	return maxf(corner_speed_limit, maxf(driver_top_speed, 0.0) * 1.12)
 
 static func calculate_ai_nitro_charge(current_charge: float, active: bool, delta: float, drain_rate: float = 25.0, recharge_rate: float = 7.0) -> float:
 	if active:
@@ -1910,6 +1915,7 @@ func _update_opponent_poses(delta: float) -> void:
 			flame.visible = ai_nitro
 		var ai_top_speed: float = driver_performance["top_speed"] * skill_factor * (1.12 if ai_nitro else 1.0)
 		var ai_acceleration: float = driver_performance["acceleration"] * skill_factor * (1.45 if ai_nitro else 1.0)
+		var ai_corner_speed_limit := calculate_ai_nitro_corner_speed_limit(corner_speed_limit, driver_performance["top_speed"] * skill_factor, ai_nitro)
 		var target_speed := calculate_ai_target_speed(
 			opponent_speeds[index] * skill_factor,
 			draft_bonus,
@@ -1917,9 +1923,9 @@ func _update_opponent_poses(delta: float) -> void:
 			driver_aggression,
 			traffic_brake,
 			ai_top_speed,
-			corner_speed_limit
+			ai_corner_speed_limit
 		)
-		var corner_brake := calculate_ai_corner_brake(speed_snapshot[index], corner_speed_limit)
+		var corner_brake := calculate_ai_corner_brake(speed_snapshot[index], ai_corner_speed_limit)
 		var visible_brake := maxf(traffic_brake, corner_brake)
 		opponent_brake_light_materials[index].emission_energy_multiplier = calculate_ai_brake_light_intensity(visible_brake)
 		var speed_response := calculate_ai_speed_response(
