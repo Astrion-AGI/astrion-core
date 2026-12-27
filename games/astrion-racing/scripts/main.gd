@@ -215,6 +215,12 @@ static func calculate_impact_spark_intensity(relative_speed: float) -> float:
 	# Only meaningful impacts produce visible sparks; severity remains capped.
 	return clampf((absf(relative_speed) - 4.0) / 28.0, 0.0, 1.0)
 
+static func calculate_collision_normal_speed(relative_velocity: Vector2, impact_direction: Vector2) -> float:
+	# Only velocity closing along the contact normal should determine impact severity.
+	if impact_direction.length_squared() < 0.000001:
+		return 0.0
+	return absf(relative_velocity.dot(impact_direction.normalized()))
+
 static func calculate_collision_severity(relative_speed: float) -> float:
 	return clampf(absf(relative_speed) / 40.0, 0.0, 1.0)
 
@@ -3254,7 +3260,12 @@ func _resolve_vehicle_collisions(delta: float) -> void:
 		var impact_direction := (opponent_position - player_position).normalized()
 		var impact_side := signf(impact_direction.dot(side_2d))
 		var rival_speed := opponent_actual_speeds[opponent_index] if opponent_index < opponent_actual_speeds.size() else speed
-		var relative_speed := absf(speed - rival_speed)
+		var player_tangent := _oval_tangent(track_angle - PI * 0.5)
+		var rival_angle := opponent_angles[opponent_index] if opponent_index < opponent_angles.size() else track_angle
+		var rival_tangent := _oval_tangent(rival_angle - PI * 0.5)
+		var player_velocity := Vector2(player_tangent.x, player_tangent.z) * speed + side_2d * lateral_velocity
+		var rival_velocity := Vector2(rival_tangent.x, rival_tangent.z) * rival_speed
+		var relative_speed := calculate_collision_normal_speed(rival_velocity - player_velocity, impact_direction)
 		var impact_intensity := calculate_impact_spark_intensity(relative_speed)
 		if impact_intensity > 0.0 and impact_spark_emitter != null:
 			impact_spark_emitter.position = Vector3(impact_side * 0.88, 0.48, -0.42)
