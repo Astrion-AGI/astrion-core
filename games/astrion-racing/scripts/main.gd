@@ -44,6 +44,8 @@ var player_drift_blend := 0.0
 var draft_multiplier := 1.0
 var nitro_charge := 100.0
 var damage := 0.0
+var tire_wear := 0.0
+var tire_temperature := 70.0
 var collision_cooldown := 0.0
 var car: Node3D
 var camera: Camera3D
@@ -97,6 +99,7 @@ var opponent_driver_performance: Array[Dictionary] = []
 var race_position_label: Label
 var nitro_label: Label
 var damage_label: Label
+var tire_condition_label: Label
 var near_miss_label: Label
 var near_miss_flash_remaining := 0.0
 var previous_opponent_pass_gaps: Array[float] = []
@@ -273,6 +276,28 @@ static func calculate_abs_brake_factor(brake_input: float, vehicle_speed: float,
 	var lateral_demand := absf(lateral_speed_input) / reference_slip
 	var intervention := clampf((lateral_demand - 0.85) / 0.9, 0.0, 1.0)
 	return 1.0 - intervention * 0.18
+
+static func calculate_tire_wear_rate(vehicle_speed: float, lateral_speed_input: float, brake_demand: float, drift: bool) -> float:
+	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
+	var slip_ratio := clampf(absf(lateral_speed_input) / 18.0, 0.0, 1.0)
+	var brake_ratio := clampf(brake_demand, 0.0, 1.0)
+	return speed_ratio * (0.012 + slip_ratio * 0.11 + (0.06 if drift else 0.0) + brake_ratio * 0.025)
+
+static func calculate_tire_temperature_step(current_temperature: float, vehicle_speed: float, lateral_speed_input: float, brake_demand: float, drift: bool, delta: float, ambient_temperature: float = 24.0) -> float:
+	if delta <= 0.0:
+		return current_temperature
+	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
+	var slip_ratio := clampf(absf(lateral_speed_input) / 18.0, 0.0, 1.0)
+	var brake_ratio := clampf(brake_demand, 0.0, 1.0)
+	var heat_rate := slip_ratio * 8.0 + brake_ratio * 5.0 + (3.0 if drift else 0.0)
+	var cooling_rate := maxf(current_temperature - ambient_temperature, 0.0) * (0.012 + speed_ratio * 0.025)
+	return clampf(current_temperature + (heat_rate - cooling_rate) * delta, ambient_temperature, 180.0)
+
+static func calculate_tire_condition_grip(wear_percent: float, temperature: float) -> float:
+	var wear_loss := clampf(wear_percent / 100.0, 0.0, 1.0) * 0.20
+	var cold_loss := clampf((55.0 - temperature) / 35.0, 0.0, 1.0) * 0.12
+	var hot_loss := clampf((temperature - 90.0) / 45.0, 0.0, 1.0) * 0.22
+	return clampf(1.0 - wear_loss - cold_loss - hot_loss, 0.55, 1.0)
 
 static func calculate_player_lateral_grip(vehicle_speed: float, drift: bool, brake_demand: float = 0.0) -> float:
 	# Grip eases down progressively at speed, while drift deliberately releases more rear grip.
@@ -2902,6 +2927,12 @@ func _build_hud() -> void:
 	info_column.add_child(nitro_label)
 	damage_label = Label.new()
 	damage_label.text = "DAMAGE 0%"
+	tire_condition_label = Label.new()
+	tire_condition_label.name = "TireConditionTelemetry"
+	tire_condition_label.text = "TYRES 100%  |  70°C"
+	tire_condition_label.add_theme_font_size_override("font_size", 14)
+	tire_condition_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
+	info_column.add_child(tire_condition_label)
 	damage_label.add_theme_font_size_override("font_size", 16)
 	damage_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
 	info_column.add_child(damage_label)
@@ -3211,10 +3242,14 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		var surface_point := _oval_point(angle) + _oval_side(angle) * lateral_offset
 		var wet_grip := calculate_wet_surface_grip(surface_point.x, surface_point.z)
 		current_wet_grip = wet_grip
+		tire_wear = clampf(tire_wear + calculate_tire_wear_rate(speed, lateral_velocity, brake_input, drift) * PHYSICS_STEP, 0.0, 100.0)
+		tire_temperature = calculate_tire_temperature_step(tire_temperature, speed, lateral_velocity, brake_input, drift, PHYSICS_STEP)
+		var tire_grip := calculate_tire_condition_grip(tire_wear, tire_temperature)
+		var combined_surface_grip := wet_grip * tire_grip
 		draft_multiplier = _calculate_player_slipstream_multiplier() if throttle > 0.0 and brake_input <= 0.0 else 1.0
 		physics_state = BicycleDynamics.step(physics_state, {
 			"throttle": throttle * calculate_traction_control_factor(throttle, speed, lateral_velocity, drift),
-			"surface_grip": wet_grip,
+			"surface_grip": combined_surface_grip,
 			"drag_multiplier": 1.0 / draft_multiplier / calculate_damage_drag_multiplier(damage),
 			"brake": brake_input * calculate_abs_brake_factor(brake_input, speed, lateral_velocity),
 			"steer": 0.0,
@@ -3225,7 +3260,7 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 
 		# Arcade lateral inertia: drift mode lowers lateral grip and lets the rear slide longer.
 		player_drift_blend = move_toward(player_drift_blend, 1.0 if drift else 0.0, (3.2 if drift else 2.2) * PHYSICS_STEP)
-		var lateral_grip := calculate_player_lateral_grip_blend(speed, player_drift_blend, brake_input) * wet_grip
+		var lateral_grip := calculate_player_lateral_grip_blend(speed, player_drift_blend, brake_input) * combined_surface_grip
 		var steering_authority := calculate_speed_sensitive_steering_factor(speed, drift) * calculate_damage_steering_factor(damage)
 		var target_lateral_velocity := calculate_player_lateral_target_velocity(steer_input, speed, drift) * steering_authority
 		var recovery_assist := calculate_countersteer_recovery_multiplier(steer_input, lateral_velocity, drift)
@@ -3418,6 +3453,9 @@ func _process(delta: float) -> void:
 	race_position_label.text = "POSITION %d/%d" % [_get_race_position(), opponent_cars.size() + 1]
 	nitro_label.text = "NITRO %d%%" % int(round(nitro_charge))
 	damage_label.text = "DAMAGE %d%%" % int(round(damage))
+	var tire_grip_percent := int(round(calculate_tire_condition_grip(tire_wear, tire_temperature) * 100.0))
+	tire_condition_label.text = "TYRES %d%%  |  %d°C  |  GRIP %d%%" % [100 - int(round(tire_wear)), int(round(tire_temperature)), tire_grip_percent]
+	tire_condition_label.add_theme_color_override("font_color", Color(1.0, 0.56, 0.28) if tire_grip_percent < 88 else Color(0.66, 0.81, 0.92))
 	nitro_gauge.value = nitro_charge
 	damage_gauge.value = damage
 	if completed_laps >= RACE_LAPS:
