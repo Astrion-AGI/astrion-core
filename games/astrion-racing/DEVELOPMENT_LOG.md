@@ -323,3 +323,9 @@
 - Reviewed the actual CI-rendered frame rather than relying only on scene smoke tests; the road and hero bodywork were too dark to read clearly.
 - Increased the shadowless track-light coverage and balanced ambient/exposure settings, lifted the procedural asphalt's dry/wet albedo, and added a bounded shadowless hero-vehicle fill light.
 - Added regressions for the floodlight envelope and hero fill light. The next CI rendered frame must be reviewed before treating the lighting adjustment as accepted.
+
+
+## 2026-12-27 — Hero vehicle rim-light refinement
+- Reviewed the CI-rendered night-scene frame after the first readability pass. The centered roof fill created a concentrated cyan hotspot while the dark metallic side body remained difficult to read.
+- Replaced it with paired low-mounted, low-power shadowless rim lights: cool blue on one flank and warm neutral on the other. This should reveal the sculpted body sides with less concentrated glare and bounded mobile lighting cost.
+- Added regression checks for both lights, their range, power ceiling and disabled shadows. The next rendered frame remains the acceptance check.
