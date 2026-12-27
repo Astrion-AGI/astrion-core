@@ -211,10 +211,14 @@ func _run_simulation() -> void:
 	# Exercise the final-lap boundary deterministically after the sustained driving segment.
 	# The full throttle segment above already exercises continuous player and AI movement;
 	# advancing to the final boundary here keeps CI fast without weakening finish-state checks.
-	race.queue_free()
-	var finish_race: Variant = load("res://scenes/main.tscn").instantiate()
-	root.add_child(finish_race)
-	finish_race.set_process(false)
+	# Reuse the already-constructed scene for the finish-boundary test instead of
+	# instantiating a second full city/venue/vehicle scene in the same headless process.
+	var finish_race: Variant = race
+	finish_race.paused = false
+	finish_race.race_finished = false
+	finish_race.physics_accumulator = 0.0
+	finish_race.collision_cooldown = 0.0
+	finish_race.completed_laps = RacingMain.RACE_LAPS - 1
 	finish_race.track_angle = TAU * float(RacingMain.RACE_LAPS) - 0.001
 	finish_race.physics_state["longitudinal_speed"] = 70.0
 	finish_race.speed = 70.0
@@ -236,13 +240,13 @@ func _run_simulation() -> void:
 
 	if _failed:
 		push_error("ASTRION Racing simulation failed: one or more assertions failed.")
-		race.queue_free()
+		finish_race.queue_free()
 		quit(1)
 		return
 
 	print("ASTRION visual budget: red_kerb_vertices=%d shared_box_materials=%d" % [red_kerb_vertices.size(), race._box_material_cache.size()])
 	print("ASTRION Racing simulation passed: scene construction, camera, HUD, lighting, kerbs, foliage variation, shared materials, AI movement, full lap, steering, braking and barrier response.")
-	race.queue_free()
+	finish_race.queue_free()
 	quit(0)
 
 func _assert(condition: bool, message: String) -> void:
