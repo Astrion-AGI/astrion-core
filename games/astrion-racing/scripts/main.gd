@@ -52,6 +52,8 @@ var countdown_remaining := START_COUNTDOWN_SECONDS
 var go_flash_remaining := 0.0
 var countdown_label: Label
 var start_light_meshes: Array[MeshInstance3D] = []
+var start_light_red_material: StandardMaterial3D
+var start_light_green_material: StandardMaterial3D
 var start_lights_green := false
 var lap_started_at := 0.0
 var completed_laps := 0
@@ -453,10 +455,7 @@ func _build_camera() -> void:
 func _set_start_lights(green: bool) -> void:
 	if start_light_meshes.is_empty():
 		return
-	var material := _material(Color(0.04, 1.0, 0.28), 0.18) if green else _material(Color(1.0, 0.035, 0.025), 0.18)
-	material.emission_enabled = true
-	material.emission = Color(0.02, 1.0, 0.16) if green else Color(1.0, 0.015, 0.008)
-	material.emission_energy_multiplier = 3.2
+	var material := start_light_green_material if green else start_light_red_material
 	for start_light in start_light_meshes:
 		start_light.material_override = material
 
@@ -1463,14 +1462,14 @@ func _build_start_arch() -> void:
 	sign.material_override = accent_material
 	arch.add_child(sign)
 
-	var red_light_material := _material(Color(1.0, 0.035, 0.025), 0.18)
-	red_light_material.emission_enabled = true
-	red_light_material.emission = Color(1.0, 0.015, 0.008)
-	red_light_material.emission_energy_multiplier = 3.2
-	var green_light_material := _material(Color(0.04, 1.0, 0.28), 0.18)
-	green_light_material.emission_enabled = true
-	green_light_material.emission = Color(0.02, 1.0, 0.16)
-	green_light_material.emission_energy_multiplier = 3.2
+	start_light_red_material = _material(Color(1.0, 0.035, 0.025), 0.18)
+	start_light_red_material.emission_enabled = true
+	start_light_red_material.emission = Color(1.0, 0.015, 0.008)
+	start_light_red_material.emission_energy_multiplier = 3.2
+	start_light_green_material = _material(Color(0.04, 1.0, 0.28), 0.18)
+	start_light_green_material.emission_enabled = true
+	start_light_green_material.emission = Color(0.02, 1.0, 0.16)
+	start_light_green_material.emission_energy_multiplier = 3.2
 	for light_index in range(5):
 		var start_light := MeshInstance3D.new()
 		start_light.name = "RaceStartLight%02d" % light_index
@@ -1479,7 +1478,7 @@ func _build_start_arch() -> void:
 		light_mesh.height = 0.54
 		start_light.mesh = light_mesh
 		start_light.position = Vector3(0.0, 8.82, -4.0 + float(light_index) * 2.0)
-		start_light.material_override = red_light_material
+		start_light.material_override = start_light_red_material
 		arch.add_child(start_light)
 		start_light_meshes.append(start_light)
 
@@ -2315,7 +2314,7 @@ func _cached_box_material(color: Color, roughness: float, metallic: float) -> St
 	_box_material_cache[cache_key] = material
 	return material
 
-	func _build_hud() -> void:
+func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 
