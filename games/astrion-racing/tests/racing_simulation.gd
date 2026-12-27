@@ -58,6 +58,8 @@ func _run_simulation() -> void:
 	_assert(race.difficulty_button != null and race.difficulty_button.text == "AI: NORMAL", "The default AI difficulty must be clearly shown.")
 	_assert(race.difficulty_button.has_theme_stylebox_override("normal"), "The AI control must use the premium glass HUD button treatment.")
 	_assert(race.find_child("RaceTelemetryPanel", true, false) != null, "The race telemetry must be grouped in a named HUD panel.")
+	_assert(race.find_child("SectorTimingLabel", true, false) != null or race.sector_label != null, "Live sector timing must be visible in the race HUD.")
+	_assert(RacingMain.calculate_sector_index(0.0) == 0 and RacingMain.calculate_sector_index(TAU / 3.0 + 0.01) == 1 and RacingMain.calculate_sector_index(TAU * 2.0 / 3.0 + 0.01) == 2, "The circuit must map progress into three deterministic timing sectors.")
 	_assert(race.find_child("NitroGauge", true, false) is ProgressBar, "Nitro charge must have a live visual gauge.")
 	_assert(race.find_child("DamageGauge", true, false) is ProgressBar, "Vehicle damage must have a live visual gauge.")
 	var minimap = race.find_child("RaceMinimap", true, false)
@@ -542,6 +544,27 @@ func _run_simulation() -> void:
 	_assert(race.speed < 40.0, "Opponent impact must reduce player speed.")
 	_assert(race.damage > damage_before_opponent, "Opponent impact must increase vehicle damage.")
 	race.opponent_cars[0].position = saved_opponent_position
+
+	# Verify three live timing sectors and best-split capture without a second scene.
+	race.track_angle = 0.0
+	race.race_elapsed = 0.0
+	race.sector_started_at = 0.0
+	race.sector_times[0] = -1.0
+	race.sector_times[1] = -1.0
+	race.sector_times[2] = -1.0
+	race.best_sector_times[0] = -1.0
+	race.best_sector_times[1] = -1.0
+	race.best_sector_times[2] = -1.0
+	race.race_elapsed = 10.0
+	race._record_sector_crossings(0.0, TAU / 3.0 + 0.01)
+	_assert(is_equal_approx(race.sector_times[0], 10.0) and is_equal_approx(race.best_sector_times[0], 10.0), "Sector one must record its split and best time at the first checkpoint.")
+	race.race_elapsed = 22.0
+	race._record_sector_crossings(TAU / 3.0 + 0.01, TAU * 2.0 / 3.0 + 0.01)
+	_assert(is_equal_approx(race.sector_times[1], 12.0), "Sector two must measure elapsed time from the previous checkpoint.")
+	race.race_elapsed = 33.0
+	race._record_sector_crossings(TAU * 2.0 / 3.0 + 0.01, TAU + 0.01)
+	_assert(is_equal_approx(race.sector_times[2], 11.0) and is_equal_approx(race.best_sector_times[2], 11.0), "Sector three must close the lap and preserve its best split.")
+	_assert(race.sector_label.text.contains("S1") and race.sector_label.text.contains("LIVE"), "The sector HUD must return to sector one and keep its live timer visible.")
 
 	# Exercise the final-lap boundary deterministically after the sustained driving segment.
 	# The full throttle segment above already exercises continuous player and AI movement;
