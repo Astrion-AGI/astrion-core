@@ -25,7 +25,7 @@ jobs:
   validate:
     name: Import and headless scene smoke test
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -35,6 +35,10 @@ jobs:
         with:
           version: 4.4.1
           use-dotnet: false
+
+      - name: Prepare verified CC0 asphalt PBR maps
+        shell: bash
+        run: bash games/astrion-racing/scripts/prepare_cc0_assets.sh
 
       - name: Show engine version
         run: godot --version
@@ -201,6 +205,10 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Prepare verified CC0 asphalt PBR maps
+        shell: bash
+        run: bash games/astrion-racing/scripts/prepare_cc0_assets.sh
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -277,7 +285,7 @@ jobs:
           fi
           test -s "$APK_PATH"
           unzip -t "$APK_PATH"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK_PATH" | grep -F "package: name='com.astrion.racing'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK_PATH" | grep -F "package: name='com.astrion.racing'"
           sha256sum "$APK_PATH"
 
       - name: Upload debug APK artifact

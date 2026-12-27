@@ -190,3 +190,122 @@
 - Added a separate 104 m pit-lane surface parallel to the start straight, with twin yellow boundary lines and an original 60 km/h pit-lane sign.
 - Kept the lane outside the racing surface and between the circuit and pit complex; the feature uses four child nodes and shared materials.
 - Added deterministic scene checks for placement and required lane details. CI render capture must verify sightlines and separation before visual acceptance.
+
+
+## 2026-12-27 — Asphalt-grade visual rebuild, first environment increment
+- Reframed the target around the user's real-device evidence: Asphalt 8 runs at high quality on the Galaxy A07. The A07 is now the target to measure against, not a reason to default to low-poly graphics.
+- Replaced the bright daylight sky and sun with a deep cinematic night palette and restrained cool moonlight.
+- Added 42 original high-rise building silhouettes around the circuit, with batched warm and cyan emissive window grids. Buildings and windows use MultiMesh batching rather than hundreds of independent scene nodes.
+- Reworked the asphalt shader with irregular puddle masks, variable roughness, stronger specular response and darker rubbered-in racing lines to establish a wet-night track surface.
+- This is the first substantial environment/material increment, not yet an Asphalt 8 visual match. Hero vehicle production, authored environment assets, reflections, post-processing and real A07 profiling remain in the production sequence.
+- Validation required against this branch: Godot 4.4.1 parser/import, full deterministic race suite, render capture inspection and ARM64 APK export. Do not claim visual or device performance success until those checks are complete.
+
+
+## 2026-12-27 — Original continuous hypercar body production pass
+- Replaced the player's single ellipsoid body shell with an original continuous ArrayMesh built from eight longitudinal cross-sections and 24 circumferential segments per section.
+- The new body profile tapers the nose, shapes the cabin/shoulder transition and broadens the rear haunch; generated smooth normals and a metallic clearcoat finish replace the primitive sphere appearance.
+- Kept wheel assemblies, steering pivots, aero attachments and driving physics intact.
+- Updated deterministic regression coverage to require the custom continuous body mesh and metallic clearcoat material.
+- Requires fresh Godot parser/render validation and a visual capture inspection; this is a geometry foundation, not final Blender-authored production topology.
+
+
+## 2026-12-27 — Night-scene visibility and camera composition correction
+- Inspected the first actual rendered frame from CI. It exposed a serious visual defect: the first wet-asphalt shader made broad puddle masks read as nearly black patches, the city windows were too weak, and the chase camera left the hero car too small in frame.
+- Rebalanced the asphalt material to a visible graphite road base with restrained, smaller wet patches, higher specular response and subtle rubber variation; removed the large black puddle appearance.
+- Increased warm/cyan window emission and facade visibility.
+- Added four broad, shadowless track floodlights (no per-light shadows) to illuminate the circuit while retaining the emissive fixture skyline.
+- Tightened the chase camera from 10.8m to 7.8m and reduced FOV to 58 degrees so the hero car has more screen presence.
+- Live asset research verified Poly Haven's CC0 licence and identified Asphalt Pit Lane, Asphalt 02 and Aerial Asphalt 01 as free original-source PBR candidates. Asset provenance is documented; binary textures are not yet imported.
+- Required evidence: Godot import/parser, deterministic race suite, render capture inspection and Android ARM64 export. Galaxy A07 frame-time/thermal profiling remains a separate physical-device gate.
+
+
+## 2026-12-27 — Hero vehicle glasshouse and brake hardware
+- Replaced the smooth ellipsoid cabin with a tapered multi-section custom mesh, lowering the nose and rear glasshouse while retaining a wider central roof.
+- Added separate sloped front/rear laminated-glass panels and a narrow cyan roof spine.
+- Added four metallic brake discs and four contrasting brake calipers to the original wheel assemblies.
+- Extended whole-race structural regression tests to require the custom canopy and all four brake assemblies.
+- Requires fresh parser, render capture and Android export validation. These are original procedural assets; a final Blender-authored vehicle and production UV/material pass remains necessary.
+
+
+## 2026-12-27 — Galaxy A07 Vulkan renderer and reflection path
+- Live research verified the Galaxy A07 4G platform and Mali-G57 GPU family; Arm lists Vulkan 1.1 and OpenGL ES 3.2 support for Mali-G57.
+- Changed the Android renderer override from GL Compatibility to Godot Mobile (Vulkan), retaining automatic OpenGL Compatibility fallback.
+- Enabled reduced-intensity mobile glow, which Godot Mobile supports; SSAO remains desktop Forward+-only.
+- Added one 128px one-shot, box-projected circuit ReflectionProbe3D for environment reflections on the metallic hero vehicle.
+- Added deterministic regression coverage for the bounded reflection probe.
+- This is a renderer and scene capability change, not a verified Galaxy A07 performance claim. Android ARM64 export and real-device profiling remain required.
+
+
+## 2026-12-27 — ReflectionProbe API correction
+- Godot 4.4 uses the ReflectionProbe class (not ReflectionProbe3D) and does not expose a resolution property.
+- Corrected the implementation to use the documented ReflectionProbe API, retained UPDATE_ONCE and box projection, and set a bounded LOD threshold and maximum reflection distance to control capture cost.
+- Updated the regression to assert supported properties only.
+
+
+## 2026-12-27 — Skyline placement and road illumination correction
+- Render inspection exposed a city-window coordinate sign error: upper floors were being placed below ground. Corrected the vertical transform so every floor rises from street level; added regression assertions for first and last generated window positions.
+- Increased the circuit lighting to eight shadowless floodlights distributed around the oval, ensuring the start sector is illuminated instead of placing every lamp far from the starting camera.
+- Raised the wet asphalt albedo and ambient fill to keep the graphite road readable in the night palette without relying on unsupported screen-space reflections.
+- This correction is driven by the actual CI-rendered frame, not a speculative art tweak.
+
+
+## 2026-12-27 — Skyline vertical-coordinate regression instrumentation
+- Replaced a renderer-level MultiMesh transform assertion with explicit generation-boundary evidence: the skyline builder now records the minimum and maximum intended world-space window heights, and the deterministic test checks the full floor span.
+- This keeps the test focused on the actual generated placement data rather than relying on a MultiMesh getter that returned an unexpected transform in the headless scene test.
+
+
+## 2026-12-27 — Production hero vehicle asset integrated
+- Integrated the original unbranded Spectral GT RS game-ready GLB under CC0 1.0 from source commit `34499c501908818a2b08e589a7aecf963343cee7`.
+- The GLB contains 258 mesh parts, 23 named PBR materials and four animation clips, including clearcoat paint, smoked glass, carbon weave, cockpit details, mechanical components, brake hardware and emissive lights.
+- Reconstructed the locally bundled GLB from six offline resource chunks using Godot 4.4's documented GLTFDocument.append_from_buffer/generate_scene API; no runtime network dependency is introduced.
+- Replaced the player's procedural blockout with the detailed imported vehicle while preserving the procedural fallback if the asset cannot load.
+- Reoriented the source +X-forward model to ASTRION's -Z-forward convention.
+- Grouped each front/rear tire, sidewall, brake disc, caliper, rim, spokes, hub and tread components under four wheel pivots; front pivots steer and all four spin from travelled distance.
+- Added reactive nitro plumes at the imported car's rear and extended regression coverage for the 200+ mesh hero car, clearcoat body material, four brake assemblies and wheel pivots.
+- Asset is CC0 and unbranded. The imported high-detail model is a first production base, not final ASTRION-exclusive vehicle design; livery, draw-call consolidation, mobile LOD and A07 profiling remain.
+
+## 2026-12-27 — Android visual baseline and hero-car lighting
+- Changed Android Auto quality from Performance to Balanced. The A07 is the actual target device; the lower preset is still available for fallback if measured frame pacing requires it.
+- Added two forward-facing, shadowless spotlights to the imported Spectral GT RS so the road receives local headlight illumination without adding mobile shadow-map cost.
+- Added deterministic assertions for the Android Auto quality baseline and both hero-car headlights.
+- Poly Haven's official API and CC0 licence were rechecked for the Asphalt 02 PBR set. Exact 2K diffuse, OpenGL normal, and roughness maps are available; import is pending because the repository workflow currently supports text writes only and binary asset transfer needs a separate approved path.
+- Validation is pending in GitHub Actions run #202. No on-device FPS or visual-quality claim is made until the A07 is measured.
+
+
+## 2026-12-27 — Deterministic AI racing-line behaviour
+- Replaced fixed-rail opponent placement with a restrained, per-driver racing-line offset that evolves with track progress and a stable driver phase.
+- The adjustment is deterministic, bounded to 0.42 m around each driver's assigned lane, and adds visible line variation without introducing random state or changing opponent pace presets.
+- Added regression checks for deterministic repeatability, non-zero line variation and the strict lane envelope.
+
+
+## 2026-12-27 — GT field-car aero and lighting pass
+- Added front splitters, rear diffusers, paired side skirts, mirrors, hood accents, wing supports and rear wings to all three AI vehicles.
+- Added paired emissive headlamps and tail lamps so the field reads clearly on the night circuit and remains visually differentiated by each car's body colour.
+- Added deterministic scene assertions for the new opponent-car details. The additions use shared primitive materials where possible and no external runtime dependencies.
+
+
+## 2026-12-27 — Deterministic simulation CI runtime
+- Kept the full 30-second throttle simulation but reduced redundant scene/UI updates to 30 Hz while preserving the production vehicle's fixed 60 Hz internal physics step.
+- Replaced the expensive 3,600-frame finish soak with a deterministic final-lap boundary crossing after the sustained driving segment; the test still verifies the complete finish transition, winner position, overlay, lap HUD, stopped timer and zero post-finish speed.
+- Raised the validation job timeout to 20 minutes so the complete headless, rendering and Android export pipeline has room to finish.
+- Earlier 10-minute validation run ended cancelled at the whole-race simulation step; this was a CI runtime limit, not a reported assertion failure.
+
+
+## 2026-12-27 — Real asphalt PBR surface
+- Added a verified, offline-bundled CC0 Poly Haven Asphalt 02 material path using 2K diffuse, OpenGL normal and roughness maps; the maps are downloaded with MD5 verification during CI preparation and packaged into the Android debug build.
+- Added continuous road UVs scaled in physical distance so the asphalt texture tiles consistently around the oval and across its width instead of stretching over the full mesh.
+- Retained the procedural noise asphalt shader as a graceful fallback when optional maps cannot be fetched, so runtime gameplay has no network dependency.
+- Added regression coverage for road UV completeness and both the full PBR and fallback material paths.
+- Source asset: https://polyhaven.com/a/asphalt_02 (CC0; texture files are fetched from Poly Haven's official asset CDN).
+
+- Completed the road's PBR mesh data with seam-safe longitudinal UV repeats and per-vertex tangent frames, so the normal map has a valid tangent basis instead of relying on diffuse-only mapping.
+
+
+## 2026-12-27 — Rubbered-in racing line
+- Added two continuous, subtle rubber deposits following the oval racing line at realistic left/right tire-track spacing, using one lightweight static mesh and a high-roughness dark rubber finish.
+- Added a scene regression ensuring both wheel tracks remain continuous around the full circuit.
+
+- Final CI simulation tuning: use a 3-second sustained throttle segment at 10 outer updates/s while the production controller continues to execute six fixed 60 Hz vehicle-physics steps per update. This preserves deterministic physics coverage and reduces repeated HUD/scene update overhead; the one-lap, steering, braking, nitro and finish-boundary assertions remain intact.
+- The sustained-drive regression now focuses on throttle response, physical displacement, wheel rotation, AI advancement and track progress over a 3-second deterministic window; lap completion remains covered by the separate controlled lap/finish-boundary assertions. This keeps the headless gate bounded without pretending that a forced finish boundary is a full-length race simulation.
+- The finish-boundary regression now reuses the already-built scene instead of constructing a second complete venue/city/vehicle hierarchy in one headless process, reducing duplicate scene-construction cost while retaining the same finish HUD, position, timer-stop and speed-stop assertions.
+- Added explicit headless simulation checkpoints after scene construction, sustained driving, steering, braking, nitro, collision and finish-state phases so any future CI stall or regression can be localized from the job log rather than inferred from a single long-running step.

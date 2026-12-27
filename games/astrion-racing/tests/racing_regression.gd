@@ -12,6 +12,10 @@ func _run_regressions() -> void:
 	assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 1.0, false, false), -1.0), "Right keyboard action must steer right.")
 	assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, false, false), 0.0), "Neutral steering must remain centered.")
 
+	assert(is_equal_approx(RacingMain.calculate_camera_fov(0.0, false), 62.0), "Chase camera must frame the hero car closely at low speed.")
+	assert(is_equal_approx(RacingMain.calculate_camera_fov(75.0, false), 70.0), "Camera FOV must widen progressively with speed.")
+	assert(is_equal_approx(RacingMain.calculate_camera_fov(20.0, true), 76.0), "Nitro must trigger a distinct speed-camera cue.")
+
 	var speed_after_three_seconds := RacingMain.calculate_speed(0.0, 1.0, 0.0, 3.0)
 	assert(is_equal_approx(speed_after_three_seconds, 18.0), "Acceleration must be progressive; 3 seconds should not reach top speed.")
 	var speed_after_five_seconds := RacingMain.calculate_speed(0.0, 1.0, 0.0, 5.0)
@@ -32,6 +36,6 @@ func _run_regressions() -> void:
 	assert(camera != null, "Race scene must create its chase camera.")
 	assert(camera.current, "Chase camera must be the active camera.")
 
-	print("ASTRION Racing regression checks passed: steering, acceleration, braking, coasting, speed cap and active camera.")
+	print("ASTRION Racing regression checks passed: steering, acceleration, braking, coasting, speed cap, speed-reactive camera framing and active camera.")
 	race_scene.queue_free()
 	quit()

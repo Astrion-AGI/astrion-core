@@ -6,7 +6,7 @@ config_version=5
 config/name="ASTRION Racing"
 config/icon="res://icon.svg"
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.3", "Forward Plus", "GL Compatibility")
+config/features=PackedStringArray("4.3", "Forward Plus", "Mobile")
 
 [display]
 window/size/viewport_width=1280
@@ -14,9 +14,10 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 
 [rendering]
-; High-end PC target; mobile override preserves broad compatibility for lower-end phones.
+; Desktop uses Forward+; Vulkan-capable Android devices use Mobile with automatic Compatibility fallback.
 renderer/rendering_method="forward_plus"
-renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method.mobile="mobile"
+rendering_device/fallback_to_opengl3=true
 textures/vram_compression/import_etc2_astc=true
 textures/default_filters/use_nearest_mipmap_filter=false
 environment/defaults/default_clear_color=Color(0.035, 0.055, 0.085, 1)

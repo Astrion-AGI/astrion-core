@@ -1,48 +1,60 @@
 # ASTRION Racing
 
-An original Android-first 3D arcade racing game, with a higher-fidelity PC target. The visual ambition is Asphalt 8-inspired quality, without copying its branding, vehicles, tracks, artwork, audio, or code.
+An original 3D arcade racing game for Android and PC. Its visual ambition is premium mobile-racing quality comparable to the user's Asphalt 8 reference, while retaining original ASTRION vehicles, circuits, presentation, audio and code.
 
-## Project decisions
-- Engine: Godot 4 (MIT-licensed).
-- 3D asset pipeline: Blender (GPL-licensed; exported game assets retain their own applicable licences).
-- Platforms: Android first; PC as a higher-fidelity target.
-- Initial budget: $0. No paid assets, subscriptions, APIs, or cloud services without explicit approval.
-- Graphics presets: Performance, Balanced, Ultra, with automatic recommendation and manual override. This is an initial lighting preset scaffold, not yet a full adaptive quality system.
-- Rendering: Forward+ desktop default; GL Compatibility mobile override for broader low-end device support.
-- Development support: E.V.O. for research and browser-assisted workflows; GitHub for source and durable milestones; free CI/cloud quotas only where available.
-- Device strategy: the game renders on the target Android device. The current Galaxy A07 is a test target, not the maximum graphics target.
+## Project constraints
 
-## Current milestone: physics-backed driving and Android debug build
-The project now has a reproducible ARM64 Android debug export pipeline. ASTRION Racing's first cloud-built APK was exported with Godot 4.4.1, signed with an ephemeral debug key, checked for ZIP integrity, verified by Android's signing tools, and confirmed to use package com.astrion.racing version 0.1.0. The original application icon and Android ETC2/ASTC texture-import setting are included.
+- Engine: Godot 4; Blender asset pipeline.
+- Budget: $0. No paid assets, APIs, subscriptions or metered services without explicit approval.
+- Platforms: Android first; PC higher-fidelity target.
+- The Samsung Galaxy A07 is a demonstrated Asphalt 8-capable target, not a reason to limit the art direction to low-poly graphics.
+- Use original or correctly licensed assets only. Record provenance and licence evidence.
+- CI, headless simulation and software-rendered captures are engineering gates, not proof of device-level visual quality or performance.
+- Do not request repeated APK downloads or phone tests. Batch physical-device acceptance until the agreed visual/gameplay quality gate is reached.
 
-The game contains a generated oval circuit, barriers, center markings, a start/finish stripe, a procedural low-poly sports car, three AI opponents and instanced trees. The production controller now uses a mass/engine-force/braking/aerodynamic-drag model, speed-sensitive lateral inertia, a reduced-grip DRIFT mode, a finite NITRO boost and barrier/opponent-impact damage that gradually reduces engine output. Player/opponent overlap triggers a collision response, speed loss and damage. Nitro now has twin emissive exhaust plumes and a speed-responsive chase-camera field of view. The experimental full bicycle tire-force model and pure-pursuit controller remain isolated research benchmarks rather than the live player controller. The HUD includes lap and best-lap timing, race position, pause/restart and graphics presets. Audio, advanced opponent tactics, detailed production art and real-device profiling remain outstanding.
+## Current implementation
 
-The latest ARM64 Android debug APK was exported by GitHub Actions run [#113](https://github.com/Astrion-AGI/astrion-core/actions/runs/51861411628). Download its `astrion-racing-android-debug` artifact [here](https://github.com/Astrion-AGI/astrion-core/actions/runs/51862211270/artifacts/17878500903) (expires 2027-01-01). The export, APK signature and ZIP integrity passed CI; physical-device installation and play testing remain open.
+The active development branch has moved beyond the original primitive-car prototype:
 
-## Milestones
-1. **Foundation:** isolated Godot project, procedural scene, basic keyboard driving and CI smoke test. Complete.
-2. **Touch-playable prototype:** on-screen driving controls, pause/restart, initial graphics presets, procedural oval circuit and lap progression. Implemented; headless Godot CI passed. Real-device validation remains open.
-3. **Playable vertical slice:** lap/best-lap timing, barrier and opponent collision response, damage, three AI opponents, race-position HUD, physics-backed acceleration/braking, drift handling, finite nitro boost and nitro visual feedback implemented. Physical-device validation, advanced opponent tactics and refined track boundaries remain.
-4. **Visual production:** original vehicle model, track art direction, materials, lighting, particles, post-processing.
-5. **Adaptive performance:** device profiling, frame-time monitoring, dynamic quality and resolution scaling.
-6. **Release engineering:** reproducible Android ARM64 debug export and APK validation passed in CI; physical-device testing, PC build and release signing remain.
+- Original unbranded Spectral GT RS hero vehicle integrated from a pinned CC0 source asset. The detailed model retains separate paint, glass, cockpit, aero, wheels, brakes, lights and mechanical parts.
+- Procedurally assembled night-city circuit with high-rise skyline, batched warm/cyan windows, track lighting, pit complex, grandstand, landscape, foliage, start arch, barriers, racing kerbs and a rubberized racing line.
+- Wet-look asphalt material pipeline with verified CC0 PBR maps prepared by CI and a procedural fallback.
+- Filmic world lighting, bounded one-shot reflection probe, and distinct desktop/mobile rendering choices.
+- Physics-backed acceleration, braking, lateral response, drift, nitro, damage and collision feedback.
+- Three AI opponents with deterministic lane selection, racing-line variation, drafting/overtake logic and Easy/Normal/Hard difficulty.
+- Animated player and opponent wheels, steerable front wheels, headlights, brake lights, exhaust/nitro effects and speed-reactive chase camera.
+- Lap/best-lap timing, race position, finish state, pause/restart, touch controls and graphics-quality selection.
+- Automated regression coverage for scene construction, vehicle assets, AI behaviour, steering direction, wheel animation, braking, nitro, collisions and whole-race completion.
 
-## Engineering rules
-- Keep all game work under `games/astrion-racing/`; do not disrupt E.V.O. or the business product.
-- Use original or correctly licensed assets only; record asset provenance and licence.
-- Never commit signing keys, tokens, passwords, or other secrets.
-- Do not publish, deploy, contact users, or incur paid usage without explicit approval.
-- Treat CI success as source/project validation, not proof of real-device graphics or performance.
+## Rendering direction
+
+- Desktop: Forward+ for higher-end effects.
+- Android: Godot Mobile on Vulkan-capable devices, with OpenGL Compatibility fallback retained.
+- Keep expensive desktop-only effects out of the mobile path.
+- Use instancing, shared materials, texture budgets and LODs to manage scene complexity.
+- Tune quality from measured frame time, memory and thermal behaviour rather than assumptions.
+
+The actual runtime renderer must be checked on the device; project settings alone do not prove which renderer the driver selected. See the Godot [renderer overview](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html) and [GPU optimization guide](https://docs.godotengine.org/en/stable/tutorials/performance/gpu_optimization.html).
+
+## Development and verification
+
+The GitHub Actions workflow performs Godot import/parser validation, main-scene smoke tests, deterministic driving and full-race simulation, isolated physics benchmarks, pure-pursuit AI regression and a software-rendered frame capture.
+
+A successful CI run demonstrates reproducible project-level checks only. It does not certify visual parity with Asphalt 8, sustained mobile frame rate, thermal stability or final touch ergonomics.
+
+The visual production roadmap and acceptance gates are in [VISUAL_PRODUCTION_ROADMAP.md](VISUAL_PRODUCTION_ROADMAP.md). Asset provenance and renderer research are in [ASSET_RESEARCH.md](ASSET_RESEARCH.md). The batch QA plan is in [QA_CHECKLIST.md](QA_CHECKLIST.md).
 
 ## Controls
-- Desktop: W/Up accelerate, S/Down brake/reverse, A/Left and D/Right steer.
-- Touch: hold the left/right arrows to steer; hold GO to accelerate; hold Brake to brake; hold DRIFT for a lower-grip slide; hold NITRO with throttle for a temporary boost.
-- Desktop: hold Shift to activate DRIFT and Space with throttle for NITRO.
-- Pause and Restart are available in the top-right HUD.
-- Graphics selector: Auto, Performance, Balanced, Ultra. Auto chooses Performance on Android and Balanced on other platforms; this is a conservative starting heuristic, not device benchmarking.
 
-## Free asset research and QA
-See [ASSET_RESEARCH.md](ASSET_RESEARCH.md) for CC0 candidate sources, renderer strategy and the asset-intake checklist. No third-party asset has been imported yet. See [QA_CHECKLIST.md](QA_CHECKLIST.md) for the pending Android device test plan.
+- Desktop: W/Up accelerate, S/Down brake, A/Left and D/Right steer.
+- Touch: hold left/right to steer; GO to accelerate; Brake to slow; DRIFT for reduced-grip slides; NITRO with throttle for a temporary boost.
+- Pause and Restart are available in the HUD.
+- AI difficulty and graphics quality can be changed in-game.
 
-## First run
-Open this folder in Godot 4. The project currently uses procedural primitives, so no external assets are required. The Android debug APK can be downloaded from the latest Actions artifact linked above. Physical-device installation, touch layout, rendering, controls and performance still require validation.
+## Release and safety rules
+
+- Keep Racing changes under `games/astrion-racing/`; do not disrupt E.V.O. or the business product.
+- Keep source assets, licence records and reproducible import steps with the project.
+- Never commit credentials, signing keys or private tokens.
+- No paid usage, external submissions, release signing, public deployment or merge without the applicable approval.
+- The current visual-completion work remains a draft proposal until its automated and review gates are satisfied.

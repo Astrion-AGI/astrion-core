@@ -1,7 +1,7 @@
 extends Node3D
 
-## Procedural oval circuit with a placeholder car, chase camera and touch HUD.
-## Replace primitive geometry with original art assets in later milestones.
+## Procedural night-city circuit with a detailed hero vehicle, chase camera and touch HUD.
+## Original hero vehicle, cinematic night circuit, chase camera and touch HUD.
 
 const ROAD_WIDTH := 18.0
 const TRACK_RADIUS_X := 112.0
@@ -16,6 +16,9 @@ const STEERING_RATE := 2.0
 const TAU := PI * 2.0
 const BicycleDynamics = preload("res://scripts/lab/bicycle_dynamics.gd")
 const PHYSICS_STEP := 1.0 / 60.0
+const CAMERA_BASE_FOV := 62.0
+const CAMERA_SPEED_FOV_GAIN := 8.0
+const CAMERA_NITRO_FOV := 76.0
 
 var speed := 0.0
 var steering := 0.0
@@ -41,6 +44,7 @@ var sun: DirectionalLight3D
 var pause_button: Button
 var difficulty_button: Button
 var difficulty_level := 1
+var ai_tactical_aggression := 0.75
 var paused := false
 var touch_accelerate := false
 var touch_brake := false
@@ -53,11 +57,21 @@ var opponent_angles: Array[float] = []
 var opponent_speeds: Array[float] = [48.0, 52.0, 56.0]
 const AI_SPEED_PRESETS: Array[Array] = [[40.0, 44.0, 48.0], [48.0, 52.0, 56.0], [54.0, 58.0, 62.0]]
 var opponent_offsets: Array[float] = [-3.4, 0.0, 3.4]
+var opponent_lane_offsets: Array[float] = []
+var opponent_actual_speeds: Array[float] = []
 var race_position_label: Label
 var nitro_label: Label
 var damage_label: Label
 var nitro_flames: Array[MeshInstance3D] = []
+var player_brake_lights: Array[MeshInstance3D] = []
+var player_brake_light_material: StandardMaterial3D
+var player_chassis_visual: Node3D
+var tire_smoke_emitters: Array[GPUParticles3D] = []
+var previous_speed := 0.0
+var chassis_pitch := 0.0
+var chassis_roll := 0.0
 var player_wheel_meshes: Array[MeshInstance3D] = []
+var player_wheel_spin_pivots: Array[Node3D] = []
 var player_front_wheel_pivots: Array[Node3D] = []
 var opponent_wheel_meshes: Array[Array] = []
 var race_finished := false
@@ -71,6 +85,11 @@ static func resolve_steering_input(left_action: float, right_action: float, left
 	input_value += (1.0 if left_touch else 0.0) - (1.0 if right_touch else 0.0)
 	return clampf(input_value, -1.0, 1.0)
 
+static func calculate_camera_fov(vehicle_speed: float, nitro_active: bool) -> float:
+	if nitro_active:
+		return CAMERA_NITRO_FOV
+	return CAMERA_BASE_FOV + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * CAMERA_SPEED_FOV_GAIN
+
 static func calculate_speed(current_speed: float, throttle: float, brake_input: float, delta: float) -> float:
 	# Brake takes priority if both pedals are held.
 	if brake_input > 0.0:
@@ -78,6 +97,53 @@ static func calculate_speed(current_speed: float, throttle: float, brake_input: 
 	if throttle > 0.0:
 		return minf(current_speed + ACCELERATION * throttle * delta, MAX_SPEED)
 	return move_toward(current_speed, 0.0, COAST_DECELERATION * delta)
+
+static func calculate_ai_lane_offset(base_offset: float, progress_angle: float, phase: float) -> float:
+	# Each driver makes a restrained, deterministic racing-line adjustment instead of
+	# following a perfectly fixed rail; the narrow amplitude keeps every car in-lane.
+	return base_offset + sin(progress_angle * 1.7 + phase) * 0.42
+
+static func choose_ai_tactical_lane(base_offset: float, current_offset: float, phase: float, player_gap: float, player_offset: float, nearby_offsets: Array[float]) -> float:
+	# Five predictable racing lanes provide passing room without random decisions.
+	# Current-lane bias and a phase-based tie-break prevent rapid left/right oscillation.
+	var candidates: Array[float] = [-5.4, -2.7, 0.0, 2.7, 5.4]
+	var preferred_side := signf(sin(phase))
+	var best_lane := clampf(base_offset, -5.4, 5.4)
+	var best_score := INF
+	for candidate in candidates:
+		var score := absf(candidate - base_offset) * 0.16 + absf(candidate - current_offset) * 0.34
+		score += absf(candidate - (base_offset + preferred_side * 0.35)) * 0.015
+		for occupied_offset in nearby_offsets:
+			if absf(candidate - occupied_offset) < 2.4:
+				score += 80.0
+		# Preserve a slipstream when safely behind; move off-line only in the close-range danger zone.
+		if absf(player_gap) < 12.0 and absf(candidate - player_offset) < 2.4:
+			score += 65.0 * (1.0 - absf(player_gap) / 12.0)
+		if score < best_score:
+			best_score = score
+			best_lane = candidate
+	return best_lane
+
+static func should_emit_drift_smoke(drift_active: bool, vehicle_speed: float) -> bool:
+	return drift_active and vehicle_speed > 12.0
+
+static func calculate_chassis_pitch(longitudinal_acceleration: float) -> float:
+	# Weight transfer is exaggerated slightly for readable arcade braking/acceleration cues.
+	return clampf(longitudinal_acceleration * 0.003, -0.085, 0.045)
+
+static func calculate_chassis_roll(steer_input: float, lateral_speed_input: float) -> float:
+	# Roll follows steering load and lateral slip, with a strict visual envelope.
+	return clampf(-steer_input * 0.055 - lateral_speed_input * 0.006, -0.075, 0.075)
+
+static func calculate_ai_draft_bonus(gap_ahead: float, lane_gap: float) -> float:
+	if gap_ahead < 4.0 or gap_ahead > 18.0 or lane_gap > 2.2:
+		return 0.0
+	return clampf((18.0 - gap_ahead) / 14.0 * 3.0, 0.0, 3.0)
+
+static func calculate_ai_overtake_bonus(gap_ahead: float, lane_gap: float) -> float:
+	if gap_ahead <= 0.0 or gap_ahead > 10.0 or lane_gap < 2.3:
+		return 0.0
+	return clampf((10.0 - gap_ahead) / 10.0 * 1.8, 0.0, 1.8)
 
 func _ready() -> void:
 	physics_parameters["max_speed"] = MAX_SPEED
@@ -88,6 +154,9 @@ func _ready() -> void:
 	_build_track()
 	_build_scenery()
 	_build_distant_landscape()
+	_build_city_skyline()
+	_build_track_lighting()
+	_build_circuit_reflection_probe()
 	_build_venue()
 	_build_start_arch()
 	_build_car()
@@ -104,8 +173,8 @@ func _build_camera() -> void:
 	camera.name = "PlayerChaseCamera"
 	# A tighter chase framing gives the original hero car more screen presence
 	# while retaining enough road visibility for high-speed corner entry.
-	camera.position = Vector3(0.0, 5.8, 10.8)
-	camera.fov = 64.0
+	camera.position = Vector3(0.0, 4.0, 7.0)
+	camera.fov = CAMERA_BASE_FOV
 	car.add_child(camera)
 	camera.look_at(car.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
 	camera.current = true
@@ -116,25 +185,25 @@ func _build_world() -> void:
 	world_environment.background_mode = Environment.BG_SKY
 	world_environment.sky = Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.12, 0.25, 0.46)
-	sky_material.sky_horizon_color = Color(0.68, 0.78, 0.86)
-	sky_material.ground_bottom_color = Color(0.075, 0.11, 0.12)
-	sky_material.ground_horizon_color = Color(0.28, 0.34, 0.32)
+	sky_material.sky_top_color = Color(0.006, 0.012, 0.035)
+	sky_material.sky_horizon_color = Color(0.045, 0.075, 0.12)
+	sky_material.ground_bottom_color = Color(0.008, 0.012, 0.022)
+	sky_material.ground_horizon_color = Color(0.025, 0.045, 0.07)
 	sky_material.sun_angle_max = 24.0
 	sky_material.sun_curve = 0.18
 	world_environment.sky.sky_material = sky_material
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	world_environment.ambient_light_color = Color(0.55, 0.64, 0.78)
-	world_environment.ambient_light_energy = 0.72
+	world_environment.ambient_light_color = Color(0.42, 0.52, 0.72)
+	world_environment.ambient_light_energy = 0.58
 	world.environment = world_environment
 	add_child(world)
 
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
-	sun.light_energy = 1.25
-	sun.light_color = Color(1.0, 0.94, 0.84)
-	sun.shadow_enabled = true
+	sun.rotation_degrees = Vector3(-24.0, -28.0, 0.0)
+	sun.light_energy = 0.22
+	sun.light_color = Color(0.34, 0.48, 0.78)
+	sun.shadow_enabled = false
 	add_child(sun)
 
 func _build_track() -> void:
@@ -150,12 +219,21 @@ func _build_track() -> void:
 	add_child(ground)
 
 	var road := MeshInstance3D.new()
+	road.name = "ASTRIONAsphaltRoad"
 	road.mesh = _make_oval_road_mesh()
-	var asphalt_shader := load("res://materials/asphalt.gdshader") as Shader
-	var asphalt_material := ShaderMaterial.new()
-	asphalt_material.shader = asphalt_shader
-	road.material_override = asphalt_material
+	road.material_override = _build_asphalt_material()
 	add_child(road)
+
+	# Subtle paired rubber deposits mark the preferred racing line without a costly decal system.
+	var rubber_line := MeshInstance3D.new()
+	rubber_line.name = "ASTRIONRubberizedRacingLine"
+	rubber_line.mesh = _make_rubber_line_mesh()
+	var rubber_material := _material(Color(0.16, 0.17, 0.18), 0.96)
+	rubber_material.metallic = 0.0
+	rubber_material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	rubber_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	rubber_line.material_override = rubber_material
+	add_child(rubber_line)
 
 	# Alternating racing kerbs make the track edges readable from the chase camera.
 	var kerb_red := MeshInstance3D.new()
@@ -199,10 +277,74 @@ func _build_track() -> void:
 	finish_line.material_override = _material(Color(0.96, 0.96, 0.9), 0.5)
 	add_child(finish_line)
 
+func _build_asphalt_material() -> Material:
+	# Prefer the bundled, CC0 Poly Haven PBR set; keep the procedural shader as an
+	# offline-safe fallback for editor sessions where the optional maps are absent.
+	const texture_root := "res://assets/textures/asphalt_02_2k/"
+	const diffuse_path := texture_root + "asphalt_02_diff_2k.jpg"
+	const normal_path := texture_root + "asphalt_02_nor_gl_2k.jpg"
+	const roughness_path := texture_root + "asphalt_02_rough_2k.jpg"
+	if ResourceLoader.exists(diffuse_path) and ResourceLoader.exists(normal_path) and ResourceLoader.exists(roughness_path):
+		var pbr := StandardMaterial3D.new()
+		pbr.albedo_texture = load(diffuse_path) as Texture2D
+		pbr.normal_enabled = true
+		pbr.normal_texture = load(normal_path) as Texture2D
+		pbr.normal_scale = 0.62
+		pbr.roughness_texture = load(roughness_path) as Texture2D
+		pbr.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		pbr.roughness = 0.88
+		pbr.metallic = 0.0
+		pbr.specular = 0.48
+		pbr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		pbr.cull_mode = BaseMaterial3D.CULL_DISABLED
+		return pbr
+	var asphalt_shader := load("res://materials/asphalt.gdshader") as Shader
+	var fallback := ShaderMaterial.new()
+	fallback.shader = asphalt_shader
+	return fallback
+
+func _make_rubber_line_mesh() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for wheel_track in range(2):
+		var lateral := -0.82 if wheel_track == 0 else 0.82
+		var base := vertices.size()
+		for index in range(TRACK_SEGMENTS + 1):
+			var angle := TAU * float(index) / float(TRACK_SEGMENTS)
+			var center := _oval_point(angle) + _oval_side(angle) * lateral
+			var side := _oval_side(angle)
+			vertices.append(center + side * 0.19 + Vector3.UP * 0.043)
+			vertices.append(center - side * 0.19 + Vector3.UP * 0.043)
+			normals.append(Vector3.UP)
+			normals.append(Vector3.UP)
+			if index < TRACK_SEGMENTS:
+				var first := base + index * 2
+				indices.append_array(PackedInt32Array([first, first + 2, first + 1, first + 1, first + 2, first + 3]))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var rubber_mesh := ArrayMesh.new()
+	rubber_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return rubber_mesh
+
 func _make_oval_road_mesh() -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
+	var uvs := PackedVector2Array()
+	var tangents := PackedFloat32Array()
+	var total_length := 0.0
+	for index in range(TRACK_SEGMENTS):
+		var angle := TAU * float(index) / float(TRACK_SEGMENTS)
+		var next_angle := TAU * float(index + 1) / float(TRACK_SEGMENTS)
+		total_length += _oval_point(angle).distance_to(_oval_point(next_angle))
+	# Round the longitudinal repeat count so the final UV meets the first at the seam.
+	var longitudinal_repeats := maxf(roundf(total_length / 4.0), 1.0)
+	var u_scale := longitudinal_repeats / total_length
+	var distance_along := 0.0
 	for index in range(TRACK_SEGMENTS):
 		var angle := TAU * float(index) / float(TRACK_SEGMENTS)
 		var next_angle := TAU * float(index + 1) / float(TRACK_SEGMENTS)
@@ -214,11 +356,28 @@ func _make_oval_road_mesh() -> ArrayMesh:
 		vertices.append(center - side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
 		vertices.append(next_center + next_side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
 		vertices.append(next_center - next_side * ROAD_WIDTH * 0.5 + Vector3.UP * 0.02)
+		var segment_length := center.distance_to(next_center)
+		var u_start := distance_along * u_scale
+		var u_end := (distance_along + segment_length) * u_scale
+		var v_repeat := ROAD_WIDTH / 4.0
+		uvs.append_array(PackedVector2Array([Vector2(u_start, 0.0), Vector2(u_start, v_repeat), Vector2(u_end, 0.0), Vector2(u_end, v_repeat)]))
+		var tangent := (next_center - center).normalized()
 		for unused in range(4):
 			normals.append(Vector3.UP)
+			tangents.append_array(PackedFloat32Array([tangent.x, tangent.y, tangent.z, -1.0]))
+		distance_along += segment_length
 		var base := index * 4
 		indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
-	return _array_mesh(vertices, normals, indices)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TANGENT] = tangents
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var road_mesh := ArrayMesh.new()
+	road_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return road_mesh
 
 func _make_kerb_mesh(color_index: int) -> ArrayMesh:
 	var vertices := PackedVector3Array()
@@ -449,8 +608,8 @@ func _build_distant_landscape() -> void:
 	mountain_instances.mesh = mountain_mesh
 	mountain_instances.instance_count = 24
 	var mountain_colors: Array[Color] = [
-		Color(0.19, 0.25, 0.31), Color(0.23, 0.29, 0.34),
-		Color(0.27, 0.32, 0.36), Color(0.16, 0.22, 0.29)
+		Color(0.09, 0.13, 0.17), Color(0.11, 0.15, 0.19),
+		Color(0.13, 0.17, 0.21), Color(0.075, 0.115, 0.16)
 	]
 	for index in range(24):
 		var angle := TAU * float(index) / 24.0
@@ -506,6 +665,141 @@ func _build_distant_landscape() -> void:
 	fixture_material.emission_energy_multiplier = 0.7
 	fixtures.material_override = fixture_material
 	add_child(fixtures)
+
+
+func _build_city_skyline() -> void:
+	# Original illuminated skyline: high-rise silhouettes and thousands of batched
+	# emissive windows create a dense night-race backdrop without per-window nodes.
+	var building_mesh := BoxMesh.new()
+	building_mesh.size = Vector3(1.0, 1.0, 1.0)
+	var building_batch := MultiMesh.new()
+	building_batch.transform_format = MultiMesh.TRANSFORM_3D
+	building_batch.use_colors = true
+	building_batch.mesh = building_mesh
+	const BUILDING_COUNT := 42
+	building_batch.instance_count = BUILDING_COUNT
+	var building_palette: Array[Color] = [
+		Color(0.075, 0.09, 0.13), Color(0.095, 0.11, 0.15),
+		Color(0.12, 0.13, 0.17), Color(0.065, 0.08, 0.12)
+	]
+	var window_mesh := BoxMesh.new()
+	window_mesh.size = Vector3(1.02, 1.12, 0.09)
+	var warm_transforms: Array[Transform3D] = []
+	var cool_transforms: Array[Transform3D] = []
+	var minimum_window_height := INF
+	var maximum_window_height := -INF
+	for index in range(BUILDING_COUNT):
+		var angle := TAU * float(index) / float(BUILDING_COUNT)
+		var radius := 224.0 + float((index * 13) % 7) * 8.0
+		var width := 10.0 + float((index * 7) % 5) * 2.4
+		var depth := 9.0 + float((index * 11) % 4) * 2.0
+		var height := 22.0 + float((index * 17) % 13) * 2.5
+		var center := Vector3(cos(angle) * radius, height * 0.5 - 0.5, sin(angle) * radius)
+		var facing := Basis(Vector3.UP, PI * 0.5 - angle)
+		var building_basis := facing.scaled(Vector3(width, height, depth))
+		building_batch.set_instance_transform(index, Transform3D(building_basis, center))
+		building_batch.set_instance_color(index, building_palette[index % building_palette.size()])
+		var floors := int(height / 2.6)
+		for floor_index in range(floors):
+			for column_index in range(3):
+				if (index * 17 + floor_index * 5 + column_index * 3) % 5 == 0:
+					continue
+				var local_window := Vector3(
+					(float(column_index) - 1.0) * width * 0.27,
+					0.0,
+					-depth * 0.5 - 0.06
+				)
+				var window_offset := facing * local_window
+				var window_position := Vector3(
+					center.x + window_offset.x,
+					1.7 + float(floor_index) * 2.45,
+					center.z + window_offset.z
+				)
+				minimum_window_height = minf(minimum_window_height, window_position.y)
+				maximum_window_height = maxf(maximum_window_height, window_position.y)
+				var window_transform := Transform3D(facing, window_position)
+				if (index + floor_index + column_index) % 4 == 0:
+					cool_transforms.append(window_transform)
+				else:
+					warm_transforms.append(window_transform)
+	var facade_material := _material(Color.WHITE, 0.82)
+	facade_material.vertex_color_use_as_albedo = true
+	var buildings := MultiMeshInstance3D.new()
+	buildings.name = "ASTRIONCityBuildings"
+	buildings.multimesh = building_batch
+	buildings.material_override = facade_material
+	add_child(buildings)
+
+	var warm_batch := MultiMesh.new()
+	warm_batch.transform_format = MultiMesh.TRANSFORM_3D
+	warm_batch.mesh = window_mesh
+	warm_batch.instance_count = warm_transforms.size()
+	for index in range(warm_transforms.size()):
+		warm_batch.set_instance_transform(index, warm_transforms[index])
+	var warm_material := StandardMaterial3D.new()
+	warm_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	warm_material.albedo_color = Color(1.0, 0.67, 0.29)
+	warm_material.emission_enabled = true
+	warm_material.emission = Color(1.0, 0.48, 0.13)
+	warm_material.emission_energy_multiplier = 4.2
+	var warm_windows := MultiMeshInstance3D.new()
+	warm_windows.name = "CityWindowsWarm"
+	warm_windows.multimesh = warm_batch
+	warm_windows.material_override = warm_material
+	warm_windows.set_meta("minimum_window_height", minimum_window_height)
+	warm_windows.set_meta("maximum_window_height", maximum_window_height)
+	add_child(warm_windows)
+
+	var cool_batch := MultiMesh.new()
+	cool_batch.transform_format = MultiMesh.TRANSFORM_3D
+	cool_batch.mesh = window_mesh
+	cool_batch.instance_count = cool_transforms.size()
+	for index in range(cool_transforms.size()):
+		cool_batch.set_instance_transform(index, cool_transforms[index])
+	var cool_material := StandardMaterial3D.new()
+	cool_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cool_material.albedo_color = Color(0.18, 0.68, 1.0)
+	cool_material.emission_enabled = true
+	cool_material.emission = Color(0.035, 0.34, 1.0)
+	cool_material.emission_energy_multiplier = 3.8
+	var cool_windows := MultiMeshInstance3D.new()
+	cool_windows.name = "CityWindowsCool"
+	cool_windows.multimesh = cool_batch
+	cool_windows.material_override = cool_material
+	add_child(cool_windows)
+
+
+func _build_track_lighting() -> void:
+	# Four broad, shadowless pools of practical circuit light illuminate the
+	# racing surface. Emissive fixtures remain visible between the light pools.
+	var lighting := Node3D.new()
+	lighting.name = "ASTRIONTrackLighting"
+	add_child(lighting)
+	for index in range(8):
+		var angle := TAU * float(index) / 8.0
+		var light := OmniLight3D.new()
+		light.name = "CircuitFloodlight" + str(index + 1)
+		light.position = _oval_point(angle) + Vector3.UP * 10.5
+		light.light_color = Color(0.72, 0.82, 1.0)
+		light.light_energy = 3.5
+		light.omni_range = 58.0
+		light.omni_attenuation = 1.25
+		light.shadow_enabled = false
+		lighting.add_child(light)
+
+
+func _build_circuit_reflection_probe() -> void:
+	# One low-resolution, one-shot cubemap gives metallic bodywork environment reflections.
+	var probe := ReflectionProbe.new()
+	probe.name = "ASTRIONCircuitReflectionProbe"
+	probe.position = Vector3(0.0, 10.0, 0.0)
+	probe.size = Vector3(300.0, 64.0, 400.0)
+	probe.mesh_lod_threshold = 1.5
+	probe.max_distance = 260.0
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.box_projection = true
+	probe.enable_shadows = false
+	add_child(probe)
 
 func _build_venue() -> void:
 	# A compact pit complex and grandstand turn the empty oval into a recognisable
@@ -743,12 +1037,240 @@ func _build_start_arch() -> void:
 	arch_title.rotation.y = -PI * 0.5
 	arch.add_child(arch_title)
 
+
+
+func _load_spectral_vehicle() -> Node3D:
+	# The CC0 GLB is stored as six local base64 resource chunks to keep each
+	# Git blob upload manageable; this reconstructs it offline with no network.
+	var encoded_glb := ""
+	for part_index in range(6):
+		var part_path := "res://assets/vehicles/spectral_gt_rs_game_ready.part%02d.b64" % (part_index + 1)
+		var part_text := FileAccess.get_file_as_string(part_path)
+		if part_text.is_empty():
+			push_warning("ASTRION hero vehicle data chunk missing: " + part_path)
+			return null
+		encoded_glb += part_text
+	var glb_bytes := Marshalls.base64_to_raw(encoded_glb)
+	if glb_bytes.is_empty():
+		push_warning("ASTRION hero vehicle data could not be decoded.")
+		return null
+	var document := GLTFDocument.new()
+	var state := GLTFState.new()
+	var parse_error := document.append_from_buffer(glb_bytes, "res://assets/vehicles/", state)
+	if parse_error != OK:
+		push_warning("ASTRION hero vehicle GLB import failed: " + error_string(parse_error))
+		return null
+	return document.generate_scene(state) as Node3D
+
+func _configure_spectral_vehicle_wheels(model: Node3D) -> void:
+	_group_spectral_wheel(model, "FrontLeftWheelPivot", "Front_Left_", true)
+	_group_spectral_wheel(model, "FrontRightWheelPivot", "Front_Right_", true)
+	_group_spectral_wheel(model, "RearLeftWheelPivot", "Rear_Left_", false)
+	_group_spectral_wheel(model, "RearRightWheelPivot", "Rear_Right_", false)
+
+func _group_spectral_wheel(model: Node3D, pivot_name: String, prefix: String, is_front: bool) -> void:
+	var tire := model.find_child(prefix + "Tire", true, false) as Node3D
+	if tire == null:
+		push_warning("ASTRION hero vehicle wheel component missing: " + prefix)
+		return
+	var pivot := Node3D.new()
+	pivot.name = pivot_name
+	pivot.position = tire.position
+	model.add_child(pivot)
+	var component_suffixes: Array[String] = [
+		"Tire", "Sidewall_Bead", "Brake_Disc", "Brake_Hat", "Brake_Caliper",
+		"Rim_Base", "Spoke_1", "Spoke_2", "Spoke_3", "Spoke_4", "Spoke_5", "Spoke_6",
+		"Hub", "Hub_Cap", "Tire_Block_1", "Tire_Block_2", "Tire_Block_3", "Tire_Block_4"
+	]
+	for suffix in component_suffixes:
+		var component := model.find_child(prefix + suffix, true, false) as Node3D
+		if component != null:
+			component.reparent(pivot, true)
+	player_wheel_spin_pivots.append(pivot)
+	if is_front:
+		player_front_wheel_pivots.append(pivot)
+
+func _build_drift_smoke() -> void:
+	# Two bounded GPU emitters keep drift feedback inexpensive on the mobile renderer.
+	var smoke_material := StandardMaterial3D.new()
+	smoke_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smoke_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smoke_material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	smoke_material.albedo_color = Color(0.62, 0.7, 0.8, 0.32)
+	var smoke_quad := QuadMesh.new()
+	smoke_quad.size = Vector2(0.46, 0.46)
+	smoke_quad.material = smoke_material
+	for x in [-0.94, 0.94]:
+		var smoke := GPUParticles3D.new()
+		smoke.name = "ASTRIONRearTireSmoke"
+		smoke.position = Vector3(x, 0.08, 1.32)
+		smoke.amount = 12
+		smoke.lifetime = 0.58
+		smoke.explosiveness = 0.0
+		smoke.randomness = 0.62
+		smoke.emitting = false
+		var process_material := ParticleProcessMaterial.new()
+		process_material.direction = Vector3(0.0, 0.28, 1.0)
+		process_material.spread = 24.0
+		process_material.gravity = Vector3(0.0, 0.42, 0.0)
+		process_material.initial_velocity_min = 0.45
+		process_material.initial_velocity_max = 1.35
+		process_material.scale_min = 0.18
+		process_material.scale_max = 0.42
+		process_material.color = Color(0.62, 0.7, 0.8, 0.32)
+		smoke.process_material = process_material
+		smoke.draw_pass_1 = smoke_quad
+		car.add_child(smoke)
+		tire_smoke_emitters.append(smoke)
+
+func _build_spectral_brake_lights() -> void:
+	# The imported GLB's tail optics remain art-driven; these ASTRION-owned emissive
+	# brake strips provide a reliable, reactive stop-light signal across renderers.
+	player_brake_light_material = _material(Color(0.8, 0.025, 0.035), 0.2)
+	player_brake_light_material.emission_enabled = true
+	player_brake_light_material.emission = Color(0.7, 0.015, 0.02)
+	player_brake_light_material.emission_energy_multiplier = 0.8
+	for x in [-0.72, 0.72]:
+		var lamp := MeshInstance3D.new()
+		lamp.name = "ASTRIONReactiveBrakeLamp"
+		var lamp_mesh := BoxMesh.new()
+		lamp_mesh.size = Vector3(0.42, 0.085, 0.055)
+		lamp.mesh = lamp_mesh
+		lamp.position = Vector3(x, 0.39, 2.22)
+		lamp.material_override = player_brake_light_material
+		car.add_child(lamp)
+		player_brake_lights.append(lamp)
+
+func _build_spectral_nitro_flames() -> void:
+	var flame_material := _material(Color(0.12, 0.62, 1.0), 0.22)
+	flame_material.emission_enabled = true
+	flame_material.emission = Color(0.08, 0.48, 1.0)
+	flame_material.emission_energy_multiplier = 3.0
+	for x in [-0.44, 0.44]:
+		var flame := MeshInstance3D.new()
+		flame.name = "NitroFlame"
+		var flame_mesh := CylinderMesh.new()
+		flame_mesh.top_radius = 0.015
+		flame_mesh.bottom_radius = 0.16
+		flame_mesh.height = 0.72
+		flame_mesh.radial_segments = 10
+		flame.mesh = flame_mesh
+		flame.rotation_degrees.x = 90.0
+		flame.position = Vector3(x, 0.28, 2.55)
+		flame.material_override = flame_material
+		flame.visible = false
+		car.add_child(flame)
+		nitro_flames.append(flame)
+
+func _make_hypercar_canopy_mesh() -> ArrayMesh:
+	# Cross-sections shape the low windscreen, wide shoulder, roof and tapered rear.
+	var profile: Array[Vector3] = [
+		Vector3(0.42, 0.78, -1.02),
+		Vector3(0.66, 1.08, -0.62),
+		Vector3(0.72, 1.24, -0.08),
+		Vector3(0.64, 1.10, 0.56),
+		Vector3(0.42, 0.76, 1.02)
+	]
+	var ring_segments := 20
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring_index in range(profile.size() - 1):
+		var first: Vector3 = profile[ring_index]
+		var second: Vector3 = profile[ring_index + 1]
+		for segment_index in range(ring_segments):
+			var angle_a := TAU * float(segment_index) / float(ring_segments)
+			var angle_b := TAU * float(segment_index + 1) / float(ring_segments)
+			var a := Vector3(first.x * cos(angle_a), 0.42 + (first.y - 0.42) * (0.5 + 0.5 * sin(angle_a)), first.z)
+			var b := Vector3(first.x * cos(angle_b), 0.42 + (first.y - 0.42) * (0.5 + 0.5 * sin(angle_b)), first.z)
+			var c := Vector3(second.x * cos(angle_a), 0.42 + (second.y - 0.42) * (0.5 + 0.5 * sin(angle_a)), second.z)
+			var d := Vector3(second.x * cos(angle_b), 0.42 + (second.y - 0.42) * (0.5 + 0.5 * sin(angle_b)), second.z)
+			surface.add_vertex(a)
+			surface.add_vertex(c)
+			surface.add_vertex(b)
+			surface.add_vertex(b)
+			surface.add_vertex(c)
+			surface.add_vertex(d)
+	surface.generate_normals()
+	return surface.commit()
+
+func _make_hypercar_body_mesh() -> ArrayMesh:
+	# Longitudinal profile: half-width, vertical radius and centre height,
+	# sampled from the pointed front splitter to the broad rear haunch.
+	var profile: Array[Vector3] = [
+		Vector3(0.36, 0.13, -2.38),
+		Vector3(0.72, 0.24, -2.08),
+		Vector3(0.98, 0.31, -1.48),
+		Vector3(1.04, 0.34, -0.72),
+		Vector3(1.02, 0.34, 0.42),
+		Vector3(0.98, 0.32, 1.35),
+		Vector3(0.88, 0.28, 2.02),
+		Vector3(0.62, 0.19, 2.36)
+	]
+	var ring_segments := 24
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring_index in range(profile.size() - 1):
+		var first: Vector3 = profile[ring_index]
+		var second: Vector3 = profile[ring_index + 1]
+		for segment_index in range(ring_segments):
+			var angle_a := TAU * float(segment_index) / float(ring_segments)
+			var angle_b := TAU * float(segment_index + 1) / float(ring_segments)
+			var a := Vector3(first.x * cos(angle_a), 0.20 + first.y * sin(angle_a), first.z)
+			var b := Vector3(first.x * cos(angle_b), 0.20 + first.y * sin(angle_b), first.z)
+			var c := Vector3(second.x * cos(angle_a), 0.20 + second.y * sin(angle_a), second.z)
+			var d := Vector3(second.x * cos(angle_b), 0.20 + second.y * sin(angle_b), second.z)
+			surface.add_vertex(a)
+			surface.add_vertex(b)
+			surface.add_vertex(c)
+			surface.add_vertex(b)
+			surface.add_vertex(d)
+			surface.add_vertex(c)
+	surface.generate_normals()
+	var result := surface.commit()
+	return result
+
 func _build_car() -> void:
 	car = Node3D.new()
 	add_child(car)
 
-	# Rounded continuous body shell replaces the old hard-edged rectangular slab.
-	_add_ellipsoid_part(car, "PlayerSculptedBody", Vector3(2.12, 0.58, 4.72), Vector3(0.0, 0.13, 0.0), Color(0.035, 0.28, 0.82), 0.22, 0.58)
+	# Production hero vehicle: original, unbranded CC0 sports-car asset with
+	# separate paint, glass, aero, cockpit, brake and wheel materials.
+	var spectral_model := _load_spectral_vehicle()
+	if spectral_model != null:
+		spectral_model.name = "ASTRION_SPECTRAL_GT_RS"
+		# The source asset faces +X; ASTRION's driving convention is -Z.
+		spectral_model.rotation.y = PI * 0.5
+		player_chassis_visual = Node3D.new()
+		player_chassis_visual.name = "PlayerChassisMotionPivot"
+		car.add_child(player_chassis_visual)
+		player_chassis_visual.add_child(spectral_model)
+		_build_spectral_brake_lights()
+		_build_drift_smoke()
+		_configure_spectral_vehicle_wheels(spectral_model)
+		_build_spectral_nitro_flames()
+		_build_vehicle_headlights()
+		# A dedicated clear-coated metallic hood blade keeps the hero livery consistent
+		# across GLTF importer/material variants while adding a readable specular accent.
+		var hood_livery := _add_ellipsoid_part(car, "ASTRIONMetallicHoodLivery", Vector3(0.72, 0.045, 1.05), Vector3(0.0, 0.49, -1.12), Color(0.025, 0.19, 0.68), 0.2, 0.78)
+		var hood_finish := hood_livery.material_override as StandardMaterial3D
+		hood_finish.clearcoat_enabled = true
+		hood_finish.clearcoat = 0.82
+		hood_finish.clearcoat_roughness = 0.12
+		return
+	# The procedural vehicle below remains a safe fallback if the CC0 asset cannot load.
+
+	# Original continuous multi-section hypercar shell with a tapered nose,
+	# sculpted shoulder volume and a wide rear haunch; no primitive sphere body.
+	var body_shell := MeshInstance3D.new()
+	body_shell.name = "PlayerSculptedBody"
+	body_shell.mesh = _make_hypercar_body_mesh()
+	var body_finish := _material(Color(0.025, 0.19, 0.68), 0.22)
+	body_finish.metallic = 0.72
+	body_finish.clearcoat_enabled = true
+	body_finish.clearcoat = 0.72
+	body_finish.clearcoat_roughness = 0.16
+	body_shell.material_override = body_finish
+	car.add_child(body_shell)
 	for x in [-0.94, 0.94]:
 		for z in [-1.38, 1.38]:
 			_add_ellipsoid_part(car, "WheelArch", Vector3(0.34, 0.34, 0.76), Vector3(x, 0.08, z), Color(0.035, 0.28, 0.82), 0.24, 0.58)
@@ -780,10 +1302,25 @@ func _build_car() -> void:
 	_add_ellipsoid_part(car, "SculptedFrontHood", Vector3(1.94, 0.18, 1.42), Vector3(0.0, 0.43, -1.45), Color(0.035, 0.28, 0.82), 0.22, 0.58)
 	_add_ellipsoid_part(car, "SculptedRearDeck", Vector3(1.88, 0.16, 0.94), Vector3(0.0, 0.42, 1.63), Color(0.035, 0.28, 0.82), 0.22, 0.58)
 
-	# A lower, tapered canopy creates a recognisable sports-coupe silhouette.
-	_add_ellipsoid_part(car, "DarkGlassCanopy", Vector3(1.5, 0.62, 1.92), Vector3(0.0, 0.68, 0.1), Color(0.018, 0.045, 0.075), 0.12, 0.3)
-	_add_box_part(car, Vector3(1.42, 0.38, 0.07), Vector3(0.0, 0.72, -0.88), Color(0.06, 0.13, 0.2), 0.12, 0.25, Vector3(-18.0, 0.0, 0.0))
-	_add_box_part(car, Vector3(1.38, 0.34, 0.07), Vector3(0.0, 0.72, 1.1), Color(0.06, 0.13, 0.2), 0.12, 0.25, Vector3(18.0, 0.0, 0.0))
+	# Tapered, multi-section glasshouse replaces the ellipsoid cabin block.
+	var canopy := MeshInstance3D.new()
+	canopy.name = "HypercarCanopy"
+	canopy.mesh = _make_hypercar_canopy_mesh()
+	var canopy_finish := _material(Color(0.012, 0.035, 0.062), 0.12)
+	canopy_finish.metallic = 0.58
+	canopy_finish.clearcoat_enabled = true
+	canopy_finish.clearcoat = 0.92
+	canopy_finish.clearcoat_roughness = 0.08
+	canopy.material_override = canopy_finish
+	car.add_child(canopy)
+	# Sloped laminated windshield and rear glass, inset into the canopy silhouette.
+	var glass_material := _material(Color(0.025, 0.12, 0.19), 0.1)
+	glass_material.metallic = 0.48
+	glass_material.clearcoat_enabled = true
+	glass_material.clearcoat = 0.85
+	_add_box_part(car, Vector3(1.22, 0.045, 0.58), Vector3(0.0, 0.78, -0.78), Color(0.025, 0.12, 0.19), 0.1, 0.52, Vector3(-34.0, 0.0, 0.0))
+	_add_box_part(car, Vector3(1.16, 0.04, 0.5), Vector3(0.0, 0.78, 0.76), Color(0.025, 0.12, 0.19), 0.1, 0.52, Vector3(34.0, 0.0, 0.0))
+	_add_box_part(car, Vector3(0.035, 0.025, 1.12), Vector3(0.0, 1.245, 0.0), Color(0.015, 0.72, 0.94), 0.24, 0.72)
 
 	_add_box_part(car, Vector3(2.02, 0.16, 0.22), Vector3(0.0, -0.03, -2.3), Color(0.018, 0.02, 0.026), 0.48)
 	_add_box_part(car, Vector3(2.02, 0.18, 0.24), Vector3(0.0, -0.04, 2.3), Color(0.018, 0.02, 0.026), 0.48)
@@ -802,17 +1339,19 @@ func _build_car() -> void:
 		headlight.material_override = headlight_material
 		car.add_child(headlight)
 
-	var taillight_material := _material(Color(0.8, 0.025, 0.035), 0.2)
-	taillight_material.emission_enabled = true
-	taillight_material.emission = Color(0.7, 0.015, 0.02)
+	player_brake_light_material = _material(Color(0.8, 0.025, 0.035), 0.2)
+	player_brake_light_material.emission_enabled = true
+	player_brake_light_material.emission = Color(0.7, 0.015, 0.02)
+	player_brake_light_material.emission_energy_multiplier = 0.8
 	for x in [-0.7, 0.7]:
 		var taillight := MeshInstance3D.new()
 		var taillight_mesh := BoxMesh.new()
 		taillight_mesh.size = Vector3(0.42, 0.12, 0.05)
 		taillight.mesh = taillight_mesh
 		taillight.position = Vector3(x, 0.28, 2.31)
-		taillight.material_override = taillight_material
+		taillight.material_override = player_brake_light_material
 		car.add_child(taillight)
+		player_brake_lights.append(taillight)
 
 	for x in [-1.0, 1.0]:
 		_add_box_part(car, Vector3(0.2, 0.13, 0.28), Vector3(x * 1.03, 0.62, -0.42), Color(0.025, 0.035, 0.05), 0.22, 0.35)
@@ -842,6 +1381,29 @@ func _build_car() -> void:
 			tire.material_override = tire_material
 			wheel_mount.add_child(tire)
 			player_wheel_meshes.append(tire)
+
+			var brake_disc := MeshInstance3D.new()
+			brake_disc.name = "BrakeDisc"
+			var disc_mesh := CylinderMesh.new()
+			disc_mesh.top_radius = 0.29
+			disc_mesh.bottom_radius = 0.29
+			disc_mesh.height = 0.055
+			disc_mesh.radial_segments = 32
+			brake_disc.mesh = disc_mesh
+			brake_disc.rotation_degrees.z = 90.0
+			brake_disc.position.x = signf(x) * 0.075
+			var disc_material := _material(Color(0.32, 0.36, 0.42), 0.3)
+			disc_material.metallic = 0.92
+			brake_disc.material_override = disc_material
+			wheel_mount.add_child(brake_disc)
+			var brake_caliper := MeshInstance3D.new()
+			brake_caliper.name = "BrakeCaliper"
+			var caliper_mesh := BoxMesh.new()
+			caliper_mesh.size = Vector3(0.12, 0.28, 0.16)
+			brake_caliper.mesh = caliper_mesh
+			brake_caliper.position = Vector3(signf(x) * 0.13, 0.13, 0.12)
+			brake_caliper.material_override = _material(Color(0.72, 0.035, 0.045), 0.28)
+			wheel_mount.add_child(brake_caliper)
 
 			var rim := MeshInstance3D.new()
 			var rim_mesh := TorusMesh.new()
@@ -917,6 +1479,22 @@ func _build_car() -> void:
 		nitro_flames.append(flame)
 
 
+func _build_vehicle_headlights() -> void:
+	# Twin forward-facing, shadowless spotlights illuminate nearby road geometry
+	# without the cost of real-time shadow maps on the mobile renderer.
+	for x in [-0.62, 0.62]:
+		var lamp := SpotLight3D.new()
+		lamp.name = "ASTRIONHeadlight"
+		lamp.position = Vector3(x, 0.34, -2.02)
+		lamp.rotation = Vector3.ZERO
+		lamp.light_color = Color(0.78, 0.88, 1.0)
+		lamp.light_energy = 3.8
+		lamp.spot_range = 82.0
+		lamp.spot_angle = 34.0
+		lamp.spot_angle_attenuation = 1.35
+		lamp.shadow_enabled = false
+		car.add_child(lamp)
+
 func _build_opponents() -> void:
 	# Three lightweight original AI cars keep the first race readable on mobile.
 	var colors: Array[Color] = [
@@ -961,18 +1539,67 @@ func _build_opponents() -> void:
 				rim.material_override = rim_material
 				opponent.add_child(rim)
 				opponent_wheels.append(rim)
+
+		# Aerodynamic details give every field car a readable GT silhouette.
+		var splitter := _add_box_part(opponent, Vector3(2.08, 0.07, 0.48), Vector3(0.0, -0.12, -1.98), Color(0.025, 0.032, 0.042), 0.42, 0.58)
+		splitter.name = "ASTRIONOpponentFrontSplitter"
+		var diffuser := _add_box_part(opponent, Vector3(1.72, 0.12, 0.42), Vector3(0.0, -0.12, 1.94), Color(0.025, 0.032, 0.042), 0.5, 0.48)
+		diffuser.name = "ASTRIONOpponentRearDiffuser"
+		for x in [-1.0, 1.0]:
+			var skirt := _add_box_part(opponent, Vector3(0.14, 0.16, 2.55), Vector3(x, -0.08, 0.0), Color(0.035, 0.045, 0.06), 0.46, 0.42)
+			skirt.name = "ASTRIONOpponentSideSkirt"
+			var wing_support := _add_box_part(opponent, Vector3(0.075, 0.42, 0.09), Vector3(x * 0.64, 0.62, 1.83), Color(0.045, 0.052, 0.065), 0.35, 0.7)
+			wing_support.name = "ASTRIONOpponentWingSupport"
+			var mirror := _add_box_part(opponent, Vector3(0.24, 0.13, 0.28), Vector3(x * 1.03, 0.48, -0.72), colors[index].darkened(0.18), 0.3, 0.32)
+			mirror.name = "ASTRIONOpponentMirror"
+		var rear_wing := _add_box_part(opponent, Vector3(2.02, 0.09, 0.42), Vector3(0.0, 0.86, 1.83), Color(0.035, 0.043, 0.055), 0.3, 0.72)
+		rear_wing.name = "ASTRIONOpponentRearWing"
+		var hood_accent := _add_box_part(opponent, Vector3(0.16, 0.025, 1.15), Vector3(0.0, 0.405, -0.32), colors[index].lightened(0.3), 0.3, 0.25)
+		hood_accent.name = "ASTRIONOpponentHoodAccent"
+		var headlight_material := _material(Color(0.68, 0.84, 1.0), 0.2)
+		headlight_material.emission_enabled = true
+		headlight_material.emission = Color(0.38, 0.68, 1.0)
+		headlight_material.emission_energy_multiplier = 2.2
+		var taillight_material := _material(Color(0.95, 0.035, 0.025), 0.22)
+		taillight_material.emission_enabled = true
+		taillight_material.emission = Color(1.0, 0.018, 0.008)
+		taillight_material.emission_energy_multiplier = 1.8
+		for x in [-0.62, 0.62]:
+			var headlight := _add_box_part(opponent, Vector3(0.48, 0.075, 0.07), Vector3(x, 0.36, -1.93), Color.WHITE, 0.2)
+			headlight.name = "ASTRIONOpponentHeadlight"
+			headlight.material_override = headlight_material
+			var taillight := _add_box_part(opponent, Vector3(0.46, 0.07, 0.06), Vector3(x, 0.34, 1.96), Color.WHITE, 0.2)
+			taillight.name = "ASTRIONOpponentTaillight"
+			taillight.material_override = taillight_material
 		add_child(opponent)
 		opponent_cars.append(opponent)
 		opponent_wheel_meshes.append(opponent_wheels)
 		opponent_angles.append(start_angles[index])
+		opponent_lane_offsets.append(opponent_offsets[index])
+		opponent_actual_speeds.append(opponent_speeds[index])
 		_update_opponent_pose(index)
 
-func _update_opponent_pose(index: int) -> void:
+func _update_opponent_pose(index: int, delta: float = 0.0) -> void:
 	var angle := opponent_angles[index] - PI * 0.5
 	var tangent := _oval_tangent(angle)
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
-	opponent_cars[index].position = center + side * opponent_offsets[index] + Vector3.UP * 0.65
+	var base_lane := calculate_ai_lane_offset(opponent_offsets[index], opponent_angles[index], float(index) * 2.1)
+	var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle)).length(), 1.0)
+	var player_gap := wrapf(track_angle - opponent_angles[index], -PI, PI) * local_radius
+	var nearby_offsets: Array[float] = []
+	for other_index in range(opponent_cars.size()):
+		if other_index == index:
+			continue
+		var other_gap := wrapf(opponent_angles[other_index] - opponent_angles[index], -PI, PI) * local_radius
+		if absf(other_gap) < 14.0:
+			nearby_offsets.append(opponent_lane_offsets[other_index])
+	var target_lane := choose_ai_tactical_lane(base_lane, opponent_lane_offsets[index], float(index) * 2.1, player_gap, lateral_offset, nearby_offsets)
+	if delta > 0.0:
+		opponent_lane_offsets[index] = move_toward(opponent_lane_offsets[index], target_lane, (3.0 + 4.5 * ai_tactical_aggression) * delta)
+	else:
+		opponent_lane_offsets[index] = target_lane
+	opponent_cars[index].position = center + side * opponent_lane_offsets[index] + Vector3.UP * 0.65
 	opponent_cars[index].rotation.y = atan2(-tangent.x, -tangent.z)
 
 func _update_opponent_poses(delta: float) -> void:
@@ -980,11 +1607,28 @@ func _update_opponent_poses(delta: float) -> void:
 		var angle := opponent_angles[index] - PI * 0.5
 		var derivative := Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle))
 		var local_radius := maxf(derivative.length(), 1.0)
-		opponent_angles[index] += opponent_speeds[index] * delta / local_radius
-		var wheel_step := opponent_speeds[index] * delta / 0.36
+		var draft_bonus := 0.0
+		var overtake_bonus := 0.0
+		for other_index in range(opponent_cars.size()):
+			if other_index == index:
+				continue
+			var gap_ahead := wrapf(opponent_angles[other_index] - opponent_angles[index], -PI, PI) * local_radius
+			var lane_gap := absf(opponent_lane_offsets[other_index] - opponent_lane_offsets[index])
+			draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(gap_ahead, lane_gap))
+			overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(gap_ahead, lane_gap))
+		# Treat the player as a real rival: draft behind them, then use an open
+		# adjacent lane and a short acceleration burst to attempt a clean pass.
+		var player_gap_ahead := wrapf(track_angle - opponent_angles[index], -PI, PI) * local_radius
+		var player_lane_gap := absf(lateral_offset - opponent_lane_offsets[index])
+		draft_bonus = maxf(draft_bonus, calculate_ai_draft_bonus(player_gap_ahead, player_lane_gap))
+		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap))
+		var target_speed := opponent_speeds[index] + (draft_bonus + overtake_bonus) * ai_tactical_aggression
+		opponent_actual_speeds[index] = move_toward(opponent_actual_speeds[index], target_speed, 2.4 * delta)
+		opponent_angles[index] += opponent_actual_speeds[index] * delta / local_radius
+		var wheel_step := opponent_actual_speeds[index] * delta / 0.36
 		for wheel in opponent_wheel_meshes[index]:
 			wheel.rotation.x += wheel_step
-		_update_opponent_pose(index)
+		_update_opponent_pose(index, delta)
 
 func _get_race_position() -> int:
 	var opponents_ahead := 0
@@ -1181,13 +1825,17 @@ func _cycle_difficulty() -> void:
 func _set_difficulty(index: int) -> void:
 	difficulty_level = clampi(index, 0, AI_SPEED_PRESETS.size() - 1)
 	opponent_speeds.assign(AI_SPEED_PRESETS[difficulty_level])
+	ai_tactical_aggression = [0.45, 0.75, 1.0][difficulty_level]
 	if difficulty_button != null:
 		var names := ["EASY", "NORMAL", "HARD"]
 		difficulty_button.text = "AI: " + names[difficulty_level]
 
+static func resolve_auto_quality_for_platform(is_android: bool) -> int:
+	# Android starts on Balanced; Performance remains selectable if profiling needs it.
+	return 2
+
 func _resolve_auto_quality() -> int:
-	# Conservative mobile default; the A07 is a test target, not a graphics ceiling.
-	return 1 if OS.get_name() == "Android" else 2
+	return resolve_auto_quality_for_platform(OS.get_name() == "Android")
 
 func _apply_quality(profile: int) -> void:
 	# Tiered visual effects: keep the Android Compatibility path conservative,
@@ -1196,25 +1844,26 @@ func _apply_quality(profile: int) -> void:
 	var is_desktop_forward := not is_android
 	var selected_profile := clampi(profile, 1, 3)
 
-	sun.shadow_enabled = selected_profile >= 2
+	# The night circuit is lit by practical shadowless floodlights; directional moon
+	# shadows create broad black bands across the racing surface and waste mobile GPU time.
+	sun.shadow_enabled = false
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if selected_profile >= 3 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.shadow_bias = 0.035 if selected_profile >= 3 else 0.06
 	sun.shadow_normal_bias = 1.2 if selected_profile >= 3 else 1.8
 	sun.light_energy = 1.15 if selected_profile == 1 else 1.25 if selected_profile == 2 else 1.35
 
-	world_environment.ambient_light_energy = 0.78 if selected_profile == 1 else 0.68 if selected_profile == 2 else 0.62
+	world_environment.ambient_light_energy = 0.92 if selected_profile == 1 else 0.86 if selected_profile == 2 else 0.8
 	world_environment.tonemap_exposure = 1.0 if selected_profile == 1 else 1.05 if selected_profile == 2 else 1.1
 	world_environment.tonemap_white = 1.0 if selected_profile == 1 else 1.15
 
 	# Glow makes emissive headlights, circuit fixtures and nitro plumes read as light.
-	# Compatibility mobile keeps this disabled until a device profile proves it affordable.
-	world_environment.glow_enabled = is_desktop_forward and selected_profile >= 2
-	world_environment.glow_intensity = 0.42 if selected_profile == 2 else 0.62
+	# Godot Mobile supports glow; Android uses reduced intensity pending on-device profiling.
+	world_environment.glow_enabled = selected_profile >= 2
+	world_environment.glow_intensity = (0.28 if is_android else 0.42) if selected_profile == 2 else (0.42 if is_android else 0.62)
 	world_environment.glow_strength = 0.75 if selected_profile == 2 else 0.9
 	world_environment.glow_bloom = 0.08 if selected_profile == 2 else 0.14
 
-	# SSAO adds contact depth to the desktop Ultra tier; it is deliberately excluded
-	# from Android's GL Compatibility renderer.
+	# SSAO adds contact depth to the desktop Ultra tier; it remains Forward+-only.
 	world_environment.ssao_enabled = is_desktop_forward and selected_profile >= 3
 	world_environment.ssao_radius = 1.4
 	world_environment.ssao_intensity = 1.25
@@ -1309,13 +1958,31 @@ func _resolve_vehicle_collisions(delta: float) -> void:
 		collision_cooldown = 0.65
 		return
 
-func _update_car_pose(_delta: float) -> void:
+func _update_car_pose(delta: float) -> void:
+	var longitudinal_acceleration := 0.0
+	if delta > 0.000001:
+		longitudinal_acceleration = (speed - previous_speed) / delta
+		previous_speed = speed
+	var target_pitch := calculate_chassis_pitch(longitudinal_acceleration)
+	var target_roll := calculate_chassis_roll(steering, lateral_velocity)
+	var response := clampf(delta * 5.5, 0.0, 1.0)
+	chassis_pitch = lerpf(chassis_pitch, target_pitch, response)
+	chassis_roll = lerpf(chassis_roll, target_roll, response)
+	if player_chassis_visual != null:
+		player_chassis_visual.rotation.x = chassis_pitch
+		player_chassis_visual.rotation.z = chassis_roll
 	var angle := track_angle - PI * 0.5
 	var tangent := _oval_tangent(angle)
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
 	car.position = center + side * lateral_offset + Vector3.UP * 0.65
-	car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.12 - lateral_velocity * 0.01
+	car.rotation.y = atan2(-tangent.x, -tangent.z) + steering * 0.12 + lateral_velocity * 0.01
+
+func _update_player_brake_lights(brake_input: float) -> void:
+	if player_brake_light_material == null:
+		return
+	# Brake lamps brighten sharply under pedal pressure, then return to tail-light glow.
+	player_brake_light_material.emission_energy_multiplier = 3.8 if brake_input > 0.05 else 0.8
 
 func _process(delta: float) -> void:
 	if paused or race_finished:
@@ -1330,6 +1997,7 @@ func _process(delta: float) -> void:
 		touch_right
 	)
 
+	var drift_active := touch_drift or Input.is_key_pressed(KEY_SHIFT)
 	var nitro_requested := touch_nitro or Input.is_key_pressed(KEY_SPACE)
 	var nitro_active := nitro_requested and throttle > 0.0 and nitro_charge > 0.0
 	if nitro_active:
@@ -1342,18 +2010,26 @@ func _process(delta: float) -> void:
 	race_elapsed += delta
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
 	for wheel_pivot in player_front_wheel_pivots:
-		wheel_pivot.rotation.y = -steering * 0.42
-	_step_player_physics(throttle, brake_input, steering, touch_drift or Input.is_key_pressed(KEY_SHIFT), nitro_active, delta)
+		wheel_pivot.rotation.y = steering * 0.42
+	_step_player_physics(throttle, brake_input, steering, drift_active, nitro_active, delta)
+	var drift_smoke_active := should_emit_drift_smoke(drift_active, speed)
+	for smoke in tire_smoke_emitters:
+		smoke.emitting = drift_smoke_active
+	_update_player_brake_lights(brake_input)
 	_update_car_pose(delta)
 	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
-	var target_fov := 72.0 + (8.0 if nitro_active else clampf(speed / MAX_SPEED, 0.0, 1.0) * 4.0)
+	var target_fov := calculate_camera_fov(speed, nitro_active)
 	camera.fov = lerpf(camera.fov, target_fov, minf(delta * 4.0, 1.0))
 	for flame in nitro_flames:
 		flame.visible = nitro_active
 	# Rotate the wheel meshes from travelled distance; no animation nodes or physics bodies needed.
 	var player_wheel_step := speed * delta / 0.39
-	for wheel in player_wheel_meshes:
-		wheel.rotation.x += player_wheel_step
+	if not player_wheel_spin_pivots.is_empty():
+		for wheel_pivot in player_wheel_spin_pivots:
+			wheel_pivot.rotation.z += player_wheel_step
+	else:
+		for wheel in player_wheel_meshes:
+			wheel.rotation.x += player_wheel_step
 	_update_opponent_poses(delta)
 	_resolve_vehicle_collisions(delta)
 	var crossed_lap := int(floor(maxf(track_angle, 0.0) / TAU))
