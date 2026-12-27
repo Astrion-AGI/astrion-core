@@ -154,23 +154,22 @@ static func calculate_ai_apex_offset(progress_angle: float, maximum_shift: float
 	return -clampf(maximum_shift, 0.0, 1.5) * corner_weight
 
 static func calculate_ai_lane_conflict_penalty(candidate_offset: float, occupied_offset: float, longitudinal_gap: float, relative_closing_speed: float = 0.0, safety_distance: float = 14.0) -> float:
-	# A car is a lane conflict only while it is close in both track distance and lateral space.
-	# Imminent convergence receives a stronger penalty than traffic that is pulling away.
+	# The signed gap determines which direction relative speed must point to create convergence.
 	if safety_distance <= 0.0 or absf(longitudinal_gap) >= safety_distance:
 		return 0.0
 	var lateral_weight := 1.0 - clampf((absf(candidate_offset - occupied_offset) - 1.4) / 1.0, 0.0, 1.0)
 	var longitudinal_weight := 1.0 - clampf(absf(longitudinal_gap) / safety_distance, 0.0, 1.0)
+	var closing_toward := relative_closing_speed * signf(longitudinal_gap)
 	var convergence_weight := 0.35
-	if relative_closing_speed < -0.5:
+	if closing_toward < -0.5:
+		# The gap is increasing: do not force an unnecessary lane change.
 		convergence_weight = 0.0
-	elif relative_closing_speed > 0.5:
-		# Time-to-contact makes a fast-closing rival more urgent than a distant,
-		# slowly converging car, while preserving a small baseline avoidance margin.
-		var time_to_contact := absf(longitudinal_gap) / relative_closing_speed
+	elif closing_toward > 0.5:
+		# Prioritize a genuinely converging rival by its estimated time to contact.
+		var time_to_contact := absf(longitudinal_gap) / closing_toward
 		var urgency := 1.0 - clampf(time_to_contact / 3.0, 0.0, 1.0)
 		convergence_weight = 0.2 + 0.8 * urgency
 	return 80.0 * lateral_weight * longitudinal_weight * convergence_weight
-
 static func choose_ai_tactical_lane(base_offset: float, current_offset: float, phase: float, player_gap: float, player_offset: float, nearby_offsets: Array[float], nearby_gaps: Array[float] = [], nearby_closing_speeds: Array[float] = [], player_closing_speed: float = 0.0) -> float:
 	# Five predictable racing lanes provide passing room without random decisions.
 	# Current-lane bias and a phase-based tie-break prevent rapid left/right oscillation.
