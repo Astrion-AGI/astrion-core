@@ -240,6 +240,19 @@ static func calculate_ai_corner_speed_limit(progress_angle: float, lateral_accel
 	var curvature_radius := radius_term / (TRACK_RADIUS_X * TRACK_RADIUS_Z)
 	return sqrt(maxf(curvature_radius, 0.0) * lateral_acceleration_limit)
 
+static func calculate_ai_lane_corner_speed_limit(progress_angle: float, lane_offset: float, center_speed_limit: float, top_speed: float = AI_SPEED_PROFILE_TOP_SPEED) -> float:
+	# The oval's positive lateral direction points outward: outer lanes have a
+	# larger path radius, while inner lanes must respect a tighter corner.
+	if center_speed_limit <= 0.0 or top_speed <= 0.0:
+		return 0.0
+	var angle := progress_angle - PI * 0.5
+	var sin_angle := sin(angle)
+	var cos_angle := cos(angle)
+	var radius_term := pow(pow(TRACK_RADIUS_X, 2.0) * sin_angle * sin_angle + pow(TRACK_RADIUS_Z, 2.0) * cos_angle * cos_angle, 1.5)
+	var center_radius := maxf(radius_term / (TRACK_RADIUS_X * TRACK_RADIUS_Z), 1.0)
+	var lane_radius := maxf(center_radius + clampf(lane_offset, -6.0, 6.0), center_radius * 0.25)
+	return clampf(center_speed_limit * sqrt(lane_radius / center_radius), 0.0, top_speed)
+
 static func calculate_ai_corner_brake(current_speed: float, corner_speed_limit: float) -> float:
 	# Convert the speed overshoot into a bounded brake-lamp demand shared with traffic braking.
 	return clampf(current_speed - corner_speed_limit, 0.0, 14.0)
@@ -1833,6 +1846,9 @@ func _update_opponent_poses(delta: float) -> void:
 		var corner_speed_limit := calculate_ai_corner_speed_limit(opponent_angles[index])
 		if index < opponent_speed_profiles.size():
 			corner_speed_limit = sample_ai_speed_profile(opponent_speed_profiles[index], opponent_angles[index])
+		corner_speed_limit = calculate_ai_lane_corner_speed_limit(
+			opponent_angles[index], opponent_lane_offsets[index], corner_speed_limit, driver_performance["top_speed"]
+		)
 		var corner_brake := calculate_ai_corner_brake(opponent_actual_speeds[index], corner_speed_limit)
 		target_speed = minf(target_speed, corner_speed_limit)
 		var visible_brake := maxf(traffic_brake, corner_brake)
