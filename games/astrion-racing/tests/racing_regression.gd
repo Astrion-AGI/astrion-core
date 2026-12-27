@@ -112,6 +112,22 @@ func _run_regressions() -> void:
 	var coasting_speed := RacingMain.calculate_speed(30.0, 0.0, 0.0, 1.0)
 	assert(coasting_speed < 30.0, "Coasting must reduce speed.")
 
+	var dry_surface_grip := RacingMain.calculate_wet_surface_grip(0.0, 0.0)
+	var puddle_grip_samples: Array[float] = []
+	for sample_x in range(-40, 41, 2):
+		for sample_z in range(-40, 41, 2):
+			puddle_grip_samples.append(RacingMain.calculate_wet_surface_grip(float(sample_x), float(sample_z)))
+	var minimum_wet_grip := 1.0
+	for sample_grip in puddle_grip_samples:
+		minimum_wet_grip = minf(minimum_wet_grip, sample_grip)
+	assert(dry_surface_grip <= 1.0 and dry_surface_grip >= 0.874, "Dry-to-wet grip mapping must remain bounded by the shader puddle mask.")
+	assert(minimum_wet_grip < 0.95, "The deterministic world-space puddle field must produce measurable wet-grip patches.")
+	assert(is_equal_approx(RacingMain.calculate_wet_surface_grip(12.5, -7.25), RacingMain.calculate_wet_surface_grip(12.5, -7.25)), "Wet grip sampling must be deterministic.")
+	var dry_tire_forces := BicycleDynamics.calculate_tire_forces(BicycleDynamics.default_state(), 0.0, BicycleDynamics.default_parameters(), false, 0.0, 0.0, 1.0)
+	var wet_tire_forces := BicycleDynamics.calculate_tire_forces(BicycleDynamics.default_state(), 0.0, BicycleDynamics.default_parameters(), false, 0.0, 0.0, 0.88)
+	assert(wet_tire_forces["front_limit"] < dry_tire_forces["front_limit"] and wet_tire_forces["rear_limit"] < dry_tire_forces["rear_limit"], "Wet surface grip must reduce both axle friction-circle limits.")
+	assert(RacingMain.calculate_player_lateral_grip_blend(60.0, 0.0) * 0.88 < RacingMain.calculate_player_lateral_grip_blend(60.0, 0.0), "Wet patches must reduce lateral grip during high-speed cornering.")
+
 	var asphalt_shader_source := FileAccess.get_file_as_string("res://materials/asphalt.gdshader")
 	assert(asphalt_shader_source.contains("ripple_a") and asphalt_shader_source.contains("ripple_b"), "Wet asphalt must retain layered animated puddle ripples.")
 	assert(asphalt_shader_source.contains("dFdx(ripple_height)") and asphalt_shader_source.contains("dFdy(ripple_height)"), "Wet puddle ripples must perturb the specular normal response.")
