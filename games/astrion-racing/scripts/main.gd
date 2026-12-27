@@ -448,7 +448,7 @@ static func calculate_ai_overtake_lane_target(current_lane: float, blocker_lane:
 	var commitment := clampf(approach_factor * closing_factor * patience_factor, 0.0, 1.0)
 	return lerpf(current_lane, target_lane, commitment)
 
-static func calculate_ai_safe_overtake_lane(candidate_lane: float, current_lane: float, traffic_lanes: Array[float], traffic_gaps: Array[float], ignored_traffic_index: int = -1) -> float:
+static func calculate_ai_safe_overtake_lane(candidate_lane: float, current_lane: float, traffic_lanes: Array, traffic_gaps: Array, ignored_traffic_index: int = -1) -> float:
 	# Reject a pass lane if another nearby vehicle occupies the same lateral corridor.
 	if traffic_lanes.size() != traffic_gaps.size():
 		return current_lane
