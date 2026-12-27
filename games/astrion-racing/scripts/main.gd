@@ -299,6 +299,7 @@ static func sample_ai_speed_profile(profile: Array[float], progress_angle: float
 		return 0.0
 	# Interpolate between neighboring cyclic samples so AI throttle/brake targets
 	# change continuously instead of stepping at each profile boundary.
+	# The final sample blends back into index zero to keep the lap seam smooth.
 	var wrapped_angle := fposmod(progress_angle, TAU)
 	var sample_position := wrapped_angle / TAU * float(profile.size())
 	var lower_index := int(floor(sample_position)) % profile.size()
