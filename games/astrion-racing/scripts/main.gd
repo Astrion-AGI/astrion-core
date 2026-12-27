@@ -239,6 +239,12 @@ static func calculate_ai_corner_brake(current_speed: float, corner_speed_limit: 
 	# Convert the speed overshoot into a bounded brake-lamp demand shared with traffic braking.
 	return clampf(current_speed - corner_speed_limit, 0.0, 14.0)
 
+static func calculate_ai_speed_response(current_speed: float, target_speed: float, acceleration_limit: float, braking_limit: float) -> float:
+	# Use each rival's own powertrain and brake capability rather than one shared response.
+	if target_speed < current_speed:
+		return maxf(braking_limit, 0.0)
+	return maxf(acceleration_limit, 0.0) * 0.32
+
 static func calculate_ai_driver_performance(driver_index: int) -> Dictionary:
 	# Distinct deterministic driving capabilities create recognizable rival styles.
 	match driver_index:
@@ -297,9 +303,15 @@ static func calculate_ai_cyclic_speed_profile(sample_count: int = AI_SPEED_PROFI
 static func sample_ai_speed_profile(profile: Array[float], progress_angle: float) -> float:
 	if profile.is_empty():
 		return 0.0
+	# Interpolate between neighboring cyclic samples so AI throttle/brake targets
+	# change continuously instead of stepping at each profile boundary.
+	# The final sample blends back into index zero to keep the lap seam smooth.
 	var wrapped_angle := fposmod(progress_angle, TAU)
-	var sample_index := clampi(int(wrapped_angle / TAU * float(profile.size())), 0, profile.size() - 1)
-	return profile[sample_index]
+	var sample_position := wrapped_angle / TAU * float(profile.size())
+	var lower_index := int(floor(sample_position)) % profile.size()
+	var upper_index := (lower_index + 1) % profile.size()
+	var blend: float = sample_position - floor(sample_position)
+	return lerpf(profile[lower_index], profile[upper_index], blend)
 
 func _ready() -> void:
 	opponent_speed_profiles.clear()
@@ -1802,6 +1814,7 @@ func _update_opponent_poses(delta: float) -> void:
 		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap))
 		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, opponent_actual_speeds[index] - speed))
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
+		var driver_performance := calculate_ai_driver_performance(index)
 		var target_speed := opponent_speeds[index] + (draft_bonus + overtake_bonus) * driver_aggression - traffic_brake
 		# Slow for the circuit's tighter elliptical bends; accelerate more gently than braking.
 		var corner_speed_limit := calculate_ai_corner_speed_limit(opponent_angles[index])
@@ -1811,7 +1824,12 @@ func _update_opponent_poses(delta: float) -> void:
 		target_speed = minf(target_speed, corner_speed_limit)
 		var visible_brake := maxf(traffic_brake, corner_brake)
 		opponent_brake_light_materials[index].emission_energy_multiplier = calculate_ai_brake_light_intensity(visible_brake)
-		var speed_response := 9.0 if target_speed < opponent_actual_speeds[index] else 2.4
+		var speed_response := calculate_ai_speed_response(
+			opponent_actual_speeds[index],
+			target_speed,
+			driver_performance["acceleration"],
+			driver_performance["braking"]
+		)
 		opponent_actual_speeds[index] = move_toward(opponent_actual_speeds[index], target_speed, speed_response * delta)
 		opponent_angles[index] += opponent_actual_speeds[index] * delta / local_radius
 		var wheel_step := opponent_actual_speeds[index] * delta / 0.36
