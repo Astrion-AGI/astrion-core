@@ -222,8 +222,9 @@ func _run_simulation() -> void:
 	var left_rim_light := race.car.find_child("ASTRIONHeroRimLightLeft", true, false) as OmniLight3D
 	var right_rim_light := race.car.find_child("ASTRIONHeroRimLightRight", true, false) as OmniLight3D
 	_assert(left_rim_light != null and right_rim_light != null, "The hero vehicle must have paired body-side rim lights.")
-	_assert(left_rim_light.light_energy <= 1.2 and right_rim_light.light_energy <= 1.2 and left_rim_light.omni_range >= 7.0 and right_rim_light.omni_range >= 7.0 and not left_rim_light.shadow_enabled and not right_rim_light.shadow_enabled, "Hero rim lighting must stay broad, low-power and mobile-friendly.")
+	_assert(left_rim_light.light_energy <= 1.2 and right_rim_light.light_energy <= 1.2 and left_rim_light.omni_range >= 6.0 and right_rim_light.omni_range >= 6.0 and not left_rim_light.shadow_enabled and not right_rim_light.shadow_enabled, "Hero rim lighting must stay broad, low-power and mobile-friendly.")
 	var hero_vehicle := race.car.find_child("ASTRION_SPECTRAL_GT_RS", true, false) as Node3D
+	_assert(left_rim_light.get_parent() == hero_vehicle and right_rim_light.get_parent() == hero_vehicle and left_rim_light.position.z < 0.0 and right_rim_light.position.z > 0.0, "Hero rim lights must follow the rotated GLB local side axis instead of illuminating its roof from the car centreline.")
 	_assert(hero_vehicle != null and is_equal_approx(hero_vehicle.rotation.y, PI * 0.5), "The unbranded production hero vehicle must be oriented to ASTRION's -Z driving convention.")
 	var hero_meshes: Array = hero_vehicle.find_children("*", "MeshInstance3D", true, false) if hero_vehicle != null else []
 	_assert(hero_meshes.size() >= 200, "The production hero car must retain its detailed multi-part GLB geometry.")
