@@ -265,9 +265,9 @@ func _run_simulation() -> void:
 	var second_ai_body := race.opponent_cars[1].find_child("OpponentSculptedBody", true, false) as MeshInstance3D
 	var first_ai_canopy := race.opponent_cars[0].find_child("OpponentGlassCanopy", true, false) as MeshInstance3D
 	var second_ai_canopy := race.opponent_cars[1].find_child("OpponentGlassCanopy", true, false) as MeshInstance3D
-	_assert(first_ai_body != null and first_ai_body.mesh is ArrayMesh and second_ai_body.mesh == first_ai_body.mesh, "AI rivals must share the sculpted multi-section body mesh to preserve geometry quality without duplicating uploads.")
-	_assert(first_ai_canopy != null and first_ai_canopy.mesh is ArrayMesh and second_ai_canopy.mesh == first_ai_canopy.mesh, "AI rivals must share the tapered hypercar canopy mesh.")
-	_assert(first_ai_body.material_override != second_ai_body.material_override, "Each rival must retain its own paint material and identity.")
+	_assert(first_ai_body != null and second_ai_body != null and first_ai_body.mesh is ArrayMesh and second_ai_body.mesh == first_ai_body.mesh, "AI rivals must share the sculpted multi-section body mesh to preserve geometry quality without duplicating uploads.")
+	_assert(first_ai_canopy != null and second_ai_canopy != null and first_ai_canopy.mesh is ArrayMesh and second_ai_canopy.mesh == first_ai_canopy.mesh, "AI rivals must share the tapered hypercar canopy mesh.")
+	_assert(first_ai_body != null and second_ai_body != null and first_ai_body.material_override != second_ai_body.material_override, "Each rival must retain its own paint material and identity.")
 	var ai_headlight_beam := race.opponent_cars[0].find_child("ASTRIONOpponentHeadlightBeam", true, false) as SpotLight3D
 	_assert(ai_headlight_beam != null and ai_headlight_beam.spot_range >= 30.0 and ai_headlight_beam.spot_angle >= 40.0 and not ai_headlight_beam.shadow_enabled, "Each AI car must cast a broad shadowless headlight beam with a mobile-friendly light budget.")
 	var ai_front_lamps := 0
