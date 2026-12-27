@@ -171,6 +171,24 @@ static func calculate_ai_corner_speed_limit(progress_angle: float, lateral_accel
 	var curvature_radius := radius_term / (TRACK_RADIUS_X * TRACK_RADIUS_Z)
 	return sqrt(maxf(curvature_radius, 0.0) * lateral_acceleration_limit)
 
+static func calculate_ai_corner_brake(current_speed: float, corner_speed_limit: float) -> float:
+	# Convert the speed overshoot into a bounded brake-lamp demand shared with traffic braking.
+	return clampf(current_speed - corner_speed_limit, 0.0, 14.0)
+
+static func calculate_ai_preview_corner_speed_limit(progress_angle: float, local_radius: float, lookahead_distance: float = 55.0, braking_deceleration: float = 9.0) -> float:
+	# Preview the tightest bend and propagate its speed limit backwards through braking distance.
+	var safe_speed := calculate_ai_corner_speed_limit(progress_angle)
+	if lookahead_distance <= 0.0 or braking_deceleration <= 0.0:
+		return safe_speed
+	var sample_radius := maxf(local_radius, 1.0)
+	for sample_index in range(1, 9):
+		var distance_ahead := lookahead_distance * float(sample_index) / 8.0
+		var sample_angle := progress_angle + distance_ahead / sample_radius
+		var corner_speed := calculate_ai_corner_speed_limit(sample_angle)
+		var braking_envelope := sqrt(corner_speed * corner_speed + 2.0 * braking_deceleration * distance_ahead)
+		safe_speed = minf(safe_speed, braking_envelope)
+	return safe_speed
+
 func _ready() -> void:
 	physics_parameters["max_speed"] = MAX_SPEED
 	physics_state = BicycleDynamics.default_state()
@@ -1655,8 +1673,11 @@ func _update_opponent_poses(delta: float) -> void:
 		traffic_brake = maxf(traffic_brake, calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, opponent_actual_speeds[index] - speed))
 		var target_speed := opponent_speeds[index] + (draft_bonus + overtake_bonus) * ai_tactical_aggression - traffic_brake
 		# Slow for the circuit's tighter elliptical bends; accelerate more gently than braking.
-		target_speed = minf(target_speed, calculate_ai_corner_speed_limit(opponent_angles[index]))
-		opponent_brake_light_materials[index].emission_energy_multiplier = calculate_ai_brake_light_intensity(traffic_brake)
+		var corner_speed_limit := calculate_ai_preview_corner_speed_limit(opponent_angles[index], local_radius)
+		var corner_brake := calculate_ai_corner_brake(opponent_actual_speeds[index], corner_speed_limit)
+		target_speed = minf(target_speed, corner_speed_limit)
+		var visible_brake := maxf(traffic_brake, corner_brake)
+		opponent_brake_light_materials[index].emission_energy_multiplier = calculate_ai_brake_light_intensity(visible_brake)
 		var speed_response := 9.0 if target_speed < opponent_actual_speeds[index] else 2.4
 		opponent_actual_speeds[index] = move_toward(opponent_actual_speeds[index], target_speed, speed_response * delta)
 		opponent_angles[index] += opponent_actual_speeds[index] * delta / local_radius
