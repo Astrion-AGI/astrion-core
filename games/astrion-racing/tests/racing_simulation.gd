@@ -403,7 +403,10 @@ func _run_simulation() -> void:
 	var canopies := race.find_child("TreeCanopies", true, false) as MultiMeshInstance3D
 	_assert(canopies != null and canopies.multimesh.use_colors, "Instanced tree canopies must support per-instance variation.")
 	var upper_canopies := race.find_child("TreeCanopyUpperLayers", true, false) as MultiMeshInstance3D
-	_assert(canopies.multimesh.mesh is CylinderMesh and upper_canopies != null and upper_canopies.multimesh.mesh is CylinderMesh and is_zero_approx((canopies.multimesh.mesh as CylinderMesh).top_radius) and is_zero_approx((upper_canopies.multimesh.mesh as CylinderMesh).top_radius) and upper_canopies.multimesh.instance_count == canopies.multimesh.instance_count, "Trackside trees must use two aligned, instanced tapered foliage tiers rather than round lollipop crowns.")
+	_assert(canopies.multimesh.mesh is ArrayMesh and upper_canopies != null and upper_canopies.multimesh.mesh is ArrayMesh and upper_canopies.multimesh.instance_count == canopies.multimesh.instance_count, "Trackside trees must use two aligned, instanced faceted foliage tiers.")
+	var lower_foliage_arrays := (canopies.multimesh.mesh as ArrayMesh).surface_get_arrays(0)
+	var upper_foliage_arrays := (upper_canopies.multimesh.mesh as ArrayMesh).surface_get_arrays(0)
+	_assert(lower_foliage_arrays[Mesh.ARRAY_VERTEX].size() >= 200 and upper_foliage_arrays[Mesh.ARRAY_VERTEX].size() >= 200, "Faceted tree crowns must retain enough deterministic geometry for irregular layered silhouettes.")
 	_assert(race._box_material_cache.size() < 40, "Detailed player vehicle parts must remain within the expanded shared PBR material budget.")
 
 	_checkpoint("all scene, mesh and visual assertions passed; beginning deterministic driving segments.")
