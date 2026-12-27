@@ -536,15 +536,15 @@ func _build_asphalt_material() -> Material:
 	if ResourceLoader.exists(diffuse_path) and ResourceLoader.exists(normal_path) and ResourceLoader.exists(roughness_path):
 		var pbr := StandardMaterial3D.new()
 		pbr.albedo_texture = load(diffuse_path) as Texture2D
-		pbr.albedo_color = Color(1.12, 1.12, 1.12)
+		pbr.albedo_color = Color(0.88, 0.88, 0.88)
 		pbr.normal_enabled = true
 		pbr.normal_texture = load(normal_path) as Texture2D
-		pbr.normal_scale = 0.62
+		pbr.normal_scale = 0.38
 		pbr.roughness_texture = load(roughness_path) as Texture2D
 		pbr.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 		pbr.roughness = 0.88
 		pbr.metallic = 0.0
-		pbr.specular = 0.48
+		pbr.specular = 0.28
 		pbr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		pbr.cull_mode = BaseMaterial3D.CULL_DISABLED
 		return pbr
@@ -592,7 +592,7 @@ func _make_oval_road_mesh() -> ArrayMesh:
 		var next_angle := TAU * float(index + 1) / float(TRACK_SEGMENTS)
 		total_length += _oval_point(angle).distance_to(_oval_point(next_angle))
 	# Round the longitudinal repeat count so the final UV meets the first at the seam.
-	var longitudinal_repeats := maxf(roundf(total_length / 4.0), 1.0)
+	var longitudinal_repeats := maxf(roundf(total_length / 8.0), 1.0)
 	var u_scale := longitudinal_repeats / total_length
 	var distance_along := 0.0
 	for index in range(TRACK_SEGMENTS):
@@ -612,7 +612,7 @@ func _make_oval_road_mesh() -> ArrayMesh:
 		var segment_length := center.distance_to(next_center)
 		var u_start := distance_along * u_scale
 		var u_end := (distance_along + segment_length) * u_scale
-		var v_repeat := ROAD_WIDTH / 4.0
+		var v_repeat := ROAD_WIDTH / 8.0
 		uvs.append_array(PackedVector2Array([Vector2(u_start, 0.0), Vector2(u_start, v_repeat), Vector2(u_end, 0.0), Vector2(u_end, v_repeat)]))
 		for unused in range(4):
 			normals.append(surface_normal)
