@@ -75,6 +75,9 @@ func _run_simulation() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_countersteer_recovery_multiplier(1.0, 3.0, true), 1.0), "Steering into the slide must not trigger countersteer recovery assist.")
 	_assert(is_equal_approx(RacingMain.calculate_countersteer_recovery_multiplier(-1.0, 3.0, false), 1.0), "Countersteer assist must remain drift-specific.")
 	_assert(is_equal_approx(RacingMain.calculate_countersteer_recovery_multiplier(-1.0, 0.2, true), 1.0), "Countersteer assist must ignore negligible lateral motion.")
+	_assert(is_equal_approx(RacingMain.calculate_ai_lane_change_rate(0.5, 0.0), 5.25), "AI lane-change pace must retain its aggression-based baseline without urgent traffic.")
+	_assert(RacingMain.calculate_ai_lane_change_rate(0.5, 20.0) > RacingMain.calculate_ai_lane_change_rate(0.5, 0.0), "AI must commit to evasive lane changes faster when traffic closes rapidly.")
+	_assert(is_equal_approx(RacingMain.calculate_ai_lane_change_rate(2.0, 80.0), 10.0), "AI lane-change urgency must clamp aggression and closing speed to a stable maximum.")
 	var no_nearby_cars: Array[float] = []
 	var blocked_middle_lane: Array[float] = [0.0]
 	_assert(RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 0.0) > RacingMain.calculate_ai_lane_conflict_penalty(0.0, 0.0, 10.0), "AI lane conflicts must become less important as longitudinal separation grows.")
