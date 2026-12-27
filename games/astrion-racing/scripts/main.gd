@@ -90,6 +90,8 @@ const AI_SPEED_PRESETS: Array[Array] = [[40.0, 44.0, 48.0], [48.0, 52.0, 56.0], 
 var opponent_offsets: Array[float] = [-3.4, 0.0, 3.4]
 var opponent_lane_offsets: Array[float] = []
 var opponent_actual_speeds: Array[float] = []
+var opponent_tire_wear: Array[float] = []
+var opponent_tire_temperature: Array[float] = []
 var opponent_nitro_charges: Array[float] = []
 var opponent_nitro_active: Array[bool] = []
 var opponent_nitro_flames: Array[Array] = []
@@ -298,6 +300,22 @@ static func calculate_tire_condition_grip(wear_percent: float, temperature: floa
 	var cold_loss := clampf((55.0 - temperature) / 35.0, 0.0, 1.0) * 0.12
 	var hot_loss := clampf((temperature - 90.0) / 45.0, 0.0, 1.0) * 0.22
 	return clampf(1.0 - wear_loss - cold_loss - hot_loss, 0.55, 1.0)
+
+static func calculate_ai_tire_wear_rate(vehicle_speed: float, corner_load_ratio: float, brake_demand: float) -> float:
+	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
+	var corner_load := clampf(corner_load_ratio, 0.0, 1.0)
+	var brake_ratio := clampf(brake_demand, 0.0, 1.0)
+	return speed_ratio * (0.006 + corner_load * 0.018 + brake_ratio * 0.012)
+
+static func calculate_ai_tire_temperature_step(current_temperature: float, corner_load_ratio: float, brake_demand: float, vehicle_speed: float, delta: float, ambient_temperature: float = 24.0) -> float:
+	if delta <= 0.0:
+		return current_temperature
+	var corner_load := clampf(corner_load_ratio, 0.0, 1.0)
+	var brake_ratio := clampf(brake_demand, 0.0, 1.0)
+	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
+	var heat_rate := corner_load * 2.0 + brake_ratio * 2.0
+	var cooling_rate := maxf(current_temperature - ambient_temperature, 0.0) * (0.012 + speed_ratio * 0.025)
+	return clampf(current_temperature + (heat_rate - cooling_rate) * delta, ambient_temperature, 180.0)
 
 static func calculate_player_lateral_grip(vehicle_speed: float, drift: bool, brake_demand: float = 0.0) -> float:
 	# Grip eases down progressively at speed, while drift deliberately releases more rear grip.
@@ -2616,6 +2634,8 @@ func _build_opponents() -> void:
 		opponent_near_miss_lap_rewards.append(-1)
 		opponent_lane_offsets.append(opponent_offsets[index])
 		opponent_actual_speeds.append(opponent_speeds[index])
+		opponent_tire_wear.append(0.0)
+		opponent_tire_temperature.append(70.0)
 		opponent_nitro_charges.append(100.0)
 		opponent_nitro_active.append(false)
 		_update_opponent_pose(index)
@@ -2743,7 +2763,13 @@ func _update_opponent_poses(delta: float) -> void:
 		corner_speed_limit *= sqrt(skill_factor)
 		var opponent_surface_point := _oval_point(angle) + _oval_side(angle) * lane_snapshot[index]
 		var opponent_wet_grip := calculate_wet_surface_grip(opponent_surface_point.x, opponent_surface_point.z)
-		corner_speed_limit = calculate_wet_corner_speed_limit(corner_speed_limit, opponent_wet_grip)
+		var ai_corner_load := clampf((speed_snapshot[index] * speed_snapshot[index] / local_radius) / 24.0, 0.0, 1.0)
+		var ai_brake_demand := clampf(traffic_brake, 0.0, 1.0)
+		opponent_tire_wear[index] = clampf(opponent_tire_wear[index] + calculate_ai_tire_wear_rate(speed_snapshot[index], ai_corner_load, ai_brake_demand) * delta, 0.0, 100.0)
+		opponent_tire_temperature[index] = calculate_ai_tire_temperature_step(opponent_tire_temperature[index], ai_corner_load, ai_brake_demand, speed_snapshot[index], delta)
+		var opponent_tire_grip := calculate_tire_condition_grip(opponent_tire_wear[index], opponent_tire_temperature[index])
+		var opponent_combined_grip := opponent_wet_grip * opponent_tire_grip
+		corner_speed_limit = calculate_wet_corner_speed_limit(corner_speed_limit, opponent_combined_grip)
 		var ai_nitro := should_activate_ai_nitro(player_gap_ahead, player_lane_gap, corner_speed_limit, traffic_brake, speed_snapshot[index], opponent_nitro_charges[index], opponent_nitro_active[index])
 		opponent_nitro_active[index] = ai_nitro
 		opponent_nitro_charges[index] = calculate_ai_nitro_charge(opponent_nitro_charges[index], ai_nitro, delta)
@@ -2766,7 +2792,7 @@ func _update_opponent_poses(delta: float) -> void:
 		opponent_brake_light_materials[index].emission_energy_multiplier = calculate_ai_brake_light_intensity(visible_brake)
 		var wet_braking_limit := calculate_ai_wet_braking_limit(
 			driver_performance["braking"] * skill_factor,
-			opponent_wet_grip
+			opponent_combined_grip
 		)
 		var speed_response := calculate_ai_speed_response(
 			speed_snapshot[index],
