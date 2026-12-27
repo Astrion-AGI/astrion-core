@@ -58,6 +58,8 @@ func _run_simulation() -> void:
 	_assert(race.difficulty_button != null and race.difficulty_button.text == "AI: NORMAL", "The default AI difficulty must be clearly shown.")
 	_assert(race.difficulty_button.has_theme_stylebox_override("normal"), "The AI control must use the premium glass HUD button treatment.")
 	_assert(race.find_child("RaceTelemetryPanel", true, false) != null, "The race telemetry must be grouped in a named HUD panel.")
+	_assert(race.find_child("NitroGauge", true, false) is ProgressBar, "Nitro charge must have a live visual gauge.")
+	_assert(race.find_child("DamageGauge", true, false) is ProgressBar, "Vehicle damage must have a live visual gauge.")
 	_assert(race.difficulty_button.get_theme_color("font_color") == Color(0.88, 0.95, 1.0), "HUD controls must retain high-contrast cool-white typography.")
 	_assert(race.opponent_speeds == [48.0, 52.0, 56.0] and is_equal_approx(race.ai_tactical_aggression, 0.75), "Normal AI must preserve standard speeds and balanced tactical aggression.")
 	var ai_lane_sample := RacingMain.calculate_ai_lane_offset(-3.4, 1.25, 0.0)
