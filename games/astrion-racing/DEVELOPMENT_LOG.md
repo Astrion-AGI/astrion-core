@@ -304,3 +304,5 @@
 ## 2026-12-27 — Rubbered-in racing line
 - Added two continuous, subtle rubber deposits following the oval racing line at realistic left/right tire-track spacing, using one lightweight static mesh and a high-roughness dark rubber finish.
 - Added a scene regression ensuring both wheel tracks remain continuous around the full circuit.
+
+- Final CI simulation tuning: use a 20-second sustained throttle segment at 10 outer updates/s while the production controller continues to execute six fixed 60 Hz vehicle-physics steps per update. This preserves deterministic physics coverage and reduces repeated HUD/scene update overhead; the one-lap, steering, braking, nitro and finish-boundary assertions remain intact.
