@@ -267,7 +267,8 @@ func _assert(condition: bool, message: String) -> void:
 
 func _count_named_meshes(parent: Node, target_name: String) -> int:
 	var matches := 0
-	for mesh_node in parent.find_children("*", "MeshInstance3D", true, false):
-		if (mesh_node as Node).name == target_name:
+	for child in parent.get_children():
+		if child is MeshInstance3D and child.name == target_name:
 			matches += 1
+		matches += _count_named_meshes(child, target_name)
 	return matches
