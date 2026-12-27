@@ -51,6 +51,11 @@ static func calculate_engine_frequency(vehicle_speed: float, nitro_active: bool)
 	return base_frequency * (1.12 if nitro_active else 1.0)
 
 
+static func calculate_shift_crackle_mix(shift_envelope: float, throttle: float) -> float:
+	# A restrained exhaust transient accompanies an actual loaded upshift only.
+	return clampf(shift_envelope, 0.0, 1.0) * clampf((throttle - 0.2) / 0.8, 0.0, 1.0) * 0.035
+
+
 static func calculate_shift_torque_factor(shift_envelope: float) -> float:
 	# Briefly unload the engine during a shift, then restore full drive tone.
 	return lerpf(1.0, 0.42, clampf(shift_envelope, 0.0, 1.0))
@@ -106,6 +111,7 @@ func _process(delta: float) -> void:
 	var scrub_mix := calculate_tire_scrub_mix(_vehicle_speed, _drift_active)
 	var engine_level := (0.075 + _throttle * 0.11) * OUTPUT_GAIN * shift_torque
 	var nitro_whine_level := 0.035 if _nitro_active else 0.0
+	var shift_crackle_level := calculate_shift_crackle_mix(_shift_envelope, _throttle)
 	var brake_hiss_level := _brake_input * 0.018
 	for frame_index in range(frames_available):
 		_phase = fposmod(_phase + TAU * engine_frequency / SAMPLE_RATE, TAU)
@@ -116,7 +122,8 @@ func _process(delta: float) -> void:
 		var noise_sample := (float(_noise_state) / 1073741823.5) - 1.0
 		var tire_scrub := noise_sample * scrub_mix * 0.075
 		var brake_hiss := noise_sample * brake_hiss_level
-		var sample_value := (engine_wave * engine_level + intake_whine + tire_scrub + brake_hiss)
+		var shift_crackle := noise_sample * shift_crackle_level
+		var sample_value := (engine_wave * engine_level + intake_whine + tire_scrub + brake_hiss + shift_crackle)
 		if _muted:
 			sample_value = 0.0
 		sample_value = clampf(sample_value, -0.92, 0.92)
