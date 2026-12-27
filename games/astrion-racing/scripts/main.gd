@@ -2937,9 +2937,12 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		physics_state["heading"] = 0.0
 		physics_state["lateral_speed"] = 0.0
 		physics_state["yaw_rate"] = 0.0
+		var surface_point := _oval_point(angle) + _oval_side(angle) * lateral_offset
+		var wet_grip := calculate_wet_surface_grip(surface_point.x, surface_point.z)
 		draft_multiplier = _calculate_player_slipstream_multiplier() if throttle > 0.0 and brake_input <= 0.0 else 1.0
 		physics_state = BicycleDynamics.step(physics_state, {
 			"throttle": throttle * calculate_traction_control_factor(throttle, speed, lateral_velocity, drift),
+			"surface_grip": wet_grip,
 			"drag_multiplier": 1.0 / draft_multiplier,
 			"brake": brake_input * calculate_abs_brake_factor(brake_input, speed, lateral_velocity),
 			"steer": 0.0,
@@ -2950,8 +2953,6 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 
 		# Arcade lateral inertia: drift mode lowers lateral grip and lets the rear slide longer.
 		player_drift_blend = move_toward(player_drift_blend, 1.0 if drift else 0.0, (3.2 if drift else 2.2) * PHYSICS_STEP)
-		var surface_point := _oval_point(angle) + _oval_side(angle) * lateral_offset
-		var wet_grip := calculate_wet_surface_grip(surface_point.x, surface_point.z)
 		var lateral_grip := calculate_player_lateral_grip_blend(speed, player_drift_blend, brake_input) * wet_grip
 		var steering_authority := calculate_speed_sensitive_steering_factor(speed, drift)
 		var target_lateral_velocity := calculate_player_lateral_target_velocity(steer_input, speed, drift) * steering_authority
