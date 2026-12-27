@@ -877,17 +877,46 @@ func _build_scenery() -> void:
 	upper_crown_instance.material_override = foliage_material
 	add_child(upper_crown_instance)
 
+func _make_faceted_mountain_ridge() -> ArrayMesh:
+	# A low-poly ridge uses a broken, multi-peak crest instead of a cone.
+	# Six profile stations create varied shoulders and saddles along its length.
+	var crest_profile: Array[float] = [0.58, 0.82, 0.63, 1.0, 0.72, 0.91, 0.56]
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half_length := 18.0
+	var half_width := 17.0
+	var peak_height := 25.0
+	for index in range(crest_profile.size() - 1):
+		var x0 := -half_length + 2.0 * half_length * float(index) / float(crest_profile.size() - 1)
+		var x1 := -half_length + 2.0 * half_length * float(index + 1) / float(crest_profile.size() - 1)
+		var y0 := crest_profile[index] * peak_height
+		var y1 := crest_profile[index + 1] * peak_height
+		var left0 := Vector3(x0, 0.0, -half_width)
+		var left1 := Vector3(x1, 0.0, -half_width)
+		var crest0 := Vector3(x0, y0, 0.0)
+		var crest1 := Vector3(x1, y1, 0.0)
+		var right0 := Vector3(x0, 0.0, half_width)
+		var right1 := Vector3(x1, 0.0, half_width)
+		# Left-facing and right-facing slopes are separately wound for outward normals.
+		surface.add_vertex(left0); surface.add_vertex(crest1); surface.add_vertex(left1)
+		surface.add_vertex(left0); surface.add_vertex(crest0); surface.add_vertex(crest1)
+		surface.add_vertex(crest0); surface.add_vertex(right1); surface.add_vertex(crest1)
+		surface.add_vertex(crest0); surface.add_vertex(right0); surface.add_vertex(right1)
+	var first_left := Vector3(-half_length, 0.0, -half_width)
+	var first_crest := Vector3(-half_length, crest_profile[0] * peak_height, 0.0)
+	var first_right := Vector3(-half_length, 0.0, half_width)
+	var last_x := half_length
+	var last_left := Vector3(last_x, 0.0, -half_width)
+	var last_crest := Vector3(last_x, crest_profile.back() * peak_height, 0.0)
+	var last_right := Vector3(last_x, 0.0, half_width)
+	surface.add_vertex(first_left); surface.add_vertex(first_right); surface.add_vertex(first_crest)
+	surface.add_vertex(last_left); surface.add_vertex(last_crest); surface.add_vertex(last_right)
+	surface.generate_normals()
+	return surface.commit()
+
 func _build_distant_landscape() -> void:
-	# Layered low-poly mountains give the circuit a real horizon instead of an empty green plane.
-	var mountain_mesh := CylinderMesh.new()
-	# Broad, broken ridgelines avoid the repeated needle-cone silhouette that
-	# dominated the night skyline. A wide crown and varied rotation/scale create
-	# overlapping mountain shoulders while keeping one instanced draw call.
-	mountain_mesh.top_radius = 12.5
-	mountain_mesh.bottom_radius = 36.0
-	mountain_mesh.height = 34.0
-	mountain_mesh.radial_segments = 8
-	mountain_mesh.rings = 5
+	# Layered low-poly ridges give the circuit a varied, natural night horizon.
+	var mountain_mesh := _make_faceted_mountain_ridge()
 	var mountain_instances := MultiMesh.new()
 	mountain_instances.transform_format = MultiMesh.TRANSFORM_3D
 	mountain_instances.use_colors = true
@@ -901,7 +930,7 @@ func _build_distant_landscape() -> void:
 		var angle := TAU * float(index) / 24.0
 		var height_scale := 0.72 + float((index * 7) % 9) * 0.075
 		var width_scale := 0.78 + float((index * 5) % 6) * 0.09
-		var mountain_position := Vector3(cos(angle) * 258.0, 17.0 * height_scale - 0.5, sin(angle) * 258.0)
+		var mountain_position := Vector3(cos(angle) * 258.0, -0.5, sin(angle) * 258.0)
 		var mountain_basis := Basis(Vector3.UP, angle * 0.37 + float(index % 3) * 0.19).scaled(Vector3(width_scale, height_scale, width_scale))
 		mountain_instances.set_instance_transform(index, Transform3D(mountain_basis, mountain_position))
 		mountain_instances.set_instance_color(index, mountain_colors[index % mountain_colors.size()])
