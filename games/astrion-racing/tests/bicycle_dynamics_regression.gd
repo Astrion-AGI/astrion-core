@@ -82,7 +82,7 @@ func _run_tests() -> void:
 		quit(1)
 		return
 
-	print("ASTRION bicycle physics lab passed: acceleration, braking, steering, tire grip limits, drift grip reduction and 15-second stability simulation.")
+	print("ASTRION bicycle physics lab passed: acceleration, braking, steering, axle load transfer, combined tire grip limits, drift grip reduction and 15-second stability simulation.")
 	print("ASTRION bicycle lab telemetry: speed=%.2f m/s yaw_rate=%.3f rad/s lateral_speed=%.2f m/s" % [
 		mixed["longitudinal_speed"], mixed["yaw_rate"], mixed["lateral_speed"]
 	])
