@@ -1472,6 +1472,42 @@ func _build_venue() -> void:
 		header.material_override = accent_material
 		building.add_child(header)
 
+	# Twin overhead LED strips and numbered bay markers make the pit building
+	# legible at race speed. Geometry is batched; emissive surfaces avoid extra
+	# dynamic lights and keep the mobile rendering cost predictable.
+	var garage_light_material := _material(Color(0.66, 0.84, 1.0), 0.24)
+	garage_light_material.emission_enabled = true
+	garage_light_material.emission = Color(0.38, 0.68, 1.0)
+	garage_light_material.emission_energy_multiplier = 2.4
+	var garage_light_mesh := BoxMesh.new()
+	garage_light_mesh.size = Vector3(5.8, 0.055, 0.22)
+	var garage_light_batch := MultiMesh.new()
+	garage_light_batch.transform_format = MultiMesh.TRANSFORM_3D
+	garage_light_batch.mesh = garage_light_mesh
+	garage_light_batch.instance_count = 16
+	for bay_index in range(8):
+		for strip_index in range(2):
+			var strip_z := 2.1 + float(strip_index) * 2.8
+			var strip_position := Vector3(-30.5 + float(bay_index) * 8.7, 9.78, strip_z)
+			garage_light_batch.set_instance_transform(bay_index * 2 + strip_index, Transform3D(Basis(), strip_position))
+	var garage_lights := MultiMeshInstance3D.new()
+	garage_lights.name = "ASTRIONPitGarageLEDStrips"
+	garage_lights.multimesh = garage_light_batch
+	garage_lights.material_override = garage_light_material
+	building.add_child(garage_lights)
+
+	for bay_index in range(8):
+		var bay_number := Label3D.new()
+		bay_number.name = "PitGarageBayNumber" + str(bay_index + 1)
+		bay_number.text = "%02d" % (bay_index + 1)
+		bay_number.font_size = 34
+		bay_number.pixel_size = 0.012
+		bay_number.modulate = Color(0.55, 0.78, 1.0)
+		bay_number.outline_size = 5
+		bay_number.outline_modulate = Color(0.015, 0.035, 0.065)
+		bay_number.position = Vector3(-30.5 + float(bay_index) * 8.7, 5.05, 7.34)
+		building.add_child(bay_number)
+
 	# Elevated grandstand with tiered seating, a cantilevered canopy and batched seats.
 	var stand := Node3D.new()
 	stand.name = "ASTRIONGrandstand"
