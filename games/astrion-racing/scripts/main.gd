@@ -135,6 +135,10 @@ var nitro_gauge: ProgressBar
 var damage_gauge: ProgressBar
 var race_minimap: Control
 var racing_audio: Node
+var performance_overlay: PanelContainer
+var performance_overlay_label: Label
+var performance_frame_samples: Array[float] = []
+var performance_sample_elapsed := 0.0
 
 
 static func resolve_steering_input(left_action: float, right_action: float, left_touch: bool, right_touch: bool) -> float:
@@ -142,6 +146,16 @@ static func resolve_steering_input(left_action: float, right_action: float, left
 	var input_value := left_action - right_action
 	input_value += (1.0 if left_touch else 0.0) - (1.0 if right_touch else 0.0)
 	return clampf(input_value, -1.0, 1.0)
+
+static func calculate_frame_time_percentile(samples: Array[float], percentile: float) -> float:
+	if samples.is_empty():
+		return 0.0
+	var sorted_samples := samples.duplicate()
+	sorted_samples.sort()
+	var sample_position := clampf(percentile, 0.0, 1.0) * float(sorted_samples.size() - 1)
+	var lower_index := floori(sample_position)
+	var upper_index := ceili(sample_position)
+	return lerpf(sorted_samples[lower_index], sorted_samples[upper_index], sample_position - float(lower_index))
 
 static func calculate_slipstream_multiplier(distance_ahead: float, lateral_gap: float, vehicle_speed: float) -> float:
 	# A rival directly ahead reduces aerodynamic drag; the effect fades with distance and offset.
@@ -3037,8 +3051,8 @@ func _build_hud() -> void:
 
 	var top_bar := HBoxContainer.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_bar.position = Vector2(-424.0, 24.0)
-	top_bar.size = Vector2(400.0, 48.0)
+	top_bar.position = Vector2(-504.0, 24.0)
+	top_bar.size = Vector2(480.0, 48.0)
 	hud.add_child(top_bar)
 
 	var quality_selector := OptionButton.new()
@@ -3059,6 +3073,13 @@ func _build_hud() -> void:
 	_style_hud_button(difficulty_button, Color(0.08, 0.72, 1.0))
 	top_bar.add_child(difficulty_button)
 
+	var stats_button := Button.new()
+	stats_button.text = "Stats"
+	stats_button.custom_minimum_size = Vector2(70.0, 44.0)
+	stats_button.pressed.connect(_toggle_performance_overlay)
+	_style_hud_button(stats_button, Color(0.08, 0.72, 1.0))
+	top_bar.add_child(stats_button)
+
 	pause_button = Button.new()
 	pause_button.text = "Pause"
 	pause_button.custom_minimum_size = Vector2(84.0, 44.0)
@@ -3072,6 +3093,25 @@ func _build_hud() -> void:
 	restart_button.pressed.connect(_restart_race)
 	_style_hud_button(restart_button, Color(1.0, 0.48, 0.22))
 	top_bar.add_child(restart_button)
+
+	performance_overlay = PanelContainer.new()
+	performance_overlay.name = "RuntimePerformanceOverlay"
+	performance_overlay.anchor_left = 0.5
+	performance_overlay.anchor_right = 0.5
+	performance_overlay.offset_left = -200.0
+	performance_overlay.offset_right = 200.0
+	performance_overlay.offset_top = 82.0
+	performance_overlay.offset_bottom = 246.0
+	performance_overlay.visible = false
+	performance_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	performance_overlay.add_theme_stylebox_override("panel", _make_hud_panel_style(Color(0.08, 0.92, 0.72)))
+	hud.add_child(performance_overlay)
+	performance_overlay_label = Label.new()
+	performance_overlay_label.name = "RuntimePerformanceReadout"
+	performance_overlay_label.add_theme_font_size_override("font_size", 13)
+	performance_overlay_label.add_theme_color_override("font_color", Color(0.82, 0.94, 1.0))
+	performance_overlay_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	performance_overlay.add_child(performance_overlay_label)
 
 	var minimap_panel := PanelContainer.new()
 	minimap_panel.name = "RaceMinimapPanel"
@@ -3442,7 +3482,50 @@ func _update_player_brake_lights(brake_input: float) -> void:
 	# Brake lamps respond continuously to pedal pressure instead of snapping on/off.
 	player_brake_light_material.emission_energy_multiplier = calculate_brake_light_energy(brake_input)
 
+func _toggle_performance_overlay() -> void:
+	if performance_overlay == null:
+		return
+	performance_overlay.visible = not performance_overlay.visible
+	performance_frame_samples.clear()
+	performance_sample_elapsed = 0.0
+	if performance_overlay.visible:
+		_update_performance_telemetry(0.0)
+
+func _update_performance_telemetry(delta: float) -> void:
+	if performance_overlay == null or not performance_overlay.visible:
+		return
+	if delta > 0.0:
+		performance_frame_samples.append(delta * 1000.0)
+		if performance_frame_samples.size() > 180:
+			performance_frame_samples.pop_front()
+	performance_sample_elapsed += delta
+	if performance_sample_elapsed < 0.5 or performance_frame_samples.is_empty():
+		return
+	performance_sample_elapsed = fmod(performance_sample_elapsed, 0.5)
+	var fps := int(Performance.get_monitor(Performance.TIME_FPS))
+	var process_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	var physics_ms := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	var draw_calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var memory_bytes := Performance.get_monitor(Performance.MEMORY_STATIC)
+	var memory_text := "%.0f MB" % (memory_bytes / 1048576.0) if memory_bytes > 0.0 else "n/a (release)"
+	var renderer := "%s / %s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name()]
+	var gpu_name := RenderingServer.get_video_adapter_name()
+	if gpu_name.is_empty():
+		gpu_name = "unavailable"
+	performance_overlay_label.text = "LIVE PERFORMANCE  |  %s\nFPS %d   FRAME p50 %.1f / p95 %.1f ms\nCPU %.1f ms   PHYS %.1f ms   DRAW %d\nDEVICE %s\nGPU %s\nRAM %s   |   F3 hides" % [
+		renderer, fps,
+		calculate_frame_time_percentile(performance_frame_samples, 0.50),
+		calculate_frame_time_percentile(performance_frame_samples, 0.95),
+		process_ms, physics_ms, draw_calls, OS.get_name(), gpu_name, memory_text
+	]
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+		_toggle_performance_overlay()
+		get_viewport().set_input_as_handled()
+
 func _process(delta: float) -> void:
+	_update_performance_telemetry(delta)
 	if paused or race_finished:
 		return
 	if not race_started:
