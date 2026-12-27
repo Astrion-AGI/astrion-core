@@ -28,7 +28,7 @@ func _run_regressions() -> void:
 	assert(is_equal_approx(RacingMain.calculate_opponent_proximity_awareness(0.0, 100.0), 1.0), "Immediate high-speed proximity must clamp to full awareness.")
 	assert(is_equal_approx(RacingMain.calculate_opponent_safe_speed(100.0, 0.0), 100.0), "AI must retain full pace with no nearby traffic.")
 	assert(is_equal_approx(RacingMain.calculate_opponent_safe_speed(100.0, 1.0), 62.0), "AI must reduce speed under maximum proximity caution.")
-		assert(is_equal_approx(RacingMain.calculate_traction_control_factor(1.0, 35.0, 0.0, false), 1.0), "Traction control must not cut power with no lateral slip.")
+	assert(is_equal_approx(RacingMain.calculate_traction_control_factor(1.0, 35.0, 0.0, false), 1.0), "Traction control must not cut power with no lateral slip.")
 	assert(is_equal_approx(RacingMain.calculate_traction_control_factor(1.0, 35.0, 0.0, true), 1.0), "Traction control must preserve intentional drift power.")
 	assert(is_equal_approx(RacingMain.calculate_traction_control_factor(1.0, 5.0, 8.0, false), 1.0), "Traction control must not interfere with low-speed launches.")
 	assert(RacingMain.calculate_traction_control_factor(1.0, 60.0, 8.0, false) < 1.0, "Excessive high-speed lateral slip must trigger a controlled power cut.")
