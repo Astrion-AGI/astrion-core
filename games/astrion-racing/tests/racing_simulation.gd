@@ -8,6 +8,7 @@ const SIMULATION_STEP := 0.1
 const SIMULATION_SECONDS := 3.0
 const RacingMain = preload("res://scripts/main.gd")
 const RaceRecordStore = preload("res://scripts/race_record_store.gd")
+const RacingAudio = preload("res://scripts/audio/procedural_racing_audio.gd")
 
 var _failed := false
 var _last_checkpoint_msec: int = 0
@@ -27,6 +28,9 @@ func _run_simulation() -> void:
 	_assert(loaded_sectors.size() == 3 and is_equal_approx(float(loaded_sectors[1]), 30.4), "All three best sector splits must persist.")
 	var isolated_records := RaceRecordStore.load_track_records("another_circuit", records_path)
 	_assert(float(isolated_records.get("best_lap", -1.0)) < 0.0, "Track records must remain isolated by circuit identifier.")
+	_assert(RacingAudio.calculate_engine_frequency(60.0, false) > RacingAudio.calculate_engine_frequency(10.0, false), "Engine pitch must rise with vehicle speed.")
+	_assert(RacingAudio.calculate_engine_frequency(60.0, true) > RacingAudio.calculate_engine_frequency(60.0, false), "Nitro must add a higher engine note.")
+	_assert(is_zero_approx(RacingAudio.calculate_tire_scrub_mix(40.0, false)) and RacingAudio.calculate_tire_scrub_mix(40.0, true) > 0.0, "Tire scrub audio must activate only during a high-speed drift.")
 	_assert(RacingMain.resolve_auto_quality_for_platform(true) == 2, "Android Auto quality must start on Balanced rather than the reduced Performance preset.")
 	_assert(RacingMain.resolve_auto_quality_for_platform(false) == 2, "Desktop Auto quality must retain the Balanced baseline.")
 	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(0.0, false), 9.0), "The chase camera must retain a stable baseline road preview at rest.")
@@ -50,6 +54,9 @@ func _run_simulation() -> void:
 	var race: Variant = load("res://scenes/main.tscn").instantiate()
 	root.add_child(race)
 	race.set_process(false)
+	_assert(race.racing_audio != null and race.racing_audio.get_script() == RacingAudio, "The live race scene must own its procedural audio controller.")
+	_assert(race.racing_audio._player.stream is AudioStreamGenerator and race.racing_audio._player.playing, "The engine audio must use a live generated stream without external sample files.")
+	race.racing_audio.set_paused(true)
 	_checkpoint("full race scene instantiated; beginning node and visual assertions.")
 
 	# Grid countdown must hold every car and start the race only on green.
@@ -613,6 +620,7 @@ func _run_simulation() -> void:
 	_assert(finish_race.completed_laps == RacingMain.RACE_LAPS, "The race must finish on the configured lap count.")
 	_assert(finish_race._get_race_position() == 1, "The balanced opponent field must allow the player to win the three-lap race.")
 	_assert(finish_race.finish_panel.visible, "The race-complete overlay must be visible at the finish.")
+	_assert(finish_race.racing_audio._muted, "Procedural engine and tire audio must mute cleanly when the race finishes.")
 	_assert(finish_race.finish_label.text.contains("POSITION 1/4"), "The finish overlay must report the final position.")
 	_assert(finish_race.finish_label.text.contains("BEST LAP") and finish_race.finish_label.text.contains("BEST SECTORS"), "The finish results must summarize the best lap and all three sector records.")
 	_assert(finish_race.speed_label.text.contains("0 km/h"), "The speed HUD must show zero after the finish.")
