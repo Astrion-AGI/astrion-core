@@ -280,6 +280,16 @@ static func calculate_drift_smoke_intensity(drift_active: bool, vehicle_speed: f
 	var slip_intensity := clampf(absf(lateral_speed_input) / 8.0, 0.0, 1.0)
 	return clampf(speed_intensity * (0.28 + slip_intensity * 0.72), 0.0, 1.0)
 
+static func calculate_opponent_proximity_awareness(distance: float, relative_speed: float) -> float:
+	# AI awareness rises as a rival closes; faster closing rates demand earlier caution.
+	var distance_factor := 1.0 - clampf((distance - 3.0) / 21.0, 0.0, 1.0)
+	var closing_factor := clampf(maxf(relative_speed, 0.0) / 24.0, 0.0, 1.0)
+	return clampf(distance_factor * (0.65 + closing_factor * 0.35), 0.0, 1.0)
+
+static func calculate_opponent_safe_speed(base_speed: float, awareness: float) -> float:
+	# Preserve pace in open track; ease off progressively when a rival occupies the lane.
+	return maxf(base_speed * (1.0 - clampf(awareness, 0.0, 1.0) * 0.38), 0.0)
+
 static func calculate_brake_light_energy(brake_input: float) -> float:
 	# Tail lamps remain visible; pedal pressure smoothly raises brake-lamp intensity.
 	return lerpf(0.8, 4.2, clampf(brake_input, 0.0, 1.0))
@@ -2814,6 +2824,20 @@ func _update_player_brake_lights(brake_input: float) -> void:
 		return
 	# Brake lamps respond continuously to pedal pressure instead of snapping on/off.
 	player_brake_light_material.emission_energy_multiplier = calculate_brake_light_energy(brake_input)
+
+func _update_ai_proximity_awareness() -> void:
+	# Update the tactical caution signal from each rival's actual separation and closing rate.
+	for opponent in opponents:
+		if not is_instance_valid(opponent):
+			continue
+		var relative_position: Vector3 = opponent.global_position - player_car.global_position
+		var distance := relative_position.length()
+		if distance <= 0.01:
+			continue
+		var relative_velocity: Vector3 = opponent.velocity - player_car.velocity
+		var closing_speed := -relative_velocity.dot(relative_position.normalized())
+		var awareness := calculate_opponent_proximity_awareness(distance, closing_speed)
+		opponent.set_meta("astrion_proximity_awareness", awareness)
 
 func _process(delta: float) -> void:
 	if paused or race_finished:
