@@ -350,3 +350,5 @@
 - Horizon silhouette pass: widened and lowered the distant mountain crowns, increased facet variety, and rotated individual instances to create overlapping ridgelines rather than repeated needle-like peaks. The 24-mountain ring remains a single MultiMesh; regression now guards its broad-crown proportions.
 
 - Faceted ridge geometry pass: replaced the repeated mountain cone with a reusable low-poly multi-peak ridge mesh, including broken crest heights and separate outward-facing slopes. The 24 radial instances remain batched in one MultiMesh; regression now checks the ridge mesh bounds and surface.
+
+- Asphalt material pass: doubled the world-space texture repeat from 4 m to 8 m, reduced normal intensity and specular response, and lowered the diffuse multiplier to avoid the bright tiled/granular look in the chase-camera frame. Added UV-range and matte-response regressions.

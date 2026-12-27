@@ -345,6 +345,12 @@ func _run_simulation() -> void:
 		var asphalt_uvs: PackedVector2Array = asphalt_arrays[Mesh.ARRAY_TEX_UV]
 		var asphalt_tangents: PackedFloat32Array = asphalt_arrays[Mesh.ARRAY_TANGENT]
 		var asphalt_normals: PackedVector3Array = asphalt_arrays[Mesh.ARRAY_NORMAL]
+		var max_road_u := 0.0
+		var max_road_v := 0.0
+		for uv in asphalt_uvs:
+			max_road_u = maxf(max_road_u, uv.x)
+			max_road_v = maxf(max_road_v, uv.y)
+		_assert(max_road_u > 40.0 and max_road_v < 4.0, "Asphalt PBR texels must use a calmer eight-metre repeat to avoid visibly tiled road patches.")
 		_assert(asphalt_uvs.size() == asphalt_vertices.size(), "The asphalt road must provide continuous tiled UVs for real PBR maps.")
 		_assert(asphalt_tangents.size() == asphalt_vertices.size() * 4, "The asphalt road must provide tangent frames so the normal map shades correctly.")
 		_assert(asphalt_normals.size() == asphalt_vertices.size() and asphalt_normals[0].y > 0.95, "The banked asphalt mesh must provide upward-facing slope-aware normals.")
@@ -352,6 +358,7 @@ func _run_simulation() -> void:
 		if asphalt_material is StandardMaterial3D:
 			var asphalt_pbr := asphalt_material as StandardMaterial3D
 			_assert(asphalt_pbr.albedo_texture != null and asphalt_pbr.normal_enabled and asphalt_pbr.normal_texture != null and asphalt_pbr.roughness_texture != null, "The verified CC0 asphalt PBR path must load diffuse, OpenGL normal and roughness maps together.")
+			_assert(asphalt_pbr.normal_scale <= 0.4 and asphalt_pbr.specular <= 0.3 and asphalt_pbr.albedo_color.r < 0.95, "The asphalt PBR response must stay matte and avoid over-bright granular highlights.")
 		else:
 			_assert(asphalt_material is ShaderMaterial, "The asphalt surface must retain its procedural fallback when optional CC0 maps are unavailable.")
 	var sky_material := race.world_environment.sky.sky_material as ProceduralSkyMaterial
