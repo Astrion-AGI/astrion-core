@@ -306,14 +306,25 @@ func _run_simulation() -> void:
 	var rubber_material := rubber_line.material_override as StandardMaterial3D if rubber_line != null else null
 	_assert(rubber_material != null and rubber_material.albedo_color.r >= 0.15 and rubber_material.specular_mode == BaseMaterial3D.SPECULAR_DISABLED, "Wet-night tire deposits must remain visibly graphite rather than black painted stripes.")
 	var asphalt_road := race.find_child("ASTRIONAsphaltRoad", true, false) as MeshInstance3D
+	var uphill_point: Vector3 = race._oval_point(PI * 0.5)
+	var downhill_point: Vector3 = race._oval_point(PI * 1.5)
+	_assert(uphill_point.y > 1.0 and downhill_point.y < -1.0, "The circuit must include a smooth elevation rise and descent.")
+	_assert(is_zero_approx(race._oval_point(0.0).y) and is_zero_approx(race._oval_point(TAU).y), "Track elevation must remain continuous at the start/finish seam.")
+	var banked_tangent: Vector3 = race._oval_tangent(PI * 0.25)
+	var banked_side: Vector3 = race._oval_side(PI * 0.25)
+	_assert(is_equal_approx(banked_tangent.length(), 1.0) and is_equal_approx(banked_side.length(), 1.0), "The 3D track frame must retain normalized tangent and lateral axes.")
+	_assert(absf(banked_tangent.dot(banked_side)) < 0.0001 and absf(banked_side.y) > 0.01, "The track lateral axis must stay perpendicular to the tangent and reflect road banking.")
+	_assert(RacingMain.calculate_track_bank(PI * 0.25) > 0.0 and RacingMain.calculate_track_bank(PI * 0.75) < 0.0, "Circuit banking must transition deterministically between opposite turns.")
 	_assert(asphalt_road != null and asphalt_road.mesh != null, "The circuit must expose its generated asphalt road mesh.")
 	if asphalt_road != null and asphalt_road.mesh != null:
 		var asphalt_arrays: Array = asphalt_road.mesh.surface_get_arrays(0)
 		var asphalt_vertices: PackedVector3Array = asphalt_arrays[Mesh.ARRAY_VERTEX]
 		var asphalt_uvs: PackedVector2Array = asphalt_arrays[Mesh.ARRAY_TEX_UV]
 		var asphalt_tangents: PackedFloat32Array = asphalt_arrays[Mesh.ARRAY_TANGENT]
+		var asphalt_normals: PackedVector3Array = asphalt_arrays[Mesh.ARRAY_NORMAL]
 		_assert(asphalt_uvs.size() == asphalt_vertices.size(), "The asphalt road must provide continuous tiled UVs for real PBR maps.")
 		_assert(asphalt_tangents.size() == asphalt_vertices.size() * 4, "The asphalt road must provide tangent frames so the normal map shades correctly.")
+		_assert(asphalt_normals.size() == asphalt_vertices.size() and asphalt_normals[0].y > 0.95, "The banked asphalt mesh must provide upward-facing slope-aware normals.")
 		var asphalt_material: Material = asphalt_road.material_override
 		if asphalt_material is StandardMaterial3D:
 			var asphalt_pbr := asphalt_material as StandardMaterial3D

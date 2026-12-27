@@ -309,3 +309,11 @@
 - The sustained-drive regression now focuses on throttle response, physical displacement, wheel rotation, AI advancement and track progress over a 3-second deterministic window; lap completion remains covered by the separate controlled lap/finish-boundary assertions. This keeps the headless gate bounded without pretending that a forced finish boundary is a full-length race simulation.
 - The finish-boundary regression now reuses the already-built scene instead of constructing a second complete venue/city/vehicle hierarchy in one headless process, reducing duplicate scene-construction cost while retaining the same finish HUD, position, timer-stop and speed-stop assertions.
 - Added explicit headless simulation checkpoints after scene construction, sustained driving, steering, braking, nitro, collision and finish-state phases so any future CI stall or regression can be localized from the job log rather than inferred from a single long-running step.
+
+
+## 2026-12-27 — Elevated and banked circuit foundation
+- Replaced the flat oval centerline with a smooth two-wave elevation profile that rises and descends continuously through the lap and meets exactly at the start/finish seam.
+- Added a restrained deterministic banking profile; the track's lateral frame now rotates around the full 3D tangent so player and AI lateral placement follows the road surface.
+- Updated asphalt geometry to generate slope- and banking-aware normals and tangent frames for the bundled PBR normal map.
+- Added deterministic regressions for elevation rise/descent, seam continuity, normalized perpendicular track axes, opposing bank directions and upward-facing road normals.
+- This is a first elevation/banking foundation, not the final signature circuit. Corner variety, elevation amplitude tuning, scenery integration and rendered-frame review remain subject to CI evidence.
