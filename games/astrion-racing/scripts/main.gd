@@ -1324,6 +1324,38 @@ func _build_opponents() -> void:
 				rim.material_override = rim_material
 				opponent.add_child(rim)
 				opponent_wheels.append(rim)
+
+		# Aerodynamic details give every field car a readable GT silhouette.
+		var splitter := _add_box_part(opponent, Vector3(2.08, 0.07, 0.48), Vector3(0.0, -0.12, -1.98), Color(0.025, 0.032, 0.042), 0.42, 0.58)
+		splitter.name = "ASTRIONOpponentFrontSplitter"
+		var diffuser := _add_box_part(opponent, Vector3(1.72, 0.12, 0.42), Vector3(0.0, -0.12, 1.94), Color(0.025, 0.032, 0.042), 0.5, 0.48)
+		diffuser.name = "ASTRIONOpponentRearDiffuser"
+		for x in [-1.0, 1.0]:
+			var skirt := _add_box_part(opponent, Vector3(0.14, 0.16, 2.55), Vector3(x, -0.08, 0.0), Color(0.035, 0.045, 0.06), 0.46, 0.42)
+			skirt.name = "ASTRIONOpponentSideSkirt"
+			var wing_support := _add_box_part(opponent, Vector3(0.075, 0.42, 0.09), Vector3(x * 0.64, 0.62, 1.83), Color(0.045, 0.052, 0.065), 0.35, 0.7)
+			wing_support.name = "ASTRIONOpponentWingSupport"
+			var mirror := _add_box_part(opponent, Vector3(0.24, 0.13, 0.28), Vector3(x * 1.03, 0.48, -0.72), colors[index].darkened(0.18), 0.3, 0.32)
+			mirror.name = "ASTRIONOpponentMirror"
+		var rear_wing := _add_box_part(opponent, Vector3(2.02, 0.09, 0.42), Vector3(0.0, 0.86, 1.83), Color(0.035, 0.043, 0.055), 0.3, 0.72)
+		rear_wing.name = "ASTRIONOpponentRearWing"
+		var hood_accent := _add_box_part(opponent, Vector3(0.16, 0.025, 1.15), Vector3(0.0, 0.405, -0.32), colors[index].lightened(0.3), 0.3, 0.25)
+		hood_accent.name = "ASTRIONOpponentHoodAccent"
+		var headlight_material := _material(Color(0.68, 0.84, 1.0), 0.2)
+		headlight_material.emission_enabled = true
+		headlight_material.emission = Color(0.38, 0.68, 1.0)
+		headlight_material.emission_energy_multiplier = 2.2
+		var taillight_material := _material(Color(0.95, 0.035, 0.025), 0.22)
+		taillight_material.emission_enabled = true
+		taillight_material.emission = Color(1.0, 0.018, 0.008)
+		taillight_material.emission_energy_multiplier = 1.8
+		for x in [-0.62, 0.62]:
+			var headlight := _add_box_part(opponent, Vector3(0.48, 0.075, 0.07), Vector3(x, 0.36, -1.93), Color.WHITE, 0.2)
+			headlight.name = "ASTRIONOpponentHeadlight"
+			headlight.material_override = headlight_material
+			var taillight := _add_box_part(opponent, Vector3(0.46, 0.07, 0.06), Vector3(x, 0.34, 1.96), Color.WHITE, 0.2)
+			taillight.name = "ASTRIONOpponentTaillight"
+			taillight.material_override = taillight_material
 		add_child(opponent)
 		opponent_cars.append(opponent)
 		opponent_wheel_meshes.append(opponent_wheels)
