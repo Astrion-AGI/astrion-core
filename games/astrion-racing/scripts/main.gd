@@ -1909,12 +1909,34 @@ func _build_opponents() -> void:
 		Color(0.08, 0.62, 0.36)
 	]
 	var start_angles: Array[float] = [0.55, 1.1, 1.65]
+	# Share the sculpted body and tapered canopy meshes across all rivals. Each car
+	# keeps its own clear-coated livery while avoiding duplicate geometry uploads.
+	var shared_opponent_body_mesh := _make_hypercar_body_mesh()
+	var shared_opponent_canopy_mesh := _make_hypercar_canopy_mesh()
+	var shared_opponent_canopy_material := _material(Color(0.008, 0.025, 0.045), 0.12)
+	shared_opponent_canopy_material.metallic = 0.58
+	shared_opponent_canopy_material.clearcoat_enabled = true
+	shared_opponent_canopy_material.clearcoat = 0.92
+	shared_opponent_canopy_material.clearcoat_roughness = 0.08
 	for index in range(colors.size()):
 		var opponent_wheels: Array[MeshInstance3D] = []
 		var opponent_front_wheels: Array[MeshInstance3D] = []
 		var opponent := Node3D.new()
-		_add_ellipsoid_part(opponent, "OpponentSculptedBody", Vector3(1.98, 0.54, 4.34), Vector3(0.0, 0.12, 0.0), colors[index], 0.25, 0.46)
-		_add_ellipsoid_part(opponent, "OpponentGlassCanopy", Vector3(1.42, 0.58, 1.82), Vector3(0.0, 0.62, 0.12), Color(0.018, 0.045, 0.075), 0.12, 0.28)
+		var body := MeshInstance3D.new()
+		body.name = "OpponentSculptedBody"
+		body.mesh = shared_opponent_body_mesh
+		var body_material := _material(colors[index], 0.22)
+		body_material.metallic = 0.72
+		body_material.clearcoat_enabled = true
+		body_material.clearcoat = 0.82
+		body_material.clearcoat_roughness = 0.14
+		body.material_override = body_material
+		opponent.add_child(body)
+		var canopy := MeshInstance3D.new()
+		canopy.name = "OpponentGlassCanopy"
+		canopy.mesh = shared_opponent_canopy_mesh
+		canopy.material_override = shared_opponent_canopy_material
+		opponent.add_child(canopy)
 		_add_box_part(opponent, Vector3(1.72, 0.12, 0.42), Vector3(0.0, 0.43, -1.62), colors[index].lightened(0.18), 0.28, 0.35)
 		var tire_material := _material(Color(0.018, 0.02, 0.025), 0.96)
 		var rim_material := _material(Color(0.48, 0.54, 0.62), 0.26)
@@ -1971,6 +1993,18 @@ func _build_opponents() -> void:
 		headlight_material.emission_enabled = true
 		headlight_material.emission = Color(0.38, 0.68, 1.0)
 		headlight_material.emission_energy_multiplier = 2.2
+		# A single broad, shadowless beam per rival lights the road without adding
+		# two separate dynamic lights to every AI vehicle on mobile hardware.
+		var headlight_beam := SpotLight3D.new()
+		headlight_beam.name = "ASTRIONOpponentHeadlightBeam"
+		headlight_beam.position = Vector3(0.0, 0.34, -2.0)
+		headlight_beam.light_color = Color(0.72, 0.84, 1.0)
+		headlight_beam.light_energy = 2.4
+		headlight_beam.spot_range = 38.0
+		headlight_beam.spot_angle = 42.0
+		headlight_beam.spot_angle_attenuation = 1.4
+		headlight_beam.shadow_enabled = false
+		opponent.add_child(headlight_beam)
 		var taillight_material := _material(Color(0.95, 0.035, 0.025), 0.22)
 		taillight_material.emission_enabled = true
 		taillight_material.emission = Color(1.0, 0.018, 0.008)
