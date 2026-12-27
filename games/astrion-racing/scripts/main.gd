@@ -2915,7 +2915,8 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		physics_state["yaw_rate"] = 0.0
 		draft_multiplier = _calculate_player_slipstream_multiplier() if throttle > 0.0 and brake_input <= 0.0 else 1.0
 		physics_state = BicycleDynamics.step(physics_state, {
-			"throttle": throttle * draft_multiplier * calculate_traction_control_factor(throttle, speed, lateral_velocity, drift),
+			"throttle": throttle * calculate_traction_control_factor(throttle, speed, lateral_velocity, drift),
+			"drag_multiplier": 1.0 / draft_multiplier,
 			"brake": brake_input * calculate_abs_brake_factor(brake_input, speed, lateral_velocity),
 			"steer": 0.0,
 			"drift": false
