@@ -93,6 +93,12 @@ func _run_regressions() -> void:
 	assert(camera.current, "Chase camera must be the active camera.")
 	var skyline_architecture := race_scene.find_child("ASTRIONCityArchitectureDetails", true, false) as MultiMeshInstance3D
 	assert(skyline_architecture != null and skyline_architecture.multimesh.instance_count >= 700, "Skyline must retain the batched facade spandrels and vertical mullions across the tower ring.")
+	var garage_light_batch := race_scene.find_child("ASTRIONPitGarageLEDStrips", true, false) as MultiMeshInstance3D
+	assert(garage_light_batch != null and garage_light_batch.multimesh.instance_count == 16, "Pit garages must retain two batched overhead LED strips per bay.")
+	var garage_bay_number_count := 0
+	for child in race_scene.find_children("PitGarageBayNumber*", "Label3D", true, false):
+		garage_bay_number_count += 1
+	assert(garage_bay_number_count == 8, "All eight pit garages must display a numbered bay marker.")
 
 	print("ASTRION Racing regression checks passed: steering, acceleration, braking, coasting, speed cap, speed-reactive camera framing and active camera.")
 	race_scene.queue_free()
