@@ -317,3 +317,9 @@
 - Updated asphalt geometry to generate slope- and banking-aware normals and tangent frames for the bundled PBR normal map.
 - Added deterministic regressions for elevation rise/descent, seam continuity, normalized perpendicular track axes, opposing bank directions and upward-facing road normals.
 - This is a first elevation/banking foundation, not the final signature circuit. Corner variety, elevation amplitude tuning, scenery integration and rendered-frame review remain subject to CI evidence.
+
+
+## 2026-12-27 — AI lane-change heading response
+- Added a deterministic, speed-aware heading correction for AI rivals so their chassis points into tactical lateral transitions rather than translating sideways while facing straight ahead.
+- The correction is based on lateral transition rate relative to road speed and is clamped to a restrained visual envelope for low-speed cases.
+- Added deterministic direction and maximum-angle regression coverage.
