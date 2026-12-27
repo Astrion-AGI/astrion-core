@@ -271,6 +271,15 @@ static func calculate_ai_lane_change_rate(vehicle_speed: float, aggression: floa
 static func should_emit_drift_smoke(drift_active: bool, vehicle_speed: float) -> bool:
 	return drift_active and vehicle_speed > 12.0
 
+static func calculate_drift_smoke_intensity(drift_active: bool, vehicle_speed: float, lateral_speed_input: float) -> float:
+	# Scale rear-tire smoke with both road speed and actual lateral slip.
+	# A small baseline keeps a controlled drift readable before peak slip develops.
+	if not should_emit_drift_smoke(drift_active, vehicle_speed):
+		return 0.0
+	var speed_intensity := clampf((vehicle_speed - 12.0) / 18.0, 0.0, 1.0)
+	var slip_intensity := clampf(absf(lateral_speed_input) / 8.0, 0.0, 1.0)
+	return clampf(speed_intensity * (0.28 + slip_intensity * 0.72), 0.0, 1.0)
+
 static func calculate_chassis_pitch(longitudinal_acceleration: float) -> float:
 	# Weight transfer is exaggerated slightly for readable arcade braking/acceleration cues.
 	return clampf(longitudinal_acceleration * 0.003, -0.085, 0.045)
@@ -2845,9 +2854,10 @@ func _process(delta: float) -> void:
 	_step_player_physics(throttle, brake_input, steering, drift_active, nitro_active, delta)
 	if racing_audio != null:
 		racing_audio.set_vehicle_state(speed, nitro_active, drift_active, brake_input, throttle)
-	var drift_smoke_active := should_emit_drift_smoke(drift_active, speed)
+	var drift_smoke_intensity := calculate_drift_smoke_intensity(drift_active, speed, lateral_velocity)
 	for smoke in tire_smoke_emitters:
-		smoke.emitting = drift_smoke_active
+		smoke.amount_ratio = drift_smoke_intensity
+		smoke.emitting = drift_smoke_intensity > 0.0
 	_update_player_brake_lights(brake_input)
 	_update_car_pose(delta)
 	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
