@@ -4,6 +4,8 @@ extends Node
 const SAMPLE_RATE := 22050.0
 const TAU := PI * 2.0
 const OUTPUT_GAIN := 0.22
+const ENGINE_GEAR_LOWS := [0.0, 14.0, 27.0, 40.0, 52.0, 64.0]
+const ENGINE_GEAR_HIGHS := [14.0, 27.0, 40.0, 52.0, 64.0, 75.0]
 
 var _player: AudioStreamPlayer
 var _playback: AudioStreamGeneratorPlayback
@@ -37,9 +39,7 @@ static func calculate_engine_gear(vehicle_speed: float) -> int:
 static func calculate_engine_rpm_ratio(vehicle_speed: float) -> float:
 	var speed := clampf(absf(vehicle_speed), 0.0, 75.0)
 	var gear := calculate_engine_gear(speed)
-	var gear_lows: Array[float] = [0.0, 14.0, 27.0, 40.0, 52.0, 64.0]
-	var gear_highs: Array[float] = [14.0, 27.0, 40.0, 52.0, 64.0, 75.0]
-	var progress := clampf((speed - gear_lows[gear - 1]) / (gear_highs[gear - 1] - gear_lows[gear - 1]), 0.0, 1.0)
+	var progress := clampf((speed - ENGINE_GEAR_LOWS[gear - 1]) / (ENGINE_GEAR_HIGHS[gear - 1] - ENGINE_GEAR_LOWS[gear - 1]), 0.0, 1.0)
 	# Each upshift drops revs, then the engine climbs naturally within the new gear.
 	return 0.28 + progress * 0.72
 
