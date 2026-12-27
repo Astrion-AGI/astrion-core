@@ -348,3 +348,5 @@
 - City architecture pass: added a single batched detail layer for varied roof caps, paired vertical facade fins and sparse rooftop beacons across the skyline. All details use one MultiMesh draw call with deterministic per-instance colors; added a regression for the expected detail population.
 
 - Horizon silhouette pass: widened and lowered the distant mountain crowns, increased facet variety, and rotated individual instances to create overlapping ridgelines rather than repeated needle-like peaks. The 24-mountain ring remains a single MultiMesh; regression now guards its broad-crown proportions.
+
+- Faceted ridge geometry pass: replaced the repeated mountain cone with a reusable low-poly multi-peak ridge mesh, including broken crest heights and separate outward-facing slopes. The 24 radial instances remain batched in one MultiMesh; regression now checks the ridge mesh bounds and surface.
