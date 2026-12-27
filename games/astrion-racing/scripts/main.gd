@@ -233,6 +233,10 @@ static func calculate_ai_front_wheel_steer(lane_change_rate: float) -> float:
 	# Front wheels visibly anticipate a lane transition without snapping at high speed.
 	return clampf(-lane_change_rate * 0.035, -0.12, 0.12)
 
+static func calculate_ai_lane_heading(lane_change_rate: float, vehicle_speed: float) -> float:
+	# Point the rival into its lateral path; high road speed naturally keeps the heading correction subtle.
+	return clampf(atan2(lane_change_rate, maxf(vehicle_speed, 8.0)), -0.12, 0.12)
+
 static func calculate_ai_draft_bonus(gap_ahead: float, lane_gap: float) -> float:
 	if gap_ahead < 4.0 or gap_ahead > 18.0 or lane_gap > 2.2:
 		return 0.0
@@ -1908,7 +1912,7 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 	for wheel in opponent_front_wheel_meshes[index]:
 		wheel.rotation.y = lerpf(wheel.rotation.y, target_steer, clampf(delta * 10.0, 0.0, 1.0)) if delta > 0.0 else target_steer
 	opponent_cars[index].position = center + side * opponent_lane_offsets[index] + Vector3.UP * 0.65
-	opponent_cars[index].rotation.y = atan2(-tangent.x, -tangent.z)
+	opponent_cars[index].rotation.y = atan2(-tangent.x, -tangent.z) + calculate_ai_lane_heading(lane_velocity, current_speed)
 	opponent_cars[index].rotation.x = atan2(tangent.y, Vector2(tangent.x, tangent.z).length())
 	opponent_cars[index].rotation.z = lerpf(opponent_cars[index].rotation.z, target_roll, clampf(delta * 8.0, 0.0, 1.0)) if delta > 0.0 else target_roll
 
