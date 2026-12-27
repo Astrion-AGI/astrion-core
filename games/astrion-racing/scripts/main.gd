@@ -441,7 +441,7 @@ func _build_world() -> void:
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world_environment.ambient_light_color = Color(0.42, 0.52, 0.72)
-	world_environment.ambient_light_energy = 0.58
+	world_environment.ambient_light_energy = 0.68
 	world.environment = world_environment
 	add_child(world)
 
@@ -1041,8 +1041,8 @@ func _build_track_lighting() -> void:
 		light.name = "CircuitFloodlight" + str(index + 1)
 		light.position = _oval_point(angle) + Vector3.UP * 10.5
 		light.light_color = Color(0.72, 0.82, 1.0)
-		light.light_energy = 3.5
-		light.omni_range = 58.0
+		light.light_energy = 5.5
+		light.omni_range = 70.0
 		light.omni_attenuation = 1.25
 		light.shadow_enabled = false
 		lighting.add_child(light)
@@ -1509,6 +1509,15 @@ func _build_car() -> void:
 		_configure_spectral_vehicle_wheels(spectral_model)
 		_build_spectral_nitro_flames()
 		_build_vehicle_headlights()
+		var hero_fill_light := OmniLight3D.new()
+		hero_fill_light.name = "ASTRIONHeroFillLight"
+		hero_fill_light.position = Vector3(0.0, 3.2, 0.6)
+		hero_fill_light.light_color = Color(0.48, 0.66, 1.0)
+		hero_fill_light.light_energy = 2.4
+		hero_fill_light.omni_range = 14.0
+		hero_fill_light.omni_attenuation = 1.2
+		hero_fill_light.shadow_enabled = false
+		car.add_child(hero_fill_light)
 		# A dedicated clear-coated metallic hood blade keeps the hero livery consistent
 		# across GLTF importer/material variants while adding a readable specular accent.
 		var hood_livery := _add_ellipsoid_part(car, "ASTRIONMetallicHoodLivery", Vector3(0.72, 0.045, 1.05), Vector3(0.0, 0.49, -1.12), Color(0.025, 0.19, 0.68), 0.2, 0.78)
@@ -2201,10 +2210,10 @@ func _apply_quality(profile: int) -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if selected_profile >= 3 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.shadow_bias = 0.035 if selected_profile >= 3 else 0.06
 	sun.shadow_normal_bias = 1.2 if selected_profile >= 3 else 1.8
-	sun.light_energy = 1.15 if selected_profile == 1 else 1.25 if selected_profile == 2 else 1.35
+	sun.light_energy = 1.3 if selected_profile == 1 else 1.4 if selected_profile == 2 else 1.5
 
-	world_environment.ambient_light_energy = 0.92 if selected_profile == 1 else 0.86 if selected_profile == 2 else 0.8
-	world_environment.tonemap_exposure = 1.0 if selected_profile == 1 else 1.05 if selected_profile == 2 else 1.1
+	world_environment.ambient_light_energy = 1.12 if selected_profile == 1 else 1.05 if selected_profile == 2 else 0.98
+	world_environment.tonemap_exposure = 1.08 if selected_profile == 1 else 1.15 if selected_profile == 2 else 1.18
 	world_environment.tonemap_white = 1.0 if selected_profile == 1 else 1.15
 
 	# Glow makes emissive headlights, circuit fixtures and nitro plumes read as light.
