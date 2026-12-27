@@ -16,6 +16,12 @@ func _run_regressions() -> void:
 	assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 1.0, false, false), -1.0), "Right keyboard action must steer right.")
 	assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, false, false), 0.0), "Neutral steering must remain centered.")
 
+	assert(is_equal_approx(RacingMain.calculate_drift_smoke_intensity(false, 50.0, 8.0), 0.0), "Tire smoke must remain off outside a drift.")
+	assert(is_equal_approx(RacingMain.calculate_drift_smoke_intensity(true, 10.0, 8.0), 0.0), "Tire smoke must remain off below the minimum drift speed.")
+	assert(is_equal_approx(RacingMain.calculate_drift_smoke_intensity(true, 30.0, 0.0), 0.28), "A stable drift must retain a restrained baseline smoke plume.")
+	assert(is_equal_approx(RacingMain.calculate_drift_smoke_intensity(true, 30.0, 8.0), 1.0), "Strong lateral slip must reach full tire-smoke intensity.")
+	assert(is_equal_approx(RacingMain.calculate_drift_smoke_intensity(true, 75.0, 20.0), 1.0), "Tire-smoke intensity must remain bounded at maximum speed.")
+
 	assert(is_equal_approx(RacingMain.calculate_camera_fov(0.0, false), 62.0), "Chase camera must frame the hero car closely at low speed.")
 	assert(is_equal_approx(RacingMain.calculate_camera_fov(75.0, false), 70.0), "Camera FOV must widen progressively with speed.")
 	assert(is_equal_approx(RacingMain.calculate_camera_fov(20.0, true), 76.0), "Nitro must trigger a distinct speed-camera cue.")
