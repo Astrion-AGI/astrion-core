@@ -300,7 +300,9 @@ async function execute(row) {
         task: stored.snapshot,
         revision: stored.revision,
         review,
-        message: "At least one reviewer raised a blocking issue. No proposal was attached and no code was written."
+        message: review.status === "awaiting_provider_review"
+          ? "The four-provider panel is incomplete. Completed contributions and pending-provider reasons are preserved; no proposal was attached and no code was written."
+          : "At least one reviewer raised a blocking issue. No proposal was attached and no code was written."
       };
     }
     let next = attachReviewedProposal(stored.snapshot, review, { actor: "evo-worker" });
