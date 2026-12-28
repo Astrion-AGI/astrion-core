@@ -27,3 +27,15 @@ The scene reconstructs the existing locally stored six-part CC0 GLB at runtime, 
 
 ## Honest validation boundary
 This first milestone adds the scene and touch/mouse orbit controls. It does not claim a rendered-device visual pass or final premium asset quality. Headless Godot import and scene smoke tests must pass before calling the viewer validated.
+
+## Detailed vehicle component inventory
+
+The bundled hero asset is already authored as separate named meshes, not one undifferentiated body:
+
+- **Exterior and aero:** main body shell, roof shell, front/rear fender lips, glass panels, pillars, shoulder and lower sculpt lines, door handles, side skirts, side air outlets and intake strakes, mirror assemblies, roof trim, grille bars, splitter, canards, rear diffuser and fins, wing posts, active wing blade and endplates.
+- **Wheels and brakes:** four individual tire assemblies, sidewall beads, brake discs and hats, brake calipers, rim bases, six-spoke groups, hubs and caps, plus tread-block details.
+- **Cockpit:** steering wheel, dashboard core and accent, center display, vents, digital gauge cluster, shift selector, driver/passenger seat bases and backs, bolsters, headrests, shoulder belts, door panels and accents, rear-view mirror.
+- **Mechanical systems:** front/rear subframes, upper/lower control arms, toe links, dampers and caps, coil springs, brake lines, engine-bay core and cover, intake runners, twin turbo components, radiator core and fins.
+- **Lighting and identity:** separate headlight housings, main lamps and LED elements, tail-light housings, bars and accents, side/rear badges and rear plate details.
+
+The X-Ray Detail control selectively hides the exterior shell, glazing and selected panels so the existing cockpit and mechanical assemblies can be inspected. This is a first inspection pass; later work will add dedicated close-up framing, functional animation and further material refinement.
