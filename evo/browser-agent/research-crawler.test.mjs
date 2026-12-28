@@ -1,5 +1,4 @@
 import test from "node:test";
-import { buildResearchSeeds } from "./research-crawler.mjs";
 import assert from "node:assert/strict";
 import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeSearchResultUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
 
