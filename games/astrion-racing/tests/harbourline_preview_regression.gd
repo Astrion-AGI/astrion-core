@@ -24,7 +24,15 @@ func _run_preview_regression() -> void:
 		var barriers := circuit.get_node_or_null("HarbourlineBarriers") as MultiMeshInstance3D
 		_assert(barriers != null and barriers.multimesh.instance_count == 1024, "Preview barriers must be batched into one bounded MultiMesh.")
 		var scenery := circuit.get_node_or_null("ASTRIONSceneryMultiMesh") as Node3D
-		_assert(scenery != null and scenery.get_child_count() > 0, "Preview must include batched city blockout scenery.")
+		_assert(scenery != null and scenery.get_child_count() == 5, "Preview must include all five bounded scenery batches.")
+		if scenery != null:
+			for batch in scenery.get_children():
+				_assert(batch is MultiMeshInstance3D and batch.multimesh.instance_count > 0, "Every preview scenery batch must contain instanced geometry.")
+				if batch is MultiMeshInstance3D:
+					var bounds: AABB = batch.multimesh.mesh.get_aabb()
+					var transform: Transform3D = batch.multimesh.get_instance_transform(0)
+					var bottom := transform.origin.y + bounds.position.y * transform.basis.y.y
+					_assert(bottom > -23.0, "Preview scenery must clear the -24m terrain plane.")
 		var gates := circuit.get_node_or_null("GeneratedCheckpointGates") as Node3D
 		_assert(gates != null and gates.get_child_count() == 4, "Preview must include all four checkpoint gates.")
 		if gates != null:
