@@ -51,18 +51,21 @@ export async function startDmpGuardianProcess({
   healthFile = DEFAULT_HEALTH_FILE,
   nonce = process.env.ASTRION_DMP_GUARDIAN_NONCE,
   startupTimeoutMs = 15_000,
-  requestTimeoutMs = REQUEST_TIMEOUT_MS
+  requestTimeoutMs = REQUEST_TIMEOUT_MS,
+  workerPath = WORKER
 } = {}) {
   if (typeof nonce !== "string" || !/^[a-f0-9]{48}$/i.test(nonce)) {
     throw new Error("DMP GUARDIAN requires a supervisor-bound 192-bit process nonce.");
   }
   if (typeof healthFile !== "string" || !healthFile.trim() ||
       !Number.isInteger(startupTimeoutMs) || startupTimeoutMs < 1000 || startupTimeoutMs > 60_000 ||
-      !Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 1000 || requestTimeoutMs > 60_000) {
+      !Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 1000 || requestTimeoutMs > 60_000 ||
+      typeof workerPath !== "string" || path.dirname(path.resolve(workerPath)) !== path.dirname(WORKER) ||
+      !path.basename(workerPath).startsWith("dmp-guardian-") || !path.basename(workerPath).endsWith(".mjs")) {
     throw new Error("DMP GUARDIAN process limits are invalid.");
   }
 
-  const child = spawn(process.execPath, [WORKER], {
+  const child = spawn(process.execPath, [path.resolve(workerPath)], {
     cwd: path.dirname(WORKER),
     env: {
       ...process.env,
