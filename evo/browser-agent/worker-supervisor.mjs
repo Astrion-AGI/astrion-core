@@ -61,7 +61,8 @@ async function runWorker() {
       healthFile: GUARDIAN_HEALTHFILE,
       nonce: guardianNonce,
       now,
-      maxAgeMs: 30_000
+      maxAgeMs: 30_000,
+      expectedParentPid: child?.pid ?? null
     });
     if (telemetry && typeof telemetry === "object") telemetry.guardianAvailable = guardianAvailable;
     const report = evaluateWorkerHealth(telemetry, {
