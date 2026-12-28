@@ -621,3 +621,10 @@ activation gates remain unchanged.
 - PostgreSQL 17 now verifies that owner identity, both mission identities, and prior sprint events cannot be rewritten; stale GUARDIAN audit heads are rejected; a valid subsequent audit append remains ordered and readable.
 - Both real-role PostgreSQL integration and runtime/recovery jobs passed on the DMP test commit `797dd154ab66e737a27d29d7f565d8fd1e456518`.
 - These are isolated CI checks only. Live Supabase remains unchanged; staged migrations remain unapplied. Independent encrypted backup plus isolated restore and live hosted multi-worker/restart verification remain mandatory activation blockers.
+
+
+## Non-owner authorization regression — 2026-12-28
+
+- DMP runtime workflow #357 (run `52349994698`) passed: **91/91 deterministic runtime tests, 0 failures**, and the isolated PostgreSQL 17 migration/role integration job passed.
+- Added real-role negative tests proving an authenticated user without owner membership cannot enqueue DMP work or authorize a hosted worker wake for another owner's command.
+- This extends isolated role coverage only; production schema remains unchanged and DMP stays disabled pending independent encrypted backup/restore and live hosted multi-worker/restart evidence.
