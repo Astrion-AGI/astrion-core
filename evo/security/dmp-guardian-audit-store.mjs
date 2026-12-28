@@ -150,6 +150,7 @@ export const DMP_GUARDIAN_AUDIT_STORE_POLICY = Object.freeze({
   perSprintHashChain: true,
   databaseSerializesConcurrentAppends: true,
   clientVerifiesEveryRecord: true,
+  supportsVerifiedRecordLookup: true,
   ownerScopedBySprintForeignKey: true,
   maxRecordBytes: MAX_RECORD_BYTES,
   maxAppendRetries: 5
