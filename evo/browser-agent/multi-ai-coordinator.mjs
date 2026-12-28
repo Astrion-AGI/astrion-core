@@ -528,9 +528,9 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
       decision,
       workers: {
         planner: { provider: "groq", model: groq.model, output: plan },
-        reviewer: { provider: "openrouter", model: openrouter.model, output: review },
-        auditor: { provider: "clod", model: clod.model, output: audit },
-        finalAuditor: { provider: "cloudflare", model: cloudflare.model, output: finalAudit }
+        reviewer: { provider: "openrouter", model: reviewerAvailability.openrouter.profile.model, output: review },
+        auditor: { provider: "clod", model: reviewerAvailability.clod.profile.model, output: audit },
+        finalAuditor: { provider: "cloudflare", model: reviewerAvailability.cloudflare.profile.model, output: finalAudit }
       },
       authority: { mayExecute: false, mayWriteFiles: false, mayApprove: false, requiresOwnerApproval: true }
     };
