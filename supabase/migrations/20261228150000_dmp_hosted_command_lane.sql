@@ -227,17 +227,7 @@ BEGIN
     RAISE EXCEPTION 'Codespaces lifecycle commands accept no caller-supplied payload.' USING errcode = '22023';
   END IF;
 
-  IF p_command NOT IN ('codespaces_status','codespaces_start','codespaces_stop','codespaces_restart')
-     AND p_command <> ALL(hosted_commands)
-     AND NOT EXISTS (
-       SELECT 1 FROM private.evo_control_commands
-       WHERE requested_by = caller
-         AND command = 'codespaces_start'
-         AND status IN ('queued','running')
-     ) THEN
-    INSERT INTO private.evo_control_commands(command, payload, requested_by)
-    VALUES ('codespaces_start', '{}'::jsonb, caller);
-  END IF;
+  -- No implicit Codespaces wake: only an explicit owner lifecycle command may start it.
 
   INSERT INTO private.evo_control_commands(command, payload, requested_by)
   VALUES (p_command, p_payload, caller)
