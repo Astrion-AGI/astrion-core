@@ -5,8 +5,49 @@ const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","browser_health","github_status","github_repositories","codespaces_status","codespaces_start","codespaces_stop","codespaces_restart"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
 const GITHUB_ACTION_COMMANDS = new Set(["github_dispatch_racing_proposal","github_racing_proposal_status"]);
-const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_approve"]);
+const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_approve","dmp_start","dmp_resume","dmp_status"]);
 const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...GITHUB_ACTION_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
+
+
+function validateDmpTaskDescriptor(value, label) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("DMP " + label + " descriptor is required.");
+  const allowed = ["sprintTaskId", "engineeringTaskId", "objective", "repository", "baseRef", "domain", "paths", "context", "evidence", "suite"];
+  if (Object.keys(value).some(key => !allowed.includes(key))) throw new Error("DMP " + label + " descriptor contains unsupported fields.");
+  if (typeof value.sprintTaskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(value.sprintTaskId) ||
+      typeof value.engineeringTaskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(value.engineeringTaskId) ||
+      typeof value.objective !== "string" || !value.objective.trim() || value.objective.length > 1000 ||
+      typeof value.repository !== "string" || value.repository !== DEFAULT_GITHUB_OWNER + "/" + DEFAULT_GITHUB_REPO ||
+      typeof value.baseRef !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(value.baseRef) || value.baseRef.includes("..") ||
+      !["engineering", "racing"].includes(value.domain) ||
+      !Array.isArray(value.paths) || value.paths.length < 1 || value.paths.length > 8 ||
+      new Set(value.paths).size !== value.paths.length ||
+      value.paths.some(filePath => typeof filePath !== "string" ||
+        !/^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(filePath) ||
+        filePath.startsWith("/") || filePath.includes("\\") ||
+        filePath.split("/").some(part => !part || part === "." || part === "..") ||
+        /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(filePath) ||
+        !new Set([".gd", ".tscn", ".tres", ".gdshader", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml"]).has(filePath.slice(filePath.lastIndexOf("."))) ||
+        ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(filePath.split("/").at(-1))) ||
+      (value.domain === "racing" && value.paths.some(filePath => !filePath.startsWith("games/astrion-racing/"))) ||
+      (value.context !== undefined && (typeof value.context !== "string" || value.context.length > 2500)) ||
+      (value.evidence !== undefined && (!Array.isArray(value.evidence) || value.evidence.length > 12 ||
+        value.evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 700))) ||
+      !["code-agent", "browser-agent"].includes(value.suite)) {
+    throw new Error("DMP " + label + " descriptor failed bounded engineering-task validation.");
+  }
+  return {
+    sprintTaskId: value.sprintTaskId,
+    engineeringTaskId: value.engineeringTaskId,
+    objective: value.objective.trim(),
+    repository: value.repository,
+    baseRef: value.baseRef,
+    domain: value.domain,
+    paths: [...value.paths],
+    context: value.context ?? "",
+    evidence: value.evidence ?? [],
+    suite: value.suite
+  };
+}
 
 export function validateControlCommand(row) {
   if (!row || typeof row !== "object" || !COMMANDS.has(row.command)) {
@@ -44,7 +85,32 @@ export function validateControlCommand(row) {
       throw new Error("GitHub state must be open, closed, or all.");
     }
     return { ...payload, owner, repo };
-  } else if (row.command === "engineering_task_create") {
+  } else if (row.command === "dmp_start") {
+    exact("sprintId", "founderMissionId", "agentImprovementMissionId", "founder", "agentImprovement", "maxConcurrency");
+    if (typeof payload.sprintId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.sprintId) ||
+        typeof payload.founderMissionId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.founderMissionId) ||
+        typeof payload.agentImprovementMissionId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.agentImprovementMissionId) ||
+        (payload.maxConcurrency !== undefined && (!Number.isInteger(payload.maxConcurrency) || payload.maxConcurrency < 1 || payload.maxConcurrency > 4))) {
+      throw new Error("dmp_start requires valid sprint/mission IDs and bounded concurrency.");
+    }
+    const founder = validateDmpTaskDescriptor(payload.founder, "founder");
+    const agentImprovement = validateDmpTaskDescriptor(payload.agentImprovement, "agent-improvement");
+    if (agentImprovement.domain !== "engineering") throw new Error("Mission B must target the implemented E.V.O. engineering agent.");
+    return {
+      sprintId: payload.sprintId,
+      founderMissionId: payload.founderMissionId,
+      agentImprovementMissionId: payload.agentImprovementMissionId,
+      founder,
+      agentImprovement,
+      maxConcurrency: payload.maxConcurrency ?? 2
+    };
+  } else if (row.command === "dmp_resume" || row.command === "dmp_status") {
+    exact("sprintId");
+    if (typeof payload.sprintId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.sprintId)) {
+      throw new Error(row.command + " requires a valid sprint ID.");
+    }
+    return { sprintId: payload.sprintId };
+} else if (row.command === "engineering_task_create") {
     exact("taskId", "objective", "repository", "baseRef");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
         typeof payload.objective !== "string" || !payload.objective.trim() || payload.objective.length > 1000 ||
