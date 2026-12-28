@@ -22,7 +22,7 @@ function isConflict(error) {
 
 export function createDualMissionWorker({
   store, workerId, ownerId, handlers, capabilityRegistry, guardianAuditStore,
-  guardianReviewer = reviewDmpTaskCompletion,
+  guardianReviewer,
   maxClaims = 2, leaseMs = 120_000, conflictRetries = 3, clock = () => Date.now()
 } = {}) {
   const worker = required(workerId, "DMP worker ID");
@@ -250,9 +250,10 @@ export function selectFairActiveDmpSprintRows(rows, limit = 5) {
 
 export async function runActiveDmpSprints({
   store, workerId, handlers, capabilityRegistry, guardianAuditStore,
-  maxSprintsPerCycle = 5, maxClaims = 2, leaseMs = 120_000, now = Date.now()
+  guardianReviewer, maxSprintsPerCycle = 5, maxClaims = 2, leaseMs = 120_000, now = Date.now()
 } = {}) {
   if (!store || typeof store.listActive !== "function") throw new Error("Persistent active-sprint listing is required for DMP recovery.");
+  if (typeof guardianReviewer !== "function") throw new Error("DMP recovery requires an independent GUARDIAN review process.");
   if (!Number.isInteger(maxSprintsPerCycle) || maxSprintsPerCycle < 1 || maxSprintsPerCycle > 10) {
     throw new Error("DMP recovery batch must be between 1 and 10 sprints.");
   }
@@ -264,7 +265,7 @@ export async function runActiveDmpSprints({
     if (!row?.snapshot?.sprintId || row.requested_by !== row.snapshot.ownerId) continue;
     const worker = createDualMissionWorker({
       store, workerId, ownerId: row.requested_by, handlers, capabilityRegistry, guardianAuditStore,
-      maxClaims, leaseMs
+      guardianReviewer, maxClaims, leaseMs
     });
     try {
       outcomes.push(await worker.runSprint(row.snapshot.sprintId, { now }));
