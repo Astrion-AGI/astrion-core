@@ -34,4 +34,4 @@ jobs:
         with:
           node-version: 22
       - name: Run DMP runtime tests
-        run: node --test evo/code-agent/dual-mission-runtime.test.mjs
+        run: node --test evo/code-agent/dual-mission-runtime.test.mjs evo/code-agent/dual-mission-store.test.mjs
