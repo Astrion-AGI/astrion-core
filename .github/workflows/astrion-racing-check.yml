@@ -145,6 +145,22 @@ jobs:
           fi
           grep -F "ASTRION scenery anchor regression checks passed" /tmp/godot-scenery-anchors.log
 
+      - name: Validate deterministic scenery MultiMesh batch planning
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/scenery_batch_planner_regression.gd 2>&1 | tee /tmp/godot-scenery-batches.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Scenery batch planner regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|SceneryBatchPlanner regression failed' /tmp/godot-scenery-batches.log; then
+            echo "::error::Godot reported a scenery batch planner failure"
+            exit 1
+          fi
+          grep -F "ASTRION scenery batch planner regression checks passed" /tmp/godot-scenery-batches.log
+
       - name: Run deterministic whole-race simulation
         shell: bash
         run: |
