@@ -1,6 +1,6 @@
 import {
   claimRunnableTasks, checkpointSprintTask, completeSprintTask, renewSprintTaskLease,
-  transitionSprintTask, verifySprintCheckpoint
+  transitionSprintTask, verifySprintCheckpoint, verifyPersistedSprintCompletionReceipts
 } from "./dual-mission-runtime.mjs";
 import { reviewDmpTaskCompletion } from "../security/dmp-guardian.mjs";
 
@@ -124,7 +124,8 @@ export function createDualMissionWorker({
         const saved = await persistTaskMutation(sprintId, task.taskId, claim.lease.token, now, snapshot =>
           completeSprintTask(snapshot, {
             taskId: task.taskId, workerId: worker, leaseToken: claim.lease.token,
-            evidence: result.evidence, guardianReceipt, message: result.message, now
+            evidence: result.evidence, guardianReceipt, auditStore: guardianAuditStore,
+            message: result.message, now
           }));
         return { taskId: task.taskId, track: task.track, status: saved.status, outcome: saved.persisted ? "completed_guardian_verified" : "skipped_stale_lease" };
       }
@@ -159,6 +160,7 @@ export function createDualMissionWorker({
       const claimNow = Math.max(now, clock());
       if (!Number.isFinite(claimNow)) throw new Error("DMP worker clock returned an invalid value.");
       let row = await store.get(id, owner);
+      await verifyPersistedSprintCompletionReceipts(row.snapshot, guardianAuditStore);
       let claims = row.snapshot.tasks
         .filter(task => isCurrentLease(task, worker, task.lease?.token, claimNow))
         .slice(0, maxClaims)
