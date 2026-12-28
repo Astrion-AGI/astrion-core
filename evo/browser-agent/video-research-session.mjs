@@ -1,0 +1,202 @@
+import { runResearchSession } from "./research-session.mjs";
+import {
+  buildGameplayAnalysisPrompt, parseVideoTarget, parseYoutubePlayerResponse,
+  parseYoutubeTranscriptXml, parseWebVttTranscript, sampleVideoFrameTimes,
+  requestFreeVisionAnalysis
+} from "./video-research.mjs";
+
+async function readPageSignals(page) {
+  return page.evaluate(() => {
+    const meta = key => document.querySelector('meta[property="' + key + '"],meta[name="' + key + '"]')?.content || "";
+    let playerResponse = window.ytInitialPlayerResponse || null;
+    if (!playerResponse) {
+      const player = document.querySelector("ytd-player");
+      try { playerResponse = player?.getPlayerResponse?.() || null; } catch {}
+    }
+    const video = document.querySelector("video");
+    const tracks = video ? [...video.querySelectorAll('track[kind="captions"],track[kind="subtitles"],track')].map(track => ({
+      src: track.src || track.getAttribute("src") || "",
+      language: track.srclang || "",
+      label: track.label || ""
+    })).filter(track => track.src.startsWith("https://")).slice(0, 6) : [];
+    return {
+      title: document.title || meta("og:title"),
+      description: meta("og:description") || meta("description"),
+      image: meta("og:image"),
+      siteName: meta("og:site_name"),
+      playerResponse,
+      tracks,
+      videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
+    };
+  });
+}
+
+async function fetchTranscript(context, url, validateUrl, assertPublicResolution, blockWebSockets) {
+  const parsed = validateUrl(url);
+  await assertPublicResolution(parsed.hostname);
+  const page = await context.newPage();
+  if (typeof blockWebSockets === "function") blockWebSockets(page);
+  try {
+    const response = await page.goto(parsed.href, { waitUntil: "domcontentloaded", timeout: 15000 });
+    if (!response || !response.ok()) return { status: "unavailable", transcript: null };
+    const contentType = response.headers()["content-type"] || "";
+    if (!/(?:xml|vtt|text\/plain)/i.test(contentType + " " + parsed.pathname)) return { status: "unsupported_caption_format", transcript: null };
+    const raw = await response.text();
+    if (Buffer.byteLength(raw, "utf8") > 2_000_000) return { status: "caption_too_large", transcript: null };
+    const transcript = /\.vtt(?:$|\?)/i.test(parsed.href) || /WEBVTT/i.test(raw.slice(0, 100))
+      ? parseWebVttTranscript(raw)
+      : parseYoutubeTranscriptXml(raw);
+    return transcript.characters
+      ? { status: "available", transcript }
+      : { status: "empty", transcript: null };
+  } catch {
+    return { status: "unavailable", transcript: null };
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
+async function captureFrames(page, durationSeconds, isLive = false) {
+  const locator = page.locator("video").first();
+  if (await locator.count().catch(() => 0) === 0) return [];
+  const state = await locator.evaluate(video => ({
+    duration: Number(video.duration),
+    currentTime: Number(video.currentTime),
+    readyState: Number(video.readyState),
+    paused: Boolean(video.paused)
+  })).catch(() => null);
+  if (!state || state.readyState < 2) return [];
+  const times = isLive
+    ? [state.currentTime]
+    : sampleVideoFrameTimes(durationSeconds || state.duration, 3);
+  const frames = [];
+  for (const time of times) {
+    try {
+      await locator.evaluate(async (video, target) => {
+        video.muted = true;
+        video.pause();
+        if (Number.isFinite(target) && Number.isFinite(video.duration) && video.seekable.length > 0) {
+          video.currentTime = Math.min(Math.max(target, 0), Math.max(0, video.duration - 0.25));
+          await new Promise(resolve => {
+            const finish = () => resolve();
+            video.addEventListener("seeked", finish, { once: true });
+            setTimeout(finish, 900);
+          });
+        }
+      }, time);
+      const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
+      frames.push({ timeSeconds: Number(time.toFixed(2)), dataUrl: "data:image/jpeg;base64," + bytes.toString("base64") });
+    } catch {
+      // A protected, unavailable or non-seekable player is not bypassed.
+    }
+  }
+  return frames;
+}
+
+export async function runVideoResearchSession({
+  context, query = "", targetUrl = "", maxVideos = 2,
+  validateUrl, assertPublicResolution, blockWebSockets, env = process.env, fetchImpl = fetch
+} = {}) {
+  if (!context || typeof context.newPage !== "function") throw new Error("A live E.V.O. browser context is required.");
+  const cleanQuery = String(query || "").trim().slice(0, 240);
+  const cleanTarget = String(targetUrl || "").trim().slice(0, 2048);
+  if (!cleanQuery && !cleanTarget) throw new Error("Enter a racing-game topic or a public YouTube/Twitch URL.");
+  if (cleanTarget && !parseVideoTarget(cleanTarget)) throw new Error("The direct URL must be a supported public YouTube or Twitch video, clip or channel.");
+  const limit = Math.max(1, Math.min(2, Math.trunc(Number(maxVideos) || 2)));
+  const discoveryQuery = cleanQuery ? buildGameplayAnalysisPrompt({ query: cleanQuery, videos: [], transcripts: [] }).slice(0, 240) : "";
+  const searchQuery = cleanQuery ? '(site:youtube.com/watch OR site:youtu.be OR site:twitch.tv/videos OR site:clips.twitch.tv) ' + cleanQuery : "";
+  const discovery = await runResearchSession({
+    context,
+    query: searchQuery,
+    targetUrl: cleanTarget,
+    maxPages: 12,
+    maxTextChars: 12000,
+    validateUrl,
+    assertPublicResolution,
+    blockWebSockets
+  });
+  const candidateUrls = [];
+  const addCandidate = value => {
+    const parsed = parseVideoTarget(value || "");
+    if (parsed && !candidateUrls.includes(parsed.canonicalUrl)) candidateUrls.push(parsed.canonicalUrl);
+  };
+  if (cleanTarget) addCandidate(cleanTarget);
+  for (const record of discovery.pages || []) {
+    addCandidate(record.url);
+    for (const link of record.discoveredLinks || []) addCandidate(link.url || link.href);
+  }
+
+  const videos = [];
+  const transcripts = [];
+  const frameSets = [];
+  const errors = [];
+  for (const videoUrl of candidateUrls.slice(0, limit)) {
+    const target = parseVideoTarget(videoUrl);
+    const safeUrl = validateUrl(videoUrl);
+    await assertPublicResolution(safeUrl.hostname);
+    const page = await context.newPage();
+    if (typeof blockWebSockets === "function") blockWebSockets(page);
+    try {
+      const response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+      await page.waitForTimeout?.(900);
+      if (response && [401, 403, 429].includes(response.status())) {
+        videos.push({ ...target, url: safeUrl.href, accessStatus: "challenge", title: "", transcriptStatus: "blocked" });
+        continue;
+      }
+      const signals = await readPageSignals(page);
+      const youtube = target.platform === "youtube" ? parseYoutubePlayerResponse(signals.playerResponse) : null;
+      const video = {
+        ...target,
+        url: safeUrl.href,
+        title: youtube?.title || String(signals.title || "").slice(0, 300),
+        channel: youtube?.channel || String(signals.siteName || "").slice(0, 160),
+        description: youtube?.description || String(signals.description || "").slice(0, 1200),
+        durationSeconds: youtube?.durationSeconds || Number(signals.videoState?.duration) || 0,
+        viewCount: youtube?.viewCount || 0,
+        category: youtube?.category || "",
+        publishedAt: youtube?.publishedAt || "",
+        isLive: youtube?.isLive || !Number.isFinite(Number(signals.videoState?.duration)),
+        thumbnail: signals.image || "",
+        captionLanguages: (youtube?.captionTracks || []).map(track => ({ languageCode: track.languageCode, name: track.name }))
+      };
+      let captionResult = { status: "not_available", transcript: null };
+      const captionUrl = youtube?.captionTracks?.find(track => /^en(?:-|$)/i.test(track.languageCode))?.baseUrl || youtube?.captionTracks?.[0]?.baseUrl || signals.tracks?.[0]?.src || "";
+      if (captionUrl) captionResult = await fetchTranscript(context, captionUrl, validateUrl, assertPublicResolution, blockWebSockets);
+      video.transcriptStatus = captionResult.status;
+      video.accessStatus = "accessible";
+      videos.push(video);
+      if (captionResult.transcript) transcripts.push({
+        videoUrl: safeUrl.href,
+        language: youtube?.captionTracks?.[0]?.languageCode || "unknown",
+        text: captionResult.transcript.text,
+        segments: captionResult.transcript.segments.slice(0, 100)
+      });
+      const frames = await captureFrames(page, video.durationSeconds, video.isLive);
+      if (frames.length) frameSets.push({ videoUrl: safeUrl.href, frames });
+      video.frameTimestamps = frames.map(frame => frame.timeSeconds);
+    } catch (error) {
+      errors.push({ url: safeUrl.href, error: String(error?.message || error).slice(0, 240) });
+    } finally {
+      await page.close().catch(() => {});
+    }
+  }
+
+  const prompt = buildGameplayAnalysisPrompt({ query: cleanQuery || "Analyze this selected racing-game reference", videos, transcripts });
+  const frames = frameSets.flatMap(item => item.frames).slice(0, 3);
+  const analysis = videos.length && (transcripts.length || frames.length)
+    ? await requestFreeVisionAnalysis({ prompt, frames, env, fetchImpl })
+    : { status: "insufficient_media", analysis: null, message: "No accessible transcript or playable video frames were found." };
+  return {
+    product: "ASTRION E.V.O. Video Gameplay Research",
+    completedAt: new Date().toISOString(),
+    query: cleanQuery,
+    discovery: { pagesVisited: discovery.limits?.pagesVisited || 0, candidateVideos: candidateUrls.length, selectedVideos: videos.length },
+    videos,
+    transcripts,
+    frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length })),
+    analysis,
+    tasks: analysis.analysis?.tasks || [],
+    errors,
+    warning: "Public video metadata, captions and selected frames are research evidence only. No login, CAPTCHA bypass, downloads, chat interaction, stream recording, copying of protected assets, or automatic code changes occur. Vision analysis uses only an explicitly confirmed free OpenRouter model; no paid fallback is attempted."
+  };
+}
