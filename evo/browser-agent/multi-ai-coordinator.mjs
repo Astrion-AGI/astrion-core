@@ -381,7 +381,11 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
   };
   try {
     const guardianReceipts = [];
-    const collectGuardianReceipt = receipt => guardianReceipts.push(receipt);
+    const collectGuardianReceipt = receipt => {
+      const existing = guardianReceipts.findIndex(item => item.provider === receipt.provider && item.phase === receipt.phase);
+      if (existing >= 0) guardianReceipts[existing] = receipt;
+      else guardianReceipts.push(receipt);
+    };
     let planRaw = await requestModelPlan({
       provider: "groq", model: groq.model, instructions: PLANNER_INSTRUCTIONS + domainGuidance,
       input: { task: safeTask, role: "planner" }, fetchImpl: timedFetch, signal: controller.signal,
