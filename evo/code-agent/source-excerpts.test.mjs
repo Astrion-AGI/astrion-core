@@ -71,7 +71,9 @@ test("live Racing workflow reviews only allowlisted source pushes and manual dis
   assert.match(workflow, /workflow_dispatch:/);
   assert.match(workflow, /push:\n\s+branches:/);
   assert.ok(workflow.includes("- feat/racing-route-race-progress"));
-  assert.doesNotMatch(workflow, /feat\\/astrion-racing-foundation|feat\\/racing-cinematic-visual-foundation|feat\\/racing-ai-traffic-safety|feat\\/racing-ai-brake-light-feedback/);
+  for (const legacyBranch of ["feat/astrion-racing-foundation", "feat/racing-cinematic-visual-foundation", "feat/racing-ai-traffic-safety", "feat/racing-ai-brake-light-feedback"]) {
+    assert.ok(!workflow.includes(legacyBranch));
+  }
   assert.match(workflow, /games\/astrion-racing\/\*\*/);
   assert.match(workflow, /github\.event_name == 'push' && github\.ref_name/);
   assert.match(workflow, /github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'/);
