@@ -37,7 +37,16 @@ export class DualMissionSprintStore {
       body,
       signal: AbortSignal.timeout(15000)
     });
-    if (!response.ok) throw new Error("DMP sprint storage failed (HTTP " + response.status + ").");
+    if (!response.ok) {
+      const detail = (await response.text().catch(() => "")).replace(/\\s+/g, " ").slice(0, 500);
+      let parsed = null;
+      try { parsed = JSON.parse(detail); } catch {}
+      const error = new Error("DMP sprint storage failed (HTTP " + response.status + ")" +
+        (parsed?.code ? " database code " + parsed.code : "") + (detail ? ": " + detail : "."));
+      error.statusCode = response.status;
+      error.databaseCode = parsed?.code ?? null;
+      throw error;
+    }
     return response.json();
   }
 
