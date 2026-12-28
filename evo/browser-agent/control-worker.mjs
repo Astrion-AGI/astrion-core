@@ -461,6 +461,8 @@ try {
         await writeHealthHeartbeat();
       }
     } catch (error) {
+      persistentStoreVerified = false;
+      await writeHealthHeartbeat().catch(() => {});
       console.error("E.V.O. control poll failed:", String(error?.message || error).slice(0, 200));
       await sleep(5000);
     }
