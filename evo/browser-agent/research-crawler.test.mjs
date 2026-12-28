@@ -53,7 +53,7 @@ test("prioritizes external search results and keeps known same-origin redirect w
     { text: "Redirected result", url: "https://search.example.com/l/?uddg=https%3A%2F%2Fpaper.example.org%2F" }
   ], "https://search.example.com/search?q=test", new Set(), 10, true);
   assert.equal(selected[0].url, "https://docs.example.org/guide");
-  assert.ok(selected.some(item => item.url.includes("/l/?uddg=")));
+  assert.ok(selected.some(item => item.url === "https://paper.example.org/"));
   assert.ok(!selected.some(item => item.url.endsWith("/privacy") || item.url.endsWith("/about")));
 });
 
