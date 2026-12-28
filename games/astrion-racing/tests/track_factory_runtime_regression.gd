@@ -80,6 +80,7 @@ func _run_regressions() -> void:
 		if offset_scenery["valid"]:
 			root.add_child(with_scenery["root"])
 			root.add_child(offset_scenery["root"])
+			await process_frame
 			var base_batches: Node3D = with_scenery["root"].get_node("ASTRIONSceneryMultiMesh")
 			var offset_batches: Node3D = offset_scenery["root"].get_node("ASTRIONSceneryMultiMesh")
 			var base_applied: Dictionary = Builder.apply_pending_transforms(base_batches)
