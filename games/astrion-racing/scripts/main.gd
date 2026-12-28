@@ -103,7 +103,7 @@ func _build_camera() -> void:
 	camera.name = "PlayerChaseCamera"
 	# Tighter, lower chase framing gives the hero GT real screen presence while
 	# retaining enough road ahead for steering and mobile race readability.
-	camera.position = Vector3(0.0, 4.8, 9.8)
+	camera.position = Vector3(1.8, 4.7, 9.8)
 	camera.fov = 60.0
 	camera.near = 0.08
 	camera.far = 720.0
