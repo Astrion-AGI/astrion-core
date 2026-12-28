@@ -125,7 +125,7 @@ test("sends six labeled visual evidence frames only through a confirmed free mod
   });
   assert.equal(result.status, "analyzed");
   assert.equal(result.mode, "frames_and_transcript");
-  const content = sentPayload.messages[0].content;
+  const content = sentPayload.messages[1].content;
   assert.equal(content.filter(part => part.type === "image_url").length, 6);
   assert.equal(content.filter(part => part.type === "text").length, 7);
   assert.match(content[1].text, /youtube\.com\/watch/);
