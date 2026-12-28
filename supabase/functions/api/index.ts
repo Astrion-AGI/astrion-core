@@ -53,7 +53,7 @@ Deno.serve(async (request: Request) => {
     ];
     return json({
       status: "ok", service: "astrion-api", mode: "development-scaffold",
-      ai_configured: groqConfigured || geminiConfigured || openaiConfigured,
+      ai_configured: groqConfigured || geminiConfigured || openaiConfigured || openrouterConfigured || clodConfigured || cloudflareConfigured,
       ai_live_enabled: LIVE_AI_CALLS_ENABLED,
       confirmed_free_providers: freeProviders,
     }, 200, origin);
