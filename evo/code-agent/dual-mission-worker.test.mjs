@@ -398,10 +398,10 @@ test("a restarted worker revalidates persisted Guardian receipts before resuming
   const { store, row, guardianAuditStore } = fixture();
   const firstWorker = createDualMissionWorker({
     store, workerId: "dmp-restart-first", ownerId: owner, capabilityRegistry,
-    guardianAuditStore,
+    guardianAuditStore, leaseMs: 1_000,
     handlers: {
       founder_task: async () => ({ status: "completed", evidence: { tests: [{ name: "founder-ci", status: "passed" }] } }),
-      agent_task: async () => ({ status: "checkpointed", message: "Mission B checkpoint saved." })
+      agent_task: async () => ({ status: "running", message: "Mission B is still executing at the restart boundary." })
     }
   });
   const first = await firstWorker.runSprint("dmp-worker-sprint-001", { now });
@@ -412,13 +412,13 @@ test("a restarted worker revalidates persisted Guardian receipts before resuming
 
   const restartedWorker = createDualMissionWorker({
     store, workerId: "dmp-restart-second", ownerId: owner, capabilityRegistry,
-    guardianAuditStore,
+    guardianAuditStore, leaseMs: 1_000,
     handlers: {
       founder_task: async () => { throw new Error("a completed founder task must not be rerun"); },
       agent_task: async () => ({ status: "completed", evidence: { tests: [{ name: "mission-b-ci", status: "passed" }] } })
     }
   });
-  const resumed = await restartedWorker.runSprint("dmp-worker-sprint-001", { now: now + 1 });
+  const resumed = await restartedWorker.runSprint("dmp-worker-sprint-001", { now: now + 1_001 });
   assert.equal(resumed.completed, 1);
   assert.ok(row.snapshot.tasks.every(task => task.status === "completed"));
   assert.ok(row.snapshot.tasks.every(task => task.guardianReceipt?.auditRecordHash));
