@@ -48,6 +48,8 @@ export function extractYouTubeCaptionTracks(playerResponse) {
 
 export function parseCaptionDocument(raw) {
   const text = String(raw || "").replace(/^\uFEFF/, "").replace(/\r/g, "");
+  const xmlCues = [...text.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/gi)].map(match => match[1].replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim()).filter(Boolean);
+  if (xmlCues.length) return xmlCues.slice(0, 2000).map(cue => cue.slice(0, 500));
   const lines = text.split("\n");
   const cues = [];
   let index = 0;
