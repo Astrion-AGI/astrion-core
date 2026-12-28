@@ -8,7 +8,7 @@ const Builder = preload("res://scripts/track/scenery_multimesh_builder.gd")
 const COUNT := 64
 
 func _initialize() -> void:
-	_run_regressions()
+	call_deferred("_run_regressions")
 
 func _run_regressions() -> void:
 	var points: Array[Vector3] = []
