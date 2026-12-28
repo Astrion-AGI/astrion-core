@@ -63,6 +63,12 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
   try {
     const response = await page.goto(parsed.href, { waitUntil: "domcontentloaded", timeout: 15000 });
     if (!response || !response.ok()) return { status: "unavailable", transcript: null };
+    const finalCaptionUrl = validateUrl(page.url());
+    const captionHost = finalCaptionUrl?.hostname.toLowerCase() || "";
+    if (!finalCaptionUrl || finalCaptionUrl.protocol !== "https:" || !(captionHost === "youtube.com" || captionHost.endsWith(".youtube.com"))) {
+      return { status: "blocked_or_unsafe_caption_redirect", transcript: null };
+    }
+    await assertPublicResolution(finalCaptionUrl.hostname);
     const contentType = response.headers()["content-type"] || "";
     if (!/(?:xml|vtt|text\/plain)/i.test(contentType + " " + parsed.pathname)) return { status: "unsupported_caption_format", transcript: null };
     const raw = await response.text();
@@ -140,6 +146,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
         return Number(video.currentTime) || 0;
       }, time);
       const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
+      if (!bytes || bytes.length < 100 || bytes.length > 1_000_000) continue;
       frames.push({ timeSeconds: Number(actualTime.toFixed(2)), dataUrl: "data:image/jpeg;base64," + bytes.toString("base64") });
     } catch {
       // A protected, unavailable or non-seekable player is not bypassed.
@@ -193,18 +200,21 @@ export async function runVideoResearchSession({
     if (typeof blockWebSockets === "function") blockWebSockets(page);
     try {
       const response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+      const finalVideoUrl = validateUrl(page.url());
+      if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) throw new Error("Video page redirected outside the supported public YouTube/Twitch URL set.");
+      await assertPublicResolution(finalVideoUrl.hostname);
       await page.waitForTimeout?.(900);
       const initialSignals = await readPageSignals(page);
       const initialStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: initialSignals.bodyText || "" });
       if (initialStatus !== "accessible") {
-        videos.push({ ...target, url: safeUrl.href, accessStatus: initialStatus, title: "", transcriptStatus: "blocked" });
+        videos.push({ ...target, url: finalVideoUrl.href, accessStatus: initialStatus, title: "", transcriptStatus: "blocked" });
         continue;
       }
       const signals = initialSignals;
       const youtube = target.platform === "youtube" ? parseYoutubePlayerResponse(signals.playerResponse) : null;
       const video = {
         ...target,
-        url: safeUrl.href,
+        url: finalVideoUrl.href,
         title: youtube?.title || String(signals.title || "").slice(0, 300),
         channel: youtube?.channel || target.channel || String(signals.siteName || "").slice(0, 160),
         description: youtube?.description || String(signals.description || "").slice(0, 1200),
@@ -223,7 +233,7 @@ export async function runVideoResearchSession({
       video.accessStatus = initialStatus;
       videos.push(video);
       if (captionResult.transcript) transcripts.push({
-        videoUrl: safeUrl.href,
+        videoUrl: finalVideoUrl.href,
         language: youtube?.captionTracks?.[0]?.languageCode || "unknown",
         text: captionResult.transcript.text,
         segments: captionResult.transcript.segments.slice(0, 100)
@@ -231,7 +241,7 @@ export async function runVideoResearchSession({
       const capturedSoFar = frameSets.reduce((sum, item) => sum + item.frames.length, 0);
       const frameBudget = Math.min(3, 6 - capturedSoFar);
       const frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
-      if (frames.length) frameSets.push({ videoUrl: safeUrl.href, frames });
+      if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames });
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
     } catch (error) {
       errors.push({ url: safeUrl.href, error: String(error?.message || error).slice(0, 240) });
