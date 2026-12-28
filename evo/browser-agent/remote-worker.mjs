@@ -174,7 +174,7 @@ try {
 
   const result = {
     product: "ASTRION E.V.O. Remote Browser Worker",
-    version: "0.3.6",
+    version: "0.4.0",
     mode: "bounded_read_only_public_web_research",
     researchQuery: researchQuery.slice(0, 300),
     completedAt: new Date().toISOString(),
