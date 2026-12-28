@@ -87,26 +87,42 @@ static func build_kerbs(definition: Dictionary, kerb_width: float = 1.0, kerb_he
 		var next_index := (index + 1) % points.size()
 		var center: Vector3 = points[index]
 		var next_center: Vector3 = points[next_index]
+		var segment_length := center.distance_to(next_center)
 		var tangent := (next_center - center).normalized()
 		var next_tangent := (points[(next_index + 1) % points.size()] - center).normalized()
 		var side := Vector3.UP.cross(tangent).normalized()
 		var next_side := Vector3.UP.cross(next_tangent).normalized()
-		var segment_length := center.distance_to(next_center)
-		var stripe_group := int(floor(distance / stripe_length)) % 2
-		for side_sign in [-1.0, 1.0]:
-			var inner_a := center + side * side_sign * half_width + Vector3.UP * kerb_height
-			var outer_a := center + side * side_sign * (half_width + kerb_width) + Vector3.UP * kerb_height
-			var inner_b := next_center + next_side * side_sign * half_width + Vector3.UP * kerb_height
-			var outer_b := next_center + next_side * side_sign * (half_width + kerb_width) + Vector3.UP * kerb_height
-			var vertices := red_vertices if stripe_group == 0 else white_vertices
-			var normals := red_normals if stripe_group == 0 else white_normals
-			var uvs := red_uvs if stripe_group == 0 else white_uvs
-			var indices := red_indices if stripe_group == 0 else white_indices
-			var base := vertices.size()
-			vertices.append_array(PackedVector3Array([inner_a, outer_a, inner_b, outer_b]))
-			normals.append_array(PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]))
-			uvs.append_array(PackedVector2Array([Vector2(0.0, distance), Vector2(1.0, distance), Vector2(0.0, distance + segment_length), Vector2(1.0, distance + segment_length)]))
-			indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
+		var offset := 0.0
+		while offset < segment_length - 0.0001:
+			var stripe_boundary := (floor((distance + offset) / stripe_length) + 1.0) * stripe_length
+			var chunk_end := minf(segment_length, offset + maxf(stripe_boundary - (distance + offset), 0.001))
+			var t_a := offset / segment_length
+			var t_b := chunk_end / segment_length
+			var center_a := center.lerp(next_center, t_a)
+			var center_b := center.lerp(next_center, t_b)
+			var side_a := side.lerp(next_side, t_a).normalized()
+			var side_b := side.lerp(next_side, t_b).normalized()
+			var stripe_group := int(floor((distance + (offset + chunk_end) * 0.5) / stripe_length)) % 2
+			for side_sign in [-1.0, 1.0]:
+				var quad := PackedVector3Array([
+					center_a + side_a * side_sign * half_width + Vector3.UP * kerb_height,
+					center_a + side_a * side_sign * (half_width + kerb_width) + Vector3.UP * kerb_height,
+					center_b + side_b * side_sign * half_width + Vector3.UP * kerb_height,
+					center_b + side_b * side_sign * (half_width + kerb_width) + Vector3.UP * kerb_height
+				])
+				if stripe_group == 0:
+					var base := red_vertices.size()
+					red_vertices.append_array(quad)
+					red_normals.append_array(PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]))
+					red_uvs.append_array(PackedVector2Array([Vector2(0.0, distance + offset), Vector2(1.0, distance + offset), Vector2(0.0, distance + chunk_end), Vector2(1.0, distance + chunk_end)]))
+					red_indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
+				else:
+					var base := white_vertices.size()
+					white_vertices.append_array(quad)
+					white_normals.append_array(PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]))
+					white_uvs.append_array(PackedVector2Array([Vector2(0.0, distance + offset), Vector2(1.0, distance + offset), Vector2(0.0, distance + chunk_end), Vector2(1.0, distance + chunk_end)]))
+					white_indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
+			offset = chunk_end
 		distance += segment_length
 	var mesh := ArrayMesh.new()
 	if not red_vertices.is_empty():
@@ -116,7 +132,6 @@ static func build_kerbs(definition: Dictionary, kerb_width: float = 1.0, kerb_he
 		_add_surface(mesh, white_vertices, white_normals, white_uvs, white_indices)
 		mesh.surface_set_name(mesh.get_surface_count() - 1, "Kerb_White")
 	return {"valid": true, "mesh": mesh, "surface_count": mesh.get_surface_count(), "route_fingerprint": TrackDefinition.fingerprint(definition)}
-
 static func _add_surface(mesh: ArrayMesh, vertices: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array, indices: PackedInt32Array) -> void:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
