@@ -31,9 +31,6 @@ on:
       - "supabase/migrations/*.sql"
       - "evo/code-agent/dmp-live-migration-ledger.test.mjs"
       - "evo/code-agent/dmp-live-migration-manifest.json"
-      - "supabase/migrations/*.sql"
-      - "evo/code-agent/dmp-live-migration-ledger.test.mjs"
-      - "evo/code-agent/dmp-live-migration-manifest.json"
       - ".github/workflows/dmp-runtime-tests.yml"
   push:
     branches: [feat/dmp-runtime-foundation]
@@ -62,9 +59,6 @@ on:
       - "evo/browser-agent/control-protocol.test.mjs"
       - "evo/browser-agent/control-worker.mjs"
       - "supabase/migrations/*dmp*"
-      - "supabase/migrations/*.sql"
-      - "evo/code-agent/dmp-live-migration-ledger.test.mjs"
-      - "evo/code-agent/dmp-live-migration-manifest.json"
       - "supabase/migrations/*.sql"
       - "evo/code-agent/dmp-live-migration-ledger.test.mjs"
       - "evo/code-agent/dmp-live-migration-manifest.json"
