@@ -489,3 +489,18 @@ The DMP worker now selects active sprints in owner-rotating passes within the bo
 The new regression verifies the owner rotation order and rejects cross-owner rows. DMP runtime workflow #310 (52341122028) passed 87/87 tests, 0 failures, including the existing durable GUARDIAN receipt recovery and the new owner-rotation regression. Exact code-bearing head: 65c771c2c7d2fe79ba7ce626bd79b898eaf40b8c.
 
 This remains code-level verification. It does not demonstrate a live multi-tenant Supabase cycle, independent backup/restore, migration application, or hosted DMP activation. Production gates remain false and unchanged.
+
+
+## Live gate recheck and Supabase security findings — 2026-12-28
+
+A fresh read-only recheck was performed after the founder authorized continued DMP completion:
+
+- Supabase project `astrion-business-assistant` remains `ACTIVE_HEALTHY` on PostgreSQL 17.12.
+- The live migration ledger still contains exactly 30 rows. Neither staged DMP migration is applied.
+- PR #458 remains open, draft, and unmerged. Its current head is `2a208fc67c37d4a9396da85c64f5b46bc415b9a0`; all five associated workflows completed successfully, including DMP runtime run #312.
+- Supabase security checks report one Auth warning (leaked-password protection disabled) and four warnings for exposed `SECURITY DEFINER` RPCs callable by authenticated users.
+- Read-only inspection of all four live function definitions confirms explicit `auth.uid()` authentication, owner-membership checks, and caller/request ownership filters before returning task/command data or authorizing a worker wake. These are intentional authenticated owner-facing RPC boundaries, but the linter warnings remain visible and should not be represented as resolved. Their fixed `search_path` settings were also confirmed.
+- The live `evo_enqueue_workspace_command` still contains the historical implicit `codespaces_start` insertion for certain ordinary commands, and the live wake authorization allowlist does not yet include DMP commands. The staged hosted-command-lane migration in this PR corrects those boundaries, but it remains unapplied. This is a confirmed live blocker, not a deployed fix.
+- Leaked-password protection remains disabled; it was not changed as part of DMP work.
+
+No database rows, schema, migration ledger, Auth settings, secrets, repository variables, activation gates, or deployments were changed during this recheck. Backup/restore and migration-history release gates remain in force.
