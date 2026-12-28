@@ -15,12 +15,15 @@ test("DMP tables remain private, RLS-enabled and unavailable to API/service role
 });
 
 test("each DMP persistence RPC is service-role-only and pins search_path", () => {
-  const names = [
-    "evo_create_dmp_sprint", "evo_get_dmp_sprint", "evo_update_dmp_sprint",
-    "evo_list_active_dmp_sprints", "evo_get_dmp_guardian_audit_records",
-    "evo_append_dmp_guardian_audit"
-  ];
-  for (const name of names) {
+  const signatures = new Map([
+    ["evo_create_dmp_sprint", "jsonb"],
+    ["evo_get_dmp_sprint", "text"],
+    ["evo_update_dmp_sprint", "text, integer, jsonb"],
+    ["evo_list_active_dmp_sprints", "integer"],
+    ["evo_get_dmp_guardian_audit_records", "text"],
+    ["evo_append_dmp_guardian_audit", "text, text, jsonb, text"]
+  ]);
+  for (const [name, signature] of signatures) {
     const start = sprintSql.indexOf("CREATE OR REPLACE FUNCTION public." + name);
     assert.notEqual(start, -1, name + " must exist");
     const end = sprintSql.indexOf("$$;", start);
@@ -28,24 +31,24 @@ test("each DMP persistence RPC is service-role-only and pins search_path", () =>
     const definition = sprintSql.slice(start, end + 3);
     assert.match(definition, /SECURITY DEFINER/i);
     assert.match(definition, /SET search_path = pg_catalog, private(?:, auth)?/i);
-    assert.match(definition, /auth\.role\(\)[\s\S]*?service_role/i);
-    const grants = sprintSql.slice(end + 3, end + 1200);
-    assert.ok(grants.includes("REVOKE ALL ON FUNCTION public." + name + "("));
-    assert.match(grants, /FROM PUBLIC, anon, authenticated/);
-    assert.ok(grants.includes("GRANT EXECUTE ON FUNCTION public." + name + "("));
-    assert.match(grants, /TO service_role/);
+    assert.match(definition, /auth\\.role\\(\\)[\\s\\S]*?service_role/i);
+    const revoke = "REVOKE ALL ON FUNCTION public." + name + "(" + signature + ") FROM PUBLIC, anon, authenticated;";
+    const grant = "GRANT EXECUTE ON FUNCTION public." + name + "(" + signature + ") TO service_role;";
+    assert.ok(sprintSql.includes(revoke), name + " must revoke public/API execution");
+    assert.ok(sprintSql.includes(grant), name + " must grant only service-role execution");
   }
 });
 
-test("DMP commands are routed to the hosted controller, never the Codespace worker", () => {
+test("DMP commands are hosted-controller eligible and excluded from Codespace claiming", () => {
   const controllerStart = commandSql.indexOf("CREATE OR REPLACE FUNCTION public.evo_claim_controller_command");
   const codespaceStart = commandSql.indexOf("CREATE OR REPLACE FUNCTION public.evo_claim_command");
   assert.notEqual(controllerStart, -1);
   assert.notEqual(codespaceStart, -1);
   const controller = commandSql.slice(controllerStart);
   const codespace = commandSql.slice(codespaceStart, controllerStart);
+  assert.match(codespace, /command <> ALL\\(lifecycle_commands \\|\\| controller_commands\\)/);
   for (const command of ["dmp_start", "dmp_resume", "dmp_status"]) {
     assert.ok(controller.includes("'" + command + "'"), command + " must be controller-allowlisted");
-    assert.ok(!codespace.includes("'" + command + "'"), command + " must not be claimed by Codespace worker");
+    assert.ok(codespace.includes("'" + command + "'"), command + " must be explicitly excluded through controller_commands");
   }
 });
