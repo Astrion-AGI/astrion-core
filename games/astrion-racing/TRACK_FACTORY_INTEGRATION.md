@@ -9,6 +9,13 @@ These utilities are an isolated production foundation. The live oval scene remai
 - `checkpoints` and `sectors` are ordered centerline sample indices.
 - `TrackDefinition.fingerprint(definition)` identifies the route and its race markers for deterministic caches.
 
+## Distance-domain race progress
+`TrackRaceProgressTracker.initialize(route, start_distance)` and `advance(state, route, current_distance, max_step_distance)` provide route-independent race marker events.
+- Converts authored checkpoint and sector indices into cumulative route distances and emits crossed markers in travel order, including across the start/finish seam.
+- Tracks lap count and total travelled distance without confusing a seam wrap with a full-lap distance jump.
+- Rejects stale route state and implausible per-update distance discontinuities without mutating the caller's state.
+- Returns explicit checkpoint, sector and lap events; timing, penalties and race rules remain owned by the consuming race manager. The tracker is data-only and does not replace the legacy oval race loop.
+
 ## Distance-domain AI pursuit
 `TrackRoutePursuitController.calculate_controls(state, parameters, route)` provides a 3D pure-pursuit controller over the generalized route runtime.
 - Uses nearest-route projection and speed-scaled lookahead rather than ellipse radii or track-angle assumptions.
