@@ -5,10 +5,11 @@ import { mkdir, appendFile, readFile } from "node:fs/promises";
 import { evaluateAiProposal, AI_GUARDIAN_POLICY } from "./ai-security-guardian.mjs";
 
 export const GUARDIAN_POLICY_VERSION = "1.1.0";
+const DEFAULT_AUDIT_PATH = process.env.ASTRION_GUARDIAN_AUDIT_PATH || path.join(os.homedir(), ".astrion", "guardian", "provider-audit.jsonl");
 export const REQUIRED_CORE_PROVIDERS = Object.freeze(["groq", "openrouter", "clod", "cloudflare"]);
 const digest = value => createHash("sha256").update(String(value), "utf8").digest("hex");
 
-export function createGuardianAuditStore({ filePath = path.join(os.homedir(), ".astrion", "guardian", "provider-audit.jsonl") } = {}) {
+export function createGuardianAuditStore({ filePath = DEFAULT_AUDIT_PATH } = {}) {
   if (typeof filePath !== "string" || !path.isAbsolute(filePath)) throw new TypeError("Guardian audit path must be absolute.");
   let queue = Promise.resolve();
   return Object.freeze({
@@ -19,11 +20,13 @@ export function createGuardianAuditStore({ filePath = path.join(os.homedir(), ".
         let previousHash = "GENESIS";
         try {
           const lines = (await readFile(filePath, "utf8")).split("\n").filter(Boolean);
-          if (lines.length) {
-            const last = JSON.parse(lines.at(-1));
-            if (typeof last.recordHash !== "string" || typeof last.record !== "object") throw new Error("Guardian audit chain is malformed.");
-            if (digest(JSON.stringify(last.record)) !== last.recordHash) throw new Error("Guardian audit chain integrity check failed.");
-            previousHash = last.recordHash;
+          for (const line of lines) {
+            const entry = JSON.parse(line);
+            if (!entry || typeof entry.record !== "object" || entry.record.previousHash !== previousHash ||
+                digest(JSON.stringify(entry.record)) !== entry.recordHash) {
+              throw new Error("Guardian audit chain integrity check failed; refusing to append.");
+            }
+            previousHash = entry.recordHash;
           }
         } catch (error) {
           if (error.code !== "ENOENT") throw error;
@@ -62,7 +65,9 @@ export function createGuardianAuditStore({ filePath = path.join(os.homedir(), ".
   });
 }
 
-export async function screenProviderContent({ provider, phase, content, sourceHash, correlationId, auditStore = createGuardianAuditStore() } = {}) {
+const DEFAULT_AUDIT_STORE = createGuardianAuditStore();
+
+export async function screenProviderContent({ provider, phase, content, sourceHash, correlationId, auditStore = DEFAULT_AUDIT_STORE } = {}) {
   if (!REQUIRED_CORE_PROVIDERS.includes(provider)) throw new Error("GUARDIAN rejected an unregistered core provider.");
   if (!["input", "output", "review", "reconciliation"].includes(phase)) throw new Error("GUARDIAN rejected an unknown provider phase.");
   if (typeof content !== "string" || !content.trim()) throw new Error("GUARDIAN rejected empty provider content.");
