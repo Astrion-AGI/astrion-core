@@ -59,6 +59,11 @@ var damage_label: Label
 var nitro_flames: Array[MeshInstance3D] = []
 var player_wheel_meshes: Array[MeshInstance3D] = []
 var player_front_wheel_pivots: Array[Node3D] = []
+var spectral_wheel_pivots: Array[Node3D] = []
+var spectral_front_wheel_pivots: Array[Node3D] = []
+var spectral_model_root: Node3D
+var spectral_animation_player: AnimationPlayer
+var spectral_asset_loaded := false
 var opponent_wheel_meshes: Array[Array] = []
 var race_finished := false
 var finish_panel: PanelContainer
@@ -951,6 +956,92 @@ func _build_car() -> void:
 		car.add_child(flame)
 		nitro_flames.append(flame)
 
+	_install_spectral_gt_model()
+
+
+func _find_spectral_nodes_with_prefix(root: Node, prefix: String) -> Array[Node3D]:
+	var matches: Array[Node3D] = []
+	for child in root.get_children():
+		if child is Node3D and String(child.name).begins_with(prefix):
+			matches.append(child as Node3D)
+		matches.append_array(_find_spectral_nodes_with_prefix(child, prefix))
+	return matches
+
+
+func _group_spectral_wheel(model: Node3D, label: String, pivot_name: String) -> Node3D:
+	var anchor := model.find_child(label + "_Tire", true, false) as Node3D
+	if anchor == null:
+		push_warning("Spectral GT RS wheel anchor missing: " + label)
+		return null
+	var members := _find_spectral_nodes_with_prefix(model, label + "_")
+	if members.is_empty():
+		return null
+	var pivot := Node3D.new()
+	pivot.name = pivot_name
+	model.add_child(pivot)
+	pivot.global_transform = Transform3D(model.global_transform.basis, anchor.global_position)
+	for member in members:
+		var preserved_transform := member.global_transform
+		var old_parent := member.get_parent()
+		old_parent.remove_child(member)
+		pivot.add_child(member)
+		member.global_transform = preserved_transform
+	return pivot
+
+
+func _install_spectral_gt_model() -> void:
+	var asset_path := "res://assets/vehicles/spectral_gt_rs_game_ready.glb"
+	if not ResourceLoader.exists(asset_path):
+		push_warning("Pinned Spectral GT RS asset is not present; using the procedural hero fallback.")
+		return
+	var packed_model := load(asset_path) as PackedScene
+	if packed_model == null:
+		push_warning("Spectral GT RS GLB did not import as a PackedScene; using the procedural hero fallback.")
+		return
+	spectral_model_root = Node3D.new()
+	spectral_model_root.name = "SpectralGTVisualRoot"
+	spectral_model_root.position.y = -0.65
+	spectral_model_root.rotation_degrees.y = 90.0
+	car.add_child(spectral_model_root)
+	var model := packed_model.instantiate() as Node3D
+	if model == null:
+		spectral_model_root.queue_free()
+		spectral_model_root = null
+		return
+	model.name = "SpectralGTRSModel"
+	spectral_model_root.add_child(model)
+
+	var wheel_specs := [
+		["Front_Left", "SpectralFrontLeftWheelPivot", true],
+		["Front_Right", "SpectralFrontRightWheelPivot", true],
+		["Rear_Left", "SpectralRearLeftWheelPivot", false],
+		["Rear_Right", "SpectralRearRightWheelPivot", false]
+	]
+	for spec in wheel_specs:
+		var wheel_pivot := _group_spectral_wheel(model, spec[0], spec[1])
+		if wheel_pivot == null:
+			spectral_model_root.queue_free()
+			spectral_model_root = null
+			spectral_wheel_pivots.clear()
+			spectral_front_wheel_pivots.clear()
+			push_warning("Spectral GT RS wheel hierarchy was incomplete; using procedural hero fallback.")
+			return
+		spectral_wheel_pivots.append(wheel_pivot)
+		if spec[2]:
+			spectral_front_wheel_pivots.append(wheel_pivot)
+
+	spectral_animation_player = model.find_child("*", "AnimationPlayer", true, false) as AnimationPlayer
+	var legacy := Node3D.new()
+	legacy.name = "LegacyProceduralHeroFallback"
+	car.add_child(legacy)
+	for child in car.get_children():
+		if child == legacy or child is SpotLight3D or child.name == "NitroFlame":
+			continue
+		car.remove_child(child)
+		legacy.add_child(child)
+	legacy.visible = false
+	spectral_asset_loaded = true
+
 
 func _build_opponents() -> void:
 	# Three lightweight original AI cars keep the first race readable on mobile.
@@ -1350,8 +1441,12 @@ func _process(delta: float) -> void:
 
 	race_elapsed += delta
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
-	for wheel_pivot in player_front_wheel_pivots:
-		wheel_pivot.rotation.y = -steering * 0.42
+	if spectral_asset_loaded:
+		for wheel_pivot in spectral_front_wheel_pivots:
+			wheel_pivot.rotation.y = -steering * 0.42
+	else:
+		for wheel_pivot in player_front_wheel_pivots:
+			wheel_pivot.rotation.y = -steering * 0.42
 	_step_player_physics(throttle, brake_input, steering, touch_drift or Input.is_key_pressed(KEY_SHIFT), nitro_active, delta)
 	_update_car_pose(delta)
 	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
@@ -1361,8 +1456,13 @@ func _process(delta: float) -> void:
 		flame.visible = nitro_active
 	# Rotate the wheel meshes from travelled distance; no animation nodes or physics bodies needed.
 	var player_wheel_step := speed * delta / 0.39
-	for wheel in player_wheel_meshes:
-		wheel.rotation.x += player_wheel_step
+	if spectral_asset_loaded:
+		# Imported Spectral GT wheel axles are local Z after glTF's Y-up conversion.
+		for wheel_pivot in spectral_wheel_pivots:
+			wheel_pivot.rotation.z += player_wheel_step
+	else:
+		for wheel in player_wheel_meshes:
+			wheel.rotation.x += player_wheel_step
 	_update_opponent_poses(delta)
 	_resolve_vehicle_collisions(delta)
 	var crossed_lap := int(floor(maxf(track_angle, 0.0) / TAU))
