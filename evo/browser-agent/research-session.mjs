@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, normalizeResearchUrl, selectResearchLinks } from "./research-crawler.mjs";
+import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
 
 const SEARCH_HOSTS = new Set([
   "html.duckduckgo.com", "www.bing.com", "www.google.com", "search.brave.com",
@@ -58,13 +58,16 @@ export async function runResearchSession({
         const finalUrl = validateUrl(page.url());
         await assertPublicResolution(finalUrl.hostname);
         const contentType = response?.headers()?.["content-type"] || "";
-        if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
-          errors.push({ url: finalUrl.href, source: next.source, error: "Skipped non-HTML response." });
+        const isHtml = /text\/html|application\/xhtml\+xml/i.test(contentType);
+        const isText = isReadableResearchContentType(contentType);
+        if (!isHtml && !isText) {
+          errors.push({ url: finalUrl.href, source: next.source, error: "Skipped unsupported non-text response." });
           continue;
         }
-
         const remaining = Math.max(0, limits.maxTextChars - totalTextChars);
-        const snapshot = await page.evaluate(limit => {
+        let snapshot;
+        if (isHtml) {
+          snapshot = await page.evaluate(limit => {
           const clean = value => (value || "").replace(/\s+/g, " ").trim();
           const clip = (value, max) => clean(value).slice(0, max);
           const headings = [...document.querySelectorAll("h1,h2,h3")]
@@ -97,6 +100,34 @@ export async function runResearchSession({
             links
           };
         }, Math.min(remaining, 12000));
+        } else {
+          const declaredLength = Number(response?.headers()?.["content-length"] || 0);
+          if (declaredLength > 2_000_000) {
+            errors.push({ url: finalUrl.href, source: next.source, error: "Skipped text response larger than 2 MB." });
+            continue;
+          }
+          const rawText = await response.text();
+          if (Buffer.byteLength(rawText, "utf8") > 2_000_000) {
+            errors.push({ url: finalUrl.href, source: next.source, error: "Skipped text response larger than 2 MB." });
+            continue;
+          }
+          snapshot = {
+            title: finalUrl.pathname.split("/").filter(Boolean).at(-1) || finalUrl.hostname,
+            url: finalUrl.href,
+            canonical: finalUrl.href,
+            description: "",
+            author: "",
+            publishedAt: "",
+            siteName: finalUrl.hostname,
+            language: null,
+            metadata: [{ name: "content-type", content: contentType }],
+            headings: [],
+            tables: [],
+            structuredData: [],
+            text: normalizeTextResearchContent(rawText, contentType, Math.min(remaining, 12000)),
+            links: []
+          };
+        }
 
         const searchEngine = next.searchEngine || (next.source.endsWith("_search") ? next.source : null);
         const accessStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: snapshot.text });
