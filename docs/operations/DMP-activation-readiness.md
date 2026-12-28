@@ -558,3 +558,29 @@ Subsequent changes only update this readiness record and PR metadata.
 - Production remains unchanged: staged migrations unapplied, activation gates false/unset, no merge or deployment. Independent backup/restore and hosted multi-worker/restart evidence remain release blockers.
 
 - Follow-up commit `16648984cc5533e4bb38ac536a0bb45c352181d9` adds real-`authenticated`-role checks for owner-bound hosted wake authorization and rejection of an unknown/unowned command ID. This code is also pending a fresh CI run.
+
+
+## Final real-role integration verification — 2026-12-28
+
+The role-faithful migration integration changes are now verified on PR head
+`a0a1e90dbe2a1d23ab0e18073c804dda8f88b148`:
+
+- DMP runtime workflow #348 (run `52344750808`): both jobs passed. The deterministic runtime/recovery suite passed, and the PostgreSQL 17 job successfully applied both staged DMP migrations and exercised the positive persistence path as `service_role`, owner enqueue and hosted wake authorization as `authenticated`, hosted controller claim as `service_role`, Codespace-lane exclusion, and authenticated denial of service-only persistence RPCs.
+- ASTRION quality checks #1859 (run `52344750747`): all jobs passed, including PostgreSQL tenant isolation and privileged-workflow policy lint.
+- E.V.O. Browser Agent #1536 (run `52344750780`): passed.
+- E.V.O. Remote Worker #1247 (run `52344750884`): passed.
+- E.V.O. Hosted Repository Operations #125 (run `52344750819`): passed; report generation and artifact upload were skipped by workflow conditions.
+
+All five associated workflows completed successfully on the current PR head. This is strong isolated CI evidence for the staged SQL and role boundaries. It is not a live production migration, backup/restore, hosted multi-worker cycle, or process restart test.
+
+The independent backup/restore runbook is now in
+`docs/operations/DMP-independent-backup-restore-runbook.md`. No export,
+encryption, off-site upload, or isolated restore has been executed because the
+owner-designated independent destination, production dump access, and
+separately stored encryption/recovery material are not configured.
+
+A fresh read-only check still confirms the production project is
+`ACTIVE_HEALTHY`, PostgreSQL 17.12, with exactly 30 migration-ledger rows.
+Neither staged DMP migration is applied. PR #458 remains open, draft, and
+unmerged. No production data/schema, secrets, repository variables, activation
+gates, or deployment were changed.
