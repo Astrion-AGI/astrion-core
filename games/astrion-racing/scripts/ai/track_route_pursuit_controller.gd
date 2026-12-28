@@ -51,7 +51,8 @@ static func calculate_controls(state: Dictionary, parameters: Dictionary, route:
 	var steering_scale := lerpf(1.0, high_speed_steering_scale, speed_ratio)
 	var steering := clampf(-desired_steering_angle / maxf(maximum_steering_angle * steering_scale, 0.01), -1.0, 1.0)
 	var curvature := maxf(float(target_sample["curvature"]), 0.0001)
-	var target_speed := sqrt(maximum_lateral_acceleration / curvature)
+	var surface_grip := clampf(float(state.get("surface_grip", parameters.get("surface_grip", 1.0))), 0.55, 1.0)
+	var target_speed := sqrt(maximum_lateral_acceleration * surface_grip / curvature)
 	target_speed = clampf(target_speed, float(parameters.get("minimum_target_speed", 18.0)), top_speed)
 	var speed_error := target_speed - speed
 	var throttle := clampf(speed_error * float(parameters.get("throttle_gain", 0.28)), 0.0, 1.0)
@@ -73,6 +74,7 @@ static func calculate_controls(state: Dictionary, parameters: Dictionary, route:
 		"target_distance": target_sample["distance"],
 		"lateral_error": lateral_error,
 		"curvature": curvature,
+		"surface_grip": surface_grip,
 		"target_speed": target_speed,
 		"lookahead": lookahead,
 		"desired_steering_angle": desired_steering_angle
