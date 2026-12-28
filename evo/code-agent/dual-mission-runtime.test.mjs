@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createDualMissionSprint, createAgentImprovementMission, createDmpSprintFromFounderTask, claimRunnableTasks, checkpointSprintTask, completeSprintTask,
-  verifySprintCheckpoint, transitionSprintTask, createCapabilityRegistry,
+  verifySprintCheckpoint, transitionSprintTask, createCapabilityRegistry, renewSprintTaskLease,
   selectNextAgentImprovement, verifySprintSnapshot, DMP_RUNTIME_POLICY
 } from "./dual-mission-runtime.mjs";
 import { reviewDmpTaskCompletion } from "../security/dmp-guardian.mjs";
@@ -290,4 +290,39 @@ test("deferred checkpoint waits for its retryAfter without spinning or consuming
   const due = claimRunnableTasks(deferred, { workerId: "next-worker", now: at + 60_000, leaseMs: 120_000 });
   assert.equal(due.claimed.length, 1);
   assert.equal(due.claimed[0].track, "agent_improvement");
+});
+
+
+test("task lease renewal is owner-bound, expiry-bound and capped at twenty renewals", () => {
+  const initial = claimRunnableTasks(sprint(), { workerId: "worker-1", now: at, leaseMs: 10_000 });
+  const claim = initial.claimed.find(item => item.taskId === "founder-task-0001");
+  let snapshot = initial.sprint;
+  for (let index = 0; index < 20; index++) {
+    snapshot = renewSprintTaskLease(snapshot, {
+      taskId: claim.taskId, workerId: "worker-1", leaseToken: claim.lease.token,
+      leaseMs: 10_000, now: at + (index + 1) * 1_000
+    });
+  }
+  const renewed = snapshot.tasks.find(item => item.taskId === claim.taskId);
+  assert.equal(renewed.lease.renewals, 20);
+  assert.equal(renewed.lease.expiresAt, at + 30_000);
+  assert.throws(() => renewSprintTaskLease(snapshot, {
+    taskId: claim.taskId, workerId: "worker-1", leaseToken: claim.lease.token,
+    leaseMs: 10_000, now: at + 21_000
+  }), /renewal limit reached/);
+  const recovered = claimRunnableTasks(snapshot, {
+    workerId: "worker-2", now: renewed.lease.expiresAt + 1, leaseMs: 10_000
+  });
+  const nextLease = recovered.claimed.find(item => item.taskId === claim.taskId);
+  assert.ok(nextLease, "an expired lease must be recoverable by a new worker");
+  assert.equal(nextLease.lease.renewals, 0, "a fresh bounded lease starts with a fresh renewal allowance");
+});
+
+test("an expired lease cannot be extended even when renewal allowance remains", () => {
+  const initial = claimRunnableTasks(sprint(), { workerId: "worker-1", now: at, leaseMs: 1_000 });
+  const claim = initial.claimed.find(item => item.taskId === "founder-task-0001");
+  assert.throws(() => renewSprintTaskLease(initial.sprint, {
+    taskId: claim.taskId, workerId: "worker-1", leaseToken: claim.lease.token,
+    leaseMs: 10_000, now: at + 1_000
+  }), /current, unexpired task lease/);
 });
