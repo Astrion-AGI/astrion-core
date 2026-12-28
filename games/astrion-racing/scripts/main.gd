@@ -1037,6 +1037,7 @@ func _build_signature_track() -> void:
 	var circuit_root: Node3D = generated["root"]
 	circuit_root.name = "ASTRIONHarbourlinePlayableCircuit"
 	add_child(circuit_root)
+	await get_tree().process_frame
 	var scenery_multimesh_root := circuit_root.get_node_or_null("ASTRIONSceneryMultiMesh") as Node3D
 	if scenery_multimesh_root != null:
 		var scenery_apply_result: Dictionary = SceneryMultiMeshBuilderScript.apply_pending_transforms(scenery_multimesh_root)
