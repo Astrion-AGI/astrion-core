@@ -64,4 +64,4 @@ jobs:
           EVO_MAX_TEXT_CHARS: "2000"
         run: |
           node remote-worker.mjs
-          node --input-type=module -e 'import { readFileSync } from "node:fs"; import assert from "node:assert/strict"; const result = JSON.parse(readFileSync("evo-result/result.json", "utf8")); assert.equal(result.researchQuery, "Example Domain"); assert.equal(result.pages.length, 1); assert.match(new URL(result.pages[0].url).hostname, /duckduckgo\\.com$/); console.log("Search-query browser E2E passed:", result.pages[0].title);'
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; import assert from "node:assert/strict"; const result = JSON.parse(readFileSync("evo-result/result.json", "utf8")); assert.equal(result.researchQuery, "Example Domain"); assert.equal(result.pages.length, 1); assert.match(new URL(result.pages[0].url).hostname, /duckduckgo\.com$/); console.log("Search-query browser E2E passed:", result.pages[0].title);'
