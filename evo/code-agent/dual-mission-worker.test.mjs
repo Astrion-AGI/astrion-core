@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDualMissionSprint, createCapabilityRegistry } from "./dual-mission-runtime.mjs";
+import { createDualMissionSprint } from "./dual-mission-runtime.mjs";
+import { createAstrionRuntimeCapabilityRegistry } from "./astrion-agent-registry.mjs";
 import { createDualMissionWorker, runActiveDmpSprints } from "./dual-mission-worker.mjs";
 
 const owner = "00000000-0000-4000-8000-000000000001";
 const now = 1_800_000_000_000;
-const capabilityRegistry = createCapabilityRegistry([{ role: "FORGE", implemented: true, runnable: true, entrypoint: "evo/code-agent", capabilities: ["engineering"] }]);
+const capabilityRegistry = createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: true });
 function fixture({ handlers = {}, guardian = true } = {}) {
   const snapshot = createDualMissionSprint({
     sprintId: "dmp-worker-sprint-001",
@@ -16,7 +17,7 @@ function fixture({ handlers = {}, guardian = true } = {}) {
       { taskId: "dmp-worker-founder-task", kind: "founder_task", objective: "Deliver the founder request.", agentRole: "ORCHESTRATOR" }
     ] },
     agentImprovementMission: { missionId: "dmp-worker-agent-001", tasks: [
-      { taskId: "dmp-worker-agent-task", kind: "agent_task", objective: "Improve an implemented agent.", agentRole: "FORGE" }
+      { taskId: "dmp-worker-agent-task", kind: "agent_task", objective: "Improve an implemented agent.", agentRole: "EVO" }
     ] }
   });
   const row = { requested_by: owner, revision: 0, snapshot };
@@ -131,7 +132,7 @@ test("persists expired-lease recovery even when the retry budget leaves no runna
       { taskId: "dmp-expiry-founder-task", kind: "founder_task", objective: "Founder work.", maxAttempts: 1 }
     ] },
     agentImprovementMission: { missionId: "dmp-expiry-agent-001", tasks: [
-      { taskId: "dmp-expiry-agent-task", kind: "agent_task", objective: "Agent improvement.", agentRole: "FORGE", maxAttempts: 1 }
+      { taskId: "dmp-expiry-agent-task", kind: "agent_task", objective: "Agent improvement.", agentRole: "EVO", maxAttempts: 1 }
     ] }
   });
   const row = { requested_by: owner, revision: 0, snapshot };
@@ -165,7 +166,7 @@ test("one owner's failed sprint does not starve later owners in the recovery bat
     ownerId: secondOwner,
     maxConcurrency: 2,
     founderMission: { missionId: "dmp-second-founder", tasks: [{ taskId: "dmp-second-founder-task", kind: "founder_task", objective: "Founder." }] },
-    agentImprovementMission: { missionId: "dmp-second-agent", tasks: [{ taskId: "dmp-second-agent-task", kind: "agent_task", objective: "Maintenance.", agentRole: "FORGE" }] }
+    agentImprovementMission: { missionId: "dmp-second-agent", tasks: [{ taskId: "dmp-second-agent-task", kind: "agent_task", objective: "Maintenance.", agentRole: "EVO" }] }
   });
   const row = { requested_by: secondOwner, revision: 0, snapshot: second };
   const store = {
@@ -207,7 +208,7 @@ test("one owner's failed sprint does not starve later owners in the recovery bat
 
 test("Mission B blocks documented-only agents while preserving founder delivery", async () => {
   const { store, row } = fixture();
-  const documentedOnly = createCapabilityRegistry([{ role: "FORGE", implemented: false, runnable: false }]);
+  const documentedOnly = createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: false });
   const worker = createDualMissionWorker({
     store, workerId: "dmp-registry-worker", ownerId: owner,
     capabilityRegistry: documentedOnly,
