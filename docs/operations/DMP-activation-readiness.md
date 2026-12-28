@@ -100,8 +100,8 @@ These checks establish that several historical migration effects exist, but
 also expose a later replacement regression. The racing duplicate's exact SQL
 identity is now established from stored statements. Of the 14 version-prefix
 mismatches, 13 applied SQL bodies map to their repository files; the remaining
-engineering-task-store file has an appended SQL section whose provenance is
-still unresolved.
+engineering-task-store file's appended SQL section has now been traced to a
+post-application Git commit, as documented below.
 
 ### Remaining ledger/repository discrepancies
 
@@ -122,8 +122,8 @@ ledger's stored `statements` arrays now maps 13 of these 14 rows to their
 repository SQL (allowing for comments and terminal-newline differences).
 The remaining `evo_engineering_task_store` row is an exact prefix match, but
 the current repository file contains an additional 1,635-character SQL
-section after the applied statement; that appended section's provenance still
-needs explanation. These include `initial_tenant_core`,
+section after the applied statement. Its Git provenance is established below.
+These include `initial_tenant_core`,
 `security_hardening`, `evo_shared_core`,
 `evo_supervised_browser_commands`, `evo_github_readonly_commands`,
 `evo_engineering_task_store`, `evo_hosted_agent_command_lane`,
@@ -357,9 +357,9 @@ The sole partial match is:
   the current live definition: the live function also admits
   `browser_health` and `engineering_task_read`, which are present in the
   later `20261225150313 / evo_hosted_engineering_task_read` migration
-  statements. This indicates the appended function is an intermediate/stale
-  revision superseded by later work, The exact Git commits and chronology are documented in the provenance
-  subsection below. Do not replay that suffix.
+  statements. The appended function is an intermediate revision superseded by
+  later work. Its exact Git commits and chronology are documented in the
+  provenance subsection below. Do not replay that suffix.
 
 The Git history resolves the remaining file-content drift, while the
 hosted-racing function regression remains a separate live-schema issue. The
