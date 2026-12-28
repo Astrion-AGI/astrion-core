@@ -81,6 +81,10 @@ test("creates a public search seed and preserves an optional direct source", () 
 test("bounds search queries and supports query-only research", async () => {
   const seeds = buildResearchSeeds("", "x".repeat(500));
   assert.equal(seeds.length, 8);
-  for (const seed of seeds) assert.equal(new URL(seed.url).searchParams.get("q").length, 300);
+  for (const seed of seeds) {
+    const url = new URL(seed.url);
+    const queryKey = seed.source === "yahoo_search" ? "p" : seed.source === "startpage_search" ? "query" : "q";
+    assert.equal(url.searchParams.get(queryKey).length, 300);
+  }
   assert.equal(buildResearchSeeds("", "").length, 0);
 });
