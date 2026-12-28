@@ -164,9 +164,12 @@ worker's Node allowlist already recognizes `dmp_start`, `dmp_resume`, and
 - `evo_claim_command` does not explicitly exclude them from the Codespace lane.
 
 A staged migration `20261228150000_dmp_hosted_command_lane.sql` now updates
-the four SQL queue boundaries so owner-enqueued DMP commands are claimed only
-by the hosted controller and never by the Codespace worker. A deterministic
-test checks DMP commands and the hosted engineering source-read command across
-enqueue, wake authorization, hosted claim, and Codespace exclusion. This is
-branch-only code: it has not been applied to Supabase. The migration-ledger
-and backup/restore release gates still block any production application.
+the four SQL function boundaries (owner enqueue, hosted claim, Codespace
+exclusion, and hosted wake authorization) plus the table-level command
+constraint. It routes DMP commands and the hosted engineering source-read
+command only through the hosted controller. It explicitly preserves the
+historical no-implicit-Codespace-start rule: only an explicit owner lifecycle
+command may start a Codespace. Deterministic tests cover all five boundaries,
+the owner allowlist, and the no-implicit-start invariant. This is branch-only
+code: it has not been applied to Supabase. The migration-ledger and
+backup/restore release gates still block any production application.
