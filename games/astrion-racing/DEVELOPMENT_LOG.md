@@ -1,3 +1,7 @@
+## 2026-12-28 — Opening camera sightline correction
+- Rendered-frame inspection showed the grandstand was outside the opening chase-camera composition. Recentered the stand on the start-straight sightline and oriented the scoreboard toward the approaching cars.
+- Updated deterministic placement regression and QA gate. Visual confirmation remains required in the new CI render artifact.
+
 ## 2026-12-28 — Grandstand event identity
 - Added a locally generated, emissive ASTRION / NIGHT CITY GRAND PRIX fascia with a dark metallic panel and cyan edge lighting. No external logos, fonts, images or trademarked racing marks are used.
 - Added scene regression assertions for the scoreboard text and panel, plus a visual readability check in the QA checklist.
