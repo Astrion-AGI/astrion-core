@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createDualMissionSprint, claimRunnableTasks, checkpointSprintTask,
+  createDualMissionSprint, claimRunnableTasks, checkpointSprintTask, completeSprintTask,
   verifySprintCheckpoint, transitionSprintTask, createCapabilityRegistry,
   selectNextAgentImprovement, verifySprintSnapshot, DMP_RUNTIME_POLICY
 } from "./dual-mission-runtime.mjs";
+import { reviewDmpTaskCompletion } from "../security/dmp-guardian.mjs";
 
 const at = Date.parse("2026-12-28T12:00:00.000Z");
 function sprint(options = {}) {
@@ -113,16 +114,29 @@ test("expired lease safely requeues and retains its checkpoint; stale worker can
   }), /current, unexpired task lease/);
 });
 
-test("task completion requires test evidence and is not GUARDIAN approval", () => {
+test("task completion is impossible without an independently issued GUARDIAN receipt", async () => {
   const first = claimRunnableTasks(sprint(), { workerId: "worker-1", now: at, leaseMs: 10_000 });
   const claim = first.claimed.find(item => item.track === "founder_delivery");
+  const task = first.sprint.tasks.find(item => item.taskId === claim.taskId);
+  const evidence = { tests: [{ name: "unit", status: "passed" }] };
   assert.throws(() => transitionSprintTask(first.sprint, {
     taskId: claim.taskId, workerId: "worker-1", leaseToken: claim.lease.token,
-    to: "completed", message: "done", now: at + 1
-  }), /test evidence/);
-  const next = transitionSprintTask(first.sprint, {
+    to: "completed", message: "bypass Guardian", evidence, now: at + 1
+  }), /independent GUARDIAN verification/);
+  await assert.rejects(() => completeSprintTask(first.sprint, {
     taskId: claim.taskId, workerId: "worker-1", leaseToken: claim.lease.token,
-    to: "completed", message: "tests passed", evidence: { tests: [{ name: "unit", status: "passed" }] }, now: at + 1
+    evidence, now: at + 1
+  }), /fabricated/);
+  const hashes = new Set();
+  const auditStore = {
+    async append() { const recordHash = "a".repeat(64); hashes.add(recordHash); return { recordHash }; },
+    async verify() { return { valid: true, count: hashes.size, head: "a".repeat(64) }; },
+    async hasRecordHash(value) { return hashes.has(value); }
+  };
+  const guardianReceipt = await reviewDmpTaskCompletion({ task, evidence, auditStore });
+  const next = await completeSprintTask(first.sprint, {
+    taskId: claim.taskId, workerId: "worker-1", leaseToken: claim.lease.token,
+    evidence, guardianReceipt, message: "GUARDIAN verified completion.", now: at + 1
   });
   assert.equal(next.tasks.find(item => item.taskId === claim.taskId).status, "completed");
 });
