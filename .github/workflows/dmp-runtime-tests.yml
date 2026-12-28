@@ -9,6 +9,7 @@ on:
       - "evo/code-agent/dual-mission-store.mjs"
       - "evo/code-agent/dual-mission-store.test.mjs"
       - "evo/code-agent/dual-mission-migration-contract.test.mjs"
+      - "evo/code-agent/dmp-migration-postgres.integration.sql"
       - "evo/code-agent/dual-mission-worker.mjs"
       - "evo/code-agent/dual-mission-worker.test.mjs"
       - "evo/code-agent/astrion-agent-registry.mjs"
@@ -52,6 +53,40 @@ permissions:
   contents: read
 
 jobs:
+  dmp-postgres-integration:
+    name: DMP migrations and real PostgreSQL role integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: dmp-ci-password
+          POSTGRES_USER: postgres
+          POSTGRES_DB: astrion_dmp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d astrion_dmp_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply staged DMP migrations and verify real role boundaries
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: dmp-ci-password
+          PGDATABASE: astrion_dmp_test
+        run: psql -v ON_ERROR_STOP=1 -f evo/code-agent/dmp-migration-postgres.integration.sql
+
   dmp-runtime:
     name: DMP deterministic runtime and recovery tests
     runs-on: ubuntu-24.04
