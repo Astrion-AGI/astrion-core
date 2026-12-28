@@ -1,0 +1,62 @@
+extends SceneTree
+
+const Route = preload("res://scripts/track/track_definition.gd")
+const Factory = preload("res://scripts/track/track_factory_runtime.gd")
+const Scenery = preload("res://scripts/track/scenery_anchor_generator.gd")
+const Planner = preload("res://scripts/track/scenery_batch_planner.gd")
+const COUNT := 64
+
+func _initialize() -> void:
+	_run_regressions()
+
+func _run_regressions() -> void:
+	var points: Array[Vector3] = []
+	for index in range(COUNT):
+		var angle := TAU * float(index) / float(COUNT)
+		points.append(Vector3(100.0 * cos(angle), 1.5 * sin(angle), 140.0 * sin(angle)))
+	var definition := {"version": Route.CURRENT_VERSION, "road_width": 18.0, "centerline": points, "checkpoints": [0, 16, 32, 48], "sectors": [21, 42]}
+	var result: Dictionary = Factory.build(definition)
+	_assert(result["valid"], "A valid route must compose into a runtime circuit scene.")
+	if result["valid"]:
+		var root: Node3D = result["root"]
+		_assert(root.name == "ASTRIONGeneratedCircuit", "Factory root must have a stable scene identity.")
+		_assert(root.get_node_or_null("GeneratedRoad") is MeshInstance3D, "Factory must create a rendered road mesh.")
+		_assert(root.get_node_or_null("GeneratedKerbs") is MeshInstance3D, "Factory must create alternating kerb geometry.")
+		_assert(root.get_node_or_null("GeneratedRunoff") is MeshInstance3D, "Factory must create left/right runoff geometry.")
+		var collision_body := root.get_node_or_null("GeneratedRoadCollision") as StaticBody3D
+		_assert(collision_body != null, "Factory must create a static road collision body.")
+		if collision_body != null:
+			var collision := collision_body.get_node("RoadConcaveCollision") as CollisionShape3D
+			_assert(collision.shape is ConcavePolygonShape3D, "Road collision must use a static concave polygon shape.")
+			if collision.shape is ConcavePolygonShape3D:
+				_assert((collision.shape as ConcavePolygonShape3D).get_faces().size() == result["collision_face_count"], "Collision shape must contain the exact generated road faces.")
+		var gates := root.get_node_or_null("GeneratedCheckpointGates") as Node3D
+		_assert(gates != null and gates.get_child_count() == 4, "Factory must create one marker node per checkpoint.")
+		_assert(result["checkpoint_count"] == 4, "Factory summary must report the checkpoint count.")
+		_assert(result["barrier_guide_count"] == COUNT * 2, "Factory must validate and expose both barrier guide paths.")
+		_assert(result["road_sample_count"] == COUNT, "Default factory geometry must preserve authored route resolution.")
+		root.free()
+
+	var anchors: Dictionary = Scenery.build(definition, 24.0, 18.0)
+	var assets: Array[String] = ["lamp_modular", "tree_cypress"]
+	var plan: Dictionary = Planner.build(anchors, assets, 64)
+	var catalog := {"lamp_modular": BoxMesh.new(), "tree_cypress": SphereMesh.new()}
+	var with_scenery: Dictionary = Factory.build(definition, {"scenery_batch_result": plan, "scenery_mesh_catalog": catalog})
+	_assert(with_scenery["valid"], "Factory must optionally attach validated MultiMesh scenery.")
+	if with_scenery["valid"]:
+		_assert(with_scenery["scenery_instance_count"] == anchors["anchor_count"], "Factory must preserve every scenery placement.")
+		_assert(with_scenery["root"].get_node_or_null("ASTRIONSceneryMultiMesh") is Node3D, "Factory must attach the generated MultiMesh root.")
+		with_scenery["root"].free()
+	_assert(not Factory.build(definition, {"scenery_batch_result": plan})["valid"], "Partial scenery options must be rejected.")
+	_assert(not Factory.build({"version": -1})["valid"], "Invalid TrackDefinition input must be rejected.")
+	if _failed:
+		quit(1)
+		return
+	print("ASTRION runtime track factory regression checks passed")
+	quit(0)
+
+var _failed := false
+func _assert(condition: bool, message: String) -> void:
+	if not condition:
+		_failed = true
+		push_error("TrackFactoryRuntime regression failed: " + message)
