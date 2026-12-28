@@ -3323,7 +3323,7 @@ func _build_hud() -> void:
 	race_minimap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	minimap_panel.add_child(race_minimap)
 	if active_route_sampler != null:
-		race_minimap.call("set_route_definition", active_route_definition)
+		race_minimap.call("set_route_definition", active_track_definition)
 
 	var steering_group := HBoxContainer.new()
 	steering_group.anchor_top = 1.0
