@@ -248,7 +248,17 @@ export function createDmpControlBridge({
         },
         maxConcurrency
       });
-      await sprintStore.create(built.sprint);
+      try {
+        await sprintStore.create(built.sprint);
+      } catch (error) {
+        if (error?.databaseCode !== "23505") throw error;
+        const existing = await sprintStore.get(sprintId, ownerId);
+        const sameTasks = existing.snapshot.tasks.map(item => item.taskId).sort().join("|") === built.sprint.tasks.map(item => item.taskId).sort().join("|");
+        if (existing.snapshot.missionIds.founder !== founderMissionId ||
+            existing.snapshot.missionIds.agentImprovement !== agentImprovementMissionId || !sameTasks) {
+          throw new Error("Existing DMP sprint ID is bound to different missions or tasks.");
+        }
+      }
       const worker = await makeWorker();
       const result = await worker.runSprint(sprintId);
       return {
@@ -259,10 +269,10 @@ export function createDmpControlBridge({
       };
     },
 
-    async resume(sprintId) {
+    async resume(sprintId, options = {}) {
       const row = await sprintStore.get(sprintId, ownerId);
       const worker = await makeWorker();
-      return worker.runSprint(row.snapshot.sprintId);
+      return worker.runSprint(row.snapshot.sprintId, options);
     },
 
     async status(sprintId) {
