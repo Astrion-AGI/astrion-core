@@ -8,6 +8,7 @@ on:
       - "evo/code-agent/dual-mission-runtime.test.mjs"
       - "evo/code-agent/dual-mission-store.mjs"
       - "evo/code-agent/dual-mission-store.test.mjs"
+      - "evo/code-agent/dual-mission-migration-contract.test.mjs"
       - "evo/code-agent/dual-mission-worker.mjs"
       - "evo/code-agent/dual-mission-worker.test.mjs"
       - "evo/code-agent/astrion-agent-registry.mjs"
@@ -74,4 +75,4 @@ jobs:
           node --check evo/code-agent/dual-mission-runtime.mjs
           node --check evo/code-agent/dual-mission-worker.mjs
       - name: Run DMP runtime and recovery tests
-        run: node --test evo/code-agent/dual-mission-runtime.test.mjs evo/code-agent/dual-mission-store.test.mjs evo/code-agent/dual-mission-worker.test.mjs evo/code-agent/astrion-agent-registry.test.mjs evo/security/dmp-guardian.test.mjs evo/security/dmp-guardian-audit-store.test.mjs evo/browser-agent/dmp-control-bridge.test.mjs evo/browser-agent/control-protocol.test.mjs
+        run: node --test evo/code-agent/dual-mission-runtime.test.mjs evo/code-agent/dual-mission-store.test.mjs evo/code-agent/dual-mission-migration-contract.test.mjs evo/code-agent/dual-mission-worker.test.mjs evo/code-agent/astrion-agent-registry.test.mjs evo/security/dmp-guardian.test.mjs evo/security/dmp-guardian-audit-store.test.mjs evo/browser-agent/dmp-control-bridge.test.mjs evo/browser-agent/control-protocol.test.mjs
