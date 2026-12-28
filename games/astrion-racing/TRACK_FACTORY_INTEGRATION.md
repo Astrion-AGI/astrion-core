@@ -9,6 +9,13 @@ These utilities are an isolated production foundation. The live oval scene remai
 - `checkpoints` and `sectors` are ordered centerline sample indices.
 - `TrackDefinition.fingerprint(definition)` identifies the route and its race markers for deterministic caches.
 
+## Distance-domain gameplay route
+`TrackRouteRuntime.build(definition, subdivisions_per_segment)` creates a closed-loop route table for distance-based gameplay:
+- Cumulative segment distances support constant-speed progress, lap timing and marker crossing without treating ellipse angle as distance.
+- Interpolated position, tangent, side, normal and curvature are sampled by route distance, with safe wrap at the start/finish seam.
+- Nearest-segment projection maps world positions back to route distance for AI, minimap and recovery systems.
+- Runtime fingerprints and remapped checkpoint/sector indices remain tied to the authored source route. The route service is data-only and is not yet wired into the legacy oval gameplay loop.
+
 ## Editor-authored route import
 `TrackCurveImporter.build(curve, road_width, sample_spacing, checkpoint_distances, sector_distances)` converts a closed editor-authored `Curve3D` into a validated versioned `TrackDefinition`.
 - It samples the baked closed curve at a bounded, near-uniform spacing and maps checkpoint/sector distances into the resulting sample indices.
