@@ -137,6 +137,8 @@ var chassis_roll := 0.0
 var player_wheel_meshes: Array[MeshInstance3D] = []
 var player_wheel_spin_pivots: Array[Node3D] = []
 var player_front_wheel_pivots: Array[Node3D] = []
+var player_steering_wheel_control: Node3D
+var player_steering_wheel_rest_rotation := Vector3.ZERO
 var opponent_wheel_meshes: Array[Array] = []
 var opponent_front_wheel_meshes: Array[Array] = []
 var opponent_brake_light_materials: Array[StandardMaterial3D] = []
@@ -268,6 +270,11 @@ static func calculate_collision_speed_loss(relative_speed: float) -> float:
 static func calculate_collision_lateral_impulse(relative_speed: float) -> float:
 	return lerpf(1.2, 3.4, calculate_collision_severity(relative_speed))
 
+
+static func calculate_steering_wheel_angle(steer_input: float) -> float:
+	# The imported Spectral GT RS cockpit controller is authored around its local forward axis.
+	# Mirror the steering-wheel response to the game's positive-left steering convention.
+	return -clampf(steer_input, -1.0, 1.0) * deg_to_rad(14.0)
 
 static func calculate_speed(current_speed: float, throttle: float, brake_input: float, delta: float) -> float:
 	# Brake takes priority if both pedals are held.
@@ -2588,6 +2595,11 @@ func _build_car() -> void:
 		_build_drift_smoke()
 		_build_wet_tire_spray()
 		_configure_spectral_vehicle_wheels(spectral_model)
+		player_steering_wheel_control = spectral_model.find_child("STEERING_INPUT_CTRL", true, false) as Node3D
+		if player_steering_wheel_control == null:
+			push_error("ASTRION Spectral GT RS is missing its animated cockpit steering controller.")
+		else:
+			player_steering_wheel_rest_rotation = player_steering_wheel_control.rotation
 		_build_spectral_nitro_flames()
 		_build_vehicle_headlights()
 		# A dedicated clear-coated metallic hood blade keeps the hero livery consistent
@@ -3888,6 +3900,9 @@ func _process(delta: float) -> void:
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
 	for wheel_pivot in player_front_wheel_pivots:
 		wheel_pivot.rotation.y = steering * 0.42
+	if player_steering_wheel_control != null:
+		player_steering_wheel_control.rotation = player_steering_wheel_rest_rotation
+		player_steering_wheel_control.rotation.z += calculate_steering_wheel_angle(steering)
 	_step_player_physics(throttle, brake_input, steering, drift_active, nitro_active, delta)
 	if racing_audio != null:
 		racing_audio.set_vehicle_state(speed, nitro_active, drift_active, brake_input, throttle, lateral_velocity, current_wet_grip)
