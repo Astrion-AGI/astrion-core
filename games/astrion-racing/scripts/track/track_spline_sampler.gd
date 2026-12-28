@@ -25,6 +25,12 @@ static func build(definition: Dictionary, subdivisions_per_segment: int = 4) -> 
 		for step in range(subdivisions_per_segment):
 			var t := float(step) / float(subdivisions_per_segment)
 			sampled.append(_catmull_rom(p0, p1, p2, p3, t))
+	var sampled_checkpoints: Array[int] = []
+	for marker in definition.get("checkpoints", []):
+		sampled_checkpoints.append(int(marker) * subdivisions_per_segment)
+	var sampled_sectors: Array[int] = []
+	for marker in definition.get("sectors", []):
+		sampled_sectors.append(int(marker) * subdivisions_per_segment)
 	var route_fingerprint := TrackDefinition.fingerprint(definition)
 	var settings_fingerprint := "%s|catmull-rom|%d" % [route_fingerprint, subdivisions_per_segment]
 	return {
@@ -33,6 +39,8 @@ static func build(definition: Dictionary, subdivisions_per_segment: int = 4) -> 
 		"source_sample_count": points.size(),
 		"sample_count": sampled.size(),
 		"subdivisions_per_segment": subdivisions_per_segment,
+		"checkpoints": sampled_checkpoints,
+		"sectors": sampled_sectors,
 		"route_fingerprint": route_fingerprint,
 		"sampling_fingerprint": settings_fingerprint.sha256_text()
 	}
