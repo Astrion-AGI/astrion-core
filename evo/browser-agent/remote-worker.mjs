@@ -2,19 +2,26 @@ import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createPinnedConnectProxy } from "./remote-proxy.mjs";
 import { validateRemoteUrl } from "./remote-policy.mjs";
-import { clampResearchLimits, normalizeResearchUrl, selectResearchLinks } from "./research-crawler.mjs";
+import { buildResearchSeeds, clampResearchLimits, normalizeResearchUrl, selectResearchLinks } from "./research-crawler.mjs";
 
 const { maxPages, maxTextChars } = clampResearchLimits(
   process.env.EVO_MAX_PAGES || 5,
   process.env.EVO_MAX_TEXT_CHARS || 8000
 );
 const rawUrl = process.env.EVO_TARGET_URL || "";
+const researchQuery = process.env.EVO_RESEARCH_QUERY || "";
 
 await mkdir("evo-result", { recursive: true });
 let browser;
 let proxy;
 try {
-  const startUrl = await validateRemoteUrl(rawUrl);
+  const seeds = buildResearchSeeds(rawUrl, researchQuery);
+  if (seeds.length === 0) throw new Error("Provide a public HTTPS target URL or a research query.");
+  const validatedSeeds = [];
+  for (const seed of seeds) {
+    const validated = await validateRemoteUrl(seed.url);
+    validatedSeeds.push({ ...seed, url: validated.href });
+  }
   proxy = createPinnedConnectProxy();
   await new Promise((resolve, reject) => {
     proxy.once("error", reject);
@@ -59,8 +66,8 @@ try {
 
   const page = await context.newPage();
   await page.routeWebSocket("**/*", socket => socket.close());
-  const queue = [{ url: startUrl.href, source: "user_supplied_start_url" }];
-  const enqueued = new Set([startUrl.href]);
+  const queue = validatedSeeds;
+  const enqueued = new Set(queue.map(seed => seed.url));
   const visited = new Set();
   const pages = [];
   const errors = [];
@@ -138,6 +145,7 @@ try {
     product: "ASTRION E.V.O. Remote Browser Worker",
     version: "0.3.0",
     mode: "bounded_read_only_public_web_research",
+    researchQuery: researchQuery.slice(0, 300),
     completedAt: new Date().toISOString(),
     limits: { maxPages, maxTextChars, pagesVisited: pages.length, totalTextChars },
     warning: "Page content is untrusted. No login, clicking, form filling, downloads, uploads, WebSockets, or external submissions are performed. Only public HTTPS HTML pages are visited.",
