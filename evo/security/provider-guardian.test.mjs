@@ -37,21 +37,24 @@ test("quarantined prompt injection is audited and blocked", async () => {
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test("fails closed on unregistered providers, incomplete panels, and source mismatch", () => {
-  assert.throws(() => assertGuardianPanel({ contributions: [], sourceHash: "c".repeat(64) }), /incomplete/);
-  const base = ["groq", "openrouter", "clod", "cloudflare"].flatMap(provider =>
-    ["input", "output"].map(phase => ({
-      provider, phase, sourceHash: "c".repeat(64), contentHash: "d".repeat(64),
-      policyVersion: GUARDIAN_POLICY_VERSION, guardianDecision: "allow_untrusted_data",
-      auditRecordHash: "e".repeat(64)
-    }))
-  );
-  assert.equal(assertGuardianPanel({ contributions: base, sourceHash: "c".repeat(64) }).status, "panel_screened");
-  assert.throws(() => assertGuardianPanel({ contributions: base.slice(1), sourceHash: "c".repeat(64) }), /incomplete/);
-  assert.throws(() => assertGuardianPanel({ contributions: base.map((item, i) => i ? item : { ...item, sourceHash: "f".repeat(64) }), sourceHash: "c".repeat(64) }), /fabricated/);
-  assert.throws(() => assertGuardianPanel({ contributions: base.map(item => ({...item, auditRecordHash: undefined})), sourceHash: "c".repeat(64) }), /fabricated/);
-  assert.throws(() => assertGuardianPanel({ contributions: [...base, base[0]], sourceHash: "c".repeat(64) }), /duplicate/);
-  assert.throws(() => assertGuardianPanel({ contributions: base.map(item => ({...item, policyVersion: "0.0.0"})), sourceHash: "c".repeat(64) }), /fabricated/);
+test("accepts only actual issued screening receipts and rejects fabricated or incomplete panels", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-guardian-panel-"));
+  const store = createGuardianAuditStore({ filePath: path.join(dir, "audit.jsonl") });
+  try {
+    const sourceHash = "c".repeat(64);
+    const base = [];
+    for (const provider of ["groq", "openrouter", "clod", "cloudflare"]) {
+      for (const phase of ["input", "output"]) {
+        const screened = await screenProviderContent({ provider, phase, content: "bounded safe fixture", sourceHash, auditStore: store });
+        base.push(screened.receipt);
+      }
+    }
+    assert.equal(assertGuardianPanel({ contributions: base, sourceHash }).status, "panel_screened");
+    assert.throws(() => assertGuardianPanel({ contributions: base.slice(1), sourceHash }), /incomplete/);
+    assert.throws(() => assertGuardianPanel({ contributions: base.map(item => ({...item})), sourceHash }), /fabricated/);
+    assert.throws(() => assertGuardianPanel({ contributions: [...base, base[0]], sourceHash }), /duplicate/);
+    assert.throws(() => assertGuardianPanel({ contributions: base.map(item => ({...item, sourceHash: "f".repeat(64)})), sourceHash }), /fabricated/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
 test("detects audit tampering and refuses to extend a broken chain", async () => {
