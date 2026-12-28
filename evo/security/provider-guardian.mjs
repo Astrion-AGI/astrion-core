@@ -102,7 +102,7 @@ export async function screenProviderContent({ provider, phase, content, sourceHa
   // Audit persistence is part of the security boundary: no provider content proceeds if it fails.
   await auditStore.append(event);
   if (decision.decision !== "allow_untrusted_data" || typeof decision.content !== "string") {
-    throw new Error("ASTRION GUARDIAN blocked " + provider + " " + phase + ": " + decision.reason + ".");
+    throw new Error("AI Security Guardian blocked provider " + phase + ": " + decision.reason + " (ASTRION GUARDIAN; provider=" + provider + ").");
   }
   return Object.freeze({ content: decision.content, sourceHash: stableSourceHash, contentHash: digest(content), policyVersion: GUARDIAN_POLICY_VERSION });
 }
