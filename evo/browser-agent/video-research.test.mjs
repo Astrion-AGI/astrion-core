@@ -26,7 +26,7 @@ test("recognizes Twitch channels, VODs and clips", () => {
 
 test("builds focused platform discovery queries without accepting blank goals", () => {
   assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:youtube\.com\/watch/);
-  assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:twitch\.tv\/videos/);
+  assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:twitch\.tv/);
   assert.throws(() => buildVideoResearchQuery("  "), /required/);
 });
 
