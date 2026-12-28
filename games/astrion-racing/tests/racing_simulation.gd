@@ -445,6 +445,10 @@ func _run_simulation() -> void:
 	_assert(spectator_bodies != null and spectator_heads != null, "The grandstand must contain instanced seated spectator silhouettes.")
 	_assert(spectator_bodies.multimesh.instance_count == 504 and spectator_heads.multimesh.instance_count == 504, "All 504 grandstand seats must be populated with batched bodies and heads.")
 	_assert(spectator_bodies.multimesh.use_colors and spectator_heads.multimesh.use_colors, "Spectator batches must preserve deterministic crowd color variation.")
+	var scoreboard := race.find_child("ASTRIONGrandstandScoreboardText", true, false) as Label3D
+	var scoreboard_panel := race.find_child("ASTRIONGrandstandScoreboardPanel", true, false) as MeshInstance3D
+	_assert(scoreboard != null and scoreboard.text == "ASTRION  /  NIGHT CITY GRAND PRIX", "The grandstand must carry original ASTRION event signage.")
+	_assert(scoreboard_panel != null, "The event signage must have a dedicated illuminated fascia panel.")
 	var pit_complex := race.find_child("ASTRIONPitComplex", true, false) as Node3D
 	var pit_lane := race.find_child("ASTRIONPitLane", true, false) as Node3D
 	_assert(pit_complex != null and pit_complex.find_child("VenueBranding", true, false) is Label3D, "The pit complex must display original ASTRION venue branding.")
