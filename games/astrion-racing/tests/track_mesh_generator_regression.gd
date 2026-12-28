@@ -5,7 +5,7 @@ const Generator = preload("res://scripts/track/track_mesh_generator.gd")
 const COUNT := 128
 
 func _initialize() -> void:
-	call_deferred("_run_regressions")
+	_run_regressions()
 
 func _run_regressions() -> void:
 	var points: Array[Vector3] = []
