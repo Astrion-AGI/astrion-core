@@ -113,6 +113,22 @@ jobs:
           fi
           grep -F "ASTRION TrackDefinition contract checks passed" /tmp/godot-track-definition.log
 
+      - name: Validate generated road mesh and collision geometry
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/track_mesh_generator_regression.gd 2>&1 | tee /tmp/godot-track-mesh-generator.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::TrackMeshGenerator regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|TrackMeshGenerator regression failed' /tmp/godot-track-mesh-generator.log; then
+            echo "::error::Godot reported a TrackMeshGenerator failure"
+            exit 1
+          fi
+          grep -F "ASTRION TrackMeshGenerator regression checks passed" /tmp/godot-track-mesh-generator.log
+
       - name: Run deterministic whole-race simulation
         shell: bash
         run: |
