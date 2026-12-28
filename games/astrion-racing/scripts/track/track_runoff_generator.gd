@@ -52,8 +52,8 @@ static func build(definition: Dictionary, runoff_width: float = 5.0, drop: float
 		var left_b: int = next_index * 2
 		var right_a: int = index * 2
 		var right_b: int = next_index * 2
-		left_indices.append_array(PackedInt32Array([left_a, left_b, left_a + 1, left_a + 1, left_b, left_b + 1]))
-		right_indices.append_array(PackedInt32Array([right_a, right_a + 1, right_b, right_a + 1, right_b + 1, right_b]))
+		left_indices.append_array(PackedInt32Array([left_a, left_a + 1, left_b, left_a + 1, left_b + 1, left_b]))
+		right_indices.append_array(PackedInt32Array([right_a, right_b, right_a + 1, right_a + 1, right_b, right_b + 1]))
 	var mesh := ArrayMesh.new()
 	_add_surface(mesh, left_vertices, left_normals, left_uvs, left_indices)
 	mesh.surface_set_name(0, "Runoff_Left")
