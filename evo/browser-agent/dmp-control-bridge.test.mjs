@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
 import { createAstrionRuntimeCapabilityRegistry } from "../code-agent/astrion-agent-registry.mjs";
 import { transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
+import { reviewDmpTaskCompletion } from "../security/dmp-guardian.mjs";
 
 const owner = "00000000-0000-4000-8000-000000000001";
 const descriptor = (prefix, objective, overrides = {}) => ({
@@ -81,6 +82,7 @@ function fixture({ proposalAttached = true, testsPass = true, finalUrl = null } 
   };
   const bridge = createDmpControlBridge({
     sprintStore, guardianAuditStore, engineeringTaskStore, executeControlCommand,
+    guardianReviewer: request => reviewDmpTaskCompletion(request),
     ownerId: owner, capabilityRegistry: createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: true })
   });
   return { bridge, sprintStore, engineeringTaskStore, guardianAuditStore, executeControlCommand };
