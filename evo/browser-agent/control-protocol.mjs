@@ -11,7 +11,7 @@ const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...GITHUB_AC
 
 function validateDmpTaskDescriptor(value, label) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("DMP " + label + " descriptor is required.");
-  const kind = value.kind ?? "engineering_task";
+  const kind = value.kind ?? (value.domain === "racing" ? "racing_task" : value.domain === "product" ? "product_task" : "engineering_task");
   if (!["engineering_task", "product_task", "racing_task", "research_task", "browser_task"].includes(kind) ||
       typeof value.sprintTaskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(value.sprintTaskId) ||
       typeof value.objective !== "string" || !value.objective.trim() || value.objective.length > 1000 ||
