@@ -85,7 +85,7 @@ func _sample(progress: float) -> Dictionary:
 	var low := 0
 	var high := centerline.size()
 	while low + 1 < high:
-		var middle := (low + high) / 2
+		var middle: int = int((low + high) / 2.0)
 		if cumulative_distances[middle] <= target_distance:
 			low = middle
 		else:
