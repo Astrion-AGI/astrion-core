@@ -56,9 +56,10 @@ func _run_regressions() -> void:
 	_expect(race_scene.find_child("GTLeatherSteeringWheel", true, false) is MeshInstance3D, "Hero GT must include a visible steering wheel.")
 	_expect(race_scene.find_child("ASTRIONRearBadge", true, false) is Label3D, "Hero GT must carry its original ASTRION rear identity.")
 	_expect(race_scene.find_child("ASTRIONRearPlate", true, false) is MeshInstance3D, "Hero GT must include a finished rear plate.")
-	var headlamps := race_scene.find_children("AdaptiveLEDHeadlamp", "SpotLight3D", true, false)
+	var headlamps := race_scene.find_children("AdaptiveLEDHeadlamp", "", true, false)
 	_expect(headlamps.size() == 2, "Hero GT must have two functional adaptive LED headlamps.")
 	for headlamp in headlamps:
+		_expect(headlamp is SpotLight3D, "Adaptive LED headlamp nodes must be spotlights.")
 		_expect(not (headlamp as SpotLight3D).shadow_enabled, "Mobile headlamps must not allocate real-time shadow maps.")
 	var wheel_batches := race_scene.find_children("ForgedTenSpokeWheelBatch", "MultiMeshInstance3D", true, false)
 	_expect(wheel_batches.size() == 4, "Hero GT must expose four batched forged wheel faces.")
