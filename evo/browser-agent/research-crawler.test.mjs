@@ -57,7 +57,7 @@ test("bounds page and text budgets", () => {
 
 test("creates a public search seed and preserves an optional direct source", () => {
   const seeds = buildResearchSeeds("https://example.com/", "  Godot vehicle suspension  ");
-  assert.equal(seeds.length, 5);
+  assert.equal(seeds.length, 9);
   assert.equal(seeds[0].source, "duckduckgo_html_search");
   assert.equal(new URL(seeds[0].url).searchParams.get("q"), "Godot vehicle suspension");
   assert.equal(seeds[1].source, "bing_search");
@@ -66,13 +66,21 @@ test("creates a public search seed and preserves an optional direct source", () 
   assert.equal(new URL(seeds[2].url).searchParams.get("q"), "Godot vehicle suspension");
   assert.equal(seeds[3].source, "brave_search");
   assert.equal(new URL(seeds[3].url).searchParams.get("q"), "Godot vehicle suspension");
-  assert.equal(seeds[4].url, "https://example.com/");
-  assert.equal(seeds[4].source, "user_supplied_start_url");
+  assert.equal(seeds[4].source, "yahoo_search");
+  assert.equal(new URL(seeds[4].url).searchParams.get("p"), "Godot vehicle suspension");
+  assert.equal(seeds[5].source, "mojeek_search");
+  assert.equal(new URL(seeds[5].url).searchParams.get("q"), "Godot vehicle suspension");
+  assert.equal(seeds[6].source, "ecosia_search");
+  assert.equal(new URL(seeds[6].url).searchParams.get("q"), "Godot vehicle suspension");
+  assert.equal(seeds[7].source, "startpage_search");
+  assert.equal(new URL(seeds[7].url).searchParams.get("query"), "Godot vehicle suspension");
+  assert.equal(seeds[8].url, "https://example.com/");
+  assert.equal(seeds[8].source, "user_supplied_start_url");
 });
 
 test("bounds search queries and supports query-only research", async () => {
   const seeds = buildResearchSeeds("", "x".repeat(500));
-  assert.equal(seeds.length, 4);
+  assert.equal(seeds.length, 8);
   for (const seed of seeds) assert.equal(new URL(seed.url).searchParams.get("q").length, 300);
   assert.equal(buildResearchSeeds("", "").length, 0);
 });
