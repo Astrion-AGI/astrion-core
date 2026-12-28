@@ -72,3 +72,8 @@ test("Sentry independently detects restart storms and overlong cycles", () => {
   assert.equal(timeout.status, "degraded");
   assert.ok(timeout.findings.some(item => item.code === "cycle_timeout"));
 });
+test("Sentry does not report a healthy system when no worker is available", () => {
+  const result = evaluateSentrySnapshot({ ...healthy, workers: [] }, { now });
+  assert.equal(result.status, "degraded");
+  assert.ok(result.findings.some(item => item.code === "no_workers_available"));
+});
