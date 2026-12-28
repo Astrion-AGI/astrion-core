@@ -48,3 +48,13 @@ Create one dated source note with:
 - Verify licenses at the original creator source. Research code is not a dependency.
 - If the E.V.O. local browser is unavailable, keep this task queued. Do not silently substitute paid TinyFish automation or claim a live visit occurred.
 - Any implementation proposal remains isolated and owner-gated before applying to the racing branch.
+
+## Preliminary public-index findings (not an E.V.O. live-browser visit)
+
+A separate public web search surfaced these leads; the queued E.V.O. browser pass must verify them at the original pages before any reuse:
+
+- Godot 4.4 VehicleWheel3D documentation exposes suspension travel and compression/relaxation damping; the documented travel range is 0.1–0.3 m. This supports keeping visual wheel travel bounded and treating a physical raycast suspension as a separate A/B experiment, not an automatic rewrite.
+- Godot's VehicleBody3D documentation describes a raycast-based vehicle but warns about known limitations; ASTRION should retain its custom fixed-step bicycle model until measured comparisons justify a different authority.
+- Public Godot vehicle examples surfaced for Seerban/godot-vehicle and joppe2001/racing-game describe custom raycast/fixed-step systems and headless testbenches, but both currently describe Godot 4.6. Their Godot 4.4.1 compatibility is unverified and no code has been copied.
+
+Primary references to verify: https://docs.godotengine.org/en/4.4/classes/class_vehiclewheel3d.html ; https://docs.godotengine.org/en/4.4/classes/class_vehiclebody3d.html ; https://github.com/Seerban/godot-vehicle ; https://github.com/joppe2001/racing-game .
