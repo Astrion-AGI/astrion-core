@@ -24,6 +24,7 @@ const SignatureCircuitDefinitionScript = preload("res://scripts/track/signature_
 const SignatureCircuitRuntimeScript = preload("res://scripts/track/signature_circuit_runtime.gd")
 const TrackFactoryRuntimeScript = preload("res://scripts/track/track_factory_runtime.gd")
 const RaceRecordStore = preload("res://scripts/race_record_store.gd")
+const RaceSettingsStore = preload("res://scripts/race_settings_store.gd")
 const RacingAudio = preload("res://scripts/audio/procedural_racing_audio.gd")
 const PHYSICS_STEP := 1.0 / 60.0
 const CAMERA_BASE_FOV := 62.0
@@ -83,6 +84,7 @@ var world_environment: Environment
 var sun: DirectionalLight3D
 var pause_button: Button
 var difficulty_button: Button
+var track_selector: OptionButton
 var difficulty_level := 1
 var ai_tactical_aggression := 0.75
 var paused := false
@@ -1327,6 +1329,8 @@ static func calculate_track_bank(angle: float) -> float:
 
 func _configure_active_track() -> void:
 	var requested_track := OS.get_environment("ASTRION_TRACK_ID").strip_edges()
+	if requested_track.is_empty():
+		requested_track = RaceSettingsStore.load_track_id()
 	active_track_id = requested_track if not requested_track.is_empty() else "night_city_circuit"
 	if active_track_id != SignatureCircuitDefinitionScript.ROUTE_ID:
 		active_track_id = "night_city_circuit"
@@ -3203,6 +3207,15 @@ func _build_hud() -> void:
 
 	var info_column := VBoxContainer.new()
 	info_panel.add_child(info_column)
+	track_selector = OptionButton.new()
+	track_selector.name = "CircuitSelector"
+	track_selector.custom_minimum_size = Vector2(188.0, 34.0)
+	track_selector.add_item("TRACK: NIGHT CITY", 0)
+	track_selector.add_item("TRACK: HARBOURLINE", 1)
+	track_selector.select(1 if active_track_id == SignatureCircuitDefinitionScript.ROUTE_ID else 0)
+	track_selector.item_selected.connect(_on_track_selected)
+	_style_hud_button(track_selector, Color(0.08, 0.72, 1.0))
+	info_column.add_child(track_selector)
 	speed_label = Label.new()
 	speed_label.text = "ASTRION RACING  |  0 km/h  |  LAP 01"
 	speed_label.add_theme_font_size_override("font_size", 24)
@@ -3501,6 +3514,18 @@ func _on_player_tire_compound_selected(index: int) -> void:
 func _on_quality_selected(index: int) -> void:
 	_apply_quality(_resolve_auto_quality() if index == 0 else index)
 
+func _on_track_selected(selected_index: int) -> void:
+	if race_started or race_finished:
+		return
+	var next_track_id := SignatureCircuitDefinitionScript.ROUTE_ID if selected_index == 1 else RaceSettingsStore.DEFAULT_TRACK_ID
+	if next_track_id == active_track_id:
+		return
+	if not RaceSettingsStore.save_track_id(next_track_id):
+		push_error("ASTRION could not persist the selected circuit; keeping the current track.")
+		track_selector.select(1 if active_track_id == SignatureCircuitDefinitionScript.ROUTE_ID else 0)
+		return
+	get_tree().reload_current_scene()
+
 func _cycle_difficulty() -> void:
 	_set_difficulty((difficulty_level + 1) % AI_SPEED_PRESETS.size())
 
@@ -3771,6 +3796,8 @@ func _process(delta: float) -> void:
 			race_started = true
 			if tire_compound_selector != null:
 				tire_compound_selector.disabled = true
+			if track_selector != null:
+				track_selector.disabled = true
 			start_lights_green = true
 			_set_start_lights(true)
 			countdown_label.text = "GO!"
