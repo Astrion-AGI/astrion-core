@@ -60,3 +60,68 @@ static func build_road(definition: Dictionary) -> Dictionary:
 		"triangle_count": indices.size() / 3,
 		"route_fingerprint": TrackDefinition.fingerprint(definition)
 	}
+## Builds both raised kerb edges as two material-ready surfaces (alternating stripe groups).
+## Surface 0 is red; surface 1 is white. The caller assigns project materials.
+static func build_kerbs(definition: Dictionary, kerb_width: float = 1.0, kerb_height: float = 0.12, stripe_length: float = 3.0) -> Dictionary:
+	var validation: Dictionary = TrackDefinition.validate(definition)
+	if not validation["valid"]:
+		return {"valid": false, "errors": validation["errors"]}
+	if not is_finite(kerb_width) or kerb_width <= 0.1 or kerb_width > 4.0:
+		return {"valid": false, "errors": ["kerb_width must be between 0.1 and 4.0 metres"]}
+	if not is_finite(kerb_height) or kerb_height <= 0.01 or kerb_height > 0.5:
+		return {"valid": false, "errors": ["kerb_height must be between 0.01 and 0.5 metres"]}
+	if not is_finite(stripe_length) or stripe_length < 0.5 or stripe_length > 12.0:
+		return {"valid": false, "errors": ["stripe_length must be between 0.5 and 12.0 metres"]}
+	var points: Array = definition["centerline"]
+	var half_width := float(definition["road_width"]) * 0.5
+	var red_vertices := PackedVector3Array()
+	var red_normals := PackedVector3Array()
+	var red_uvs := PackedVector2Array()
+	var red_indices := PackedInt32Array()
+	var white_vertices := PackedVector3Array()
+	var white_normals := PackedVector3Array()
+	var white_uvs := PackedVector2Array()
+	var white_indices := PackedInt32Array()
+	var distance := 0.0
+	for index in range(points.size()):
+		var next_index := (index + 1) % points.size()
+		var center: Vector3 = points[index]
+		var next_center: Vector3 = points[next_index]
+		var tangent := (next_center - center).normalized()
+		var next_tangent := (points[(next_index + 1) % points.size()] - center).normalized()
+		var side := Vector3.UP.cross(tangent).normalized()
+		var next_side := Vector3.UP.cross(next_tangent).normalized()
+		var segment_length := center.distance_to(next_center)
+		var stripe_group := int(floor(distance / stripe_length)) % 2
+		for side_sign in [-1.0, 1.0]:
+			var inner_a := center + side * side_sign * half_width + Vector3.UP * kerb_height
+			var outer_a := center + side * side_sign * (half_width + kerb_width) + Vector3.UP * kerb_height
+			var inner_b := next_center + next_side * side_sign * half_width + Vector3.UP * kerb_height
+			var outer_b := next_center + next_side * side_sign * (half_width + kerb_width) + Vector3.UP * kerb_height
+			var vertices := red_vertices if stripe_group == 0 else white_vertices
+			var normals := red_normals if stripe_group == 0 else white_normals
+			var uvs := red_uvs if stripe_group == 0 else white_uvs
+			var indices := red_indices if stripe_group == 0 else white_indices
+			var base := vertices.size()
+			vertices.append_array(PackedVector3Array([inner_a, outer_a, inner_b, outer_b]))
+			normals.append_array(PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]))
+			uvs.append_array(PackedVector2Array([Vector2(0.0, distance), Vector2(1.0, distance), Vector2(0.0, distance + segment_length), Vector2(1.0, distance + segment_length)]))
+			indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
+		distance += segment_length
+	var mesh := ArrayMesh.new()
+	if not red_vertices.is_empty():
+		_add_surface(mesh, red_vertices, red_normals, red_uvs, red_indices)
+		mesh.surface_set_name(0, "Kerb_Red")
+	if not white_vertices.is_empty():
+		_add_surface(mesh, white_vertices, white_normals, white_uvs, white_indices)
+		mesh.surface_set_name(mesh.get_surface_count() - 1, "Kerb_White")
+	return {"valid": true, "mesh": mesh, "surface_count": mesh.get_surface_count(), "route_fingerprint": TrackDefinition.fingerprint(definition)}
+
+static func _add_surface(mesh: ArrayMesh, vertices: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array, indices: PackedInt32Array) -> void:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
