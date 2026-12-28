@@ -30,17 +30,18 @@ static func build(definition: Dictionary, runoff_width: float = 5.0, drop: float
 		var side: Vector3 = Vector3.UP.cross(tangent).normalized()
 		if side.length_squared() < 0.0001:
 			return {"valid": false, "errors": ["runoff frame is vertical at sample %d" % index]}
-		var left_inner: Vector3 = current - side * half_road_width - Vector3.UP * drop
-		var left_outer: Vector3 = current - side * (half_road_width + runoff_width) - Vector3.UP * drop
-		var right_inner: Vector3 = current + side * half_road_width - Vector3.UP * drop
-		var right_outer: Vector3 = current + side * (half_road_width + runoff_width) - Vector3.UP * drop
+		var road_normal: Vector3 = tangent.cross(side).normalized()
+		var left_inner: Vector3 = current - side * half_road_width - road_normal * drop
+		var left_outer: Vector3 = current - side * (half_road_width + runoff_width) - road_normal * drop
+		var right_inner: Vector3 = current + side * half_road_width - road_normal * drop
+		var right_outer: Vector3 = current + side * (half_road_width + runoff_width) - road_normal * drop
 		left_vertices.append(left_inner)
 		left_vertices.append(left_outer)
 		right_vertices.append(right_inner)
 		right_vertices.append(right_outer)
 		for unused in range(2):
-			left_normals.append(Vector3.UP)
-			right_normals.append(Vector3.UP)
+			left_normals.append(road_normal)
+			right_normals.append(road_normal)
 		left_uvs.append(Vector2(0.0, distance * 0.1))
 		left_uvs.append(Vector2(1.0, distance * 0.1))
 		right_uvs.append(Vector2(0.0, distance * 0.1))
