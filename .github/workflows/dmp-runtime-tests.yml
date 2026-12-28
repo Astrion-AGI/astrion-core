@@ -31,6 +31,9 @@ on:
       - "supabase/migrations/*.sql"
       - "evo/code-agent/dmp-live-migration-ledger.test.mjs"
       - "evo/code-agent/dmp-live-migration-manifest.json"
+      - "supabase/migrations/*.sql"
+      - "evo/code-agent/dmp-live-migration-ledger.test.mjs"
+      - "evo/code-agent/dmp-live-migration-manifest.json"
       - ".github/workflows/dmp-runtime-tests.yml"
   push:
     branches: [feat/dmp-runtime-foundation]
@@ -59,6 +62,9 @@ on:
       - "evo/browser-agent/control-protocol.test.mjs"
       - "evo/browser-agent/control-worker.mjs"
       - "supabase/migrations/*dmp*"
+      - "supabase/migrations/*.sql"
+      - "evo/code-agent/dmp-live-migration-ledger.test.mjs"
+      - "evo/code-agent/dmp-live-migration-manifest.json"
       - "supabase/migrations/*.sql"
       - "evo/code-agent/dmp-live-migration-ledger.test.mjs"
       - "evo/code-agent/dmp-live-migration-manifest.json"
@@ -137,4 +143,4 @@ jobs:
           node --check evo/code-agent/dual-mission-runtime.mjs
           node --check evo/code-agent/dual-mission-worker.mjs
       - name: Run DMP runtime and recovery tests
-        run: node --test evo/code-agent/dmp-live-migration-ledger.test.mjs evo/code-agent/dual-mission-runtime.test.mjs evo/code-agent/dual-mission-store.test.mjs evo/code-agent/dual-mission-migration-contract.test.mjs evo/code-agent/dual-mission-worker.test.mjs evo/code-agent/astrion-agent-registry.test.mjs evo/security/dmp-guardian.test.mjs evo/security/dmp-guardian-audit-store.test.mjs evo/security/agent-sentry.test.mjs evo/browser-agent/dmp-control-bridge.test.mjs evo/browser-agent/control-protocol.test.mjs
+        run: node --test evo/code-agent/dmp-live-migration-ledger.test.mjs evo/code-agent/dmp-live-migration-ledger.test.mjs evo/code-agent/dual-mission-runtime.test.mjs evo/code-agent/dual-mission-store.test.mjs evo/code-agent/dual-mission-migration-contract.test.mjs evo/code-agent/dual-mission-worker.test.mjs evo/code-agent/astrion-agent-registry.test.mjs evo/security/dmp-guardian.test.mjs evo/security/dmp-guardian-audit-store.test.mjs evo/security/agent-sentry.test.mjs evo/browser-agent/dmp-control-bridge.test.mjs evo/browser-agent/control-protocol.test.mjs
