@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
 import { createAstrionRuntimeCapabilityRegistry } from "../code-agent/astrion-agent-registry.mjs";
-import { transitionEngineeringTask } from "../code-agent/engineering-orchestrator.mjs";
+import { transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 
 const owner = "00000000-0000-4000-8000-000000000001";
 const descriptor = (prefix, objective) => ({
@@ -64,7 +64,7 @@ function fixture({ proposalAttached = true, testsPass = true } = {}) {
     if (row.command === "engineering_task_coordinate_proposal") {
       const stored = await engineeringTaskStore.get(row.payload.taskId);
       const next = structuredClone(stored.snapshot);
-      next.state = "awaiting_approval"; next.revision++; next.events.push({ revision: next.revision, from: "planning", to: "awaiting_approval", evidence: { proposalHash: "a".repeat(64) } });
+      next.state = "awaiting_approval"; next.proposalHash = "a".repeat(64); next.approvals = []; next.revision++; next.events.push({ revision: next.revision, from: "planning", to: "awaiting_approval", evidence: { proposalHash: next.proposalHash } });
       await engineeringTaskStore.save(next, stored.revision);
       return { attached: proposalAttached, task: next };
     }
@@ -130,10 +130,19 @@ test("resumes after owner approval, runs tests and Guardian-verifies both missio
   });
   for (const taskId of ["founder-resume-engineering", "agent-resume-engineering"]) {
     const stored = await engineeringTaskStore.get(taskId);
-    const executing = transitionEngineeringTask(stored.snapshot, {
+    const approved = recordEngineeringApproval(stored.snapshot, {
+      approvedBy: owner,
+      taskHash: stored.snapshot.proposalHash,
+      expiresAt: Date.now() + 60_000
+    });
+    const savedApproval = await engineeringTaskStore.save(approved, stored.revision);
+    const consumed = consumeEngineeringApproval(savedApproval.snapshot, {
+      approvedBy: owner, taskHash: savedApproval.snapshot.proposalHash
+    });
+    const executing = transitionEngineeringTask(consumed, {
       to: "executing", actor: owner, message: "Owner approved the reviewed proposal."
     });
-    const savedExecuting = await engineeringTaskStore.save(executing, stored.revision);
+    const savedExecuting = await engineeringTaskStore.save(executing, savedApproval.revision);
     const testing = transitionEngineeringTask(savedExecuting.snapshot, {
       to: "testing", actor: "evo", message: "Owner-approved workspace changes were applied."
     });
