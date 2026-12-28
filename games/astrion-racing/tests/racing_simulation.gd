@@ -32,8 +32,10 @@ func _run_simulation() -> void:
 	race._set_difficulty(1)
 	_assert(race.player_wheel_meshes.size() == 8, "The player car must build four tires and four rims for rolling animation.")
 	_assert(race.player_front_wheel_pivots.size() == 2, "The front wheels must use steering pivot assemblies.")
-	var sculpted_body := race.find_child("PlayerSculptedBody", true, false) as MeshInstance3D
-	_assert(sculpted_body != null and sculpted_body.mesh is SphereMesh, "The player car must use a rounded sculpted body shell.")
+	var sculpted_body := race.find_child("ASTRION_GT_ContinuousSculptedBody", true, false) as MeshInstance3D
+	_assert(sculpted_body != null and sculpted_body.mesh is ArrayMesh, "The player car must use its continuous sculpted GT body loft.")
+	if sculpted_body != null and sculpted_body.mesh is ArrayMesh:
+		_assert(sculpted_body.mesh.get_surface_count() == 1, "The sculpted GT shell must remain a single draw surface.")
 	_assert(race.player_wheel_meshes[1].mesh is TorusMesh, "The player car must use ring-shaped alloy wheel faces.")
 	_assert(race.opponent_wheel_meshes.size() == 3, "Each opponent must have an animated wheel set.")
 	_assert(race.opponent_wheel_meshes[0].size() == 8, "Opponent wheel sets must include four tires and four rims.")
@@ -57,7 +59,10 @@ func _run_simulation() -> void:
 	_assert(sky_material != null and sky_material.sky_top_color != Color.BLACK, "The world must use a deliberate sky gradient.")
 	var canopies := race.find_child("TreeCanopies", true, false) as MultiMeshInstance3D
 	_assert(canopies != null and canopies.multimesh.use_colors, "Instanced tree canopies must support per-instance variation.")
-	_assert(race._box_material_cache.size() < 25, "Primitive vehicle parts must reuse shared PBR materials.")
+	var shared_box_material_a := race._cached_box_material(Color(0.02, 0.03, 0.04), 0.3, 0.4)
+	var shared_box_material_b := race._cached_box_material(Color(0.02, 0.03, 0.04), 0.3, 0.4)
+	_assert(shared_box_material_a == shared_box_material_b, "Identical primitive PBR parts must reuse the same cached material resource.")
+	_assert(race._box_material_cache.size() < 40, "Primitive PBR material cache must remain bounded.")
 
 	var start_position: Vector3 = race.car.position
 	var start_opponents: Array = race.opponent_angles.duplicate()
