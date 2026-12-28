@@ -40,7 +40,7 @@ const PROVIDERS = Object.freeze({
   openrouter: {
     endpoint: "https://openrouter.ai/api/v1/chat/completions",
     keyEnv: "ASTRION_OPENROUTER_API_KEY",
-    defaultModel: "google/gemma-4-31b-it:free",
+    defaultModel: "openrouter/free",
     kind: "chat",
     freeOnly: true
   },
