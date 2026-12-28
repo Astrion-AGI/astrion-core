@@ -171,7 +171,20 @@ async function inspect() {
       return s.visibility !== "hidden" && s.display !== "none" && r.width > 0 && r.height > 0;
     };
     const clip = (s, max = 240) => (s || "").replace(/\s+/g, " ").trim().slice(0, max);
-    const links = [...document.querySelectorAll("a[href]")].filter(visible).slice(0,80).map(a => ({
+    const metadata = [...document.querySelectorAll("meta[name],meta[property]")]
+      .map(node => ({ name: node.getAttribute("name") || node.getAttribute("property"), content: clip(node.content, 500) }))
+      .filter(item => item.name && item.content).slice(0,40);
+    const headings = [...document.querySelectorAll("h1,h2,h3")]
+      .map(node => ({ level: Number(node.tagName.slice(1)), text: clip(node.innerText) }))
+      .filter(item => item.text).slice(0,40);
+    const tables = [...document.querySelectorAll("main table,article table,table")].slice(0,12)
+      .map(table => [...table.querySelectorAll("tr")].slice(0,12)
+        .map(row => [...row.querySelectorAll("th,td")].slice(0,10).map(cell => clip(cell.innerText,180)))
+        .filter(row => row.length));
+    const structuredData = [...document.querySelectorAll('script[type="application/ld+json"]')]
+      .slice(0,8).map(node => clip(node.textContent,3000)).filter(Boolean);
+    const contentRoot = document.querySelector("article") || document.querySelector("main") || document.querySelector('[role="main"]') || document.body;
+    const links = [...document.querySelectorAll("a[href]")].filter(visible).slice(0,120).map(a => ({
       text: clip(a.innerText || a.getAttribute("aria-label")), href: a.href
     }));
     const buttons = [...document.querySelectorAll("button,[role=button],input[type=button],input[type=submit]")].filter(visible).slice(0,80).map(b => ({
@@ -182,7 +195,17 @@ async function inspect() {
       kind: e.tagName.toLowerCase() === "select" ? "select" : e.tagName.toLowerCase() === "textarea" ? "textarea" : e.getAttribute("type") || "text",
       disabled: !!e.disabled
     }));
-    return { title: document.title, url: location.href, text: clip(document.body?.innerText, 5000), links, buttons, fields };
+    const text = clip(contentRoot?.innerText, 12000);
+    const accessStatus = /unusual traffic|verify (that )?you(?:'| a)re human|captcha|automated requests|robot check|bot detection|security challenge|access denied/i.test(text.slice(0,1800)) ? "challenge" : "accessible";
+    return {
+      title: document.title, url: location.href, accessStatus,
+      description: clip(document.querySelector('meta[name="description"]')?.content,500),
+      author: clip(document.querySelector('meta[name="author"]')?.content || document.querySelector('[rel="author"]')?.innerText),
+      publishedAt: clip(document.querySelector('meta[property="article:published_time"]')?.content || document.querySelector('meta[name="date"]')?.content || document.querySelector('time[datetime]')?.getAttribute("datetime"),100),
+      siteName: clip(document.querySelector('meta[property="og:site_name"]')?.content),
+      language: document.documentElement.lang || null,
+      metadata, headings, tables, structuredData, text, links, buttons, fields
+    };
   });
   return snapshot;
 }
@@ -303,7 +326,7 @@ const server = http.createServer(async (req, res) => {
     const planner = getProviderConfiguration();
     return json(res, 200, {
       service: "ASTRION E.V.O. Browser Agent",
-      version: "0.3.6",
+      version: "0.4.0",
       mode: REMOTE_MODE ? "codespaces" : "local",
       status: "online",
       authenticated: false,
