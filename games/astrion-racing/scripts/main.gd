@@ -696,6 +696,52 @@ func _build_car() -> void:
 			rim.position = Vector3(x * 0.01, 0.0, 0.0)
 			rim.material_override = rim_material
 			wheel_mount.add_child(rim)
+
+			# Forged multi-spoke wheel, ventilated brake rotor and contrasting caliper.
+			var spoke_material := _material(Color(0.19, 0.23, 0.29), 0.2)
+			spoke_material.metallic = 0.94
+			for spoke_index in range(10):
+				var spoke := MeshInstance3D.new()
+				var spoke_mesh := BoxMesh.new()
+				spoke_mesh.size = Vector3(0.045, 0.31, 0.052)
+				spoke.mesh = spoke_mesh
+				spoke.position = Vector3(x * 0.155, 0.0, 0.0)
+				spoke.rotation.x = TAU * float(spoke_index) / 10.0
+				spoke.material_override = spoke_material
+				wheel_mount.add_child(spoke)
+
+			var hub := MeshInstance3D.new()
+			var hub_mesh := CylinderMesh.new()
+			hub_mesh.top_radius = 0.085
+			hub_mesh.bottom_radius = 0.085
+			hub_mesh.height = 0.075
+			hub_mesh.radial_segments = 24
+			hub.mesh = hub_mesh
+			hub.rotation_degrees.z = 90.0
+			hub.position.x = x * 0.19
+			hub.material_override = rim_material
+			wheel_mount.add_child(hub)
+
+			var rotor := MeshInstance3D.new()
+			var rotor_mesh := TorusMesh.new()
+			rotor_mesh.inner_radius = 0.205
+			rotor_mesh.outer_radius = 0.255
+			rotor_mesh.rings = 12
+			rotor_mesh.ring_segments = 32
+			rotor.mesh = rotor_mesh
+			rotor.rotation_degrees.y = 90.0
+			rotor.position.x = x * 0.065
+			rotor.material_override = _material(Color(0.29, 0.32, 0.36), 0.34)
+			wheel_mount.add_child(rotor)
+
+			var caliper := MeshInstance3D.new()
+			var caliper_mesh := BoxMesh.new()
+			caliper_mesh.size = Vector3(0.105, 0.19, 0.12)
+			caliper.mesh = caliper_mesh
+			caliper.position = Vector3(x * 0.205, 0.16, 0.025)
+			caliper.material_override = _material(Color(0.82, 0.055, 0.025), 0.26)
+			wheel_mount.add_child(caliper)
+
 			player_wheel_meshes.append(rim)
 
 
