@@ -299,7 +299,7 @@ export function createDmpControlBridge({
       };
     },
 
-    async runActive({ maxSprintsPerCycle = 5 } = {}) {
+    async runActive({ maxSprintsPerCycle = 5, now = Date.now() } = {}) {
       return runActiveDmpSprints({
         store: sprintStore,
         workerId,
@@ -308,7 +308,8 @@ export function createDmpControlBridge({
         guardianAuditStore,
         maxSprintsPerCycle,
         maxClaims: 2,
-        leaseMs: 120_000
+        leaseMs: 120_000,
+        now
       });
     }
   });
