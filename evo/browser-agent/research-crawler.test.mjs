@@ -39,6 +39,18 @@ test("normalizes whitespace in labels and rejects empty labels", () => {
   assert.equal(selected[0].text, "API documentation reference");
 });
 
+test("prioritizes external search results and keeps known same-origin redirect wrappers", () => {
+  const selected = selectResearchLinks([
+    { text: "Privacy", url: "https://search.example.com/privacy" },
+    { text: "About", url: "https://search.example.com/about" },
+    { text: "Result documentation", url: "https://docs.example.org/guide" },
+    { text: "Redirected result", url: "https://search.example.com/l/?uddg=https%3A%2F%2Fpaper.example.org%2F" }
+  ], "https://search.example.com/search?q=test", new Set(), 10, true);
+  assert.equal(selected[0].url, "https://docs.example.org/guide");
+  assert.ok(selected.some(item => item.url.includes("/l/?uddg=")));
+  assert.ok(!selected.some(item => item.url.endsWith("/privacy") || item.url.endsWith("/about")));
+});
+
 test("prioritizes useful same-origin pages while retaining useful external sources", () => {
   const selected = selectResearchLinks([
     { text: "Home", url: "https://example.com/home" },
