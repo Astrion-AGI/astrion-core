@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   validate:
@@ -29,6 +29,9 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Import pinned CC0 Spectral GT RS hero model
+        run: bash games/astrion-racing/tools/import_spectral_gt_rs.sh
 
       - name: Install Godot 4
         uses: chickensoft-games/setup-godot@v2.4.3
@@ -188,6 +191,25 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Persist pinned CC0 model on racing branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/astrion-racing-foundation'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add games/astrion-racing/assets/vehicles/spectral_gt_rs_game_ready.glb games/astrion-racing/assets/vehicles/spectral_gt_rs_game_ready.glb.sha256 games/astrion-racing/assets/vehicles/SPECTRAL_GT_RS_LICENSE.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "feat(racing): add pinned CC0 Spectral GT RS hero model"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Upload Spectral GT RS model for Android export
+        uses: actions/upload-artifact@v4
+        with:
+          name: spectral-gt-rs-model
+          path: games/astrion-racing/assets/vehicles/
+          if-no-files-found: error
+          retention-days: 7
+
   export-android-debug:
     name: Build Android debug APK
     needs: validate
@@ -200,6 +222,12 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Download pinned Spectral GT RS model
+        uses: actions/download-artifact@v4
+        with:
+          name: spectral-gt-rs-model
+          path: games/astrion-racing/assets/vehicles
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
