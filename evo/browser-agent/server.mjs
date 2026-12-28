@@ -15,6 +15,7 @@ import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-pol
 import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
 import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
+import { runResearchSession } from "./research-session.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -41,6 +42,7 @@ const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), "
 const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
 const plannerRequests = [];
+const researchRequests = [];
 const coordinatorRequests = [];
 const coordinatorStore = createCoordinatorStore();
 let context;
@@ -522,6 +524,33 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { page: await inspect() });
     }
     if (req.url === "/inspect" && req.method === "GET") { await ensureBrowser(); return json(res, 200, { page: await inspect() }); }
+    if (req.url === "/research" && req.method === "POST") {
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          Object.keys(input).some(key => !["query", "targetUrl", "maxPages", "maxTextChars"].includes(key))) {
+        throw new Error("Research accepts only query, targetUrl, maxPages and maxTextChars.");
+      }
+      const now = Date.now();
+      while (researchRequests.length && researchRequests[0] < now - 60_000) researchRequests.shift();
+      if (researchRequests.length >= 3) {
+        const error = new Error("E.V.O. research rate limit reached. Wait one minute before another run.");
+        error.statusCode = 429;
+        throw error;
+      }
+      researchRequests.push(now);
+      await ensureBrowser();
+      const result = await runResearchSession({
+        context,
+        query: input.query ?? "",
+        targetUrl: input.targetUrl ?? "",
+        maxPages: input.maxPages ?? 5,
+        maxTextChars: input.maxTextChars ?? 8000,
+        validateUrl: validatePublicUrl,
+        assertPublicResolution,
+        blockWebSockets: blockPageWebSockets
+      });
+      return json(res, 200, result);
+    }
     if (req.url === "/plan" && req.method === "POST") {
       const now = Date.now();
       while (plannerRequests.length && plannerRequests[0] < now - 60_000) plannerRequests.shift();
