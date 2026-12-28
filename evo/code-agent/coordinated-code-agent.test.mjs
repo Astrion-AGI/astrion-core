@@ -257,21 +257,31 @@ test("incomplete Groq engineering plans fail closed before code generation or re
   }
 });
 
-test("free-tier quota exhaustion blocks reviewer dispatch and proposal attachment", async () => {
+test("free-tier quota exhaustion leaves the affected reviewer pending while other providers contribute", async () => {
   const { dir } = await makeStore();
   const store = {
     reserveClodDailySlot: async () => false,
     reserveCloudflareDailySlot: async () => true,
-    append: async () => {}
+    append: async record => { store.record = record; }
   };
   const mock = mockFetch();
   try {
-    await assert.rejects(generateReviewedCodeProposal({
+    const record = await generateReviewedCodeProposal({
       task: { domain: "racing", objective: "Improve the Racing AI." },
       sourceSnapshot: snapshot(), env, store, fetchImpl: mock.fetchImpl
-    }), /CLōD local free-tier safety cap reached/);
-    assert.equal(mock.calls.length, 2, "Groq planning and code proposal may complete, but no reviewer request is sent");
-    assert.equal(mock.calls.some(call => call.host !== "api.groq.com"), false);
+    });
+    assert.equal(record.status, "awaiting_provider_review");
+    assert.equal(record.decision.pendingProviders[0].provider, "clod");
+    assert.equal(record.decision.pendingProviders[0].failureClass, "free_tier_daily_cap_reached");
+    assert.equal(record.workers.reviewer.status, "completed");
+    assert.equal(record.workers.auditor.status, "pending");
+    assert.equal(record.workers.finalAuditor.status, "completed");
+    assert.equal(mock.calls.length, 4, "Groq, OpenRouter and Cloudflare contribute; capped CLōD is not called");
+    assert.equal(mock.calls.some(call => call.host === "api.clod.io"), false);
+    assert.equal(record.authority.mayWriteFiles, false);
+    assert.equal(record.authority.mayExecute, false);
+    assert.equal(record.authority.mayApprove, false);
+    assert.throws(() => attachReviewedProposal(planningTask(), record, { actor: "evo-worker" }), /Only a unanimous/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -356,6 +366,32 @@ test("rejects reviewer excerpts that are not exact substrings of the full source
       sourceSnapshot: invalid, env, store, fetchImpl: mock.fetchImpl
     }), /exact substrings of the full source file/);
     assert.equal(mock.calls.length, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("an unconfigured reviewer does not block other configured providers from contributing", async () => {
+  const { dir, store } = await makeStore();
+  const partialEnv = { ...env };
+  delete partialEnv.ASTRION_OPENROUTER_API_KEY;
+  const mock = mockFetch();
+  try {
+    const record = await generateReviewedCodeProposal({
+      task: { domain: "racing", objective: "Improve deterministic race handling." },
+      sourceSnapshot: snapshot(), env: partialEnv, store, fetchImpl: mock.fetchImpl
+    });
+    assert.equal(record.status, "awaiting_provider_review");
+    assert.equal(record.decision.pendingProviders[0].provider, "openrouter");
+    assert.equal(record.decision.pendingProviders[0].failureClass, "provider_key_missing");
+    assert.equal(record.workers.reviewer.status, "pending");
+    assert.equal(record.workers.auditor.status, "completed");
+    assert.equal(record.workers.finalAuditor.status, "completed");
+    assert.equal(mock.calls.length, 4);
+    assert.equal(mock.calls.some(call => call.host === "openrouter.ai"), false);
+    assert.equal(record.authority.mayApprove, false);
+    assert.throws(() => attachReviewedProposal(planningTask(), record, { actor: "evo-worker" }), /Only a unanimous/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
