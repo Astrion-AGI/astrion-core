@@ -78,7 +78,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client age
       - name: Apply staged DMP migrations and verify real role boundaries
         env:
           PGHOST: 127.0.0.1
@@ -87,6 +87,14 @@ jobs:
           PGPASSWORD: dmp-ci-password
           PGDATABASE: astrion_dmp_test
         run: psql -v ON_ERROR_STOP=1 -f evo/code-agent/dmp-migration-postgres.integration.sql
+      - name: Verify encrypted database backup and isolated restore
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: dmp-ci-password
+          PGDATABASE: astrion_dmp_test
+        run: bash evo/code-agent/dmp-encrypted-backup-restore.integration.sh
 
   dmp-runtime:
     name: DMP deterministic runtime and recovery tests
