@@ -185,7 +185,7 @@ export async function startDmpGuardianProcess({
     pid: child.pid,
     nonce,
     review,
-    isHealthy: () => !stopped && isDmpGuardianHeartbeatHealthy({ healthFile, nonce, expectedPid: child.pid }),
+    isHealthy: () => !stopped && isDmpGuardianHeartbeatHealthy({ healthFile, nonce, expectedPid: child.pid, expectedParentPid: process.pid }),
     stop
   });
 }
