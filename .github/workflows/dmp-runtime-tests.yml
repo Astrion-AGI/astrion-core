@@ -35,6 +35,8 @@ on:
       - "evo/security/dmp-guardian.test.mjs"
       - "evo/security/dmp-guardian-audit-store.mjs"
       - "evo/security/dmp-guardian-audit-store.test.mjs"
+      - "evo/browser-agent/dmp-control-bridge.mjs"
+      - "evo/browser-agent/dmp-control-bridge.test.mjs"
       - "supabase/migrations/*dmp*"
       - ".github/workflows/dmp-runtime-tests.yml"
 
