@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { evaluateSentrySnapshot, SENTRY_LIMITS } from "./agent-sentry.mjs";
+
+const now = 1_800_000_000_000;
+const worker = {
+  id: "evo-hosted-1", heartbeatAt: now - 1000, consecutiveRestarts: 0,
+  cycleStartedAt: now - 5000, activeLeases: 1, maxLeaseMs: 120_000
+};
+const healthy = {
+  workers: [worker], persistentStoreVerified: true, guardianAvailable: true,
+  ownerApprovalPending: false
+};
+
+test("Sentry reports a verified healthy worker without gaining execution authority", () => {
+  const result = evaluateSentrySnapshot(healthy, { now });
+  assert.equal(result.status, "healthy");
+  assert.equal(result.healthyWorkers, 1);
+  assert.deepEqual(result.authority, {
+    mayExecute: false, mayRestartWorkers: false, mayApprove: false,
+    mayChangePolicy: false, requiresOwnerApprovalForRecovery: true
+  });
+});
+
+test("Sentry blocks stale heartbeats, restart storms and unverified persistence", () => {
+  const result = evaluateSentrySnapshot({
+    ...healthy,
+    workers: [{ ...worker, heartbeatAt: now - 100_000, consecutiveRestarts: 5 }],
+    persistentStoreVerified: false
+  }, { now, heartbeatGraceMs: 90_000, maxConsecutiveRestarts: 5 });
+  assert.equal(result.status, "blocked");
+  assert.ok(result.findings.some(item => item.code === "stale_heartbeat"));
+  assert.ok(result.findings.some(item => item.code === "persistence_unverified"));
+});
+
+test("Sentry treats owner approval as a degraded pause, not a failure or permission", () => {
+  const result = evaluateSentrySnapshot({ ...healthy, ownerApprovalPending: true }, { now });
+  assert.equal(result.status, "degraded");
+  assert.ok(result.findings.some(item => item.code === "owner_approval_pending"));
+  assert.equal(result.authority.mayApprove, false);
+});
+
+test("Sentry blocks missing Guardian and excess lease capacity", () => {
+  const result = evaluateSentrySnapshot({
+    ...healthy, guardianAvailable: false,
+    workers: [{ ...worker, activeLeases: 17 }]
+  }, { now });
+  assert.equal(result.status, "blocked");
+  assert.ok(result.findings.some(item => item.code === "guardian_unavailable"));
+  assert.ok(result.findings.some(item => item.code === "lease_capacity_exceeded"));
+});
+
+test("Sentry rejects malformed and unbounded telemetry", () => {
+  assert.throws(() => evaluateSentrySnapshot(null, { now }), /structured runtime snapshot/);
+  assert.throws(() => evaluateSentrySnapshot({ workers: Array(33).fill(worker) }, { now }), /exceeds its bound/);
+  assert.equal(SENTRY_LIMITS.observesOnly, true);
+});
