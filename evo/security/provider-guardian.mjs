@@ -1,13 +1,23 @@
 import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { mkdir, appendFile, readFile } from "node:fs/promises";
+import { mkdir, appendFile, readFile, open, unlink } from "node:fs/promises";
 import { evaluateAiProposal, AI_GUARDIAN_POLICY } from "./ai-security-guardian.mjs";
 
 export const GUARDIAN_POLICY_VERSION = "1.1.0";
 const DEFAULT_AUDIT_PATH = process.env.ASTRION_GUARDIAN_AUDIT_PATH || path.join(os.homedir(), ".astrion", "guardian", "provider-audit.jsonl");
 export const REQUIRED_CORE_PROVIDERS = Object.freeze(["groq", "openrouter", "clod", "cloudflare"]);
 const digest = value => createHash("sha256").update(String(value), "utf8").digest("hex");
+async function acquireAuditLock(lockPath) {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    try { return await open(lockPath, "wx", 0o600); }
+    catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  }
+  throw new Error("Guardian audit lock unavailable; refusing provider operation.");
+}
 
 export function createGuardianAuditStore({ filePath = DEFAULT_AUDIT_PATH } = {}) {
   if (typeof filePath !== "string" || !path.isAbsolute(filePath)) throw new TypeError("Guardian audit path must be absolute.");
@@ -17,30 +27,37 @@ export function createGuardianAuditStore({ filePath = DEFAULT_AUDIT_PATH } = {})
       let saved;
       queue = queue.catch(() => {}).then(async () => {
         await mkdir(path.dirname(filePath), { recursive: true, mode: 0o700 });
-        let previousHash = "GENESIS";
+        const lockPath = filePath + ".lock";
+        const lock = await acquireAuditLock(lockPath);
         try {
-          const lines = (await readFile(filePath, "utf8")).split("\n").filter(Boolean);
-          for (const line of lines) {
-            const entry = JSON.parse(line);
-            if (!entry || typeof entry.record !== "object" || entry.record.previousHash !== previousHash ||
-                digest(JSON.stringify(entry.record)) !== entry.recordHash) {
-              throw new Error("Guardian audit chain integrity check failed; refusing to append.");
+          let previousHash = "GENESIS";
+          try {
+            const lines = (await readFile(filePath, "utf8")).split("\n").filter(Boolean);
+            for (const line of lines) {
+              const entry = JSON.parse(line);
+              if (!entry || typeof entry.record !== "object" || entry.record.previousHash !== previousHash ||
+                  digest(JSON.stringify(entry.record)) !== entry.recordHash) {
+                throw new Error("Guardian audit chain integrity check failed; refusing to append.");
+              }
+              previousHash = entry.recordHash;
             }
-            previousHash = entry.recordHash;
+          } catch (error) {
+            if (error.code !== "ENOENT") throw error;
           }
-        } catch (error) {
-          if (error.code !== "ENOENT") throw error;
+          const record = Object.freeze({
+            schema: "astrion.guardian.audit.v1",
+            at: new Date().toISOString(),
+            policyVersion: GUARDIAN_POLICY_VERSION,
+            previousHash,
+            ...event
+          });
+          const recordHash = digest(JSON.stringify(record));
+          await appendFile(filePath, JSON.stringify({ record, recordHash }) + "\n", { encoding: "utf8", mode: 0o600, flag: "a" });
+          saved = { record, recordHash };
+        } finally {
+          await lock.close();
+          await unlink(lockPath).catch(() => {});
         }
-        const record = Object.freeze({
-          schema: "astrion.guardian.audit.v1",
-          at: new Date().toISOString(),
-          policyVersion: GUARDIAN_POLICY_VERSION,
-          previousHash,
-          ...event
-        });
-        const recordHash = digest(JSON.stringify(record));
-        await appendFile(filePath, JSON.stringify({ record, recordHash }) + "\n", { encoding: "utf8", mode: 0o600, flag: "a" });
-        saved = { record, recordHash };
       });
       await queue;
       return saved;
