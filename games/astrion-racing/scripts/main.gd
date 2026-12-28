@@ -1767,7 +1767,7 @@ func _build_venue() -> void:
 	# Elevated grandstand with tiered seating, a cantilevered canopy and batched seats.
 	var stand := Node3D.new()
 	stand.name = "ASTRIONGrandstand"
-	stand.position = Vector3(40.0, 0.0, -188.0)
+	stand.position = Vector3(0.0, 0.0, -190.0)
 	add_child(stand)
 
 	var stand_base := MeshInstance3D.new()
@@ -1925,7 +1925,7 @@ func _build_venue() -> void:
 	scoreboard_text.outline_size = 9
 	scoreboard_text.outline_modulate = Color(0.005, 0.018, 0.035)
 	scoreboard_text.position = Vector3(0.0, 9.98, 9.55)
-	scoreboard_text.rotation.y = PI
+	scoreboard_text.rotation.y = 0.0
 	stand.add_child(scoreboard_text)
 
 func _build_start_arch() -> void:
