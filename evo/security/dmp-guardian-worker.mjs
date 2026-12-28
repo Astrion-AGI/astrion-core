@@ -4,6 +4,7 @@ import { reviewDmpTaskCompletion, DMP_GUARDIAN_POLICY } from "./dmp-guardian.mjs
 
 const HEALTH_FILE = process.env.ASTRION_DMP_GUARDIAN_HEALTH_FILE || "/tmp/astrion-evo-dmp-guardian-health.json";
 const NONCE = process.env.ASTRION_DMP_GUARDIAN_NONCE || "";
+const PARENT_PID = Number(process.env.ASTRION_DMP_GUARDIAN_PARENT_PID || 0);
 const PROBE_SPRINT = "guardian-health-probe";
 const MAX_CONCURRENT_REVIEWS = 2;
 let activeReviews = 0;
@@ -19,6 +20,7 @@ async function writeHeartbeat(storeVerified) {
   const payload = {
     role: "dmp-guardian",
     pid: process.pid,
+    parentPid: PARENT_PID,
     nonce: NONCE,
     heartbeatAt: Date.now(),
     policyVersion: DMP_GUARDIAN_POLICY.version,
@@ -39,7 +41,7 @@ async function shutdown() {
 }
 
 async function main() {
-  if (typeof process.send !== "function" || !/^[a-f0-9]{48}$/i.test(NONCE)) {
+  if (typeof process.send !== "function" || !/^[a-f0-9]{48}$/i.test(NONCE) || !Number.isInteger(PARENT_PID) || PARENT_PID < 1) {
     throw new Error("DMP GUARDIAN child requires private IPC and a supervisor-bound nonce.");
   }
   const supabaseUrl = process.env.ASTRION_SUPABASE_URL;
@@ -49,6 +51,13 @@ async function main() {
   if (!probe?.valid || probe.count !== 0) throw new Error("DMP GUARDIAN audit RPC health probe did not return a valid empty chain.");
   await writeHeartbeat(true);
   heartbeatTimer = setInterval(() => {
+    try { process.kill(PARENT_PID, 0); }
+    catch (error) {
+      if (error?.code === "ESRCH") {
+        shutdown().finally(() => process.exit(0));
+        return;
+      }
+    }
     writeHeartbeat(true).catch(error => {
       console.error("DMP GUARDIAN heartbeat write failed:", String(error?.message || error).slice(0, 200));
       process.exitCode = 1;
