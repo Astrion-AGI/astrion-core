@@ -73,11 +73,11 @@ func _build_environment() -> void:
 	var camera := Camera3D.new()
 	camera.name = "HarbourlineOverviewCamera"
 	camera.position = Vector3(0.0, 790.0, 1080.0)
-	camera.look_at(Vector3.ZERO, Vector3.UP)
 	camera.fov = 55.0
 	camera.far = 5000.0
-	camera.current = true
 	add_child(camera)
+	camera.look_at(Vector3.ZERO, Vector3.UP)
+	camera.current = true
 
 func _build_scenery_catalog() -> Dictionary:
 	var tower_material := _material(Color(0.16, 0.2, 0.28), 0.8)
