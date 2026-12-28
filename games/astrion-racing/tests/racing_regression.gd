@@ -229,8 +229,8 @@ func _run_regressions() -> void:
 	var separated_traffic_brake := RacingMain.calculate_ai_traffic_brake(8.0, 4.2, 12.0)
 	_assert(close_traffic_brake > partial_overlap_brake and partial_overlap_brake > 0.0, "AI traffic braking must taper smoothly as a rival moves from direct overlap toward an adjacent lane.")
 	_assert(is_zero_approx(separated_traffic_brake), "AI traffic braking must remain inactive when a rival is safely outside the lateral influence corridor.")
-	var dry_traffic_braking := RacingMain.calculate_ai_traffic_brake(8.0, 0.0, 12.0, RacingMain.calculate_ai_wet_braking_limit(9.0, 1.0))
-	var wet_traffic_braking := RacingMain.calculate_ai_traffic_brake(8.0, 0.0, 12.0, RacingMain.calculate_ai_wet_braking_limit(9.0, 0.55))
+	var dry_traffic_braking := RacingMain.calculate_ai_traffic_brake(6.0, 0.0, 7.0, RacingMain.calculate_ai_wet_braking_limit(9.0, 1.0))
+	var wet_traffic_braking := RacingMain.calculate_ai_traffic_brake(6.0, 0.0, 7.0, RacingMain.calculate_ai_wet_braking_limit(9.0, 0.55))
 	_assert(wet_traffic_braking > dry_traffic_braking, "AI rivals must brake earlier and harder when wet grip reduces their available stopping force.")
 	var dry_surface_grip := RacingMain.calculate_wet_surface_grip(0.0, 0.0)
 	var puddle_grip_samples: Array[float] = []
