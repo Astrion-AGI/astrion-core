@@ -44,7 +44,7 @@ func _run_harbourline_race() -> void:
 						_assert(ground_contact >= -30.0, "Harbourline scenery geometry must clear the playable terrain plane.")
 			var scenery_diagnostics := "Harbourline scenery minimum ground contact: %.4f; below terrain samples: %s" % [lowest_scenery_contact, ", ".join(below_terrain_samples)]
 			print(scenery_diagnostics)
-						_assert(scenery_top > ground_contact + 1.0, "Harbourline scenery must retain positive vertical extent above its placement point.")
+					_assert(scenery_top > ground_contact + 1.0, "Harbourline scenery must retain positive vertical extent above its placement point.")
 		if visible_gates != null:
 			for gate_frame in visible_gates.get_children():
 				_assert(gate_frame.get_child_count() == 3, "Each checkpoint frame must contain two posts and one header.")
