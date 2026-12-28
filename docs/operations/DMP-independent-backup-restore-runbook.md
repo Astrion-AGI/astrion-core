@@ -54,12 +54,14 @@ No destination, encryption key, or restore credential is configured by this proc
    supabase db dump --remote="$ASTRION_PRODUCTION_DB_URL" -f history_schema.sql --schema supabase_migrations
    supabase db dump --remote="$ASTRION_PRODUCTION_DB_URL" -f history_data.sql --use-copy --data-only --schema supabase_migrations
    ```
-   The data export contains highly sensitive Auth data, including password hashes, MFA secrets, and active refresh tokens. Protect it as production credentials.
+   Treat all exports as highly sensitive. Supabase's restore guidance warns that database data exports can contain password hashes, MFA factor secrets, and active refresh tokens. However, the ordinary Supabase-aware dump excludes managed schemas such as `auth` and `storage`; separately verify the supported Auth recovery path and any custom Auth/Storage schema objects instead of assuming those managed records were included. Protect every export as production credentials.
 3. Encrypt each dump before it leaves the trusted machine. With age installed, use passphrase mode:
    ```sh
    age -p -o roles.sql.age roles.sql
    age -p -o schema.sql.age schema.sql
    age -p -o data.sql.age data.sql
+   age -p -o history_schema.sql.age history_schema.sql
+   age -p -o history_data.sql.age history_data.sql
    ```
    Enter the passphrase interactively. Never place it in a command argument or shell history. Store the passphrase/recovery method separately from the backup destination.
 4. Create SHA-256 checksums for the encrypted files and a manifest containing snapshot time, project reference, PostgreSQL version, CLI version, file sizes, checksums, and the inventories from step 1. The manifest must not contain secrets.
@@ -71,14 +73,16 @@ No destination, encryption key, or restore credential is configured by this proc
 1. Create a disposable local Supabase stack or isolated PostgreSQL 17 target. It must have no production network route or production credentials.
 2. Download the encrypted backup from the independent destination. Verify its SHA-256 checksums before decryption.
 3. Decrypt into a restricted temporary directory. Never commit or upload plaintext.
-4. Restore roles, schema, and data into the isolated target using Supabase's documented restore procedure and a single transaction where supported. Do not copy Supabase-managed internal schema definitions over the target's managed Auth/Storage services.
-5. Validate at minimum:
+4. Restore roles, schema, and data into the isolated target using Supabase's documented restore procedure and a single transaction where supported. Follow the documented default-privilege precautions before restore. Do not copy Supabase-managed internal schema definitions over the target's managed Auth/Storage services.
+5. Restore migration history separately from `history_schema.sql` and `history_data.sql` only when recreating the original project's history in the isolated target; compare the restored ledger to the source snapshot. Never use this procedure to alter the live production ledger.
+6. Validate at minimum:
    - Required application schemas, tables, views, indexes, functions, triggers, and RLS policies exist.
    - Row counts and selected known records match the source snapshot manifest.
    - Extensions and grants/default privileges match the source where applicable.
-   - Auth user counts and representative account metadata match without exposing secrets.
+   - Auth user/MFA/provider recovery is verified through a documented supported Auth recovery path; do not assume managed Auth records are in the ordinary dump.
    - Storage metadata is present; separately exported object bytes are restored and readable if the inventory was non-empty.
-   - Edge Functions, Auth providers, SMTP, scheduled jobs, and Vault-dependent integrations are separately accounted for and can be redeployed/reconfigured.
+   - Edge Functions, Auth providers, SMTP, scheduled jobs, Realtime settings, project settings, and Vault-dependent integrations are separately accounted for and can be redeployed/reconfigured.
+   - If Vault or pgsodium is used, the encryption root key is recovered and handled as a separate critical secret. SQL dumps do not contain it; never overwrite a root key casually.
    - Application smoke tests pass against the isolated environment.
 7. Record restore target/version, UTC completion time, checksums, validation results, errors, and operator identity in a non-secret verification receipt.
 8. Securely remove temporary plaintext and disposable restore data after evidence has been retained. Keep encrypted recovery copies and their separately stored passphrase according to the owner's retention policy.
@@ -88,7 +92,8 @@ No destination, encryption key, or restore credential is configured by this proc
 The backup gate may be marked verified only when all of the following evidence exists:
 
 - [ ] Fresh source inventory and migration-ledger snapshot.
-- [ ] Roles, schema, and data exports completed without errors.
+- [ ] Roles, schema, data, and migration-history exports completed without errors.
+- [ ] Auth recovery path and managed-schema customizations are separately documented and verified.
 - [ ] Encryption completed; independent destination upload/read-back verified.
 - [ ] Checksums verified after read-back and decryption.
 - [ ] Isolated restore completed without unresolved errors.
