@@ -304,3 +304,33 @@ test("pins CLōD to the free Gemma model and enforces no-card free-tier bounds",
     ASTRION_CLOD_FREE_TIER_CONFIRMED: "true"
   }}).configured, true);
 });
+
+
+test("classifies retryable 429 responses without exposing provider payloads", async () => {
+  await assert.rejects(requestModelPlan({
+    provider: "qwen", apiKey: "secret", instructions: "s", input: "u", env: {},
+    fetchImpl: async () => ({
+      ok: false, status: 429,
+      headers: { get: name => name.toLowerCase() === "retry-after" ? "12" : null },
+      json: async () => ({ error: { code: "rate_limit_exceeded", message: "sensitive provider payload" } })
+    })
+  }), error => error.statusCode === 429 &&
+    error.failureClass === "temporary_rate_limit" &&
+    error.retryAfterMs === 12000 &&
+    error.quotaExhausted === false &&
+    !error.message.includes("sensitive"));
+});
+
+test("classifies exhausted quota separately from transient throttling", async () => {
+  await assert.rejects(requestModelPlan({
+    provider: "qwen", apiKey: "secret", instructions: "s", input: "u", env: {},
+    fetchImpl: async () => ({
+      ok: false, status: 429,
+      headers: { get: () => null },
+      json: async () => ({ error: { code: "insufficient_quota", message: "daily quota exhausted" } })
+    })
+  }), error => error.statusCode === 429 &&
+    error.failureClass === "quota_exhausted" &&
+    error.quotaExhausted === true &&
+    error.retryAfterMs === null);
+});
