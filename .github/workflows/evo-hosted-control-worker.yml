@@ -125,7 +125,7 @@ jobs:
           GROQ_MODEL: openai/gpt-oss-20b
           OPENROUTER_MODEL: openrouter/free
           CLOD_MODEL: clod/gemma-4-31b-it
-          CLOUDFLARE_MODEL: @cf/zai-org/glm-4.7-flash
+          CLOUDFLARE_MODEL: "@cf/zai-org/glm-4.7-flash"
         shell: bash
         run: |
           set -euo pipefail
@@ -235,7 +235,7 @@ jobs:
           ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && 'true' || 'false' }}
           ASTRION_CLOUDFLARE_API_TOKEN: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && secrets.ASTRION_CLOUDFLARE_API_TOKEN || '' }}
           ASTRION_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID || '' }}
-          ASTRION_CLOUDFLARE_MODEL: @cf/zai-org/glm-4.7-flash
+          ASTRION_CLOUDFLARE_MODEL: "@cf/zai-org/glm-4.7-flash"
           ASTRION_WORKER_MAX_RUNTIME_MS: "270000"
           ASTRION_WORKER_KIND: hosted_controller
         run: node control-worker.mjs
