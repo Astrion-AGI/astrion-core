@@ -566,12 +566,16 @@ func _run_simulation() -> void:
 	_assert(race.player_brake_light_material.emission_energy_multiplier > 3.0, "Both player brake lamps must brighten while braking.")
 	race._update_player_brake_lights(0.0, STEP)
 	_assert(is_equal_approx(race.player_brake_light_material.emission_energy_multiplier, 0.8), "Brake lamps must return to tail-light intensity after releasing the pedal.")
+	var saved_brake_test_speed := race.speed
+	race.speed = RacingMain.MAX_SPEED
+	race.brake_rotor_heat = 0.0
 	var rotor_heat_before := race.brake_rotor_heat
 	race._update_player_brake_lights(1.0, 0.1)
 	_assert(race.brake_rotor_heat > rotor_heat_before, "Brake rotor glow must warm during a high-speed braking pulse.")
 	var rotor_heat_after := race.brake_rotor_heat
 	race._update_player_brake_lights(0.0, 0.1)
 	_assert(race.brake_rotor_heat < rotor_heat_after, "Brake rotor glow must cool after brake release.")
+	race.speed = saved_brake_test_speed
 
 	# Nitro consumes a finite charge and temporarily increases acceleration/top speed.
 	var nitro_charge_before: float = race.nitro_charge
