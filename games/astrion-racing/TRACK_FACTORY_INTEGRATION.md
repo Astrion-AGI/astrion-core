@@ -22,7 +22,7 @@ These utilities are an isolated production foundation. The live oval scene remai
 - Checkpoint marker nodes carrying source sample index, width and height metadata.
 - Validated left/right barrier guide paths in the result for a caller-owned barrier system.
 - Optional caller-supplied scenery MultiMesh batches.
-The returned root is detached; the owning scene decides when to attach it. The existing oval scene is not replaced by this factory until the runtime integration is separately reviewed against race markers, AI pathing, physics and mobile frame-time budgets.
+The returned root is detached; the owning scene decides when to attach it. `TrackFactoryRuntime.build_from_curve(...)` combines Curve3D import and scene construction in one call, retaining the source-route fingerprint and import sample metadata. The existing oval scene is not replaced by this factory until the runtime integration is separately reviewed against race markers, AI pathing, physics and mobile frame-time budgets.
 
 ## Scenery MultiMesh materialization
 `SceneryMultiMeshBuilder.build(batch_result, mesh_catalog)` turns the bounded asset-keyed planner output into a Node3D containing one `MultiMeshInstance3D` per planned batch.
