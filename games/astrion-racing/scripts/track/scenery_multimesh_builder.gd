@@ -6,7 +6,7 @@ class_name SceneryMultiMeshBuilder
 const MAX_BATCH_SIZE := 1024
 const MAX_BATCHES := 10000
 
-static func build(batch_result: Dictionary, mesh_catalog: Dictionary) -> Dictionary:
+static func build(batch_result: Dictionary, mesh_catalog: Dictionary, local_offsets: Dictionary = {}) -> Dictionary:
 	if not batch_result.get("valid", false):
 		return {"valid": false, "errors": ["batch_result must be valid"]}
 	if not batch_result.has("batches") or not (batch_result["batches"] is Array):
@@ -43,6 +43,11 @@ static func build(batch_result: Dictionary, mesh_catalog: Dictionary) -> Diction
 				root.free()
 				return {"valid": false, "errors": ["batch %d transform %d is not a Transform3D" % [batch_index, transform_index]]}
 			var instance_transform: Transform3D = transforms[transform_index]
+			var local_offset: Variant = local_offsets.get(asset_id, Vector3.ZERO)
+			if not (local_offset is Vector3) or not _is_finite_vector(local_offset):
+				root.free()
+				return {"valid": false, "errors": ["asset '%s' has an invalid local offset" % asset_id]}
+			instance_transform.origin += instance_transform.basis * local_offset
 			if not _is_finite_transform(instance_transform):
 				root.free()
 				return {"valid": false, "errors": ["batch %d transform %d is non-finite" % [batch_index, transform_index]]}
