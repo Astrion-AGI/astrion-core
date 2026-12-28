@@ -115,13 +115,19 @@ static func build_kerbs(definition: Dictionary, kerb_width: float = 1.0, kerb_he
 					red_vertices.append_array(quad)
 					red_normals.append_array(PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]))
 					red_uvs.append_array(PackedVector2Array([Vector2(0.0, distance + offset), Vector2(1.0, distance + offset), Vector2(0.0, distance + chunk_end), Vector2(1.0, distance + chunk_end)]))
-					red_indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
+					if side_sign > 0.0:
+						red_indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
+					else:
+						red_indices.append_array(PackedInt32Array([base, base + 1, base + 2, base + 1, base + 3, base + 2]))
 				else:
 					var base := white_vertices.size()
 					white_vertices.append_array(quad)
 					white_normals.append_array(PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]))
 					white_uvs.append_array(PackedVector2Array([Vector2(0.0, distance + offset), Vector2(1.0, distance + offset), Vector2(0.0, distance + chunk_end), Vector2(1.0, distance + chunk_end)]))
-					white_indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
+					if side_sign > 0.0:
+						white_indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
+					else:
+						white_indices.append_array(PackedInt32Array([base, base + 1, base + 2, base + 1, base + 3, base + 2]))
 			offset = chunk_end
 		distance += segment_length
 	var mesh := ArrayMesh.new()
