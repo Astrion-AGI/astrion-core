@@ -6,7 +6,7 @@ const RADIUS_X := 112.0
 const RADIUS_Z := 158.0
 
 func _initialize() -> void:
-	call_deferred("_run_regressions")
+	_run_regressions()
 
 func _run_regressions() -> void:
 	print("TrackDefinition regression: starting")
