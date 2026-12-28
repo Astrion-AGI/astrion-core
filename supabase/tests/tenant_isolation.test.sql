@@ -82,7 +82,7 @@ $seed_tenants$;
 
 set local role authenticated;
 
-do $
+do $$
 declare
   tenant_a uuid := current_setting('test.tenant_a')::uuid;
   tenant_b uuid := current_setting('test.tenant_b')::uuid;
