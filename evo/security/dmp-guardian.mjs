@@ -24,14 +24,25 @@ function validateEvidence(evidence) {
   return JSON.parse(serialized);
 }
 
+function auditRecordMatches(record, { sprint, task, sourceHash, evidenceHash } = {}) {
+  const event = record?.event;
+  return record?.schemaVersion === 1 && record.sprintId === sprint &&
+    event?.kind === "dmp_task_completion_review" && event.sprintId === sprint &&
+    event.taskId === task.taskId && event.track === task.track &&
+    event.sourceHash === sourceHash && event.evidenceHash === evidenceHash &&
+    event.policyVersion === AI_GUARDIAN_POLICY.version &&
+    event.decision === "allow_untrusted_data" && event.authority === "none";
+}
+
 export async function reviewDmpTaskCompletion({ task, evidence, auditStore, sprintId } = {}) {
   if (!task || typeof task !== "object" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(task.taskId || "") ||
       !["founder_delivery", "agent_improvement"].includes(task.track)) {
     throw new Error("GUARDIAN requires a valid DMP task identity and track.");
   }
   if (!auditStore || typeof auditStore.append !== "function" ||
-      typeof auditStore.verify !== "function" || typeof auditStore.hasRecordHash !== "function") {
-    throw new Error("GUARDIAN audit persistence and record lookup are required; refusing completion.");
+      typeof auditStore.verify !== "function" || typeof auditStore.hasRecordHash !== "function" ||
+      typeof auditStore.getRecordByHash !== "function") {
+    throw new Error("GUARDIAN durable audit append, record lookup and chain verification are required; refusing completion.");
   }
   const sprint = requireText(sprintId ?? task.sprintId, "sprint ID", 64);
   if (!/^[a-z0-9][a-z0-9-]{7,63}$/.test(sprint)) throw new Error("GUARDIAN requires a valid DMP sprint ID.");
@@ -73,9 +84,11 @@ export async function reviewDmpTaskCompletion({ task, evidence, auditStore, spri
     throw new Error("GUARDIAN did not receive a durable audit receipt; refusing completion.");
   }
   const chain = await auditStore.verify(sprint);
+  const record = await auditStore.getRecordByHash(auditRecordHash, sprint);
   if (!chain?.valid || !Number.isInteger(chain.count) || chain.count < 1 ||
-      !(await auditStore.hasRecordHash(auditRecordHash, sprint))) {
-    throw new Error("GUARDIAN audit chain is invalid or does not contain the completion receipt.");
+      !(await auditStore.hasRecordHash(auditRecordHash, sprint)) ||
+      !auditRecordMatches(record, { sprint, task, sourceHash, evidenceHash })) {
+    throw new Error("GUARDIAN audit chain is invalid or does not contain the matching completion receipt.");
   }
   const receipt = Object.freeze({
     schemaVersion: 1,
@@ -94,24 +107,38 @@ export async function reviewDmpTaskCompletion({ task, evidence, auditStore, spri
 
 const AI_SECURITY_POLICY_VERSION = AI_GUARDIAN_POLICY.version;
 
-export async function verifyDmpGuardianReceipt(receipt, { task, evidence } = {}) {
+export async function verifyDmpGuardianReceipt(receipt, { task, evidence, auditStore } = {}) {
   const issued = receipt && issuedReceipts.get(receipt);
-  if (!issued || !task || !evidence) throw new Error("GUARDIAN rejected a missing or fabricated DMP completion receipt.");
+  if (!receipt || !task || !evidence) throw new Error("GUARDIAN rejected a missing or fabricated DMP completion receipt.");
   const safeEvidence = validateEvidence(evidence);
-  const expectedSourceHash = digest({ sprintId: issued.sprintId, task: {
+  const sprint = requireText(receipt.sprintId, "receipt sprint ID", 64);
+  if (!/^[a-z0-9][a-z0-9-]{7,63}$/.test(sprint)) throw new Error("GUARDIAN rejected an invalid completion receipt sprint ID.");
+  const expectedSourceHash = digest({ sprintId: sprint, task: {
     taskId: task.taskId, track: task.track, agentRole: task.agentRole, objective: task.objective
   } });
   const expectedEvidenceHash = digest(safeEvidence);
-  if (receipt.schemaVersion !== 1 || receipt.sprintId !== issued.sprintId || receipt.taskId !== task.taskId || receipt.track !== task.track ||
+  if (receipt.schemaVersion !== 1 || receipt.sprintId !== sprint || receipt.taskId !== task.taskId || receipt.track !== task.track ||
       receipt.sourceHash !== expectedSourceHash || receipt.evidenceHash !== expectedEvidenceHash ||
       receipt.policyVersion !== AI_GUARDIAN_POLICY.version || receipt.decision !== "allow_untrusted_data" ||
-      receipt.auditRecordHash !== issued.auditRecordHash || issued.taskId !== task.taskId ||
-      issued.sourceHash !== expectedSourceHash || issued.evidenceHash !== expectedEvidenceHash) {
+      typeof receipt.auditRecordHash !== "string" || !/^[a-f0-9]{64}$/.test(receipt.auditRecordHash)) {
     throw new Error("GUARDIAN rejected stale, mismatched or modified DMP completion evidence.");
   }
-  const chain = await issued.auditStore.verify(issued.sprintId);
-  if (!chain?.valid || !(await issued.auditStore.hasRecordHash(receipt.auditRecordHash, issued.sprintId))) {
-    throw new Error("GUARDIAN audit receipt is no longer present in a valid audit chain.");
+  if (issued && (issued.sprintId !== sprint || issued.taskId !== task.taskId ||
+      issued.sourceHash !== expectedSourceHash || issued.evidenceHash !== expectedEvidenceHash ||
+      issued.auditRecordHash !== receipt.auditRecordHash)) {
+    throw new Error("GUARDIAN rejected a receipt that no longer matches its issued task binding.");
+  }
+  const store = issued?.auditStore ?? auditStore;
+  if (!store || typeof store.verify !== "function" || typeof store.hasRecordHash !== "function" ||
+      typeof store.getRecordByHash !== "function") {
+    throw new Error("GUARDIAN rejected a fabricated or restart-unverifiable receipt without durable audit lookup.");
+  }
+  const chain = await store.verify(sprint);
+  const record = await store.getRecordByHash(receipt.auditRecordHash, sprint);
+  if (!chain?.valid || !Number.isInteger(chain.count) || chain.count < 1 ||
+      !(await store.hasRecordHash(receipt.auditRecordHash, sprint)) ||
+      !auditRecordMatches(record, { sprint, task, sourceHash: expectedSourceHash, evidenceHash: expectedEvidenceHash })) {
+    throw new Error("GUARDIAN audit receipt is no longer present in a valid chain or does not match the completed task.");
   }
   return Object.freeze({ verified: true, policyVersion: AI_GUARDIAN_POLICY.version, taskId: task.taskId, auditRecordHash: receipt.auditRecordHash, authority: "none" });
 }
