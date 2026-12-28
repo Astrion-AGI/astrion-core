@@ -10,7 +10,7 @@ begin;
 -- DMP persistence is RPC-only: even the backend service role cannot mutate
 -- private sprint/audit tables directly. SECURITY DEFINER RPCs are the sole
 -- approved database boundary, and anon/authenticated cannot execute them.
-do $
+do $$
 declare
   table_name text;
   rpc_name text;
@@ -45,7 +45,7 @@ begin
     end if;
   end loop;
 end;
-$;
+$$;
 
 select 1 / count(*)
 from pg_indexes
