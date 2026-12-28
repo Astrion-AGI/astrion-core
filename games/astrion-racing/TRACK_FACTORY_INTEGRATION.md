@@ -60,5 +60,5 @@ These utilities are an isolated production foundation. The live oval scene remai
 ## Current limitations
 - The route schema currently stores centerline, constant road width, checkpoint indices and sector indices.
 - Banking, per-sample width, surface zones and pit lane are future schema extensions.
-- Road normals are currently flat-up; banking-aware frame transport and smooth normals must be implemented before using steeply banked or strongly undulating routes.
+- Road vertex normals now follow the local centerline grade, so gently undulating routes receive slope-aware lighting. Banking-aware frame transport and smooth corner joins remain future work before using steeply banked routes.
 - The generators are not yet wired into the live oval scene.
