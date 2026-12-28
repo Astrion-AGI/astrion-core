@@ -84,7 +84,7 @@ try {
 
       const remaining = Math.max(0, maxTextChars - totalTextChars);
       const snapshot = await page.evaluate((limit) => {
-        const clean = value => (value || "").replace(/\\s+/g, " ").trim();
+        const clean = value => (value || "").replace(/\s+/g, " ").trim();
         const canonical = document.querySelector('link[rel~="canonical"]')?.href || location.href;
         const headings = [...document.querySelectorAll("h1,h2,h3")]
           .map(node => ({ level: Number(node.tagName.slice(1)), text: clean(node.innerText).slice(0, 240) }))
