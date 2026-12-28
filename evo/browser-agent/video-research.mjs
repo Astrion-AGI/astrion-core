@@ -188,7 +188,7 @@ export function buildGameplayAnalysisPrompt({ query, videos, transcripts }) {
 }
 
 export async function requestFreeVisionAnalysis({ prompt, frames = [], env = process.env, fetchImpl = fetch } = {}) {
-  const key = typeof env.ASTRION_OPENROUTER_API_KEY === "string" ? env.ASTRION_OPENROUTER_API_KEY.trim() : "";
+  if (env.ASTRION_EVO_TEST_MODE === "true") return { status: "disabled_in_test_mode", analysis: null, message: "Vision provider calls are disabled during automated tests." };\n  const key = typeof env.ASTRION_OPENROUTER_API_KEY === "string" ? env.ASTRION_OPENROUTER_API_KEY.trim() : "";
   if (!key || env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED !== "true") {
     return { status: "not_configured", analysis: null, message: "No confirmed free OpenRouter vision route is configured; frames were not sent to a provider." };
   }
