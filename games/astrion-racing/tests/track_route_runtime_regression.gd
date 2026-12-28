@@ -20,7 +20,7 @@ func _run_regressions() -> void:
 		_assert(route["cumulative_distances"].size() == route["sample_count"] + 1, "Cumulative distances must include the closed-loop terminal distance.")
 		_assert(route["total_length"] > 0.0, "Runtime route must expose a positive total length.")
 		_assert(route["checkpoints"] == [0, 48, 96, 144], "Checkpoint indices must be remapped into runtime sample space.")
-		var sample_distance := route["total_length"] * 0.371
+		var sample_distance: float = float(route["total_length"]) * 0.371
 		var sample: Dictionary = Runtime.sample_at_distance(route, sample_distance)
 		_assert(sample["valid"], "A distance inside the route must return a sample.")
 		if sample["valid"]:
