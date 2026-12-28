@@ -512,3 +512,13 @@ A read-only query of `storage.buckets` returned zero buckets. The current projec
 
 
 A final catalog probe also confirms `private.evo_dmp_sprints`, `private.evo_dmp_guardian_audit_records`, and `public.evo_create_dmp_sprint(jsonb)` do not exist in production. This independently corroborates that the staged DMP schema has not been applied.
+
+
+## Latest DMP code verification and migration-contract coverage — 2026-12-28
+
+- Redirect-hardening code head `58c7332804743db7cfd0c68f40a7b6b11c3a70b3` passed DMP runtime workflow #316 (run `52342035988`): **88 tests passed, 0 failed**. This includes the terminal redirect-rejection regression.
+- Added a new staged-migration security contract test covering private/RLS-enabled DMP tables, revoked direct access for API and service roles, fixed-search-path service-role-only persistence RPCs, and routing of DMP commands to the hosted controller rather than the Codespace worker.
+- Added this contract test to the DMP workflow's push and pull-request path filters and test command. Latest branch head after adding this test and workflow wiring: `0f21d66a34a18d884d7eac18e549aaf0e3a42ccd`.
+- No workflow run has yet been returned for the new migration-contract test head. Its assertions are therefore pending CI verification; the 88/88 result above does not include this newly added test.
+- The new contract test is static SQL policy validation. It is not a substitute for applying the migrations to an isolated PostgreSQL/Supabase test database and exercising the RPCs under real roles.
+- Fresh Supabase security advisor results still report four authenticated-callable SECURITY DEFINER RPC warnings and leaked-password protection disabled. The warnings are not cleared by the staged DMP SQL tests; no Auth or production function grants were changed.
