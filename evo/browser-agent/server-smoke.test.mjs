@@ -58,7 +58,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       provider: "openrouter",
       supported: true,
       configured: true,
-      model: "google/gemma-4-31b-it:free"
+      model: "openrouter/free"
     }, "public health should expose only non-sensitive provider readiness metadata");
     assert.doesNotMatch(JSON.stringify(healthInfo), /test-openrouter-secret-never-return-this/, "public health must never expose provider secrets");
     assert.equal((await fetch(base + "/diagnostics")).status, 401);
