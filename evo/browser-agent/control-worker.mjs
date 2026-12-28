@@ -38,7 +38,10 @@ if (!BASE.startsWith("https://") || !KEY) {
 }
 
 const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
-const DMP_ENABLED = process.env.ASTRION_EVO_DMP_ENABLED === "true";
+const DMP_REQUESTED = process.env.ASTRION_EVO_DMP_ENABLED === "true";
+const DMP_MIGRATION_VERIFIED = process.env.ASTRION_DMP_MIGRATION_VERIFIED === "true";
+const DMP_BACKUP_VERIFIED = process.env.ASTRION_DMP_BACKUP_VERIFIED === "true";
+const DMP_ENABLED = DMP_REQUESTED && DMP_MIGRATION_VERIFIED && DMP_BACKUP_VERIFIED;
 const dmpSprintStore = DMP_ENABLED ? new DualMissionSprintStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
 const dmpGuardianAuditStore = DMP_ENABLED ? new SupabaseDmpGuardianAuditStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
 const dmpWorkerId = process.env.GITHUB_RUN_ID || process.env.CODESPACE_NAME || "astrion-evo-control";
@@ -199,6 +202,7 @@ async function execute(row) {
   if (row.command === "start") return start();
   if (row.command === "stop") return stop();
   if (row.command === "status") return { ...(await health()), worker: "online",
+    dmp: { enabled: DMP_ENABLED, requested: DMP_REQUESTED, migrationVerified: DMP_MIGRATION_VERIFIED, independentBackupVerified: DMP_BACKUP_VERIFIED },
     allowedCommands: CONTROL_COMMANDS };
   if (row.command === "browser_health") {
     const state = await health();
