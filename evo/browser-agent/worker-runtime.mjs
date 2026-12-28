@@ -26,7 +26,7 @@ export function startCommandLeaseHeartbeat({
   commandId, renew, intervalMs = 30_000, onLeaseLost = () => {}, onError = () => {}
 }) {
   if (typeof commandId !== "string" || !/^[0-9a-f-]{36}$/i.test(commandId) ||
-      typeof renew !== "function" || !Number.isSafeInteger(intervalMs) || intervalMs < 1_000 ||
+      typeof renew !== "function" || !Number.isSafeInteger(intervalMs) || intervalMs < 1 ||
       typeof onLeaseLost !== "function" || typeof onError !== "function") {
     throw new Error("A valid command ID, renewal function, interval and callbacks are required.");
   }
