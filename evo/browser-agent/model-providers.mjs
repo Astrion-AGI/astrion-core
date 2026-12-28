@@ -1,4 +1,5 @@
 import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
+import { screenProviderContent } from "../security/provider-guardian.mjs";
 
 const PROVIDERS = Object.freeze({
   openai: {
@@ -81,7 +82,7 @@ export function getProviderConfiguration({ env = process.env } = {}) {
   return { provider, supported: true, configured: Boolean(primaryKey || fallbackKey) && freeTierConfirmed, model, credentialVariable };
 }
 
-export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, maxOutputTokens = 350, responseSchema, env = process.env } = {}) {
+export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, maxOutputTokens = 350, responseSchema, env = process.env, guardianAuditStore, guardianSourceHash, onGuardianReceipt } = {}) {
   const config = PROVIDERS[provider];
   if (!config) throw new TypeError("Unsupported E.V.O. model provider.");
   const primaryKey = env[config.keyEnv];
@@ -185,7 +186,7 @@ export function extractProviderText(provider, data) {
   return "";
 }
 
-export async function requestModelPlan({ provider = "openai", apiKey, model, instructions, input, fetchImpl = fetch, signal, maxOutputTokens = 350, responseSchema, env = process.env } = {}) {
+export async function requestModelPlan({ provider = "openai", apiKey, model, instructions, input, fetchImpl = fetch, signal, maxOutputTokens = 350, responseSchema, env = process.env, guardianAuditStore, guardianSourceHash, onGuardianReceipt } = {}) {
   if (typeof instructions !== "string" || !instructions.trim()) {
     throw new TypeError("Trusted model instructions are required.");
   }
@@ -196,15 +197,17 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
     throw new TypeError("Model input must be serializable.");
   }
   if (typeof rawInput !== "string") throw new TypeError("Model input must be serializable.");
-  const guardedInput = evaluateAiProposal({
-    provider,
-    action: "summarize",
-    source: "document",
-    content: rawInput,
-  });
-  if (guardedInput.decision !== "allow_untrusted_data" || !("content" in guardedInput) || typeof guardedInput.content !== "string") {
-    throw new Error("AI Security Guardian blocked provider input: " + guardedInput.reason + ".");
-  }
+  const coreProvider = ["groq", "openrouter", "clod", "cloudflare"].includes(provider);
+  const guardedInput = coreProvider
+    ? await screenProviderContent({ provider, phase: "input", content: rawInput, sourceHash: guardianSourceHash, auditStore: guardianAuditStore })
+    : (() => {
+        const result = evaluateAiProposal({ provider, action: "summarize", source: "document", content: rawInput });
+        if (result.decision !== "allow_untrusted_data" || typeof result.content !== "string") {
+          throw new Error("AI Security Guardian blocked provider input: " + result.reason + ".");
+        }
+        return { content: result.content, sourceHash: null };
+      })();
+  if (coreProvider && typeof onGuardianReceipt === "function") onGuardianReceipt(guardedInput.receipt);
   const request = buildProviderRequest({ provider, apiKey, model, instructions, input: guardedInput.content, signal, maxOutputTokens, responseSchema, env });
   const response = await fetchImpl(request.url, request.options);
   if (!response.ok) {
@@ -275,13 +278,15 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
     error.statusCode = 502;
     throw error;
   }
-  const guardedOutput = evaluateAiProposal({
-    provider,
-    action: "classify",
-    source: "model",
-    content: output,
-  });
-  if (guardedOutput.decision !== "allow_untrusted_data" || !("content" in guardedOutput) || typeof guardedOutput.content !== "string") {
+  if (coreProvider) {
+    const guardedOutput = await screenProviderContent({
+      provider, phase: "output", content: output, sourceHash: guardedInput.sourceHash, auditStore: guardianAuditStore
+    });
+    if (typeof onGuardianReceipt === "function") onGuardianReceipt(guardedOutput.receipt);
+    return guardedOutput.content;
+  }
+  const guardedOutput = evaluateAiProposal({ provider, action: "classify", source: "model", content: output });
+  if (guardedOutput.decision !== "allow_untrusted_data" || typeof guardedOutput.content !== "string") {
     throw new Error("AI Security Guardian blocked provider output: " + guardedOutput.reason + ".");
   }
   return guardedOutput.content;
