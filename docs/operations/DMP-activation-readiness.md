@@ -221,31 +221,48 @@ name matches are confirmed, but their timestamp prefixes differ:
 | 20261227130917 | evo_racing_dispatch_queue_constraint | 20261227131000_evo_racing_dispatch_queue_constraint.sql |
 | 20261227131445 | evo_hosted_browser_command_lane | 20261227132000_evo_hosted_browser_command_lane.sql |
 
-This is a name-based candidate map, not proof of byte-for-byte applied SQL.
-The migration ledger stores version/name metadata, not the SQL body. The
-repository timestamps are not safe substitutes for the live versions.
+This is a name-based candidate map only. The live migration ledger also
+retains a `statements` array for each row; those stored statements can be
+compared directly with repository migration contents. The repository
+timestamps are not safe substitutes for the live versions.
 
-### Duplicate racing row: additional evidence, still unresolved
+### Duplicate racing row: exact SQL provenance recovered
 
-The live ledger also contains a second row named
-`evo_hosted_racing_dispatch` at version `20261227130913`, for which no
-same-named repository migration file exists.
+A read-only catalog inspection showed that
+`supabase_migrations.schema_migrations` contains `version`, `name`,
+`statements`, `created_by`, `idempotency_key`, and `rollback` columns.
+The `statements` field is an array, so the stored applied SQL can be
+investigated without changing the ledger.
 
-A Git history check found that commit
-`631aa44a972e46d61e86ca4ccca674ad22520287`, authored at
-`2026-12-27T13:09:09Z`, added
-`20261227131000_evo_racing_dispatch_queue_constraint.sql`. Its SQL defines
-the racing queue constraint, including the known contradictory
-workspace_apply/workspace_test allowlist. The live constraint inspected
-read-only has that same behavior. The duplicate ledger version is only four
-seconds after that commit, which is a useful forensic lead.
+For the three racing rows, the stored SQL establishes:
 
-However, the live ledger also separately records
-`evo_racing_dispatch_queue_constraint` at `20261227130917`, and neither the
-ledger nor the current Git tree proves which exact SQL body was associated
-with `20261227130913`. Therefore do not relabel, delete, or collapse either
-ledger row. Obtain the original migration execution/audit record or another
-trusted historical artifact before assigning the second row an identity.
+- `20261226195737 / evo_hosted_racing_dispatch` contains the hosted-racing
+  controller/enqueue function migration.
+- `20261227130913 / evo_hosted_racing_dispatch` contains an identical
+  statements array to `20261226195737`. The statements match the repository
+  file `20261226195000_evo_hosted_racing_dispatch.sql`.
+- `20261227130917 / evo_racing_dispatch_queue_constraint` contains the
+  queue-constraint SQL from PR #285. Its stored statement matches the
+  repository file `20261227131000_evo_racing_dispatch_queue_constraint.sql`
+  and merge commit `631aa44a972e46d61e86ca4ccca674ad22520287`.
+
+This resolves the previous hypothesis: PR #285 corresponds to the
+`20261227130917` queue-constraint row, not the duplicate
+`20261227130913` hosted-racing row. The latter is a second ledger application
+of the same hosted-racing SQL body already recorded at
+`20261226195737`.
+
+Both hosted-racing statement arrays include the implicit
+`codespaces_start` insertion in `evo_enqueue_workspace_command`. This
+provides direct provenance for the later live regression: the same migration
+body was recorded again under the later version. The ledger fields show
+`created_by` as the same account for both rows and `idempotency_key` as null;
+they do not explain why the migration was applied twice or identify the
+operator workflow that caused the duplicate.
+
+Do not delete, rename, collapse, or rewrite either ledger row. Preserve both
+entries as evidence and treat the duplicate application as a historical
+fact. No production mutation is required to resolve the SQL identity.
 
 ### Reconciliation rule
 
@@ -266,17 +283,20 @@ A fresh read-only `list_migrations` call confirms the live ledger contains exact
 - `20261227130917 / evo_racing_dispatch_queue_constraint`
 
 This resolves a transcription inconsistency in earlier notes: the queue-constraint
-row is `20261227130917`, not `20261227130913`. It does **not** resolve the
-identity of the second `evo_hosted_racing_dispatch` row.
+row is `20261227130917`, not `20261227130913`. The duplicate row's SQL identity
+is now resolved by inspecting the ledger's stored statement array, described
+below.
 
 The Git commit `631aa44a972e46d61e86ca4ccca674ad22520287` (created
 `2026-12-27T13:09:09Z`) adds the current repository file
-`20261227131000_evo_racing_dispatch_queue_constraint.sql`. Its SQL matches
-the live queue-constraint behavior, including the contradictory active
-allowlist for legacy write/test commands. This is strong evidence for the
-queue-constraint migration's semantic identity, but it is not evidence for
-the separate `20261227130913` ledger row's SQL body. That duplicate remains
-unresolved; no ledger edits or filename changes are justified.
+`20261227131000_evo_racing_dispatch_queue_constraint.sql`. Its exact SQL is
+stored in the live ledger row `20261227130917 / evo_racing_dispatch_queue_constraint`.
+The separate row `20261227130913 / evo_hosted_racing_dispatch` stores the
+same SQL statements as the earlier `20261226195737 / evo_hosted_racing_dispatch`
+row, matching the repository file
+`20261226195000_evo_hosted_racing_dispatch.sql`. This confirms that the
+hosted-racing migration body was recorded twice under two versions; it is not
+the PR #285 queue-constraint migration.
 
 The current PR head is `3dab97c7d038e2d4f8a6beecf2c10135e8d3d72c`.
 All five GitHub Actions workflows completed successfully on this exact head:
@@ -289,55 +309,16 @@ variable, activation gate, merge, or deployment was changed by this
 revalidation.
 
 
-## Racing duplicate provenance — PR #285 cross-check (2026-12-28)
+## Racing migration provenance — exact ledger statement comparison (2026-12-28)
 
-A repository PR-history search found PR #285, titled
-`fix(evo): admit racing proposal dispatch in durable queue`:
+The earlier timing-based PR #285 hypothesis has been superseded by a direct
+read-only comparison against `supabase_migrations.schema_migrations.statements`.
+The duplicate `20261227130913 / evo_hosted_racing_dispatch` row stores the
+same SQL statements as `20261226195737 / evo_hosted_racing_dispatch`, matching
+`20261226195000_evo_hosted_racing_dispatch.sql`. The PR #285 migration body
+is instead stored in `20261227130917 / evo_racing_dispatch_queue_constraint`,
+matching `20261227131000_evo_racing_dispatch_queue_constraint.sql`.
 
-- PR #285 merged at `2026-12-27T13:09:10Z`.
-- Its merge commit is `631aa44a972e46d61e86ca4ccca674ad22520287`.
-- Its only changed file is
-  `supabase/migrations/20261227131000_evo_racing_dispatch_queue_constraint.sql`.
-- The merge commit diff contains the exact 29-line SQL currently present in
-  that repository file.
-- The live ledger contains a second
-  `evo_hosted_racing_dispatch` row at `20261227130913`, three seconds after
-  the PR merge, and a separate
-  `evo_racing_dispatch_queue_constraint` row at `20261227130917`, seven
-  seconds after the PR merge.
-
-This timing plus the exact merged SQL and live catalog behavior make it
-highly likely that the `20261227130913` duplicate row was created when the
-PR #285 migration was applied, with an incorrect/reused migration name.
-However, the migration ledger alone does not store SQL content, and no
-migration-execution log/audit record has yet been retrieved. Therefore this
-is a strong provenance hypothesis, not proof of the exact applied SQL body.
-Keep both ledger rows intact. The safe resolution is to preserve the
-historical evidence and record the likely association without rewriting
-either migration identity.
-
-
-### Execution-evidence check — PR #285 merge window (2026-12-28)
-
-A further read-only check covered the UTC interval
-`2026-12-27T13:00:00Z` through `2026-12-27T13:30:00Z`:
-
-- Supabase unified logs returned no rows for `postgres_logs`,
-  `function_logs`, or `function_edge_logs` in that interval. This means the
-  connected log view supplied no migration-execution evidence; it does not
-  establish that no migration ran.
-- GitHub Actions on merge commit
-  `631aa44a972e46d61e86ca4ccca674ad22520287` include successful push
-  runs `52113332475` (ASTRION quality checks) and `52113332504` (E.V.O. Hosted
-  Control Worker). The quality run's PostgreSQL job applied repository
-  migrations to its isolated test container and passed its queue/lease/audit
-  and tenant-isolation checks. The hosted worker run's bounded queue-consumer
-  job also completed successfully.
-- These CI runs verify the merged repository state and its test behavior;
-  they do not identify the SQL body associated with either live ledger row,
-  nor prove that PR #285's migration was applied to production. No workflow
-  artifacts were retained for either run.
-
-The `20261227130913 / evo_hosted_racing_dispatch` identity therefore remains
-unresolved. The PR #285 association remains a strong hypothesis only. No
-production state or migration metadata was changed.
+This identifies the exact SQL body for each racing ledger row. It proves the
+hosted-racing migration was recorded twice, but not why the second application
+occurred. Preserve all three rows; do not rewrite migration metadata.
