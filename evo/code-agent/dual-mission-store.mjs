@@ -35,6 +35,10 @@ export class DualMissionSprintStore {
         accept: "application/json"
       },
       body,
+      // Never forward the service credential or owner task data through an
+      // HTTP redirect. Supabase RPC endpoints must answer at the configured
+      // HTTPS origin; redirect handling is a hard failure, not a retry.
+      redirect: "error",
       signal: AbortSignal.timeout(15000)
     });
     if (!response.ok) {
@@ -95,5 +99,6 @@ export const DMP_SPRINT_STORE_POLICY = Object.freeze({
   operations: ["create", "get", "save", "listActive"],
   concurrency: "database compare-and-swap revision",
   ownerScoped: true,
+  redirects: "error",
   productionMigrationApplied: false
 });
