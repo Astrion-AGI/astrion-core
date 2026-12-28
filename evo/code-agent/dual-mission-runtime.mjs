@@ -174,7 +174,8 @@ export function claimRunnableTasks(snapshot, { workerId, now = Date.now(), lease
   const reserve = Math.min(next.primaryReservedSlots, next.maxConcurrency);
   const founderNeed = Math.max(0, reserve - founderActive);
   const founderClaims = Math.min(capacity, founderNeed, founderCandidates.length);
-  for (const task of founderCandidates.slice(0, founderClaims)) {
+  for (const task of founderCandidates) {
+    if (claimed.filter(item => item.track === "founder_delivery").length >= founderClaims || !canClaim(task, byId, activeTasks)) continue;
     task.status = "leased";
     task.attempts += 1;
     task.lease = { workerId: worker, claimedAt: now, expiresAt: now + leaseMs, token: hash({ sprintId: next.sprintId, taskId: task.taskId, worker, attempt: task.attempts, now }) };
@@ -193,7 +194,8 @@ export function claimRunnableTasks(snapshot, { workerId, now = Date.now(), lease
         return ai - bi || a.taskId.localeCompare(b.taskId);
       })
     : [];
-  for (const task of ordered.slice(0, maintenanceSlots)) {
+  for (const task of ordered) {
+    if (claimed.filter(item => item.track === "agent_improvement").length >= maintenanceSlots || !canClaim(task, byId, activeTasks)) continue;
     task.status = "leased";
     task.attempts += 1;
     task.lease = { workerId: worker, claimedAt: now, expiresAt: now + leaseMs, token: hash({ sprintId: next.sprintId, taskId: task.taskId, worker, attempt: task.attempts, now }) };
