@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { readFile, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { evaluateRestartDirective } from "../security/agent-sentry.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const WORKER = path.join(APP, "control-worker.mjs");
@@ -36,20 +37,22 @@ function runWorker() {
   });
 }
 
-let restartDelayMs = 5000;
+let consecutiveFailures = 0;
 try {
   while (!stopping) {
     const result = await runWorker();
     child = null;
     await unlink(WORKER_PIDFILE).catch(() => {});
     if (stopping) break;
-    if (result.code === 2) {
-      console.error("E.V.O. worker exited because required configuration is missing; supervisor will stop.");
+    if (result.code === 0) consecutiveFailures = 0;
+    else consecutiveFailures++;
+    const directive = evaluateRestartDirective({ exitCode: result.code, consecutiveFailures });
+    if (directive.action === "stop") {
+      console.error("E.V.O. SENTRY stopped the supervisor:", directive.reason);
       break;
     }
-    console.error("E.V.O. worker exited; restarting after", restartDelayMs, "ms.");
-    await sleep(restartDelayMs);
-    restartDelayMs = Math.min(30_000, restartDelayMs * 2);
+    console.error("E.V.O. worker cycle ended; SENTRY permits restart after", directive.delayMs, "ms.");
+    await sleep(directive.delayMs);
   }
 } finally {
   await unlink(WORKER_PIDFILE).catch(() => {});
