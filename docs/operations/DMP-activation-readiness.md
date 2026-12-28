@@ -700,3 +700,13 @@ changed during this inspection.
 - These are branch/CI results only. The child-process heartbeat is covered by deterministic verifier tests and syntax/worker integration checks; the actual hosted child process has not yet been demonstrated against the live Supabase project.
 
 Production activation remains blocked: DMP migrations are staged and unapplied; independent encrypted off-site production backup/restore and live hosted multi-worker/process-restart recovery evidence are absent; Supabase advisor/Auth review items remain open; all activation gates remain false/unset. PR #458 remains draft/unmerged. No production schema/data, secrets, repository variables, Auth settings, merge or deployment changed.
+
+
+## Independent GUARDIAN child-process lifecycle verification — 2026-12-28
+
+- Added a real Node.js child-process integration harness for the independent GUARDIAN supervisor boundary. CI now spawns a separate OS process, verifies the nonce/PID/parent-PID/policy/audit-probe heartbeat, sends a review over private IPC, receives the task-bound test receipt, shuts the child down, and verifies SENTRY detects an abruptly killed child.
+- The test worker is an isolated fixture; it does not connect to production Supabase or claim a live production audit-store verification. Production GUARDIAN still performs the real audit-RPC probe and uses the same process protocol.
+- Exact DMP code-bearing head 1ca4acc410eb16ce9a51bf27d7708b2c4125eb30 passed **130/130 deterministic tests, 0 failures**; PostgreSQL 17 staged-migration/real-role integration and encrypted isolated backup/restore rehearsal passed. All five associated workflows passed: DMP runtime, ASTRION quality, E.V.O. Browser Agent, E.V.O. Remote Worker, and Hosted Repository Operations.
+- The latest isolated restore again verified 1 sprint, 2 GUARDIAN records and 1 owner command. This is not an independent encrypted off-site production backup.
+
+Production activation remains blocked: DMP migrations are staged and unapplied; no independent encrypted off-site production backup/restore or live hosted multi-worker/process-restart recovery demonstration exists; Supabase advisor/Auth review items remain open; all activation gates remain false/unset. PR #458 remains draft/unmerged. No production schema/data, secrets, repository variables, Auth settings, merge or deployment changed.
