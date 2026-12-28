@@ -1,6 +1,7 @@
 -- Route owner-authorized DMP commands to the hosted controller.
 -- The queue table has its own command allowlist. Updating RPC allowlists alone
 -- would still make Postgres reject every DMP command at INSERT time.
+BEGIN;
 ALTER TABLE private.evo_control_commands
   DROP CONSTRAINT IF EXISTS evo_control_commands_command_check;
 
@@ -212,7 +213,7 @@ BEGIN
     'workspace_status','workspace_read','workspace_apply','workspace_test',
     'code_generate','code_repair',
     'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
-    'engineering_task_create','engineering_task_get','engineering_task_transition',
+    'engineering_task_create','engineering_task_get','engineering_task_read','engineering_task_transition',
     'engineering_task_attach','engineering_task_approve',
     'github_dispatch_racing_proposal','github_racing_proposal_status',
     'dmp_start','dmp_resume','dmp_status'
@@ -289,3 +290,8 @@ COMMENT ON FUNCTION public.evo_claim_command() IS
   'Service-role-only Codespace lane. DMP, browser, GitHub, planning, proposal, engineering and lifecycle commands are excluded and belong to the hosted controller.';
 COMMENT ON FUNCTION public.evo_claim_controller_command() IS
   'Service-role-only hosted E.V.O. lane. Claims bounded browser, GitHub, planning, engineering, Codespaces lifecycle and DMP commands; never claims Codespace workspace filesystem/test commands.';
+
+COMMENT ON FUNCTION public.evo_enqueue_workspace_command(text, jsonb) IS
+  'Owner-authenticated enqueue for hosted engineering and DMP commands. Codespace startup always requires an explicit owner lifecycle command; ordinary commands never insert a codespaces_start row.';
+
+COMMIT;
