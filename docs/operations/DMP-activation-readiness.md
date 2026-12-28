@@ -584,3 +584,21 @@ A fresh read-only check still confirms the production project is
 Neither staged DMP migration is applied. PR #458 remains open, draft, and
 unmerged. No production data/schema, secrets, repository variables, activation
 gates, or deployment were changed.
+
+
+## Backup runbook scope review — 2026-12-28
+
+The independent backup/restore runbook was cross-checked against current
+Supabase CLI and restore documentation. It now uses the current `--remote`
+connection-string form, exports the `supabase_migrations` schema/data
+separately for isolated history reconstruction, excludes documented
+vector-storage tables from the data dump, and explicitly separates Auth,
+managed-schema customizations, Storage object bytes, project configuration,
+and Vault/pgsodium root-key recovery from ordinary SQL exports.
+
+This was a documentation-only correction. No database export, encryption,
+off-site upload, or restore was executed. The last full five-workflow
+verification remains the successful code-bearing PR head
+`a0a1e90dbe2a1d23ab0e18073c804dda8f88b148`; subsequent commits update
+documentation only. Production DMP migrations remain unapplied and all
+activation gates remain unchanged.
