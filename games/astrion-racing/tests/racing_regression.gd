@@ -364,6 +364,48 @@ func _run_regressions() -> void:
 	_assert(garage_bay_number_count == 8, "All eight pit garages must display a numbered bay marker.")
 
 	race_scene.queue_free()
+	await process_frame
+
+	var studio_scene: Node = load("res://scenes/spectral_gt_rs_studio.tscn").instantiate()
+	root.add_child(studio_scene)
+	await process_frame
+	_assert(bool(studio_scene.get("model_loaded")), "The Inferno Red hero car studio must load the bundled GLB model.")
+	_assert(int(studio_scene.get("paint_surfaces_tuned")) >= 4, "The hero car studio must tune the body paint and four red brake calipers.")
+	_assert(studio_scene.find_child("Inferno_Stage_Accent_Ring", true, false) is MeshInstance3D, "The hero car studio must display its illuminated red stage ring.")
+	_assert(studio_scene.find_child("ViewPreset_FRONT", true, false) is Button and studio_scene.find_child("ViewPreset_SIDE", true, false) is Button and studio_scene.find_child("ViewPreset_REAR", true, false) is Button and studio_scene.find_child("ViewPreset_TOP", true, false) is Button, "The hero car studio must expose all four angle presets.")
+	var xray_button := studio_scene.find_child("XRayDetailButton", true, false) as Button
+	var body_shell := studio_scene.find_child("BODY_Shell_Hero", true, false) as MeshInstance3D
+	_assert(xray_button != null and body_shell != null, "The hero car studio must expose its X-ray control and body shell.")
+	if xray_button != null and body_shell != null:
+		xray_button.emit_signal("pressed")
+		_assert(not body_shell.visible, "X-ray detail must hide the exterior body shell.")
+		xray_button.emit_signal("pressed")
+		_assert(body_shell.visible, "Restoring the body must reveal the exterior shell again.")
+
+	var radius_before_pinch := float(studio_scene.get("orbit_radius"))
+	var first_touch := InputEventScreenTouch.new()
+	first_touch.index = 0
+	first_touch.pressed = true
+	first_touch.position = Vector2(100.0, 100.0)
+	studio_scene.call("_unhandled_input", first_touch)
+	var second_touch := InputEventScreenTouch.new()
+	second_touch.index = 1
+	second_touch.pressed = true
+	second_touch.position = Vector2(200.0, 100.0)
+	studio_scene.call("_unhandled_input", second_touch)
+	var pinch_drag := InputEventScreenDrag.new()
+	pinch_drag.index = 1
+	pinch_drag.position = Vector2(250.0, 100.0)
+	pinch_drag.relative = Vector2(50.0, 0.0)
+	studio_scene.call("_unhandled_input", pinch_drag)
+	_assert(float(studio_scene.get("orbit_radius")) < radius_before_pinch, "Two-finger pinch-out must zoom the inspection camera toward the hero car.")
+
+	var top_view_button := studio_scene.find_child("ViewPreset_TOP", true, false) as Button
+	if top_view_button != null:
+		top_view_button.emit_signal("pressed")
+		_assert(float(studio_scene.get("pitch")) > 1.0, "The top view preset must provide a high-angle inspection perspective.")
+	studio_scene.queue_free()
+	await process_frame
 	if _failed:
 		push_error("ASTRION Racing regression checks failed.")
 		quit(1)
