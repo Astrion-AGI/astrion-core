@@ -333,6 +333,7 @@ async function execute(row) {
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
     let executing = saved?.snapshot || next;
     let revision = saved?.revision ?? executing.revision;
+    let activeTask = executing;
     try {
       const proposal = validateCodeTask(executing.proposal);
       const workspaceApproval = {
@@ -357,6 +358,7 @@ async function execute(row) {
       });
       saved = await engineeringTaskStore.save(testing, revision);
       testing = saved?.snapshot || testing;
+      activeTask = testing;
       revision = saved?.revision ?? testing.revision;
       const suites = [];
       for (const suite of ["code-agent", "browser-agent"]) {
@@ -385,7 +387,7 @@ async function execute(row) {
         mayCommit: false, mayPush: false, mayMerge: false, mayDeploy: false
       };
     } catch (error) {
-      const blocked = transitionEngineeringTask(executing, {
+      const blocked = transitionEngineeringTask(activeTask, {
         to: "blocked", actor: "evo-worker",
         message: "Approved isolated execution could not complete safely: " + String(error?.message || error).slice(0, 500)
       });
