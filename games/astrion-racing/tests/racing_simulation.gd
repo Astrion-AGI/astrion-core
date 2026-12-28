@@ -440,6 +440,11 @@ func _run_simulation() -> void:
 	_assert(start_arch.find_child("StartFinishBranding", true, false) is Label3D, "The start/finish gantry must carry original ASTRION racing identity.")
 	var grandstand := race.find_child("ASTRIONGrandstand", true, false) as Node3D
 	_assert(grandstand != null and grandstand.position.is_equal_approx(Vector3(54.0, 0.0, -195.0)), "The grandstand must sit beside the start straight in the venue composition.")
+	var spectator_bodies := race.find_child("GrandstandSpectatorBodies", true, false) as MultiMeshInstance3D
+	var spectator_heads := race.find_child("GrandstandSpectatorHeads", true, false) as MultiMeshInstance3D
+	_assert(spectator_bodies != null and spectator_heads != null, "The grandstand must contain instanced seated spectator silhouettes.")
+	_assert(spectator_bodies.multimesh.instance_count == 504 and spectator_heads.multimesh.instance_count == 504, "All 504 grandstand seats must be populated with batched bodies and heads.")
+	_assert(spectator_bodies.multimesh.use_colors and spectator_heads.multimesh.use_colors, "Spectator batches must preserve deterministic crowd color variation.")
 	var pit_complex := race.find_child("ASTRIONPitComplex", true, false) as Node3D
 	var pit_lane := race.find_child("ASTRIONPitLane", true, false) as Node3D
 	_assert(pit_complex != null and pit_complex.find_child("VenueBranding", true, false) is Label3D, "The pit complex must display original ASTRION venue branding.")
