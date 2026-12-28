@@ -27,6 +27,11 @@ func _run_regressions() -> void:
 			_assert(left_result["controls"]["steer"] < 0.0, "A vehicle left of the line must steer right toward the route.")
 			_assert(left_result["controls"]["throttle"] >= 0.0 and left_result["controls"]["throttle"] <= 1.0, "Throttle must remain bounded.")
 			_assert(left_result["controls"]["brake"] >= 0.0 and left_result["controls"]["brake"] <= 1.0, "Brake must remain bounded.")
+			var hinted_state := left_state.duplicate(true)
+			hinted_state["route_segment_hint"] = left_result["route_segment_hint"]
+			var hinted_result: Dictionary = Controller.calculate_controls(hinted_state, parameters, route)
+			_assert(hinted_result["valid"] and not hinted_result["projection_used_fallback"], "AI controller must reuse its previous segment hint without a global search.")
+			_assert(hinted_result["projection_search_segments"] <= 33, "AI controller must keep hinted route projection bounded.")
 		var right_state := {"position": sample["position"] - sample["side"] * 3.0, "forward": sample["tangent"], "speed": 25.0}
 		var right_result: Dictionary = Controller.calculate_controls(right_state, parameters, route)
 		_assert(right_result["valid"], "Controller must return controls for a vehicle right of the racing line.")
