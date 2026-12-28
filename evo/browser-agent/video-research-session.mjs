@@ -27,14 +27,16 @@ async function readPageSignals(page) {
       siteName: meta("og:site_name"),
       playerResponse: playerResponse ? { videoDetails: playerResponse.videoDetails || {}, microformat: playerResponse.microformat || {}, captions: playerResponse.captions || {} } : null,
       tracks,
-      bodyText: (document.body?.innerText || "").replace(/\\s+/g, " ").slice(0, 1600),\n      videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
+      bodyText: (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 1600),
+      videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
     };
   });
 }
 
 async function fetchTranscript(context, url, validateUrl, assertPublicResolution, blockWebSockets) {
-  const parsed = validateUrl(url);
-  await assertPublicResolution(parsed.hostname);
+  let parsed;
+  try { parsed = validateUrl(url); await assertPublicResolution(parsed.hostname); }
+  catch { return { status: "blocked_or_unsafe_caption_url", transcript: null }; }
   const page = await context.newPage();
   if (typeof blockWebSockets === "function") blockWebSockets(page);
   try {
@@ -84,9 +86,10 @@ async function captureFrames(page, durationSeconds, isLive = false) {
             setTimeout(finish, 900);
           });
         }
+        return Number(video.currentTime) || 0;
       }, time);
       const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
-      frames.push({ timeSeconds: Number(time.toFixed(2)), dataUrl: "data:image/jpeg;base64," + bytes.toString("base64") });
+      frames.push({ timeSeconds: Number(actualTime.toFixed(2)), dataUrl: "data:image/jpeg;base64," + bytes.toString("base64") });
     } catch {
       // A protected, unavailable or non-seekable player is not bypassed.
     }
@@ -104,7 +107,6 @@ export async function runVideoResearchSession({
   if (!cleanQuery && !cleanTarget) throw new Error("Enter a racing-game topic or a public YouTube/Twitch URL.");
   if (cleanTarget && !parseVideoTarget(cleanTarget)) throw new Error("The direct URL must be a supported public YouTube or Twitch video, clip or channel.");
   const limit = Math.max(1, Math.min(2, Math.trunc(Number(maxVideos) || 2)));
-  const discoveryQuery = cleanQuery ? buildGameplayAnalysisPrompt({ query: cleanQuery, videos: [], transcripts: [] }).slice(0, 240) : "";
   const searchQuery = cleanQuery ? buildVideoResearchQuery(cleanQuery) : "";
   const discovery = await runResearchSession({
     context,
@@ -140,11 +142,13 @@ export async function runVideoResearchSession({
     try {
       const response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
       await page.waitForTimeout?.(900);
-      const initialSignals = await readPageSignals(page);\n      const initialStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: initialSignals.bodyText || "" });\n      if (initialStatus !== "accessible") {
+      const initialSignals = await readPageSignals(page);
+      const initialStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: initialSignals.bodyText || "" });
+      if (initialStatus !== "accessible") {
         videos.push({ ...target, url: safeUrl.href, accessStatus: initialStatus, title: "", transcriptStatus: "blocked" });
         continue;
       }
-      const signals = await readPageSignals(page);
+      const signals = initialSignals;
       const youtube = target.platform === "youtube" ? parseYoutubePlayerResponse(signals.playerResponse) : null;
       const video = {
         ...target,
