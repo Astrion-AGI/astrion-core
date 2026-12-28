@@ -27,6 +27,11 @@ func _run_regressions() -> void:
 			_assert(left_result["controls"]["steer"] < 0.0, "A vehicle left of the line must steer right toward the route.")
 			_assert(left_result["controls"]["throttle"] >= 0.0 and left_result["controls"]["throttle"] <= 1.0, "Throttle must remain bounded.")
 			_assert(left_result["controls"]["brake"] >= 0.0 and left_result["controls"]["brake"] <= 1.0, "Brake must remain bounded.")
+			var hinted_state := left_state.duplicate(true)
+			hinted_state["route_segment_hint"] = left_result["route_segment_hint"]
+			var hinted_result: Dictionary = Controller.calculate_controls(hinted_state, parameters, route)
+			_assert(hinted_result["valid"] and not hinted_result["projection_used_fallback"], "AI controller must reuse its previous segment hint without a global search.")
+			_assert(hinted_result["projection_search_segments"] <= 33, "AI controller must keep hinted route projection bounded.")
 		var right_state := {"position": sample["position"] - sample["side"] * 3.0, "forward": sample["tangent"], "speed": 25.0}
 		var right_result: Dictionary = Controller.calculate_controls(right_state, parameters, route)
 		_assert(right_result["valid"], "Controller must return controls for a vehicle right of the racing line.")
@@ -35,6 +40,12 @@ func _run_regressions() -> void:
 			_assert(right_result["controls"]["steer"] > 0.0, "A vehicle right of the line must steer left toward the route.")
 		_assert(left_result["lookahead"] > 7.0, "Lookahead must increase with speed.")
 		_assert(left_result["target_speed"] > 0.0 and is_finite(left_result["target_speed"]), "Curvature-based target speed must be finite and positive.")
+		var wet_state := left_state.duplicate(true)
+		wet_state["surface_grip"] = 0.6
+		var wet_result: Dictionary = Controller.calculate_controls(wet_state, parameters, route)
+		_assert(wet_result["valid"], "AI route pursuit must accept reduced surface grip.")
+		if wet_result["valid"]:
+			_assert(wet_result["target_speed"] < left_result["target_speed"], "Reduced surface grip must lower the AI's curvature-safe target speed.")
 	_assert(not Controller.calculate_controls({}, {}, {"valid": false})["valid"], "Invalid route data must be rejected.")
 	var bad_state := {"position": Vector3(NAN, 0.0, 0.0), "forward": Vector3.FORWARD, "speed": 20.0}
 	_assert(not Controller.calculate_controls(bad_state, {}, route)["valid"], "Non-finite vehicle state must be rejected.")

@@ -111,19 +111,49 @@ static func sample_at_distance(route: Dictionary, distance: float) -> Dictionary
 		"curvature": lerpf(float(route["curvatures"][sample_index]), float(route["curvatures"][next_index]), segment_t)
 	}
 
-static func nearest_distance(route: Dictionary, position: Vector3) -> Dictionary:
+static func nearest_distance(
+	route: Dictionary,
+	position: Vector3,
+	hint_segment_index: int = -1,
+	search_window: int = 16,
+	max_hint_distance: float = 40.0
+) -> Dictionary:
 	if not route.get("valid", false):
 		return {"valid": false, "errors": ["route must be valid"]}
 	if not _is_finite_vector(position):
 		return {"valid": false, "errors": ["query position must be finite"]}
 	var points: Array = route["points"]
 	var cumulative: Array = route["cumulative_distances"]
+	var candidates: Array[int] = []
+	var used_hint := hint_segment_index >= 0 and hint_segment_index < points.size()
+	if used_hint:
+		var window := clampi(search_window, 1, mini(128, maxi(1, int((points.size() - 1) / 2.0))))
+		for offset in range(-window, window + 1):
+			candidates.append(posmod(hint_segment_index + offset, points.size()))
+	else:
+		for index in range(points.size()):
+			candidates.append(index)
+	var best: Dictionary = _search_nearest_segments(points, cumulative, position, candidates)
+	var used_fallback := false
+	if used_hint and (bool(best["boundary_hit"]) or float(best["distance_squared"]) > maxf(max_hint_distance, 1.0) * maxf(max_hint_distance, 1.0)):
+		used_fallback = true
+		candidates.clear()
+		for index in range(points.size()):
+			candidates.append(index)
+		best = _search_nearest_segments(points, cumulative, position, candidates)
+	best["used_fallback"] = used_fallback
+	best["used_hint"] = used_hint
+	return best
+
+static func _search_nearest_segments(points: Array, cumulative: Array, position: Vector3, candidates: Array[int]) -> Dictionary:
 	var best_distance_squared := INF
 	var best_route_distance := 0.0
 	var best_segment_index := 0
 	var best_segment_t := 0.0
 	var best_position := Vector3.ZERO
-	for index in range(points.size()):
+	var best_offset := -1
+	for candidate_offset in range(candidates.size()):
+		var index: int = candidates[candidate_offset]
 		var start: Vector3 = points[index]
 		var finish: Vector3 = points[(index + 1) % points.size()]
 		var segment := finish - start
@@ -137,13 +167,16 @@ static func nearest_distance(route: Dictionary, position: Vector3) -> Dictionary
 			best_segment_index = index
 			best_segment_t = t
 			best_position = closest
+			best_offset = candidate_offset
 	return {
 		"valid": true,
-		"distance": fposmod(best_route_distance, float(route["total_length"])),
+		"distance": fposmod(best_route_distance, float(cumulative[cumulative.size() - 1])),
 		"segment_index": best_segment_index,
 		"segment_t": best_segment_t,
 		"position": best_position,
-		"distance_squared": best_distance_squared
+		"distance_squared": best_distance_squared,
+		"search_segments": candidates.size(),
+		"boundary_hit": best_offset == 0 or best_offset == candidates.size() - 1
 	}
 
 static func _is_finite_vector(value: Vector3) -> bool:

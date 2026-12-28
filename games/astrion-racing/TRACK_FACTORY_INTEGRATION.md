@@ -12,7 +12,7 @@ These utilities are an isolated production foundation. The live oval scene remai
 ## Distance-domain AI pursuit
 `TrackRoutePursuitController.calculate_controls(state, parameters, route)` provides a 3D pure-pursuit controller over the generalized route runtime.
 - Uses nearest-route projection and speed-scaled lookahead rather than ellipse radii or track-angle assumptions.
-- Uses route curvature for target-speed planning and returns throttle, brake and steering controls plus signed lateral error.
+- Uses route curvature and current surface grip for target-speed planning and returns throttle, brake and steering controls plus signed lateral error.
 - The controller preserves the game's positive-left steering convention and is covered by left/right recovery-direction regressions.
 - This controller is an isolated AI module; production opponent behaviour remains on the existing tactical racing stack until a separate integration review.
 
@@ -20,7 +20,7 @@ These utilities are an isolated production foundation. The live oval scene remai
 `TrackRouteRuntime.build(definition, subdivisions_per_segment)` creates a closed-loop route table for distance-based gameplay:
 - Cumulative segment distances support constant-speed progress, lap timing and marker crossing without treating ellipse angle as distance.
 - Interpolated position, tangent, side, normal and curvature are sampled by route distance, with safe wrap at the start/finish seam.
-- Nearest-segment projection maps world positions back to route distance for AI, minimap and recovery systems.
+- Nearest-segment projection maps world positions back to route distance for AI, minimap and recovery systems. Callers may pass the previous segment index to search a bounded local window; stale hints automatically fall back to a full route scan. The pursuit controller returns the next hint for reuse on the following frame.
 - Runtime fingerprints and remapped checkpoint/sector indices remain tied to the authored source route. The route service is data-only and is not yet wired into the legacy oval gameplay loop.
 
 ## Editor-authored route import

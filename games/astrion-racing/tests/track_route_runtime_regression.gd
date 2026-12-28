@@ -37,6 +37,20 @@ func _run_regressions() -> void:
 			if nearest["valid"]:
 				_assert(absf(nearest["distance"] - sample_distance) < 2.0, "Nearest-route projection must recover the nearby route distance.")
 				_assert(nearest["distance_squared"] > 0.0, "Off-route queries must report positive squared distance.")
+				var hinted: Dictionary = Runtime.nearest_distance(route, query_position, int(sample["sample_index"]))
+				_assert(hinted["valid"] and hinted["used_hint"], "A nearby segment hint must activate bounded local projection.")
+				if hinted["valid"]:
+					_assert(not hinted["used_fallback"], "A current segment hint must avoid the global fallback.")
+					_assert(hinted["search_segments"] <= 33, "Hinted projection must inspect a bounded local segment window.")
+					_assert(absf(hinted["distance"] - nearest["distance"]) < 0.01, "Hinted projection must match the full nearest-route result.")
+				var wrong_hint: int = (int(sample["sample_index"]) + int(int(route["sample_count"]) / 2.0)) % int(route["sample_count"])
+				var recovered: Dictionary = Runtime.nearest_distance(route, query_position, wrong_hint)
+				_assert(recovered["used_fallback"], "A stale distant segment hint must trigger a safe global fallback.")
+				_assert(absf(recovered["distance"] - nearest["distance"]) < 0.01, "Fallback projection must recover the exact global nearest route distance.")
+		var seam_sample: Dictionary = Runtime.sample_at_distance(route, float(route["total_length"]) - 0.5)
+		var seam_query: Vector3 = seam_sample["position"] + seam_sample["side"] * 2.0
+		var seam_projection: Dictionary = Runtime.nearest_distance(route, seam_query, int(seam_sample["sample_index"]))
+		_assert(seam_projection["valid"] and seam_projection["used_hint"] and not seam_projection["used_fallback"], "Hinted projection must wrap its local search window across the start/finish seam.")
 		var at_finish: Dictionary = Runtime.sample_at_distance(route, route["total_length"])
 		var at_start: Dictionary = Runtime.sample_at_distance(route, 0.0)
 		_assert(at_finish["position"].is_equal_approx(at_start["position"]), "The total route distance must wrap exactly to the start/finish seam.")
