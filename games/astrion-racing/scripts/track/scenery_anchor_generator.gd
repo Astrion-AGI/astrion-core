@@ -49,7 +49,12 @@ static func build(definition: Dictionary, spacing: float = 24.0, shoulder_offset
 			for side_sign in [-1.0, 1.0]:
 				var position: Vector3 = center + banked_side * side_sign * road_offset
 				var facing: Vector3 = tangent * -side_sign
-				var basis: Basis = Basis.looking_at(facing, Vector3.UP)
+				# City/industrial props stand vertically even when the circuit climbs or banks.
+				# Only their yaw follows the route; their placement point still follows the banked shoulder.
+				var horizontal_facing := Vector3(facing.x, 0.0, facing.z)
+				if horizontal_facing.length_squared() < 0.0001:
+					return {"valid": false, "errors": ["scenery heading is vertical at segment %d" % index]}
+				var basis: Basis = Basis.looking_at(horizontal_facing.normalized(), Vector3.UP)
 				anchors.append({
 					"position": position,
 					"transform": Transform3D(basis, position),
