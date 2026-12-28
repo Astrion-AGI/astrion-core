@@ -54,3 +54,21 @@ test("bounds page and text budgets", () => {
   assert.deepEqual(clampResearchLimits(99, 99999), { maxPages: 12, maxTextChars: 12000 });
   assert.deepEqual(clampResearchLimits(-4, 10), { maxPages: 1, maxTextChars: 1000 });
 });
+
+test("creates a public search seed and preserves an optional direct source", () => {
+  const { buildResearchSeeds } = await import("./research-crawler.mjs");
+  const seeds = buildResearchSeeds("https://example.com/", "  Godot vehicle suspension  ");
+  assert.equal(seeds.length, 2);
+  assert.equal(seeds[0].source, "duckduckgo_html_search");
+  assert.equal(new URL(seeds[0].url).searchParams.get("q"), "Godot vehicle suspension");
+  assert.equal(seeds[1].url, "https://example.com/");
+  assert.equal(seeds[1].source, "user_supplied_start_url");
+});
+
+test("bounds search queries and supports query-only research", async () => {
+  const { buildResearchSeeds } = await import("./research-crawler.mjs");
+  const seeds = buildResearchSeeds("", "x".repeat(500));
+  assert.equal(seeds.length, 1);
+  assert.equal(new URL(seeds[0].url).searchParams.get("q").length, 300);
+  assert.equal(buildResearchSeeds("", "").length, 0);
+});
