@@ -72,3 +72,24 @@ test("preserves Postgres serialization conflict codes for bounded worker retries
     error => error.statusCode === 400 && error.databaseCode === "40001" && /40001/.test(error.message)
   );
 });
+
+test("lists only owner-bound active sprint rows through the allowlisted recovery RPC", async () => {
+  let requested;
+  const store = new DualMissionSprintStore({
+    supabaseUrl: "https://example.supabase.co",
+    serviceKey: "test-service-key",
+    fetchImpl: async (url, options) => {
+      requested = { url: String(url), body: JSON.parse(options.body) };
+      return new Response(JSON.stringify([
+        { requested_by: owner, snapshot: { sprintId: "dmp-store-sprint-001", ownerId: owner } },
+        { requested_by: "00000000-0000-4000-8000-000000000002", snapshot: { sprintId: "dmp-store-sprint-002", ownerId: owner } },
+        { requested_by: owner, snapshot: { sprintId: "dmp-store-sprint-003", ownerId: owner } }
+      ]), { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+  const rows = await store.listActive(5);
+  assert.match(requested.url, /rpc\/evo_list_active_dmp_sprints$/);
+  assert.deepEqual(requested.body, { p_limit: 5 });
+  assert.deepEqual(rows.map(row => row.snapshot.sprintId), ["dmp-store-sprint-001", "dmp-store-sprint-003"]);
+  await assert.rejects(() => store.listActive(0), /between 1 and 50/);
+});
