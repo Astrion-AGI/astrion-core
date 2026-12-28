@@ -22,7 +22,7 @@ function isConflict(error) {
 
 export function createDualMissionWorker({
   store, workerId, ownerId, handlers, capabilityRegistry, guardianAuditStore,
-  maxClaims = 2, leaseMs = 120_000, conflictRetries = 3
+  maxClaims = 2, leaseMs = 120_000, conflictRetries = 3, clock = () => Date.now()
 } = {}) {
   const worker = required(workerId, "DMP worker ID");
   const owner = required(ownerId, "DMP owner UUID");
@@ -34,12 +34,14 @@ export function createDualMissionWorker({
   if (!Number.isInteger(maxClaims) || maxClaims < 1 || maxClaims > 16) throw new Error("DMP worker claim limit is invalid.");
   if (!Number.isInteger(conflictRetries) || conflictRetries < 1 || conflictRetries > 5) throw new Error("DMP conflict retry limit is invalid.");
   if (!Number.isFinite(leaseMs) || leaseMs < 1000 || leaseMs > 15 * 60_000) throw new Error("DMP worker lease duration is invalid.");
+  if (typeof clock !== "function") throw new Error("DMP worker clock must be an injectable function.");
 
   async function persistTaskMutation(sprintId, taskId, leaseToken, now, mutate) {
     for (let attempt = 0; attempt < conflictRetries; attempt++) {
       const row = await store.get(sprintId, owner);
       const task = row?.snapshot?.tasks?.find(item => item.taskId === taskId);
-      if (!isCurrentLease(task, worker, leaseToken, now)) {
+      const leaseNow = Math.max(now, clock());
+      if (!Number.isFinite(leaseNow) || !isCurrentLease(task, worker, leaseToken, leaseNow)) {
         return { status: task?.status ?? "missing", persisted: false, reason: "lease_no_longer_owned" };
       }
       const next = await mutate(row.snapshot, task);
@@ -56,7 +58,8 @@ export function createDualMissionWorker({
   async function executeClaim(sprintId, claim, now) {
     const row = await store.get(sprintId, owner);
     const task = row?.snapshot?.tasks?.find(item => item.taskId === claim.taskId);
-    if (!isCurrentLease(task, worker, claim.lease.token, now)) {
+    const leaseNow = Math.max(now, clock());
+    if (!Number.isFinite(leaseNow) || !isCurrentLease(task, worker, claim.lease.token, leaseNow)) {
       return { taskId: claim.taskId, track: claim.track, status: task?.status ?? "missing", outcome: "skipped_stale_lease" };
     }
     if (task.track === "agent_improvement") {
@@ -132,14 +135,16 @@ export function createDualMissionWorker({
     async runSprint(sprintId, { now = Date.now() } = {}) {
       const id = required(sprintId, "DMP sprint ID", 64);
       if (!Number.isFinite(now)) throw new Error("DMP worker clock value is invalid.");
+      const claimNow = Math.max(now, clock());
+      if (!Number.isFinite(claimNow)) throw new Error("DMP worker clock returned an invalid value.");
       let row = await store.get(id, owner);
       let claims = row.snapshot.tasks
-        .filter(task => isCurrentLease(task, worker, task.lease?.token, now))
+        .filter(task => isCurrentLease(task, worker, task.lease?.token, claimNow))
         .slice(0, maxClaims)
         .map(task => ({ taskId: task.taskId, track: task.track, lease: clone(task.lease), checkpoint: clone(task.checkpoint) }));
 
       if (claims.length === 0) {
-        const scheduled = claimRunnableTasks(row.snapshot, { workerId: worker, now, leaseMs, maxClaims });
+        const scheduled = claimRunnableTasks(row.snapshot, { workerId: worker, now: claimNow, leaseMs, maxClaims });
         if (!scheduled.changed) {
           return { sprintId: id, claimed: 0, completed: 0, recoveredExpiredLeases: 0, outcomes: [], revision: row.revision };
         }
