@@ -31,6 +31,7 @@ on:
       - "evo/code-agent/dual-mission-runtime.test.mjs"
       - "evo/code-agent/dual-mission-store.mjs"
       - "evo/code-agent/dual-mission-store.test.mjs"
+      - "evo/code-agent/dual-mission-migration-contract.test.mjs"
       - "evo/code-agent/dual-mission-worker.mjs"
       - "evo/code-agent/dual-mission-worker.test.mjs"
       - "evo/code-agent/astrion-agent-registry.mjs"
