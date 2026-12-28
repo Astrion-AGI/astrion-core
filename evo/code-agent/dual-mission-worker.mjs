@@ -21,7 +21,7 @@ function isConflict(error) {
 }
 
 export function createDualMissionWorker({
-  store, workerId, ownerId, handlers, guardianAuditStore,
+  store, workerId, ownerId, handlers, capabilityRegistry, guardianAuditStore,
   maxClaims = 2, leaseMs = 120_000, conflictRetries = 3
 } = {}) {
   const worker = required(workerId, "DMP worker ID");
@@ -29,6 +29,8 @@ export function createDualMissionWorker({
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(owner)) throw new Error("DMP worker owner must be a UUID.");
   if (!store || typeof store.get !== "function" || typeof store.save !== "function") throw new Error("A persistent DMP sprint store is required.");
   if (!handlers || typeof handlers !== "object" || Array.isArray(handlers)) throw new Error("An explicit DMP task-handler registry is required.");
+  if (!capabilityRegistry || capabilityRegistry.schemaVersion !== 1 || !Array.isArray(capabilityRegistry.agents)) throw new Error("A live DMP capability registry is required.");
+  if (capabilityRegistry.agents.some(agent => !agent || typeof agent.role !== "string" || typeof agent.implemented !== "boolean" || typeof agent.runnable !== "boolean" || (agent.runnable && !agent.implemented))) throw new Error("DMP capability registry contains an invalid agent record.");
   if (!Number.isInteger(maxClaims) || maxClaims < 1 || maxClaims > 16) throw new Error("DMP worker claim limit is invalid.");
   if (!Number.isInteger(conflictRetries) || conflictRetries < 1 || conflictRetries > 5) throw new Error("DMP conflict retry limit is invalid.");
   if (!Number.isFinite(leaseMs) || leaseMs < 1000 || leaseMs > 15 * 60_000) throw new Error("DMP worker lease duration is invalid.");
@@ -56,6 +58,17 @@ export function createDualMissionWorker({
     const task = row?.snapshot?.tasks?.find(item => item.taskId === claim.taskId);
     if (!isCurrentLease(task, worker, claim.lease.token, now)) {
       return { taskId: claim.taskId, track: claim.track, status: task?.status ?? "missing", outcome: "skipped_stale_lease" };
+    }
+    if (task.track === "agent_improvement") {
+      const agent = capabilityRegistry.agents.find(item => item.role === task.agentRole);
+      if (!agent || !agent.implemented || !agent.runnable) {
+        const saved = await persistTaskMutation(sprintId, task.taskId, claim.lease.token, now, snapshot =>
+          transitionSprintTask(snapshot, {
+            taskId: task.taskId, workerId: worker, leaseToken: claim.lease.token,
+            to: "blocked", message: "Mission B skipped a documented-only or non-runnable agent: " + task.agentRole + ".", now
+          }));
+        return { taskId: task.taskId, track: task.track, status: saved.status, outcome: "blocked_agent_not_runnable" };
+      }
     }
     const handler = handlers[task.kind];
     if (typeof handler !== "function") {
@@ -165,12 +178,13 @@ export const DMP_WORKER_POLICY = Object.freeze({
   maxConflictRetries: 5,
   requiresPersistentStore: true,
   requiresIndependentGuardianAuditStore: true,
+  requiresLiveCapabilityRegistry: true,
   parallelTaskExecution: true,
   noPrivilegedRepositoryOperations: true
 });
 
 export async function runActiveDmpSprints({
-  store, workerId, handlers, guardianAuditStore,
+  store, workerId, handlers, capabilityRegistry, guardianAuditStore,
   maxSprintsPerCycle = 5, maxClaims = 2, leaseMs = 120_000, now = Date.now()
 } = {}) {
   if (!store || typeof store.listActive !== "function") throw new Error("Persistent active-sprint listing is required for DMP recovery.");
@@ -184,7 +198,7 @@ export async function runActiveDmpSprints({
   for (const row of rows) {
     if (!row?.snapshot?.sprintId || row.requested_by !== row.snapshot.ownerId) continue;
     const worker = createDualMissionWorker({
-      store, workerId, ownerId: row.requested_by, handlers, guardianAuditStore,
+      store, workerId, ownerId: row.requested_by, handlers, capabilityRegistry, guardianAuditStore,
       maxClaims, leaseMs
     });
     try {
