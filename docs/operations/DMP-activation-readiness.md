@@ -433,3 +433,27 @@ for documentation-only commits. The PR remains open and draft. These CI
 results do not demonstrate a production backup/restore, applied migration,
 hosted DMP activation, or a real persistent dual-mission cycle. All release
 gates and explicit owner-approval requirements remain unchanged.
+
+## Safe partial operating mode — available before hosted activation
+
+The DMP runtime remains disabled until its database migration and independent
+backup/restore gates are verified. Until then, the founder-facing operating
+protocol can be used manually without claiming that a persistent DMP worker is
+running:
+
+1. Record each founder request as Mission A and keep it the primary deliverable.
+2. Select Mission B work only from the live, implemented E.V.O. capability; do
+   not schedule documented-only agents as runnable workers.
+3. Perform Mission B only when it does not delay Mission A or require a
+   production mutation, paid dependency, or unapproved external action.
+4. Keep code changes as reviewed proposals. Existing E.V.O. approval gates
+   remain mandatory before applying changes.
+5. Record evidence and blockers in the task/PR record. Mark work complete only
+   when the relevant tests and independent GUARDIAN checks pass.
+6. Treat this as an assistant-led/manual fallback: it has no durable DMP sprint
+   queue, no autonomous restart recovery, and no continuous background worker.
+   Do not report it as hosted DMP activation.
+
+This fallback makes the two-track discipline usable immediately while the
+persistent runtime remains safely staged. It does not change production data,
+schema, secrets, repository variables, or activation gates.
