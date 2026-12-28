@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_create","engineering_task_get","engineering_task_transition","execute","github_dispatch_racing_proposal","github_issues","github_pulls","github_racing_proposal_status","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_create","engineering_task_get","engineering_task_transition","dmp_start","dmp_resume","dmp_status","execute","github_dispatch_racing_proposal","github_issues","github_pulls","github_racing_proposal_status","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary","workspace_shell","workspace_exec"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
@@ -259,4 +259,56 @@ test("Racing workflow status is a read-only hosted command with no payload", () 
     githubAction: "github_racing_proposal_status", payload: {}
   });
   assert.throws(() => validateControlCommand({ command: "github_racing_proposal_status", payload: { ref: "main" } }), /unsupported/i);
+});
+
+const dmpDescriptor = (prefix, domain = "engineering") => ({
+  sprintTaskId: prefix + "-sprint-task",
+  engineeringTaskId: prefix + "-engineering",
+  objective: "Complete a bounded DMP engineering task.",
+  repository: "Astrion-AGI/astrion-core",
+  baseRef: "main",
+  domain,
+  paths: ["evo/code-agent/engineering-orchestrator.mjs"],
+  context: "DMP protocol test.",
+  evidence: ["Source path is allowlisted."],
+  suite: "code-agent"
+});
+
+test("DMP commands validate owner-scoped dual missions and reject unsafe descriptors", () => {
+  const valid = validateControlCommand({
+    command: "dmp_start",
+    requested_by: "00000000-0000-4000-8000-000000000001",
+    payload: {
+      sprintId: "dmp-protocol-sprint-001",
+      founderMissionId: "dmp-protocol-founder-001",
+      agentImprovementMissionId: "dmp-protocol-agent-001",
+      founder: dmpDescriptor("founder-protocol"),
+      agentImprovement: dmpDescriptor("agent-protocol"),
+      maxConcurrency: 2
+    }
+  });
+  assert.equal(valid.maxConcurrency, 2);
+  assert.equal(valid.agentImprovement.domain, "engineering");
+  assert.deepEqual(validateControlCommand({ command: "dmp_resume", payload: { sprintId: "dmp-protocol-sprint-001" } }), { sprintId: "dmp-protocol-sprint-001" });
+  assert.deepEqual(validateControlCommand({ command: "dmp_status", payload: { sprintId: "dmp-protocol-sprint-001" } }), { sprintId: "dmp-protocol-sprint-001" });
+  assert.throws(() => validateControlCommand({
+    command: "dmp_start",
+    payload: {
+      sprintId: "dmp-protocol-sprint-002",
+      founderMissionId: "dmp-protocol-founder-002",
+      agentImprovementMissionId: "dmp-protocol-agent-002",
+      founder: dmpDescriptor("founder-protocol2"),
+      agentImprovement: { ...dmpDescriptor("agent-protocol2"), paths: ["../.env"] }
+    }
+  }), /bounded engineering-task validation/);
+  assert.throws(() => validateControlCommand({
+    command: "dmp_start",
+    payload: {
+      sprintId: "dmp-protocol-sprint-003",
+      founderMissionId: "dmp-protocol-founder-003",
+      agentImprovementMissionId: "dmp-protocol-agent-003",
+      founder: dmpDescriptor("founder-protocol3"),
+      agentImprovement: dmpDescriptor("agent-protocol3", "racing")
+    }
+  }), /Mission B must target/);
 });
