@@ -407,3 +407,6 @@
 - The wing deploys progressively with speed and raises further under braking as an airbrake; movement is eased and clamped.
 - Added finite-input and deterministic response coverage for idle, speed deployment, braking deployment, speed-cap bounds and invalid values.
 - Automated Godot import, race regressions, rendered-frame review and Android export are pending CI for this branch. No physical-device test or APK reinstall requested.
+
+- Added speed-aware brake-rotor thermal glow to the four imported disc meshes; glow warms under braking and cools after release, with bounded deterministic integration.
+- Added regression checks for stationary braking, gradual heating, cooling, hitch bounds and invalid inputs.
