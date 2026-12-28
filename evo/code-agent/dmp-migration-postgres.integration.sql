@@ -46,9 +46,9 @@ RETURNS text
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = pg_catalog, private
-AS $
+AS $$
   SELECT status FROM private.evo_control_commands WHERE id = p_id
-$;
+$$;
 REVOKE ALL ON FUNCTION public.dmp_test_command_status(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.dmp_test_command_status(uuid) TO service_role;
 
