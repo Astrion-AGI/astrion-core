@@ -1,4 +1,5 @@
 import { runResearchSession } from "./research-session.mjs";
+import { classifyResearchAccess } from "./research-crawler.mjs";
 import {
   buildGameplayAnalysisPrompt, buildVideoResearchQuery, parseVideoTarget, parseYoutubePlayerResponse,
   parseYoutubeTranscriptXml, parseWebVttTranscript, sampleVideoFrameTimes,
@@ -26,7 +27,7 @@ async function readPageSignals(page) {
       siteName: meta("og:site_name"),
       playerResponse: playerResponse ? { videoDetails: playerResponse.videoDetails || {}, microformat: playerResponse.microformat || {}, captions: playerResponse.captions || {} } : null,
       tracks,
-      videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
+      bodyText: (document.body?.innerText || "").replace(/\\s+/g, " ").slice(0, 1600),\n      videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
     };
   });
 }
@@ -72,7 +73,7 @@ async function captureFrames(page, durationSeconds, isLive = false) {
   const frames = [];
   for (const time of times) {
     try {
-      await locator.evaluate(async (video, target) => {
+      const actualTime = await locator.evaluate(async (video, target) => {
         video.muted = true;
         video.pause();
         if (Number.isFinite(target) && Number.isFinite(video.duration) && video.seekable.length > 0) {
@@ -139,8 +140,8 @@ export async function runVideoResearchSession({
     try {
       const response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
       await page.waitForTimeout?.(900);
-      if (response && [401, 403, 429].includes(response.status())) {
-        videos.push({ ...target, url: safeUrl.href, accessStatus: "challenge", title: "", transcriptStatus: "blocked" });
+      const initialStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: (await readPageSignals(page)).bodyText || "" });\n      if (initialStatus !== "accessible") {
+        videos.push({ ...target, url: safeUrl.href, accessStatus: initialStatus, title: "", transcriptStatus: "blocked" });
         continue;
       }
       const signals = await readPageSignals(page);
@@ -163,7 +164,7 @@ export async function runVideoResearchSession({
       const captionUrl = youtube?.captionTracks?.find(track => /^en(?:-|$)/i.test(track.languageCode))?.baseUrl || youtube?.captionTracks?.[0]?.baseUrl || signals.tracks?.[0]?.src || "";
       if (captionUrl) captionResult = await fetchTranscript(context, captionUrl, validateUrl, assertPublicResolution, blockWebSockets);
       video.transcriptStatus = captionResult.status;
-      video.accessStatus = "accessible";
+      video.accessStatus = initialStatus;
       videos.push(video);
       if (captionResult.transcript) transcripts.push({
         videoUrl: safeUrl.href,
