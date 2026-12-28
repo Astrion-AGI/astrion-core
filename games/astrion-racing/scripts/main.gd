@@ -569,6 +569,23 @@ func _gt_body_ring(station: Dictionary) -> Array[Vector3]:
 	]
 	return points
 
+func _add_gt_glass_panel(parent: Node3D, panel_name: String, corners: PackedVector3Array, material: StandardMaterial3D) -> MeshInstance3D:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.add_vertex(corners[0])
+	surface.add_vertex(corners[1])
+	surface.add_vertex(corners[2])
+	surface.add_vertex(corners[0])
+	surface.add_vertex(corners[2])
+	surface.add_vertex(corners[3])
+	surface.generate_normals()
+	var panel := MeshInstance3D.new()
+	panel.name = panel_name
+	panel.mesh = surface.commit()
+	panel.material_override = material
+	parent.add_child(panel)
+	return panel
+
 func _build_car() -> void:
 	car = Node3D.new()
 	add_child(car)
@@ -644,6 +661,28 @@ func _build_car() -> void:
 
 	# A lower, tapered canopy creates a recognisable sports-coupe silhouette.
 	_add_ellipsoid_part(car, "DarkGlassCanopy", Vector3(1.5, 0.62, 1.92), Vector3(0.0, 0.68, 0.1), Color(0.018, 0.045, 0.075), 0.12, 0.3)
+	# Layered smoked glazing gives the canopy readable windshield and side-window planes.
+	var glazing := _material(Color(0.018, 0.052, 0.082), 0.12)
+	glazing.metallic = 0.42
+	glazing.clearcoat_enabled = true
+	glazing.clearcoat = 1.0
+	glazing.clearcoat_roughness = 0.08
+	glazing.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_add_gt_glass_panel(car, "PanoramicFrontWindshield", PackedVector3Array([
+		Vector3(-0.69, 0.57, -0.91), Vector3(0.69, 0.57, -0.91),
+		Vector3(0.53, 1.13, -0.39), Vector3(-0.53, 1.13, -0.39)
+	]), glazing)
+	_add_gt_glass_panel(car, "RearHatchGlass", PackedVector3Array([
+		Vector3(-0.65, 0.58, 1.02), Vector3(0.65, 0.58, 1.02),
+		Vector3(0.51, 1.12, 0.48), Vector3(-0.51, 1.12, 0.48)
+	]), glazing)
+	for side_sign in [-1.0, 1.0]:
+		_add_gt_glass_panel(car, "DriverSideQuarterGlass" if side_sign < 0.0 else "PassengerSideQuarterGlass", PackedVector3Array([
+			Vector3(side_sign * 0.77, 0.62, -0.68), Vector3(side_sign * 0.77, 0.62, 0.91),
+			Vector3(side_sign * 0.64, 1.08, 0.56), Vector3(side_sign * 0.64, 1.08, -0.42)
+		]), glazing)
+		_add_box_part(car, Vector3(0.075, 0.11, 0.08), Vector3(side_sign * 1.02, 0.62, -0.62), Color(0.018, 0.026, 0.04), 0.28, 0.6)
+		_add_box_part(car, Vector3(0.075, 0.11, 0.08), Vector3(side_sign * 0.99, 0.62, 0.95), Color(0.018, 0.026, 0.04), 0.28, 0.6)
 	_add_box_part(car, Vector3(1.42, 0.38, 0.07), Vector3(0.0, 0.72, -0.88), Color(0.06, 0.13, 0.2), 0.12, 0.25, Vector3(-18.0, 0.0, 0.0))
 	_add_box_part(car, Vector3(1.38, 0.34, 0.07), Vector3(0.0, 0.72, 1.1), Color(0.06, 0.13, 0.2), 0.12, 0.25, Vector3(18.0, 0.0, 0.0))
 
