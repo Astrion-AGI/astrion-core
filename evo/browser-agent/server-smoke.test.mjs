@@ -177,7 +177,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       body: JSON.stringify({ task: { domain: "research", objective: "test" } })
     });
     assert.equal(coordinatorLocked.status, 400, "coordinator must fail closed when the Groq worker is not confirmed");
-    assert.match((await coordinatorLocked.json()).error, /not explicitly confirmed/);
+    assert.match((await coordinatorLocked.json()).error, /free_tier_not_confirmed/);
     assert.equal(sessionCsrf, loginBody.csrfToken, "CSRF token must be bound to the authenticated session");
     const missingMutationCsrf = await fetch(base + "/navigate", {
       method: "POST", headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
