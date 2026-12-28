@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { clampResearchLimits, normalizeResearchUrl, selectResearchLinks } from "./research-crawler.mjs";
+
+test("normalizes HTTPS URLs and removes tracking parameters", () => {
+  assert.equal(
+    normalizeResearchUrl("https://example.com/docs?a=1&utm_source=news#section"),
+    "https://example.com/docs?a=1"
+  );
+});
+
+test("rejects non-HTTPS, credentials, nonstandard ports and local hosts", () => {
+  assert.equal(normalizeResearchUrl("http://example.com"), null);
+  assert.equal(normalizeResearchUrl("https://user:pass@example.com"), null);
+  assert.equal(normalizeResearchUrl("https://example.com:8443"), null);
+  assert.equal(normalizeResearchUrl("https://printer.local"), null);
+});
+
+test("resolves relative links and removes duplicate and visited URLs", () => {
+  const links = [
+    { text: "API reference", url: "/api" },
+    { text: "API reference duplicate", url: "https://example.com/api#top" },
+    { text: "External research", url: "https://research.example.org/paper" },
+    { text: "Insecure", url: "http://bad.example" }
+  ];
+  const selected = selectResearchLinks(links, "https://example.com/start", new Set(["https://example.com/api"]));
+  assert.deepEqual(selected.map(item => item.url), ["https://research.example.org/paper"]);
+});
+
+test("prioritizes useful same-origin pages while retaining useful external sources", () => {
+  const selected = selectResearchLinks([
+    { text: "Home", url: "https://example.com/home" },
+    { text: "API documentation", url: "https://example.com/docs" },
+    { text: "Research paper", url: "https://paper.example.net/abc" }
+  ], "https://example.com/start");
+  assert.equal(selected[0].url, "https://example.com/docs");
+  assert.equal(selected[1].url, "https://example.com/home");
+  assert.equal(selected[2].url, "https://paper.example.net/abc");
+});
+
+test("bounds page and text budgets", () => {
+  assert.deepEqual(clampResearchLimits(99, 99999), { maxPages: 12, maxTextChars: 12000 });
+  assert.deepEqual(clampResearchLimits(-4, 10), { maxPages: 1, maxTextChars: 1000 });
+});
