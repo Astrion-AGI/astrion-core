@@ -116,7 +116,7 @@ test("fails closed when Mission B targets a documented or non-runnable role", as
     agentImprovementMissionId: "dmp-bridge-agent-003",
     founder: descriptor("founder-racing", "Founder task."),
     agentImprovement: { ...descriptor("agent-racing", "Improve E.V.O."), domain: "racing" }
-  }), /Mission B must target/);
+  }), /DMP racing tasks are restricted/);
 });
 
 test("resumes after owner approval, runs tests and Guardian-verifies both missions", async () => {
@@ -131,7 +131,7 @@ test("resumes after owner approval, runs tests and Guardian-verifies both missio
   for (const taskId of ["founder-resume-engineering", "agent-resume-engineering"]) {
     const stored = await engineeringTaskStore.get(taskId);
     const executing = transitionEngineeringTask(stored.snapshot, {
-      to: "executing", actor: "owner", message: "Owner approved the reviewed proposal."
+      to: "executing", actor: owner, message: "Owner approved the reviewed proposal."
     });
     const savedExecuting = await engineeringTaskStore.save(executing, stored.revision);
     const testing = transitionEngineeringTask(savedExecuting.snapshot, {
