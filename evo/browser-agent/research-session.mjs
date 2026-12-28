@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
+import { normalizeVideoCandidate, extractYouTubeCaptionTracks, parseCaptionDocument, rankVideoCandidate } from "./video-research.mjs";
 
 const SEARCH_HOSTS = new Set([
   "html.duckduckgo.com", "www.bing.com", "www.google.com", "search.brave.com",
