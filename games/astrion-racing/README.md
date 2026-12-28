@@ -24,7 +24,7 @@ The active development branch has moved beyond the original primitive-car protot
 - Filmic world lighting, bounded one-shot reflection probe, and distinct desktop/mobile rendering choices.
 - Physics-backed acceleration, braking, lateral response, drift, nitro, damage and collision feedback.
 - Three AI opponents with deterministic lane selection, racing-line variation, drafting/overtake logic and Easy/Normal/Hard difficulty.
-- Animated player and opponent wheels, steerable front wheels, headlights, brake lights, exhaust/nitro effects and speed-reactive chase camera.
+- Animated player and opponent wheels, steerable front wheels and a live cockpit steering wheel that mirrors player input, plus headlights, brake lights, exhaust/nitro effects and speed-reactive chase camera.
 - Lap/best-lap timing, race position, finish state, pause/restart, touch controls and graphics-quality selection.
 - Automated regression coverage for scene construction, vehicle assets, AI behaviour, steering direction, wheel animation, braking, nitro, collisions and whole-race completion.
 
