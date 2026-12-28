@@ -44,6 +44,7 @@ func _run_regressions() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_sector_delta(8.8, -1.0), -1.0), "Sector delta must mark an unavailable personal best explicitly.")
 	_assert(RacingMain.format_sector_delta(10.0, 9.5) == "+0.50", "Sector delta formatting must show slower splits with a plus sign.")
 	_assert(RacingMain.format_sector_delta(8.8, 9.5) == "-0.70", "Sector delta formatting must show faster splits with a minus sign.")
+	_assert(RacingMain.format_sector_delta(7.0, 9.5) == "-2.50", "Large sector improvements must not be mistaken for missing personal-best data.")
 	_assert(RacingMain.format_sector_delta(8.8, -1.0) == "--", "Sector delta formatting must remain neutral without a personal best.")
 	_assert(is_equal_approx(RacingMain.calculate_slipstream_multiplier(3.0, 0.0, 50.0), 1.0), "Drafting must not activate at contact distance.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_wet_braking_limit(9.0, 1.0), 9.0), "AI braking must retain full dry-road deceleration.")
