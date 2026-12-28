@@ -98,6 +98,7 @@ try {
   });
 
   const artifact = {
+    id: record.id,
     generatedAt: record.createdAt,
     status: record.status,
     objective: record.objective,
@@ -105,6 +106,9 @@ try {
     baseRef: record.baseRef,
     baseSha: record.baseSha,
     sourceSnapshotHash: record.sourceSnapshotHash,
+    sourceSnapshot: record.sourceSnapshot,
+    evidence: record.evidence,
+    evidenceHash: record.evidenceHash,
     plan: record.plan,
     planHash: record.planHash,
     proposal: record.proposal,
