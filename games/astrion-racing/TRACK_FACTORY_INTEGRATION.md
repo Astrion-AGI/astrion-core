@@ -29,23 +29,28 @@ These utilities are an isolated production foundation. The live oval scene remai
 - Geometry is batched per side; do not create a node per route sample.
 - Caller owns material assignment, collision policy and surface-zone metadata.
 
-## Integration rules
-1. Keep generated resources in a route-fingerprint-named cache so a route edit cannot reuse stale geometry.
-2. Assign shared mobile-safe materials; do not create a unique material per stripe segment.
-3. Use one static collision body per coherent road section, not one body per triangle.
-4. Add guard rails/barriers and runoff as separate modules so road mesh density remains bounded.
-5. Preserve the existing oval fixture and compare lap completion, AI path continuity, checkpoints, minimap and race timing before switching the live scene.
-6. Capture fixed camera views and measure draw calls, frame time and memory before accepting visual or performance claims.
-
-## Current limitations
-- The route schema currently stores centerline, constant road width, checkpoint indices and sector indices.
-- Banking, per-sample width, surface zones, pit lane and scenery anchors are future schema extensions.
-- Road normals are currently flat-up; banking-aware frame transport and smooth normals must be implemented before using steeply banked or strongly undulating routes.
-- The generator is not yet wired into the live oval scene.
-
 ## Generated barrier and checkpoint placements
 `TrackMeshGenerator.build_barrier_paths(definition, shoulder_width, barrier_height)` returns deterministic left/right guide-point arrays and matching travel tangents. It deliberately does not create a separate collision body per sample; callers should instance a small set of reusable barrier modules along each path and batch collision into coherent sections.
 
 `TrackMeshGenerator.build_checkpoint_gates(definition, gate_height)` returns ordered transforms for the validated checkpoint indices. Each gate transform faces the direction of travel and includes a road-relative width and height. Gate visuals and trigger volumes remain caller-owned.
 
-Both placement outputs include the source route fingerprint. Cache them with the road and kerb resources, and invalidate all dependent modules when the route or race markers change.
+## Generated scenery anchors
+`SceneryAnchorGenerator.build(definition, spacing, shoulder_offset)` emits paired left/right placement transforms at fixed route-distance intervals. Each anchor includes position, transform, travel tangent, side, route distance and stable index. The result includes route length, route fingerprint and a placement-settings fingerprint.
+- Spacing is bounded to 4–100 m; shoulder offset is bounded to 1–100 m.
+- Output is capped at 10,000 anchors and is data only: it does not instantiate one node per decoration.
+- Consumers should group anchors by reusable asset and use `MultiMeshInstance3D` or shared PackedScenes with bounded batching/LOD.
+- Cache placement output by both route and placement fingerprints; invalidate it when either changes.
+
+## Integration rules
+1. Keep generated resources in a route-fingerprint-named cache so a route edit cannot reuse stale geometry.
+2. Assign shared mobile-safe materials; do not create a unique material per stripe segment.
+3. Use one static collision body per coherent road section, not one body per triangle.
+4. Add guard rails/barriers, runoff and scenery as separate modules so road mesh density remains bounded.
+5. Preserve the existing oval fixture and compare lap completion, AI path continuity, checkpoints, minimap and race timing before switching the live scene.
+6. Capture fixed camera views and measure draw calls, frame time and memory before accepting visual or performance claims.
+
+## Current limitations
+- The route schema currently stores centerline, constant road width, checkpoint indices and sector indices.
+- Banking, per-sample width, surface zones and pit lane are future schema extensions.
+- Road normals are currently flat-up; banking-aware frame transport and smooth normals must be implemented before using steeply banked or strongly undulating routes.
+- The generators are not yet wired into the live oval scene.
