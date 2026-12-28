@@ -16,3 +16,20 @@ test("live Racing proposal workflow pins supported actions and confirms free-onl
   assert.match(workflow, /permissions:\n  contents: read\n  checks: read/);
   assert.doesNotMatch(workflow, /contents: write|pull-requests: write|actions: write/);
 });
+
+test("live proposal inspects the generalized circuit production chain instead of the legacy oval", async () => {
+  const source = await readFile(new URL("./live-racing-proposal.mjs", import.meta.url), "utf8");
+  for (const path of [
+    "track_definition.gd",
+    "track_spline_sampler.gd",
+    "track_mesh_generator.gd",
+    "track_runoff_generator.gd",
+    "scenery_anchor_generator.gd",
+    "scenery_batch_planner.gd",
+    "track_factory_runtime.gd",
+    "track_factory_runtime_regression.gd"
+  ]) assert.ok(source.includes(path), "missing circuit source: " + path);
+  assert.doesNotMatch(source, /scripts\\/main\\.gd|tests\\/racing_regression\\.gd|three-opponent Godot oval/);
+  assert.match(source, /TrackDefinition Dictionary validation/);
+  assert.match(source, /TrackFactoryRuntime composition/);
+});
