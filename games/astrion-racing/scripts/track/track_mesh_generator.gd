@@ -2,11 +2,18 @@ extends RefCounted
 class_name TrackMeshGenerator
 
 ## Pure geometry builder: same validated centerline feeds render mesh and collision faces.
-static func build_road(definition: Dictionary) -> Dictionary:
+static func build_road(definition: Dictionary, subdivisions_per_segment: int = 1) -> Dictionary:
 	var validation: Dictionary = TrackDefinition.validate(definition)
 	if not validation["valid"]:
 		return {"valid": false, "errors": validation["errors"]}
 	var points: Array = definition["centerline"]
+	if subdivisions_per_segment < 1 or subdivisions_per_segment > TrackSplineSampler.MAX_SUBDIVISIONS:
+		return {"valid": false, "errors": ["subdivisions_per_segment must be between 1 and %d" % TrackSplineSampler.MAX_SUBDIVISIONS]}
+	if subdivisions_per_segment > 1:
+		var spline: Dictionary = TrackSplineSampler.build(definition, subdivisions_per_segment)
+		if not spline["valid"]:
+			return spline
+		points = spline["centerline"]
 	var half_width := float(definition["road_width"]) * 0.5
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -61,6 +68,8 @@ static func build_road(definition: Dictionary) -> Dictionary:
 		"collision_faces": collision_faces,
 		"vertex_count": vertices.size(),
 		"triangle_count": indices.size() / 3,
+		"sample_count": points.size(),
+		"subdivisions_per_segment": subdivisions_per_segment,
 		"route_fingerprint": TrackDefinition.fingerprint(definition)
 	}
 ## Builds both raised kerb edges as two material-ready surfaces (alternating stripe groups).
