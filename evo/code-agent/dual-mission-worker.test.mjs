@@ -1,0 +1,93 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createDualMissionSprint } from "./dual-mission-runtime.mjs";
+import { createDualMissionWorker } from "./dual-mission-worker.mjs";
+
+const owner = "00000000-0000-4000-8000-000000000001";
+const now = 1_800_000_000_000;
+function fixture({ handlers = {}, guardian = true } = {}) {
+  const snapshot = createDualMissionSprint({
+    sprintId: "dmp-worker-sprint-001",
+    ownerId: owner,
+    maxConcurrency: 2,
+    createdAt: new Date(now).toISOString(),
+    founderMission: { missionId: "dmp-worker-founder-001", tasks: [
+      { taskId: "dmp-worker-founder-task", kind: "founder_task", objective: "Deliver the founder request.", agentRole: "ORCHESTRATOR" }
+    ] },
+    agentImprovementMission: { missionId: "dmp-worker-agent-001", tasks: [
+      { taskId: "dmp-worker-agent-task", kind: "agent_task", objective: "Improve an implemented agent.", agentRole: "FORGE" }
+    ] }
+  });
+  const row = { requested_by: owner, revision: 0, snapshot };
+  const store = {
+    async get(sprintId, ownerId) {
+      if (sprintId !== snapshot.sprintId || ownerId !== owner) throw new Error("not found for this owner");
+      return structuredClone(row);
+    },
+    async save(next, expectedRevision, ownerId) {
+      if (ownerId !== owner) throw new Error("owner mismatch");
+      if (row.revision !== expectedRevision) throw new Error("DMP sprint revision conflict");
+      if (next.revision !== expectedRevision + 1) throw new Error("next exact revision required");
+      row.snapshot = structuredClone(next);
+      row.revision = next.revision;
+      return structuredClone(row);
+    }
+  };
+  const hashes = new Set();
+  let auditCount = 0;
+  const guardianAuditStore = guardian ? {
+    async append() { auditCount++; const recordHash = String(auditCount).padStart(64, "0"); hashes.add(recordHash); return { recordHash }; },
+    async verify() { return { valid: true, count: auditCount, head: String(auditCount).padStart(64, "0") }; },
+    async hasRecordHash(hash) { return hashes.has(hash); }
+  } : null;
+  const worker = createDualMissionWorker({
+    store, workerId: "dmp-worker-01", ownerId: owner,
+    handlers: {
+      founder_task: handlers.founder_task ?? (async () => ({ status: "completed", evidence: { tests: [{ name: "founder acceptance", status: "passed" }] } })),
+      agent_task: handlers.agent_task ?? (async () => ({ status: "completed", evidence: { tests: [{ name: "agent evaluation", status: "passed" }] } }))
+    },
+    guardianAuditStore,
+    maxClaims: 2,
+    leaseMs: 30_000
+  });
+  return { worker, store, row, guardianAuditStore };
+}
+
+test("one persistent worker cycle advances founder delivery and agent improvement in parallel", async () => {
+  const { worker, store } = fixture();
+  const result = await worker.runSprint("dmp-worker-sprint-001", { now });
+  assert.equal(result.claimed, 2);
+  assert.equal(result.completed, 2);
+  assert.deepEqual(result.outcomes.map(item => item.outcome).sort(), ["completed_guardian_verified", "completed_guardian_verified"]);
+  assert.ok(store);
+  const final = await store.get("dmp-worker-sprint-001", owner);
+  assert.ok(final.snapshot.tasks.every(task => task.status === "completed"));
+});
+
+test("missing GUARDIAN audit storage blocks completion without cancelling the other mission", async () => {
+  const { worker, store } = fixture({ guardian: false });
+  const result = await worker.runSprint("dmp-worker-sprint-001", { now });
+  assert.equal(result.claimed, 2);
+  assert.equal(result.completed, 0);
+  const final = await store.get("dmp-worker-sprint-001", owner);
+  assert.ok(final.snapshot.tasks.every(task => task.status === "blocked"));
+});
+
+test("a failed agent-improvement handler does not cancel founder delivery", async () => {
+  const { worker, store } = fixture({
+    handlers: { agent_task: async () => { throw new Error("agent test harness unavailable"); } }
+  });
+  const result = await worker.runSprint("dmp-worker-sprint-001", { now });
+  assert.equal(result.claimed, 2);
+  assert.equal(result.completed, 1);
+  const final = await store.get("dmp-worker-sprint-001", owner);
+  assert.equal(final.snapshot.tasks.find(task => task.track === "founder_delivery").status, "completed");
+  assert.equal(final.snapshot.tasks.find(task => task.track === "agent_improvement").status, "blocked");
+});
+
+test("worker requires persistent storage, owner identity and an explicit handler registry", () => {
+  assert.throws(() => createDualMissionWorker({ workerId: "worker-1", ownerId: owner }), /persistent DMP sprint store/);
+  assert.throws(() => createDualMissionWorker({
+    store: { get() {}, save() {} }, workerId: "worker-1", ownerId: "not-a-uuid", handlers: {}
+  }), /owner must be a UUID/);
+});
