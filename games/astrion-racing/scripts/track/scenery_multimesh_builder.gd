@@ -39,6 +39,7 @@ static func build(batch_result: Dictionary, mesh_catalog: Dictionary, local_offs
 			if str(offset_key).strip_edges() == asset_id:
 				local_offset = local_offsets[offset_key]
 				break
+		print("ASTRION builder scenery offset: asset=%s keys=%s value=%s" % [asset_id, str(local_offsets.keys()), str(local_offset)])
 		if not (local_offset is Vector3) or not _is_finite_vector(local_offset):
 			root.free()
 			return {"valid": false, "errors": ["asset '%s' has an invalid local offset" % asset_id]}
