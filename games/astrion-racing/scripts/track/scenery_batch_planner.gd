@@ -30,6 +30,9 @@ static func build(anchor_result: Dictionary, asset_ids: Array[String], batch_siz
 		var anchor: Dictionary = anchors[anchor_index]
 		if not anchor.has("transform") or not (anchor["transform"] is Transform3D):
 			return {"valid": false, "errors": ["anchor %d has no Transform3D" % anchor_index]}
+		var source_transform: Transform3D = anchor["transform"]
+		if not _is_finite_transform(source_transform):
+			return {"valid": false, "errors": ["anchor %d has a non-finite transform" % anchor_index]}
 		if not anchor.has("side") or int(anchor["side"]) not in [-1, 1]:
 			return {"valid": false, "errors": ["anchor %d has an invalid side" % anchor_index]}
 		var side_offset := 1 if int(anchor["side"]) > 0 else 0
@@ -40,7 +43,6 @@ static func build(anchor_result: Dictionary, asset_ids: Array[String], batch_siz
 			batch_index = batches.size()
 			batches.append({"asset_id": asset_id, "transforms": []})
 			active_batch_by_asset[asset_id] = batch_index
-		var source_transform: Transform3D = anchor["transform"]
 		var stable_seed := ("%s|%d|%s" % [str(anchor_result.get("placement_fingerprint", "")), anchor_index, asset_id]).hash()
 		var yaw := float(posmod(stable_seed, 6283)) / 1000.0
 		var scale_factor := 0.88 + float(posmod(stable_seed >> 8, 25)) / 100.0
@@ -58,3 +60,9 @@ static func build(anchor_result: Dictionary, asset_ids: Array[String], batch_siz
 		"placement_fingerprint": str(anchor_result.get("placement_fingerprint", "")),
 		"batch_fingerprint": ("%s|assets=%s|size=%d" % [str(anchor_result.get("placement_fingerprint", "")), ",".join(asset_ids), batch_size]).sha256_text()
 	}
+
+static func _is_finite_transform(value: Transform3D) -> bool:
+	return _is_finite_vector(value.origin) and _is_finite_vector(value.basis.x) and _is_finite_vector(value.basis.y) and _is_finite_vector(value.basis.z)
+
+static func _is_finite_vector(value: Vector3) -> bool:
+	return is_finite(value.x) and is_finite(value.y) and is_finite(value.z)
