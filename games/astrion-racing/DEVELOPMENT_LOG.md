@@ -113,3 +113,13 @@
 - Changes remain inside `games/astrion-racing/`; no external assets, paid services, secrets, deployment or publication were used.
 - GitHub Actions validation is running for this change; results will be recorded after completion.
 - Visual appearance and performance still require physical Android testing.
+
+
+## 2026-12-28 — ASTRION hero GT visual pass
+- Rebuilt the hero body as a smooth, indexed loft with one draw surface; added panoramic front/rear/side glazing, translucent canopy, two-seat cockpit, dashboard and steering wheel.
+- Added forged ten-spoke wheel batches, ventilated rotors, red calipers, sidewall rings and 28 instanced directional tread blocks per tire.
+- Added signature ice-silver hood/roof/rear stripes, ASTRION rear badge/plate, and two forward LED spotlights without real-time shadows.
+- Tightened the chase camera and moved it to a three-quarter rear angle to show more of the car's side profile.
+- GitHub Actions run #679 (ID 52352166518) passed Godot 4.4.1 import, scene smoke, steering/control regressions, whole-race simulation, bicycle dynamics, VehicleBody3D benchmark, pure-pursuit track AI, and a real 1280×720 rendered-frame capture.
+- ARM64 Android debug APK exported successfully; APK ZIP integrity and package com.astrion.racing were verified by CI. APK SHA-256: 0b5f50f3b07776259c8e0d812c145fc3934f80cf6b23432f5bf4c2416d67ca95. Artifact ID 18075080267, expires 2027-01-04.
+- Visual artifact ID 18073372745 contains the matching rendered-frame diagnostic. The car is still an evolving procedural prototype; high-end external model integration and real-device performance/visual testing remain future work.
