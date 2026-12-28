@@ -1891,6 +1891,43 @@ func _build_venue() -> void:
 	canopy_edge.material_override = accent_material
 	stand.add_child(canopy_edge)
 
+	# A restrained, illuminated event fascia gives the grandstand a readable
+	# identity from the start straight without relying on external textures.
+	var scoreboard_panel := MeshInstance3D.new()
+	scoreboard_panel.name = "ASTRIONGrandstandScoreboardPanel"
+	var scoreboard_mesh := BoxMesh.new()
+	scoreboard_mesh.size = Vector3(28.0, 2.35, 0.42)
+	scoreboard_panel.mesh = scoreboard_mesh
+	scoreboard_panel.position = Vector3(0.0, 10.0, 9.28)
+	var scoreboard_material := _material(Color(0.008, 0.025, 0.052), 0.24)
+	scoreboard_material.metallic = 0.62
+	scoreboard_panel.material_override = scoreboard_material
+	stand.add_child(scoreboard_panel)
+	var scoreboard_trim := _material(Color(0.02, 0.56, 0.96), 0.18)
+	scoreboard_trim.emission_enabled = true
+	scoreboard_trim.emission = Color(0.015, 0.34, 1.0)
+	scoreboard_trim.emission_energy_multiplier = 2.6
+	for trim_y in [8.86, 11.14]:
+		var trim := MeshInstance3D.new()
+		trim.name = "ASTRIONGrandstandScoreboardTrim"
+		var trim_mesh := BoxMesh.new()
+		trim_mesh.size = Vector3(27.6, 0.055, 0.48)
+		trim.mesh = trim_mesh
+		trim.position = Vector3(0.0, trim_y, 9.3)
+		trim.material_override = scoreboard_trim
+		stand.add_child(trim)
+	var scoreboard_text := Label3D.new()
+	scoreboard_text.name = "ASTRIONGrandstandScoreboardText"
+	scoreboard_text.text = "ASTRION  /  NIGHT CITY GRAND PRIX"
+	scoreboard_text.font_size = 72
+	scoreboard_text.pixel_size = 0.022
+	scoreboard_text.modulate = Color(0.66, 0.88, 1.0)
+	scoreboard_text.outline_size = 9
+	scoreboard_text.outline_modulate = Color(0.005, 0.018, 0.035)
+	scoreboard_text.position = Vector3(0.0, 9.98, 9.55)
+	scoreboard_text.rotation.y = PI
+	stand.add_child(scoreboard_text)
+
 func _build_start_arch() -> void:
 	var arch := Node3D.new()
 	arch.name = "ASTRIONStartFinishArch"
