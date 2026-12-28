@@ -133,7 +133,7 @@ test("task completion is impossible without an independently issued GUARDIAN rec
     async verify() { return { valid: true, count: hashes.size, head: "a".repeat(64) }; },
     async hasRecordHash(value) { return hashes.has(value); }
   };
-  const guardianReceipt = await reviewDmpTaskCompletion({ task, evidence, auditStore });
+  const guardianReceipt = await reviewDmpTaskCompletion({ task, evidence, auditStore, sprintId: "dmp-sprint-test-001" });
   const next = await completeSprintTask(first.sprint, {
     taskId: claim.taskId, workerId: "worker-1", leaseToken: claim.lease.token,
     evidence, guardianReceipt, message: "GUARDIAN verified completion.", now: at + 1
