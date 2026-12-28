@@ -31,10 +31,16 @@ func _run_regressions() -> void:
 	var camera := race_scene.find_child("PlayerChaseCamera", true, false) as Camera3D
 	assert(camera != null, "Race scene must create its chase camera.")
 	assert(camera.current, "Chase camera must be the active camera.")
+	assert(is_equal_approx(camera.fov, 64.0), "Hero-car camera must retain the tighter cinematic field of view.")
+	assert(camera.position.distance_to(Vector3.ZERO) < 14.0, "Hero-car camera must keep a close chase framing.")
 
 	var hero_body := race_scene.find_child("ASTRION_GT_ContinuousSculptedBody", true, false) as MeshInstance3D
 	assert(hero_body != null and hero_body.mesh != null, "Hero GT must use its continuous sculpted body mesh.")
 	assert(hero_body.mesh.get_surface_count() == 1, "Hero GT body must remain a single draw surface.")
+	assert(race_scene.find_child("PanoramicFrontWindshield", true, false) is MeshInstance3D, "Hero GT must have a dedicated panoramic windshield.")
+	assert(race_scene.find_child("RearHatchGlass", true, false) is MeshInstance3D, "Hero GT must have a dedicated rear glass panel.")
+	assert(race_scene.find_child("DriverSideQuarterGlass", true, false) is MeshInstance3D, "Hero GT must have driver-side glazing.")
+	assert(race_scene.find_child("PassengerSideQuarterGlass", true, false) is MeshInstance3D, "Hero GT must have passenger-side glazing.")
 	var wheel_batches := race_scene.find_children("ForgedTenSpokeWheelBatch", "MultiMeshInstance3D", true, false)
 	assert(wheel_batches.size() == 4, "Hero GT must expose four batched forged wheel faces.")
 	for wheel_batch in wheel_batches:
@@ -45,6 +51,6 @@ func _run_regressions() -> void:
 	assert(brake_rotors.size() == 4, "Hero GT must have four visible brake rotors.")
 	assert(brake_calipers.size() == 4, "Hero GT must have four performance brake calipers.")
 
-	print("ASTRION Racing regression checks passed: controls, camera, sculpted hero body, four batched forged wheels and brake assemblies.")
+	print("ASTRION Racing regression checks passed: controls, cinematic camera, sculpted GT body, panoramic glazing, four batched forged wheels and brake assemblies.")
 	race_scene.queue_free()
 	quit()
