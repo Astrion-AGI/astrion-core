@@ -111,10 +111,12 @@ try {
         };
       }, Math.min(remaining, 12000));
 
+      const accessStatus = /unusual traffic|verify (that )?you(?:'| a)re human|captcha|automated requests|robot check|bot detection|security challenge|access denied/i.test(snapshot.text.slice(0, 1800)) ? "challenge" : "accessible";
       const canonicalUrl = normalizeResearchUrl(snapshot.canonical, finalUrl.href) || finalUrl.href;
       const safeCanonical = await validateRemoteUrl(canonicalUrl);
       const pageRecord = {
         title: snapshot.title,
+        accessStatus,
         fetchedAt: new Date().toISOString(),
         contentSha256: createHash("sha256").update(snapshot.text, "utf8").digest("hex"),
         url: finalUrl.href,
@@ -164,7 +166,8 @@ try {
     pagesVisited: pages.length,
     totalTextChars,
     errors: errors.slice(0, 5),
-    titles: pages.map(item => item.title)
+    titles: pages.map(item => item.title),
+    access: pages.map(item => ({ source: item.discoveredFrom, status: item.accessStatus }))
   }));
   if (pages.length === 0) process.exitCode = 1;
 } catch (error) {
