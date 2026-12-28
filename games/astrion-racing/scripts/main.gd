@@ -1037,21 +1037,10 @@ func _build_signature_track() -> void:
 	var circuit_root: Node3D = generated["root"]
 	circuit_root.name = "ASTRIONHarbourlinePlayableCircuit"
 	add_child(circuit_root)
-	await get_tree().process_frame
 	var scenery_multimesh_root := circuit_root.get_node_or_null("ASTRIONSceneryMultiMesh") as Node3D
 	if scenery_multimesh_root != null:
-		var scenery_apply_result: Dictionary = SceneryMultiMeshBuilderScript.apply_pending_transforms(scenery_multimesh_root)
-		if not scenery_apply_result.get("valid", false):
-			push_error("Harbourline scenery transform materialization failed: %s" % str(scenery_apply_result.get("errors", [])))
-			circuit_root.queue_free()
-			return
+		scenery_multimesh_root.visible = false
 	_build_harbourline_checkpoint_visuals(circuit_root)
-	print("ASTRION Harbourline playable runtime ready: %.1f m, %d road samples, %d checkpoints" % [
-		float(active_route_sampler.get("total_length")),
-		int(generated["road_sample_count"]),
-		int(generated["checkpoint_count"])
-	])
-	print("ASTRION Harbourline scenery instances: %d" % int(generated.get("scenery_instance_count", 0)))
 
 	var barriers := MeshInstance3D.new()
 	barriers.name = "HarbourlineSafetyBarriers"
@@ -1078,6 +1067,20 @@ func _build_signature_track() -> void:
 	finish_line.mesh = _make_finish_line_mesh()
 	finish_line.material_override = _material(Color(0.98, 0.98, 0.94), 0.5)
 	add_child(finish_line)
+	await get_tree().process_frame
+	if scenery_multimesh_root != null:
+		var scenery_apply_result: Dictionary = SceneryMultiMeshBuilderScript.apply_pending_transforms(scenery_multimesh_root)
+		if not scenery_apply_result.get("valid", false):
+			push_error("Harbourline scenery transform materialization failed: %s" % str(scenery_apply_result.get("errors", [])))
+			circuit_root.queue_free()
+			return
+		scenery_multimesh_root.visible = true
+	print("ASTRION Harbourline playable runtime ready: %.1f m, %d road samples, %d checkpoints" % [
+		float(active_route_sampler.get("total_length")),
+		int(generated["road_sample_count"]),
+		int(generated["checkpoint_count"])
+	])
+	print("ASTRION Harbourline scenery instances: %d" % int(generated.get("scenery_instance_count", 0)))
 
 func _build_harbourline_scenery_catalog() -> Dictionary:
 	var tower_material := _material(Color(0.32, 0.38, 0.5), 0.8)
