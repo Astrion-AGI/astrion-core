@@ -97,6 +97,16 @@ try {
         const headings = [...document.querySelectorAll("h1,h2,h3")]
           .map(node => ({ level: Number(node.tagName.slice(1)), text: clean(node.innerText).slice(0, 240) }))
           .filter(item => item.text).slice(0, 40);
+        const metadata = [...document.querySelectorAll("meta[name],meta[property]")]
+          .map(node => ({ name: node.getAttribute("name") || node.getAttribute("property"), content: clean(node.content).slice(0, 500) }))
+          .filter(item => item.name && item.content).slice(0, 40);
+        const tables = [...document.querySelectorAll("main table,article table,table")]
+          .slice(0, 12).map(table => [...table.querySelectorAll("tr")].slice(0, 12)
+            .map(row => [...row.querySelectorAll("th,td")].slice(0, 10).map(cell => clean(cell.innerText).slice(0, 180)))
+            .filter(row => row.length));
+        const structuredData = [...document.querySelectorAll('script[type="application/ld+json"]')]
+          .slice(0, 8).map(node => clean(node.textContent).slice(0, 3000)).filter(Boolean);
+        const contentRoot = document.querySelector("article") || document.querySelector("main") || document.querySelector('[role="main"]') || document.body;
         const links = [...document.querySelectorAll("a[href]")]
           .map(a => ({ text: clean(a.innerText || a.getAttribute("aria-label")).slice(0, 180), url: a.href }))
           .filter(item => item.text && item.url.startsWith("https://")).slice(0, 120);
@@ -105,8 +115,15 @@ try {
           url: location.href,
           canonical,
           description: clean(document.querySelector('meta[name="description"]')?.content).slice(0, 500),
+          author: clean(document.querySelector('meta[name="author"]')?.content || document.querySelector('[rel="author"]')?.innerText).slice(0, 180),
+          publishedAt: clean(document.querySelector('meta[property="article:published_time"]')?.content || document.querySelector('meta[name="date"]')?.content || document.querySelector('time[datetime]')?.getAttribute("datetime")).slice(0, 100),
+          siteName: clean(document.querySelector('meta[property="og:site_name"]')?.content).slice(0, 180),
+          language: document.documentElement.lang || null,
+          metadata,
           headings,
-          text: clean(document.body?.innerText).slice(0, limit),
+          tables,
+          structuredData,
+          text: clean(contentRoot?.innerText).slice(0, limit),
           links
         };
       }, Math.min(remaining, 12000));
@@ -118,11 +135,18 @@ try {
         title: snapshot.title,
         accessStatus,
         fetchedAt: new Date().toISOString(),
-        contentSha256: createHash("sha256").update(snapshot.text, "utf8").digest("hex"),
+        contentSha256: createHash("sha256").update(JSON.stringify({ title: snapshot.title, description: snapshot.description, metadata: snapshot.metadata, headings: snapshot.headings, tables: snapshot.tables, structuredData: snapshot.structuredData, text: snapshot.text }), "utf8").digest("hex"),
         url: finalUrl.href,
         canonicalUrl: safeCanonical.href,
         description: snapshot.description,
+        author: snapshot.author,
+        publishedAt: snapshot.publishedAt,
+        siteName: snapshot.siteName,
+        language: snapshot.language,
+        metadata: snapshot.metadata,
         headings: snapshot.headings,
+        tables: snapshot.tables,
+        structuredData: snapshot.structuredData,
         text: snapshot.text,
         textCharacters: snapshot.text.length,
         httpStatus: response?.status() ?? null,
