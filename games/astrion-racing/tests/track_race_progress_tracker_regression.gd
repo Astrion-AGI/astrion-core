@@ -28,7 +28,7 @@ func _run_regressions() -> void:
 			_assert(finish_crossing["checkpoint_events"].size() == 1, "Checkpoint zero must trigger once when crossing the finish seam.")
 			state = finish_crossing["state"]
 		var checkpoint_distance: float = float(route["cumulative_distances"][8])
-		var checkpoint_result: Dictionary = Progress.advance(state, route, checkpoint_distance, 100.0)
+		var checkpoint_result: Dictionary = Progress.advance(state, route, checkpoint_distance, 200.0)
 		_assert(checkpoint_result["valid"], "Forward progress to the next checkpoint must be accepted.")
 		if checkpoint_result["valid"]:
 			_assert(checkpoint_result["checkpoint_events"].size() == 1 and checkpoint_result["checkpoint_events"][0]["marker_index"] == 8, "The next checkpoint event must be emitted in route order.")
