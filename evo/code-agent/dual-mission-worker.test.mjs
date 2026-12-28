@@ -277,7 +277,7 @@ test("an expired lease cannot be completed by a handler that outlives its lease;
   });
   const stale = await staleWorker.runSprint(snapshot.sprintId, { now });
   assert.equal(stale.completed, 0);
-  assert.ok(stale.outcomes.every(item => item.outcome === "persistence_blocked"));
+  assert.ok(stale.outcomes.every(item => item.outcome === "skipped_stale_lease"));
   assert.ok(row.snapshot.tasks.every(task => task.status === "leased"));
 
   const recoveredWorker = createDualMissionWorker({
