@@ -481,3 +481,11 @@ running:
 This fallback makes the two-track discipline usable immediately while the
 persistent runtime remains safely staged. It does not change production data,
 schema, secrets, repository variables, or activation gates.
+
+## Fair recovery scheduling — 2026-12-28
+
+The DMP worker now selects active sprints in owner-rotating passes within the bounded candidate window returned by the store (up to 50 oldest active rows). It preserves oldest-first order within each owner and selects one sprint per owner before selecting a second sprint for any owner. Rows whose requested owner does not match the persisted snapshot owner are excluded. This reduces single-owner monopolization within each retrieved batch; it does not claim global fairness beyond the store's 50-row candidate window.
+
+The new regression verifies the owner rotation order and rejects cross-owner rows. DMP runtime workflow #310 (52341122028) passed 87/87 tests, 0 failures, including the existing durable GUARDIAN receipt recovery and the new owner-rotation regression. Exact code-bearing head: 65c771c2c7d2fe79ba7ce626bd79b898eaf40b8c.
+
+This remains code-level verification. It does not demonstrate a live multi-tenant Supabase cycle, independent backup/restore, migration application, or hosted DMP activation. Production gates remain false and unchanged.
