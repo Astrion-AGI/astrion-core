@@ -86,7 +86,7 @@ try {
       const finalUrl = await validateRemoteUrl(page.url());
       const contentType = response?.headers()?.["content-type"] || "";
       if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
-        errors.push({ url: finalUrl.href, error: "Skipped non-HTML response." });
+        errors.push({ url: finalUrl.href, source: next.source, error: "Skipped non-HTML response." });
         continue;
       }
 
@@ -140,6 +140,7 @@ try {
     } catch (error) {
       errors.push({
         url: next.url,
+        source: next.source,
         error: String(error?.message || error).slice(0, 400)
       });
     }
