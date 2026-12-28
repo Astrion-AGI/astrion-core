@@ -20,6 +20,9 @@ const STEERING_RATE := 2.0
 const TAU := PI * 2.0
 const BicycleDynamics = preload("res://scripts/lab/bicycle_dynamics.gd")
 const RaceMinimapScript = preload("res://scripts/ui/race_minimap.gd")
+const SignatureCircuitDefinitionScript = preload("res://scripts/track/signature_circuit_definition.gd")
+const SignatureCircuitRuntimeScript = preload("res://scripts/track/signature_circuit_runtime.gd")
+const TrackFactoryRuntimeScript = preload("res://scripts/track/track_factory_runtime.gd")
 const RaceRecordStore = preload("res://scripts/race_record_store.gd")
 const RacingAudio = preload("res://scripts/audio/procedural_racing_audio.gd")
 const PHYSICS_STEP := 1.0 / 60.0
@@ -32,6 +35,11 @@ const AI_SPEED_PROFILE_MAX_ACCEL := 8.0
 const AI_SPEED_PROFILE_MAX_BRAKE := 9.0
 const AI_SPEED_PROFILE_TOP_SPEED := 62.0
 
+var active_track_id := "night_city_circuit"
+var active_track_definition: Dictionary = {}
+var active_route_sampler: RefCounted
+var active_route_min_curvature_radius := 1.0
+var active_route_max_curvature_radius := 1.0
 var speed := 0.0
 var steering := 0.0
 var track_angle := 0.0
@@ -786,25 +794,29 @@ static func sample_ai_speed_profile(profile: Array[float], progress_angle: float
 func _ready() -> void:
 	opponent_speed_profiles.clear()
 	opponent_driver_performance.clear()
+	_configure_active_track()
+	print("ASTRION active circuit: %s" % active_track_id)
 	for driver_index in range(opponent_speeds.size()):
 		var driver_performance := calculate_ai_driver_performance(driver_index)
 		opponent_driver_performance.append(driver_performance)
-		opponent_speed_profiles.append(calculate_ai_cyclic_speed_profile(
+		opponent_speed_profiles.append(_build_active_ai_speed_profile(
 			AI_SPEED_PROFILE_SAMPLES,
 			driver_performance["lateral_acceleration"],
 			driver_performance["acceleration"],
 			driver_performance["braking"],
 			driver_performance["top_speed"]
 		))
-	var saved_track_records := RaceRecordStore.load_track_records("night_city_circuit")
+	var saved_track_records := RaceRecordStore.load_track_records(active_track_id)
 	best_lap_time = float(saved_track_records.get("best_lap", -1.0))
 	var saved_sector_times: Array = saved_track_records.get("best_sectors", [])
 	for sector_index in range(mini(best_sector_times.size(), saved_sector_times.size())):
 		best_sector_times[sector_index] = float(saved_sector_times[sector_index])
 	physics_parameters["max_speed"] = MAX_SPEED
 	physics_state = BicycleDynamics.default_state()
-	physics_state["position"] = Vector2(0.0, -TRACK_RADIUS_Z)
-	physics_state["heading"] = PI * 0.5
+	var initial_track_point := _oval_point(-PI * 0.5)
+	var initial_track_tangent := _oval_tangent(-PI * 0.5)
+	physics_state["position"] = Vector2(initial_track_point.x, initial_track_point.z)
+	physics_state["heading"] = atan2(initial_track_tangent.z, initial_track_tangent.x)
 	_build_world()
 	_build_track()
 	_build_scenery()
@@ -873,6 +885,9 @@ func _build_world() -> void:
 	add_child(sun)
 
 func _build_track() -> void:
+	if active_route_sampler != null:
+		_build_signature_track()
+		return
 	var ground := MeshInstance3D.new()
 	var ground_mesh := PlaneMesh.new()
 	ground_mesh.size = Vector2(600.0, 600.0)
@@ -944,6 +959,68 @@ func _build_track() -> void:
 	var finish_line := MeshInstance3D.new()
 	finish_line.mesh = _make_finish_line_mesh()
 	finish_line.material_override = _material(Color(0.96, 0.96, 0.9), 0.5)
+	add_child(finish_line)
+
+func _build_signature_track() -> void:
+	var ground := MeshInstance3D.new()
+	var ground_mesh := PlaneMesh.new()
+	ground_mesh.size = Vector2(1100.0, 1100.0)
+	ground.mesh = ground_mesh
+	ground.name = "ASTRIONHarbourlineTerrain"
+	ground.position.y = -30.0
+	var terrain_shader := load("res://materials/terrain.gdshader") as Shader
+	var terrain_material := ShaderMaterial.new()
+	terrain_material.shader = terrain_shader
+	ground.material_override = terrain_material
+	add_child(ground)
+
+	var red_kerb := _material(Color(0.92, 0.075, 0.055), 0.78)
+	red_kerb.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var white_kerb := _material(Color(0.96, 0.96, 0.91), 0.78)
+	white_kerb.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var runoff_material := _material(Color(0.19, 0.23, 0.27), 0.94)
+	runoff_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var generated: Dictionary = TrackFactoryRuntimeScript.build(active_track_definition, {
+		"subdivisions_per_segment": 2,
+		"road_material": _build_asphalt_material(),
+		"kerb_red_material": red_kerb,
+		"kerb_white_material": white_kerb,
+		"runoff_material": runoff_material,
+		"runoff_width": 6.0,
+		"stripe_length": 3.0,
+		"gate_height": 7.0
+	})
+	if not generated.get("valid", false):
+		push_error("Harbourline runtime circuit generation failed: %s" % str(generated.get("errors", [])))
+		return
+	var circuit_root: Node3D = generated["root"]
+	circuit_root.name = "ASTRIONHarbourlinePlayableCircuit"
+	add_child(circuit_root)
+
+	var barriers := MeshInstance3D.new()
+	barriers.name = "HarbourlineSafetyBarriers"
+	barriers.mesh = _make_barrier_mesh()
+	var barrier_material := _material(Color(0.62, 0.68, 0.74), 0.58)
+	barrier_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	barriers.material_override = barrier_material
+	add_child(barriers)
+
+	var edge_lines := MeshInstance3D.new()
+	edge_lines.name = "HarbourlineTrackEdgeLines"
+	edge_lines.mesh = _make_track_edge_lines_mesh()
+	edge_lines.material_override = _material(Color(0.98, 0.98, 0.93), 0.58)
+	add_child(edge_lines)
+
+	var start_grid := MeshInstance3D.new()
+	start_grid.name = "HarbourlineStartGrid"
+	start_grid.mesh = _make_start_grid_mesh()
+	start_grid.material_override = _material(Color(0.98, 0.98, 0.94), 0.52)
+	add_child(start_grid)
+
+	var finish_line := MeshInstance3D.new()
+	finish_line.name = "HarbourlineFinishLine"
+	finish_line.mesh = _make_finish_line_mesh()
+	finish_line.material_override = _material(Color(0.98, 0.98, 0.94), 0.5)
 	add_child(finish_line)
 
 func _build_asphalt_material() -> Material:
@@ -1199,19 +1276,109 @@ static func calculate_track_elevation_slope(angle: float) -> float:
 	return TRACK_ELEVATION_MAJOR * cos(angle) + TRACK_ELEVATION_MINOR * 3.0 * cos(angle * 3.0)
 
 static func calculate_track_bank(angle: float) -> float:
-	# A restrained 3-degree banking envelope supports the visual racing line without destabilizing arcade handling.
+	# Legacy oval banking remains available to the original circuit and pure regressions.
 	return sin(angle * 2.0) * TRACK_BANK_AMPLITUDE
 
+func _configure_active_track() -> void:
+	var requested_track := OS.get_environment("ASTRION_TRACK_ID").strip_edges()
+	active_track_id = requested_track if not requested_track.is_empty() else "night_city_circuit"
+	if active_track_id != SignatureCircuitDefinitionScript.ROUTE_ID:
+		active_track_id = "night_city_circuit"
+		return
+	active_track_definition = SignatureCircuitDefinitionScript.build_definition()
+	active_track_definition["road_width"] = ROAD_WIDTH
+	active_route_sampler = SignatureCircuitRuntimeScript.new()
+	var configured: Dictionary = active_route_sampler.call("configure", active_track_definition, 2)
+	if not configured.get("valid", false):
+		push_error("Harbourline runtime route configuration failed: %s" % str(configured.get("errors", [])))
+		active_route_sampler = null
+		active_track_id = "night_city_circuit"
+		return
+	active_route_min_curvature_radius = 1.0e6
+	active_route_max_curvature_radius = 0.0
+	for sample_index in range(128):
+		var radius := float(active_route_sampler.call("curvature_radius_at_progress", float(sample_index) / 128.0))
+		active_route_min_curvature_radius = minf(active_route_min_curvature_radius, radius)
+		active_route_max_curvature_radius = maxf(active_route_max_curvature_radius, radius)
+
+func _track_progress_for_angle(angle: float) -> float:
+	return fposmod(angle + PI * 0.5, TAU) / TAU
+
+func _track_local_radius(angle: float) -> float:
+	if active_route_sampler != null:
+		return float(active_route_sampler.call("average_radius"))
+	var derivative := Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle))
+	return maxf(derivative.length(), 1.0)
+
+func _active_track_bank(angle: float) -> float:
+	if active_route_sampler != null:
+		return float(active_route_sampler.call("bank_radians_at_progress", _track_progress_for_angle(angle)))
+	return calculate_track_bank(angle)
+
+func _active_curvature_radius(progress_angle: float) -> float:
+	if active_route_sampler != null:
+		return float(active_route_sampler.call("curvature_radius_at_progress", fposmod(progress_angle, TAU) / TAU))
+	return _track_local_radius(progress_angle - PI * 0.5)
+
+func _active_ai_corner_speed_limit(progress_angle: float, lateral_acceleration_limit: float) -> float:
+	if lateral_acceleration_limit <= 0.0:
+		return 0.0
+	return sqrt(maxf(_active_curvature_radius(progress_angle), 0.0) * lateral_acceleration_limit)
+
+func _active_ai_apex_offset(progress_angle: float, maximum_shift: float = 1.1) -> float:
+	if active_route_sampler == null:
+		return calculate_ai_apex_offset(progress_angle, maximum_shift)
+	var radius := _active_curvature_radius(progress_angle)
+	var tight := maxf(active_route_min_curvature_radius, 1.0)
+	var broad := maxf(active_route_max_curvature_radius, tight + 1.0)
+	var weight := clampf((1.0 / maxf(radius, 1.0) - 1.0 / broad) / (1.0 / tight - 1.0 / broad), 0.0, 1.0)
+	return -clampf(maximum_shift, 0.0, 1.5) * weight
+
+func _build_active_ai_speed_profile(sample_count: int, lateral_acceleration_limit: float, acceleration_limit: float, braking_limit: float, top_speed: float) -> Array[float]:
+	if active_route_sampler == null:
+		return calculate_ai_cyclic_speed_profile(sample_count, lateral_acceleration_limit, acceleration_limit, braking_limit, top_speed)
+	var count := clampi(sample_count, 16, 512)
+	var profile: Array[float] = []
+	var segment_distance := float(active_route_sampler.call("average_radius")) * TAU / float(count)
+	for index in range(count):
+		var progress := float(index) / float(count)
+		var radius := float(active_route_sampler.call("curvature_radius_at_progress", progress))
+		profile.append(minf(maxf(top_speed, 0.0), sqrt(maxf(radius, 0.0) * maxf(lateral_acceleration_limit, 0.0))))
+	var max_acceleration := maxf(acceleration_limit, 0.0)
+	var max_braking := maxf(braking_limit, 0.0)
+	for sweep in range(24):
+		var changed := false
+		for index in range(count):
+			var next_index := (index + 1) % count
+			var reachable := sqrt(maxf(profile[index] * profile[index] + 2.0 * max_acceleration * segment_distance, 0.0))
+			if profile[next_index] > reachable + 0.0001:
+				profile[next_index] = reachable
+				changed = true
+		for index in range(count - 1, -1, -1):
+			var next_index := (index + 1) % count
+			var braking_speed := sqrt(maxf(profile[next_index] * profile[next_index] + 2.0 * max_braking * segment_distance, 0.0))
+			if profile[index] > braking_speed + 0.0001:
+				profile[index] = braking_speed
+				changed = true
+		if not changed:
+			break
+	return profile
+
 func _oval_point(angle: float) -> Vector3:
+	if active_route_sampler != null:
+		return active_route_sampler.call("point_at_progress", _track_progress_for_angle(angle))
 	return Vector3(TRACK_RADIUS_X * cos(angle), calculate_track_elevation(angle), TRACK_RADIUS_Z * sin(angle))
 
 func _oval_tangent(angle: float) -> Vector3:
+	if active_route_sampler != null:
+		return active_route_sampler.call("tangent_at_progress", _track_progress_for_angle(angle))
 	return Vector3(-TRACK_RADIUS_X * sin(angle), calculate_track_elevation_slope(angle), TRACK_RADIUS_Z * cos(angle)).normalized()
 
 func _oval_side(angle: float) -> Vector3:
+	if active_route_sampler != null:
+		return active_route_sampler.call("side_at_progress", _track_progress_for_angle(angle))
 	var tangent := _oval_tangent(angle)
 	# Positive lateral offset and positive steering both mean the driver's left.
-	# Rotate the horizontal left vector around the 3D tangent to form the banked road cross-section.
 	var flat_side := Vector3(tangent.z, 0.0, -tangent.x).normalized()
 	return flat_side.rotated(tangent, calculate_track_bank(angle)).normalized()
 
@@ -1844,7 +2011,7 @@ func _build_venue() -> void:
 func _build_start_arch() -> void:
 	var arch := Node3D.new()
 	arch.name = "ASTRIONStartFinishArch"
-	arch.position = Vector3(0.0, 0.0, -TRACK_RADIUS_Z)
+	arch.position = _oval_point(-PI * 0.5)
 	add_child(arch)
 	var pillar_material := _material(Color(0.025, 0.045, 0.075), 0.32)
 	pillar_material.metallic = 0.55
@@ -2728,8 +2895,8 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
 	var base_lane := calculate_ai_lane_offset(opponent_offsets[index], traffic_angle, float(index) * 2.1)
-	base_lane += calculate_ai_apex_offset(traffic_angle, calculate_ai_driver_apex_shift(index))
-	var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(traffic_angle - PI * 0.5), 0.0, TRACK_RADIUS_Z * cos(traffic_angle - PI * 0.5)).length(), 1.0)
+	base_lane += _active_ai_apex_offset(traffic_angle, calculate_ai_driver_apex_shift(index))
+	var local_radius := _track_local_radius(traffic_angle - PI * 0.5)
 	var player_gap := wrapf(track_angle - traffic_angle, -PI, PI) * local_radius
 	var nearby_offsets: Array[float] = []
 	var nearby_gaps: Array[float] = []
@@ -2782,7 +2949,7 @@ func _update_opponent_pose(index: int, delta: float = 0.0, traffic_angles: Array
 	else:
 		opponent_lane_offsets[index] = target_lane
 	var lane_velocity := (opponent_lane_offsets[index] - current_lane) / delta if delta > 0.0 else 0.0
-	var target_roll := calculate_ai_chassis_roll(lane_velocity) + calculate_track_bank(angle)
+	var target_roll := calculate_ai_chassis_roll(lane_velocity) + _active_track_bank(angle)
 	var target_steer := calculate_ai_front_wheel_steer(lane_velocity)
 	for wheel in opponent_front_wheel_meshes[index]:
 		wheel.rotation.y = lerpf(wheel.rotation.y, target_steer, clampf(delta * 10.0, 0.0, 1.0)) if delta > 0.0 else target_steer
@@ -2805,8 +2972,7 @@ func _update_opponent_poses(delta: float) -> void:
 	for index in range(opponent_cars.size()):
 		var driver_personality := calculate_ai_driver_personality(index)
 		var angle := angle_snapshot[index] - PI * 0.5
-		var derivative := Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle))
-		var local_radius := maxf(derivative.length(), 1.0)
+		var local_radius := _track_local_radius(angle)
 		var draft_bonus := 0.0
 		var overtake_bonus := 0.0
 		var traffic_brake := 0.0
@@ -2838,12 +3004,12 @@ func _update_opponent_poses(delta: float) -> void:
 		var driver_performance: Dictionary = opponent_driver_performance[index]
 		var skill_factor := calculate_ai_skill_factor(race_elapsed, index)
 		# Slow for the circuit's tighter elliptical bends; apply the driver's live pace rhythm to grip.
-		var corner_speed_limit := calculate_ai_corner_speed_limit(angle_snapshot[index])
+		var corner_speed_limit := _active_ai_corner_speed_limit(angle_snapshot[index], float(driver_performance["lateral_acceleration"]))
 		if index < opponent_speed_profiles.size():
 			corner_speed_limit = sample_ai_speed_profile(opponent_speed_profiles[index], angle_snapshot[index])
 		corner_speed_limit *= sqrt(skill_factor)
 		var opponent_wet_grip := traffic_surface_grip
-		var ai_corner_load := clampf((speed_snapshot[index] * speed_snapshot[index] / local_radius) / 24.0, 0.0, 1.0)
+		var ai_corner_load := clampf((speed_snapshot[index] * speed_snapshot[index] / _active_curvature_radius(angle_snapshot[index])) / 24.0, 0.0, 1.0)
 		var ai_brake_demand := clampf(traffic_brake, 0.0, 1.0)
 		opponent_tire_wear[index] = clampf(opponent_tire_wear[index] + calculate_ai_tire_wear_rate(speed_snapshot[index], ai_corner_load, ai_brake_demand) * calculate_tire_compound_wear_multiplier(opponent_tire_compounds[index]) * delta, 0.0, 100.0)
 		opponent_tire_temperature[index] = calculate_ai_tire_temperature_step(opponent_tire_temperature[index], ai_corner_load, ai_brake_demand, speed_snapshot[index], delta)
@@ -2891,7 +3057,7 @@ func _update_near_miss_rewards(delta: float) -> void:
 	near_miss_flash_remaining = maxf(near_miss_flash_remaining - delta, 0.0)
 	near_miss_label.visible = near_miss_flash_remaining > 0.0
 	for index in range(opponent_cars.size()):
-		var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(opponent_angles[index] - PI * 0.5), 0.0, TRACK_RADIUS_Z * cos(opponent_angles[index] - PI * 0.5)).length(), 1.0)
+		var local_radius := _track_local_radius(opponent_angles[index] - PI * 0.5)
 		var gap_ahead := wrapf(opponent_angles[index] - track_angle, -PI, PI) * local_radius
 		var previous_gap := previous_opponent_pass_gaps[index]
 		var lateral_gap := absf(lateral_offset - opponent_lane_offsets[index])
@@ -2917,7 +3083,7 @@ func _get_race_position() -> int:
 func _get_race_gap_text() -> String:
 	if not race_started or race_finished or speed < 2.0:
 		return "GAP --"
-	var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(track_angle - PI * 0.5), 0.0, TRACK_RADIUS_Z * cos(track_angle - PI * 0.5)).length(), 1.0)
+	var local_radius := _track_local_radius(track_angle - PI * 0.5)
 	return format_nearest_race_gap(track_angle, opponent_angles, speed, local_radius, opponent_actual_speeds)
 
 func _add_ellipsoid_part(parent: Node3D, part_name: String, size: Vector3, position: Vector3, color: Color, roughness: float, metallic: float = 0.0) -> MeshInstance3D:
@@ -3151,6 +3317,8 @@ func _build_hud() -> void:
 	race_minimap.custom_minimum_size = Vector2(160.0, 112.0)
 	race_minimap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	minimap_panel.add_child(race_minimap)
+	if active_route_sampler != null:
+		race_minimap.call("set_route_definition", active_route_definition)
 
 	var steering_group := HBoxContainer.new()
 	steering_group.anchor_top = 1.0
@@ -3380,7 +3548,7 @@ func _restart_race() -> void:
 func _calculate_player_slipstream_multiplier() -> float:
 	var best_multiplier := 1.0
 	var angle := track_angle - PI * 0.5
-	var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle)).length(), 1.0)
+	var local_radius := _track_local_radius(angle)
 	for index in range(opponent_angles.size()):
 		var distance_ahead := wrapf(opponent_angles[index] - track_angle, -PI, PI) * local_radius
 		var lateral_gap := absf(lateral_offset - opponent_lane_offsets[index])
@@ -3392,8 +3560,7 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 	physics_accumulator += minf(delta, 0.1)
 	while physics_accumulator + 0.0000001 >= PHYSICS_STEP:
 		var angle := track_angle - PI * 0.5
-		var derivative := Vector3(-TRACK_RADIUS_X * sin(angle), 0.0, TRACK_RADIUS_Z * cos(angle))
-		var local_radius := maxf(derivative.length(), 1.0)
+		var local_radius := _track_local_radius(angle)
 		# The validated bicycle model supplies mass, engine force, braking and aerodynamic drag.
 		# Lateral control stays in track coordinates so the player always races the oval.
 		physics_state["position"] = Vector2.ZERO
@@ -3484,7 +3651,7 @@ func _update_car_pose(delta: float) -> void:
 		previous_speed = speed
 	var grade_pitch := atan2(tangent.y, Vector2(tangent.x, tangent.z).length())
 	var target_pitch := calculate_chassis_pitch(longitudinal_acceleration) + grade_pitch
-	var target_roll := calculate_chassis_roll(steering, lateral_velocity) + calculate_track_bank(angle)
+	var target_roll := calculate_chassis_roll(steering, lateral_velocity) + _active_track_bank(angle)
 	var response := clampf(delta * 5.5, 0.0, 1.0)
 	chassis_pitch = lerpf(chassis_pitch, target_pitch, response)
 	chassis_roll = lerpf(chassis_roll, target_roll, response)
@@ -3638,7 +3805,7 @@ func _process(delta: float) -> void:
 		var finished_lap_time := race_elapsed - lap_started_at
 		if best_lap_time < 0.0 or finished_lap_time < best_lap_time:
 			best_lap_time = finished_lap_time
-			RaceRecordStore.save_track_records("night_city_circuit", best_lap_time, best_sector_times)
+			RaceRecordStore.save_track_records(active_track_id, best_lap_time, best_sector_times)
 		lap_started_at = race_elapsed
 
 	var lap_number := completed_laps + 1
