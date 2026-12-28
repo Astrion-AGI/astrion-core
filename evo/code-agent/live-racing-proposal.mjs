@@ -10,14 +10,28 @@ import { selectLatestRacingValidationRuns } from "./racing-ci-evidence.mjs";
 
 const repository = "Astrion-AGI/astrion-core";
 const sourceDir = process.env.ASTRION_RACING_SOURCE_DIR || "racing-source";
-const sourceRef = process.env.ASTRION_RACING_SOURCE_REF || "feat/racing-ai-wet-traffic-braking";
-const DEFAULT_OBJECTIVE = "Review the latest ASTRION Racing source and propose one highest-impact, evidence-supported gameplay, AI, visual or performance improvement with deterministic regression coverage. Preserve original ASTRION identity, mobile performance and existing safety constraints.";
+// This ref is the latest validated circuit-factory stack, not the legacy oval branch.
+const sourceRef = process.env.ASTRION_RACING_SOURCE_REF || "feat/racing-route-race-progress";
+const ALLOWED_SOURCE_REFS = new Set(["feat/racing-ai-wet-traffic-braking", "feat/racing-route-race-progress"]);
+const DEFAULT_OBJECTIVE = "Inspect the current generalized ASTRION Racing circuit factory and propose one bounded, highest-impact improvement to circuit geometry, runtime composition, scenery batching, racing-line integration or deterministic validation. Include a measurable regression test. Do not redesign existing interfaces without evidence.";
 const objective = String(process.env.ASTRION_RACING_OBJECTIVE || DEFAULT_OBJECTIVE).trim();
 if (!objective || objective.length > 1000) throw new Error("ASTRION Racing objective must contain 1–1000 characters.");
-if (!/^[A-Za-z0-9._/-]{1,120}$/.test(sourceRef) || sourceRef.includes("..") || sourceRef.startsWith("-")) {
+if (!ALLOWED_SOURCE_REFS.has(sourceRef) || !/^[A-Za-z0-9._/-]{1,120}$/.test(sourceRef) || sourceRef.includes("..") || sourceRef.startsWith("-")) {
   throw new Error("Invalid Racing source ref.");
 }
 if (!process.env.GITHUB_TOKEN) throw new Error("GitHub read-only token is required to verify source CI evidence.");
+
+// Exact source set: the shared contract, geometry/runtime stages, batching and their regression.
+const relativePaths = [
+  "games/astrion-racing/scripts/track/track_definition.gd",
+  "games/astrion-racing/scripts/track/track_spline_sampler.gd",
+  "games/astrion-racing/scripts/track/track_mesh_generator.gd",
+  "games/astrion-racing/scripts/track/track_runoff_generator.gd",
+  "games/astrion-racing/scripts/track/scenery_anchor_generator.gd",
+  "games/astrion-racing/scripts/track/scenery_batch_planner.gd",
+  "games/astrion-racing/scripts/track/track_factory_runtime.gd",
+  "games/astrion-racing/tests/track_factory_runtime_regression.gd"
+];
 
 const baseSha = execFileSync("git", ["-C", sourceDir, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const checkUrl = "https://api.github.com/repos/" + repository + "/commits/" + baseSha + "/check-runs?per_page=100";
@@ -36,10 +50,6 @@ const evidence = racingChecks.map(item =>
   item.name + ": " + item.conclusion + " — " + item.html_url + " (source " + baseSha + ")"
 );
 
-const relativePaths = [
-  "games/astrion-racing/scripts/main.gd",
-  "games/astrion-racing/tests/racing_regression.gd"
-];
 const rawFiles = await Promise.all(relativePaths.map(async filePath => ({
   path: filePath,
   content: await readFile(path.join(sourceDir, filePath), "utf8")
@@ -50,12 +60,11 @@ for (const file of rawFiles) {
     Buffer.from("blob " + body.length + "\0"), body
   ])).digest("hex");
 }
-let reviewBudget = 6500;
+// Allocate review space per source file so no late file is left with a zero-byte excerpt budget.
+const perFileReviewBudget = Math.floor(6400 / rawFiles.length);
 const excerpts = new Map();
-for (const file of [...rawFiles].sort((a, b) => Buffer.byteLength(a.content, "utf8") - Buffer.byteLength(b.content, "utf8"))) {
-  const selected = extractReviewExcerpts(file.content, objective, reviewBudget);
-  reviewBudget -= selected.reduce((sum, item) => sum + Buffer.byteLength(item, "utf8"), 0);
-  excerpts.set(file.path, selected);
+for (const file of rawFiles) {
+  excerpts.set(file.path, extractReviewExcerpts(file.content, objective, perFileReviewBudget));
 }
 const sourceSnapshot = {
   repository,
@@ -78,7 +87,7 @@ for (const usageFile of ["clod-usage.jsonl", "cloudflare-usage.jsonl"]) {
   await writeFile(usagePath, currentDay.length ? currentDay.join("\n") + "\n" : "", { mode: 0o600 });
 }
 
-const tempDir = await mkdtemp(path.join(os.tmpdir(), "astrion-racing-live-review-"));
+const tempDir = await mkdtemp(path.join(os.tmpdir(), "astrion-circuit-live-review-"));
 try {
   const store = createCoordinatorStore({
     filePath: path.join(tempDir, "review-ledger.jsonl"),
@@ -89,7 +98,7 @@ try {
     task: {
       domain: "racing",
       objective,
-      context: "Target the current three-opponent Godot oval-race implementation in main.gd. Difficulty presets are configured by _set_difficulty; _update_opponent_poses advances opponent_angles using opponent_speeds. Preserve the low-end Samsung Galaxy A07 target. Existing CI evidence is attached and verified against this exact source commit.",
+      context: "Review the generalized circuit production chain from the exact supplied source snapshot: TrackDefinition Dictionary validation/fingerprinting -> TrackSplineSampler -> TrackMeshGenerator road/kerb/barrier/checkpoint geometry -> TrackRunoffGenerator -> SceneryAnchorGenerator -> SceneryBatchPlanner -> TrackFactoryRuntime composition. The supplied runtime regression is the test baseline. Identify interface mismatches, geometric edge cases, determinism/performance risks and missing regression coverage. Reuse existing contracts and generators; do not invent replacement Resource/Node architectures. Preserve original ASTRION identity, Android performance and owner approval boundaries.",
       evidence
     },
     sourceSnapshot,
