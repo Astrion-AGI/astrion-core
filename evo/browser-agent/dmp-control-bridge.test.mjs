@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
 import { createAstrionRuntimeCapabilityRegistry } from "../code-agent/astrion-agent-registry.mjs";
+import { transitionEngineeringTask } from "../code-agent/engineering-orchestrator.mjs";
 
 const owner = "00000000-0000-4000-8000-000000000001";
 const descriptor = (prefix, objective) => ({
@@ -116,4 +117,31 @@ test("fails closed when Mission B targets a documented or non-runnable role", as
     founder: descriptor("founder-racing", "Founder task."),
     agentImprovement: { ...descriptor("agent-racing", "Improve E.V.O."), domain: "racing" }
   }), /Mission B must target/);
+});
+
+test("resumes after owner approval, runs tests and Guardian-verifies both missions", async () => {
+  const { bridge, engineeringTaskStore, sprintStore } = fixture({ testsPass: true });
+  await bridge.start({
+    sprintId: "dmp-bridge-resume-001",
+    founderMissionId: "dmp-bridge-founder-010",
+    agentImprovementMissionId: "dmp-bridge-agent-010",
+    founder: descriptor("founder-resume", "Deliver the founder request."),
+    agentImprovement: descriptor("agent-resume", "Improve E.V.O. engineering capabilities.")
+  });
+  for (const taskId of ["founder-resume-engineering", "agent-resume-engineering"]) {
+    const stored = await engineeringTaskStore.get(taskId);
+    const executing = transitionEngineeringTask(stored.snapshot, {
+      to: "executing", actor: "owner", message: "Owner approved the reviewed proposal."
+    });
+    const testing = transitionEngineeringTask(executing, {
+      to: "testing", actor: "evo", message: "Owner-approved workspace changes were applied."
+    });
+    await engineeringTaskStore.save(testing, stored.revision);
+  }
+  const resumed = await bridge.resume("dmp-bridge-resume-001", { now: Date.now() + 301_000 });
+  assert.equal(resumed.completed, 2);
+  const status = await bridge.status("dmp-bridge-resume-001");
+  assert.ok(status.tasks.every(task => task.status === "completed"));
+  const persisted = await sprintStore.get("dmp-bridge-resume-001", owner);
+  assert.ok(persisted.snapshot.events.some(event => event.type === "task_transition" && event.to === "completed"));
 });
