@@ -522,3 +522,12 @@ A final catalog probe also confirms `private.evo_dmp_sprints`, `private.evo_dmp_
 - No workflow run has yet been returned for the new migration-contract test head. Its assertions are therefore pending CI verification; the 88/88 result above does not include this newly added test.
 - The new contract test is static SQL policy validation. It is not a substitute for applying the migrations to an isolated PostgreSQL/Supabase test database and exercising the RPCs under real roles.
 - Fresh Supabase security advisor results still report four authenticated-callable SECURITY DEFINER RPC warnings and leaked-password protection disabled. The warnings are not cleared by the staged DMP SQL tests; no Auth or production function grants were changed.
+
+
+## Isolated DMP migration and role integration — 2026-12-28
+
+- Added `evo/code-agent/dmp-migration-postgres.integration.sql` and a dedicated PostgreSQL 17 service job to the DMP workflow. The test applies both staged DMP migrations to a clean ephemeral database, then exercises sprint creation/read/update with compare-and-swap rejection, durable GUARDIAN audit append/read, table/RPC privilege boundaries, authenticated-role denial, and separation of Codespace versus hosted-controller command claiming.
+- DMP runtime workflow #340 (run `52343813046`) passed on branch head `8bf80a5692cecec73e57a60ef1808e65e8a7ce00`: **91/91 runtime tests, 0 failures**, and the new isolated PostgreSQL migration/role integration job passed.
+- ASTRION quality checks #1853 (run `52343813124`) passed, including tenant-isolation PostgreSQL tests and privileged-workflow policy lint. E.V.O. Hosted Repository Operations #119 (run `52343813186`) passed.
+- E.V.O. Browser Agent #1530 and Remote Worker #1241 were still running at the time of this record; do not mark the five-workflow suite fully green until both complete.
+- This verifies the staged SQL against an ephemeral PostgreSQL 17 database, not the live Supabase project. The live DMP migrations remain unapplied. Independent encrypted off-site backup and isolated restore, live migration-history reconciliation, hosted multi-worker execution/restart recovery, and activation gate verification remain outstanding. No production schema/data, secrets, variables, gates, merge, or deployment were changed.
