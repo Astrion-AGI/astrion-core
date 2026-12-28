@@ -24,7 +24,7 @@ function validateEvidence(evidence) {
   return JSON.parse(serialized);
 }
 
-export async function reviewDmpTaskCompletion({ task, evidence, auditStore } = {}) {
+export async function reviewDmpTaskCompletion({ task, evidence, auditStore, sprintId } = {}) {
   if (!task || typeof task !== "object" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(task.taskId || "") ||
       !["founder_delivery", "agent_improvement"].includes(task.track)) {
     throw new Error("GUARDIAN requires a valid DMP task identity and track.");
@@ -33,6 +33,8 @@ export async function reviewDmpTaskCompletion({ task, evidence, auditStore } = {
       typeof auditStore.verify !== "function" || typeof auditStore.hasRecordHash !== "function") {
     throw new Error("GUARDIAN audit persistence and record lookup are required; refusing completion.");
   }
+  const sprint = requireText(sprintId ?? task.sprintId, "sprint ID", 64);
+  if (!/^[a-z0-9][a-z0-9-]{7,63}$/.test(sprint)) throw new Error("GUARDIAN requires a valid DMP sprint ID.");
   const safeEvidence = validateEvidence(evidence);
   const subject = {
     taskId: task.taskId,
@@ -55,6 +57,8 @@ export async function reviewDmpTaskCompletion({ task, evidence, auditStore } = {
   }
   const audit = await auditStore.append({
     kind: "dmp_task_completion_review",
+    sprintId: sprint,
+    sprintId: sprint,
     taskId: task.taskId,
     track: task.track,
     sourceHash,
@@ -68,9 +72,9 @@ export async function reviewDmpTaskCompletion({ task, evidence, auditStore } = {
   if (typeof auditRecordHash !== "string" || !/^[a-f0-9]{64}$/.test(auditRecordHash)) {
     throw new Error("GUARDIAN did not receive a durable audit receipt; refusing completion.");
   }
-  const chain = await auditStore.verify();
+  const chain = await auditStore.verify(sprint);
   if (!chain?.valid || !Number.isInteger(chain.count) || chain.count < 1 ||
-      !(await auditStore.hasRecordHash(auditRecordHash))) {
+      !(await auditStore.hasRecordHash(auditRecordHash, sprint))) {
     throw new Error("GUARDIAN audit chain is invalid or does not contain the completion receipt.");
   }
   const receipt = Object.freeze({
@@ -83,7 +87,7 @@ export async function reviewDmpTaskCompletion({ task, evidence, auditStore } = {
     decision: screened.decision,
     auditRecordHash
   });
-  issuedReceipts.set(receipt, { auditStore, taskId: task.taskId, sourceHash, evidenceHash, auditRecordHash });
+  issuedReceipts.set(receipt, { auditStore, sprintId: sprint, taskId: task.taskId, sourceHash, evidenceHash, auditRecordHash });
   return receipt;
 }
 
@@ -97,15 +101,15 @@ export async function verifyDmpGuardianReceipt(receipt, { task, evidence } = {})
     taskId: task.taskId, track: task.track, agentRole: task.agentRole, objective: task.objective
   } });
   const expectedEvidenceHash = digest(safeEvidence);
-  if (receipt.schemaVersion !== 1 || receipt.taskId !== task.taskId || receipt.track !== task.track ||
+  if (receipt.schemaVersion !== 1 || receipt.sprintId !== issued.sprintId || receipt.taskId !== task.taskId || receipt.track !== task.track ||
       receipt.sourceHash !== expectedSourceHash || receipt.evidenceHash !== expectedEvidenceHash ||
       receipt.policyVersion !== AI_GUARDIAN_POLICY.version || receipt.decision !== "allow_untrusted_data" ||
       receipt.auditRecordHash !== issued.auditRecordHash || issued.taskId !== task.taskId ||
       issued.sourceHash !== expectedSourceHash || issued.evidenceHash !== expectedEvidenceHash) {
     throw new Error("GUARDIAN rejected stale, mismatched or modified DMP completion evidence.");
   }
-  const chain = await issued.auditStore.verify();
-  if (!chain?.valid || !(await issued.auditStore.hasRecordHash(receipt.auditRecordHash))) {
+  const chain = await issued.auditStore.verify(issued.sprintId);
+  if (!chain?.valid || !(await issued.auditStore.hasRecordHash(receipt.auditRecordHash, issued.sprintId))) {
     throw new Error("GUARDIAN audit receipt is no longer present in a valid audit chain.");
   }
   return Object.freeze({ verified: true, policyVersion: AI_GUARDIAN_POLICY.version, taskId: task.taskId, auditRecordHash: receipt.auditRecordHash, authority: "none" });
