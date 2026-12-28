@@ -151,7 +151,7 @@ export function validateControlCommand(row) {
     const allowedExtensions = new Set([".gd", ".tscn", ".tres", ".gdshader", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml"]);
     const paths = payload.paths;
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
-        !["engineering", "racing"].includes(payload.domain) ||
+        !["engineering", "product", "racing"].includes(payload.domain) ||
         !Array.isArray(paths) || paths.length < 1 || paths.length > 8 ||
         paths.some(filePath => typeof filePath !== "string" ||
           !/^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(filePath) ||
@@ -162,6 +162,7 @@ export function validateControlCommand(row) {
           ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(filePath.split("/").at(-1))) ||
         new Set(paths).size !== paths.length ||
         (payload.domain === "racing" && paths.some(filePath => !filePath.startsWith("games/astrion-racing/"))) ||
+        (payload.domain === "product" && paths.some(filePath => !filePath.startsWith("product/"))) ||
         (payload.context !== undefined && (typeof payload.context !== "string" || payload.context.length > 2500)) ||
         (payload.evidence !== undefined && (!Array.isArray(payload.evidence) || payload.evidence.length > 12 ||
           payload.evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 700))) ||
