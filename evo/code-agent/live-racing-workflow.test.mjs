@@ -10,10 +10,10 @@ test("live Racing proposal workflow pins supported actions and confirms free-onl
     assert.ok(workflow.includes("ASTRION_" + provider + "_FREE_TIER_CONFIRMED: 'true'"));
   }
   assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /feat\/racing-ai-wet-traffic-braking/);
+  assert.match(workflow, /feat\\/racing-route-race-progress/);
   assert.match(workflow, /objective:/);
   assert.match(workflow, /ASTRION_RACING_OBJECTIVE:/);
-  assert.match(workflow, /permissions:\n  contents: read\n  checks: read/);
+  assert.match(workflow, /permissions:\\n  contents: read\\n  checks: read/);
   assert.doesNotMatch(workflow, /contents: write|pull-requests: write|actions: write/);
 });
 
@@ -29,7 +29,7 @@ test("live proposal inspects the generalized circuit production chain instead of
     "track_factory_runtime.gd",
     "track_factory_runtime_regression.gd"
   ]) assert.ok(source.includes(path), "missing circuit source: " + path);
-  assert.doesNotMatch(source, /scripts\\/main\\.gd|tests\\/racing_regression\\.gd|three-opponent Godot oval/);
+  assert.doesNotMatch(source, /main\\.gd|racing_regression\\.gd|three-opponent Godot oval/);
   assert.match(source, /TrackDefinition Dictionary validation/);
   assert.match(source, /TrackFactoryRuntime composition/);
 });
