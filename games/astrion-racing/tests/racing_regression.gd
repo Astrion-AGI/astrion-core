@@ -33,6 +33,7 @@ func _run_regressions() -> void:
 	assert(camera.current, "Chase camera must be the active camera.")
 	assert(is_equal_approx(camera.fov, 60.0), "Hero-car camera must retain the tighter cinematic field of view.")
 	assert(camera.position.distance_to(Vector3.ZERO) < 12.0, "Hero-car camera must keep a close chase framing.")
+	assert(camera.position.x > 1.5, "Hero-car camera must retain the three-quarter rear showcase angle.")
 
 	var hero_body := race_scene.find_child("ASTRION_GT_ContinuousSculptedBody", true, false) as MeshInstance3D
 	assert(hero_body != null and hero_body.mesh != null, "Hero GT must use its continuous sculpted body mesh.")
