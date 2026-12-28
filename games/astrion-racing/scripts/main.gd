@@ -996,6 +996,11 @@ func _build_signature_track() -> void:
 	var circuit_root: Node3D = generated["root"]
 	circuit_root.name = "ASTRIONHarbourlinePlayableCircuit"
 	add_child(circuit_root)
+	print("ASTRION Harbourline playable runtime ready: %.1f m, %d road samples, %d checkpoints" % [
+		float(active_route_sampler.call("total_length")),
+		int(generated["road_sample_count"]),
+		int(generated["checkpoint_count"])
+	])
 
 	var barriers := MeshInstance3D.new()
 	barriers.name = "HarbourlineSafetyBarriers"
