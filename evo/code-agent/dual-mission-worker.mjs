@@ -165,3 +165,27 @@ export const DMP_WORKER_POLICY = Object.freeze({
   parallelTaskExecution: true,
   noPrivilegedRepositoryOperations: true
 });
+
+export async function runActiveDmpSprints({
+  store, workerId, handlers, guardianAuditStore,
+  maxSprintsPerCycle = 5, maxClaims = 2, leaseMs = 120_000, now = Date.now()
+} = {}) {
+  if (!store || typeof store.listActive !== "function") throw new Error("Persistent active-sprint listing is required for DMP recovery.");
+  if (!Number.isInteger(maxSprintsPerCycle) || maxSprintsPerCycle < 1 || maxSprintsPerCycle > 10) {
+    throw new Error("DMP recovery batch must be between 1 and 10 sprints.");
+  }
+  const rows = await store.listActive(maxSprintsPerCycle);
+  const outcomes = [];
+  // Oldest-updated sprints are processed first; the batch is deliberately
+  // sequential so one hosted worker cannot monopolize every owner's tasks.
+  for (const row of rows) {
+    if (!row?.snapshot?.sprintId || row.requested_by !== row.snapshot.ownerId) continue;
+    const worker = createDualMissionWorker({
+      store, workerId, ownerId: row.requested_by, handlers, guardianAuditStore,
+      maxClaims, leaseMs
+    });
+    outcomes.push(await worker.runSprint(row.snapshot.sprintId, { now }));
+  }
+  return { scanned: rows.length, processed: outcomes.length, outcomes };
+}
+
