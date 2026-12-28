@@ -36,7 +36,7 @@ function fixture({ proposalAttached = true, testsPass = true, finalUrl = null } 
   };
   const sprintStore = {
     async create(snapshot) {
-      if (sprint.has(snapshot.sprintId)) throw new Error("duplicate sprint");
+      if (sprint.has(snapshot.sprintId)) { const error = new Error("duplicate sprint"); error.databaseCode = "23505"; throw error; }
       const row = { requested_by: owner, revision: snapshot.revision, snapshot: structuredClone(snapshot) };
       sprint.set(snapshot.sprintId, row); return structuredClone(row);
     },
@@ -98,6 +98,26 @@ test("starts a persistent DMP sprint with founder delivery and the next runnable
   assert.equal(status.tasks.find(task => task.track === "agent_improvement").agentRole, "EVO");
   assert.ok(status.tasks.every(task => task.status === "checkpointed"));
   assert.equal((await sprintStore.get("dmp-bridge-sprint-001", owner)).snapshot.ownerId, owner);
+});
+
+test("rejects reuse of a sprint ID when task intent changes", async () => {
+  const { bridge } = fixture();
+  const founder = descriptor("founder-reuse", "Deliver the founder request.");
+  const agentImprovement = descriptor("agent-reuse", "Improve E.V.O. engineering capabilities.");
+  await bridge.start({
+    sprintId: "dmp-bridge-reuse-001",
+    founderMissionId: "dmp-bridge-reuse-founder",
+    agentImprovementMissionId: "dmp-bridge-reuse-agent",
+    founder,
+    agentImprovement
+  });
+  await assert.rejects(() => bridge.start({
+    sprintId: "dmp-bridge-reuse-001",
+    founderMissionId: "dmp-bridge-reuse-founder",
+    agentImprovementMissionId: "dmp-bridge-reuse-agent",
+    founder: { ...founder, context: "Changed after the original sprint was persisted." },
+    agentImprovement
+  }), /bound to different missions or tasks/);
 });
 
 test("blocks a proposal that does not pass coordinated review", async () => {
