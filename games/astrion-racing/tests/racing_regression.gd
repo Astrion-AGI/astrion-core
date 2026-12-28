@@ -1,12 +1,21 @@
 extends SceneTree
 
 const RacingMain = preload("res://scripts/main.gd")
+var _failed := false
+
+func _expect(condition: bool, message: String) -> void:
+	if _failed:
+		return
+	if not condition:
+		_failed = true
+		push_error("Assertion failed: " + message)
+		quit(1)
 
 func _initialize() -> void:
 	call_deferred("_run_regressions")
 
 func _run_regressions() -> void:
-	assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, true, false), 1.0), "Left touch must steer left.")
+	_expect(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, true, false), 1.0), "Left touch must steer left.")
 	assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, false, true), -1.0), "Right touch must steer right.")
 	assert(is_equal_approx(RacingMain.resolve_steering_input(1.0, 0.0, false, false), 1.0), "Left keyboard action must steer left.")
 	assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 1.0, false, false), -1.0), "Right keyboard action must steer right.")
@@ -66,6 +75,8 @@ func _run_regressions() -> void:
 		var tread_batch := (tire_tread as MultiMeshInstance3D).multimesh
 		assert(tread_batch != null and tread_batch.instance_count == 28, "Each tire must batch 28 tread blocks.")
 
+	if _failed:
+		return
 	print("ASTRION Racing regression checks passed: controls, cinematic camera, sculpted GT body, panoramic glazing, cockpit, adaptive LED headlamps and forged wheels, brake assemblies and instanced tire tread.")
 	race_scene.queue_free()
 	quit()
