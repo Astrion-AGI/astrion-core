@@ -9,6 +9,12 @@ These utilities are an isolated production foundation. The live oval scene remai
 - `checkpoints` and `sectors` are ordered centerline sample indices.
 - `TrackDefinition.fingerprint(definition)` identifies the route and its race markers for deterministic caches.
 
+## Editor-authored route import
+`TrackCurveImporter.build(curve, road_width, sample_spacing, checkpoint_distances, sector_distances)` converts a closed editor-authored `Curve3D` into a validated versioned `TrackDefinition`.
+- It samples the baked closed curve at a bounded, near-uniform spacing and maps checkpoint/sector distances into the resulting sample indices.
+- Invalid/open curves, unsafe spacing, non-finite samples and duplicate or out-of-range markers are rejected before a definition is returned.
+- The returned route fingerprint is deterministic for identical baked curve geometry and marker settings.
+
 ## Runtime circuit composition
 `TrackFactoryRuntime.build(definition, options)` composes the validated factory outputs into a detached Node3D subtree:
 - Indexed road mesh plus matching static concave collision.
