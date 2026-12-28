@@ -32,6 +32,19 @@ func _run_regressions() -> void:
 	assert(camera != null, "Race scene must create its chase camera.")
 	assert(camera.current, "Chase camera must be the active camera.")
 
-	print("ASTRION Racing regression checks passed: steering, acceleration, braking, coasting, speed cap and active camera.")
+	var hero_body := race_scene.find_child("ASTRION_GT_ContinuousSculptedBody", true, false) as MeshInstance3D
+	assert(hero_body != null and hero_body.mesh != null, "Hero GT must use its continuous sculpted body mesh.")
+	assert(hero_body.mesh.get_surface_count() == 1, "Hero GT body must remain a single draw surface.")
+	var wheel_batches := race_scene.find_children("ForgedTenSpokeWheelBatch", "MultiMeshInstance3D", true, false)
+	assert(wheel_batches.size() == 4, "Hero GT must expose four batched forged wheel faces.")
+	for wheel_batch in wheel_batches:
+		var batch := wheel_batch as MultiMeshInstance3D
+		assert(batch.multimesh != null and batch.multimesh.instance_count == 10, "Each forged wheel must batch ten spokes.")
+	var brake_rotors := race_scene.find_children("VentilatedBrakeRotor", "MeshInstance3D", true, false)
+	var brake_calipers := race_scene.find_children("PerformanceBrakeCaliper", "MeshInstance3D", true, false)
+	assert(brake_rotors.size() == 4, "Hero GT must have four visible brake rotors.")
+	assert(brake_calipers.size() == 4, "Hero GT must have four performance brake calipers.")
+
+	print("ASTRION Racing regression checks passed: controls, camera, sculpted hero body, four batched forged wheels and brake assemblies.")
 	race_scene.queue_free()
 	quit()
