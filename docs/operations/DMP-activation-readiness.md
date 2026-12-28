@@ -402,13 +402,12 @@ ledger.
 
 The last full five-workflow verification was on code-bearing head
 `89a42b281c907fd33eb0165508ea7ec01dee2e31`; all five workflows passed.
-The following documentation-only heads recorded the recovered migration
-provenance and verification history. The latest documentation-only head is
-`9df27aec140ec4b92c00adc63365b2a88437b630`. It changes no runtime code or
-production state. The three workflows triggered by that documentation update
-(quality checks, browser-agent tests, and hosted repository operations) are
-tracked on the pull request; the DMP-runtime and remote-worker workflows are
-path-filtered and did not rerun for documentation-only changes.
+Subsequent commits only updated this readiness record with recovered
+migration provenance and verification history; no runtime code or production
+state changed. The documentation-only revisions triggered the quality,
+browser-agent, and hosted repository workflows, while the DMP-runtime and
+remote-worker workflows are path-filtered and did not rerun for documentation
+changes.
 
 PR #458 remains open and draft. No production migration, backup, restore,
 secret or repository-variable change, hosted activation, merge, or deployment
