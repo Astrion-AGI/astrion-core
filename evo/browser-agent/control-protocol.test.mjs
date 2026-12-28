@@ -411,6 +411,11 @@ test("DMP commands are routed exclusively through the authenticated hosted-contr
   const queueConstraintEnd = sql.indexOf(");", queueConstraintStart);
   assert.notEqual(queueConstraintEnd, -1, "queue command constraint must terminate");
   const queueConstraint = sql.slice(queueConstraintStart, queueConstraintEnd);
+  const baseConstraintStart = queueConstraint.indexOf("ARRAY[");
+  const baseConstraintEnd = queueConstraint.indexOf("]::text[]", baseConstraintStart);
+  assert.notEqual(baseConstraintStart, -1, "base command constraint array must exist");
+  assert.notEqual(baseConstraintEnd, -1, "base command constraint array must terminate");
+  const baseConstraint = queueConstraint.slice(baseConstraintStart, baseConstraintEnd);
 
   for (const command of commands) {
     assert.match(queueConstraint, new RegExp("'" + command + "'"));
@@ -424,6 +429,13 @@ test("DMP commands are routed exclusively through the authenticated hosted-contr
   assert.match(codespaceClaim, /command <> ALL\(lifecycle_commands \|\| controller_commands\)/);
   assert.match(hostedClaim, /command = ANY\(controller_commands\)/);
   assert.match(enqueue, /role = 'owner'/);
+  assert.doesNotMatch(enqueueAllowlist, /workspace_apply|workspace_test/,
+    "new Codespace write/test commands must not be enqueueable");
+  assert.doesNotMatch(baseConstraint, /workspace_apply|workspace_test/,
+    "new Codespace write/test commands must not pass the active queue allowlist");
+  assert.ok(queueConstraint.includes("command = ANY (ARRAY['workspace_apply','workspace_test']::text[])"));
+  assert.ok(queueConstraint.includes("status = ANY (ARRAY['completed','failed','dead_letter']::text[])"),
+    "retired commands may remain only as terminal audit rows");
   assert.match(enqueueAllowlist, /'browser_health'/,
     "passive browser health probes must remain owner-enqueueable");
   assert.ok(
