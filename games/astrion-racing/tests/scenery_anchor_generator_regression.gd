@@ -36,6 +36,19 @@ func _run_regressions() -> void:
 		var right_anchor: Dictionary = banked_result["anchors"][1]
 		_assert(right_anchor["position"].y > left_anchor["position"].y, "Positive bank must raise the right-side shoulder anchor.")
 		_assert(left_anchor["transform"].basis.y.dot(Vector3.UP) > 0.99 and right_anchor["transform"].basis.y.dot(Vector3.UP) > 0.99, "Building placement transforms must remain world-upright on banked roads.")
+	var elevated := definition.duplicate(true)
+	for index in range(COUNT):
+		var angle := TAU * float(index) / float(COUNT)
+		var point: Vector3 = elevated["centerline"][index]
+		point.y = 14.0 * sin(angle + 0.4) + 6.0 * sin(angle * 3.0 - 0.6)
+		elevated["centerline"][index] = point
+	elevated["bank_angles_degrees"] = banked["bank_angles_degrees"].duplicate()
+	var elevated_result: Dictionary = Scenery.build(elevated, 24.0, 18.0)
+	_assert(elevated_result["valid"], "Scenery anchors must generate on a banked and elevated route.")
+	if elevated_result["valid"]:
+		for anchor in elevated_result["anchors"]:
+			var up_alignment: float = anchor["transform"].basis.y.dot(Vector3.UP)
+			_assert(up_alignment > 0.999, "Roadside buildings and props must remain world-upright along elevation changes.")
 	var repeat: Dictionary = Scenery.build(definition, 24.0, 18.0)
 	if result["valid"] and repeat["valid"]:
 		_assert(result["placement_fingerprint"] == repeat["placement_fingerprint"], "Identical inputs must produce an identical placement fingerprint.")
