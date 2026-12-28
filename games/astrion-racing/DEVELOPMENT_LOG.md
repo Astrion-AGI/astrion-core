@@ -407,3 +407,7 @@
 - Updated deterministic camera regression expectations for the new framing envelope.
 - This is a composition pass, not a claim that the scene now has photorealistic assets; city architecture, road materials and lighting still need a dedicated art-quality pass and visual validation on device.
 - Validation pending CI on `feat/racing-spectral-visual-polish`; no phone reinstall requested.
+
+## 2026-12-28 — Mobile night-scene lighting pass
+- Added restrained high-threshold glow, modest color/contrast tuning and subtle non-volumetric distance fog to improve emissive fixtures, material separation and city depth without introducing volumetric effects.
+- Added deterministic scene assertions for the post-processing envelope; final visual quality and frame-time still require a real rendered-device check.
