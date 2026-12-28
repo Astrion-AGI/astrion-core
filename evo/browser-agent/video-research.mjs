@@ -135,6 +135,29 @@ export function parseYoutubePlayerResponse(raw) {
   };
 }
 
+export function parseYoutubeOembed(raw) {
+  let value = raw;
+  if (typeof raw === "string") {
+    try { value = JSON.parse(raw); } catch { return null; }
+  }
+  if (!value || typeof value !== "object") return null;
+  const thumbnailUrl = String(value.thumbnail_url || "");
+  let safeThumbnail = "";
+  try {
+    const parsed = new URL(thumbnailUrl);
+    if (parsed.protocol === "https:" && (parsed.hostname === "ytimg.com" || parsed.hostname.endsWith(".ytimg.com"))) safeThumbnail = parsed.href;
+  } catch {}
+  const title = String(value.title || "").slice(0, 300);
+  const authorName = String(value.author_name || "").slice(0, 160);
+  if (!title && !authorName && !safeThumbnail) return null;
+  return {
+    title,
+    authorName,
+    thumbnailUrl: safeThumbnail,
+    providerName: String(value.provider_name || "YouTube").slice(0, 80)
+  };
+}
+
 export function sampleVideoFrameTimes(durationSeconds, maxFrames = 3) {
   const duration = Number(durationSeconds);
   const count = Math.max(0, Math.min(3, Math.trunc(Number(maxFrames) || 0)));
