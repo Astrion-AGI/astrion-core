@@ -11,8 +11,8 @@ function required(value, label, max = 128) {
 }
 function clone(value) { return structuredClone(value); }
 function isCurrentLease(task, workerId, leaseToken, now) {
-  return task && ACTIVE.has(task.status) && task.lease?.workerId === workerId &&
-    task.lease?.token === leaseToken && task.lease.expiresAt > now;
+  return Boolean(task && task.lease && ACTIVE.has(task.status) && task.lease.workerId === workerId &&
+    task.lease.token === leaseToken && task.lease.expiresAt > now);
 }
 function isConflict(error) {
   const message = String(error?.message || error).toLowerCase();
@@ -79,7 +79,7 @@ export function createDualMissionWorker({
             taskId: task.taskId, workerId: worker, leaseToken: claim.lease.token,
             checkpoint: result.checkpoint, now
           }));
-        return { taskId: task.taskId, track: task.track, status: saved.status, outcome: "checkpointed" };
+        return { taskId: task.taskId, track: task.track, status: saved.status, outcome: saved.persisted ? "checkpointed" : "skipped_stale_lease" };
       }
       if (result.status === "completed") {
         if (!guardianAuditStore) throw new Error("DMP GUARDIAN audit store is unavailable; completion is blocked.");
@@ -89,7 +89,7 @@ export function createDualMissionWorker({
             taskId: task.taskId, workerId: worker, leaseToken: claim.lease.token,
             evidence: result.evidence, guardianReceipt, message: result.message, now
           }));
-        return { taskId: task.taskId, track: task.track, status: saved.status, outcome: "completed_guardian_verified" };
+        return { taskId: task.taskId, track: task.track, status: saved.status, outcome: saved.persisted ? "completed_guardian_verified" : "skipped_stale_lease" };
       }
       if (result.status === "running" || result.status === "blocked" || result.status === "failed") {
         const saved = await persistTaskMutation(sprintId, task.taskId, claim.lease.token, now, snapshot =>
@@ -97,7 +97,7 @@ export function createDualMissionWorker({
             taskId: task.taskId, workerId: worker, leaseToken: claim.lease.token,
             to: result.status, message: result.message || ("Handler returned " + result.status + "."), evidence: result.evidence ?? null, now
           }));
-        return { taskId: task.taskId, track: task.track, status: saved.status, outcome: result.status };
+        return { taskId: task.taskId, track: task.track, status: saved.status, outcome: saved.persisted ? result.status : "skipped_stale_lease" };
       }
       throw new Error("DMP handler returned an unsupported status.");
     } catch (error) {
