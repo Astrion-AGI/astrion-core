@@ -43,7 +43,7 @@ func _run_regressions() -> void:
 					_assert(not hinted["used_fallback"], "A current segment hint must avoid the global fallback.")
 					_assert(hinted["search_segments"] <= 33, "Hinted projection must inspect a bounded local segment window.")
 					_assert(absf(hinted["distance"] - nearest["distance"]) < 0.01, "Hinted projection must match the full nearest-route result.")
-				var wrong_hint := (int(sample["sample_index"]) + route["sample_count"] / 2) % route["sample_count"]
+				var wrong_hint: int = (int(sample["sample_index"]) + int(int(route["sample_count"]) / 2.0)) % int(route["sample_count"])
 				var recovered: Dictionary = Runtime.nearest_distance(route, query_position, wrong_hint)
 				_assert(recovered["used_fallback"], "A stale distant segment hint must trigger a safe global fallback.")
 				_assert(absf(recovered["distance"] - nearest["distance"]) < 0.01, "Fallback projection must recover the exact global nearest route distance.")
