@@ -26,7 +26,14 @@ func _ready() -> void:
 		"kerb_white_material": _material(Color(0.98, 0.98, 0.94), 0.75),
 		"runoff_material": _material(Color(0.45, 0.47, 0.49), 0.96),
 		"scenery_batch_result": batch_plan,
-		"scenery_mesh_catalog": catalog
+		"scenery_mesh_catalog": catalog,
+		"scenery_local_offsets": {
+			"harbour_tower": Vector3(0.0, 36.0, 0.0),
+			"foundry_silo": Vector3(0.0, 21.0, 0.0),
+			"district_lamp": Vector3(0.0, 12.0, 0.0),
+			"container_stack": Vector3(0.0, 2.6, 0.0),
+			"dock_pylon": Vector3(0.0, 28.0, 0.0)
+		}
 	})
 	if not factory_result.get("valid", false):
 		_fail_preview("Circuit factory failed: " + str(factory_result.get("errors", [])))
@@ -87,29 +94,24 @@ func _build_scenery_catalog() -> Dictionary:
 	var pylon_material := _material(Color(0.88, 0.62, 0.24), 0.7)
 	var tower := BoxMesh.new()
 	tower.size = Vector3(22.0, 72.0, 22.0)
-	tower.center_offset = Vector3(0.0, 36.0, 0.0)
 	tower.material = tower_material
 	var silo := CylinderMesh.new()
 	silo.top_radius = 6.0
 	silo.bottom_radius = 8.0
 	silo.height = 42.0
-	silo.center_offset = Vector3(0.0, 21.0, 0.0)
 	silo.radial_segments = 12
 	silo.material = silo_material
 	var lamp := BoxMesh.new()
 	lamp.size = Vector3(2.4, 24.0, 2.4)
-	lamp.center_offset = Vector3(0.0, 12.0, 0.0)
 	lamp.material = lamp_material
 	lamp_material.emission_enabled = true
 	lamp_material.emission = Color(1.0, 0.62, 0.28)
 	lamp_material.emission_energy_multiplier = 1.4
 	var container := BoxMesh.new()
 	container.size = Vector3(18.0, 5.2, 7.2)
-	container.center_offset = Vector3(0.0, 2.6, 0.0)
 	container.material = container_material
 	var pylon := BoxMesh.new()
 	pylon.size = Vector3(5.0, 56.0, 5.0)
-	pylon.center_offset = Vector3(0.0, 28.0, 0.0)
 	pylon.material = pylon_material
 	return {
 		"harbour_tower": tower,
