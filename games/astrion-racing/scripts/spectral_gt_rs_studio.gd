@@ -203,6 +203,12 @@ func _build_interface() -> void:
 	auto_button.custom_minimum_size = Vector2(132.0, 42.0)
 	auto_button.pressed.connect(_toggle_auto_rotate)
 	layer.add_child(auto_button)
+	var back_button := Button.new()
+	back_button.text = "BACK TO RACE"
+	back_button.position = Vector2(24.0, 144.0)
+	back_button.custom_minimum_size = Vector2(132.0, 42.0)
+	back_button.pressed.connect(_return_to_race)
+	layer.add_child(back_button)
 
 	var reset_button := Button.new()
 	reset_button.text = "RESET VIEW"
@@ -222,6 +228,9 @@ func _build_interface() -> void:
 	footer.add_theme_font_size_override("font_size", 12)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.70, 0.86))
 	layer.add_child(footer)
+
+func _return_to_race() -> void:
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 func _toggle_auto_rotate() -> void:
 	auto_rotate = not auto_rotate
