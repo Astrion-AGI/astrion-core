@@ -392,3 +392,41 @@ test("founder delivery and agent improvement handlers genuinely overlap within t
   const final = await store.get("dmp-worker-sprint-001", owner);
   assert.ok(final.snapshot.tasks.every(task => task.status === "completed"));
 });
+
+
+test("a restarted worker revalidates persisted Guardian receipts before resuming unfinished work", async () => {
+  const { store, row, guardianAuditStore } = fixture();
+  const firstWorker = createDualMissionWorker({
+    store, workerId: "dmp-restart-first", ownerId: owner, capabilityRegistry,
+    guardianAuditStore,
+    handlers: {
+      founder_task: async () => ({ status: "completed", evidence: { tests: [{ name: "founder-ci", status: "passed" }] } }),
+      agent_task: async () => ({ status: "checkpointed", message: "Mission B checkpoint saved." })
+    }
+  });
+  const first = await firstWorker.runSprint("dmp-worker-sprint-001", { now });
+  assert.equal(first.completed, 1);
+  const founder = row.snapshot.tasks.find(task => task.track === "founder_delivery");
+  assert.equal(founder.status, "completed");
+  assert.ok(founder.guardianReceipt?.auditRecordHash, "the founder completion receipt must be persisted with the sprint");
+
+  const restartedWorker = createDualMissionWorker({
+    store, workerId: "dmp-restart-second", ownerId: owner, capabilityRegistry,
+    guardianAuditStore,
+    handlers: {
+      founder_task: async () => { throw new Error("a completed founder task must not be rerun"); },
+      agent_task: async () => ({ status: "completed", evidence: { tests: [{ name: "mission-b-ci", status: "passed" }] } })
+    }
+  });
+  const resumed = await restartedWorker.runSprint("dmp-worker-sprint-001", { now: now + 1 });
+  assert.equal(resumed.completed, 1);
+  assert.ok(row.snapshot.tasks.every(task => task.status === "completed"));
+  assert.ok(row.snapshot.tasks.every(task => task.guardianReceipt?.auditRecordHash));
+
+  row.snapshot.tasks.find(task => task.track === "founder_delivery").guardianReceipt.auditRecordHash = "f".repeat(64);
+  const tamperCheckingWorker = createDualMissionWorker({
+    store, workerId: "dmp-restart-tamper-check", ownerId: owner, capabilityRegistry,
+    guardianAuditStore, handlers: {}
+  });
+  await assert.rejects(() => tamperCheckingWorker.runSprint("dmp-worker-sprint-001", { now: now + 2 }), /audit receipt|valid chain|mismatched/i);
+});
