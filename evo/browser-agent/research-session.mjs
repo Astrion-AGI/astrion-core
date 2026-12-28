@@ -65,7 +65,7 @@ export async function runResearchSession({
 
         const remaining = Math.max(0, limits.maxTextChars - totalTextChars);
         const snapshot = await page.evaluate(limit => {
-          const clean = value => (value || "").replace(/\\s+/g, " ").trim();
+          const clean = value => (value || "").replace(/\s+/g, " ").trim();
           const clip = (value, max) => clean(value).slice(0, max);
           const headings = [...document.querySelectorAll("h1,h2,h3")]
             .map(node => ({ level: Number(node.tagName.slice(1)), text: clip(node.innerText, 240) }))
