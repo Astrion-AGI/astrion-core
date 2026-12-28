@@ -1,6 +1,9 @@
 name: E.V.O. Live ASTRION Racing Proposal
 
 on:
+  # Twice-daily bounded review keeps the proposal pipeline moving between source changes.
+  schedule:
+    - cron: "0 */12 * * *"
   # Every approved Racing source update can trigger a fresh, bounded AI review.
   # The workflow only emits a source-bound proposal artifact; it never applies,
   # commits, merges, publishes or releases code.
