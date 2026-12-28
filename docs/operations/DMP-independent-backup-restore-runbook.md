@@ -8,10 +8,19 @@ This runbook is a release gate for the production DMP migrations and hosted acti
 
 The ASTRION Supabase project is on the Free plan, which does not include scheduled daily database backups. A repository copy of SQL migrations is not a backup of live data. A backup is not verified until it has been decrypted and restored into an isolated PostgreSQL/Supabase environment and checked.
 
-Official Supabase guidance:
+Official Supabase guidance (checked 2026-12-28):
 - [Database backups](https://supabase.com/docs/guides/platform/backups)
+- [Backup and restore using the CLI](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
 - [Restore a Platform Project to Self-Hosted](https://supabase.com/docs/guides/self-hosting/restore-from-platform)
-- [Supabase CLI db dump](https://supabase.com/docs/reference/cli/supabase-db-dump)
+- [Supabase CLI db dump](https://supabase.com/docs/reference/cli/supabase-config)
+
+The current CLI reference uses `--remote` (or `--remote=<connection-string>`);
+the older `--db-url` flag is deprecated in CLI v3 and removed in v4. The
+Supabase-aware dump excludes managed schemas such as `auth`, `storage`, and
+extension-owned schemas by default. Treat Auth recovery, customizations to
+managed schemas, project settings, and Storage object bytes as separate
+recovery work; do not assume the three ordinary SQL dumps alone are a full
+project backup.
 
 ## Hard safety rules
 
@@ -39,9 +48,11 @@ No destination, encryption key, or restore credential is configured by this proc
    - Inventory Edge Functions, Auth providers/settings, SMTP configuration, scheduled jobs, and Vault secrets. These are not all captured by a database dump and require separate, secure recovery records.
 2. Use the Supabase CLI's Supabase-aware dump (not raw unrestricted `pg_dump`) to export roles, schema, and data:
    ```sh
-   supabase db dump --db-url "$ASTRION_PRODUCTION_DB_URL" -f roles.sql --role-only
-   supabase db dump --db-url "$ASTRION_PRODUCTION_DB_URL" -f schema.sql
-   supabase db dump --db-url "$ASTRION_PRODUCTION_DB_URL" -f data.sql --use-copy --data-only
+   supabase db dump --remote="$ASTRION_PRODUCTION_DB_URL" -f roles.sql --role-only
+   supabase db dump --remote="$ASTRION_PRODUCTION_DB_URL" -f schema.sql
+   supabase db dump --remote="$ASTRION_PRODUCTION_DB_URL" -f data.sql --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
+   supabase db dump --remote="$ASTRION_PRODUCTION_DB_URL" -f history_schema.sql --schema supabase_migrations
+   supabase db dump --remote="$ASTRION_PRODUCTION_DB_URL" -f history_data.sql --use-copy --data-only --schema supabase_migrations
    ```
    The data export contains highly sensitive Auth data, including password hashes, MFA secrets, and active refresh tokens. Protect it as production credentials.
 3. Encrypt each dump before it leaves the trusted machine. With age installed, use passphrase mode:
@@ -69,8 +80,8 @@ No destination, encryption key, or restore credential is configured by this proc
    - Storage metadata is present; separately exported object bytes are restored and readable if the inventory was non-empty.
    - Edge Functions, Auth providers, SMTP, scheduled jobs, and Vault-dependent integrations are separately accounted for and can be redeployed/reconfigured.
    - Application smoke tests pass against the isolated environment.
-6. Record restore target/version, UTC completion time, checksums, validation results, errors, and operator identity in a non-secret verification receipt.
-7. Securely remove temporary plaintext and disposable restore data after evidence has been retained. Keep encrypted recovery copies and their separately stored passphrase according to the owner's retention policy.
+7. Record restore target/version, UTC completion time, checksums, validation results, errors, and operator identity in a non-secret verification receipt.
+8. Securely remove temporary plaintext and disposable restore data after evidence has been retained. Keep encrypted recovery copies and their separately stored passphrase according to the owner's retention policy.
 
 ## DMP release gate
 
@@ -86,3 +97,15 @@ The backup gate may be marked verified only when all of the following evidence e
 - [ ] A durable, non-secret restore verification receipt is recorded.
 
 Until every box is evidenced, `ASTRION_DMP_BACKUP_VERIFIED` must remain unset/false. Passing this gate alone does not authorize migration or activation: live migration-history reconciliation, hosted multi-worker/restart proof, and explicit owner approval remain separate requirements.
+
+
+## CLI and recovery-scope correction — 2026-12-28
+
+The runbook commands were aligned with current Supabase documentation:
+`--remote="$ASTRION_PRODUCTION_DB_URL"` is used instead of deprecated
+`--db-url`; the data dump excludes the documented vector-storage tables; and
+the `supabase_migrations` schema/data are exported separately for isolated
+history reconstruction. The runbook now explicitly treats Auth, Storage object
+bytes, managed-schema customizations, project configuration, and Vault/pgsodium
+root-key handling as separate recovery scopes. No export or restore was run
+while making this documentation correction.
