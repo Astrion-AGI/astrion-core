@@ -1,4 +1,5 @@
 import test from "node:test";
+import { buildResearchSeeds } from "./research-crawler.mjs";
 import assert from "node:assert/strict";
 import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeSearchResultUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
 
@@ -124,4 +125,11 @@ test("bounds search queries and supports query-only research", async () => {
     assert.equal(url.searchParams.get(queryKey).length, 300);
   }
   assert.equal(buildResearchSeeds("", "").length, 0);
+});
+
+
+test("includes dedicated YouTube and Twitch discovery for research queries", () => {
+  const seeds = buildResearchSeeds("", "Asphalt Legends car review");
+  assert.ok(seeds.some(seed => seed.source === "youtube_video_search" && new URL(seed.url).hostname === "www.youtube.com"));
+  assert.ok(seeds.some(seed => seed.source === "twitch_channel_search" && new URL(seed.url).hostname === "www.twitch.tv"));
 });
