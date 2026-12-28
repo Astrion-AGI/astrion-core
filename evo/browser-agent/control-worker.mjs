@@ -16,6 +16,9 @@ import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
 import { createGitHubActionsCommandHandler } from "./github-actions-command.mjs";
+import { DualMissionSprintStore } from "../code-agent/dual-mission-store.mjs";
+import { SupabaseDmpGuardianAuditStore } from "../security/dmp-guardian-audit-store.mjs";
+import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
@@ -35,6 +38,24 @@ if (!BASE.startsWith("https://") || !KEY) {
 }
 
 const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
+const DMP_ENABLED = process.env.ASTRION_EVO_DMP_ENABLED === "true";
+const dmpSprintStore = DMP_ENABLED ? new DualMissionSprintStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
+const dmpGuardianAuditStore = DMP_ENABLED ? new SupabaseDmpGuardianAuditStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
+const dmpWorkerId = process.env.GITHUB_RUN_ID || process.env.CODESPACE_NAME || "astrion-evo-control";
+function createDmpBridge(ownerId = null, backgroundOnly = false) {
+  if (!DMP_ENABLED) throw new Error("ASTRION DMP hosted runtime is disabled. Enable only after migration and backup gates are verified.");
+  return createDmpControlBridge({
+    sprintStore: dmpSprintStore,
+    guardianAuditStore: dmpGuardianAuditStore,
+    engineeringTaskStore,
+    executeControlCommand: execute,
+    ownerId,
+    backgroundOnly,
+    repository: (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core"),
+    workerId: dmpWorkerId
+  });
+}
+const dmpBackgroundBridge = DMP_ENABLED ? createDmpBridge(null, true) : null;
 const handleCodespacesCommand = createCodespacesCommandHandler();
 const handleGitHubActionsCommand = createGitHubActionsCommandHandler();
 
@@ -166,6 +187,13 @@ async function stop() {
 
 async function execute(row) {
   const payload = validateControlCommand(row);
+  if (["dmp_start", "dmp_resume", "dmp_status"].includes(row.command)) {
+    if (!row.requested_by) throw new Error("DMP commands require an authenticated owner.");
+    const bridge = createDmpBridge(row.requested_by);
+    if (row.command === "dmp_start") return bridge.start(payload);
+    if (row.command === "dmp_resume") return bridge.resume(payload.sprintId);
+    return bridge.status(payload.sprintId);
+  }
   const codespacesResult = await handleCodespacesCommand(row.command, row.requested_by);
   if (codespacesResult !== null) return codespacesResult;
   if (row.command === "start") return start();
@@ -356,6 +384,7 @@ async function execute(row) {
 console.log("ASTRION E.V.O. bounded hosted control worker started.");
 const workerStartedAt = Date.now();
 let shuttingDown = false;
+let lastDmpCycleAt = 0;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingDown = true; });
 try {
   while (!shuttingDown && !shouldStopBeforeClaim(workerStartedAt, Date.now(), MAX_RUNTIME_MS)) {
@@ -363,6 +392,15 @@ try {
       const claimed = await request(CLAIM_RPC, {});
       const row = Array.isArray(claimed) ? claimed[0] : claimed;
       if (!row) {
+        if (dmpBackgroundBridge && Date.now() - lastDmpCycleAt >= 60_000) {
+          lastDmpCycleAt = Date.now();
+          try {
+            const dmpResult = await dmpBackgroundBridge.runActive({ maxSprintsPerCycle: 3 });
+            if (dmpResult.processed) console.log("ASTRION DMP resumed " + dmpResult.processed + " active sprint(s).");
+          } catch (error) {
+            console.error("ASTRION DMP recovery cycle blocked:", String(error?.message || error).slice(0, 300));
+          }
+        }
         const remaining = MAX_RUNTIME_MS - (Date.now() - workerStartedAt) - 60_000;
         if (remaining > 0) await sleep(Math.min(POLL_INTERVAL_MS, remaining));
         continue;
@@ -370,6 +408,15 @@ try {
       try {
         const result = await execute(row);
         await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
+        if (dmpBackgroundBridge && Date.now() - lastDmpCycleAt >= 60_000) {
+          lastDmpCycleAt = Date.now();
+          try {
+            const dmpResult = await dmpBackgroundBridge.runActive({ maxSprintsPerCycle: 3 });
+            if (dmpResult.processed) console.log("ASTRION DMP resumed " + dmpResult.processed + " active sprint(s).");
+          } catch (error) {
+            console.error("ASTRION DMP recovery cycle blocked:", String(error?.message || error).slice(0, 300));
+          }
+        }
       } catch (error) {
         const message = String(error?.message || error).slice(0, 500);
         await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
