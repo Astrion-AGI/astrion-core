@@ -21,11 +21,17 @@ export function validateControlCommand(row) {
     exact();
   } else if (GITHUB_ACTION_COMMANDS.has(row.command)) {
     if (row.command === "github_racing_proposal_status") { exact(); return {}; }
-    exact("sourceRef");
-    if (payload.sourceRef !== undefined && payload.sourceRef !== "feat/astrion-racing-foundation") {
-      throw new Error("E.V.O. may dispatch only the allowlisted ASTRION Racing source branch.");
+    exact("sourceRef", "objective");
+    if (payload.sourceRef !== undefined && payload.sourceRef !== "feat/racing-ai-wet-traffic-braking") {
+      throw new Error("E.V.O. may dispatch only the current allowlisted ASTRION Racing source branch.");
     }
-    return { sourceRef: "feat/astrion-racing-foundation" };
+    if (payload.objective !== undefined && (typeof payload.objective !== "string" || !payload.objective.trim() || payload.objective.length > 1000)) {
+      throw new Error("Racing proposal objective must contain 1–1000 characters.");
+    }
+    return {
+      sourceRef: "feat/racing-ai-wet-traffic-braking",
+      ...(payload.objective === undefined ? {} : { objective: payload.objective.trim() })
+    };
   } else if (GITHUB_REPO_COMMANDS.has(row.command)) {
     exact("owner", "repo", "state");
     const owner = payload.owner ?? DEFAULT_GITHUB_OWNER;
