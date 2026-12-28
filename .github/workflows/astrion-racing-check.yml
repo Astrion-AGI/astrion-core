@@ -97,6 +97,22 @@ jobs:
           fi
           grep -F "ASTRION Racing regression checks passed" /tmp/godot-regression.log
 
+      - name: Validate editor Curve3D route importing
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/track_curve_importer_regression.gd 2>&1 | tee /tmp/godot-track-curve-importer.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Curve3D route importer regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|TrackCurveImporter regression failed' /tmp/godot-track-curve-importer.log; then
+            echo "::error::Godot reported a Curve3D route importer failure"
+            exit 1
+          fi
+          grep -F "ASTRION Curve3D route importer regression checks passed" /tmp/godot-track-curve-importer.log
+
       - name: Validate deterministic TrackDefinition contract
         shell: bash
         run: |
