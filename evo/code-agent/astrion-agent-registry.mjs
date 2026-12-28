@@ -1,0 +1,40 @@
+import { createCapabilityRegistry } from "./dual-mission-runtime.mjs";
+
+const DOCUMENTED_ONLY_ROLES = Object.freeze([
+  "ORCHESTRATOR", "FORGE", "SENTINEL", "NOVA", "LEDGER", "ATLAS", "PULSE"
+]);
+
+export function createAstrionRuntimeCapabilityRegistry({
+  evoWorkerRunnable = false,
+  revision = 1,
+  updatedAt = new Date().toISOString()
+} = {}) {
+  if (typeof evoWorkerRunnable !== "boolean") throw new Error("E.V.O. runtime availability must be explicit.");
+  const entries = [{
+    role: "EVO",
+    implemented: true,
+    runnable: evoWorkerRunnable,
+    entrypoint: "evo/browser-agent/control-worker.mjs",
+    capabilities: [
+      "supervised_browser_control",
+      "engineering_task_orchestration",
+      "coordinated_code_proposals",
+      "codespaces",
+      "github_actions"
+    ]
+  }, ...DOCUMENTED_ONLY_ROLES.map(role => ({
+    role,
+    implemented: false,
+    runnable: false,
+    entrypoint: null,
+    capabilities: []
+  }))];
+  return createCapabilityRegistry(entries, { revision, updatedAt });
+}
+
+export const ASTRION_RUNTIME_AGENT_POLICY = Object.freeze({
+  implementedAgentRoles: Object.freeze(["EVO"]),
+  documentedOnlyRoles: DOCUMENTED_ONLY_ROLES,
+  guardianIsIndependentOversightNotADelegatedAgent: true,
+  orchestratorRuntimeNotYetHosted: true
+});
