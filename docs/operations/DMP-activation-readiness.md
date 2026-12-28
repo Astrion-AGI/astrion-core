@@ -509,3 +509,6 @@ No database rows, schema, migration ledger, Auth settings, secrets, repository v
 ### Storage-object inventory — 2026-12-28
 
 A read-only query of `storage.buckets` returned zero buckets. The current project therefore has no Storage buckets or Storage objects to include in the present backup inventory. The recovery procedure must still include a fresh bucket/object inventory at backup time and separately export object bytes if any buckets are created before then.
+
+
+A final catalog probe also confirms `private.evo_dmp_sprints`, `private.evo_dmp_guardian_audit_records`, and `public.evo_create_dmp_sprint(jsonb)` do not exist in production. This independently corroborates that the staged DMP schema has not been applied.
