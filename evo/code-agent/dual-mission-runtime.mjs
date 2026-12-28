@@ -103,8 +103,9 @@ function releaseExpiredLeases(sprint, now) {
   return recovered;
 }
 
-function canClaim(task, byId, activeClaims) {
+function canClaim(task, byId, activeClaims, now) {
   if (!["queued", "checkpointed"].includes(task.status) || !dependenciesComplete(task, byId)) return false;
+  if (task.status === "checkpointed" && Number.isFinite(task.checkpoint?.data?.retryAfter) && task.checkpoint.data.retryAfter > now) return false;
   const claims = new Set(task.resourceClaims);
   return !activeClaims.some(activeTask => activeTask.resourceClaims.some(resource => claims.has(resource)));
 }
@@ -184,7 +185,7 @@ export function claimRunnableTasks(snapshot, { workerId, now = Date.now(), lease
   let capacity = Math.min(next.maxConcurrency - activeTasks.length, maxClaims);
   const claimed = [];
   const founderActive = activeTasks.filter(task => task.track === "founder_delivery").length;
-  const founderCandidates = next.tasks.filter(task => task.track === "founder_delivery" && canClaim(task, byId, activeTasks));
+  const founderCandidates = next.tasks.filter(task => task.track === "founder_delivery" && canClaim(task, byId, activeTasks, now));
   const improvementCandidates = next.tasks.filter(task => task.track === "agent_improvement" && canClaim(task, byId, activeTasks));
 
   // Founder delivery always owns its reserved slot. Maintenance can use only
