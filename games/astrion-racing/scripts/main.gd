@@ -1211,11 +1211,14 @@ func _build_asphalt_material() -> Material:
 		pbr.albedo_color = Color(0.88, 0.88, 0.88)
 		pbr.normal_enabled = true
 		pbr.normal_texture = load(normal_path) as Texture2D
-		pbr.normal_scale = 0.38
+		pbr.normal_scale = 0.46
 		pbr.roughness_texture = load(roughness_path) as Texture2D
 		pbr.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-		pbr.roughness = 0.88
+		pbr.roughness = 0.82
 		pbr.metallic = 0.0
+		pbr.clearcoat_enabled = true
+		pbr.clearcoat = 0.16
+		pbr.clearcoat_roughness = 0.42
 		pbr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		pbr.cull_mode = BaseMaterial3D.CULL_DISABLED
 		return pbr
