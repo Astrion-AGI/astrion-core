@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDualMissionSprint } from "./dual-mission-runtime.mjs";
-import { createDualMissionWorker } from "./dual-mission-worker.mjs";
+import { createDualMissionWorker, runActiveDmpSprints } from "./dual-mission-worker.mjs";
 
 const owner = "00000000-0000-4000-8000-000000000001";
 const now = 1_800_000_000_000;
@@ -24,6 +24,7 @@ function fixture({ handlers = {}, guardian = true } = {}) {
       if (sprintId !== snapshot.sprintId || ownerId !== owner) throw new Error("not found for this owner");
       return structuredClone(row);
     },
+    async listActive(limit = 10) { return [structuredClone(row)].slice(0, limit); },
     async save(next, expectedRevision, ownerId) {
       if (ownerId !== owner) throw new Error("owner mismatch");
       if (row.revision !== expectedRevision) throw new Error("DMP sprint revision conflict");
@@ -90,4 +91,30 @@ test("worker requires persistent storage, owner identity and an explicit handler
   assert.throws(() => createDualMissionWorker({
     store: { get() {}, save() {} }, workerId: "worker-1", ownerId: "not-a-uuid", handlers: {}
   }), /owner must be a UUID/);
+});
+
+test("bounded recovery batch resumes owner-bound active sprints in oldest-first order", async () => {
+  const { store } = fixture();
+  const result = await runActiveDmpSprints({
+    store, workerId: "dmp-recovery-worker", handlers: {
+      founder_task: async () => ({ status: "completed", evidence: { tests: [{ name: "founder", status: "passed" }] } }),
+      agent_task: async () => ({ status: "completed", evidence: { tests: [{ name: "agent", status: "passed" }] } })
+    },
+    guardianAuditStore: {
+      hashes: new Set(),
+      async append() { const recordHash = String(this.hashes.size + 1).padStart(64, "0"); this.hashes.add(recordHash); return { recordHash }; },
+      async verify() { return { valid: true, count: this.hashes.size }; },
+      async hasRecordHash(value) { return this.hashes.has(value); }
+    },
+    maxSprintsPerCycle: 3,
+    now
+  });
+  assert.equal(result.scanned, 1);
+  assert.equal(result.processed, 1);
+  assert.equal(result.outcomes[0].completed, 2);
+});
+
+test("recovery batch requires the persistent active-sprint index and bounded limits", async () => {
+  await assert.rejects(() => runActiveDmpSprints({ store: {}, workerId: "worker", handlers: {} }), /active-sprint listing/);
+  await assert.rejects(() => runActiveDmpSprints({ store: { listActive: async () => [] }, workerId: "worker", handlers: {}, maxSprintsPerCycle: 11 }), /between 1 and 10/);
 });
