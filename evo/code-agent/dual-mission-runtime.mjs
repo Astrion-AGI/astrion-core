@@ -466,6 +466,8 @@ export const DMP_RUNTIME_POLICY = Object.freeze({
   primaryReservedSlots: 1,
   protectedTransitionsRequireSeparateGuardianVerification: true,
   requiresGuardianReceiptForTaskCompletion: true,
+  persistsGuardianReceiptWithCompletedTask: true,
+  revalidatesPersistedGuardianReceiptsBeforeRecovery: true,
   persistenceRequiredForOperationalStatus: true,
   mayCommit: false,
   mayPush: false,
