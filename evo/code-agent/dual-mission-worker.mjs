@@ -1,5 +1,5 @@
 import {
-  claimRunnableTasks, checkpointSprintTask, completeSprintTask,
+  claimRunnableTasks, checkpointSprintTask, completeSprintTask, renewSprintTaskLease,
   transitionSprintTask, verifySprintCheckpoint
 } from "./dual-mission-runtime.mjs";
 import { reviewDmpTaskCompletion } from "../security/dmp-guardian.mjs";
@@ -44,10 +44,16 @@ export function createDualMissionWorker({
       if (!Number.isFinite(leaseNow) || !isCurrentLease(task, worker, leaseToken, leaseNow)) {
         return { status: task?.status ?? "missing", persisted: false, reason: "lease_no_longer_owned" };
       }
-      const next = await mutate(row.snapshot, task);
+      const next = await mutate(row.snapshot, task, leaseNow);
       try {
         const saved = await store.save(next, row.revision, owner);
-        return { status: next.tasks.find(item => item.taskId === taskId).status, persisted: true, revision: saved?.revision ?? next.revision };
+        const updatedTask = next.tasks.find(item => item.taskId === taskId);
+        return {
+          status: updatedTask.status,
+          persisted: true,
+          revision: saved?.revision ?? next.revision,
+          leaseExpiresAt: updatedTask.lease?.expiresAt ?? null
+        };
       } catch (error) {
         if (!isConflict(error) || attempt === conflictRetries - 1) throw error;
       }
@@ -86,7 +92,12 @@ export function createDualMissionWorker({
     try {
       const result = await handler(Object.freeze(clone(task)), Object.freeze({
         workerId: worker, ownerId: owner, sprintId, checkpoint: clone(task.checkpoint),
-        verifyCheckpoint: () => verifySprintCheckpoint(task)
+        verifyCheckpoint: () => verifySprintCheckpoint(task),
+        heartbeat: () => persistTaskMutation(sprintId, task.taskId, claim.lease.token, now,
+          (snapshot, _currentTask, leaseNow) => renewSprintTaskLease(snapshot, {
+            taskId: task.taskId, workerId: worker, leaseToken: claim.lease.token,
+            leaseMs, now: leaseNow
+          }))
       }));
       if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("DMP handler returned an invalid result.");
       if (result.status === "checkpointed") {
@@ -191,6 +202,8 @@ export function createDualMissionWorker({
 export const DMP_WORKER_POLICY = Object.freeze({
   maxConcurrency: 16,
   maxConflictRetries: 5,
+  maxLeaseRenewals: 20,
+  handlerHeartbeat: true,
   requiresPersistentStore: true,
   requiresIndependentGuardianAuditStore: true,
   requiresLiveCapabilityRegistry: true,
