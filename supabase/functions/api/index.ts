@@ -37,12 +37,19 @@ Deno.serve(async (request: Request) => {
 
   const url = new URL(request.url);
   if (url.pathname.endsWith("/health") && request.method === "GET") {
-    const groqConfigured = Boolean(Deno.env.get("GROQ_API_KEY"));
+    const groqConfigured = Boolean(Deno.env.get("ASTRION_GROQ_API_KEY") || Deno.env.get("GROQ_API_KEY"));
     const geminiConfigured = Boolean(Deno.env.get("GEMINI_API_KEY"));
     const openaiConfigured = Boolean(Deno.env.get("OPENAI_API_KEY"));
+    const openrouterConfigured = Boolean(Deno.env.get("ASTRION_OPENROUTER_API_KEY") || Deno.env.get("OPENROUTER_API_KEY"));
+    const clodConfigured = Boolean(Deno.env.get("ASTRION_CLOD_API_KEY") || Deno.env.get("CLOD_API_KEY"));
+    const cloudflareConfigured = Boolean(Deno.env.get("ASTRION_CLOUDFLARE_API_TOKEN") || Deno.env.get("CLOUDFLARE_API_TOKEN")) &&
+      /^[a-f0-9]{32}$/i.test(Deno.env.get("ASTRION_CLOUDFLARE_ACCOUNT_ID") || Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "");
     const freeProviders = [
       ...(groqConfigured && Deno.env.get("ASTRION_GROQ_FREE_TIER_CONFIRMED") === "true" ? ["groq"] : []),
       ...(geminiConfigured && Deno.env.get("ASTRION_GEMINI_FREE_TIER_CONFIRMED") === "true" ? ["gemini"] : []),
+      ...(openrouterConfigured && Deno.env.get("ASTRION_OPENROUTER_FREE_TIER_CONFIRMED") === "true" ? ["openrouter"] : []),
+      ...(clodConfigured && Deno.env.get("ASTRION_CLOD_FREE_TIER_CONFIRMED") === "true" ? ["clod"] : []),
+      ...(cloudflareConfigured && Deno.env.get("ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED") === "true" ? ["cloudflare"] : []),
     ];
     return json({
       status: "ok", service: "astrion-api", mode: "development-scaffold",
@@ -196,7 +203,7 @@ Deno.serve(async (request: Request) => {
         sent: false,
         humanReviewRequired: true,
         globalLiveAiSwitchChanged: false,
-      }, result.status === "completed" ? 200 : 503, origin);
+      }, 200, origin);
     } catch {
       console.error("Business Assistant four-provider synthetic draft failed.");
       return json({ error: "The four-provider synthetic draft could not be completed. No message was sent and no fallback provider was called." }, 502, origin);
