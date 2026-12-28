@@ -227,20 +227,28 @@ test("coordinated engineering proposals accept only exact allowlisted source pat
 test("Racing workflow dispatch is a single owner-scoped allowlisted command", () => {
   assert.ok(CONTROL_COMMANDS.includes("github_dispatch_racing_proposal"));
   assert.deepEqual(validateControlCommand({ command: "github_dispatch_racing_proposal", payload: {} }), {
-    sourceRef: "feat/astrion-racing-foundation"
+    sourceRef: "feat/racing-ai-wet-traffic-braking"
   });
   assert.deepEqual(validateControlCommand({ command: "github_dispatch_racing_proposal", payload: {
-    sourceRef: "feat/astrion-racing-foundation"
-  } }), { sourceRef: "feat/astrion-racing-foundation" });
+    sourceRef: "feat/racing-ai-wet-traffic-braking"
+  } }), { sourceRef: "feat/racing-ai-wet-traffic-braking" });
   assert.throws(() => validateControlCommand({ command: "github_dispatch_racing_proposal", payload: {
     sourceRef: "main"
   } }), /allowlisted/i);
   assert.throws(() => validateControlCommand({ command: "github_dispatch_racing_proposal", payload: {
-    sourceRef: "feat/astrion-racing-foundation", method: "DELETE"
+    sourceRef: "feat/racing-ai-wet-traffic-braking", method: "DELETE"
   } }), /unsupported/i);
+  assert.deepEqual(validateControlCommand({ command: "github_dispatch_racing_proposal", payload: {
+    sourceRef: "feat/racing-ai-wet-traffic-braking", objective: "Improve deterministic overtaking."
+  } }), {
+    sourceRef: "feat/racing-ai-wet-traffic-braking", objective: "Improve deterministic overtaking."
+  });
+  assert.throws(() => validateControlCommand({ command: "github_dispatch_racing_proposal", payload: {
+    objective: "x".repeat(1001)
+  } }), /1–1000 characters/i);
   assert.deepEqual(createBrowserApiRequest("github_dispatch_racing_proposal", {
-    sourceRef: "feat/astrion-racing-foundation"
-  }), { githubAction: "github_dispatch_racing_proposal", payload: { sourceRef: "feat/astrion-racing-foundation" } });
+    sourceRef: "feat/racing-ai-wet-traffic-braking"
+  }), { githubAction: "github_dispatch_racing_proposal", payload: { sourceRef: "feat/racing-ai-wet-traffic-braking" } });
 });
 
 

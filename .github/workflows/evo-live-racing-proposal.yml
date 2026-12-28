@@ -10,6 +10,7 @@ on:
       - feat/racing-cinematic-visual-foundation
       - feat/racing-ai-traffic-safety
       - feat/racing-ai-brake-light-feedback
+      - feat/racing-ai-wet-traffic-braking
     paths:
       - "games/astrion-racing/**"
   workflow_dispatch:
@@ -17,8 +18,12 @@ on:
       source_ref:
         description: Racing source branch to inspect (must have passing Godot validation)
         required: true
-        default: feat/astrion-racing-foundation
-
+        default: feat/racing-ai-wet-traffic-braking
+      objective:
+        description: Bounded Racing engineering objective for the E.V.O. multi-model proposal review
+        required: false
+        default: "Review the latest ASTRION Racing source and propose one highest-impact, evidence-supported gameplay, AI, visual or performance improvement with deterministic regression coverage. Preserve original ASTRION identity, mobile performance and existing safety constraints."
+        
 permissions:
   contents: read
   checks: read
@@ -38,7 +43,7 @@ jobs:
       - name: Checkout Racing source snapshot
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event_name == 'push' && github.ref_name || inputs.source_ref }}
+          ref: ${{ github.event_name == 'push' && github.ref_name || inputs.source_ref || 'feat/racing-ai-wet-traffic-braking' }}
           path: racing-source
           persist-credentials: false
       - name: Set up Node.js
@@ -57,7 +62,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           ASTRION_RACING_SOURCE_DIR: racing-source
-          ASTRION_RACING_SOURCE_REF: ${{ github.event_name == 'push' && github.ref_name || inputs.source_ref }}
+          ASTRION_RACING_SOURCE_REF: ${{ github.event_name == 'push' && github.ref_name || inputs.source_ref || 'feat/racing-ai-wet-traffic-braking' }}
+          ASTRION_RACING_OBJECTIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.objective || '' }}
           ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY }}
           ASTRION_GROQ_FREE_TIER_CONFIRMED: 'true'
           ASTRION_OPENROUTER_API_KEY: ${{ secrets.ASTRION_OPENROUTER_API_KEY }}
