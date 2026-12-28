@@ -63,14 +63,33 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   if (maxFrames <= 0) return [];
   const locator = page.locator("video").first();
   if (await locator.count().catch(() => 0) === 0) return [];
-  const state = await locator.evaluate(video => ({
+  let state = await locator.evaluate(video => ({
     duration: Number(video.duration),
     currentTime: Number(video.currentTime),
     readyState: Number(video.readyState),
+    seekableCount: Number(video.seekable.length),
     paused: Boolean(video.paused)
   })).catch(() => null);
+  if (!state) return [];
+  if (state.readyState < 2) {
+    await locator.evaluate(async video => {
+      video.muted = true;
+      try {
+        await video.play();
+        await new Promise(resolve => setTimeout(resolve, 900));
+      } catch {}
+      video.pause();
+    }).catch(() => {});
+    state = await locator.evaluate(video => ({
+      duration: Number(video.duration),
+      currentTime: Number(video.currentTime),
+      readyState: Number(video.readyState),
+      seekableCount: Number(video.seekable.length),
+      paused: Boolean(video.paused)
+    })).catch(() => null);
+  }
   if (!state || state.readyState < 2) return [];
-  const times = isLive
+  const times = isLive || state.seekableCount < 1
     ? [state.currentTime]
     : sampleVideoFrameTimes(durationSeconds || state.duration, maxFrames);
   const frames = [];
