@@ -29,13 +29,15 @@ func _initialize() -> void:
 		_assert(circuit.get_node_or_null("HarbourlineStartFinishLine") is MeshInstance3D, "Preview must include the start/finish line.")
 		_assert(preview.get_meta("road_sample_count", 0) == 512, "Preview must use the refined 512-sample road.")
 		_assert(preview.get_meta("scenery_instance_count", 0) > 0, "Preview must report generated scenery instances.")
-	if preview.get_meta("preview_valid", false):
-		preview.queue_free()
-		quit(0)
-	else:
-		preview.queue_free()
+	var preview_valid := bool(preview.get_meta("preview_valid", false))
+	preview.queue_free()
+	if _failed or not preview_valid:
 		quit(1)
+	else:
+		quit(0)
 
+var _failed := false
 func _assert(condition: bool, message: String) -> void:
 	if not condition:
+		_failed = true
 		push_error("Harbourline preview regression failed: " + message)
