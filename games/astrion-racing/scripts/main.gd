@@ -915,7 +915,7 @@ func _build_camera() -> void:
 	camera.name = "PlayerChaseCamera"
 	# A tighter chase framing gives the original hero car more screen presence
 	# while retaining enough road visibility for high-speed corner entry.
-	camera.position = Vector3(0.0, 4.0, 6.6)
+	camera.position = Vector3(0.0, 3.55, 5.25)
 	camera.fov = CAMERA_BASE_FOV
 	car.add_child(camera)
 	camera.look_at(car.global_position + (-car.global_transform.basis.z.normalized()) * calculate_camera_lookahead(0.0, false) + Vector3.UP * 0.25, Vector3.UP)
@@ -946,6 +946,19 @@ func _build_world() -> void:
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world_environment.ambient_light_color = Color(0.52, 0.61, 0.78)
 	world_environment.ambient_light_energy = 0.92
+	# Restrained glow and non-volumetric haze deepen the night scene without heavy mobile effects.
+	world_environment.glow_enabled = true
+	world_environment.glow_intensity = 0.42
+	world_environment.glow_strength = 0.72
+	world_environment.glow_bloom = 0.08
+	world_environment.glow_hdr_threshold = 1.35
+	world_environment.adjustment_enabled = true
+	world_environment.adjustment_contrast = 1.08
+	world_environment.adjustment_saturation = 1.16
+	world_environment.fog_enabled = true
+	world_environment.fog_light_color = Color(0.16, 0.23, 0.34)
+	world_environment.fog_density = 0.0011
+	world_environment.fog_sky_affect = 0.24
 	world.environment = world_environment
 	add_child(world)
 
@@ -1218,11 +1231,14 @@ func _build_asphalt_material() -> Material:
 		pbr.albedo_color = Color(0.88, 0.88, 0.88)
 		pbr.normal_enabled = true
 		pbr.normal_texture = load(normal_path) as Texture2D
-		pbr.normal_scale = 0.38
+		pbr.normal_scale = 0.46
 		pbr.roughness_texture = load(roughness_path) as Texture2D
 		pbr.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-		pbr.roughness = 0.88
+		pbr.roughness = 0.82
 		pbr.metallic = 0.0
+		pbr.clearcoat_enabled = true
+		pbr.clearcoat = 0.16
+		pbr.clearcoat_roughness = 0.42
 		pbr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		pbr.cull_mode = BaseMaterial3D.CULL_DISABLED
 		return pbr
