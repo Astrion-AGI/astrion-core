@@ -13,7 +13,9 @@ on:
       - "evo/code-agent/astrion-agent-registry.mjs"
       - "evo/code-agent/astrion-agent-registry.test.mjs"
       - "evo/security/dmp-guardian.mjs"
-      - "evo/security/dmp-guardian.test.mjs"
+      - "evo/security/dmp-guardian.test.mjs evo/security/dmp-guardian-audit-store.test.mjs"
+      - "evo/security/dmp-guardian-audit-store.mjs"
+      - "evo/security/dmp-guardian-audit-store.test.mjs"
       - "supabase/migrations/*dmp*"
       - ".github/workflows/dmp-runtime-tests.yml"
   push:
