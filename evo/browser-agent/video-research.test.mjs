@@ -20,7 +20,7 @@ test("recognizes Twitch channels, VODs and clips", () => {
   assert.deepEqual(parseVideoTarget("https://www.twitch.tv/videos/123456789"), {
     platform: "twitch", kind: "vod", id: "123456789", canonicalUrl: "https://www.twitch.tv/videos/123456789"
   });
-  assert.equal(parseVideoTarget("https://www.twitch.tv/Trackmania"), null === parseVideoTarget("https://www.twitch.tv/Trackmania") ? null : "twitch");
+  assert.equal(parseVideoTarget("https://www.twitch.tv/Trackmania")?.kind, "channel");
   assert.equal(parseVideoTarget("https://clips.twitch.tv/AbCdEfGh")?.kind, "clip");
 });
 
