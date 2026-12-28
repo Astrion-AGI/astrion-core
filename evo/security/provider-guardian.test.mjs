@@ -39,12 +39,19 @@ test("quarantined prompt injection is audited and blocked", async () => {
 
 test("fails closed on unregistered providers, incomplete panels, and source mismatch", () => {
   assert.throws(() => assertGuardianPanel({ contributions: [], sourceHash: "c".repeat(64) }), /incomplete/);
-  const base = ["groq", "openrouter", "clod", "cloudflare"].map(provider => ({
-    provider, sourceHash: "c".repeat(64), guardianDecision: "allow_untrusted_data"
-  }));
+  const base = ["groq", "openrouter", "clod", "cloudflare"].flatMap(provider =>
+    ["input", "output"].map(phase => ({
+      provider, phase, sourceHash: "c".repeat(64), contentHash: "d".repeat(64),
+      policyVersion: GUARDIAN_POLICY_VERSION, guardianDecision: "allow_untrusted_data",
+      auditRecordHash: "e".repeat(64)
+    }))
+  );
   assert.equal(assertGuardianPanel({ contributions: base, sourceHash: "c".repeat(64) }).status, "panel_screened");
   assert.throws(() => assertGuardianPanel({ contributions: base.slice(1), sourceHash: "c".repeat(64) }), /incomplete/);
-  assert.throws(() => assertGuardianPanel({ contributions: base.map((item, i) => i ? item : { ...item, sourceHash: "d".repeat(64) }), sourceHash: "c".repeat(64) }), /unscreened/);
+  assert.throws(() => assertGuardianPanel({ contributions: base.map((item, i) => i ? item : { ...item, sourceHash: "f".repeat(64) }), sourceHash: "c".repeat(64) }), /fabricated/);
+  assert.throws(() => assertGuardianPanel({ contributions: base.map(item => ({...item, auditRecordHash: undefined})), sourceHash: "c".repeat(64) }), /fabricated/);
+  assert.throws(() => assertGuardianPanel({ contributions: [...base, base[0]], sourceHash: "c".repeat(64) }), /duplicate/);
+  assert.throws(() => assertGuardianPanel({ contributions: base.map(item => ({...item, policyVersion: "0.0.0"})), sourceHash: "c".repeat(64) }), /fabricated/);
 });
 
 test("detects audit tampering and refuses to extend a broken chain", async () => {
