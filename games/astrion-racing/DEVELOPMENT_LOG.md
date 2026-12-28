@@ -392,3 +392,11 @@
 - Kept the imported model, original CC0 provenance, exterior geometry and wheel pivots unchanged; steering travel is bounded to the asset's authored 14-degree animation range in both directions.
 - Added deterministic checks for center, left, right and over-range steering inputs. Runtime model-node validation fails loudly if the GLB loses its named cockpit control.
 - CI must validate Godot import, scene smoke, the complete regression suite, rendered captures and Android ARM64 export. No device test or APK download requested.
+
+## 2026-12-28 — Progressive independent hero-car suspension
+- Replaced the direct per-frame wheel-height lerp with an analytic damped spring response for each imported wheel pivot.
+- Each wheel retains its own suspension velocity, allowing compression and rebound to feel continuous as braking, acceleration and cornering loads transfer between axles.
+- The spring uses a bounded travel envelope and finite-input guards; a frame hitch is capped to a stable response interval and repeated fixed-step inputs remain deterministic.
+- Added regressions for smooth initial compression, settling, rebound, deterministic replay, travel bounds and non-finite input handling.
+- This is a visual suspension refinement only; the custom bicycle model remains the physics authority. No new runtime dependencies or per-wheel raycasts were introduced.
+- Validation pending Godot 4.4.1 CI on the stacked feature branch. Galaxy A07 suspension feel and performance remain unmeasured until the next planned device acceptance test.
