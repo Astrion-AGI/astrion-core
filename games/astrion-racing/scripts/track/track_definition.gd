@@ -9,6 +9,7 @@ const MAX_SEGMENT_LENGTH := 250.0
 const MIN_ROAD_WIDTH := 4.0
 const MAX_ROAD_WIDTH := 40.0
 const MAX_GRADE_RATIO := 0.35
+const MAX_BANK_ANGLE_DEGREES := 18.0
 
 static func validate(definition: Dictionary) -> Dictionary:
 	var errors: Array[String] = []
@@ -21,6 +22,17 @@ static func validate(definition: Dictionary) -> Dictionary:
 	var width := float(definition.get("road_width", 0.0))
 	if not is_finite(width) or width < MIN_ROAD_WIDTH or width > MAX_ROAD_WIDTH:
 		errors.append("road_width must be finite and between %.1f and %.1f metres" % [MIN_ROAD_WIDTH, MAX_ROAD_WIDTH])
+	var bank_angles: Array = definition.get("bank_angles_degrees", [])
+	if not bank_angles.is_empty() and bank_angles.size() != centerline.size():
+		errors.append("bank_angles_degrees must be empty or contain one value per centerline sample")
+	for bank_index in range(bank_angles.size()):
+		var bank_value: Variant = bank_angles[bank_index]
+		if typeof(bank_value) != TYPE_INT and typeof(bank_value) != TYPE_FLOAT:
+			errors.append("bank angle %d must be numeric" % bank_index)
+			continue
+		var bank_angle := float(bank_value)
+		if not is_finite(bank_angle) or absf(bank_angle) > MAX_BANK_ANGLE_DEGREES:
+			errors.append("bank angle %d must be finite and within +/- %.1f degrees" % [bank_index, MAX_BANK_ANGLE_DEGREES])
 	var total_length: float = 0.0
 	if centerline.size() >= MIN_SAMPLES:
 		for index in range(centerline.size()):
@@ -81,6 +93,9 @@ static func fingerprint(definition: Dictionary) -> String:
 	for point in centerline:
 		if point is Vector3:
 			canonical += "%.4f,%.4f,%.4f;" % [point.x, point.y, point.z]
+	canonical += "|bank:"
+	for bank_angle in definition.get("bank_angles_degrees", []):
+		canonical += "%.4f," % float(bank_angle)
 	canonical += "|checkpoints:"
 	for sample_index in definition.get("checkpoints", []):
 		canonical += "%d," % int(sample_index)
