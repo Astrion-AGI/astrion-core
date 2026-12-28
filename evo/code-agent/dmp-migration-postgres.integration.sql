@@ -55,9 +55,9 @@ RETURNS boolean
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = pg_catalog, private
-AS $
+AS $$
   SELECT EXISTS (SELECT 1 FROM private.evo_control_commands WHERE command = p_command)
-$;
+$$;
 REVOKE ALL ON FUNCTION public.dmp_test_has_command(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.dmp_test_has_command(text) TO service_role;
 CREATE OR REPLACE FUNCTION public.dmp_test_complete_command(p_id uuid)
@@ -65,11 +65,11 @@ RETURNS void
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = pg_catalog, private
-AS $
+AS $$
   UPDATE private.evo_control_commands
      SET status='completed', completed_at=now(), lease_expires_at=NULL
    WHERE id=p_id
-$;
+$$;
 REVOKE ALL ON FUNCTION public.dmp_test_complete_command(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.dmp_test_complete_command(uuid) TO service_role;
 
@@ -78,12 +78,12 @@ RETURNS void
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = pg_catalog, private
-AS $
+AS $$
   UPDATE private.evo_control_commands
      SET status='running', claimed_at=now()-interval '3 minutes',
          lease_expires_at=now()-interval '1 minute', attempt_count=1
    WHERE id=p_id
-$;
+$$;
 REVOKE ALL ON FUNCTION public.dmp_test_expire_command(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.dmp_test_expire_command(uuid) TO service_role;
 
