@@ -18,6 +18,13 @@ func _initialize() -> void:
 		_assert(result["collision_faces"].size() == COUNT * 6, "Collision faces must match rendered road triangles.")
 		_assert(result["mesh"] is ArrayMesh and result["mesh"].get_surface_count() == 1, "Generator must return one indexed road surface.")
 		_assert(result["route_fingerprint"] == Route.fingerprint(definition), "Generated geometry must identify its source route.")
+	var kerbs: Dictionary = Generator.build_kerbs(definition)
+	_assert(kerbs["valid"], "Valid route must generate raised kerb strips.")
+	if kerbs["valid"]:
+		_assert(kerbs["surface_count"] == 2, "Kerb mesh must expose separate red and white material surfaces.")
+		_assert(kerbs["mesh"].get_surface_count() == 2, "Kerb mesh must contain both alternating stripe groups.")
+	var invalid_kerb_width: Dictionary = Generator.build_kerbs(definition, 8.0)
+	_assert(not invalid_kerb_width["valid"], "Kerb generator must reject unsafe kerb widths.")
 	var invalid := definition.duplicate(true)
 	invalid["road_width"] = 0.0
 	_assert(not Generator.build_road(invalid)["valid"], "Generator must refuse invalid definitions.")
