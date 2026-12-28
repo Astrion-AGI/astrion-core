@@ -1,3 +1,6 @@
+## 2026-12-28 — Opening-view grandstand visibility
+- Moved the full grandstand closer to the opening chase-camera sightline while retaining clear separation from the start/finish centerline. Updated the deterministic scene assertion and made opening-view visibility an explicit visual QA gate.
+
 ## 2026-12-28 — Grandstand crowd atmosphere
 - Filled all 504 grandstand seats with deterministic seated spectator silhouettes, using separate body/head MultiMeshes and shared vertex-color materials to keep the crowd to two draw calls rather than hundreds of nodes.
 - Added regression assertions for full seat coverage, both instanced batches, and color variation. Crowd placement is deterministic and adds no runtime animation or network dependency.
