@@ -91,9 +91,10 @@ func _run_regressions() -> void:
 				var base_batch := base_batches.get_child(batch_index) as MultiMeshInstance3D
 				var offset_batch := offset_batches.get_child(batch_index) as MultiMeshInstance3D
 				var expected_offset := 2.0 if offset_batch.name.begins_with("Scenery_lamp_modular") else 5.0
-				var base_buffer: PackedFloat32Array = base_batch.multimesh.buffer
-				var offset_buffer: PackedFloat32Array = offset_batch.multimesh.buffer
+				var base_buffer: PackedFloat32Array = RenderingServer.multimesh_get_buffer(base_batch.multimesh.get_rid())
+				var offset_buffer: PackedFloat32Array = RenderingServer.multimesh_get_buffer(offset_batch.multimesh.get_rid())
 				_assert(base_buffer.size() == base_batch.multimesh.instance_count * 12 and offset_buffer.size() == offset_batch.multimesh.instance_count * 12, "MultiMesh transform buffers must contain twelve floats per 3D instance.")
+				_assert(absf(base_buffer[3]) > 1.0 and absf(offset_buffer[3]) > 1.0, "MultiMesh instance buffers must retain their generated world-space positions.")
 				if base_buffer.size() >= 12 and offset_buffer.size() >= 12:
 					var expected_vertical_delta: float = base_buffer[5] * expected_offset
 					_assert(is_equal_approx(offset_buffer[7] - base_buffer[7], expected_vertical_delta), "MultiMesh builder must persist the basis-scaled per-asset local offset in its row-major instance buffer.")
