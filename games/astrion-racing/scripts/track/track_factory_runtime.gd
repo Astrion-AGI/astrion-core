@@ -102,7 +102,9 @@ static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionar
 		if not options.has("scenery_batch_result") or not options.has("scenery_mesh_catalog"):
 			root.free()
 			return {"valid": false, "errors": ["scenery_batch_result and scenery_mesh_catalog must be provided together"]}
-		var scenery_result: Dictionary = SceneryBuilder.build(options["scenery_batch_result"], options["scenery_mesh_catalog"], options.get("scenery_local_offsets", {}))
+		var scenery_offsets: Dictionary = options.get("scenery_local_offsets", {})
+		print("ASTRION factory scenery offset keys: %s" % str(scenery_offsets.keys()))
+		var scenery_result: Dictionary = SceneryBuilder.build(options["scenery_batch_result"], options["scenery_mesh_catalog"], scenery_offsets)
 		if not scenery_result["valid"]:
 			root.free()
 			return {"valid": false, "errors": scenery_result["errors"]}
