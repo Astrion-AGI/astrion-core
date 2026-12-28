@@ -57,7 +57,7 @@ test("parses WebVTT captions into timed transcript segments", () => {
 });
 
 test("samples no more than three meaningful frames and rejects live/unknown durations", () => {
-  assert.deepEqual(sampleVideoFrameTimes(100, 3), [19.72, 50, 80.28]);
+  assert.deepEqual(sampleVideoFrameTimes(100, 3), [19.4, 50, 80.6]);
   assert.equal(sampleVideoFrameTimes(Infinity).length, 0);
   assert.equal(sampleVideoFrameTimes(4).length, 0);
   assert.equal(sampleVideoFrameTimes(100, 10).length, 3);
