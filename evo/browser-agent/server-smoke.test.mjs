@@ -53,7 +53,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.ok(health?.ok, "server should start and answer its health endpoint; stderr=" + stderr.slice(-2000) + "; stdout=" + stdout.slice(-1000));
     const healthInfo = await health.json();
     assert.equal(healthInfo.service, "ASTRION E.V.O. Browser Agent");
-    assert.equal(healthInfo.version, "0.4.0");
+    assert.equal(healthInfo.version, "0.5.0");
     assert.deepEqual(healthInfo.planner, {
       provider: "openrouter",
       supported: true,
@@ -225,6 +225,13 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(researchResult.limits.pagesVisited, 1);
     assert.match(researchResult.pages[0].title, /Example Domain/);
     assert.equal(researchResult.pages[0].accessStatus, "accessible");
+
+    const videoResearchWithoutCsrf = await fetch(base + "/video-research", {
+      method: "POST",
+      headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=abcDEF12345", maxVideos: 1 })
+    });
+    assert.equal(videoResearchWithoutCsrf.status, 403, "Video research must require authenticated CSRF proof.");
     assert.match(researchResult.pages[0].contentSha256, /^[a-f0-9]{64}$/);
     for (const field of ["metadata", "headings", "tables", "structuredData"]) assert.ok(Array.isArray(researchResult.pages[0][field]));
 
