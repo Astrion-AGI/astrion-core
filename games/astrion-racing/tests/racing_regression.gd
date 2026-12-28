@@ -31,8 +31,8 @@ func _run_regressions() -> void:
 	var camera := race_scene.find_child("PlayerChaseCamera", true, false) as Camera3D
 	assert(camera != null, "Race scene must create its chase camera.")
 	assert(camera.current, "Chase camera must be the active camera.")
-	assert(is_equal_approx(camera.fov, 64.0), "Hero-car camera must retain the tighter cinematic field of view.")
-	assert(camera.position.distance_to(Vector3.ZERO) < 14.0, "Hero-car camera must keep a close chase framing.")
+	assert(is_equal_approx(camera.fov, 60.0), "Hero-car camera must retain the tighter cinematic field of view.")
+	assert(camera.position.distance_to(Vector3.ZERO) < 12.0, "Hero-car camera must keep a close chase framing.")
 
 	var hero_body := race_scene.find_child("ASTRION_GT_ContinuousSculptedBody", true, false) as MeshInstance3D
 	assert(hero_body != null and hero_body.mesh != null, "Hero GT must use its continuous sculpted body mesh.")
@@ -41,6 +41,9 @@ func _run_regressions() -> void:
 	assert(race_scene.find_child("RearHatchGlass", true, false) is MeshInstance3D, "Hero GT must have a dedicated rear glass panel.")
 	assert(race_scene.find_child("DriverSideQuarterGlass", true, false) is MeshInstance3D, "Hero GT must have driver-side glazing.")
 	assert(race_scene.find_child("PassengerSideQuarterGlass", true, false) is MeshInstance3D, "Hero GT must have passenger-side glazing.")
+	assert(race_scene.find_child("GTBucketSeatBase", true, false) is MeshInstance3D, "Hero GT must expose a detailed cockpit seat.")
+	assert(race_scene.find_child("GTWraparoundDashboard", true, false) is MeshInstance3D, "Hero GT must include a wraparound cockpit dashboard.")
+	assert(race_scene.find_child("GTLeatherSteeringWheel", true, false) is MeshInstance3D, "Hero GT must include a visible steering wheel.")
 	var wheel_batches := race_scene.find_children("ForgedTenSpokeWheelBatch", "MultiMeshInstance3D", true, false)
 	assert(wheel_batches.size() == 4, "Hero GT must expose four batched forged wheel faces.")
 	for wheel_batch in wheel_batches:
@@ -56,6 +59,6 @@ func _run_regressions() -> void:
 		var tread_batch := (tire_tread as MultiMeshInstance3D).multimesh
 		assert(tread_batch != null and tread_batch.instance_count == 28, "Each tire must batch 28 tread blocks.")
 
-	print("ASTRION Racing regression checks passed: controls, cinematic camera, sculpted GT body, panoramic glazing, forged wheels, brake assemblies and instanced tire tread.")
+	print("ASTRION Racing regression checks passed: controls, cinematic camera, sculpted GT body, panoramic glazing, cockpit, forged wheels, brake assemblies and instanced tire tread.")
 	race_scene.queue_free()
 	quit()
