@@ -229,7 +229,7 @@ func _build_interface() -> void:
 	layer.add_child(title)
 
 	status_label = Label.new()
-	status_label.text = ("INFERNO RED  •  %d PAINT SURFACES" % paint_surfaces_tuned) if model_loaded and paint_surfaces_tuned > 0 else ("MODEL LOADED  •  PAINT SLOT NOT FOUND" if model_loaded else "MODEL LOAD FAILED  •  CHECK VEHICLE ASSET")
+	status_label.text = ("INFERNO RED  •  %d RED FINISH PARTS" % paint_surfaces_tuned) if model_loaded and paint_surfaces_tuned > 0 else ("MODEL LOADED  •  PAINT SLOT NOT FOUND" if model_loaded else "MODEL LOAD FAILED  •  CHECK VEHICLE ASSET")
 	status_label.position = Vector2(26.0, 51.0)
 	status_label.add_theme_font_size_override("font_size", 12)
 	status_label.add_theme_color_override("font_color", Color(1.0, 0.24, 0.30))
@@ -261,6 +261,7 @@ func _build_interface() -> void:
 	_add_view_button(layer, "TOP", Vector2(246.0, 198.0), "top")
 
 	xray_button = Button.new()
+	xray_button.name = "XRayDetailButton"
 	xray_button.text = "X-RAY DETAIL"
 	xray_button.position = Vector2(24.0, 250.0)
 	xray_button.custom_minimum_size = Vector2(150.0, 42.0)
@@ -288,6 +289,7 @@ func _build_interface() -> void:
 
 func _add_view_button(layer: CanvasLayer, label_text: String, at: Vector2, view_name: String) -> void:
 	var view_button := Button.new()
+	view_button.name = "ViewPreset_" + label_text
 	view_button.text = label_text
 	view_button.position = at
 	view_button.custom_minimum_size = Vector2(68.0, 42.0)
