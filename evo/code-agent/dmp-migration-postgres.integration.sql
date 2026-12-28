@@ -168,6 +168,19 @@ BEGIN
     RAISE EXCEPTION 'unowned or unknown command wake was authorized';
   END IF;
   INSERT INTO pg_temp.dmp_test_state(command_id) VALUES (v_command);
+
+  -- A different authenticated user without owner membership cannot wake or enqueue DMP work.
+  PERFORM set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+  BEGIN
+    PERFORM public.evo_authorize_hosted_worker_wake(v_command);
+    RAISE EXCEPTION 'non-owner unexpectedly authorized a hosted DMP wake';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.evo_enqueue_workspace_command('dmp_status','{}'::jsonb);
+    RAISE EXCEPTION 'non-owner unexpectedly enqueued a DMP command';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
 END
 $authenticated$;
 RESET ROLE;
