@@ -351,9 +351,13 @@ The sole partial match is:
   additional 1,635-character SQL section after the applied statement.
 - The appended section begins with a comment about aligning authenticated
   command polling with the complete owner queue. It is not present in the
-  stored statements for version `20261223224328`. Its provenance must be
-  checked against the other ledger rows and live function definitions before
-  treating the full current file as the originally applied migration.
+  stored statements for version `20261223224328`. Its function body is not
+  the current live definition: the live function also admits
+  `browser_health` and `engineering_task_read`, which are present in the
+  later `20261225150313 / evo_hosted_engineering_task_read` migration
+  statements. This indicates the appended function is an intermediate/stale
+  revision superseded by later work, but does not establish when or why it was
+  appended to the earlier repository file. Do not replay that suffix.
 
 This narrows migration-history reconciliation to one file-content drift
 question plus the known live regression in the hosted-racing function. The
