@@ -109,6 +109,14 @@ export function parseWebVttTranscript(source, maxChars = MAX_TRANSCRIPT_CHARS) {
   return { segments: bounded, text: bounded.map(item => item.text).join(" "), characters: bounded.reduce((sum, item) => sum + item.text.length, 0) };
 }
 
+export function selectPreferredCaptionTrack(tracks) {
+  if (!Array.isArray(tracks)) return null;
+  const safeTracks = tracks.filter(track =>
+    track && typeof track.baseUrl === "string" && track.baseUrl.startsWith("https://")
+  );
+  return safeTracks.find(track => /^en(?:-|$)/i.test(String(track.languageCode || ""))) || safeTracks[0] || null;
+}
+
 export function parseYoutubePlayerResponse(raw) {
   let value = raw;
   if (typeof raw === "string") {
