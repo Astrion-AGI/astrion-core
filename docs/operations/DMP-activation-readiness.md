@@ -412,3 +412,24 @@ changes.
 PR #458 remains open and draft. No production migration, backup, restore,
 secret or repository-variable change, hosted activation, merge, or deployment
 was performed.
+
+
+## Latest full workflow verification — 2026-12-28
+
+A fresh GitHub Actions query for PR head
+`577aaffc7b0ed1d98e5321a8c883e3b0182efd7d` confirms all five workflows
+completed successfully on that exact head:
+
+- ASTRION DMP runtime tests: 81 passed, 0 failed.
+- ASTRION quality checks: all jobs passed, including tenant-isolation
+  PostgreSQL tests and privileged-workflow policy lint.
+- E.V.O. Browser Agent Tests: passed.
+- E.V.O. Remote Worker Tests: passed.
+- E.V.O. Hosted Repository Operations: passed; the report-generation and
+  artifact-upload steps were skipped by the workflow's conditions.
+
+This latest run supersedes the earlier note that only three workflows reran
+for documentation-only commits. The PR remains open and draft. These CI
+results do not demonstrate a production backup/restore, applied migration,
+hosted DMP activation, or a real persistent dual-mission cycle. All release
+gates and explicit owner-approval requirements remain unchanged.
