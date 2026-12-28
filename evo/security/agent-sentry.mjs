@@ -28,6 +28,7 @@ export function evaluateSentrySnapshot(snapshot, {
     throw new Error("Sentry worker inventory is missing or exceeds its bound.");
   }
   const findings = [];
+  if (workers.length === 0) findings.push(issue("no_workers_available", "warning", "No worker is currently available to perform queued work."));
   let healthyWorkers = 0;
   let blockedWorkers = 0;
   let activeLeases = 0;
