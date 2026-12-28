@@ -17,6 +17,9 @@ var auto_rotate := false
 var status_label: Label
 var auto_button: Button
 var model_loaded := false
+var paint_surfaces_tuned := 0
+var touch_points: Dictionary = {}
+var pinch_distance := 0.0
 
 func _ready() -> void:
 	_build_environment()
@@ -95,6 +98,25 @@ func _build_stage() -> void:
 	plinth.position.y = -0.045
 	add_child(plinth)
 
+	var accent_ring := MeshInstance3D.new()
+	accent_ring.name = "Inferno_Stage_Accent_Ring"
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 3.48
+	ring_mesh.outer_radius = 3.54
+	ring_mesh.rings = 96
+	ring_mesh.ring_segments = 8
+	accent_ring.mesh = ring_mesh
+	var ring_material := StandardMaterial3D.new()
+	ring_material.albedo_color = Color(0.72, 0.012, 0.035)
+	ring_material.emission_enabled = true
+	ring_material.emission = Color(1.0, 0.015, 0.035)
+	ring_material.emission_energy_multiplier = 1.35
+	ring_material.metallic = 0.55
+	ring_material.roughness = 0.22
+	accent_ring.material_override = ring_material
+	accent_ring.position.y = 0.045
+	add_child(accent_ring)
+
 func _load_vehicle_model() -> Node3D:
 	var encoded := ""
 	for part_index in range(MODEL_PART_COUNT):
@@ -149,6 +171,7 @@ func _tune_paint(model: Node3D) -> void:
 				tuned.clearcoat = 1.0
 				tuned.clearcoat_roughness = 0.12
 				mesh_instance.set_surface_override_material(surface_index, tuned)
+				paint_surfaces_tuned += 1
 
 func _center_model(model: Node3D) -> void:
 	var bounds := AABB()
@@ -190,7 +213,7 @@ func _build_interface() -> void:
 	layer.add_child(title)
 
 	status_label = Label.new()
-	status_label.text = "INFERNO RED  •  360° INSPECTION" if model_loaded else "MODEL LOAD FAILED  •  CHECK VEHICLE ASSET"
+	status_label.text = ("INFERNO RED  •  %d PAINT SURFACES" % paint_surfaces_tuned) if model_loaded and paint_surfaces_tuned > 0 else ("MODEL LOADED  •  PAINT SLOT NOT FOUND" if model_loaded else "MODEL LOAD FAILED  •  CHECK VEHICLE ASSET")
 	status_label.position = Vector2(26.0, 51.0)
 	status_label.add_theme_font_size_override("font_size", 12)
 	status_label.add_theme_color_override("font_color", Color(1.0, 0.24, 0.30))
@@ -208,6 +231,13 @@ func _build_interface() -> void:
 	back_button.custom_minimum_size = Vector2(132.0, 42.0)
 	back_button.pressed.connect(_return_to_race)
 	layer.add_child(back_button)
+
+	var step_button := Button.new()
+	step_button.text = "STEP VIEW 90°"
+	step_button.position = Vector2(166.0, 144.0)
+	step_button.custom_minimum_size = Vector2(122.0, 42.0)
+	step_button.pressed.connect(_step_view)
+	layer.add_child(step_button)
 
 	var reset_button := Button.new()
 	reset_button.text = "RESET VIEW"
@@ -234,6 +264,10 @@ func _return_to_race() -> void:
 func _toggle_auto_rotate() -> void:
 	auto_rotate = not auto_rotate
 	auto_button.text = "STOP ROTATION" if auto_rotate else "AUTO ROTATE"
+
+func _step_view() -> void:
+	yaw = fposmod(yaw + PI * 0.5, TAU)
+	_update_camera()
 
 func _reset_view() -> void:
 	yaw = 0.55
@@ -273,9 +307,29 @@ func _unhandled_input(event: InputEvent) -> void:
 		_update_camera()
 	elif event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
-		dragging = touch.pressed
-	elif event is InputEventScreenDrag and dragging:
+		if touch.pressed:
+			touch_points[touch.index] = touch.position
+			dragging = touch_points.size() == 1
+			if touch_points.size() >= 2:
+				var points: Array = touch_points.values()
+				pinch_distance = points[0].distance_to(points[1])
+				dragging = false
+		else:
+			touch_points.erase(touch.index)
+			dragging = touch_points.size() == 1
+			pinch_distance = 0.0
+	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
-		yaw -= drag.relative.x * 0.008
-		pitch = clampf(pitch + drag.relative.y * 0.006, -0.12, 0.92)
-		_update_camera()
+		if touch_points.has(drag.index):
+			touch_points[drag.index] = drag.position
+		if touch_points.size() >= 2:
+			var points: Array = touch_points.values()
+			var next_distance := points[0].distance_to(points[1])
+			if pinch_distance > 0.0:
+				orbit_radius = clampf(orbit_radius - (next_distance - pinch_distance) * 0.012, 5.0, 13.0)
+				_update_camera()
+			pinch_distance = next_distance
+		elif dragging:
+			yaw -= drag.relative.x * 0.008
+			pitch = clampf(pitch + drag.relative.y * 0.006, -0.12, 0.92)
+			_update_camera()
