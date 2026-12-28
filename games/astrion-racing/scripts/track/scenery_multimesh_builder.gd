@@ -50,8 +50,9 @@ static func build(batch_result: Dictionary, mesh_catalog: Dictionary, local_offs
 			if not (transforms[transform_index] is Transform3D):
 				root.free()
 				return {"valid": false, "errors": ["batch %d transform %d is not a Transform3D" % [batch_index, transform_index]]}
-			var instance_transform: Transform3D = transforms[transform_index]
-			instance_transform.origin = instance_transform.origin + instance_transform.basis * local_offset
+			var source_transform: Transform3D = transforms[transform_index]
+			var adjusted_origin: Vector3 = source_transform.origin + source_transform.basis * local_offset
+			var instance_transform := Transform3D(source_transform.basis, adjusted_origin)
 			if not _is_finite_transform(instance_transform):
 				root.free()
 				return {"valid": false, "errors": ["batch %d transform %d is non-finite" % [batch_index, transform_index]]}
