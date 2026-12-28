@@ -203,7 +203,7 @@ export async function runVideoResearchSession({
         ...target,
         url: safeUrl.href,
         title: youtube?.title || String(signals.title || "").slice(0, 300),
-        channel: youtube?.channel || String(signals.siteName || "").slice(0, 160),
+        channel: youtube?.channel || target.channel || String(signals.siteName || "").slice(0, 160),
         description: youtube?.description || String(signals.description || "").slice(0, 1200),
         durationSeconds: youtube?.durationSeconds || (Number.isFinite(Number(signals.videoState?.duration)) ? Number(signals.videoState.duration) : 0),
         viewCount: youtube?.viewCount || 0,
