@@ -42,6 +42,11 @@ CREATE TABLE private.evo_control_command_events (
 CREATE TEMP TABLE dmp_test_state(command_id uuid);
 GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 
+-- The live ledger contains two byte-identical Racing-dispatch versions.
+-- Replaying the exact historical body twice must be safe in a clean restore.
+\i supabase/migrations/20261226195737_evo_hosted_racing_dispatch.sql
+\i supabase/migrations/20261227130913_evo_hosted_racing_dispatch.sql
+
 \i supabase/migrations/20261228140000_dmp_dual_mission_sprints.sql
 \i supabase/migrations/20261228150000_dmp_hosted_command_lane.sql
 
