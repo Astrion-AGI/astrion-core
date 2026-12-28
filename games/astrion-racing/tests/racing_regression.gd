@@ -52,6 +52,10 @@ func _run_regressions() -> void:
 	_assert(RacingMain.format_race_gap(42.0, 70.0) == "+0.60s", "Race gap display must format a readable positive time gap.")
 	_assert(RacingMain.format_race_gap(42.0, 0.0) == "--", "Race gap display must stay neutral before the race gains speed.")
 	_assert(RacingMain.format_race_gap(18.0, 60.0) == "+0.30s", "Leader gap telemetry must use the same stable time formatter for the nearest rival behind.")
+	var leader_gap_rivals: Array[float] = [0.5, 1.0, 1.5]
+	_assert(RacingMain.format_nearest_race_gap(0.0, leader_gap_rivals, 60.0, 100.0) == "GAP +0.83s", "Race gap telemetry must select the nearest rival ahead.")
+	_assert(RacingMain.format_nearest_race_gap(2.0, leader_gap_rivals, 60.0, 100.0) == "LEAD +0.83s", "Race gap telemetry must show the nearest rival behind when the player leads.")
+	_assert(RacingMain.format_nearest_race_gap(2.0, [], 60.0, 100.0) == "GAP LEAD", "Race gap telemetry must handle a solo track without inventing a rival gap.")
 	_assert(is_equal_approx(RacingMain.calculate_slipstream_multiplier(3.0, 0.0, 50.0), 1.0), "Drafting must not activate at contact distance.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_wet_braking_limit(9.0, 1.0), 9.0), "AI braking must retain full dry-road deceleration.")
 	_assert(RacingMain.calculate_ai_wet_braking_limit(9.0, 0.85) < 9.0, "Wet patches must reduce AI braking capability.")
