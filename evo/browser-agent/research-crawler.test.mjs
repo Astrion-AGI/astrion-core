@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildResearchSeeds, clampResearchLimits, normalizeResearchUrl, selectResearchLinks } from "./research-crawler.mjs";
+import { buildResearchSeeds, clampResearchLimits, normalizeResearchUrl, normalizeSearchResultUrl, selectResearchLinks } from "./research-crawler.mjs";
 
 test("normalizes HTTPS URLs and removes tracking parameters", () => {
   assert.equal(normalizeResearchUrl("https://example.com/docs?a=1&utm_source=news#section"), "https://example.com/docs?a=1");
@@ -37,6 +37,12 @@ test("normalizes whitespace in labels and rejects empty labels", () => {
   ], "https://example.com/start");
   assert.equal(selected.length, 1);
   assert.equal(selected[0].text, "API documentation reference");
+});
+
+test("unwraps DuckDuckGo and Bing search result redirects to validated HTTPS destinations", () => {
+  assert.equal(normalizeSearchResultUrl("https://html.duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fpaper", "https://html.duckduckgo.com/html/"), "https://example.org/paper");
+  assert.equal(normalizeSearchResultUrl("https://www.bing.com/ck/a?u=a1aHR0cHM6Ly9leGFtcGxlLm9yZy9wYXBlcg&ntb=1", "https://www.bing.com/search"), "https://example.org/paper");
+  assert.equal(normalizeSearchResultUrl("https://www.bing.com/ck/a?u=a1aHR0cDovL2V4YW1wbGUub3JnLw", "https://www.bing.com/search"), null);
 });
 
 test("prioritizes external search results and keeps known same-origin redirect wrappers", () => {
