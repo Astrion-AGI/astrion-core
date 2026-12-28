@@ -15,7 +15,7 @@ function text(value, label, max = 1000) {
 function validateDescriptor(value, label) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("DMP " + label + " descriptor is required.");
   const common = ["sprintTaskId", "objective", "kind", "context"];
-  const kind = value.kind ?? "engineering_task";
+  const kind = value.kind ?? (value.domain === "racing" ? "racing_task" : value.domain === "product" ? "product_task" : "engineering_task");
   if (!["engineering_task", "product_task", "racing_task", "research_task", "browser_task"].includes(kind)) {
     throw new Error("DMP " + label + " task kind is not supported.");
   }
