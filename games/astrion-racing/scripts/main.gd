@@ -496,25 +496,41 @@ func _add_sculpted_gt_body(parent: Node3D) -> MeshInstance3D:
 		{"z": 2.34, "w": 0.62, "bottom": 0.04, "shoulder": 0.25, "top": 0.43}
 	]
 	var section_points := 10
+	# Interpolate extra longitudinal stations, then share indexed vertices so
+	# generated normals are smooth across the shell instead of flat per triangle.
+	var loft_stations: Array[Dictionary] = []
+	for station_index in range(stations.size() - 1):
+		var station_a: Dictionary = stations[station_index]
+		var station_b: Dictionary = stations[station_index + 1]
+		for subdivision in range(3):
+			var blend := float(subdivision) / 3.0
+			loft_stations.append({
+				"z": lerpf(float(station_a["z"]), float(station_b["z"]), blend),
+				"w": lerpf(float(station_a["w"]), float(station_b["w"]), blend),
+				"bottom": lerpf(float(station_a["bottom"]), float(station_b["bottom"]), blend),
+				"shoulder": lerpf(float(station_a["shoulder"]), float(station_b["shoulder"]), blend),
+				"top": lerpf(float(station_a["top"]), float(station_b["top"]), blend)
+			})
+	loft_stations.append(stations[stations.size() - 1])
+
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for station_index in range(stations.size() - 1):
-		var a: Dictionary = stations[station_index]
-		var b: Dictionary = stations[station_index + 1]
-		var ring_a := _gt_body_ring(a)
-		var ring_b := _gt_body_ring(b)
+	for station in loft_stations:
+		for point in _gt_body_ring(station):
+			surface.add_vertex(point)
+	for station_index in range(loft_stations.size() - 1):
 		for point_index in range(section_points):
 			var next_index := (point_index + 1) % section_points
-			var a0: Vector3 = ring_a[point_index]
-			var a1: Vector3 = ring_a[next_index]
-			var b0: Vector3 = ring_b[point_index]
-			var b1: Vector3 = ring_b[next_index]
-			surface.add_vertex(a0)
-			surface.add_vertex(a1)
-			surface.add_vertex(b1)
-			surface.add_vertex(a0)
-			surface.add_vertex(b1)
-			surface.add_vertex(b0)
+			var a0 := station_index * section_points + point_index
+			var a1 := station_index * section_points + next_index
+			var b0 := (station_index + 1) * section_points + point_index
+			var b1 := (station_index + 1) * section_points + next_index
+			surface.add_index(a0)
+			surface.add_index(a1)
+			surface.add_index(b1)
+			surface.add_index(a0)
+			surface.add_index(b1)
+			surface.add_index(b0)
 	surface.generate_normals()
 	var body_mesh := MeshInstance3D.new()
 	body_mesh.name = "ASTRION_GT_ContinuousSculptedBody"
