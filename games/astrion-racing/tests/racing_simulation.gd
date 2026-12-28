@@ -197,7 +197,7 @@ func _run_simulation() -> void:
 	_assert(RacingMain.calculate_ai_traffic_brake(20.0, 0.8, 24.0) > 0.0, "AI traffic braking must begin early enough for high-speed closing traffic.")
 	_assert(RacingMain.calculate_ai_traffic_brake(50.0, 0.8, 24.0) == 0.0, "AI traffic braking must remain inactive beyond its capped high-speed detection horizon.")
 	_assert(RacingMain.calculate_ai_traffic_braking_distance(24.0, 9.0) > RacingMain.calculate_ai_traffic_braking_distance(12.0, 9.0), "AI stopping distance must grow with closing speed.")
-	_assert(is_equal_approx(RacingMain.calculate_ai_traffic_braking_distance(12.0, 9.0), 10.5), "AI stopping distance must include the safety buffer after physical braking distance.")
+	_assert(is_equal_approx(RacingMain.calculate_ai_traffic_braking_distance(12.0, 9.0), 18.3), "AI stopping distance must include the 0.65-second reaction distance, physical braking distance, and safety buffer.")
 	_assert(RacingMain.calculate_ai_traffic_brake(11.0, 0.8, 16.0) > RacingMain.calculate_ai_traffic_brake(11.0, 0.8, 8.0), "AI traffic braking must increase with the square of closing speed.")
 	_assert(RacingMain.calculate_ai_traffic_brake(4.0, 0.8, 8.0) > RacingMain.calculate_ai_traffic_brake(10.0, 0.8, 8.0), "AI traffic braking must increase as the available stopping distance shrinks.")
 	_assert(RacingMain.calculate_ai_traffic_brake(5.0, 0.8, 12.0, 0.0) == 0.0, "AI traffic braking must fail safe when the braking capability is disabled.")
