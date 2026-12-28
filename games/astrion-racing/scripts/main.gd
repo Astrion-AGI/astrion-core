@@ -519,7 +519,8 @@ func _add_sculpted_gt_body(parent: Node3D) -> MeshInstance3D:
 	var body_mesh := MeshInstance3D.new()
 	body_mesh.name = "ASTRION_GT_ContinuousSculptedBody"
 	body_mesh.mesh = surface.commit()
-	var paint := _material(Color(0.025, 0.19, 0.62), 0.2, 0.72)
+	var paint := _material(Color(0.025, 0.19, 0.62), 0.2)
+	paint.metallic = 0.72
 	paint.clearcoat_enabled = true
 	paint.clearcoat = 1.0
 	paint.clearcoat_roughness = 0.12
@@ -586,8 +587,10 @@ func _build_car() -> void:
 	_add_ellipsoid_part(car, "SculptedRearDeck", Vector3(1.88, 0.16, 0.94), Vector3(0.0, 0.42, 1.63), Color(0.035, 0.28, 0.82), 0.22, 0.58)
 
 	# Deep side intake blades, hood extraction channels and carbon aero details.
-	var carbon := _material(Color(0.009, 0.014, 0.023), 0.31, 0.58)
-	var accent := _material(Color(0.035, 0.58, 1.0), 0.2, 0.62)
+	var carbon := _material(Color(0.009, 0.014, 0.023), 0.31)
+	carbon.metallic = 0.58
+	var accent := _material(Color(0.035, 0.58, 1.0), 0.2)
+	accent.metallic = 0.62
 	accent.emission_enabled = true
 	accent.emission = Color(0.012, 0.16, 0.42)
 	accent.emission_energy_multiplier = 0.7
