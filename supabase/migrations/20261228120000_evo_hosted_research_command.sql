@@ -48,7 +48,7 @@ DECLARE
     'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart'
   ]::text[];
   controller_commands text[] := ARRAY[
-    'navigate','inspect','research','plan','prepare','execute',
+    'navigate','inspect','research','video_research','plan','prepare','execute',
     'status','github_status','github_repositories','github_issues',
     'github_pulls','github_workflows','github_dispatch_racing_proposal',
     'github_racing_proposal_status','code_generate','code_repair',
@@ -111,7 +111,7 @@ DECLARE
   claimed jsonb;
   controller_commands text[] := ARRAY[
     'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
-    'navigate','inspect','research','plan','prepare','execute','status',
+    'navigate','inspect','research','video_research','plan','prepare','execute','status',
     'github_status','github_repositories','github_issues','github_pulls',
     'github_workflows','github_dispatch_racing_proposal','github_racing_proposal_status',
     'code_generate','code_repair','engineering_task_create','engineering_task_get',
