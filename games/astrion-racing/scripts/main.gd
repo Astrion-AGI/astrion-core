@@ -632,7 +632,7 @@ static func calculate_ai_traffic_brake(gap_ahead: float, lane_gap: float, closin
 	# Scale the look-ahead to relative stopping distance so fast approaches are detected early.
 	# Lateral overlap fades smoothly: rivals just outside the body corridor still trigger
 	# a measured lift, without the abrupt full-brake/zero-brake threshold at one lane gap.
-	if gap_ahead <= 0.0 or lane_gap >= 4.2 or closing_speed <= 0.0 or braking_limit <= 0.0:
+	if gap_ahead <= 0.0 or lane_gap >= 3.0 or closing_speed <= 0.0 or braking_limit <= 0.0:
 		return 0.0
 	var required_distance := calculate_ai_traffic_braking_distance(closing_speed, braking_limit, safety_buffer)
 	var detection_distance := clampf(required_distance * 1.25, 12.0, 45.0)
@@ -640,7 +640,7 @@ static func calculate_ai_traffic_brake(gap_ahead: float, lane_gap: float, closin
 		return 0.0
 	var available_distance := maxf(gap_ahead - maxf(safety_buffer, 0.0), 0.5)
 	var required_deceleration := closing_speed * closing_speed / (2.0 * available_distance)
-	var lateral_overlap := 1.0 - clampf((lane_gap - 1.4) / 2.8, 0.0, 1.0)
+	var lateral_overlap := 1.0 - clampf((lane_gap - 1.4) / 1.6, 0.0, 1.0)
 	return clampf(required_deceleration / braking_limit * 14.0 * lateral_overlap, 0.0, 14.0)
 
 static func should_activate_ai_nitro(player_gap_ahead: float, player_lane_gap: float, corner_speed_limit: float, traffic_brake: float, current_speed: float, nitro_charge: float, currently_active: bool = false) -> bool:
