@@ -88,6 +88,7 @@ function sameTaskIntent(left, right) {
 
 export function createDmpControlBridge({
   sprintStore, guardianAuditStore, engineeringTaskStore, executeControlCommand,
+  guardianReviewer,
   ownerId = null, backgroundOnly = false, repository = "Astrion-AGI/astrion-core", workerId = "astrion-evo-hosted-dmp",
   capabilityRegistry = createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: true })
 } = {}) {
@@ -287,6 +288,7 @@ export function createDmpControlBridge({
       handlers,
       capabilityRegistry,
       guardianAuditStore,
+      guardianReviewer,
       maxClaims: 2,
       leaseMs: 120_000,
       conflictRetries: 3
