@@ -304,3 +304,22 @@ test("pins CLōD to the free Gemma model and enforces no-card free-tier bounds",
     ASTRION_CLOD_FREE_TIER_CONFIRMED: "true"
   }}).configured, true);
 });
+
+
+test("builds a free-only OpenRouter multimodal request with bounded selected frames", () => {
+  const request = buildProviderRequest({
+    provider: "openrouter", apiKey: "free-test", instructions: "system", input: "Analyze this frame",
+    images: [{ mimeType: "image/jpeg", data: "aGVsbG8=" }],
+    env: { ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true" }
+  });
+  const body = JSON.parse(request.options.body);
+  assert.equal(body.model, "google/gemma-4-31b-it:free");
+  assert.equal(body.messages[1].content[0].text, "Analyze this frame");
+  assert.match(body.messages[1].content[1].image_url.url, /^data:image\/jpeg;base64,/);
+});
+
+test("rejects vision calls on paid providers and rejects oversized or unsafe frames", () => {
+  assert.throws(() => buildProviderRequest({ provider: "openai", apiKey: "paid", instructions: "s", input: "x", images: [{ mimeType: "image/jpeg", data: "aGVsbG8=" }], env: {} }), /restricted to the explicitly free/);
+  assert.throws(() => buildProviderRequest({ provider: "openrouter", apiKey: "free", instructions: "s", input: "x", images: [{ mimeType: "image/svg+xml", data: "PHN2Zz4=" }], env: { ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true" } }), /invalid or exceeds/);
+  assert.throws(() => buildProviderRequest({ provider: "openrouter", apiKey: "free", instructions: "s", input: "x", images: Array.from({length:5},()=>({mimeType:"image/jpeg",data:"aGVsbG8="})), env: { ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true" } }), /at most four/);
+});
