@@ -10,8 +10,10 @@ import { selectLatestRacingValidationRuns } from "./racing-ci-evidence.mjs";
 
 const repository = "Astrion-AGI/astrion-core";
 const sourceDir = process.env.ASTRION_RACING_SOURCE_DIR || "racing-source";
-const sourceRef = process.env.ASTRION_RACING_SOURCE_REF || "feat/astrion-racing-foundation";
-const objective = "Improve deterministic ASTRION Racing AI opponent pacing: propose a minimal, smooth and bounded per-opponent pace variation based only on opponent index and race progress, preserving difficulty presets, race ordering and repeatability. Add deterministic regression coverage. Do not use randomness, expensive physics, per-frame allocations, or protected Asphalt assets, branding, tracks or UI.";
+const sourceRef = process.env.ASTRION_RACING_SOURCE_REF || "feat/racing-ai-wet-traffic-braking";
+const DEFAULT_OBJECTIVE = "Review the latest ASTRION Racing source and propose one highest-impact, evidence-supported gameplay, AI, visual or performance improvement with deterministic regression coverage. Preserve original ASTRION identity, mobile performance and existing safety constraints.";
+const objective = String(process.env.ASTRION_RACING_OBJECTIVE || DEFAULT_OBJECTIVE).trim();
+if (!objective || objective.length > 1000) throw new Error("ASTRION Racing objective must contain 1–1000 characters.");
 if (!/^[A-Za-z0-9._/-]{1,120}$/.test(sourceRef) || sourceRef.includes("..") || sourceRef.startsWith("-")) {
   throw new Error("Invalid Racing source ref.");
 }
