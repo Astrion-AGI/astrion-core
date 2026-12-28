@@ -22,6 +22,18 @@ func _run_regressions() -> void:
 		_assert(result["collision_faces"].size() == COUNT * 6, "Collision faces must match rendered road triangles.")
 		_assert(result["mesh"] is ArrayMesh and result["mesh"].get_surface_count() == 1, "Generator must return one indexed road surface.")
 		_assert(result["route_fingerprint"] == Route.fingerprint(definition), "Generated geometry must identify its source route.")
+		_assert(_road_normals_are_finite_and_unit(result["mesh"]), "Road vertex normals must be finite unit vectors.")
+	var graded := definition.duplicate(true)
+	var graded_points: Array[Vector3] = []
+	for index in range(COUNT):
+		var point: Vector3 = points[index]
+		var angle := TAU * float(index) / float(COUNT)
+		graded_points.append(Vector3(point.x, 3.0 * sin(angle), point.z))
+	graded["centerline"] = graded_points
+	var graded_result: Dictionary = Generator.build_road(graded)
+	_assert(graded_result["valid"], "A valid gently undulating route must generate road geometry.")
+	if graded_result["valid"]:
+		_assert(_road_normals_follow_grade(graded_result["mesh"]), "Road normals must tilt with the route grade instead of remaining world-up.")
 	var kerbs: Dictionary = Generator.build_kerbs(definition)
 	_assert(kerbs["valid"], "Valid route must generate raised kerb strips.")
 	if kerbs["valid"]:
@@ -65,6 +77,28 @@ func _run_regressions() -> void:
 		return
 	print("ASTRION TrackMeshGenerator regression checks passed")
 	quit(0)
+
+
+func _road_normals_are_finite_and_unit(mesh: ArrayMesh) -> bool:
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for normal in normals:
+		if not is_finite(normal.x) or not is_finite(normal.y) or not is_finite(normal.z):
+			return false
+		if not is_equal_approx(normal.length(), 1.0):
+			return false
+	return normals.size() == COUNT * 2
+
+func _road_normals_follow_grade(mesh: ArrayMesh) -> bool:
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var has_tilted_normal := false
+	for normal in normals:
+		if normal.y <= 0.0:
+			return false
+		if Vector2(normal.x, normal.z).length() > 0.01:
+			has_tilted_normal = true
+	return has_tilted_normal
 
 func _surface_faces_up(mesh: ArrayMesh, surface_index: int) -> bool:
 	var arrays: Array = mesh.surface_get_arrays(surface_index)
