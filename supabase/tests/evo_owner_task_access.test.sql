@@ -14,12 +14,12 @@ INSERT INTO auth.users (
    'evo-non-owner@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now())
 ON CONFLICT (id) DO NOTHING;
 
-SET LOCAL ROLE authenticated;
+-- Seed memberships as the database owner while preserving the synthetic JWT subject.
+-- This avoids granting authenticated direct USAGE on the private schema merely for test setup.
 SELECT set_config('request.jwt.claim.sub', '31111111-1111-4111-8111-111111111111', true);
 SELECT public.create_tenant('E.V.O. Owner Access A', 'en');
 SELECT set_config('request.jwt.claim.sub', '32222222-2222-4222-8222-222222222222', true);
 SELECT public.create_tenant('E.V.O. Owner Access B', 'en');
-RESET ROLE;
 
 -- Seed one owner-A task and a completed owner-A engineering command as postgres.
 INSERT INTO private.evo_engineering_tasks (
