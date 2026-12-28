@@ -113,6 +113,22 @@ jobs:
           fi
           grep -F "ASTRION Curve3D route importer regression checks passed" /tmp/godot-track-curve-importer.log
 
+      - name: Validate distance-domain route runtime
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/track_route_runtime_regression.gd 2>&1 | tee /tmp/godot-track-route-runtime.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Distance-domain route runtime regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|TrackRouteRuntime regression failed' /tmp/godot-track-route-runtime.log; then
+            echo "::error::Godot reported a distance-domain route runtime failure"
+            exit 1
+          fi
+          grep -F "ASTRION distance-domain route runtime regression checks passed" /tmp/godot-track-route-runtime.log
+
       - name: Validate deterministic TrackDefinition contract
         shell: bash
         run: |
