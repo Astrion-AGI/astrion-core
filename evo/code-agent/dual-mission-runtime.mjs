@@ -27,12 +27,20 @@ function normalizeTask(task, track, now) {
   if (!ID.test(taskId)) throw new Error("Task ID must be a stable lowercase slug.");
   const dependencies = uniqueStrings(task.dependencies ?? [], "Task dependencies");
   const resourceClaims = uniqueStrings(task.resourceClaims ?? [], "Resource claims");
+  const kind = required(task.kind ?? "manual", "Task kind", 40);
+  if (!/^[a-z][a-z0-9_]{1,39}$/.test(kind)) throw new Error("Task kind must be a lowercase handler slug.");
+  const payload = task.payload ?? {};
+  if (!payload || typeof payload !== "object" || Array.isArray(payload) || Buffer.byteLength(JSON.stringify(payload), "utf8") > 64_000) {
+    throw new Error("Task payload must be a structured object no larger than 64 KB.");
+  }
   const maxAttempts = task.maxAttempts ?? 2;
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 5) throw new Error("Task maxAttempts must be between 1 and 5.");
   return {
     taskId,
     track,
     objective: required(task.objective, "Task objective"),
+    kind,
+    payload: clone(payload),
     agentRole: required(task.agentRole ?? (track === "founder_delivery" ? "ORCHESTRATOR" : "UNASSIGNED"), "Agent role", 80),
     dependencies,
     resourceClaims,
