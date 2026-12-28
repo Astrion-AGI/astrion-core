@@ -127,13 +127,16 @@ export function createDualMissionWorker({
 
       if (claims.length === 0) {
         const scheduled = claimRunnableTasks(row.snapshot, { workerId: worker, now, leaseMs, maxClaims });
-        if (scheduled.claimed.length === 0) {
-          return { sprintId: id, claimed: 0, completed: 0, outcomes: [], revision: row.revision };
+        if (!scheduled.changed) {
+          return { sprintId: id, claimed: 0, completed: 0, recoveredExpiredLeases: 0, outcomes: [], revision: row.revision };
         }
         try {
           const saved = await store.save(scheduled.sprint, row.revision, owner);
           row = saved?.snapshot ? saved : { ...row, snapshot: scheduled.sprint, revision: scheduled.sprint.revision };
           claims = scheduled.claimed;
+          if (claims.length === 0) {
+            return { sprintId: id, claimed: 0, completed: 0, recoveredExpiredLeases: scheduled.recoveredExpiredLeases, outcomes: [], revision: row.revision };
+          }
         } catch (error) {
           if (!isConflict(error)) throw error;
           row = await store.get(id, owner);
