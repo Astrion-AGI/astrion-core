@@ -18,12 +18,35 @@ export function normalizeResearchUrl(raw, baseUrl) {
   return url.href;
 }
 
+export function normalizeSearchResultUrl(raw, baseUrl) {
+  const normalized = normalizeResearchUrl(raw, baseUrl);
+  if (!normalized) return null;
+  const url = new URL(normalized);
+  const host = url.hostname.toLowerCase();
+  let target = null;
+  if (host.endsWith("duckduckgo.com") && url.pathname === "/l") {
+    target = url.searchParams.get("uddg");
+  } else if (host === "www.bing.com" && url.pathname === "/ck/a") {
+    const token = url.searchParams.get("u") || "";
+    if (token.startsWith("a1")) {
+      try { target = Buffer.from(token.slice(2), "base64url").toString("utf8"); } catch {}
+    }
+  } else if (host === "www.google.com" && url.pathname === "/url") {
+    target = url.searchParams.get("q") || url.searchParams.get("url");
+  } else if (host === "www.startpage.com" && /click/i.test(url.pathname)) {
+    target = url.searchParams.get("url") || url.searchParams.get("u");
+  } else if (host.endsWith("search.yahoo.com")) {
+    target = url.searchParams.get("RU");
+  }
+  return target ? normalizeResearchUrl(target) : normalized;
+}
+
 export function selectResearchLinks(links, currentUrl, visited = new Set(), limit = 30, preferExternal = false) {
   const current = new URL(currentUrl);
   const candidates = [];
   const seen = new Set(visited);
   for (const link of Array.isArray(links) ? links : []) {
-    const href = normalizeResearchUrl(link?.url || link?.href || "", currentUrl);
+    const href = preferExternal ? normalizeSearchResultUrl(link?.url || link?.href || "", currentUrl) : normalizeResearchUrl(link?.url || link?.href || "", currentUrl);
     const label = String(link?.text || link?.label || "").replace(/\s+/g, " ").trim().slice(0, 180);
     if (!href || !label || seen.has(href)) continue;
     seen.add(href);
