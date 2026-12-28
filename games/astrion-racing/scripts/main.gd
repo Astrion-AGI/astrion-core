@@ -925,6 +925,20 @@ func _build_world() -> void:
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world_environment.ambient_light_color = Color(0.52, 0.61, 0.78)
 	world_environment.ambient_light_energy = 0.92
+	# Controlled cinematic post-processing adds luminous fixture bloom and atmospheric depth.
+	# Keep fog non-volumetric and glow modest for the Galaxy A07 mobile performance target.
+	world_environment.glow_enabled = true
+	world_environment.glow_intensity = 0.42
+	world_environment.glow_strength = 0.72
+	world_environment.glow_bloom = 0.08
+	world_environment.glow_hdr_threshold = 1.35
+	world_environment.adjustment_enabled = true
+	world_environment.adjustment_contrast = 1.08
+	world_environment.adjustment_saturation = 1.16
+	world_environment.fog_enabled = true
+	world_environment.fog_light_color = Color(0.16, 0.23, 0.34)
+	world_environment.fog_density = 0.0011
+	world_environment.fog_sky_affect = 0.24
 	world.environment = world_environment
 	add_child(world)
 
