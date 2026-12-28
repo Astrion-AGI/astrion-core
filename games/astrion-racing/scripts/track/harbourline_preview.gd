@@ -21,10 +21,10 @@ func _ready() -> void:
 	var catalog := _build_scenery_catalog()
 	var factory_result: Dictionary = Factory.build(definition, {
 		"subdivisions_per_segment": 2,
-		"road_material": _material(Color(0.2, 0.22, 0.25), 0.9),
+		"road_material": _material(Color(0.24, 0.26, 0.29), 0.9),
 		"kerb_red_material": _material(Color(0.95, 0.12, 0.075), 0.72),
 		"kerb_white_material": _material(Color(0.98, 0.98, 0.94), 0.75),
-		"runoff_material": _material(Color(0.42, 0.44, 0.46), 0.96),
+		"runoff_material": _material(Color(0.45, 0.47, 0.49), 0.96),
 		"scenery_batch_result": batch_plan,
 		"scenery_mesh_catalog": catalog
 	})
@@ -50,7 +50,7 @@ func _build_environment() -> void:
 	environment.background_color = Color(0.045, 0.065, 0.11)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.62, 0.68, 0.82)
-	environment.ambient_light_energy = 1.15
+	environment.ambient_light_energy = 1.25
 	var world := WorldEnvironment.new()
 	world.name = "HarbourlineDuskEnvironment"
 	world.environment = environment
@@ -58,21 +58,21 @@ func _build_environment() -> void:
 	var ground := MeshInstance3D.new()
 	ground.name = "HarbourlineGround"
 	var ground_mesh := PlaneMesh.new()
-	ground_mesh.size = Vector2(1600.0, 1400.0)
+	ground_mesh.size = Vector2(1200.0, 1000.0)
 	ground.mesh = ground_mesh
 	ground.position = Vector3(0.0, -24.0, 0.0)
-	ground.material_override = _material(Color(0.075, 0.095, 0.13), 1.0)
+	ground.material_override = _material(Color(0.055, 0.075, 0.11), 1.0)
 	add_child(ground)
 	var sun := DirectionalLight3D.new()
 	sun.name = "WarmDuskSun"
 	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
 	sun.light_color = Color(1.0, 0.72, 0.5)
-	sun.light_energy = 2.25
+	sun.light_energy = 2.5
 	sun.shadow_enabled = true
 	add_child(sun)
 	var camera := Camera3D.new()
 	camera.name = "HarbourlineOverviewCamera"
-	camera.position = Vector3(0.0, 650.0, 880.0)
+	camera.position = Vector3(0.0, 460.0, 620.0)
 	camera.fov = 55.0
 	camera.far = 5000.0
 	add_child(camera)
@@ -80,21 +80,24 @@ func _build_environment() -> void:
 	camera.current = true
 
 func _build_scenery_catalog() -> Dictionary:
-	var tower_material := _material(Color(0.28, 0.34, 0.46), 0.8)
+	var tower_material := _material(Color(0.32, 0.38, 0.5), 0.8)
 	var silo_material := _material(Color(0.43, 0.47, 0.5), 0.9)
 	var lamp_material := _material(Color(0.95, 0.76, 0.46), 0.65)
 	var tower := BoxMesh.new()
-	tower.size = Vector3(16.0, 44.0, 16.0)
+	tower.size = Vector3(22.0, 72.0, 22.0)
 	tower.material = tower_material
 	var silo := CylinderMesh.new()
 	silo.top_radius = 6.0
 	silo.bottom_radius = 8.0
-	silo.height = 26.0
+	silo.height = 42.0
 	silo.radial_segments = 12
 	silo.material = silo_material
 	var lamp := BoxMesh.new()
-	lamp.size = Vector3(2.0, 18.0, 2.0)
+	lamp.size = Vector3(2.4, 24.0, 2.4)
 	lamp.material = lamp_material
+	lamp_material.emission_enabled = true
+	lamp_material.emission = Color(1.0, 0.62, 0.28)
+	lamp_material.emission_energy_multiplier = 1.4
 	return {"harbour_tower": tower, "foundry_silo": silo, "district_lamp": lamp}
 
 func _build_barriers(circuit_root: Node3D, paths: Dictionary) -> void:
@@ -104,7 +107,7 @@ func _build_barriers(circuit_root: Node3D, paths: Dictionary) -> void:
 	var right_tangents: PackedVector3Array = paths["right_tangents"]
 	var barrier_mesh := BoxMesh.new()
 	barrier_mesh.size = Vector3(0.55, 1.8, 4.2)
-	barrier_mesh.material = _material(Color(0.34, 0.39, 0.45), 0.84)
+	barrier_mesh.material = _material(Color(0.38, 0.43, 0.5), 0.84)
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = barrier_mesh
