@@ -215,8 +215,6 @@ export function claimRunnableTasks(snapshot, { workerId, now = Date.now(), lease
     task.lease = { workerId: worker, claimedAt: now, expiresAt: now + leaseMs, token: hash({ sprintId: next.sprintId, taskId: task.taskId, worker, attempt: task.attempts, now }) };
     event(task, "leased", now, worker, "Agent-improvement mission claimed spare capacity.");
     activeTasks.push(task); claimed.push(task); capacity--;
-    const roles = [...new Set(improvementCandidates.map(item => item.agentRole))].sort();
-    next.rotationCursor = (roles.indexOf(task.agentRole) + 1) % roles.length;
   }
 
   const changed = claimed.length > 0 || recoveredExpiredLeases > 0;
