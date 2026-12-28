@@ -9,6 +9,13 @@ These utilities are an isolated production foundation. The live oval scene remai
 - `checkpoints` and `sectors` are ordered centerline sample indices.
 - `TrackDefinition.fingerprint(definition)` identifies the route and its race markers for deterministic caches.
 
+## Distance-domain AI pursuit
+`TrackRoutePursuitController.calculate_controls(state, parameters, route)` provides a 3D pure-pursuit controller over the generalized route runtime.
+- Uses nearest-route projection and speed-scaled lookahead rather than ellipse radii or track-angle assumptions.
+- Uses route curvature for target-speed planning and returns throttle, brake and steering controls plus signed lateral error.
+- The controller preserves the game's positive-left steering convention and is covered by left/right recovery-direction regressions.
+- This controller is an isolated AI module; production opponent behaviour remains on the existing tactical racing stack until a separate integration review.
+
 ## Distance-domain gameplay route
 `TrackRouteRuntime.build(definition, subdivisions_per_segment)` creates a closed-loop route table for distance-based gameplay:
 - Cumulative segment distances support constant-speed progress, lap timing and marker crossing without treating ellipse angle as distance.
