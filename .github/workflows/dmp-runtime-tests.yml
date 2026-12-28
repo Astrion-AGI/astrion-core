@@ -19,6 +19,13 @@ on:
     paths:
       - "evo/code-agent/dual-mission-runtime.mjs"
       - "evo/code-agent/dual-mission-runtime.test.mjs"
+      - "evo/code-agent/dual-mission-store.mjs"
+      - "evo/code-agent/dual-mission-store.test.mjs"
+      - "evo/code-agent/dual-mission-worker.mjs"
+      - "evo/code-agent/dual-mission-worker.test.mjs"
+      - "evo/security/dmp-guardian.mjs"
+      - "evo/security/dmp-guardian.test.mjs"
+      - "supabase/migrations/*dmp*"
       - ".github/workflows/dmp-runtime-tests.yml"
 
 permissions:
