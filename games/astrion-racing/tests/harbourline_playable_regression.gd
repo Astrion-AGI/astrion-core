@@ -27,6 +27,32 @@ func _run_harbourline_race() -> void:
 		_assert(visible_gates != null and visible_gates.get_child_count() == 4, "All four checkpoint gates must have visible bank-aligned frames.")
 		var scenery_root: Variant = circuit.find_child("ASTRIONSceneryMultiMesh", true, false)
 		_assert(scenery_root != null and scenery_root.get_child_count() == 5, "The live circuit must include five bounded MultiMesh scenery batches.")
+		_assert(race.player_wheel_spin_pivots.size() == 4 and race.player_wheel_rest_positions.size() == 4, "The hero car must retain four independently animated wheel assemblies.")
+		if race.player_wheel_spin_pivots.size() == 4 and race.player_wheel_rest_positions.size() == 4:
+			race.previous_speed = 0.0
+			race.speed = 45.0
+			race._update_car_pose(STEP)
+			var acceleration_front := 0.0
+			var acceleration_rear := 0.0
+			for wheel_index in range(4):
+				var wheel_offset: float = race.player_wheel_spin_pivots[wheel_index].position.y - race.player_wheel_rest_positions[wheel_index].y
+				if race.player_wheel_spin_pivots[wheel_index].name.begins_with("Front"):
+					acceleration_front += wheel_offset * 0.5
+				else:
+					acceleration_rear += wheel_offset * 0.5
+			_assert(acceleration_front < 0.0 and acceleration_rear > 0.0, "Acceleration must extend the front and compress the rear suspension.")
+			race.previous_speed = 45.0
+			race.speed = 0.0
+			race._update_car_pose(STEP)
+			var braking_front := 0.0
+			var braking_rear := 0.0
+			for wheel_index in range(4):
+				var wheel_offset: float = race.player_wheel_spin_pivots[wheel_index].position.y - race.player_wheel_rest_positions[wheel_index].y
+				if race.player_wheel_spin_pivots[wheel_index].name.begins_with("Front"):
+					braking_front += wheel_offset * 0.5
+				else:
+					braking_rear += wheel_offset * 0.5
+			_assert(braking_front > 0.0 and braking_rear < 0.0, "Braking must compress the front and extend the rear suspension.")
 		if scenery_root != null:
 			var lowest_scenery_contact := INF
 			var below_terrain_samples: Array[String] = []
