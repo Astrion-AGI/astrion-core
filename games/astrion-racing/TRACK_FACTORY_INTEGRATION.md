@@ -20,7 +20,7 @@ These utilities are an isolated production foundation. The live oval scene remai
 `TrackRouteRuntime.build(definition, subdivisions_per_segment)` creates a closed-loop route table for distance-based gameplay:
 - Cumulative segment distances support constant-speed progress, lap timing and marker crossing without treating ellipse angle as distance.
 - Interpolated position, tangent, side, normal and curvature are sampled by route distance, with safe wrap at the start/finish seam.
-- Nearest-segment projection maps world positions back to route distance for AI, minimap and recovery systems.
+- Nearest-segment projection maps world positions back to route distance for AI, minimap and recovery systems. Callers may pass the previous segment index to search a bounded local window; stale hints automatically fall back to a full route scan. The pursuit controller returns the next hint for reuse on the following frame.
 - Runtime fingerprints and remapped checkpoint/sector indices remain tied to the authored source route. The route service is data-only and is not yet wired into the legacy oval gameplay loop.
 
 ## Editor-authored route import
