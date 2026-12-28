@@ -93,7 +93,9 @@ export function parseWebVttTranscript(source, maxChars = MAX_TRANSCRIPT_CHARS) {
     if (!match) continue;
     const start = Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3]) + Number(match[4]) / 1000;
     const end = Number(match[5] || 0) * 3600 + Number(match[6]) * 60 + Number(match[7]) + Number(match[8]) / 1000;
-    const text = decodeEntities(lines.slice(i + 1).takeWhile ? "" : lines.slice(i + 1).join(" ").split(/\n\s*\n/)[0].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+    let end = i + 1;
+    while (end < lines.length && lines[end].trim()) end++;
+    const text = decodeEntities(lines.slice(i + 1, end).join(" ").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
     if (text) segments.push({ startSeconds: start, durationSeconds: Math.max(0, end - start), text });
   }
   let remaining = Math.max(0, Math.min(Number(maxChars) || MAX_TRANSCRIPT_CHARS, MAX_TRANSCRIPT_CHARS));
