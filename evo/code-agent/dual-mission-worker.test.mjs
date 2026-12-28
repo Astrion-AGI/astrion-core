@@ -7,7 +7,7 @@ import { createDualMissionWorker, runActiveDmpSprints } from "./dual-mission-wor
 const owner = "00000000-0000-4000-8000-000000000001";
 const now = 1_800_000_000_000;
 const capabilityRegistry = createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: true });
-function fixture({ handlers = {}, guardian = true } = {}) {
+function fixture({ handlers = {}, guardian = true, clock = () => Date.now() } = {}) {
   const snapshot = createDualMissionSprint({
     sprintId: "dmp-worker-sprint-001",
     ownerId: owner,
@@ -52,7 +52,8 @@ function fixture({ handlers = {}, guardian = true } = {}) {
     },
     guardianAuditStore,
     maxClaims: 2,
-    leaseMs: 30_000
+    leaseMs: 30_000,
+    clock
   });
   return { worker, store, row, guardianAuditStore };
 }
@@ -300,6 +301,28 @@ test("an expired lease cannot be completed by a handler that outlives its lease;
   assert.equal(recovered.completed, 2);
   assert.equal(auditCount, 2, "only the current lease owners should append completion-review receipts");
   assert.ok(row.snapshot.tasks.every(task => task.status === "completed"));
+});
+
+test("long-running handlers can renew both mission leases before the original expiry", async () => {
+  let clockNow = now;
+  const handler = async (_task, context) => {
+    clockNow = now + 9_000;
+    const renewed = await context.heartbeat();
+    assert.equal(renewed.persisted, true);
+    assert.equal(renewed.status, "leased");
+    assert.equal(renewed.leaseExpiresAt, now + 39_000);
+    clockNow = now + 11_000;
+    return { status: "completed", evidence: { tests: [{ name: "lease heartbeat acceptance", status: "passed" }] } };
+  };
+  const { worker, store } = fixture({
+    handlers: { founder_task: handler, agent_task: handler },
+    clock: () => clockNow
+  });
+  const result = await worker.runSprint("dmp-worker-sprint-001", { now });
+  assert.equal(result.completed, 2);
+  const final = await store.get("dmp-worker-sprint-001", owner);
+  assert.ok(final.snapshot.tasks.every(task => task.status === "completed"));
+  assert.ok(final.snapshot.tasks.every(task => task.events.some(event => event.type === "lease_renewed")));
 });
 
 test("founder delivery and agent improvement handlers genuinely overlap within the reserved two-track capacity", async () => {
