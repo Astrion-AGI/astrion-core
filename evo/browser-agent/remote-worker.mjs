@@ -15,6 +15,7 @@ const researchQuery = process.env.EVO_RESEARCH_QUERY || "";
 await mkdir("evo-result", { recursive: true });
 let browser;
 let proxy;
+const proxySockets = new Set();
 try {
   const seeds = buildResearchSeeds(rawUrl, researchQuery);
   if (seeds.length === 0) throw new Error("Provide a public HTTPS target URL or a research query.");
@@ -24,7 +25,6 @@ try {
     validatedSeeds.push({ ...seed, url: validated.href });
   }
   proxy = createPinnedConnectProxy();
-  const proxySockets = new Set();
   proxy.on("connection", socket => {
     proxySockets.add(socket);
     socket.once("close", () => proxySockets.delete(socket));
