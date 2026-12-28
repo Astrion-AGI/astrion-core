@@ -197,7 +197,7 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
   if (model !== "openrouter/free" && !model.endsWith(":free")) {
     return { status: "blocked_paid_model", analysis: null, message: "Video analysis is restricted to explicitly free OpenRouter models." };
   }
-  if (!Array.isArray(frames) || frames.length > 3 || frames.some(frame => typeof frame?.dataUrl !== "string" || !/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(frame.dataUrl))) {
+  if (!Array.isArray(frames) || frames.length > 6 || frames.some(frame => typeof frame?.dataUrl !== "string" || !/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(frame.dataUrl))) {
     throw new TypeError("Vision analysis accepts at most three validated JPEG/PNG frame data URLs.");
   }
   const guarded = evaluateAiProposal({ provider: "openrouter", action: "summarize", source: "document", content: String(prompt || "").slice(0, 18000) });
