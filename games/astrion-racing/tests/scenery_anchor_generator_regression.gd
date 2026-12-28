@@ -25,6 +25,17 @@ func _run_regressions() -> void:
 			_assert(anchors[0]["route_distance"] == anchors[1]["route_distance"], "Left and right anchors must share each placement station.")
 			_assert(anchors[0]["side"] == -1 and anchors[1]["side"] == 1, "Each station must emit left then right anchors.")
 			_assert(anchors[0]["transform"] is Transform3D, "Every anchor must provide a reusable instance transform.")
+	var banked := definition.duplicate(true)
+	banked["bank_angles_degrees"] = []
+	for index in range(COUNT):
+		banked["bank_angles_degrees"].append(8.0)
+	var banked_result: Dictionary = Scenery.build(banked, 24.0, 18.0)
+	_assert(banked_result["valid"], "Scenery anchors must generate on a banked route.")
+	if banked_result["valid"] and banked_result["anchors"].size() >= 2:
+		var left_anchor: Dictionary = banked_result["anchors"][0]
+		var right_anchor: Dictionary = banked_result["anchors"][1]
+		_assert(right_anchor["position"].y > left_anchor["position"].y, "Positive bank must raise the right-side shoulder anchor.")
+		_assert(left_anchor["transform"].basis.y.dot(Vector3.UP) > 0.99 and right_anchor["transform"].basis.y.dot(Vector3.UP) > 0.99, "Building placement transforms must remain world-upright on banked roads.")
 	var repeat: Dictionary = Scenery.build(definition, 24.0, 18.0)
 	if result["valid"] and repeat["valid"]:
 		_assert(result["placement_fingerprint"] == repeat["placement_fingerprint"], "Identical inputs must produce an identical placement fingerprint.")
