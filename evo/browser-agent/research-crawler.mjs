@@ -57,6 +57,12 @@ export function buildResearchSeeds(targetUrl, researchQuery) {
     const bingUrl = new URL("https://www.bing.com/search");
     bingUrl.searchParams.set("q", query);
     seeds.push({ url: bingUrl.href, source: "bing_search", query });
+    const googleUrl = new URL("https://www.google.com/search");
+    googleUrl.searchParams.set("q", query);
+    seeds.push({ url: googleUrl.href, source: "google_search", query });
+    const braveUrl = new URL("https://search.brave.com/search");
+    braveUrl.searchParams.set("q", query);
+    seeds.push({ url: braveUrl.href, source: "brave_search", query });
   }
   if (target) seeds.push({ url: target, source: "user_supplied_start_url" });
   return seeds;
