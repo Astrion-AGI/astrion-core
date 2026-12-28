@@ -63,6 +63,18 @@ export function buildResearchSeeds(targetUrl, researchQuery) {
     const braveUrl = new URL("https://search.brave.com/search");
     braveUrl.searchParams.set("q", query);
     seeds.push({ url: braveUrl.href, source: "brave_search", query });
+    const yahooUrl = new URL("https://search.yahoo.com/search");
+    yahooUrl.searchParams.set("p", query);
+    seeds.push({ url: yahooUrl.href, source: "yahoo_search", query });
+    const mojeekUrl = new URL("https://www.mojeek.com/search");
+    mojeekUrl.searchParams.set("q", query);
+    seeds.push({ url: mojeekUrl.href, source: "mojeek_search", query });
+    const ecosiaUrl = new URL("https://www.ecosia.org/search");
+    ecosiaUrl.searchParams.set("q", query);
+    seeds.push({ url: ecosiaUrl.href, source: "ecosia_search", query });
+    const startpageUrl = new URL("https://www.startpage.com/sp/search");
+    startpageUrl.searchParams.set("query", query);
+    seeds.push({ url: startpageUrl.href, source: "startpage_search", query });
   }
   if (target) seeds.push({ url: target, source: "user_supplied_start_url" });
   return seeds;
