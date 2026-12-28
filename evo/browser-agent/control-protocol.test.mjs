@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_create","engineering_task_get","engineering_task_transition","execute","github_dispatch_racing_proposal","github_issues","github_pulls","github_racing_proposal_status","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_create","engineering_task_get","engineering_task_transition","execute","github_dispatch_racing_proposal","github_issues","github_pulls","github_racing_proposal_status","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","research","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary","workspace_shell","workspace_exec"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
@@ -20,6 +20,26 @@ test("navigation accepts only one bounded URL field", () => {
   assert.deepEqual(validateControlCommand({ command: "navigate", payload: { url: "https://example.com" } }), { url: "https://example.com" });
   assert.throws(() => validateControlCommand({ command: "navigate", payload: { url: "x".repeat(2049) } }), /2048/);
   assert.throws(() => validateControlCommand({ command: "navigate", payload: { url: "https://example.com", headers: {} } }), /unsupported payload/i);
+});
+
+test("research commands accept bounded query and public HTTPS source inputs only", () => {
+  const valid = { query: "  Compare Godot vehicle physics  ", targetUrl: "https://docs.godotengine.org/", maxPages: 12, maxTextChars: 12000 };
+  assert.deepEqual(validateControlCommand({ command: "research", payload: valid }), {
+    query: "Compare Godot vehicle physics", targetUrl: "https://docs.godotengine.org/", maxPages: 12, maxTextChars: 12000
+  });
+  assert.deepEqual(createBrowserApiRequest("research", valid), {
+    path: "/research", method: "POST", body: valid
+  });
+  assert.deepEqual(validateControlCommand({ command: "research", payload: { query: "Find public papers" } }), {
+    query: "Find public papers", targetUrl: ""
+  });
+  assert.throws(() => validateControlCommand({ command: "research", payload: {} }), /question.*start URL/i);
+  assert.throws(() => validateControlCommand({ command: "research", payload: { query: "x".repeat(301) } }), /question/i);
+  assert.throws(() => validateControlCommand({ command: "research", payload: { targetUrl: "http://example.com" } }), /HTTPS/i);
+  assert.throws(() => validateControlCommand({ command: "research", payload: { targetUrl: "https://user:pass@example.com" } }), /credentials/i);
+  assert.throws(() => validateControlCommand({ command: "research", payload: { query: "research", maxPages: 13 } }), /maxPages/i);
+  assert.throws(() => validateControlCommand({ command: "research", payload: { query: "research", maxTextChars: 999 } }), /maxTextChars/i);
+  assert.throws(() => validateControlCommand({ command: "research", payload: { query: "research", method: "POST" } }), /unsupported payload/i);
 });
 
 test("planner accepts bounded goal text", () => {
@@ -108,7 +128,7 @@ test("automatic retries are limited to idempotent read-only commands and transie
     assert.equal(isRetryableControlFailure(command, Object.assign(new Error("rate limited"), { statusCode: 429 })), true);
     assert.equal(isRetryableControlFailure(command, Object.assign(new Error("bad request"), { statusCode: 400 })), false);
   }
-  for (const command of ["start", "stop", "navigate", "plan", "prepare", "execute", "codespaces_start", "codespaces_stop", "codespaces_restart", "unknown"]) {
+  for (const command of ["start", "stop", "navigate", "research", "plan", "prepare", "execute", "codespaces_start", "codespaces_stop", "codespaces_restart", "unknown"]) {
     assert.equal(isRetryableControlFailure(command, Object.assign(new Error("temporary"), { statusCode: 503 })), false);
   }
   assert.equal(isRetryableControlFailure("github_issues", Object.assign(new Error("timeout"), { name: "TimeoutError" })), true);
