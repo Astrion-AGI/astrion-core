@@ -45,6 +45,12 @@ func _run_regressions() -> void:
 	elevated["bank_angles_degrees"] = banked["bank_angles_degrees"].duplicate()
 	var elevated_result: Dictionary = Scenery.build(elevated, 24.0, 18.0)
 	_assert(elevated_result["valid"], "Scenery anchors must generate on a banked and elevated route.")
+	var floored_result: Dictionary = Scenery.build(elevated, 24.0, 18.0, -29.0)
+	_assert(floored_result["valid"], "Scenery anchors must accept an explicit terrain-height floor.")
+	if floored_result["valid"]:
+		for anchor in floored_result["anchors"]:
+			_assert(float(anchor["position"].y) >= -29.0, "An explicit terrain-height floor must keep roadside props above the ground plane.")
+		_assert(floored_result["placement_fingerprint"] != elevated_result["placement_fingerprint"], "The placement fingerprint must include the terrain-height floor.")
 	if elevated_result["valid"]:
 		for anchor in elevated_result["anchors"]:
 			var up_alignment: float = anchor["transform"].basis.y.dot(Vector3.UP)
@@ -55,6 +61,7 @@ func _run_regressions() -> void:
 		_assert(result["anchors"][0]["position"].is_equal_approx(repeat["anchors"][0]["position"]), "Identical inputs must reproduce exact anchor positions.")
 	_assert(not Scenery.build(definition, 2.0, 18.0)["valid"], "Generator must reject excessively dense placements.")
 	_assert(not Scenery.build(definition, 24.0, 0.0)["valid"], "Generator must reject unsafe shoulder offsets.")
+	_assert(not Scenery.build(definition, 24.0, 18.0, INF)["valid"], "Generator must reject a non-finite terrain-height floor.")
 	if _failed:
 		quit(1)
 		return
