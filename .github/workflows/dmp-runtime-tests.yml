@@ -51,8 +51,9 @@ permissions:
 
 jobs:
   dmp-runtime:
-    name: DMP deterministic runtime tests
+    name: DMP deterministic runtime and recovery tests
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -66,5 +67,11 @@ jobs:
         run: npm install --prefix evo/browser-agent --ignore-scripts --no-audit --no-fund
       - name: Syntax-check hosted E.V.O. worker integration
         run: node --check evo/browser-agent/control-worker.mjs
-      - name: Run DMP runtime tests
+      - name: Syntax-check durable Guardian receipt recovery
+        run: |
+          node --check evo/security/dmp-guardian.mjs
+          node --check evo/security/dmp-guardian-audit-store.mjs
+          node --check evo/code-agent/dual-mission-runtime.mjs
+          node --check evo/code-agent/dual-mission-worker.mjs
+      - name: Run DMP runtime and recovery tests
         run: node --test evo/code-agent/dual-mission-runtime.test.mjs evo/code-agent/dual-mission-store.test.mjs evo/code-agent/dual-mission-worker.test.mjs evo/code-agent/astrion-agent-registry.test.mjs evo/security/dmp-guardian.test.mjs evo/security/dmp-guardian-audit-store.test.mjs evo/browser-agent/dmp-control-bridge.test.mjs evo/browser-agent/control-protocol.test.mjs
