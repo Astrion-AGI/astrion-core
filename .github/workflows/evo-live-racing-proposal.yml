@@ -73,6 +73,20 @@ jobs:
           ASTRION_CLOUDFLARE_API_TOKEN: ${{ secrets.ASTRION_CLOUDFLARE_API_TOKEN }}
           ASTRION_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID }}
           ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: 'true'
+      - name: Hand unanimous reviewed proposal to owner-gated engineering queue
+        if: success()
+        env:
+          ASTRION_SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
+          ASTRION_SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
+          ASTRION_EVO_OWNER_ID: ${{ secrets.ASTRION_EVO_OWNER_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${ASTRION_SUPABASE_URL:-}" || -z "${ASTRION_SUPABASE_BACKEND_KEY:-}" || -z "${ASTRION_EVO_OWNER_ID:-}" ]]; then
+            echo "Owner-bound task handoff skipped: protected Supabase or owner identity secret is not configured."
+            exit 0
+          fi
+          node evo/code-agent/enqueue-reviewed-racing-proposal.mjs astrion-racing-reviewed-proposal.json
       - name: Preserve the reviewed proposal artifact
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
