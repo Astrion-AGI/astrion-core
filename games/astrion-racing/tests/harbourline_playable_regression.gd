@@ -30,6 +30,8 @@ func _run_harbourline_race() -> void:
 				_assert(gate_frame.get_child_count() == 3, "Each checkpoint frame must contain two posts and one header.")
 	_assert(race.find_child("HarbourlineSafetyBarriers", true, false) is MeshInstance3D, "The playable circuit must include its safety barrier mesh.")
 	_assert(race.find_child("HarbourlineStartGrid", true, false) is MeshInstance3D, "The playable circuit must include the generated start grid.")
+	var selector: Variant = race.find_child("CircuitSelector", true, false)
+	_assert(selector is OptionButton and selector.item_count == 2 and selector.selected == 1, "The live HUD must expose Harbourline as a selectable circuit.")
 	var minimap: Variant = race.find_child("RaceMinimap", true, false)
 	_assert(minimap != null and minimap._route_centerline.size() == Route.build_definition()["centerline"].size(), "The live minimap must use the authored Harbourline route rather than an oval fallback.")
 	_assert(minimap._cached_outer.size() == 97 and minimap._cached_flow_arrows.size() == 8, "The route minimap must precompute bounded geometry and directional markers.")
