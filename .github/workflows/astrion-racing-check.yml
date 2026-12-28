@@ -9,6 +9,7 @@ on:
       - feat/racing-cinematic-chase-camera-dynamics
       - feat/racing-drift-nitro-economy
       - feat/racing-gear-aware-engine-audio
+      # Focused sector HUD work must pass the same full Godot regression pipeline.
       - feat/racing-sector-delta-telemetry
     paths:
       - "games/astrion-racing/**"
