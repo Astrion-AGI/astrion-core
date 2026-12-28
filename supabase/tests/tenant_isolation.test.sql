@@ -6,6 +6,47 @@
 
 begin;
 
+
+-- DMP persistence is RPC-only: even the backend service role cannot mutate
+-- private sprint/audit tables directly. SECURITY DEFINER RPCs are the sole
+-- approved database boundary, and anon/authenticated cannot execute them.
+do $
+declare
+  table_name text;
+  rpc_name text;
+begin
+  foreach table_name in array array[
+    'private.evo_dmp_sprints',
+    'private.evo_dmp_sprint_events',
+    'private.evo_dmp_guardian_audit_records'
+  ] loop
+    if has_table_privilege('service_role', table_name, 'SELECT')
+       or has_table_privilege('service_role', table_name, 'INSERT')
+       or has_table_privilege('service_role', table_name, 'UPDATE')
+       or has_table_privilege('service_role', table_name, 'DELETE') then
+      raise exception 'DMP security failure: service_role has direct table access to %', table_name;
+    end if;
+  end loop;
+
+  foreach rpc_name in array array[
+    'public.evo_create_dmp_sprint(jsonb)',
+    'public.evo_get_dmp_sprint(text)',
+    'public.evo_update_dmp_sprint(text,integer,jsonb)',
+    'public.evo_list_active_dmp_sprints(integer)',
+    'public.evo_get_dmp_guardian_audit_records(text)',
+    'public.evo_append_dmp_guardian_audit(text,text,jsonb,text)'
+  ] loop
+    if not has_function_privilege('service_role', rpc_name, 'EXECUTE') then
+      raise exception 'DMP security failure: service_role cannot execute %', rpc_name;
+    end if;
+    if has_function_privilege('anon', rpc_name, 'EXECUTE')
+       or has_function_privilege('authenticated', rpc_name, 'EXECUTE') then
+      raise exception 'DMP security failure: untrusted role can execute %', rpc_name;
+    end if;
+  end loop;
+end;
+$;
+
 select 1 / count(*)
 from pg_indexes
 where schemaname = 'public'
