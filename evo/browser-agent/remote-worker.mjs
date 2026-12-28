@@ -183,6 +183,7 @@ try {
         textCharacters: snapshot.text.length,
         httpStatus: response?.status() ?? null,
         contentType,
+        contentMode: isHtml ? "html" : "text",
         discoveredFrom: next.source,
         discoveredBySearchEngine: next.searchEngine || null,
         discoveredByLinkText: next.anchorText || null
