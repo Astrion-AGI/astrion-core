@@ -331,7 +331,7 @@ const server = http.createServer(async (req, res) => {
     const planner = getProviderConfiguration();
     return json(res, 200, {
       service: "ASTRION E.V.O. Browser Agent",
-      version: "0.4.0",
+      version: "0.5.0",
       mode: REMOTE_MODE ? "codespaces" : "local",
       status: "online",
       authenticated: false,
