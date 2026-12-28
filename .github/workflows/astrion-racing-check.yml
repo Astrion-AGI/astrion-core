@@ -209,6 +209,21 @@ jobs:
           fi
           grep -F "ASTRION Harbourline signature circuit regression checks passed" /tmp/godot-signature-circuit.log
 
+      - name: Validate Harbourline preview scene composition
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/harbourline_preview_regression.gd 2>&1 | tee /tmp/godot-harbourline-preview.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline preview regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline preview regression failed' /tmp/godot-harbourline-preview.log; then
+            echo "::error::Godot reported a Harbourline preview regression failure"
+            exit 1
+          fi
+
       - name: Run deterministic whole-race simulation
         shell: bash
         run: |
