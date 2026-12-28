@@ -64,3 +64,11 @@ test("Sentry bounds continuous worker restarts and stops on missing configuratio
   assert.deepEqual(evaluateRestartDirective({ exitCode: 2, consecutiveFailures: 0 }), { action: "stop", delayMs: 0, reason: "configuration_missing" });
   assert.equal(evaluateRestartDirective({ exitCode: 1, consecutiveFailures: 8 }).reason, "restart_budget_exhausted");
 });
+test("Sentry independently detects restart storms and overlong cycles", () => {
+  const restart = evaluateSentrySnapshot({ ...healthy, workers: [{ ...worker, consecutiveRestarts: 5 }] }, { now, maxConsecutiveRestarts: 5 });
+  assert.equal(restart.status, "blocked");
+  assert.ok(restart.findings.some(item => item.code === "restart_storm"));
+  const timeout = evaluateSentrySnapshot({ ...healthy, workers: [{ ...worker, cycleStartedAt: now - 400_000 }] }, { now, maxCycleMs: 300_000 });
+  assert.equal(timeout.status, "degraded");
+  assert.ok(timeout.findings.some(item => item.code === "cycle_timeout"));
+});
