@@ -1,12 +1,14 @@
 extends RefCounted
 class_name TrackMeshGenerator
 
-## Pure geometry builder: same validated centerline feeds render mesh and collision faces.
+## Pure geometry builder: one bank-aware route frame drives render and collision geometry.
+## Positive bank raises the driver's right edge; negative bank raises the left edge.
 static func build_road(definition: Dictionary) -> Dictionary:
 	var validation: Dictionary = TrackDefinition.validate(definition)
 	if not validation["valid"]:
 		return {"valid": false, "errors": validation["errors"]}
 	var points: Array = definition["centerline"]
+	var bank_angles: Array = definition.get("bank_angles_degrees", [])
 	var half_width := float(definition["road_width"]) * 0.5
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -15,14 +17,21 @@ static func build_road(definition: Dictionary) -> Dictionary:
 	var collision_faces := PackedVector3Array()
 	var accumulated_distance := 0.0
 	var side_vectors: Array[Vector3] = []
+	var normal_vectors: Array[Vector3] = []
 	for index in range(points.size()):
 		var previous: Vector3 = points[(index - 1 + points.size()) % points.size()]
 		var following: Vector3 = points[(index + 1) % points.size()]
 		var tangent := (following - previous).normalized()
-		var side := Vector3.UP.cross(tangent).normalized()
-		if side.length_squared() < 0.0001:
-			return {"valid": false, "errors": ["centerline tangent is vertical at sample %d" % index]}
+		var flat_side := Vector3.UP.cross(tangent).normalized()
+		if tangent.length_squared() < 0.0001 or flat_side.length_squared() < 0.0001:
+			return {"valid": false, "errors": ["centerline tangent is degenerate or vertical at sample %d" % index]}
+		var bank_degrees := float(bank_angles[index]) if not bank_angles.is_empty() else 0.0
+		var side := flat_side.rotated(tangent, deg_to_rad(bank_degrees)).normalized()
+		var surface_normal := tangent.cross(side).normalized()
+		if surface_normal.length_squared() < 0.0001:
+			return {"valid": false, "errors": ["road surface frame is degenerate at sample %d" % index]}
 		side_vectors.append(side)
+		normal_vectors.append(surface_normal)
 	for index in range(points.size()):
 		var center: Vector3 = points[index]
 		var side: Vector3 = side_vectors[index]
@@ -32,8 +41,8 @@ static func build_road(definition: Dictionary) -> Dictionary:
 			accumulated_distance += center.distance_to(points[index - 1])
 		vertices.append(left)
 		vertices.append(right)
-		normals.append(Vector3.UP)
-		normals.append(Vector3.UP)
+		normals.append(normal_vectors[index])
+		normals.append(normal_vectors[index])
 		uvs.append(Vector2(0.0, accumulated_distance * 0.1))
 		uvs.append(Vector2(1.0, accumulated_distance * 0.1))
 	for index in range(points.size()):
@@ -58,5 +67,6 @@ static func build_road(definition: Dictionary) -> Dictionary:
 		"collision_faces": collision_faces,
 		"vertex_count": vertices.size(),
 		"triangle_count": indices.size() / 3,
+		"banked_sample_count": bank_angles.filter(func(value: Variant) -> bool: return absf(float(value)) > 0.001).size(),
 		"route_fingerprint": TrackDefinition.fingerprint(definition)
 	}
