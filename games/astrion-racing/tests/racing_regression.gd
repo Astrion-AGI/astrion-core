@@ -52,6 +52,22 @@ func _run_regressions() -> void:
 	_assert(RacingMain.calculate_wheel_suspension_offset(0.0, 0.075, true, -1.0) < 0.0, "Cornering roll must extend the unloaded right-side suspension.")
 	_assert(absf(RacingMain.calculate_wheel_suspension_offset(1000.0, 1000.0, true, 1.0)) <= 0.11, "Suspension travel must remain within its visual safety envelope.")
 	_assert(is_zero_approx(RacingMain.calculate_wheel_suspension_offset(INF, 0.0, true, 1.0)), "Non-finite load inputs must not destabilize the hero-car suspension.")
+	var suspension_step := RacingMain.calculate_suspension_spring_step(0.0, 0.0, 0.08, 1.0 / 60.0)
+	_assert(suspension_step.x > 0.0 and suspension_step.x < 0.08, "The wheel spring must move smoothly toward compression without snapping.")
+	var suspension_replay := Vector2.ZERO
+	for _frame in range(180):
+		suspension_replay = RacingMain.calculate_suspension_spring_step(suspension_replay.x, suspension_replay.y, 0.08, 1.0 / 60.0)
+	_assert(absf(suspension_replay.x - 0.08) < 0.001 and absf(suspension_replay.y) < 0.01, "The damped wheel spring must settle at its target without sustained oscillation.")
+	var suspension_replay_b := Vector2.ZERO
+	for _frame in range(180):
+		suspension_replay_b = RacingMain.calculate_suspension_spring_step(suspension_replay_b.x, suspension_replay_b.y, 0.08, 1.0 / 60.0)
+	_assert(suspension_replay == suspension_replay_b, "Identical suspension inputs must replay deterministically.")
+	var suspension_rebound := RacingMain.calculate_suspension_spring_step(0.08, 0.0, -0.08, 1.0 / 60.0)
+	_assert(suspension_rebound.x < 0.08 and suspension_rebound.x > -0.08, "The wheel spring must rebound smoothly when load transfers to the opposite axle.")
+	var suspension_clamped := RacingMain.calculate_suspension_spring_step(0.1, 20.0, 0.11, 0.1)
+	_assert(absf(suspension_clamped.x) <= 0.11 and is_finite(suspension_clamped.y), "The wheel spring must remain finite and inside its travel envelope after a frame hitch.")
+	var suspension_invalid := RacingMain.calculate_suspension_spring_step(INF, 0.0, 0.08, 1.0 / 60.0)
+	_assert(is_finite(suspension_invalid.x) and is_finite(suspension_invalid.y), "Non-finite wheel spring inputs must not propagate into the rendered car.")
 	_assert(is_equal_approx(RacingMain.calculate_sector_delta(10.0, 9.5), 0.5), "A slower live sector must report a positive delta against the personal best.")
 	_assert(is_equal_approx(RacingMain.calculate_sector_delta(8.8, 9.5), -0.7), "A faster live sector must report a negative delta against the personal best.")
 	_assert(is_equal_approx(RacingMain.calculate_sector_delta(8.8, -1.0), -1.0), "Sector delta must mark an unavailable personal best explicitly.")
