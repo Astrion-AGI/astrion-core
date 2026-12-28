@@ -1,3 +1,7 @@
+## 2026-12-28 — Grandstand event identity
+- Added a locally generated, emissive ASTRION / NIGHT CITY GRAND PRIX fascia with a dark metallic panel and cyan edge lighting. No external logos, fonts, images or trademarked racing marks are used.
+- Added scene regression assertions for the scoreboard text and panel, plus a visual readability check in the QA checklist.
+
 ## 2026-12-28 — Opening-view grandstand visibility
 - Moved the full grandstand closer to the opening chase-camera sightline while retaining clear separation from the start/finish centerline. Updated the deterministic scene assertion and made opening-view visibility an explicit visual QA gate.
 
