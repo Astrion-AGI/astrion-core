@@ -710,3 +710,15 @@ Production activation remains blocked: DMP migrations are staged and unapplied; 
 - The latest isolated restore again verified 1 sprint, 2 GUARDIAN records and 1 owner command. This is not an independent encrypted off-site production backup.
 
 Production activation remains blocked: DMP migrations are staged and unapplied; no independent encrypted off-site production backup/restore or live hosted multi-worker/process-restart recovery demonstration exists; Supabase advisor/Auth review items remain open; all activation gates remain false/unset. PR #458 remains draft/unmerged. No production schema/data, secrets, repository variables, Auth settings, merge or deployment changed.
+
+
+## Latest DMP branch verification — 2026-12-28 19:43 UTC
+
+Verified on PR #458 code-bearing head `eacc721dbcf56052d693721c930d9cc6bee6b4d1`:
+
+- DMP deterministic runtime and recovery: **130/130 tests passed, 0 failed** (workflow run `52371243716`).
+- PostgreSQL 17 staged migration and real-role/routing integration: passed. The run applied the staged migrations only to its disposable CI database and exercised the command-lane boundaries.
+- Encrypted backup checksum and isolated PostgreSQL restore rehearsal: passed; restored fixture contained 1 sprint, 2 GUARDIAN records and 1 owner command.
+- ASTRION quality, E.V.O. Browser Agent, E.V.O. Remote Worker and Hosted Repository Operations workflows also passed on this head.
+
+These results strengthen branch/CI confidence only. They do not satisfy the live production backup or restore gate, and do not authorize applying migrations to the live Supabase project. The independent off-site encrypted production backup, live hosted multi-worker/process-restart recovery, Supabase advisor/Auth review, and owner-approved migration/activation sequence remain outstanding. All production activation flags remain false/unset; PR #458 remains draft and unmerged. No production changes were made.
