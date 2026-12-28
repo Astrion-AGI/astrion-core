@@ -50,10 +50,10 @@ func _run_harbourline_race() -> void:
 			_assert(race.car.position.is_finite(), "The player car must remain finite while following the banked route.")
 			for opponent in race.opponent_cars:
 				_assert(opponent.position.is_finite(), "Every AI rival must remain finite while following the banked route.")
-		print("Harbourline runtime metrics: speed=%.3f angle=%.3f paused=%s started=%s throttle=%s" % [
+	print("Harbourline runtime metrics: speed=%.3f angle=%.3f paused=%s started=%s throttle=%s" % [
 		float(race.speed), float(race.track_angle), str(race.paused), str(race.race_started), str(race.touch_accelerate)
 	])
-	_assert(race.speed > 0.5, "The player powertrain must accelerate on the generated Harbourline circuit.")
+	_assert(race.speed > 10.0, "The player powertrain must accelerate on the generated Harbourline circuit.")
 	_assert(race.track_angle > starting_angle + 0.1, "Player lap progress must advance on the generated route.")
 	_assert(race.opponent_angles.size() == 3 and race.opponent_angles.any(func(value): return float(value) > 0.0), "AI rivals must advance on the Harbourline route.")
 	_assert(is_equal_approx(minimap.player_progress, race.track_angle), "The minimap must track live Harbourline player progress.")
