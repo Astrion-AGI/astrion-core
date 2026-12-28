@@ -232,6 +232,8 @@ test("Mission B selects only runnable agents and carries fair rotation into the 
     agentImprovementMission: first
   });
   assert.equal(value.rotationCursor, first.rotationCursor);
+  const claimed = claimRunnableTasks(value, { workerId: "rotation-worker", now: at });
+  assert.equal(claimed.sprint.rotationCursor, first.rotationCursor, "task execution must not reset the cross-sprint registry cursor");
 });
 
 test("Mission B fails closed when no implemented runnable agent exists", () => {
