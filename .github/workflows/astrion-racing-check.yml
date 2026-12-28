@@ -239,7 +239,7 @@ jobs:
             echo "::error::Godot reported a Harbourline playable scene failure"
             exit 1
           fi
-          grep -F "ASTRION active circuit: astrion-harbourline-grand-prix" /tmp/godot-harbourline-playable.log
+          grep -F "ASTRION active circuit: astrion-harbourline-grand-prix-v1" /tmp/godot-harbourline-playable.log
           grep -F "ASTRION Harbourline playable runtime ready:" /tmp/godot-harbourline-playable.log
 
       - name: Validate Harbourline preview scene composition
