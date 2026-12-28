@@ -9,6 +9,12 @@ These utilities are an isolated production foundation. The live oval scene remai
 - `checkpoints` and `sectors` are ordered centerline sample indices.
 - `TrackDefinition.fingerprint(definition)` identifies the route and its race markers for deterministic caches.
 
+## Scenery MultiMesh materialization
+`SceneryMultiMeshBuilder.build(batch_result, mesh_catalog)` turns the bounded asset-keyed planner output into a Node3D containing one `MultiMeshInstance3D` per planned batch.
+- Callers provide already-loaded Mesh resources keyed by the exact asset IDs used by the planner; the builder performs no resource loading, network access or scene instantiation from untrusted paths.
+- Full 3D transforms are preserved, batches remain capped at 1,024 instances, and malformed/missing resources or non-finite transforms fail closed.
+- The returned root can be attached to a track scene by its owner after validating the route and placement fingerprints. The builder intentionally creates no physics bodies; scenery collision should use a separately budgeted, selective system.
+
 ## Closed-track spline sampling
 `TrackSplineSampler.build(definition, subdivisions_per_segment)` creates a deterministic Catmull-Rom resampling of the validated closed centerline.
 - Each source segment is subdivided uniformly; the default is four output samples per authored segment.
