@@ -26,7 +26,9 @@ static func build_road(definition: Dictionary) -> Dictionary:
 	for index in range(points.size()):
 		var center: Vector3 = points[index]
 		var side: Vector3 = side_vectors[index]
-		var tangent := (points[(index + 1) % points.size()] as Vector3 - points[(index - 1 + points.size()) % points.size()] as Vector3).normalized()
+		var previous: Vector3 = points[(index - 1 + points.size()) % points.size()]
+		var following: Vector3 = points[(index + 1) % points.size()]
+		var tangent := (following - previous).normalized()
 		var road_normal := tangent.cross(side).normalized()
 		var left := center - side * half_width
 		var right := center + side * half_width
