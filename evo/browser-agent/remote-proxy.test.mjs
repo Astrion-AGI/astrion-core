@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer, connect } from "node:net";
-import { createPinnedConnectProxy, parseConnectAuthority } from "./remote-proxy.mjs";
+import { closePinnedConnectProxy, createPinnedConnectProxy, parseConnectAuthority } from "./remote-proxy.mjs";
 
 test("accepts HTTPS CONNECT authorities on port 443", () => {
   const ipv4 = parseConnectAuthority("example.com:443");
@@ -98,4 +98,20 @@ test("retries the next validated public IP when the first address is unreachable
     await new Promise(resolve => proxy.close(resolve));
     await new Promise(resolve => upstream.close(resolve));
   }
+});
+
+
+test("closes idle and upgraded proxy sockets before resolving shutdown", async () => {
+  const proxy = createPinnedConnectProxy();
+  await new Promise(resolve => proxy.listen(0, "127.0.0.1", resolve));
+  const client = connect(proxy.address().port, "127.0.0.1");
+  await new Promise((resolve, reject) => {
+    client.once("connect", resolve);
+    client.once("error", reject);
+  });
+  const closed = new Promise(resolve => client.once("close", resolve));
+  await closePinnedConnectProxy(proxy);
+  await closed;
+  assert.equal(proxy.listening, false);
+  assert.equal(client.destroyed, true);
 });
