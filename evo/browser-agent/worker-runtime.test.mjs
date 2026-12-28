@@ -63,7 +63,7 @@ test("a lost lease stops further heartbeat attempts", async () => {
   let lost = 0;
   const stop = startCommandLeaseHeartbeat({
     commandId: "dc1b9fb0-92bb-4227-ad7c-41191bafcc25",
-    intervalMs: 1000,
+    intervalMs: 10,
     renew: async () => { calls += 1; return false; },
     onLeaseLost: () => { lost += 1; }
   });
