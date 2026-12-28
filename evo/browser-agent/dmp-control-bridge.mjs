@@ -14,16 +14,37 @@ function text(value, label, max = 1000) {
 }
 function validateDescriptor(value, label) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("DMP " + label + " descriptor is required.");
-  const keys = Object.keys(value);
-  const allowed = ["sprintTaskId", "engineeringTaskId", "objective", "repository", "baseRef", "domain", "paths", "context", "evidence", "suite"];
-  if (keys.some(key => !allowed.includes(key))) throw new Error("DMP " + label + " descriptor contains unsupported fields.");
-  if (!ID.test(value.sprintTaskId || "") || !ID.test(value.engineeringTaskId || "")) throw new Error("DMP " + label + " requires stable sprint and engineering task IDs.");
+  const common = ["sprintTaskId", "objective", "kind", "context"];
+  const kind = value.kind ?? "engineering_task";
+  if (!["engineering_task", "product_task", "racing_task", "research_task", "browser_task"].includes(kind)) {
+    throw new Error("DMP " + label + " task kind is not supported.");
+  }
+  if (!ID.test(value.sprintTaskId || "")) throw new Error("DMP " + label + " requires a stable sprint task ID.");
   const objective = text(value.objective, label + " objective");
+  const context = value.context === undefined ? "" : text(value.context, label + " context", 2500);
+  if (kind === "research_task" || kind === "browser_task") {
+    const allowed = new Set([...common, ...(kind === "research_task" ? ["urls"] : ["url"])]);
+    if (Object.keys(value).some(key => !allowed.has(key))) throw new Error("DMP " + label + " browser descriptor contains unsupported fields.");
+    const urls = kind === "research_task" ? value.urls : [value.url];
+    if (!Array.isArray(urls) || urls.length < 1 || urls.length > (kind === "research_task" ? 5 : 1) ||
+        urls.some(url => typeof url !== "string" || !/^https:\/\//i.test(url) || url.length > 2048) ||
+        new Set(urls).size !== urls.length) {
+      throw new Error("DMP " + label + " requires 1–5 unique public HTTPS URL(s).");
+    }
+    return { sprintTaskId: value.sprintTaskId, objective, kind, context, urls: [...urls] };
+  }
+
+  const allowed = new Set([...common, "engineeringTaskId", "repository", "baseRef", "domain", "paths", "evidence", "suite"]);
+  if (Object.keys(value).some(key => !allowed.has(key))) throw new Error("DMP " + label + " engineering descriptor contains unsupported fields.");
+  if (!ID.test(value.engineeringTaskId || "")) throw new Error("DMP " + label + " requires a stable engineering task ID.");
   const repository = text(value.repository, label + " repository", 200);
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) throw new Error("DMP " + label + " repository is invalid.");
   const baseRef = text(value.baseRef, label + " base ref", 120);
   if (!/^[A-Za-z0-9._/-]+$/.test(baseRef) || baseRef.includes("..") || baseRef.startsWith("-")) throw new Error("DMP " + label + " base ref is unsafe.");
-  if (!["engineering", "racing"].includes(value.domain)) throw new Error("DMP " + label + " domain is invalid.");
+  const domain = kind === "product_task" ? "product" : kind === "racing_task" ? "racing" : (value.domain ?? "engineering");
+  if (!["engineering", "product", "racing"].includes(domain) ||
+      (kind === "product_task" && domain !== "product") || (kind === "racing_task" && domain !== "racing") ||
+      (kind === "engineering_task" && domain !== "engineering")) throw new Error("DMP " + label + " engineering domain does not match its task kind.");
   if (!Array.isArray(value.paths) || value.paths.length < 1 || value.paths.length > 8 || new Set(value.paths).size !== value.paths.length) {
     throw new Error("DMP " + label + " requires 1–8 unique source paths.");
   }
@@ -36,23 +57,15 @@ function validateDescriptor(value, label) {
         ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(filePath.split("/").at(-1))) {
       throw new Error("DMP " + label + " contains a non-allowlisted source path.");
     }
-    if (value.domain === "racing" && !filePath.startsWith("games/astrion-racing/")) throw new Error("DMP racing tasks are restricted to the ASTRION Racing workspace.");
+    if (domain === "racing" && !filePath.startsWith("games/astrion-racing/")) throw new Error("DMP racing tasks are restricted to the ASTRION Racing workspace.");
+    if (domain === "product" && !filePath.startsWith("product/")) throw new Error("DMP product tasks are restricted to the product workspace.");
   }
-  if (value.context !== undefined && (typeof value.context !== "string" || value.context.length > 2500)) throw new Error("DMP " + label + " context is invalid.");
   if (value.evidence !== undefined && (!Array.isArray(value.evidence) || value.evidence.length > 12 ||
       value.evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 700))) throw new Error("DMP " + label + " evidence is invalid.");
   if (!["code-agent", "browser-agent"].includes(value.suite)) throw new Error("DMP " + label + " test suite is invalid.");
   return {
-    sprintTaskId: value.sprintTaskId,
-    engineeringTaskId: value.engineeringTaskId,
-    objective,
-    repository,
-    baseRef,
-    domain: value.domain,
-    paths: [...value.paths],
-    context: value.context ?? "",
-    evidence: value.evidence ?? [],
-    suite: value.suite
+    sprintTaskId: value.sprintTaskId, engineeringTaskId: value.engineeringTaskId, objective, repository, baseRef,
+    domain, kind, paths: [...value.paths], context, evidence: value.evidence ?? [], suite: value.suite
   };
 }
 
