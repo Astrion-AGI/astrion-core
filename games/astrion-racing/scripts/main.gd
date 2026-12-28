@@ -101,10 +101,14 @@ func _build_camera() -> void:
 	# Parent it to the player car so the chase view follows the circuit automatically.
 	camera = Camera3D.new()
 	camera.name = "PlayerChaseCamera"
-	camera.position = Vector3(0.0, 8.5, 18.0)
-	camera.fov = 72.0
+	# Tighter, lower chase framing gives the hero GT real screen presence while
+	# retaining enough road ahead for steering and mobile race readability.
+	camera.position = Vector3(0.0, 5.6, 12.4)
+	camera.fov = 64.0
+	camera.near = 0.08
+	camera.far = 720.0
 	car.add_child(camera)
-	camera.look_at(car.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	camera.look_at(car.global_position + Vector3(0.0, 0.78, -1.8), Vector3.UP)
 	camera.current = true
 
 func _build_world() -> void:
