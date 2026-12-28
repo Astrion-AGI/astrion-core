@@ -26,6 +26,7 @@ on:
       - "evo/browser-agent/control-protocol.mjs"
       - "evo/browser-agent/control-protocol.test.mjs"
       - "evo/browser-agent/control-worker.mjs"
+      - "evo/browser-agent/worker-supervisor.mjs"
       - "supabase/migrations/*dmp*"
       - ".github/workflows/dmp-runtime-tests.yml"
   push:
@@ -46,6 +47,9 @@ on:
       - "evo/security/dmp-guardian.test.mjs"
       - "evo/security/dmp-guardian-audit-store.mjs"
       - "evo/security/dmp-guardian-audit-store.test.mjs"
+      - "evo/security/agent-sentry.mjs"
+      - "evo/security/agent-sentry.test.mjs"
+      - "evo/browser-agent/worker-supervisor.mjs"
       - "evo/browser-agent/dmp-control-bridge.mjs"
       - "evo/browser-agent/dmp-control-bridge.test.mjs"
       - "evo/browser-agent/control-protocol.mjs"
