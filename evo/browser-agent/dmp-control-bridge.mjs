@@ -107,6 +107,7 @@ export function createDmpControlBridge({
     throw new Error("DMP bridge requires the existing E.V.O. engineering task store.");
   }
   if (typeof executeControlCommand !== "function") throw new Error("DMP bridge requires the existing guarded E.V.O. command executor.");
+  if (typeof guardianReviewer !== "function") throw new Error("DMP bridge requires a separately supervised GUARDIAN review process.");
   if (!capabilityRegistry || capabilityRegistry.schemaVersion !== 1 || !Array.isArray(capabilityRegistry.agents)) throw new Error("DMP bridge requires a live capability registry.");
 
   async function saveEngineeringTransition(taskId, to, message, evidence = null, requestedBy = ownerId) {
