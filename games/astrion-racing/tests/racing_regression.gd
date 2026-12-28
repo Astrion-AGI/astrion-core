@@ -56,8 +56,10 @@ func _run_regressions() -> void:
 	_expect(race_scene.find_child("GTLeatherSteeringWheel", true, false) is MeshInstance3D, "Hero GT must include a visible steering wheel.")
 	_expect(race_scene.find_child("ASTRIONRearBadge", true, false) is Label3D, "Hero GT must carry its original ASTRION rear identity.")
 	_expect(race_scene.find_child("ASTRIONRearPlate", true, false) is MeshInstance3D, "Hero GT must include a finished rear plate.")
-	var left_headlamp := race_scene.find_child("AdaptiveLEDHeadlampLeft", true, false) as SpotLight3D
-	var right_headlamp := race_scene.find_child("AdaptiveLEDHeadlampRight", true, false) as SpotLight3D
+	var hero_car := race_scene.find_child("ASTRIONHeroGT", true, false) as Node3D
+	_expect(hero_car != null, "Race scene must expose the player hero GT root.")
+	var left_headlamp: SpotLight3D = hero_car.find_child("AdaptiveLEDHeadlampLeft", true, false) as SpotLight3D if hero_car != null else null
+	var right_headlamp: SpotLight3D = hero_car.find_child("AdaptiveLEDHeadlampRight", true, false) as SpotLight3D if hero_car != null else null
 	_expect(left_headlamp != null and right_headlamp != null, "Hero GT must have left and right functional adaptive LED headlamps.")
 	if left_headlamp != null:
 		_expect(not left_headlamp.shadow_enabled, "Mobile left headlamp must not allocate a real-time shadow map.")
