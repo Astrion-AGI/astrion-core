@@ -51,6 +51,7 @@ func _run_regressions() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_race_gap_seconds(-1.0, 60.0), -1.0), "Race gap telemetry must reject invalid negative distance values.")
 	_assert(RacingMain.format_race_gap(42.0, 70.0) == "+0.60s", "Race gap display must format a readable positive time gap.")
 	_assert(RacingMain.format_race_gap(42.0, 0.0) == "--", "Race gap display must stay neutral before the race gains speed.")
+	_assert(RacingMain.format_race_gap(18.0, 60.0) == "+0.30s", "Leader gap telemetry must use the same stable time formatter for the nearest rival behind.")
 	_assert(is_equal_approx(RacingMain.calculate_slipstream_multiplier(3.0, 0.0, 50.0), 1.0), "Drafting must not activate at contact distance.")
 	_assert(is_equal_approx(RacingMain.calculate_ai_wet_braking_limit(9.0, 1.0), 9.0), "AI braking must retain full dry-road deceleration.")
 	_assert(RacingMain.calculate_ai_wet_braking_limit(9.0, 0.85) < 9.0, "Wet patches must reduce AI braking capability.")
