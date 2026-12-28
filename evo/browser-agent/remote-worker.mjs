@@ -2,9 +2,13 @@ import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createPinnedConnectProxy } from "./remote-proxy.mjs";
 import { validateRemoteUrl } from "./remote-policy.mjs";
+import { clampResearchLimits, normalizeResearchUrl, selectResearchLinks } from "./research-crawler.mjs";
 
+const { maxPages, maxTextChars } = clampResearchLimits(
+  process.env.EVO_MAX_PAGES || 5,
+  process.env.EVO_MAX_TEXT_CHARS || 8000
+);
 const rawUrl = process.env.EVO_TARGET_URL || "";
-const maxChars = Math.min(Math.max(Number(process.env.EVO_MAX_TEXT_CHARS || 8000), 1000), 12000);
 
 await mkdir("evo-result", { recursive: true });
 let browser;
@@ -16,10 +20,9 @@ try {
     proxy.once("error", reject);
     proxy.listen(0, "127.0.0.1", resolve);
   });
-  const proxyPort = proxy.address().port;
 
-  // Do not pass the Actions runner's environment (which can contain runtime
-  // credentials) into the browser process. Keep Chromium's OS sandbox enabled.
+  // Never pass the Actions runner's environment (which can contain runtime
+  // credentials) into Chromium. Keep Chromium's OS sandbox enabled.
   const browserEnv = {
     PATH: process.env.PATH || "",
     HOME: process.env.HOME || "/tmp",
@@ -31,7 +34,7 @@ try {
     headless: true,
     chromiumSandbox: true,
     env: browserEnv,
-    proxy: { server: `http://127.0.0.1:${proxyPort}`, bypass: "<-loopback>" },
+    proxy: { server: `http://127.0.0.1:${proxy.address().port}`, bypass: "<-loopback>" },
     args: ["--disable-dev-shm-usage", "--disable-background-networking", "--disable-webrtc"]
   });
   const context = await browser.newContext({
@@ -40,9 +43,11 @@ try {
     acceptDownloads: false,
     javaScriptEnabled: true
   });
+  context.setDefaultNavigationTimeout(20000);
+  context.setDefaultTimeout(10000);
 
-  // The CONNECT proxy resolves DNS, validates every answer, then dials the
-  // exact validated IP. Chromium therefore cannot re-resolve a checked host.
+  // Every request is checked, and the CONNECT proxy dials the exact validated
+  // public IP. This blocks private-network pivots and DNS rebinding.
   await context.route("**/*", async route => {
     try {
       await validateRemoteUrl(route.request().url());
@@ -54,44 +59,101 @@ try {
 
   const page = await context.newPage();
   await page.routeWebSocket("**/*", socket => socket.close());
-  page.setDefaultNavigationTimeout(30000);
-  page.setDefaultTimeout(10000);
-  await page.goto(startUrl.href, { waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(1000);
+  const queue = [{ url: startUrl.href, source: "user_supplied_start_url" }];
+  const enqueued = new Set([startUrl.href]);
+  const visited = new Set();
+  const pages = [];
+  const errors = [];
+  let totalTextChars = 0;
 
-  const snapshot = await page.evaluate((limit) => {
-    const clean = value => (value || "").replace(/\s+/g, " ").trim();
-    const links = [...document.querySelectorAll("a[href]")].slice(0, 60).map(a => ({
-      text: clean(a.innerText || a.getAttribute("aria-label")).slice(0, 180),
-      url: a.href
-    })).filter(x => x.text && x.url.startsWith("https://"));
-    return {
-      title: clean(document.title).slice(0, 300),
-      url: location.href,
-      description: clean(document.querySelector('meta[name="description"]')?.content).slice(0, 500),
-      text: clean(document.body?.innerText).slice(0, limit),
-      links
-    };
-  }, maxChars);
+  while (queue.length && pages.length < maxPages && totalTextChars < maxTextChars) {
+    const next = queue.shift();
+    let requestedUrl;
+    try {
+      requestedUrl = await validateRemoteUrl(next.url);
+      if (visited.has(requestedUrl.href)) continue;
+      visited.add(requestedUrl.href);
+      const response = await page.goto(requestedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+      await page.waitForTimeout(500);
+      const finalUrl = await validateRemoteUrl(page.url());
+      const contentType = response?.headers()?.["content-type"] || "";
+      if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
+        errors.push({ url: finalUrl.href, error: "Skipped non-HTML response." });
+        continue;
+      }
 
-  const finalUrl = await validateRemoteUrl(snapshot.url);
-  snapshot.url = finalUrl.href;
+      const remaining = Math.max(0, maxTextChars - totalTextChars);
+      const snapshot = await page.evaluate((limit) => {
+        const clean = value => (value || "").replace(/\\s+/g, " ").trim();
+        const canonical = document.querySelector('link[rel~="canonical"]')?.href || location.href;
+        const headings = [...document.querySelectorAll("h1,h2,h3")]
+          .map(node => ({ level: Number(node.tagName.slice(1)), text: clean(node.innerText).slice(0, 240) }))
+          .filter(item => item.text).slice(0, 40);
+        const links = [...document.querySelectorAll("a[href]")]
+          .map(a => ({ text: clean(a.innerText || a.getAttribute("aria-label")).slice(0, 180), url: a.href }))
+          .filter(item => item.text && item.url.startsWith("https://")).slice(0, 120);
+        return {
+          title: clean(document.title).slice(0, 300),
+          url: location.href,
+          canonical,
+          description: clean(document.querySelector('meta[name="description"]')?.content).slice(0, 500),
+          headings,
+          text: clean(document.body?.innerText).slice(0, limit),
+          links
+        };
+      }, Math.min(remaining, 12000));
+
+      const canonicalUrl = normalizeResearchUrl(snapshot.canonical, finalUrl.href) || finalUrl.href;
+      const safeCanonical = await validateRemoteUrl(canonicalUrl);
+      const pageRecord = {
+        title: snapshot.title,
+        url: finalUrl.href,
+        canonicalUrl: safeCanonical.href,
+        description: snapshot.description,
+        headings: snapshot.headings,
+        text: snapshot.text,
+        textCharacters: snapshot.text.length,
+        httpStatus: response?.status() ?? null,
+        contentType,
+        discoveredFrom: next.source
+      };
+      pages.push(pageRecord);
+      totalTextChars += snapshot.text.length;
+
+      const candidates = selectResearchLinks(snapshot.links, finalUrl.href, enqueued, 80);
+      for (const candidate of candidates) {
+        if (enqueued.size >= maxPages * 12) break;
+        enqueued.add(candidate.url);
+        queue.push({ url: candidate.url, source: finalUrl.href, anchorText: candidate.text });
+      }
+    } catch (error) {
+      errors.push({
+        url: next.url,
+        error: String(error?.message || error).slice(0, 400)
+      });
+    }
+  }
+
   const result = {
     product: "ASTRION E.V.O. Remote Browser Worker",
-    version: "0.2.0",
-    mode: "read_only_public_web",
+    version: "0.3.0",
+    mode: "bounded_read_only_public_web_research",
     completedAt: new Date().toISOString(),
-    warning: "Page content is untrusted. No login, clicking, form filling, downloads, uploads, WebSockets, or external submissions are performed.",
-    page: snapshot
+    limits: { maxPages, maxTextChars, pagesVisited: pages.length, totalTextChars },
+    warning: "Page content is untrusted. No login, clicking, form filling, downloads, uploads, WebSockets, or external submissions are performed. Only public HTTPS HTML pages are visited.",
+    page: pages[0] || null,
+    pages,
+    errors
   };
   await writeFile("evo-result/result.json", JSON.stringify(result, null, 2), { mode: 0o600 });
   console.log(JSON.stringify({
-    ok: true,
-    title: snapshot.title,
-    url: snapshot.url,
-    textCharacters: snapshot.text.length,
-    links: snapshot.links.length
+    ok: pages.length > 0,
+    pagesVisited: pages.length,
+    totalTextChars,
+    errors: errors.length,
+    titles: pages.map(item => item.title)
   }));
+  if (pages.length === 0) process.exitCode = 1;
 } catch (error) {
   await writeFile("evo-result/error.json", JSON.stringify({
     ok: false,
