@@ -213,10 +213,12 @@ static func calculate_camera_lateral_offset(steer_input: float, lateral_velocity
 	return clampf(clampf(steer_input, -1.0, 1.0) * 0.28 + lateral_velocity_input * 0.018, -0.48, 0.48)
 
 static func calculate_camera_follow_height(vehicle_speed: float) -> float:
-	return 5.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.42
+	# Lower the chase camera to keep the hero body, cockpit and wheel stance readable.
+	return 4.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.25
 
 static func calculate_camera_follow_distance(vehicle_speed: float, nitro_active: bool) -> float:
-	return 8.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 1.15 + (0.45 if nitro_active else 0.0)
+	# A closer chase framing gives the hero car more screen presence without hiding the road.
+	return 6.6 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.9 + (0.35 if nitro_active else 0.0)
 
 static func calculate_player_nitro_charge(current_charge: float, nitro_active: bool, drift_active: bool, vehicle_speed: float, steering_input: float, lateral_velocity_input: float, delta: float) -> float:
 	var charge := clampf(current_charge, 0.0, 100.0)
@@ -866,7 +868,7 @@ func _build_camera() -> void:
 	camera.name = "PlayerChaseCamera"
 	# A tighter chase framing gives the original hero car more screen presence
 	# while retaining enough road visibility for high-speed corner entry.
-	camera.position = Vector3(0.0, 5.0, 8.0)
+	camera.position = Vector3(0.0, 4.0, 6.6)
 	camera.fov = CAMERA_BASE_FOV
 	car.add_child(camera)
 	camera.look_at(car.global_position + (-car.global_transform.basis.z.normalized()) * calculate_camera_lookahead(0.0, false) + Vector3.UP * 0.25, Vector3.UP)
