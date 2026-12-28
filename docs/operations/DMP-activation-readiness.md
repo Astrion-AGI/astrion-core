@@ -531,3 +531,18 @@ A final catalog probe also confirms `private.evo_dmp_sprints`, `private.evo_dmp_
 - ASTRION quality checks #1853 (run `52343813124`) passed, including tenant-isolation PostgreSQL tests and privileged-workflow policy lint. E.V.O. Hosted Repository Operations #119 (run `52343813186`) passed.
 - E.V.O. Browser Agent #1530 and Remote Worker #1241 were still running at the time of this record; do not mark the five-workflow suite fully green until both complete.
 - This verifies the staged SQL against an ephemeral PostgreSQL 17 database, not the live Supabase project. The live DMP migrations remain unapplied. Independent encrypted off-site backup and isolated restore, live migration-history reconciliation, hosted multi-worker execution/restart recovery, and activation gate verification remain outstanding. No production schema/data, secrets, variables, gates, merge, or deployment were changed.
+
+
+### Full five-workflow verification completed
+
+The remaining checks subsequently completed successfully on code head
+`8bf80a5692cecec73e57a60ef1808e65e8a7ce00`:
+
+- E.V.O. Browser Agent #1530 (run `52343813201`): passed.
+- E.V.O. Remote Worker #1241 (run `52343813136`): passed.
+
+Together with DMP runtime #340, ASTRION quality checks #1853, and Hosted
+Repository Operations #119, all five associated workflows are green on that
+code-bearing head. The DMP workflow includes both 91/91 deterministic runtime
+tests and the successful isolated PostgreSQL 17 migration/role integration.
+Subsequent changes only update this readiness record and PR metadata.
