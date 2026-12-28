@@ -2,7 +2,8 @@ import { spawn } from "node:child_process";
 import { readFile, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { evaluateRestartDirective, evaluateSentrySnapshot } from "../security/agent-sentry.mjs";
+import { evaluateRestartDirective } from "../security/agent-sentry.mjs";
+import { evaluateWorkerHealth } from "../security/sentry-worker-health.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const WORKER = path.join(APP, "control-worker.mjs");
@@ -52,25 +53,14 @@ async function runWorker() {
       telemetry = JSON.parse(await readFile(HEALTHFILE, "utf8"));
     } catch { /* Missing or malformed heartbeat is treated as unverified telemetry. */ }
     const now = Date.now();
-    const report = evaluateSentrySnapshot({
-      workers: [{
-        id: typeof telemetry?.workerId === "string" ? telemetry.workerId : "evo-hosted-control",
-        heartbeatAt: Number.isFinite(telemetry?.heartbeatAt) ? telemetry.heartbeatAt : 0,
-        consecutiveRestarts,
-        cycleStartedAt: Number.isFinite(telemetry?.cycleStartedAt) ? telemetry.cycleStartedAt : now,
-        activeLeases: Number.isInteger(telemetry?.activeLeases) ? telemetry.activeLeases : 0,
-        maxLeaseMs: Number.isFinite(telemetry?.maxLeaseMs) ? telemetry.maxLeaseMs : 120_000
-      }],
-      persistentStoreVerified: telemetry?.persistentStoreVerified === true,
-      guardianAvailable: telemetry?.guardianAvailable === true,
-      ownerApprovalPending: telemetry?.ownerApprovalPending === true
-    }, {
+    const report = evaluateWorkerHealth(telemetry, {
       now,
+      consecutiveRestarts,
       heartbeatGraceMs: 90_000,
       maxCycleMs: 300_000,
       maxConsecutiveRestarts: 5,
       maxActiveLeases: 1
-    });
+    })
     if (report.status === "blocked") {
       console.error("ASTRION SENTRY blocked the worker cycle:", report.findings.map(item => item.code).join(", "));
       if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
