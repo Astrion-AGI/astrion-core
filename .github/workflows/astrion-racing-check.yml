@@ -209,6 +209,39 @@ jobs:
           fi
           grep -F "ASTRION Harbourline signature circuit regression checks passed" /tmp/godot-signature-circuit.log
 
+      - name: Validate Harbourline arc-length runtime sampler
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/signature_circuit_runtime_regression.gd 2>&1 | tee /tmp/godot-signature-runtime.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline runtime sampler regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline runtime sampler regression failed' /tmp/godot-signature-runtime.log; then
+            echo "::error::Godot reported a Harbourline runtime sampler failure"
+            exit 1
+          fi
+          grep -F "ASTRION Harbourline runtime sampler regression passed" /tmp/godot-signature-runtime.log
+
+      - name: Smoke test Harbourline in the playable race scene
+        shell: bash
+        run: |
+          set -o pipefail
+          ASTRION_TRACK_ID="astrion-harbourline-grand-prix" godot --headless --path games/astrion-racing --quit-after 5 2>&1 | tee /tmp/godot-harbourline-playable.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline playable scene exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline runtime circuit generation failed' /tmp/godot-harbourline-playable.log; then
+            echo "::error::Godot reported a Harbourline playable scene failure"
+            exit 1
+          fi
+          grep -F "ASTRION active circuit: astrion-harbourline-grand-prix" /tmp/godot-harbourline-playable.log
+          grep -F "ASTRION Harbourline playable runtime ready:" /tmp/godot-harbourline-playable.log
+
       - name: Validate Harbourline preview scene composition
         shell: bash
         run: |
