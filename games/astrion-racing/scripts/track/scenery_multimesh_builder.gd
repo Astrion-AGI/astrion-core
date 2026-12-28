@@ -1,0 +1,71 @@
+extends RefCounted
+class_name SceneryMultiMeshBuilder
+
+## Materializes a validated scenery batch plan as bounded MultiMeshInstance3D nodes.
+## Mesh resources are supplied by the caller; this builder performs no file or network access.
+const MAX_BATCH_SIZE := 1024
+const MAX_BATCHES := 10000
+
+static func build(batch_result: Dictionary, mesh_catalog: Dictionary) -> Dictionary:
+	if not batch_result.get("valid", false):
+		return {"valid": false, "errors": ["batch_result must be valid"]}
+	if not batch_result.has("batches") or not (batch_result["batches"] is Array):
+		return {"valid": false, "errors": ["batch_result must contain a batches array"]}
+	var batches: Array = batch_result["batches"]
+	if batches.size() > MAX_BATCHES:
+		return {"valid": false, "errors": ["batch count exceeds %d" % MAX_BATCHES]}
+	var root := Node3D.new()
+	root.name = "ASTRIONSceneryMultiMesh"
+	var instance_count := 0
+	var asset_ids: Dictionary = {}
+	for batch_index in range(batches.size()):
+		var batch: Dictionary = batches[batch_index]
+		var asset_id := str(batch.get("asset_id", "")).strip_edges()
+		if asset_id.is_empty():
+			root.free()
+			return {"valid": false, "errors": ["batch %d has an empty asset id" % batch_index]}
+		if not mesh_catalog.has(asset_id) or not (mesh_catalog[asset_id] is Mesh):
+			root.free()
+			return {"valid": false, "errors": ["mesh catalog has no Mesh resource for asset '%s'" % asset_id]}
+		if not batch.has("transforms") or not (batch["transforms"] is Array):
+			root.free()
+			return {"valid": false, "errors": ["batch %d has no transforms array" % batch_index]}
+		var transforms: Array = batch["transforms"]
+		if transforms.is_empty() or transforms.size() > MAX_BATCH_SIZE:
+			root.free()
+			return {"valid": false, "errors": ["batch %d must contain between 1 and %d transforms" % [batch_index, MAX_BATCH_SIZE]]}
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = mesh_catalog[asset_id]
+		multimesh.instance_count = transforms.size()
+		for transform_index in range(transforms.size()):
+			if not (transforms[transform_index] is Transform3D):
+				root.free()
+				return {"valid": false, "errors": ["batch %d transform %d is not a Transform3D" % [batch_index, transform_index]]}
+			var instance_transform: Transform3D = transforms[transform_index]
+			if not _is_finite_transform(instance_transform):
+				root.free()
+				return {"valid": false, "errors": ["batch %d transform %d is non-finite" % [batch_index, transform_index]]}
+			multimesh.set_instance_transform(transform_index, instance_transform)
+		var instance := MultiMeshInstance3D.new()
+		instance.name = "Scenery_%s_%03d" % [asset_id.validate_node_name(), batch_index]
+		instance.multimesh = multimesh
+		root.add_child(instance)
+		instance_count += transforms.size()
+		asset_ids[asset_id] = true
+	return {
+		"valid": true,
+		"root": root,
+		"batch_count": batches.size(),
+		"instance_count": instance_count,
+		"asset_type_count": asset_ids.size(),
+		"batch_fingerprint": str(batch_result.get("batch_fingerprint", "")),
+		"route_fingerprint": str(batch_result.get("route_fingerprint", "")),
+		"placement_fingerprint": str(batch_result.get("placement_fingerprint", ""))
+	}
+
+static func _is_finite_transform(value: Transform3D) -> bool:
+	return _is_finite_vector(value.origin) and _is_finite_vector(value.basis.x) and _is_finite_vector(value.basis.y) and _is_finite_vector(value.basis.z)
+
+static func _is_finite_vector(value: Vector3) -> bool:
+	return is_finite(value.x) and is_finite(value.y) and is_finite(value.z)
