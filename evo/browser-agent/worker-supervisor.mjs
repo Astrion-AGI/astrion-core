@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import { readFile, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { randomBytes } from "node:crypto";
+import { isDmpGuardianHeartbeatHealthy } from "../security/dmp-guardian-process.mjs";
 import { evaluateRestartDirective } from "../security/agent-sentry.mjs";
 import { evaluateWorkerHealth } from "../security/sentry-worker-health.mjs";
 
@@ -10,6 +12,7 @@ const WORKER = path.join(APP, "control-worker.mjs");
 const PIDFILE = "/tmp/astrion-evo-control-supervisor.pid";
 const WORKER_PIDFILE = "/tmp/astrion-evo-control-worker.pid";
 const HEALTHFILE = "/tmp/astrion-evo-control-worker-health.json";
+const GUARDIAN_HEALTHFILE = "/tmp/astrion-evo-dmp-guardian-health.json";
 const SENTRY_POLL_MS = 15_000;
 let stopping = false;
 let child = null;
@@ -26,9 +29,10 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 }
 
 async function runWorker() {
+  const guardianNonce = randomBytes(24).toString("hex");
   child = spawn(process.execPath, [WORKER], {
     cwd: APP,
-    env: process.env,
+    env: { ...process.env, ASTRION_DMP_GUARDIAN_NONCE: guardianNonce },
     stdio: "inherit"
   });
   const exited = new Promise((resolve) => {
@@ -53,6 +57,13 @@ async function runWorker() {
       telemetry = JSON.parse(await readFile(HEALTHFILE, "utf8"));
     } catch { /* Missing or malformed heartbeat is treated as unverified telemetry. */ }
     const now = Date.now();
+    const guardianAvailable = await isDmpGuardianHeartbeatHealthy({
+      healthFile: GUARDIAN_HEALTHFILE,
+      nonce: guardianNonce,
+      now,
+      maxAgeMs: 30_000
+    });
+    if (telemetry && typeof telemetry === "object") telemetry.guardianAvailable = guardianAvailable;
     const report = evaluateWorkerHealth(telemetry, {
       now,
       consecutiveRestarts: consecutiveFailures,
@@ -94,6 +105,7 @@ try {
 } finally {
   await unlink(WORKER_PIDFILE).catch(() => {});
   await unlink(HEALTHFILE).catch(() => {});
+  await unlink(GUARDIAN_HEALTHFILE).catch(() => {});
   const recorded = await readFile(PIDFILE, "utf8").catch(() => "");
   if (recorded.trim() === String(process.pid)) await unlink(PIDFILE).catch(() => {});
 }
