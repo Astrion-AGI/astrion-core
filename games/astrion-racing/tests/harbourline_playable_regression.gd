@@ -68,9 +68,9 @@ func _run_harbourline_race() -> void:
 						if ground_contact < -30.0 and below_terrain_samples.size() < 6:
 							below_terrain_samples.append("%s#%d: %.4f (origin %.4f, mesh-min %.4f, basis-y %.4f)" % [scenery_batch.name, instance_index, ground_contact, instance_transform.origin.y, mesh_bounds.position.y, instance_transform.basis.y.y])
 						_assert(ground_contact >= -30.0, "Harbourline scenery geometry must clear the playable terrain plane.")
+						_assert(scenery_top > ground_contact + 1.0, "Harbourline scenery must retain positive vertical extent above its placement point.")
 			var scenery_diagnostics := "Harbourline scenery minimum ground contact: %.4f; below terrain samples: %s" % [lowest_scenery_contact, ", ".join(below_terrain_samples)]
 			print(scenery_diagnostics)
-						_assert(scenery_top > ground_contact + 1.0, "Harbourline scenery must retain positive vertical extent above its placement point.")
 		if visible_gates != null:
 			for gate_frame in visible_gates.get_children():
 				_assert(gate_frame.get_child_count() == 3, "Each checkpoint frame must contain two posts and one header.")
