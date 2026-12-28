@@ -34,6 +34,19 @@ func _run_regressions() -> void:
 	_assert(graded_result["valid"], "A valid gently undulating route must generate road geometry.")
 	if graded_result["valid"]:
 		_assert(_road_normals_follow_grade(graded_result["mesh"]), "Road normals must tilt with the route grade instead of remaining world-up.")
+	var banked := definition.duplicate(true)
+	banked["bank_angles_degrees"] = []
+	for index in range(COUNT):
+		banked["bank_angles_degrees"].append(8.0)
+	var banked_road: Dictionary = Generator.build_road(banked)
+	_assert(banked_road["valid"], "A valid per-sample bank profile must generate road geometry.")
+	if banked_road["valid"]:
+		var banked_arrays: Array = banked_road["mesh"].surface_get_arrays(0)
+		var banked_vertices: PackedVector3Array = banked_arrays[Mesh.ARRAY_VERTEX]
+		var banked_normals: PackedVector3Array = banked_arrays[Mesh.ARRAY_NORMAL]
+		_assert(banked_vertices[1].y > banked_vertices[0].y, "Positive bank must raise the driver's right road edge.")
+		_assert(banked_normals[0].x < -0.05 and banked_normals[0].y > 0.9, "Road normals must rotate with the banked surface.")
+		_assert(banked_road["banked_sample_count"] == COUNT, "Road output must report all banked samples.")
 	var smooth_road: Dictionary = Generator.build_road(definition, 4)
 	_assert(smooth_road["valid"], "Opt-in spline sampling must generate road geometry.")
 	if smooth_road["valid"]:
@@ -44,6 +57,22 @@ func _run_regressions() -> void:
 		_assert(_road_normals_are_finite_and_unit(smooth_road["mesh"], COUNT * 8), "Spline-smoothed road normals must remain finite and normalized.")
 	_assert(not Generator.build_road(definition, 0)["valid"], "Road generator must reject zero spline subdivisions.")
 	_assert(not Generator.build_road(definition, 17)["valid"], "Road generator must reject excessive spline subdivisions.")
+	var banked_smooth: Dictionary = Generator.build_road(banked, 4)
+	_assert(banked_smooth["valid"], "Spline resampling must preserve a valid bank profile.")
+	if banked_smooth["valid"]:
+		_assert(banked_smooth["banked_sample_count"] == COUNT * 4, "Spline sampling must interpolate banking to every generated sample.")
+		var smooth_banked_arrays: Array = banked_smooth["mesh"].surface_get_arrays(0)
+		var smooth_banked_vertices: PackedVector3Array = smooth_banked_arrays[Mesh.ARRAY_VERTEX]
+		_assert(smooth_banked_vertices[1].y > smooth_banked_vertices[0].y, "Spline road must preserve the bank direction at the route seam.")
+	var invalid_bank_count := banked.duplicate(true)
+	invalid_bank_count["bank_angles_degrees"].pop_back()
+	_assert(not Route.validate(invalid_bank_count)["valid"], "Route validator must reject a bank profile with the wrong sample count.")
+	var excessive_bank := banked.duplicate(true)
+	excessive_bank["bank_angles_degrees"][12] = 45.0
+	_assert(not Route.validate(excessive_bank)["valid"], "Route validator must reject banking beyond the safe envelope.")
+	var changed_bank := banked.duplicate(true)
+	changed_bank["bank_angles_degrees"][12] = 7.0
+	_assert(Route.fingerprint(banked) != Route.fingerprint(changed_bank), "Banking changes must invalidate the route fingerprint.")
 	var kerbs: Dictionary = Generator.build_kerbs(definition)
 	_assert(kerbs["valid"], "Valid route must generate raised kerb strips.")
 	if kerbs["valid"]:
@@ -57,17 +86,37 @@ func _run_regressions() -> void:
 	_assert(graded_kerbs["valid"], "Kerbs must generate on a graded route.")
 	if graded_kerbs["valid"]:
 		_assert(_mesh_has_grade_aware_normals(graded_kerbs["mesh"]), "Kerb top normals must follow road grade for slope-aware lighting.")
+	var banked_kerbs: Dictionary = Generator.build_kerbs(banked)
+	_assert(banked_kerbs["valid"], "Kerbs must follow a valid banked route.")
+	if banked_kerbs["valid"]:
+		var banked_kerb_arrays: Array = banked_kerbs["mesh"].surface_get_arrays(0)
+		var banked_kerb_normals: PackedVector3Array = banked_kerb_arrays[Mesh.ARRAY_NORMAL]
+		_assert(banked_kerb_normals[0].x < -0.05, "Kerb top normals must follow the banked road plane.")
+	var banked_runoff: Dictionary = Runoff.build(banked)
+	_assert(banked_runoff["valid"], "Runoff must follow a valid banked route.")
+	if banked_runoff["valid"]:
+		var banked_runoff_arrays: Array = banked_runoff["mesh"].surface_get_arrays(0)
+		var banked_runoff_normals: PackedVector3Array = banked_runoff_arrays[Mesh.ARRAY_NORMAL]
+		_assert(banked_runoff_normals[0].x < -0.05, "Runoff normals must follow the banked road plane.")
 	var barriers: Dictionary = Generator.build_barrier_paths(definition)
 	_assert(barriers["valid"], "Valid route must generate barrier placement paths.")
 	if barriers["valid"]:
 		_assert(barriers["left_points"].size() == COUNT and barriers["right_points"].size() == COUNT, "Both barrier paths must preserve route sample count.")
 		_assert(barriers["left_tangents"].size() == COUNT and barriers["right_tangents"].size() == COUNT, "Barrier paths must include deterministic orientation vectors.")
 		_assert(barriers["route_fingerprint"] == Route.fingerprint(definition), "Barrier paths must identify their source route.")
+	var banked_barriers: Dictionary = Generator.build_barrier_paths(banked)
+	_assert(banked_barriers["valid"], "Barrier guides must follow a valid banked route.")
+	if banked_barriers["valid"]:
+		_assert(banked_barriers["right_points"][0].y > banked_barriers["left_points"][0].y, "Positive bank must raise the right-side barrier guide.")
 	var gates: Dictionary = Generator.build_checkpoint_gates(definition)
 	_assert(gates["valid"], "Valid checkpoint markers must generate gate placements.")
 	if gates["valid"]:
 		_assert(gates["gates"].size() == 4, "One gate placement must be generated for every checkpoint.")
 		_assert(gates["gates"][0]["sample_index"] == 0, "Gate placements must preserve checkpoint order.")
+	var banked_gates: Dictionary = Generator.build_checkpoint_gates(banked)
+	_assert(banked_gates["valid"], "Checkpoint gates must generate on a banked route.")
+	if banked_gates["valid"]:
+		_assert(banked_gates["gates"][0]["transform"].basis.y.x < -0.05, "Checkpoint gate orientation must follow the banked road normal.")
 	var runoff: Dictionary = Runoff.build(definition)
 	_assert(runoff["valid"], "Valid route must generate runoff surfaces.")
 	if runoff["valid"]:
