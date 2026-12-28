@@ -34,6 +34,16 @@ func _run_regressions() -> void:
 	_assert(graded_result["valid"], "A valid gently undulating route must generate road geometry.")
 	if graded_result["valid"]:
 		_assert(_road_normals_follow_grade(graded_result["mesh"]), "Road normals must tilt with the route grade instead of remaining world-up.")
+	var smooth_road: Dictionary = Generator.build_road(definition, 4)
+	_assert(smooth_road["valid"], "Opt-in spline sampling must generate road geometry.")
+	if smooth_road["valid"]:
+		_assert(smooth_road["sample_count"] == COUNT * 4, "Spline-smoothed road must use four geometry samples per authored segment.")
+		_assert(smooth_road["vertex_count"] == COUNT * 8, "Spline-smoothed road must preserve two vertices per sampled point.")
+		_assert(smooth_road["collision_faces"].size() == COUNT * 24, "Spline-smoothed collision faces must match the denser rendered road.")
+		_assert(smooth_road["route_fingerprint"] == Route.fingerprint(definition), "Smoothed geometry must retain the authored route fingerprint.")
+		_assert(_road_normals_are_finite_and_unit(smooth_road["mesh"], COUNT * 8), "Spline-smoothed road normals must remain finite and normalized.")
+	_assert(not Generator.build_road(definition, 0)["valid"], "Road generator must reject zero spline subdivisions.")
+	_assert(not Generator.build_road(definition, 17)["valid"], "Road generator must reject excessive spline subdivisions.")
 	var kerbs: Dictionary = Generator.build_kerbs(definition)
 	_assert(kerbs["valid"], "Valid route must generate raised kerb strips.")
 	if kerbs["valid"]:
@@ -79,7 +89,7 @@ func _run_regressions() -> void:
 	quit(0)
 
 
-func _road_normals_are_finite_and_unit(mesh: ArrayMesh) -> bool:
+func _road_normals_are_finite_and_unit(mesh: ArrayMesh, expected_vertex_count: int = COUNT * 2) -> bool:
 	var arrays: Array = mesh.surface_get_arrays(0)
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	for normal in normals:
@@ -87,7 +97,7 @@ func _road_normals_are_finite_and_unit(mesh: ArrayMesh) -> bool:
 			return false
 		if not is_equal_approx(normal.length(), 1.0):
 			return false
-	return normals.size() == COUNT * 2
+	return normals.size() == expected_vertex_count
 
 func _road_normals_follow_grade(mesh: ArrayMesh) -> bool:
 	var arrays: Array = mesh.surface_get_arrays(0)
