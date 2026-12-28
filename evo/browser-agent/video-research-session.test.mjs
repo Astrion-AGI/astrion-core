@@ -85,3 +85,32 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   assert.equal(result.analysis.status, "not_configured");
   assert.equal(result.tasks.length, 0);
 });
+
+test("discovers a public Twitch channel without assuming that it has a playable VOD", async () => {
+  const targetUrl = "https://www.twitch.tv/trackmania";
+  const frame = { locator() { return { first() { return this; }, async count() { return 0; } }; } };
+  const page = {
+    async goto() { return { status: () => 200 }; },
+    async waitForTimeout() {},
+    async evaluate() {
+      return { title: "Trackmania - Twitch", description: "Official racing-game channel", image: "", siteName: "Twitch", playerResponse: null, tracks: [], bodyText: "Trackmania official channel", videoState: null };
+    },
+    frames() { return [frame]; },
+    async close() {}
+  };
+  const result = await runVideoResearchSession({
+    context: { async newPage() { return page; } },
+    targetUrl,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {},
+    env: {},
+    discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
+  });
+  assert.equal(result.videos.length, 1);
+  assert.equal(result.videos[0].platform, "twitch");
+  assert.equal(result.videos[0].kind, "channel");
+  assert.equal(result.videos[0].channel, "trackmania");
+  assert.equal(result.videos[0].title, "Trackmania - Twitch");
+  assert.equal(result.analysis.status, "insufficient_media");
+});
