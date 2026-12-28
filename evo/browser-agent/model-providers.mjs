@@ -226,7 +226,7 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
     }
     const prefix = `${provider} provider request failed (HTTP ${status})`;
     const retryAfterHeader = typeof response.headers?.get === "function" ? response.headers.get("retry-after") : null;
-    const retryAfterSeconds = retryAfterHeader && /^\\d+(?:\\.\\d+)?$/.test(retryAfterHeader.trim())
+    const retryAfterSeconds = retryAfterHeader && /^\d+(?:\.\d+)?$/.test(retryAfterHeader.trim())
       ? Number(retryAfterHeader.trim()) : null;
     const detailCode = providerDetail.toLowerCase();
     const quotaExhausted = status === 429 && /quota|credit|insufficient|exhausted|daily.?limit|billing/.test(detailCode);
