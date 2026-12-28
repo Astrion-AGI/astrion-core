@@ -43,3 +43,8 @@ After merge to the default branch, inspect the workflow logs and Supabase audit 
 - This does not disable the hosted browser lane: queued browser commands are handled by a temporary local Playwright server in the Actions runner. The run did not contain a queued browser task, so it did not prove a fresh live navigation in that invocation.
 - The last recorded Codespaces browser-health result was online at 2026-12-25 01:54:59 UTC, but that result is stale and must not be represented as current health.
 - The repository is public, and GitHub documents standard hosted runners in public repositories as free. This does not make Codespaces compute free or remove the need to protect artifact/storage usage.
+
+
+## Continuous Codespaces supervisor and SENTRY
+
+The Codespaces startup script launches a supervised control-worker loop. SENTRY applies bounded exponential backoff and stops after eight consecutive failed cycles or immediately when required configuration is missing; a successful cycle resets the failure counter. This loop exists only while its Codespace is running. The hosted GitHub Actions controller remains a separate, ephemeral, best-effort scheduled worker.
