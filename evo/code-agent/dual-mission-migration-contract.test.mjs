@@ -30,9 +30,9 @@ test("each DMP persistence RPC is service-role-only and pins search_path", () =>
     assert.match(definition, /SET search_path = pg_catalog, private(?:, auth)?/i);
     assert.match(definition, /auth\.role\(\)[\s\S]*?service_role/i);
     const grants = sprintSql.slice(end + 3, end + 1200);
-    assert.match(grants, new RegExp("REVOKE ALL ON FUNCTION public\\." + name + "\\\\("));
+    assert.ok(grants.includes("REVOKE ALL ON FUNCTION public." + name + "("));
     assert.match(grants, /FROM PUBLIC, anon, authenticated/);
-    assert.match(grants, new RegExp("GRANT EXECUTE ON FUNCTION public\\." + name + "\\\\("));
+    assert.ok(grants.includes("GRANT EXECUTE ON FUNCTION public." + name + "("));
     assert.match(grants, /TO service_role/);
   }
 });
