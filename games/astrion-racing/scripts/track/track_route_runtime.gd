@@ -127,7 +127,7 @@ static func nearest_distance(
 	var candidates: Array[int] = []
 	var used_hint := hint_segment_index >= 0 and hint_segment_index < points.size()
 	if used_hint:
-		var window := clampi(search_window, 1, 128)
+		var window := clampi(search_window, 1, mini(128, maxi(1, (points.size() - 1) / 2)))
 		for offset in range(-window, window + 1):
 			candidates.append(posmod(hint_segment_index + offset, points.size()))
 	else:
