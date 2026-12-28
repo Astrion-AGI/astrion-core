@@ -86,10 +86,12 @@ function active(task) { return task.status === "leased" || task.status === "runn
 function dependenciesComplete(task, byId) { return task.dependencies.every(id => byId.get(id)?.status === "completed"); }
 
 function releaseExpiredLeases(sprint, now) {
+  let recovered = 0;
   for (const task of sprint.tasks) {
     if (!active(task) || !task.lease || task.lease.expiresAt > now) continue;
     const worker = task.lease.workerId;
     task.lease = null;
+    recovered++;
     if (task.attempts >= task.maxAttempts) {
       task.status = "blocked";
       event(task, "lease_expired_blocked", now, "orchestrator", "Lease expired after the bounded retry budget; manual review required.");
@@ -98,6 +100,7 @@ function releaseExpiredLeases(sprint, now) {
       event(task, "lease_expired_requeued", now, "orchestrator", "Expired lease released from " + worker + "; verified checkpoint retained.");
     }
   }
+  return recovered;
 }
 
 function canClaim(task, byId, activeClaims) {
@@ -168,12 +171,10 @@ export function claimRunnableTasks(snapshot, { workerId, now = Date.now(), lease
   if (!Number.isFinite(now) || !Number.isFinite(leaseMs) || leaseMs < 1000 || leaseMs > 15 * 60_000) throw new Error("Lease timing is invalid.");
   if (!Number.isInteger(maxClaims) || maxClaims < 1 || maxClaims > MAX_CLAIMS) throw new Error("maxClaims is invalid.");
   const next = clone(snapshot);
-  releaseExpiredLeases(next, now);
+  const recoveredExpiredLeases = releaseExpiredLeases(next, now);
   const byId = new Map(next.tasks.map(task => [task.taskId, task]));
   const activeTasks = next.tasks.filter(active);
   let capacity = Math.min(next.maxConcurrency - activeTasks.length, maxClaims);
-  if (capacity <= 0) return { sprint: next, claimed: [] };
-
   const claimed = [];
   const founderActive = activeTasks.filter(task => task.track === "founder_delivery").length;
   const founderCandidates = next.tasks.filter(task => task.track === "founder_delivery" && canClaim(task, byId, activeTasks));
@@ -216,10 +217,19 @@ export function claimRunnableTasks(snapshot, { workerId, now = Date.now(), lease
     next.rotationCursor = (roles.indexOf(task.agentRole) + 1) % roles.length;
   }
 
-  next.revision += 1;
-  next.updatedAt = new Date(now).toISOString();
-  if (claimed.length) next.events.push({ type: "tasks_claimed", at: new Date(now).toISOString(), actor: worker, detail: "Claimed " + claimed.length + " bounded task(s)." });
-  return { sprint: next, claimed: claimed.map(task => ({ taskId: task.taskId, track: task.track, lease: clone(task.lease), checkpoint: clone(task.checkpoint) })) };
+  const changed = claimed.length > 0 || recoveredExpiredLeases > 0;
+  if (changed) {
+    next.revision += 1;
+    next.updatedAt = new Date(now).toISOString();
+    if (recoveredExpiredLeases) next.events.push({ type: "leases_recovered", at: new Date(now).toISOString(), actor: "orchestrator", detail: "Recovered " + recoveredExpiredLeases + " expired lease(s)." });
+    if (claimed.length) next.events.push({ type: "tasks_claimed", at: new Date(now).toISOString(), actor: worker, detail: "Claimed " + claimed.length + " bounded task(s)." });
+  }
+  return {
+    sprint: next,
+    claimed: claimed.map(task => ({ taskId: task.taskId, track: task.track, lease: clone(task.lease), checkpoint: clone(task.checkpoint) })),
+    recoveredExpiredLeases,
+    changed
+  };
 }
 
 export function checkpointSprintTask(snapshot, { taskId, workerId, leaseToken, checkpoint, now = Date.now() }) {
