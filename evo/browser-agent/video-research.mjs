@@ -92,11 +92,11 @@ export function parseWebVttTranscript(source, maxChars = MAX_TRANSCRIPT_CHARS) {
     const match = lines[i].match(timePattern);
     if (!match) continue;
     const start = Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3]) + Number(match[4]) / 1000;
-    const end = Number(match[5] || 0) * 3600 + Number(match[6]) * 60 + Number(match[7]) + Number(match[8]) / 1000;
-    let end = i + 1;
-    while (end < lines.length && lines[end].trim()) end++;
-    const text = decodeEntities(lines.slice(i + 1, end).join(" ").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
-    if (text) segments.push({ startSeconds: start, durationSeconds: Math.max(0, end - start), text });
+    const endSeconds = Number(match[5] || 0) * 3600 + Number(match[6]) * 60 + Number(match[7]) + Number(match[8]) / 1000;
+    let cueEnd = i + 1;
+    while (cueEnd < lines.length && lines[cueEnd].trim()) cueEnd++;
+    const text = decodeEntities(lines.slice(i + 1, cueEnd).join(" ").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+    if (text) segments.push({ startSeconds: start, durationSeconds: Math.max(0, endSeconds - start), text });
   }
   let remaining = Math.max(0, Math.min(Number(maxChars) || MAX_TRANSCRIPT_CHARS, MAX_TRANSCRIPT_CHARS));
   const bounded = [];
