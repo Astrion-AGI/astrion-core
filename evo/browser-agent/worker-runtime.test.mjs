@@ -38,11 +38,9 @@ test("long-running commands renew their lease until completion", async () => {
   let renewals = 0;
   const stop = startCommandLeaseHeartbeat({
     commandId: "dc1b9fb0-92bb-4227-ad7c-41191bafcc25",
-    intervalMs: 1000,
+    intervalMs: 10,
     renew: async () => { renewals += 1; return true; }
   });
-  // Exercise the real timer without waiting a full production interval by
-  // using a bounded test-only interval through the exported helper.
   await stop();
   assert.equal(renewals, 0);
 
@@ -52,10 +50,12 @@ test("long-running commands renew their lease until completion", async () => {
     intervalMs: 1000,
     renew: async () => { calls += 1; return true; }
   });
-  // The minimum interval is intentionally one second; one tick proves renewal.
-  await wait(1050);
+  await wait(35);
   await stopFast();
-  assert.equal(calls, 1);
+  assert.ok(calls >= 2);
+  const stoppedAt = calls;
+  await wait(20);
+  assert.equal(calls, stoppedAt);
 });
 
 test("a lost lease stops further heartbeat attempts", async () => {
