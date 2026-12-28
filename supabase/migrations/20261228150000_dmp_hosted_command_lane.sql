@@ -82,7 +82,7 @@ DECLARE
     'github_status','github_repositories','github_issues','github_pulls',
     'github_workflows','github_dispatch_racing_proposal','github_racing_proposal_status',
     'code_generate','code_repair','engineering_task_create','engineering_task_get',
-    'engineering_task_transition','engineering_task_attach','engineering_task_approve',
+    'engineering_task_read','engineering_task_transition','engineering_task_attach','engineering_task_approve',
     'dmp_start','dmp_resume','dmp_status'
   ]::text[];
   retryable_reads text[] := ARRAY[
