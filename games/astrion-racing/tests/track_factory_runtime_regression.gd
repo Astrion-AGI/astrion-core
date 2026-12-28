@@ -38,6 +38,16 @@ func _run_regressions() -> void:
 		_assert(result["road_sample_count"] == COUNT, "Default factory geometry must preserve authored route resolution.")
 		root.free()
 
+	var smoothed: Dictionary = Factory.build(definition, {"subdivisions_per_segment": 2})
+	_assert(smoothed["valid"], "Runtime factory must compose all track layers from a spline-resampled route.")
+	if smoothed["valid"]:
+		_assert(smoothed["road_sample_count"] == COUNT * 2, "Road geometry must use the requested spline resolution.")
+		_assert(smoothed["barrier_guide_count"] == COUNT * 4, "Barrier guides must use the same spline sample space as the road.")
+		var smooth_gates := smoothed["root"].get_node("GeneratedCheckpointGates") as Node3D
+		_assert(smooth_gates.get_child_count() == 4, "Spline remapping must preserve all checkpoint gates.")
+		_assert(smooth_gates.get_child(1).get_meta("sample_index") == 32, "Checkpoint indices must be remapped to the denser sample space.")
+		smoothed["root"].free()
+
 	var anchors: Dictionary = Scenery.build(definition, 24.0, 18.0)
 	var assets: Array[String] = ["lamp_modular", "tree_cypress"]
 	var plan: Dictionary = Planner.build(anchors, assets, 64)
