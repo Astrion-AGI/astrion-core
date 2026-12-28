@@ -17,6 +17,8 @@ import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
+import { capturePublicVideoFrames } from "./video-frame-capture.mjs";
+import { analyzeVideoFrames } from "./video-frame-analysis.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -44,6 +46,7 @@ const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
 const plannerRequests = [];
 const researchRequests = [];
+const videoResearchRequests = [];
 const coordinatorRequests = [];
 const coordinatorStore = createCoordinatorStore();
 let context;
@@ -551,6 +554,41 @@ const server = http.createServer(async (req, res) => {
         blockWebSockets: blockPageWebSockets
       });
       return json(res, 200, result);
+    }
+    if (req.url === "/research/video" && req.method === "POST") {
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          Object.keys(input).some(key => !["videoUrl", "timestampsSeconds", "query"].includes(key))) {
+        throw new Error("Video research accepts only videoUrl, timestampsSeconds and query.");
+      }
+      if (!process.env.ASTRION_OPENROUTER_API_KEY || process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED !== "true") {
+        const error = new Error("Free multimodal video analysis is not configured. Add an OpenRouter free-tier key and explicit free-tier confirmation; no paid provider fallback is available.");
+        error.statusCode = 503;
+        throw error;
+      }
+      const now = Date.now();
+      while (videoResearchRequests.length && videoResearchRequests[0] < now - 60_000) videoResearchRequests.shift();
+      if (videoResearchRequests.length >= 1) {
+        const error = new Error("E.V.O. video analysis rate limit reached. Wait one minute before another run.");
+        error.statusCode = 429;
+        throw error;
+      }
+      videoResearchRequests.push(now);
+      await ensureBrowser();
+      const captured = await capturePublicVideoFrames({
+        context,
+        videoUrl: input.videoUrl,
+        timestampsSeconds: input.timestampsSeconds,
+        validateUrl: validatePublicUrl,
+        assertPublicResolution,
+        blockWebSockets: blockPageWebSockets
+      });
+      const result = await analyzeVideoFrames({
+        sourceUrl: captured.sourceUrl,
+        frames: captured.frames,
+        query: input.query || "ASTRION Racing original visual design lessons"
+      });
+      return json(res, 200, { ...result, capturedAt: new Date().toISOString(), warning: "AI observations are untrusted research suggestions. Validate against source evidence and tests; no repository changes are made." });
     }
     if (req.url === "/plan" && req.method === "POST") {
       const now = Date.now();
