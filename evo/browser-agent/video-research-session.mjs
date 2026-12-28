@@ -103,8 +103,11 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
     await locator.evaluate(async video => {
       video.muted = true;
       try {
-        await video.play();
-        await new Promise(resolve => setTimeout(resolve, 900));
+        await Promise.race([
+          video.play().catch(() => {}),
+          new Promise(resolve => setTimeout(resolve, 1200))
+        ]);
+        await new Promise(resolve => setTimeout(resolve, 250));
       } catch {}
       video.pause();
     }).catch(() => {});
