@@ -40,7 +40,9 @@ func _initialize() -> void:
 func _route_length(points: Array) -> float:
 	var total := 0.0
 	for index in range(points.size()):
-		total += (points[(index + 1) % points.size()] as Vector3).distance_to(points[index])
+		var current: Vector3 = points[index]
+		var following: Vector3 = points[(index + 1) % points.size()]
+		total += current.distance_to(following)
 	return total
 
 func _has_no_self_intersections(points: Array) -> bool:
