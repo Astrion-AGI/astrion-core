@@ -224,6 +224,11 @@ func _run_regressions() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_wet_spray_intensity(0.88, 0.0), 0.0), "Stationary tires must not emit water spray.")
 	_assert(RacingMain.calculate_wet_spray_intensity(0.88, 35.0) > RacingMain.calculate_wet_spray_intensity(0.94, 35.0), "Deeper puddles must create stronger water spray.")
 	_assert(RacingMain.calculate_wet_spray_intensity(0.88, 70.0) > RacingMain.calculate_wet_spray_intensity(0.88, 17.5), "Water spray must increase with vehicle speed.")
+	var close_traffic_brake := RacingMain.calculate_ai_traffic_brake(8.0, 0.0, 12.0)
+	var partial_overlap_brake := RacingMain.calculate_ai_traffic_brake(8.0, 2.8, 12.0)
+	var separated_traffic_brake := RacingMain.calculate_ai_traffic_brake(8.0, 4.2, 12.0)
+	_assert(close_traffic_brake > partial_overlap_brake and partial_overlap_brake > 0.0, "AI traffic braking must taper smoothly as a rival moves from direct overlap toward an adjacent lane.")
+	_assert(is_zero_approx(separated_traffic_brake), "AI traffic braking must remain inactive when a rival is safely outside the lateral influence corridor.")
 	var dry_surface_grip := RacingMain.calculate_wet_surface_grip(0.0, 0.0)
 	var puddle_grip_samples: Array[float] = []
 	for sample_x in range(-40, 41, 2):

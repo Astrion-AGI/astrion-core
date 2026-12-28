@@ -365,3 +365,9 @@
 - Added horizontal floor spandrels and five vertical glass-facade mullions to each procedural tower, giving the existing illuminated windows a clearer architectural grid and stronger scale cues.
 - Reused the existing single architecture MultiMesh and deterministic transform/color arrays; no per-window nodes, runtime downloads, or extra draw-call batches were introduced.
 - Validation: Godot import/parser, complete deterministic race suite, rendered-frame review and Android ARM64 export required before acceptance.
+
+## 2026-12-28 — Progressive AI traffic braking
+- Replaced the abrupt lateral-overlap cutoff in rival traffic braking with a smooth risk taper across the adjacent-lane corridor.
+- Directly overlapping traffic retains full predictive braking; partially overlapping traffic receives proportionate deceleration; safely separated rivals do not trigger braking.
+- Added deterministic regression coverage for full, partial and zero lateral-risk cases.
+- This is a racecraft behavior increment; no rubber-banding, random decisions or device-performance claims were added.
