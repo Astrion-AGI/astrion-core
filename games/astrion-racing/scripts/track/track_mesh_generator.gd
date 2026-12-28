@@ -26,14 +26,16 @@ static func build_road(definition: Dictionary) -> Dictionary:
 	for index in range(points.size()):
 		var center: Vector3 = points[index]
 		var side: Vector3 = side_vectors[index]
+		var tangent := (points[(index + 1) % points.size()] as Vector3 - points[(index - 1 + points.size()) % points.size()] as Vector3).normalized()
+		var road_normal := tangent.cross(side).normalized()
 		var left := center - side * half_width
 		var right := center + side * half_width
 		if index > 0:
 			accumulated_distance += center.distance_to(points[index - 1])
 		vertices.append(left)
 		vertices.append(right)
-		normals.append(Vector3.UP)
-		normals.append(Vector3.UP)
+		normals.append(road_normal)
+		normals.append(road_normal)
 		uvs.append(Vector2(0.0, accumulated_distance * 0.1))
 		uvs.append(Vector2(1.0, accumulated_distance * 0.1))
 	for index in range(points.size()):
