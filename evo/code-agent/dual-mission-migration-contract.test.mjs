@@ -31,7 +31,7 @@ test("each DMP persistence RPC is service-role-only and pins search_path", () =>
     const definition = sprintSql.slice(start, end + 3);
     assert.match(definition, /SECURITY DEFINER/i);
     assert.match(definition, /SET search_path = pg_catalog, private(?:, auth)?/i);
-    assert.match(definition, /auth\\.role\\(\\)[\\s\\S]*?service_role/i);
+    assert.ok(definition.includes("auth.role()") && definition.includes("service_role"), name + " must enforce service-role identity");
     const revoke = "REVOKE ALL ON FUNCTION public." + name + "(" + signature + ") FROM PUBLIC, anon, authenticated;";
     const grant = "GRANT EXECUTE ON FUNCTION public." + name + "(" + signature + ") TO service_role;";
     assert.ok(sprintSql.includes(revoke), name + " must revoke public/API execution");
@@ -46,7 +46,7 @@ test("DMP commands are hosted-controller eligible and excluded from Codespace cl
   assert.notEqual(codespaceStart, -1);
   const controller = commandSql.slice(controllerStart);
   const codespace = commandSql.slice(codespaceStart, controllerStart);
-  assert.match(codespace, /command <> ALL\\(lifecycle_commands \\|\\| controller_commands\\)/);
+  assert.ok(codespace.includes("command <> ALL(lifecycle_commands || controller_commands)"), "Codespace lane must exclude the controller command allowlist");
   for (const command of ["dmp_start", "dmp_resume", "dmp_status"]) {
     assert.ok(controller.includes("'" + command + "'"), command + " must be controller-allowlisted");
     assert.ok(codespace.includes("'" + command + "'"), command + " must be explicitly excluded through controller_commands");
