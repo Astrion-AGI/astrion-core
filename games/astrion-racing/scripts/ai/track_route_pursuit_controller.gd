@@ -13,7 +13,8 @@ static func calculate_controls(state: Dictionary, parameters: Dictionary, route:
 	var speed := float(state.get("speed", 0.0))
 	if not is_finite(speed) or not is_finite(position.x) or not is_finite(position.y) or not is_finite(position.z):
 		return {"valid": false, "errors": ["vehicle state must be finite"]}
-	var nearest: Dictionary = RouteRuntime.nearest_distance(route, position)
+	var route_segment_hint := int(state.get("route_segment_hint", -1))
+	var nearest: Dictionary = RouteRuntime.nearest_distance(route, position, route_segment_hint)
 	if not nearest["valid"]:
 		return nearest
 	var current_sample: Dictionary = RouteRuntime.sample_at_distance(route, nearest["distance"])
@@ -66,6 +67,9 @@ static func calculate_controls(state: Dictionary, parameters: Dictionary, route:
 		"valid": true,
 		"controls": {"throttle": throttle, "brake": brake, "steer": steering},
 		"route_distance": nearest["distance"],
+		"route_segment_hint": nearest["segment_index"],
+		"projection_search_segments": nearest["search_segments"],
+		"projection_used_fallback": nearest["used_fallback"],
 		"target_distance": target_sample["distance"],
 		"lateral_error": lateral_error,
 		"curvature": curvature,
