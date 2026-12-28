@@ -209,6 +209,22 @@ jobs:
           fi
           grep -F "ASTRION Harbourline signature circuit regression checks passed" /tmp/godot-signature-circuit.log
 
+      - name: Validate persistent circuit selection
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/race_settings_store_regression.gd 2>&1 | tee /tmp/godot-track-settings.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Track settings regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Track-selection settings regression failed' /tmp/godot-track-settings.log; then
+            echo "::error::Godot reported a track settings regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION racing track-selection settings regression passed" /tmp/godot-track-settings.log
+
       - name: Validate Harbourline arc-length runtime sampler
         shell: bash
         run: |
