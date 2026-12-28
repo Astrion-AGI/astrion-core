@@ -12,7 +12,7 @@ These utilities are an isolated production foundation. The live oval scene remai
 ## Distance-domain AI pursuit
 `TrackRoutePursuitController.calculate_controls(state, parameters, route)` provides a 3D pure-pursuit controller over the generalized route runtime.
 - Uses nearest-route projection and speed-scaled lookahead rather than ellipse radii or track-angle assumptions.
-- Uses route curvature and current surface grip for target-speed planning and returns throttle, brake and steering controls plus signed lateral error.
+- Uses route curvature and current surface grip for target-speed planning and returns throttle, brake and steering controls plus signed lateral error. A forward curvature preview estimates safe approach speed from available braking deceleration, so the controller can brake before a tighter upcoming corner rather than reacting only to the current lookahead sample.
 - The controller preserves the game's positive-left steering convention and is covered by left/right recovery-direction regressions.
 - This controller is an isolated AI module; production opponent behaviour remains on the existing tactical racing stack until a separate integration review.
 

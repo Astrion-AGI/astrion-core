@@ -52,8 +52,12 @@ static func calculate_controls(state: Dictionary, parameters: Dictionary, route:
 	var steering := clampf(-desired_steering_angle / maxf(maximum_steering_angle * steering_scale, 0.01), -1.0, 1.0)
 	var curvature := maxf(float(target_sample["curvature"]), 0.0001)
 	var surface_grip := clampf(float(state.get("surface_grip", parameters.get("surface_grip", 1.0))), 0.55, 1.0)
-	var target_speed := sqrt(maximum_lateral_acceleration * surface_grip / curvature)
-	target_speed = clampf(target_speed, float(parameters.get("minimum_target_speed", 18.0)), top_speed)
+	var local_target_speed := sqrt(maximum_lateral_acceleration * surface_grip / curvature)
+	local_target_speed = clampf(local_target_speed, float(parameters.get("minimum_target_speed", 18.0)), top_speed)
+	var speed_plan := plan_preview_speed(route, float(nearest["distance"]), parameters, surface_grip, top_speed, maximum_lateral_acceleration)
+	if not speed_plan["valid"]:
+		return speed_plan
+	var target_speed: float = minf(local_target_speed, float(speed_plan["safe_approach_speed"]))
 	var speed_error := target_speed - speed
 	var throttle := clampf(speed_error * float(parameters.get("throttle_gain", 0.28)), 0.0, 1.0)
 	var brake := clampf(-speed_error * float(parameters.get("brake_gain", 0.32)), 0.0, 1.0)
@@ -76,6 +80,47 @@ static func calculate_controls(state: Dictionary, parameters: Dictionary, route:
 		"curvature": curvature,
 		"surface_grip": surface_grip,
 		"target_speed": target_speed,
+		"local_target_speed": local_target_speed,
+		"preview_corner_speed": speed_plan["corner_speed"],
+		"preview_braking_distance": speed_plan["distance_to_corner"],
+		"preview_sample_count": speed_plan["samples_checked"],
 		"lookahead": lookahead,
 		"desired_steering_angle": desired_steering_angle
+	}
+
+## Plans ahead for slower corners so braking starts before the apex.
+static func plan_preview_speed(route: Dictionary, current_distance: float, parameters: Dictionary, surface_grip: float, top_speed: float, maximum_lateral_acceleration: float) -> Dictionary:
+	if not route.get("valid", false):
+		return {"valid": false, "errors": ["route must be valid"]}
+	var horizon := clampf(float(parameters.get("braking_preview_distance", 100.0)), 10.0, 300.0)
+	var sample_count := clampi(int(parameters.get("braking_preview_samples", 12)), 2, 32)
+	var maximum_deceleration := float(parameters.get("maximum_braking_deceleration", 9.0))
+	if maximum_deceleration <= 0.0 or top_speed <= 0.0 or maximum_lateral_acceleration <= 0.0:
+		return {"valid": false, "errors": ["preview speed planning parameters must be positive"]}
+	var grip := clampf(surface_grip, 0.55, 1.0)
+	var minimum_target_speed := float(parameters.get("minimum_target_speed", 18.0))
+	var slowest_corner_speed := top_speed
+	var safe_approach_speed := top_speed
+	var distance_to_corner := horizon
+	var checked := 0
+	for sample_index in range(1, sample_count + 1):
+		var distance_ahead := horizon * float(sample_index) / float(sample_count)
+		var preview_sample: Dictionary = RouteRuntime.sample_at_distance(route, current_distance + distance_ahead)
+		if not preview_sample.get("valid", false):
+			return preview_sample
+		var preview_curvature := maxf(float(preview_sample["curvature"]), 0.0001)
+		var corner_speed := clampf(sqrt(maximum_lateral_acceleration * grip / preview_curvature), minimum_target_speed, top_speed)
+		var approach_speed := minf(top_speed, sqrt(corner_speed * corner_speed + 2.0 * maximum_deceleration * distance_ahead))
+		if corner_speed < slowest_corner_speed:
+			slowest_corner_speed = corner_speed
+		if approach_speed < safe_approach_speed:
+			safe_approach_speed = approach_speed
+			distance_to_corner = distance_ahead
+		checked += 1
+	return {
+		"valid": true,
+		"corner_speed": slowest_corner_speed,
+		"safe_approach_speed": safe_approach_speed,
+		"distance_to_corner": distance_to_corner,
+		"samples_checked": checked
 	}

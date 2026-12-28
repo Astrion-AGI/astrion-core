@@ -40,6 +40,19 @@ func _run_regressions() -> void:
 			_assert(right_result["controls"]["steer"] > 0.0, "A vehicle right of the line must steer left toward the route.")
 		_assert(left_result["lookahead"] > 7.0, "Lookahead must increase with speed.")
 		_assert(left_result["target_speed"] > 0.0 and is_finite(left_result["target_speed"]), "Curvature-based target speed must be finite and positive.")
+		var conservative_parameters := parameters.duplicate(true)
+		conservative_parameters["braking_preview_distance"] = 120.0
+		conservative_parameters["braking_preview_samples"] = 16
+		conservative_parameters["maximum_braking_deceleration"] = 0.4
+		var conservative_plan: Dictionary = Controller.plan_preview_speed(route, float(sample["distance"]), conservative_parameters, 1.0, 62.0, 7.0)
+		_assert(conservative_plan["valid"], "Preview planner must evaluate upcoming route curvature.")
+		if conservative_plan["valid"]:
+			_assert(conservative_plan["samples_checked"] == 16, "Preview planner must inspect its configured sample budget.")
+			_assert(conservative_plan["safe_approach_speed"] >= 18.0 and conservative_plan["safe_approach_speed"] <= 62.0, "Safe approach speed must remain inside configured speed bounds.")
+			var stronger_brakes := conservative_parameters.duplicate(true)
+			stronger_brakes["maximum_braking_deceleration"] = 9.0
+			var stronger_plan: Dictionary = Controller.plan_preview_speed(route, float(sample["distance"]), stronger_brakes, 1.0, 62.0, 7.0)
+			_assert(stronger_plan["safe_approach_speed"] >= conservative_plan["safe_approach_speed"], "Greater available deceleration must never lower the planned safe approach speed.")
 		var wet_state := left_state.duplicate(true)
 		wet_state["surface_grip"] = 0.6
 		var wet_result: Dictionary = Controller.calculate_controls(wet_state, parameters, route)
