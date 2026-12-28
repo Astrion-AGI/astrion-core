@@ -64,8 +64,8 @@ function createDmpBridge(ownerId = null, backgroundOnly = false) {
   });
 }
 const dmpBackgroundBridge = DMP_ENABLED ? createDmpBridge(null, true) : null;
-// A local proposal-policy check is not an independent GUARDIAN worker.
-// Keep SENTRY fail-closed until a separate Guardian heartbeat/audit service is verified.
+// DMP completion is reviewed by a separately spawned GUARDIAN process.
+// SENTRY independently verifies its nonce-bound heartbeat and audit-store probe.
 let guardianAvailable = false;
 let persistentStoreVerified = false;
 let activeLeases = 0;
