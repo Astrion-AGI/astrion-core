@@ -227,6 +227,11 @@ export function createDmpControlBridge({
     if (!page || typeof page.url !== "string" || typeof page.title !== "string" || typeof page.text !== "string") {
       throw new Error("E.V.O. returned an incomplete read-only page snapshot.");
     }
+    // Revalidate the final URL as well as the requested URL. Redirects are
+    // untrusted navigation results; never persist evidence from a local,
+    // private, credentialed or otherwise disallowed destination.
+    try { parsePublicHttpsUrl(page.url); }
+    catch { throw new Error("E.V.O. returned a non-public or invalid final navigation URL."); }
     pages.push({
       requestedUrl: url,
       finalUrl: page.url.slice(0, 2048),
