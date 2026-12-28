@@ -23,6 +23,11 @@ func _run_harbourline_race() -> void:
 		_assert(circuit.find_child("GeneratedRoadCollision", true, false) is StaticBody3D, "The playable route must contain generated road collision.")
 		var gates: Variant = circuit.find_child("GeneratedCheckpointGates", true, false)
 		_assert(gates != null and gates.get_child_count() == 4, "The live circuit must expose all four authored checkpoint gates.")
+		var visible_gates: Variant = circuit.find_child("HarbourlineCheckpointVisuals", true, false)
+		_assert(visible_gates != null and visible_gates.get_child_count() == 4, "All four checkpoint gates must have visible bank-aligned frames.")
+		if visible_gates != null:
+			for gate_frame in visible_gates.get_children():
+				_assert(gate_frame.get_child_count() == 3, "Each checkpoint frame must contain two posts and one header.")
 	_assert(race.find_child("HarbourlineSafetyBarriers", true, false) is MeshInstance3D, "The playable circuit must include its safety barrier mesh.")
 	_assert(race.find_child("HarbourlineStartGrid", true, false) is MeshInstance3D, "The playable circuit must include the generated start grid.")
 	var minimap: Variant = race.find_child("RaceMinimap", true, false)
