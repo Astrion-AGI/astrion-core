@@ -262,10 +262,11 @@ test("an expired lease cannot be completed by a handler that outlives its lease;
       row.snapshot = structuredClone(next); row.revision = next.revision; return structuredClone(row);
     }
   };
+  let auditCount = 0;
   const audit = {
-    async append() { return { recordHash: "c".repeat(64) }; },
-    async verify() { return { valid: true, count: 1 }; },
-    async hasRecordHash(hash) { return hash === "c".repeat(64); }
+    async append() { auditCount++; return { recordHash: String(auditCount).padStart(64, "0") }; },
+    async verify() { return { valid: true, count: auditCount }; },
+    async hasRecordHash(hash) { return hash === String(auditCount).padStart(64, "0"); }
   };
   const staleWorker = createDualMissionWorker({
     store, workerId: "dmp-live-stale", ownerId: owner, capabilityRegistry,
@@ -278,6 +279,7 @@ test("an expired lease cannot be completed by a handler that outlives its lease;
   const stale = await staleWorker.runSprint(snapshot.sprintId, { now });
   assert.equal(stale.completed, 0);
   assert.ok(stale.outcomes.every(item => item.outcome === "skipped_stale_lease"));
+  assert.equal(auditCount, 0, "stale workers must not append completion-review receipts");
   assert.ok(row.snapshot.tasks.every(task => task.status === "leased"));
 
   const recoveredWorker = createDualMissionWorker({
@@ -290,6 +292,7 @@ test("an expired lease cannot be completed by a handler that outlives its lease;
   });
   const recovered = await recoveredWorker.runSprint(snapshot.sprintId, { now });
   assert.equal(recovered.completed, 2);
+  assert.equal(auditCount, 2, "only the current lease owners should append completion-review receipts");
   assert.ok(row.snapshot.tasks.every(task => task.status === "completed"));
 });
 
