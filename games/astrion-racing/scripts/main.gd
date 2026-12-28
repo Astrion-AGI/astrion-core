@@ -726,6 +726,7 @@ func _build_car() -> void:
 				var spoke_basis := Basis(Vector3.RIGHT, TAU * float(spoke_index) / 10.0)
 				spoke_batch.set_instance_transform(spoke_index, Transform3D(spoke_basis, Vector3(x * 0.155, 0.0, 0.0)))
 			var spokes := MultiMeshInstance3D.new()
+			spokes.name = "ForgedTenSpokeWheelBatch"
 			spokes.multimesh = spoke_batch
 			spokes.material_override = spoke_material
 			wheel_mount.add_child(spokes)
@@ -743,6 +744,7 @@ func _build_car() -> void:
 			wheel_mount.add_child(hub)
 
 			var rotor := MeshInstance3D.new()
+			rotor.name = "VentilatedBrakeRotor"
 			var rotor_mesh := TorusMesh.new()
 			rotor_mesh.inner_radius = 0.205
 			rotor_mesh.outer_radius = 0.255
@@ -755,6 +757,7 @@ func _build_car() -> void:
 			wheel_mount.add_child(rotor)
 
 			var caliper := MeshInstance3D.new()
+			caliper.name = "PerformanceBrakeCaliper"
 			var caliper_mesh := BoxMesh.new()
 			caliper_mesh.size = Vector3(0.105, 0.19, 0.12)
 			caliper.mesh = caliper_mesh
