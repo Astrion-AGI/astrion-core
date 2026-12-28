@@ -20,6 +20,8 @@ func _run_regressions() -> void:
 		_assert(sampled.size() == COUNT * 4, "Spline sampling must produce the configured deterministic sample count.")
 		_assert(sampled[0].is_equal_approx(points[0]), "Spline sampling must preserve the first route anchor exactly.")
 		_assert(result["route_fingerprint"] == Route.fingerprint(definition), "Spline output must identify its source route.")
+		_assert(result["checkpoints"] == [0, 64, 128, 192], "Checkpoint sample indices must map exactly into the denser spline.")
+		_assert(result["sectors"] == [84, 168], "Sector sample indices must map exactly into the denser spline.")
 		var repeat: Dictionary = Sampler.build(definition, 4)
 		_assert(result["sampling_fingerprint"] == repeat["sampling_fingerprint"], "Identical spline inputs must have identical fingerprints.")
 		_assert(sampled == repeat["centerline"], "Identical spline inputs must reproduce identical samples.")
