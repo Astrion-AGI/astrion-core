@@ -44,6 +44,8 @@ func _run_regressions() -> void:
 	assert(race_scene.find_child("GTBucketSeatBase", true, false) is MeshInstance3D, "Hero GT must expose a detailed cockpit seat.")
 	assert(race_scene.find_child("GTWraparoundDashboard", true, false) is MeshInstance3D, "Hero GT must include a wraparound cockpit dashboard.")
 	assert(race_scene.find_child("GTLeatherSteeringWheel", true, false) is MeshInstance3D, "Hero GT must include a visible steering wheel.")
+	assert(race_scene.find_child("ASTRIONRearBadge", true, false) is Label3D, "Hero GT must carry its original ASTRION rear identity.")
+	assert(race_scene.find_child("ASTRIONRearPlate", true, false) is MeshInstance3D, "Hero GT must include a finished rear plate.")
 	var wheel_batches := race_scene.find_children("ForgedTenSpokeWheelBatch", "MultiMeshInstance3D", true, false)
 	assert(wheel_batches.size() == 4, "Hero GT must expose four batched forged wheel faces.")
 	for wheel_batch in wheel_batches:
