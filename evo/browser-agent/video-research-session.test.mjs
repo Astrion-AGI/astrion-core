@@ -44,7 +44,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
           if (target === undefined) return { duration: 120, currentTime: 0, readyState: 4, seekableCount: 1, paused: true };
           return target;
         },
-        async screenshot() { return Buffer.from("jpeg-frame"); }
+        async screenshot() { return Buffer.from("x".repeat(500)); }
       };
     }
   };
@@ -92,6 +92,7 @@ test("discovers a public Twitch channel without assuming that it has a playable 
   const targetUrl = "https://www.twitch.tv/trackmania";
   const frame = { locator() { return { first() { return this; }, async count() { return 0; } }; } };
   const page = {
+    url() { return targetUrl; },
     async goto() { return { status: () => 200 }; },
     async waitForTimeout() {},
     async evaluate() {
