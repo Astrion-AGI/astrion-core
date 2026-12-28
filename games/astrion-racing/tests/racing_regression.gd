@@ -50,7 +50,12 @@ func _run_regressions() -> void:
 	var brake_calipers := race_scene.find_children("PerformanceBrakeCaliper", "MeshInstance3D", true, false)
 	assert(brake_rotors.size() == 4, "Hero GT must have four visible brake rotors.")
 	assert(brake_calipers.size() == 4, "Hero GT must have four performance brake calipers.")
+	var tire_treads := race_scene.find_children("DirectionalTireTread", "MultiMeshInstance3D", true, false)
+	assert(tire_treads.size() == 4, "Hero GT must have four instanced directional tire tread assemblies.")
+	for tire_tread in tire_treads:
+		var tread_batch := (tire_tread as MultiMeshInstance3D).multimesh
+		assert(tread_batch != null and tread_batch.instance_count == 28, "Each tire must batch 28 tread blocks.")
 
-	print("ASTRION Racing regression checks passed: controls, cinematic camera, sculpted GT body, panoramic glazing, four batched forged wheels and brake assemblies.")
+	print("ASTRION Racing regression checks passed: controls, cinematic camera, sculpted GT body, panoramic glazing, forged wheels, brake assemblies and instanced tire tread.")
 	race_scene.queue_free()
 	quit()
