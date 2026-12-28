@@ -32,8 +32,10 @@ func _run_harbourline_race() -> void:
 		_assert(race.player_wheel_spin_pivots.size() == 4 and race.player_wheel_rest_positions.size() == 4, "The hero car must retain four independently animated wheel assemblies.")
 		if race.player_wheel_spin_pivots.size() == 4 and race.player_wheel_rest_positions.size() == 4:
 			race.previous_speed = 0.0
-			race.speed = 45.0
-			race._update_car_pose(STEP)
+			race.speed = 0.0
+			for _frame in range(12):
+				race.speed += 0.75
+				race._update_car_pose(STEP)
 			var acceleration_front := 0.0
 			var acceleration_rear := 0.0
 			for wheel_index in range(4):
@@ -43,9 +45,10 @@ func _run_harbourline_race() -> void:
 				else:
 					acceleration_rear += wheel_offset * 0.5
 			_assert(acceleration_front < 0.0 and acceleration_rear > 0.0, "Acceleration must extend the front and compress the rear suspension.")
-			race.previous_speed = 45.0
-			race.speed = 0.0
-			race._update_car_pose(STEP)
+			race.previous_speed = race.speed
+			for _frame in range(12):
+				race.speed = maxf(race.speed - 0.75, 0.0)
+				race._update_car_pose(STEP)
 			var braking_front := 0.0
 			var braking_rear := 0.0
 			for wheel_index in range(4):
