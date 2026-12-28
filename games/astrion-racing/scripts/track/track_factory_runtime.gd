@@ -108,6 +108,7 @@ static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionar
 		"runoff_surface_count": int(runoff_result["surface_count"]),
 		"checkpoint_count": int(gate_result["gates"].size()),
 		"barrier_guide_count": int(barrier_result["left_points"].size() + barrier_result["right_points"].size()),
+		"barrier_paths": barrier_result,
 		"scenery_instance_count": scenery_instance_count,
 		"route_fingerprint": TrackDefinition.fingerprint(definition)
 	}
