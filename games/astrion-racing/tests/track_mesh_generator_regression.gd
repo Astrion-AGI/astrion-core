@@ -49,6 +49,10 @@ func _run_regressions() -> void:
 	if kerbs["valid"]:
 		_assert(kerbs["surface_count"] == 2, "Kerb mesh must expose separate red and white material surfaces.")
 		_assert(kerbs["mesh"].get_surface_count() == 2, "Kerb mesh must contain both alternating stripe groups.")
+	var graded_kerbs: Dictionary = Generator.build_kerbs(graded)
+	_assert(graded_kerbs["valid"], "Kerbs must generate on a graded route.")
+	if graded_kerbs["valid"]:
+		_assert(_mesh_has_grade_aware_normals(graded_kerbs["mesh"]), "Kerb top normals must follow road grade for slope-aware lighting.")
 	var barriers: Dictionary = Generator.build_barrier_paths(definition)
 	_assert(barriers["valid"], "Valid route must generate barrier placement paths.")
 	if barriers["valid"]:
@@ -88,6 +92,18 @@ func _run_regressions() -> void:
 	print("ASTRION TrackMeshGenerator regression checks passed")
 	quit(0)
 
+
+func _mesh_has_grade_aware_normals(mesh: ArrayMesh) -> bool:
+	var found_tilted := false
+	for surface_index in range(mesh.get_surface_count()):
+		var arrays: Array = mesh.surface_get_arrays(surface_index)
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for normal in normals:
+			if not is_finite(normal.x) or not is_finite(normal.y) or not is_finite(normal.z) or normal.y <= 0.0:
+				return false
+			if Vector2(normal.x, normal.z).length() > 0.01:
+				found_tilted = true
+	return found_tilted
 
 func _road_normals_are_finite_and_unit(mesh: ArrayMesh, expected_vertex_count: int = COUNT * 2) -> bool:
 	var arrays: Array = mesh.surface_get_arrays(0)
