@@ -200,7 +200,7 @@ async function inspect() {
     }));
     const text = clip(contentRoot?.innerText, 12000);
     return {
-      title: document.title, url: location.href, accessStatus,
+      title: document.title, url: location.href,
       description: clip(document.querySelector('meta[name="description"]')?.content,500),
       author: clip(document.querySelector('meta[name="author"]')?.content || document.querySelector('[rel="author"]')?.innerText),
       publishedAt: clip(document.querySelector('meta[property="article:published_time"]')?.content || document.querySelector('meta[name="date"]')?.content || document.querySelector('time[datetime]')?.getAttribute("datetime"),100),
