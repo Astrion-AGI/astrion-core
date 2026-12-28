@@ -49,6 +49,8 @@ func _run_regressions() -> void:
 	_assert(not Planner.build(definition, [{"start_distance": 0.0, "end_distance": total_length + 1.0, "surface_id": "wet", "grip_multiplier": 0.7}])["valid"], "Out-of-route zones must be rejected.")
 	_assert(not Planner.build(definition, [{"start_distance": 0.0, "end_distance": 10.0, "surface_id": "", "grip_multiplier": 0.7}])["valid"], "Empty surface IDs must be rejected.")
 	_assert(not Planner.build(definition, [{"start_distance": 0.0, "end_distance": 10.0, "surface_id": "wet", "grip_multiplier": 2.5}])["valid"], "Out-of-range grip must be rejected.")
+	_assert(not Planner.build(definition, [{"start_distance": NAN, "end_distance": 10.0, "surface_id": "wet", "grip_multiplier": 0.7}])["valid"], "Non-finite zone distances must be rejected.")
+	_assert(not Planner.build(definition, [{"start_distance": 0.0, "end_distance": 10.0, "surface_id": "wet", "grip_multiplier": NAN}])["valid"], "Non-finite grip values must be rejected.")
 	if _failed:
 		quit(1)
 		return
