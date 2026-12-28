@@ -94,7 +94,7 @@ Never solve a missing credential by retrieving, printing or exposing a stored se
 | Control | State |
 |---|---|
 | Free-plan backup requirement researched | Verified |
-| Live schema/migration metadata inventory | Refreshed 2026-12-28; 30 live ledger rows, 24 branch SQL files; discrepancies remain |
+| Live schema/migration metadata inventory | Refreshed 2026-12-28; 30 live ledger rows, 32 branch SQL files; seven historical files restored, duplicate/version discrepancies remain |
 | Database connection method available to automation | Not available through connected Supabase tools; owner-controlled connection not provided to runner |
 | Logical database export | Not performed |
 | Encryption recipient and offline key recovery | Not configured |
