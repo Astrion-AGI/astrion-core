@@ -14,9 +14,9 @@ var pitch := 0.28
 var orbit_radius := 8.2
 var dragging := false
 var auto_rotate := false
-var last_touch_position := Vector2.ZERO
 var status_label: Label
 var auto_button: Button
+var model_loaded := false
 
 func _ready() -> void:
 	_build_environment()
@@ -51,7 +51,7 @@ func _build_environment() -> void:
 	add_child(key)
 
 	_add_area_light("Cool_Rim", Vector3(-4.0, 3.2, -2.8), Color(0.18, 0.48, 1.0), 3.0, 8.0)
-	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.48, 0.22), 2.0, 7.0)
+	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.16, 0.10), 2.15, 7.0)
 	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.72, 0.83, 1.0), 2.2, 9.0)
 
 func _add_area_light(light_name: String, at: Vector3, tint: Color, energy: float, radius: float) -> void:
@@ -88,7 +88,7 @@ func _build_stage() -> void:
 	cylinder.radial_segments = 96
 	plinth.mesh = cylinder
 	var plinth_material := StandardMaterial3D.new()
-	plinth_material.albedo_color = Color(0.035, 0.052, 0.082)
+	plinth_material.albedo_color = Color(0.035, 0.025, 0.032)
 	plinth_material.metallic = 0.68
 	plinth_material.roughness = 0.24
 	plinth.material_override = plinth_material
@@ -122,14 +122,13 @@ func _build_car() -> void:
 	add_child(inspection_root)
 	var model := _load_vehicle_model()
 	if model == null:
-		var warning := Label.new()
-		warning.text = "SPECTRAL GT RS MODEL COULD NOT LOAD"
 		return
 	model.name = "Spectral_GT_RS_Model"
 	model.rotation.y = PI * 0.5
 	inspection_root.add_child(model)
 	_tune_paint(model)
 	_center_model(model)
+	model_loaded = true
 
 func _tune_paint(model: Node3D) -> void:
 	for node in model.find_children("*", "MeshInstance3D", true, false):
@@ -143,12 +142,12 @@ func _tune_paint(model: Node3D) -> void:
 			var material := source as StandardMaterial3D
 			if material.resource_name == "Spectral Blue — Clearcoat":
 				var tuned := material.duplicate() as StandardMaterial3D
-				tuned.albedo_color = Color(0.055, 0.24, 0.62, material.albedo_color.a)
-				tuned.metallic = 0.72
-				tuned.roughness = 0.23
+				tuned.albedo_color = Color(0.48, 0.012, 0.035, material.albedo_color.a)
+				tuned.metallic = 0.82
+				tuned.roughness = 0.19
 				tuned.clearcoat_enabled = true
-				tuned.clearcoat = 0.9
-				tuned.clearcoat_roughness = 0.16
+				tuned.clearcoat = 1.0
+				tuned.clearcoat_roughness = 0.12
 				mesh_instance.set_surface_override_material(surface_index, tuned)
 
 func _center_model(model: Node3D) -> void:
@@ -187,14 +186,14 @@ func _build_interface() -> void:
 	title.text = "ASTRION  /  SPECTRAL GT RS"
 	title.position = Vector2(24.0, 20.0)
 	title.add_theme_font_size_override("font_size", 21)
-	title.add_theme_color_override("font_color", Color(0.82, 0.91, 1.0))
+	title.add_theme_color_override("font_color", Color(1.0, 0.78, 0.80))
 	layer.add_child(title)
 
 	status_label = Label.new()
-	status_label.text = "360° DESIGN INSPECTION  •  DRAG TO ROTATE"
+	status_label.text = "INFERNO RED  •  360° INSPECTION" if model_loaded else "MODEL LOAD FAILED  •  CHECK VEHICLE ASSET"
 	status_label.position = Vector2(26.0, 51.0)
 	status_label.add_theme_font_size_override("font_size", 12)
-	status_label.add_theme_color_override("font_color", Color(0.42, 0.68, 0.95))
+	status_label.add_theme_color_override("font_color", Color(1.0, 0.24, 0.30))
 	layer.add_child(status_label)
 
 	auto_button = Button.new()
@@ -275,7 +274,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		dragging = touch.pressed
-		last_touch_position = touch.position
 	elif event is InputEventScreenDrag and dragging:
 		var drag := event as InputEventScreenDrag
 		yaw -= drag.relative.x * 0.008
