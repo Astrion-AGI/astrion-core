@@ -18,6 +18,16 @@ database mutation, project restore, merge, deployment, or DMP activation.
 - DMP migration `20261228140000_dmp_dual_mission_sprints.sql` is present in
   this branch and is not recorded as applied in the live ledger.
 - Hosted DMP remains disabled. No environment flags were changed.
+- The hosted control-worker workflow now forwards `ASTRION_EVO_DMP_ENABLED`,
+  `ASTRION_DMP_MIGRATION_VERIFIED`, and `ASTRION_DMP_BACKUP_VERIFIED` from
+  explicit repository variables, each defaulting to `false`. No repository
+  variable was changed; this prepares the wiring without activating DMP.
+- A scheduled hosted E.V.O. control-worker run on `main` was observed on
+  2026-12-28 (run `52306388992`). It started successfully, but its Codespace
+  provisioning step deferred because the existing Codespace was not already
+  running; the workflow explicitly refused an automatic wake after usage
+  visibility returned HTTP 403. This is evidence of a bounded hosted controller
+  run, not evidence of a persistent DMP worker cycle.
 
 ## Migration reconciliation findings
 
