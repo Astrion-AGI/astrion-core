@@ -40,11 +40,13 @@ func _run_regressions() -> void:
 	_assert(near_finish_result["valid"], "A marker immediately before the finish seam must remain on the final sample.")
 	if near_finish_result["valid"]:
 		_assert(near_finish_result["definition"]["checkpoints"][0] == near_finish_result["sample_count"] - 1, "Near-finish markers must not wrap to sample zero.")
-	var runtime: Dictionary = Factory.build_from_curve(curve, 18.0, 4.0, checkpoints, sectors)
+	var runtime: Dictionary = Factory.build_from_curve(curve, 18.0, 4.0, checkpoints, sectors, {"subdivisions_per_segment": 2})
 	_assert(runtime["valid"], "The runtime factory must build a complete circuit directly from Curve3D.")
 	if runtime["valid"]:
-		_assert(runtime["imported_sample_count"] == runtime["road_sample_count"], "Imported route and generated road must share sample resolution.")
+		_assert(runtime["road_sample_count"] == runtime["imported_sample_count"] * 2, "Runtime spline refinement must preserve the imported route's sample ratio.")
 		_assert(runtime["source_route_fingerprint"] == runtime["route_fingerprint"], "Curve import and runtime circuit must preserve the same source route fingerprint.")
+		var runtime_gates := runtime["root"].get_node("GeneratedCheckpointGates") as Node3D
+		_assert(runtime_gates.get_child(1).get_meta("sample_index") == result["definition"]["checkpoints"][1] * 2, "Runtime checkpoint markers must map through the imported and refined sample spaces.")
 		runtime["root"].free()
 	var bad_marker: Array[float] = [length + 1.0]
 	_assert(not Importer.build(curve, 18.0, 4.0, bad_marker)["valid"], "Out-of-route checkpoint distances must be rejected.")
