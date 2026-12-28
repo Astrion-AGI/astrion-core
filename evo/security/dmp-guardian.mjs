@@ -147,6 +147,8 @@ export const DMP_GUARDIAN_POLICY = Object.freeze({
   version: AI_GUARDIAN_POLICY.version,
   requiresPassedTests: true,
   requiresAppendOnlyAuditReceipt: true,
+  requiresDurableReceiptLookup: true,
+  persistedReceiptsSurviveWorkerRestart: true,
   requiresAuditChainVerification: true,
   failClosedWhenAuditUnavailable: true,
   providerOutputHasNoAuthority: true,
