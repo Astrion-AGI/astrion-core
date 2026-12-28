@@ -2913,20 +2913,8 @@ func _get_race_position() -> int:
 func _get_race_gap_text() -> String:
 	if not race_started or race_finished or speed < 2.0:
 		return "GAP --"
-	var nearest_ahead_gap := INF
-	var nearest_behind_gap := INF
 	var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(track_angle - PI * 0.5), 0.0, TRACK_RADIUS_Z * cos(track_angle - PI * 0.5)).length(), 1.0)
-	for opponent_angle in opponent_angles:
-		var signed_gap := (opponent_angle - track_angle) * local_radius
-		if signed_gap > 0.0:
-			nearest_ahead_gap = minf(nearest_ahead_gap, signed_gap)
-		elif signed_gap < 0.0:
-			nearest_behind_gap = minf(nearest_behind_gap, absf(signed_gap))
-	if nearest_ahead_gap < INF:
-		return "GAP " + format_race_gap(nearest_ahead_gap, speed)
-	if nearest_behind_gap < INF:
-		return "LEAD " + format_race_gap(nearest_behind_gap, speed)
-	return "GAP LEAD"
+	return format_nearest_race_gap(track_angle, opponent_angles, speed, local_radius)
 
 func _add_ellipsoid_part(parent: Node3D, part_name: String, size: Vector3, position: Vector3, color: Color, roughness: float, metallic: float = 0.0) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
@@ -3697,6 +3685,22 @@ static func format_sector_delta(live_time: float, best_time: float) -> String:
 	var delta := calculate_sector_delta(live_time, best_time)
 	var sign := "+" if delta >= 0.0 else "-"
 	return sign + ("%.2f" % absf(delta))
+
+static func format_nearest_race_gap(player_angle: float, rival_angles: Array[float], reference_speed: float, local_radius: float) -> String:
+	var nearest_ahead_gap := INF
+	var nearest_behind_gap := INF
+	var safe_radius := maxf(local_radius, 1.0)
+	for rival_angle in rival_angles:
+		var signed_gap := (rival_angle - player_angle) * safe_radius
+		if signed_gap > 0.0:
+			nearest_ahead_gap = minf(nearest_ahead_gap, signed_gap)
+		elif signed_gap < 0.0:
+			nearest_behind_gap = minf(nearest_behind_gap, absf(signed_gap))
+	if nearest_ahead_gap < INF:
+		return "GAP " + format_race_gap(nearest_ahead_gap, reference_speed)
+	if nearest_behind_gap < INF:
+		return "LEAD " + format_race_gap(nearest_behind_gap, reference_speed)
+	return "GAP LEAD"
 
 static func calculate_race_gap_seconds(distance_to_ahead: float, reference_speed: float) -> float:
 	if distance_to_ahead < 0.0 or reference_speed <= 0.0:
