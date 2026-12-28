@@ -64,8 +64,16 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
     const response = await page.goto(parsed.href, { waitUntil: "domcontentloaded", timeout: 15000 });
     if (!response || !response.ok()) return { status: "unavailable", transcript: null };
     const finalCaptionUrl = validateUrl(page.url());
+    const initialHost = parsed.hostname.toLowerCase();
     const captionHost = finalCaptionUrl?.hostname.toLowerCase() || "";
-    if (!finalCaptionUrl || finalCaptionUrl.protocol !== "https:" || !(captionHost === "youtube.com" || captionHost.endsWith(".youtube.com"))) {
+    const isYoutubeHost = host => host === "youtube.com" || host.endsWith(".youtube.com");
+    const isTwitchHost = host => host === "twitch.tv" || host.endsWith(".twitch.tv") || host === "jtvnw.net" || host.endsWith(".jtvnw.net");
+    const allowedPlatformRedirect = isYoutubeHost(initialHost)
+      ? isYoutubeHost(captionHost)
+      : isTwitchHost(initialHost)
+        ? isTwitchHost(captionHost)
+        : captionHost === initialHost;
+    if (!finalCaptionUrl || finalCaptionUrl.protocol !== "https:" || !allowedPlatformRedirect) {
       return { status: "blocked_or_unsafe_caption_redirect", transcript: null };
     }
     await assertPublicResolution(finalCaptionUrl.hostname);
