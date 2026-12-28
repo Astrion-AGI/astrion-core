@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDualMissionSprint } from "./dual-mission-runtime.mjs";
+import { createDualMissionSprint, createCapabilityRegistry } from "./dual-mission-runtime.mjs";
 import { createDualMissionWorker, runActiveDmpSprints } from "./dual-mission-worker.mjs";
 
 const owner = "00000000-0000-4000-8000-000000000001";
 const now = 1_800_000_000_000;
+const capabilityRegistry = createCapabilityRegistry([{ role: "FORGE", implemented: true, runnable: true, entrypoint: "evo/code-agent", capabilities: ["engineering"] }]);
 function fixture({ handlers = {}, guardian = true } = {}) {
   const snapshot = createDualMissionSprint({
     sprintId: "dmp-worker-sprint-001",
@@ -43,6 +44,7 @@ function fixture({ handlers = {}, guardian = true } = {}) {
   } : null;
   const worker = createDualMissionWorker({
     store, workerId: "dmp-worker-01", ownerId: owner,
+    capabilityRegistry,
     handlers: {
       founder_task: handlers.founder_task ?? (async () => ({ status: "completed", evidence: { tests: [{ name: "founder acceptance", status: "passed" }] } })),
       agent_task: handlers.agent_task ?? (async () => ({ status: "completed", evidence: { tests: [{ name: "agent evaluation", status: "passed" }] } }))
@@ -96,7 +98,7 @@ test("worker requires persistent storage, owner identity and an explicit handler
 test("bounded recovery batch resumes owner-bound active sprints in oldest-first order", async () => {
   const { store } = fixture();
   const result = await runActiveDmpSprints({
-    store, workerId: "dmp-recovery-worker", handlers: {
+    store, workerId: "dmp-recovery-worker", capabilityRegistry, handlers: {
       founder_task: async () => ({ status: "completed", evidence: { tests: [{ name: "founder", status: "passed" }] } }),
       agent_task: async () => ({ status: "completed", evidence: { tests: [{ name: "agent", status: "passed" }] } })
     },
@@ -189,7 +191,7 @@ test("one owner's failed sprint does not starve later owners in the recovery bat
     async hasRecordHash(value) { return hashes.has(value); }
   };
   const result = await runActiveDmpSprints({
-    store, workerId: "dmp-batch-worker",
+    store, workerId: "dmp-batch-worker", capabilityRegistry,
     handlers: {
       founder_task: async () => ({ status: "completed", evidence: { tests: [{ name: "founder", status: "passed" }] } }),
       agent_task: async () => ({ status: "completed", evidence: { tests: [{ name: "agent", status: "passed" }] } })
