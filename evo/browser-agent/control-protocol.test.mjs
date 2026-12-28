@@ -383,7 +383,7 @@ test("DMP protocol constrains product and racing proposals to their own workspac
 
 test("DMP commands are routed exclusively through the authenticated hosted-controller SQL lane", () => {
   const sql = readFileSync(new URL("../../supabase/migrations/20261228150000_dmp_hosted_command_lane.sql", import.meta.url), "utf8");
-  const commands = ["dmp_start", "dmp_resume", "dmp_status"];
+  const commands = ["dmp_start", "dmp_resume", "dmp_status", "engineering_task_read"];
   const body = (name) => {
     const start = sql.indexOf("CREATE OR REPLACE FUNCTION public." + name);
     assert.notEqual(start, -1, name + " migration definition is required");
