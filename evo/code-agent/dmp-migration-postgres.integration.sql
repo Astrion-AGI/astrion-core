@@ -89,13 +89,54 @@ BEGIN
     RAISE EXCEPTION 'stale DMP revision unexpectedly succeeded';
   EXCEPTION WHEN serialization_failure THEN NULL;
   END;
+  BEGIN
+    PERFORM public.evo_update_dmp_sprint(
+      'integration-sprint-0001',1,
+      v_updated || jsonb_build_object('ownerId','22222222-2222-4222-8222-222222222222')
+    );
+    RAISE EXCEPTION 'DMP sprint owner mutation unexpectedly succeeded';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.evo_update_dmp_sprint(
+      'integration-sprint-0001',1,
+      v_updated || jsonb_build_object('missionIds',jsonb_build_object('founder','forged','agentImprovement','mission-b'))
+    );
+    RAISE EXCEPTION 'DMP mission identity mutation unexpectedly succeeded';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.evo_update_dmp_sprint(
+      'integration-sprint-0001',1,
+      jsonb_set(v_updated,'{events,0}',jsonb_build_object('type','forged'))
+    );
+    RAISE EXCEPTION 'DMP append-only event history mutation unexpectedly succeeded';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  IF (SELECT count(*) FROM private.evo_dmp_sprint_events WHERE sprint_id='integration-sprint-0001') <> 2 THEN
+    RAISE EXCEPTION 'DMP event ledger did not retain exactly the two immutable events';
+  END IF;
   v_audit := public.evo_append_dmp_guardian_audit(
     'integration-sprint-0001','GENESIS',
     jsonb_build_object('sprintId','integration-sprint-0001','previousHash','GENESIS'),
     repeat('a',64)
   );
-  IF jsonb_array_length(public.evo_get_dmp_guardian_audit_records('integration-sprint-0001')) <> 1 THEN
-    RAISE EXCEPTION 'GUARDIAN audit record did not persist';
+  BEGIN
+    PERFORM public.evo_append_dmp_guardian_audit(
+      'integration-sprint-0001','GENESIS',
+      jsonb_build_object('sprintId','integration-sprint-0001','previousHash','GENESIS'),
+      repeat('c',64)
+    );
+    RAISE EXCEPTION 'stale GUARDIAN audit head unexpectedly succeeded';
+  EXCEPTION WHEN serialization_failure THEN NULL;
+  END;
+  v_audit := public.evo_append_dmp_guardian_audit(
+    'integration-sprint-0001',repeat('a',64),
+    jsonb_build_object('sprintId','integration-sprint-0001','previousHash',repeat('a',64)),
+    repeat('b',64)
+  );
+  IF jsonb_array_length(public.evo_get_dmp_guardian_audit_records('integration-sprint-0001')) <> 2 THEN
+    RAISE EXCEPTION 'GUARDIAN audit chain append or stale-head rejection failed';
   END IF;
 END
 $service_role$;
