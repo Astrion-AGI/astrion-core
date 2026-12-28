@@ -358,10 +358,41 @@ The sole partial match is:
   `browser_health` and `engineering_task_read`, which are present in the
   later `20261225150313 / evo_hosted_engineering_task_read` migration
   statements. This indicates the appended function is an intermediate/stale
-  revision superseded by later work, but does not establish when or why it was
-  appended to the earlier repository file. Do not replay that suffix.
+  revision superseded by later work, The exact Git commits and chronology are documented in the provenance
+  subsection below. Do not replay that suffix.
 
-This narrows migration-history reconciliation to one file-content drift
-question plus the known live regression in the hosted-racing function. The
+The Git history resolves the remaining file-content drift, while the
+hosted-racing function regression remains a separate live-schema issue. The
 14 version-prefix differences themselves are not a reason to rewrite or
 replay migrations. Preserve the production ledger unchanged.
+
+### Engineering-task-store suffix provenance recovered from Git history
+
+A read-only Git history inspection resolves the 1,635-character suffix mismatch:
+
+- Commit `619756b71dfca01e54ec98836a775f3bee61968e`, created
+  `2026-12-23T22:34:00Z`, originally added
+  `20261223220500_evo_engineering_task_store.sql` with 211 lines.
+- The live ledger records that migration as
+  `20261223224328 / evo_engineering_task_store`, after the original file
+  creation.
+- Commit `7c5350caf5d3af2b12ea52f4e0924b71cf19ea96`, created
+  `2026-12-23T23:57:38Z`, modified the already-existing migration file and
+  appended the exact 45-line `public.evo_get_workspace_command(uuid)`
+  definition and its grants. Its commit message is
+  `fix(evo): allow owners to retrieve all engineering command results`.
+- The commit explains the change: the earlier owner queue exposed only six
+  original workspace commands, so newer engineering and Codespaces commands
+  could be enqueued but owners could not read their completion results.
+- The appended function is an intermediate version. A later applied migration,
+  `20261225150313 / evo_hosted_engineering_task_read`, replaces it with the
+  expanded current function that also supports `browser_health` and
+  `engineering_task_read`.
+
+The chronology and exact Git patch establish why the repository file differs
+from the SQL stored at migration application: an applied migration file was
+edited later instead of introducing a new forward-only migration. The suffix
+must **not** be replayed as a migration. Preserve the historical file and
+ledger unchanged; any future cleanup must use a separate reviewed migration
+or an explicitly documented archival reconciliation, never rewrite the live
+ledger.
