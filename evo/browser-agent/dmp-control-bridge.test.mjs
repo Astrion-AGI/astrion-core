@@ -75,7 +75,7 @@ function fixture({ proposalAttached = true, testsPass = true } = {}) {
     sprintStore, guardianAuditStore, engineeringTaskStore, executeControlCommand,
     ownerId: owner, capabilityRegistry: createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: true })
   });
-  return { bridge, sprintStore, engineeringTaskStore, executeControlCommand };
+  return { bridge, sprintStore, engineeringTaskStore, guardianAuditStore, executeControlCommand };
 }
 
 test("starts a persistent DMP sprint with founder delivery and the next runnable E.V.O. improvement", async () => {
@@ -154,4 +154,25 @@ test("resumes after owner approval, runs tests and Guardian-verifies both missio
   assert.ok(status.tasks.every(task => task.status === "completed"));
   const persisted = await sprintStore.get("dmp-bridge-resume-001", owner);
   assert.ok(persisted.snapshot.events.some(event => event.type === "task_completed"));
+});
+
+test("ownerless hosted recovery bridge can resume active sprints but cannot start owner work", async () => {
+  const { bridge, sprintStore, engineeringTaskStore, guardianAuditStore, executeControlCommand } = fixture();
+  await bridge.start({
+    sprintId: "dmp-bridge-background-001",
+    founderMissionId: "dmp-bridge-background-founder",
+    agentImprovementMissionId: "dmp-bridge-background-agent",
+    founder: descriptor("founder-background", "Founder work."),
+    agentImprovement: descriptor("agent-background", "Improve E.V.O.")
+  });
+  const background = createDmpControlBridge({
+    sprintStore, guardianAuditStore, engineeringTaskStore, executeControlCommand,
+    ownerId: null, backgroundOnly: true,
+    capabilityRegistry: createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: true })
+  });
+  await assert.rejects(() => background.start({}), /authenticated owner UUID/);
+  const result = await background.runActive({ maxSprintsPerCycle: 1, now: Date.now() + 301_000 });
+  assert.equal(result.scanned, 1);
+  assert.equal(result.processed, 1);
+  assert.equal(result.outcomes[0].claimed, 2);
 });
