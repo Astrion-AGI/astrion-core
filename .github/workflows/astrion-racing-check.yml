@@ -257,6 +257,7 @@ jobs:
           fi
           grep -F "ASTRION active circuit: astrion-harbourline-grand-prix-v1" /tmp/godot-harbourline-playable.log
           grep -F "ASTRION Harbourline playable runtime ready:" /tmp/godot-harbourline-playable.log
+          grep -F "ASTRION Harbourline scenery instances:" /tmp/godot-harbourline-playable.log
 
       - name: Simulate player and AI on playable Harbourline circuit
         shell: bash
