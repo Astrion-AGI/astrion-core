@@ -116,7 +116,9 @@ jobs:
       - name: Install the pinned E.V.O. browser-policy dependency
         run: npm install --prefix evo/browser-agent --ignore-scripts --no-audit --no-fund
       - name: Syntax-check hosted E.V.O. worker integration
-        run: node --check evo/browser-agent/control-worker.mjs
+        run: |
+          node --check evo/browser-agent/control-worker.mjs
+          node --check evo/browser-agent/worker-supervisor.mjs
       - name: Syntax-check durable Guardian receipt recovery
         run: |
           node --check evo/security/dmp-guardian.mjs
