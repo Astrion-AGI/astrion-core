@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, normalizeResearchUrl, normalizeSearchResultUrl, selectResearchLinks } from "./research-crawler.mjs";
+import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeSearchResultUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
 
 test("normalizes HTTPS URLs and removes tracking parameters", () => {
   assert.equal(normalizeResearchUrl("https://example.com/docs?a=1&utm_source=news#section"), "https://example.com/docs?a=1");
@@ -71,6 +71,16 @@ test("prioritizes useful same-origin pages while retaining useful external sourc
 test("bounds page and text budgets", () => {
   assert.deepEqual(clampResearchLimits(99, 99999), { maxPages: 12, maxTextChars: 12000 });
   assert.deepEqual(clampResearchLimits(-4, 10), { maxPages: 1, maxTextChars: 1000 });
+});
+
+test("recognizes readable text, JSON, XML and CSV research responses", () => {
+  for (const type of ["text/plain", "text/csv", "text/markdown", "application/json", "application/ld+json", "application/xml", "application/rss+xml"]) {
+    assert.equal(isReadableResearchContentType(type), true, type);
+  }
+  assert.equal(isReadableResearchContentType("application/pdf"), false);
+  assert.equal(isReadableResearchContentType("image/png"), false);
+  assert.equal(normalizeTextResearchContent('{"name":"ASTRION"}', "application/json", 100), '{\n  "name": "ASTRION"\n}');
+  assert.equal(normalizeTextResearchContent("alpha,beta\\n1,2", "text/csv", 100), "alpha,beta\\n1,2");
 });
 
 test("classifies access challenges and unavailable sources without disguising them as evidence", () => {
