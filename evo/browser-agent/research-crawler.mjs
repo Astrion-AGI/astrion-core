@@ -1,5 +1,5 @@
 const TRACKING_PARAMETERS = /^(utm_[a-z0-9_]+|fbclid|gclid|mc_cid|mc_eid|ref_src)$/i;
-const NON_HTML_SUFFIXES = /\\.(?:png|jpe?g|gif|webp|svg|ico|mp[34]|zip|gz|7z|exe|dmg|apk|woff2?|ttf|otf)(?:$|\\?)/i;
+const NON_HTML_SUFFIXES = /\.(?:png|jpe?g|gif|webp|svg|ico|mp[34]|zip|gz|7z|exe|dmg|apk|woff2?|ttf|otf)$/i;
 
 export function normalizeResearchUrl(raw, baseUrl) {
   let url;
@@ -24,7 +24,7 @@ export function selectResearchLinks(links, currentUrl, visited = new Set(), limi
   const seen = new Set(visited);
   for (const link of Array.isArray(links) ? links : []) {
     const href = normalizeResearchUrl(link?.url || link?.href || "", currentUrl);
-    const label = String(link?.text || link?.label || "").replace(/\\s+/g, " ").trim().slice(0, 180);
+    const label = String(link?.text || link?.label || "").replace(/\s+/g, " ").trim().slice(0, 180);
     if (!href || !label || seen.has(href)) continue;
     seen.add(href);
     const target = new URL(href);
