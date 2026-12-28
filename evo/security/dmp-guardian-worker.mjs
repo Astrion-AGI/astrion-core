@@ -1,4 +1,4 @@
-import { writeFile, rename, unlink } from "node:fs/promises";
+import { readFile, writeFile, rename, unlink } from "node:fs/promises";
 import { SupabaseDmpGuardianAuditStore } from "./dmp-guardian-audit-store.mjs";
 import { reviewDmpTaskCompletion, DMP_GUARDIAN_POLICY } from "./dmp-guardian.mjs";
 
@@ -35,7 +35,7 @@ async function shutdown() {
   stopping = true;
   if (heartbeatTimer) clearInterval(heartbeatTimer);
   let heartbeat = null;
-  try { heartbeat = JSON.parse(await (await import("node:fs/promises")).readFile(HEALTH_FILE, "utf8")); } catch {}
+  try { heartbeat = JSON.parse(await readFile(HEALTH_FILE, "utf8")); } catch {}
   if (heartbeat?.pid === process.pid && heartbeat?.nonce === NONCE) await unlink(HEALTH_FILE).catch(() => {});
   if (process.connected) process.disconnect();
 }
