@@ -197,3 +197,60 @@ command may start a Codespace. Deterministic tests cover all five boundaries,
 the owner allowlist, and the no-implicit-start invariant. This is branch-only
 code: it has not been applied to Supabase. The migration-ledger and
 backup/restore release gates still block any production application.
+
+
+## Timestamp and duplicate-entry forensic pass — 2026-12-28
+
+The repository tree and live ledger were re-read independently. The following
+name matches are confirmed, but their timestamp prefixes differ:
+
+| Live ledger version | Live name | Repository migration file |
+|---|---|---|
+| 20261216170945 | initial_tenant_core | 202612160001_initial_tenant_core.sql |
+| 20261216171021 | security_hardening | 202612160002_security_hardening.sql |
+| 20261219212637 | evo_shared_core | 202612190001_evo_shared_core.sql |
+| 20261221205612 | evo_supervised_browser_commands | 20261221210000_evo_supervised_browser_commands.sql |
+| 20261222170659 | evo_github_readonly_commands | 20261222153000_evo_github_readonly_commands.sql |
+| 20261223224328 | evo_engineering_task_store | 20261223220500_evo_engineering_task_store.sql |
+| 20261224120810 | evo_hosted_agent_command_lane | 20261224120000_evo_hosted_agent_command_lane.sql |
+| 20261224123652 | evo_persistent_browser_command_lane | 20261224133000_evo_persistent_browser_command_lane.sql |
+| 20261225001230 | evo_owner_task_result_access | 20261225000100_evo_owner_task_result_access.sql |
+| 20261225001713 | evo_browser_health_command | 20261225000200_evo_browser_health_command.sql |
+| 20261225001756 | evo_browser_health_queue_constraint | 20261225000300_evo_browser_health_queue_constraint.sql |
+| 20261226195737 | evo_hosted_racing_dispatch | 20261226195000_evo_hosted_racing_dispatch.sql |
+| 20261227130917 | evo_racing_dispatch_queue_constraint | 20261227131000_evo_racing_dispatch_queue_constraint.sql |
+| 20261227131445 | evo_hosted_browser_command_lane | 20261227132000_evo_hosted_browser_command_lane.sql |
+
+This is a name-based candidate map, not proof of byte-for-byte applied SQL.
+The migration ledger stores version/name metadata, not the SQL body. The
+repository timestamps are not safe substitutes for the live versions.
+
+### Duplicate racing row: additional evidence, still unresolved
+
+The live ledger also contains a second row named
+`evo_hosted_racing_dispatch` at version `20261227130913`, for which no
+same-named repository migration file exists.
+
+A Git history check found that commit
+`631aa44a972e46d61e86ca4ccca674ad22520287`, authored at
+`2026-12-27T13:09:09Z`, added
+`20261227131000_evo_racing_dispatch_queue_constraint.sql`. Its SQL defines
+the racing queue constraint, including the known contradictory
+workspace_apply/workspace_test allowlist. The live constraint inspected
+read-only has that same behavior. The duplicate ledger version is only four
+seconds after that commit, which is a useful forensic lead.
+
+However, the live ledger also separately records
+`evo_racing_dispatch_queue_constraint` at `20261227130917`, and neither the
+ledger nor the current Git tree proves which exact SQL body was associated
+with `20261227130913`. Therefore do not relabel, delete, or collapse either
+ledger row. Obtain the original migration execution/audit record or another
+trusted historical artifact before assigning the second row an identity.
+
+### Reconciliation rule
+
+For each candidate pair above, verify the historical Git blob and commit
+ancestry, compare its SQL effects with the live catalog, and record the
+evidence and uncertainty. Treat the duplicate racing row as a separate
+unresolved identity. Do not change migration filenames, rewrite ledger
+metadata, replay SQL, or apply DMP merely to make the counts line up.
