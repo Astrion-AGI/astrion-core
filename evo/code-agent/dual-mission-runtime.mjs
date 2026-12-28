@@ -149,6 +149,8 @@ export function createDualMissionSprint({
     ids.add(task.taskId);
   }
   assertAcyclic(tasks);
+  const rotationCursor = agentImprovementMission.rotationCursor ?? 0;
+  if (!Number.isInteger(rotationCursor) || rotationCursor < 0 || rotationCursor > 10000) throw new Error("Agent-improvement rotation cursor is invalid.");
   return {
     schemaVersion: 1,
     sprintId: id,
@@ -159,7 +161,7 @@ export function createDualMissionSprint({
     primaryReservedSlots,
     ownerId,
     missionIds: { founder: founderId, agentImprovement: improvementId },
-    rotationCursor: 0,
+    rotationCursor,
     tasks,
     events: [{ type: "sprint_created", at: createdAt, actor: "orchestrator", detail: "Both DMP missions initialized; founder capacity reserved." }]
   };
@@ -320,6 +322,30 @@ export function selectNextAgentImprovement(registry, { cursor = 0, excludedRoles
   if (!runnable.length) return { selected: null, nextCursor: 0, skipped: registry.agents.filter(agent => !agent.runnable).map(agent => ({ role: agent.role, reason: agent.status })) };
   const index = ((Number.isInteger(cursor) ? cursor : 0) % runnable.length + runnable.length) % runnable.length;
   return { selected: clone(runnable[index]), nextCursor: (index + 1) % runnable.length, skipped: registry.agents.filter(agent => !agent.runnable).map(agent => ({ role: agent.role, reason: agent.status })) };
+}
+
+
+export function createAgentImprovementMission({
+  registry, missionId, taskId, objective, cursor = 0, excludedRoles = [],
+  kind = "manual", payload = {}
+} = {}) {
+  const selection = selectNextAgentImprovement(registry, { cursor, excludedRoles });
+  if (!selection.selected) {
+    throw new Error("No implemented and runnable ASTRION agent is available for Mission B; documented-only roles were skipped.");
+  }
+  return {
+    missionId: required(missionId, "Agent-improvement mission ID", 64),
+    rotationCursor: selection.nextCursor,
+    selectedRole: selection.selected.role,
+    skippedRoles: selection.skipped,
+    tasks: [{
+      taskId,
+      objective: required(objective, "Agent-improvement objective"),
+      agentRole: selection.selected.role,
+      kind,
+      payload
+    }]
+  };
 }
 
 export function verifySprintSnapshot(snapshot) {
