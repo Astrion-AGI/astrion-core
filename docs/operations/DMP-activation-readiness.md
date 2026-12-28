@@ -556,3 +556,5 @@ Subsequent changes only update this readiness record and PR metadata.
 - Added `docs/operations/DMP-independent-backup-restore-runbook.md` with Supabase-aware CLI export, encryption, independent destination, checksum/read-back, isolated restore, and validation requirements. This is a procedure only: no credentials, destination, backup, or restore were configured or executed.
 - Commit `b35040ebac8165bf42d3b5079f57ad94233dd0b9` contains the role-faithful integration test. The current GitHub connector query has not yet returned a workflow run for this commit; its new real-role test changes are **pending CI**, not verified.
 - Production remains unchanged: staged migrations unapplied, activation gates false/unset, no merge or deployment. Independent backup/restore and hosted multi-worker/restart evidence remain release blockers.
+
+- Follow-up commit `16648984cc5533e4bb38ac536a0bb45c352181d9` adds real-`authenticated`-role checks for owner-bound hosted wake authorization and rejection of an unknown/unowned command ID. This code is also pending a fresh CI run.
