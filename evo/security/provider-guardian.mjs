@@ -8,6 +8,7 @@ export const GUARDIAN_POLICY_VERSION = "1.1.0";
 const DEFAULT_AUDIT_PATH = process.env.ASTRION_GUARDIAN_AUDIT_PATH || path.join(os.homedir(), ".astrion", "guardian", "provider-audit.jsonl");
 export const REQUIRED_CORE_PROVIDERS = Object.freeze(["groq", "openrouter", "clod", "cloudflare"]);
 const digest = value => createHash("sha256").update(String(value), "utf8").digest("hex");
+const issuedGuardianReceipts = new WeakSet();
 async function acquireAuditLock(lockPath) {
   for (let attempt = 0; attempt < 200; attempt++) {
     try { return await open(lockPath, "wx", 0o600); }
@@ -105,6 +106,7 @@ export async function screenProviderContent({ provider, phase, content, sourceHa
     throw new Error("AI Security Guardian blocked provider " + phase + ": " + decision.reason + " (ASTRION GUARDIAN; provider=" + provider + ").");
   }
   const receipt = Object.freeze({ provider, phase, sourceHash: stableSourceHash, contentHash: digest(content), policyVersion: GUARDIAN_POLICY_VERSION, guardianDecision: decision.decision, auditRecordHash: auditEntry.recordHash });
+  issuedGuardianReceipts.add(receipt);
   return Object.freeze({ content: decision.content, sourceHash: stableSourceHash, contentHash: digest(content), policyVersion: GUARDIAN_POLICY_VERSION, receipt });
 }
 
@@ -115,7 +117,7 @@ export function assertGuardianPanel({ contributions, sourceHash, requiredProvide
   const seen = new Set();
   const phases = new Set();
   for (const item of contributions) {
-    if (!item || !requiredProviders.includes(item.provider) ||
+    if (!item || !issuedGuardianReceipts.has(item) || !requiredProviders.includes(item.provider) ||
         !["input", "output"].includes(item.phase) || item.sourceHash !== sourceHash ||
         item.guardianDecision !== "allow_untrusted_data" ||
         item.policyVersion !== GUARDIAN_POLICY_VERSION ||
