@@ -201,12 +201,15 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
       if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
       return request("/functions/v1/api/evo/synthetic-groq-test", { method: "POST", authenticated: true, body: { tenant_id: tenantId, confirm_free_test: true } });
     },
-    async generateGeminiSyntheticDraft(tenantId, enquiryId) {
+    async generateFourProviderSyntheticDraft(tenantId, enquiryId) {
       if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
       return request("/functions/v1/api/evo/synthetic-draft", {
         method: "POST", authenticated: true,
         body: { tenant_id: tenantId, enquiry_id: enquiryId, confirm_synthetic_only: true },
       });
+    },
+    async generateGeminiSyntheticDraft(tenantId, enquiryId) {
+      return this.generateFourProviderSyntheticDraft(tenantId, enquiryId);
     },
     async analyzeEvoFeedback(tenantId, command, feedbackText) {
       if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
