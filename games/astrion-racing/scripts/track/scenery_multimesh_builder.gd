@@ -42,17 +42,7 @@ static func build(batch_result: Dictionary, mesh_catalog: Dictionary, local_offs
 		if not (local_offset is Vector3) or not _is_finite_vector(local_offset):
 			root.free()
 			return {"valid": false, "errors": ["asset '%s' has an invalid local offset" % asset_id]}
-		var multimesh := MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.mesh = mesh_catalog[asset_id]
-		multimesh.instance_count = transforms.size()
-		var instance := MultiMeshInstance3D.new()
-		instance.name = "Scenery_%s_%03d" % [asset_id.validate_node_name(), batch_index]
-		# Godot 4.4/4.5 has a MultiMesh + physics-interpolation buffer bug for static batches.
-		# Static scenery does not need interpolation; turn it off before writing instance transforms.
-		instance.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		instance.multimesh = multimesh
-		root.add_child(instance)
+		var pending_transforms: Array[Transform3D] = []
 		for transform_index in range(transforms.size()):
 			if not (transforms[transform_index] is Transform3D):
 				root.free()
@@ -63,7 +53,19 @@ static func build(batch_result: Dictionary, mesh_catalog: Dictionary, local_offs
 			if not _is_finite_transform(instance_transform):
 				root.free()
 				return {"valid": false, "errors": ["batch %d transform %d is non-finite" % [batch_index, transform_index]]}
-			multimesh.set_instance_transform(transform_index, instance_transform)
+			pending_transforms.append(instance_transform)
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = mesh_catalog[asset_id]
+		multimesh.instance_count = transforms.size()
+		var instance := MultiMeshInstance3D.new()
+		instance.name = "Scenery_%s_%03d" % [asset_id.validate_node_name(), batch_index]
+		# Godot's MultiMesh interpolation buffers are only stable after this static node enters the SceneTree.
+		# Keep the node interpolation-off and defer its immutable instance buffer until after parenting.
+		instance.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		instance.multimesh = multimesh
+		instance.set_meta("pending_transforms", pending_transforms)
+		root.add_child(instance)
 		instance_count += transforms.size()
 		asset_ids[asset_id] = true
 	return {
@@ -76,6 +78,26 @@ static func build(batch_result: Dictionary, mesh_catalog: Dictionary, local_offs
 		"route_fingerprint": str(batch_result.get("route_fingerprint", "")),
 		"placement_fingerprint": str(batch_result.get("placement_fingerprint", ""))
 	}
+
+static func apply_pending_transforms(root: Node3D) -> Dictionary:
+	if root == null or not root.is_inside_tree():
+		return {"valid": false, "errors": ["scenery root must be inside the SceneTree before instance transforms are applied"]}
+	var applied_count := 0
+	for child in root.get_children():
+		if not (child is MultiMeshInstance3D) or not child.has_meta("pending_transforms"):
+			continue
+		var instance := child as MultiMeshInstance3D
+		instance.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		var pending: Variant = instance.get_meta("pending_transforms")
+		if not (pending is Array) or instance.multimesh == null or pending.size() != instance.multimesh.instance_count:
+			return {"valid": false, "errors": ["scenery batch '%s' has an invalid pending transform buffer" % instance.name]}
+		for transform_index in range(pending.size()):
+			if not (pending[transform_index] is Transform3D) or not _is_finite_transform(pending[transform_index]):
+				return {"valid": false, "errors": ["scenery batch '%s' contains an invalid pending transform" % instance.name]}
+			instance.multimesh.set_instance_transform(transform_index, pending[transform_index])
+		instance.remove_meta("pending_transforms")
+		applied_count += pending.size()
+	return {"valid": true, "instance_count": applied_count}
 
 static func _is_finite_transform(value: Transform3D) -> bool:
 	return _is_finite_vector(value.origin) and _is_finite_vector(value.basis.x) and _is_finite_vector(value.basis.y) and _is_finite_vector(value.basis.z)
