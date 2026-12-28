@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runVideoResearchSession } from "./video-research-session.mjs";
+import { runVideoResearchSession, isAllowedCaptionRedirect } from "./video-research-session.mjs";
 
 test("requires a research topic or a supported direct video URL", async () => {
   await assert.rejects(runVideoResearchSession({ context: { newPage() {} } }), /Enter a racing-game topic/);
@@ -116,4 +116,14 @@ test("discovers a public Twitch channel without assuming that it has a playable 
   assert.equal(result.videos[0].channel, "trackmania");
   assert.equal(result.videos[0].title, "Trackmania - Twitch");
   assert.equal(result.analysis.status, "insufficient_media");
+});
+
+test("caption redirects stay within YouTube or Twitch platform domains", () => {
+  assert.equal(isAllowedCaptionRedirect("www.youtube.com", "youtube.com"), true);
+  assert.equal(isAllowedCaptionRedirect("youtube.com", "www.youtube.com"), true);
+  assert.equal(isAllowedCaptionRedirect("youtube.com", "googlevideo.com"), false);
+  assert.equal(isAllowedCaptionRedirect("www.twitch.tv", "static-cdn.jtvnw.net"), true);
+  assert.equal(isAllowedCaptionRedirect("clips.twitch.tv", "usher.ttvnw.net"), true);
+  assert.equal(isAllowedCaptionRedirect("media.example.org", "media.example.org"), true);
+  assert.equal(isAllowedCaptionRedirect("media.example.org", "evil.example.org"), false);
 });
