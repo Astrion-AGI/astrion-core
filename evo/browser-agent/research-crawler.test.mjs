@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clampResearchLimits, normalizeResearchUrl, selectResearchLinks } from "./research-crawler.mjs";
+import { buildResearchSeeds, clampResearchLimits, normalizeResearchUrl, selectResearchLinks } from "./research-crawler.mjs";
 
 test("normalizes HTTPS URLs and removes tracking parameters", () => {
   assert.equal(normalizeResearchUrl("https://example.com/docs?a=1&utm_source=news#section"), "https://example.com/docs?a=1");
@@ -56,7 +56,6 @@ test("bounds page and text budgets", () => {
 });
 
 test("creates a public search seed and preserves an optional direct source", () => {
-  const { buildResearchSeeds } = await import("./research-crawler.mjs");
   const seeds = buildResearchSeeds("https://example.com/", "  Godot vehicle suspension  ");
   assert.equal(seeds.length, 2);
   assert.equal(seeds[0].source, "duckduckgo_html_search");
@@ -66,7 +65,6 @@ test("creates a public search seed and preserves an optional direct source", () 
 });
 
 test("bounds search queries and supports query-only research", async () => {
-  const { buildResearchSeeds } = await import("./research-crawler.mjs");
   const seeds = buildResearchSeeds("", "x".repeat(500));
   assert.equal(seeds.length, 1);
   assert.equal(new URL(seeds[0].url).searchParams.get("q").length, 300);
