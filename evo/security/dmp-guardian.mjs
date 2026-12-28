@@ -42,7 +42,7 @@ export async function reviewDmpTaskCompletion({ task, evidence, auditStore, spri
   if (!auditStore || typeof auditStore.append !== "function" ||
       typeof auditStore.verify !== "function" || typeof auditStore.hasRecordHash !== "function" ||
       typeof auditStore.getRecordByHash !== "function") {
-    throw new Error("GUARDIAN durable audit append, record lookup and chain verification are required; refusing completion.");
+    throw new Error("GUARDIAN audit persistence requires durable append, record lookup and chain verification; refusing completion.");
   }
   const sprint = requireText(sprintId ?? task.sprintId, "sprint ID", 64);
   if (!/^[a-z0-9][a-z0-9-]{7,63}$/.test(sprint)) throw new Error("GUARDIAN requires a valid DMP sprint ID.");
