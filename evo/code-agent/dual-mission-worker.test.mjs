@@ -37,11 +37,19 @@ function fixture({ handlers = {}, guardian = true, clock = () => Date.now() } = 
     }
   };
   const hashes = new Set();
+  const records = new Map();
   let auditCount = 0;
   const guardianAuditStore = guardian ? {
-    async append() { auditCount++; const recordHash = String(auditCount).padStart(64, "0"); hashes.add(recordHash); return { recordHash }; },
+    async append(event) {
+      auditCount++;
+      const recordHash = String(auditCount).padStart(64, "0");
+      hashes.add(recordHash);
+      records.set(recordHash, { schemaVersion: 1, sprintId: event.sprintId, event });
+      return { recordHash };
+    },
     async verify() { return { valid: true, count: auditCount, head: String(auditCount).padStart(64, "0") }; },
-    async hasRecordHash(hash) { return hashes.has(hash); }
+    async hasRecordHash(hash) { return hashes.has(hash); },
+    async getRecordByHash(hash, sprint) { const record = records.get(hash); return record?.sprintId === sprint ? structuredClone(record) : null; }
   } : null;
   const worker = createDualMissionWorker({
     store, workerId: "dmp-worker-01", ownerId: owner,
@@ -106,9 +114,16 @@ test("bounded recovery batch resumes owner-bound active sprints in oldest-first 
     },
     guardianAuditStore: {
       hashes: new Set(),
-      async append() { const recordHash = String(this.hashes.size + 1).padStart(64, "0"); this.hashes.add(recordHash); return { recordHash }; },
+      records: new Map(),
+      async append(event) {
+        const recordHash = String(this.hashes.size + 1).padStart(64, "0");
+        this.hashes.add(recordHash);
+        this.records.set(recordHash, { schemaVersion: 1, sprintId: event.sprintId, event });
+        return { recordHash };
+      },
       async verify() { return { valid: true, count: this.hashes.size }; },
-      async hasRecordHash(value) { return this.hashes.has(value); }
+      async hasRecordHash(value) { return this.hashes.has(value); },
+      async getRecordByHash(value, sprint) { const record = this.records.get(value); return record?.sprintId === sprint ? structuredClone(record) : null; }
     },
     maxSprintsPerCycle: 3,
     now
