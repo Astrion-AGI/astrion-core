@@ -463,6 +463,6 @@ test("E.V.O. skill packs provide bounded evidence, engineering, racing and conti
     assert.ok(pack.skills.includes("continuity.sentry-supervision"));
     assert.match(pack.guidance, /owner authorization|durable checkpoints|exact source/i);
   }
-  assert.equal(listEvoSkills().length, 16);
+  assert.equal(listEvoSkills().length, 13);
   assert.throws(() => resolveEvoSkillPack("unknown"), /Unsupported/);
 });
