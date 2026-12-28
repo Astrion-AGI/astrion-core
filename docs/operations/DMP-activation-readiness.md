@@ -254,3 +254,36 @@ ancestry, compare its SQL effects with the live catalog, and record the
 evidence and uncertainty. Treat the duplicate racing row as a separate
 unresolved identity. Do not change migration filenames, rewrite ledger
 metadata, replay SQL, or apply DMP merely to make the counts line up.
+
+
+## Revalidation — exact live ledger and current PR head (2026-12-28)
+
+A fresh read-only `list_migrations` call confirms the live ledger contains exactly
+30 rows. The two racing entries are distinct rows:
+
+- `20261226195737 / evo_hosted_racing_dispatch`
+- `20261227130913 / evo_hosted_racing_dispatch`
+- `20261227130917 / evo_racing_dispatch_queue_constraint`
+
+This resolves a transcription inconsistency in earlier notes: the queue-constraint
+row is `20261227130917`, not `20261227130913`. It does **not** resolve the
+identity of the second `evo_hosted_racing_dispatch` row.
+
+The Git commit `631aa44a972e46d61e86ca4ccca674ad22520287` (created
+`2026-12-27T13:09:09Z`) adds the current repository file
+`20261227131000_evo_racing_dispatch_queue_constraint.sql`. Its SQL matches
+the live queue-constraint behavior, including the contradictory active
+allowlist for legacy write/test commands. This is strong evidence for the
+queue-constraint migration's semantic identity, but it is not evidence for
+the separate `20261227130913` ledger row's SQL body. That duplicate remains
+unresolved; no ledger edits or filename changes are justified.
+
+The current PR head is `3dab97c7d038e2d4f8a6beecf2c10135e8d3d72c`.
+All five GitHub Actions workflows completed successfully on this exact head:
+DMP runtime, hosted repository operations, remote worker, browser agent, and
+ASTRION quality checks. This supersedes earlier statements that some checks
+were still running on older heads.
+
+No production SQL, migration ledger, backup destination, secret, repository
+variable, activation gate, merge, or deployment was changed by this
+revalidation.
