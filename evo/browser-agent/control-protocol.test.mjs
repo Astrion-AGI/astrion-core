@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_create","engineering_task_get","engineering_task_transition","execute","github_dispatch_racing_proposal","github_issues","github_pulls","github_racing_proposal_status","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","research","video_research","start","status","stop","workspace_apply","workspace_read","workspace_status","workspace_test"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_create","engineering_task_get","engineering_task_transition","execute","github_dispatch_racing_proposal","github_issues","github_pulls","github_racing_proposal_status","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","research","start","status","stop","video_research","workspace_apply","workspace_read","workspace_status","workspace_test"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary","workspace_shell","workspace_exec"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
@@ -24,7 +24,7 @@ test("navigation accepts only one bounded URL field", () => {
 
 test("video research commands accept bounded YouTube/Twitch topics and URLs", () => {
   const valid = { query: "Asphalt 8 hypercar gameplay", maxVideos: 2 };
-  assert.deepEqual(validateControlCommand({ command: "video_research", payload: valid }), valid);
+  assert.deepEqual(validateControlCommand({ command: "video_research", payload: valid }), { query: valid.query, targetUrl: "", maxVideos: 2 });
   assert.deepEqual(createBrowserApiRequest("video_research", valid), {
     path: "/video-research", method: "POST", body: valid
   });
