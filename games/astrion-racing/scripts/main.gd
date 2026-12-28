@@ -3660,6 +3660,18 @@ func _format_race_time(seconds: float) -> String:
 static func calculate_sector_index(progress_angle: float) -> int:
 	return clampi(int(floor(fposmod(progress_angle, TAU) / (TAU / 3.0))), 0, 2)
 
+static func calculate_sector_delta(live_time: float, best_time: float) -> float:
+	if live_time < 0.0 or best_time < 0.0:
+		return -1.0
+	return live_time - best_time
+
+static func format_sector_delta(live_time: float, best_time: float) -> String:
+	if live_time < 0.0 or best_time < 0.0:
+		return "--"
+	var delta := calculate_sector_delta(live_time, best_time)
+	var sign := "+" if delta >= 0.0 else "-"
+	return sign + ("%.2f" % absf(delta))
+
 func _record_sector_crossings(previous_angle: float, current_angle: float) -> void:
 	var previous_sequence := int(floor(maxf(previous_angle, 0.0) / (TAU / 3.0)))
 	var current_sequence := int(floor(maxf(current_angle, 0.0) / (TAU / 3.0)))
@@ -3674,10 +3686,20 @@ func _record_sector_crossings(previous_angle: float, current_angle: float) -> vo
 	if sector_label != null:
 		var current_sector := calculate_sector_index(current_angle)
 		var last_sector := posmod(current_sector - 1, 3)
-		var live_time := _format_race_time(maxf(race_elapsed - sector_started_at, 0.0))
+		var live_sector_seconds := maxf(race_elapsed - sector_started_at, 0.0)
+		var live_time := _format_race_time(live_sector_seconds)
 		var last_time := "--:--.--" if sector_times[last_sector] < 0.0 else _format_race_time(sector_times[last_sector])
 		var best_time := "--:--.--" if best_sector_times[last_sector] < 0.0 else _format_race_time(best_sector_times[last_sector])
-		sector_label.text = "S%d  LIVE %s  LAST %s  BEST %s" % [current_sector + 1, live_time, last_time, best_time]
+		var current_best := best_sector_times[current_sector]
+		var delta_text := format_sector_delta(live_sector_seconds, current_best)
+		var delta := calculate_sector_delta(live_sector_seconds, current_best)
+		if current_best < 0.0:
+			sector_label.add_theme_color_override("font_color", Color(0.42, 0.84, 1.0))
+		elif delta <= 0.0:
+			sector_label.add_theme_color_override("font_color", Color(0.30, 0.96, 0.58))
+		else:
+			sector_label.add_theme_color_override("font_color", Color(1.0, 0.40, 0.34))
+		sector_label.text = "S%d  LIVE %s  DELTA %s  LAST %s  BEST %s" % [current_sector + 1, live_time, delta_text, last_time, best_time]
 
 func _material(color: Color, roughness: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
