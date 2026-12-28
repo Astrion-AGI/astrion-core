@@ -55,7 +55,7 @@ async function runWorker() {
     const now = Date.now();
     const report = evaluateWorkerHealth(telemetry, {
       now,
-      consecutiveRestarts,
+      consecutiveRestarts: consecutiveFailures,
       heartbeatGraceMs: 90_000,
       maxCycleMs: 300_000,
       maxConsecutiveRestarts: 5,
