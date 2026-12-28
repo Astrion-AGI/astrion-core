@@ -6,6 +6,7 @@ class_name TrackFactoryRuntime
 const MeshGenerator = preload("res://scripts/track/track_mesh_generator.gd")
 const RunoffGenerator = preload("res://scripts/track/track_runoff_generator.gd")
 const SceneryBuilder = preload("res://scripts/track/scenery_multimesh_builder.gd")
+const SplineSampler = preload("res://scripts/track/track_spline_sampler.gd")
 
 static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionary:
 	var validation: Dictionary = TrackDefinition.validate(definition)
@@ -14,6 +15,15 @@ static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionar
 	var root := Node3D.new()
 	root.name = "ASTRIONGeneratedCircuit"
 	var subdivisions := int(options.get("subdivisions_per_segment", 1))
+	var geometry_definition: Dictionary = definition.duplicate(true)
+	if subdivisions > 1:
+		var spline: Dictionary = SplineSampler.build(definition, subdivisions)
+		if not spline["valid"]:
+			root.free()
+			return {"valid": false, "errors": spline["errors"]}
+		geometry_definition["centerline"] = spline["centerline"]
+		geometry_definition["checkpoints"] = spline["checkpoints"]
+		geometry_definition["sectors"] = spline["sectors"]
 	var road_result: Dictionary = MeshGenerator.build_road(definition, subdivisions)
 	if not road_result["valid"]:
 		root.free()
@@ -35,7 +45,7 @@ static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionar
 	root.add_child(collision_body)
 
 	var kerb_result: Dictionary = MeshGenerator.build_kerbs(
-		definition,
+		geometry_definition,
 		float(options.get("kerb_width", 1.0)),
 		float(options.get("kerb_height", 0.12)),
 		float(options.get("stripe_length", 3.0))
@@ -51,7 +61,7 @@ static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionar
 	root.add_child(kerbs)
 
 	var runoff_result: Dictionary = RunoffGenerator.build(
-		definition,
+		geometry_definition,
 		float(options.get("runoff_width", 5.0)),
 		float(options.get("runoff_drop", 0.015))
 	)
@@ -64,7 +74,7 @@ static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionar
 	_apply_material(runoff, options.get("runoff_material"))
 	root.add_child(runoff)
 
-	var gate_result: Dictionary = MeshGenerator.build_checkpoint_gates(definition, float(options.get("gate_height", 8.0)))
+	var gate_result: Dictionary = MeshGenerator.build_checkpoint_gates(geometry_definition, float(options.get("gate_height", 8.0)))
 	if not gate_result["valid"]:
 		root.free()
 		return {"valid": false, "errors": gate_result["errors"]}
@@ -81,7 +91,7 @@ static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionar
 		gates_root.add_child(marker)
 	root.add_child(gates_root)
 
-	var barrier_result: Dictionary = MeshGenerator.build_barrier_paths(definition)
+	var barrier_result: Dictionary = MeshGenerator.build_barrier_paths(geometry_definition)
 	if not barrier_result["valid"]:
 		root.free()
 		return {"valid": false, "errors": barrier_result["errors"]}
