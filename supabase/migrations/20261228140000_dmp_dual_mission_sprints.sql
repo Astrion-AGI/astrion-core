@@ -167,3 +167,39 @@ REVOKE ALL ON FUNCTION public.evo_update_dmp_sprint(text, integer, jsonb) FROM P
 GRANT EXECUTE ON FUNCTION public.evo_create_dmp_sprint(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.evo_get_dmp_sprint(text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.evo_update_dmp_sprint(text, integer, jsonb) TO service_role;
+
+
+CREATE OR REPLACE FUNCTION public.evo_list_active_dmp_sprints(p_limit integer DEFAULT 10)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, private, auth
+AS $$
+DECLARE
+  v_rows jsonb;
+BEGIN
+  IF coalesce(auth.role(), '') <> 'service_role' THEN
+    RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
+  END IF;
+  IF p_limit IS NULL OR p_limit < 1 OR p_limit > 50 THEN
+    RAISE EXCEPTION 'DMP sprint limit must be between 1 and 50' USING ERRCODE = '22023';
+  END IF;
+  SELECT coalesce(jsonb_agg(to_jsonb(active_rows) ORDER BY active_rows.updated_at ASC), '[]'::jsonb)
+    INTO v_rows
+    FROM (
+      SELECT sprint_id, requested_by, revision, snapshot, created_at, updated_at
+        FROM private.evo_dmp_sprints
+       WHERE EXISTS (
+         SELECT 1
+           FROM jsonb_array_elements(snapshot->'tasks') AS task(value)
+          WHERE task.value->>'status' IN ('queued', 'leased', 'running', 'checkpointed')
+       )
+       ORDER BY updated_at ASC
+       LIMIT p_limit
+    ) AS active_rows;
+  RETURN v_rows;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.evo_list_active_dmp_sprints(integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.evo_list_active_dmp_sprints(integer) TO service_role;
