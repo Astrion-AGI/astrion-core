@@ -86,6 +86,7 @@ func _run_regressions() -> void:
 				var base_transform: Transform3D = base_batch.multimesh.get_instance_transform(0)
 				var offset_transform: Transform3D = offset_batch.multimesh.get_instance_transform(0)
 				var expected_origin := base_transform.origin + base_transform.basis * Vector3(0.0, expected_offset, 0.0)
+				print("ASTRION offset diagnostic %s base=%s adjusted=%s expected=%s mode=%d" % [offset_batch.name, str(base_transform.origin), str(offset_transform.origin), str(expected_origin), offset_batch.physics_interpolation_mode])
 				_assert(offset_transform.origin.is_equal_approx(expected_origin), "MultiMesh builder must persist the basis-scaled per-asset local offset in each instance transform.")
 				_assert(offset_batch.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF, "Static scenery MultiMesh nodes must opt out of Godot physics interpolation.")
 		with_scenery["root"].free()
