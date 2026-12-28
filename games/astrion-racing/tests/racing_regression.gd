@@ -47,6 +47,10 @@ func _run_regressions() -> void:
 	assert(race_scene.find_child("GTLeatherSteeringWheel", true, false) is MeshInstance3D, "Hero GT must include a visible steering wheel.")
 	assert(race_scene.find_child("ASTRIONRearBadge", true, false) is Label3D, "Hero GT must carry its original ASTRION rear identity.")
 	assert(race_scene.find_child("ASTRIONRearPlate", true, false) is MeshInstance3D, "Hero GT must include a finished rear plate.")
+	var headlamps := race_scene.find_children("AdaptiveLEDHeadlamp", "SpotLight3D", true, false)
+	assert(headlamps.size() == 2, "Hero GT must have two functional adaptive LED headlamps.")
+	for headlamp in headlamps:
+		assert(not (headlamp as SpotLight3D).shadow_enabled, "Mobile headlamps must not allocate real-time shadow maps.")
 	var wheel_batches := race_scene.find_children("ForgedTenSpokeWheelBatch", "MultiMeshInstance3D", true, false)
 	assert(wheel_batches.size() == 4, "Hero GT must expose four batched forged wheel faces.")
 	for wheel_batch in wheel_batches:
@@ -62,6 +66,6 @@ func _run_regressions() -> void:
 		var tread_batch := (tire_tread as MultiMeshInstance3D).multimesh
 		assert(tread_batch != null and tread_batch.instance_count == 28, "Each tire must batch 28 tread blocks.")
 
-	print("ASTRION Racing regression checks passed: controls, cinematic camera, sculpted GT body, panoramic glazing, cockpit, forged wheels, brake assemblies and instanced tire tread.")
+	print("ASTRION Racing regression checks passed: controls, cinematic camera, sculpted GT body, panoramic glazing, cockpit, adaptive LED headlamps and forged wheels, brake assemblies and instanced tire tread.")
 	race_scene.queue_free()
 	quit()
