@@ -159,7 +159,7 @@ export function createDualMissionWorker({
           if (!isConflict(error)) throw error;
           row = await store.get(id, owner);
           claims = row.snapshot.tasks
-            .filter(task => isCurrentLease(task, worker, task.lease?.token, now))
+            .filter(task => isCurrentLease(task, worker, task.lease?.token, claimNow))
             .slice(0, maxClaims)
             .map(task => ({ taskId: task.taskId, track: task.track, lease: clone(task.lease), checkpoint: clone(task.checkpoint) }));
           if (claims.length === 0) return { sprintId: id, claimed: 0, completed: 0, outcomes: [], revision: row.revision, conflictRecovered: true };
