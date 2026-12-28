@@ -18,6 +18,8 @@ The active development branch has moved beyond the original primitive-car protot
 
 - Original unbranded Spectral GT RS hero vehicle integrated from a pinned CC0 source asset. The detailed model retains separate paint, glass, cockpit, aero, wheels, brakes, lights and mechanical parts.
 - Procedurally assembled night-city circuit with high-rise skyline, batched warm/cyan windows, track lighting, pit complex, grandstand, landscape, foliage, start arch, barriers, racing kerbs and a rubberized racing line.
+- Original **Harbourline Grand Prix** signature circuit: approximately 1.89 km, 256 authored centerline points, banked/elevated spline, generated road/runoff/collision, four visible checkpoint gates, safety barriers and three bounded MultiMesh batches for waterfront/industrial scenery.
+- Persistent in-game circuit selector for Night City and Harbourline. The selected circuit is stored in `user://astrion_racing_settings.cfg`; players can switch before the race or while paused. Night City remains the default for existing installations.
 - Wet-look asphalt material pipeline with verified CC0 PBR maps prepared by CI and a procedural fallback.
 - Filmic world lighting, bounded one-shot reflection probe, and distinct desktop/mobile rendering choices.
 - Physics-backed acceleration, braking, lateral response, drift, nitro, damage and collision feedback.
@@ -38,7 +40,7 @@ The actual runtime renderer must be checked on the device; project settings alon
 
 ## Development and verification
 
-The GitHub Actions workflow performs Godot import/parser validation, main-scene smoke tests, deterministic driving and full-race simulation, isolated physics benchmarks, pure-pursuit AI regression and a software-rendered frame capture.
+The GitHub Actions workflow performs Godot import/parser validation, main-scene smoke tests, Harbourline route/sampler/factory checks, persistent track-selection tests, a 360-frame player/AI simulation on the playable Harbourline route, deterministic whole-race simulation, isolated physics benchmarks, pure-pursuit AI regression and software-rendered frame captures.
 
 A successful CI run demonstrates reproducible project-level checks only. It does not certify visual parity with Asphalt 8, sustained mobile frame rate, thermal stability or final touch ergonomics.
 
@@ -50,6 +52,7 @@ The visual production roadmap and acceptance gates are in [VISUAL_PRODUCTION_ROA
 - Touch: hold left/right to steer; GO to accelerate; Brake to slow; DRIFT for reduced-grip slides; NITRO with throttle for a temporary boost.
 - Pause and Restart are available in the HUD.
 - AI difficulty and graphics quality can be changed in-game.
+- Use the **Track** selector in the telemetry panel to choose Night City or Harbourline. During a race, pause first; selecting another circuit reloads the race and preserves the choice.
 
 ## Release and safety rules
 
