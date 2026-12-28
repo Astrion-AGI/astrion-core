@@ -67,9 +67,11 @@ export function isAllowedCaptionRedirect(initialHost, finalHost) {
 
 async function fetchTranscript(context, url, validateUrl, assertPublicResolution, blockWebSockets) {
   let parsed;
-  try { parsed = validateUrl(url); await assertPublicResolution(parsed.hostname); }
+  try { parsed = validateUrl(url); }
   catch { return { status: "blocked_or_unsafe_caption_url", transcript: null }; }
   if (!isAllowedCaptionRedirect(parsed.hostname, parsed.hostname)) return { status: "blocked_or_unsafe_caption_url", transcript: null };
+  try { await assertPublicResolution(parsed.hostname); }
+  catch { return { status: "blocked_or_unsafe_caption_url", transcript: null }; }
   const page = await context.newPage();
   if (typeof blockWebSockets === "function") blockWebSockets(page);
   try {
