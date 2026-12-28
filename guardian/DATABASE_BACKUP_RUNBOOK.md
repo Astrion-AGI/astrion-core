@@ -1,27 +1,35 @@
 # E.V.O. Guardian — Supabase Database Backup Runbook
 
-**Status:** procedure designed; no database export has been performed.  
+**Status:** procedure designed; no database export or restore has been performed.  
 **Project:** `astrion-business-assistant` (`jrkcehrkgqxueveklpsw`), PostgreSQL 17.12, `eu-west-1`.  
 **Plan:** Supabase Free.  
 **Security classification:** custom application data dumps may contain personal/customer information and must be protected. Supabase CLI dumps exclude managed Auth and Storage schemas; they do not include Auth password hashes, MFA secrets or active refresh tokens.
 
-## 1. Current verified position
+## 1. Latest verified position — 2026-12-28
 
-- The Supabase organization is on the Free plan. Supabase's current documentation says daily automatic backups are provided on Pro, Team and Enterprise; Free projects should regularly export with the CLI and maintain off-site backups.
-- The connected Supabase integration can inspect metadata, run SQL and manage migrations, but does not expose a database dump/download operation.
-- No database password or connection string has been retrieved. No database dump has been generated.
-- Latest metadata-only check: four public application tables, four private E.V.O. tables, RLS enabled on all eight, zero Storage buckets and zero Storage object metadata rows.
+This section supersedes older inventory counts elsewhere in the historical runbook.
+
+- Supabase organization plan: Free. Automatic daily Supabase database backups are not included on this plan.
+- Supabase project status: `ACTIVE_HEALTHY`; PostgreSQL 17.12.
+- The connected Supabase integration exposes metadata, SQL and migration operations, but no database dump/download operation.
+- No database password or connection string was retrieved. No dump, encrypted archive, off-site backup or restore drill has been performed.
+- Live `supabase_migrations.schema_migrations` ledger: **30 rows**.
+- Repository `supabase/migrations` on `feat/dmp-runtime-foundation`: **24 SQL files** (23 on `main`, plus the proposed DMP migration).
+- Seven live ledger names have no matching repository migration file: `evo_command_lease_heartbeat`, `evo_engineering_task_leases`, `evo_hosted_engineering_task_read`, `evo_hosted_engineering_task_read_constraint`, `evo_retire_legacy_codespace_write_commands`, `evo_authorized_event_worker_wake`, and `evo_disable_implicit_codespace_start`.
+- Live ledger also contains two `evo_hosted_racing_dispatch` entries (versions `20261226195737` and `20261227130913`), while the repository has one corresponding migration file.
+- Two repository migration names are not present in the live ledger: `evo_created_by_index` and `dmp_dual_mission_sprints`. The latter is proposed and intentionally unapplied.
+- Multiple shared migration names have differing version prefixes between the live ledger and repository filenames. The exact mapping is documented in `docs/operations/DMP-activation-readiness.md`.
+- Read-only catalog inventory: 4 public application tables (all 4 RLS-enabled), 5 private tables (all 5 RLS-enabled), 27 Auth tables (16 RLS-enabled), 10 Storage tables (all 10 RLS-enabled), 2 Realtime tables, 1 Vault table, and 1 migration-ledger table.
+- Storage inventory at check time: **0 buckets** and **0 Storage object metadata rows**. Recheck immediately before backup; this is not a guarantee that Storage will remain empty.
 - The repository's migration files are a schema-rebuild aid, not a backup of live rows, Auth data or Storage objects.
-- Supabase's default CLI dump excludes managed schemas such as Auth and Storage unless specifically requested. A normal schema dump alone is therefore not a complete account/data backup.
 
 ## 2. Preconditions — do not bypass
 
-**Migration-ledger warning:** read-only reconciliation found 16 live migration records but 17 repository migration files. Eight names have version-prefix mismatches; `202612210001_evo_created_by_index.sql` is an extra local migration not recorded as applied, and its target index is absent in the live catalog. Do not run `supabase db push`, migration repair, or reapply migrations until the mapping and pending change are reviewed against a verified backup in an isolated target.
-
+**Migration-ledger warning:** do not run `supabase db push`, migration repair, reapply migrations, delete ledger rows, or manually rewrite `supabase_migrations.schema_migrations` to force parity. First recover the historical SQL for every live-only migration, compare it with the actual live schema, and create a reviewed mapping. Preserve the live ledger as evidence.
 
 Before exporting:
 
-1. Confirm that the data remains synthetic/development-only. If any real personal or customer data has been introduced, complete privacy, lawful-basis, retention and access review first.
+1. Confirm whether any real personal/customer data has been introduced. If so, complete privacy, lawful-basis, retention and access review first.
 2. Obtain an owner-controlled database connection string through the Supabase Dashboard's **Connect** panel. Never paste it into ChatGPT, a GitHub issue, source code, workflow logs or this document.
 3. Use a controlled runner with the Supabase CLI and Docker available. The CLI runs `pg_dump` in a Postgres container; Android/Termux is not an assumed viable export environment.
 4. Choose an encryption design before running a dump. Preferred: age public-key encryption to a public recipient key, with the matching private identity stored offline under founder control. Never store the private identity in GitHub, Supabase or the same Dropbox account as the backup.
@@ -30,7 +38,7 @@ Before exporting:
 
 ## 3. Export procedure (operator-run, not yet automated)
 
-Install a current Supabase CLI (v3 syntax) and Docker on a trusted runner. Supply the connection string as a protected environment variable named `SUPABASE_DB_URL`; do not echo it or put it in command arguments that are recorded in shell history.
+Install a current Supabase CLI and Docker on a trusted runner. Supply the connection string as a protected environment variable named `SUPABASE_DB_URL`; do not echo it or put it in command arguments that are recorded in shell history.
 
 Create separate logical exports:
 
@@ -40,7 +48,7 @@ supabase db dump --remote="$SUPABASE_DB_URL" -f schema.sql
 supabase db dump --remote="$SUPABASE_DB_URL" -f data.sql --use-copy --data-only -x storage.buckets_vectors -x storage.vector_indexes -x storage.buckets_analytics
 ```
 
-The schema dump is for custom project schemas and definitions; the CLI excludes Supabase-managed schemas and extension schemas by default. Important scope limit: the Supabase CLI explicitly excludes managed schemas including `auth`, `storage`, and extension schemas. Therefore these CLI dumps do **not** back up Auth users, password hashes, MFA factors, identities or refresh tokens, and they do not back up Storage object bytes. The custom application data dump may still contain personal or customer information; classify and protect it accordingly. This is a database-schema/custom-data backup, not a complete Supabase project backup.
+The schema dump is for custom project schemas and definitions; the CLI excludes Supabase-managed schemas and extension schemas by default. These dumps do **not** back up Auth users, password hashes, MFA factors, identities or refresh tokens, and they do not back up Storage object bytes. The custom application data dump may still contain personal or customer information; classify and protect it accordingly. This is a database-schema/custom-data backup, not a complete Supabase project backup.
 
 Auth recovery must be designed separately using supported Supabase Auth/admin export or user re-invitation/recovery procedures; do not attempt to dump and restore managed `auth` schema internals wholesale. Password hashes, MFA secrets and refresh-token state are not included in this CLI dump. Recreate Auth provider configuration and project-specific secrets separately. Storage object bytes require a separate Storage export; the current inventory has no buckets or objects, but recheck immediately before any real backup.
 
@@ -86,8 +94,8 @@ Never solve a missing credential by retrieving, printing or exposing a stored se
 | Control | State |
 |---|---|
 | Free-plan backup requirement researched | Verified |
-| Live schema/migration metadata inventory | Partial; metadata only; 8 version-prefix mismatches and 1 extra unapplied migration file identified |
-| Database connection method available to automation | Not verified |
+| Live schema/migration metadata inventory | Refreshed 2026-12-28; 30 live ledger rows, 24 branch SQL files; discrepancies remain |
+| Database connection method available to automation | Not available through connected Supabase tools; owner-controlled connection not provided to runner |
 | Logical database export | Not performed |
 | Encryption recipient and offline key recovery | Not configured |
 | Independent destination | Not confirmed |
