@@ -546,3 +546,13 @@ Repository Operations #119, all five associated workflows are green on that
 code-bearing head. The DMP workflow includes both 91/91 deterministic runtime
 tests and the successful isolated PostgreSQL 17 migration/role integration.
 Subsequent changes only update this readiness record and PR metadata.
+
+
+## Real-role PostgreSQL integration hardening — 2026-12-28
+
+- Strengthened `evo/code-agent/dmp-migration-postgres.integration.sql` so positive DMP persistence operations execute after an actual `SET ROLE service_role`, not only with a simulated JWT role claim.
+- Owner command enqueue now executes after `SET ROLE authenticated` with a real owner membership fixture and owner JWT claims. The hosted-controller and Codespace-claim separation checks then execute as `service_role`.
+- The authenticated denial test also runs under the actual `authenticated` database role. Direct table/RPC privilege assertions remain explicit.
+- Added `docs/operations/DMP-independent-backup-restore-runbook.md` with Supabase-aware CLI export, encryption, independent destination, checksum/read-back, isolated restore, and validation requirements. This is a procedure only: no credentials, destination, backup, or restore were configured or executed.
+- Commit `b35040ebac8165bf42d3b5079f57ad94233dd0b9` contains the role-faithful integration test. The current GitHub connector query has not yet returned a workflow run for this commit; its new real-role test changes are **pending CI**, not verified.
+- Production remains unchanged: staged migrations unapplied, activation gates false/unset, no merge or deployment. Independent backup/restore and hosted multi-worker/restart evidence remain release blockers.
