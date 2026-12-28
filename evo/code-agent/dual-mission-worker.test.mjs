@@ -263,10 +263,16 @@ test("an expired lease cannot be completed by a handler that outlives its lease;
     }
   };
   let auditCount = 0;
+  const auditHashes = new Set();
   const audit = {
-    async append() { auditCount++; return { recordHash: String(auditCount).padStart(64, "0") }; },
+    async append() {
+      auditCount++;
+      const recordHash = String(auditCount).padStart(64, "0");
+      auditHashes.add(recordHash);
+      return { recordHash };
+    },
     async verify() { return { valid: true, count: auditCount }; },
-    async hasRecordHash(hash) { return hash === String(auditCount).padStart(64, "0"); }
+    async hasRecordHash(hash) { return auditHashes.has(hash); }
   };
   const staleWorker = createDualMissionWorker({
     store, workerId: "dmp-live-stale", ownerId: owner, capabilityRegistry,
