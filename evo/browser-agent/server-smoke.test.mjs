@@ -80,7 +80,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.doesNotMatch(JSON.stringify(diagnostics), /test-openrouter-secret-never-return-this/);
     assert.equal(diagnostics.plannerProvider, "openrouter");
     assert.equal(diagnostics.plannerProviderSupported, true);
-    assert.equal(diagnostics.plannerModel, "google/gemma-4-31b-it:free");
+    assert.equal(diagnostics.plannerModel, "openrouter/free");
     assert.equal(diagnostics.plannerCredentialVariable, "ASTRION_OPENROUTER_API_KEY");
     let token;
     for (let i = 0; i < 20 && !token; i++) {
