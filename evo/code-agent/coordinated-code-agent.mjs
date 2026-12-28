@@ -441,9 +441,9 @@ export async function generateReviewedCodeProposal({
       status: decision.status,
       workers: {
         planner: { provider: "groq", model: groq.model, output: { evidenceHash, planHash, proposalHash, reviewedArtifactHash } },
-        reviewer: { provider: "openrouter", model: PROVIDERS.openrouter.model, output: review },
-        auditor: { provider: "clod", model: clod.model, output: audit },
-        finalAuditor: { provider: "cloudflare", model: cloudflare.model, output: finalAudit }
+        reviewer: { provider: "openrouter", model: reviewerAvailability.openrouter.profile.model, output: review },
+        auditor: { provider: "clod", model: reviewerAvailability.clod.profile.model, output: audit },
+        finalAuditor: { provider: "cloudflare", model: reviewerAvailability.cloudflare.profile.model, output: finalAudit }
       },
       authority: { mayExecute: false, mayWriteFiles: false, mayApprove: false, requiresOwnerApproval: true }
     };
