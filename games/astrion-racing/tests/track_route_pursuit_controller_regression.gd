@@ -1,0 +1,51 @@
+extends SceneTree
+
+const Route = preload("res://scripts/track/track_definition.gd")
+const Runtime = preload("res://scripts/track/track_route_runtime.gd")
+const Controller = preload("res://scripts/ai/track_route_pursuit_controller.gd")
+const COUNT := 128
+
+func _initialize() -> void:
+	_run_regressions()
+
+func _run_regressions() -> void:
+	var points: Array[Vector3] = []
+	for index in range(COUNT):
+		var angle := TAU * float(index) / float(COUNT)
+		points.append(Vector3(120.0 * cos(angle), 1.5 * sin(angle), 160.0 * sin(angle)))
+	var definition := {"version": Route.CURRENT_VERSION, "road_width": 18.0, "centerline": points, "checkpoints": [0, 32, 64, 96], "sectors": [42, 85]}
+	var route: Dictionary = Runtime.build(definition, 2)
+	_assert(route["valid"], "A valid distance-domain route must be accepted by the AI controller.")
+	if route["valid"]:
+		var sample: Dictionary = Runtime.sample_at_distance(route, float(route["total_length"]) * 0.1)
+		var parameters := {"wheelbase": 2.65, "max_steering_angle": 0.48, "high_speed_steering_scale": 0.42, "top_speed": 62.0, "maximum_lateral_acceleration": 7.0}
+		var left_state := {"position": sample["position"] + sample["side"] * 3.0, "forward": sample["tangent"], "speed": 25.0}
+		var left_result: Dictionary = Controller.calculate_controls(left_state, parameters, route)
+		_assert(left_result["valid"], "Controller must return controls for a vehicle left of the racing line.")
+		if left_result["valid"]:
+			_assert(left_result["lateral_error"] > 2.0, "Controller must preserve signed left-of-line error.")
+			_assert(left_result["controls"]["steer"] < 0.0, "A vehicle left of the line must steer right toward the route.")
+			_assert(left_result["controls"]["throttle"] >= 0.0 and left_result["controls"]["throttle"] <= 1.0, "Throttle must remain bounded.")
+			_assert(left_result["controls"]["brake"] >= 0.0 and left_result["controls"]["brake"] <= 1.0, "Brake must remain bounded.")
+		var right_state := {"position": sample["position"] - sample["side"] * 3.0, "forward": sample["tangent"], "speed": 25.0}
+		var right_result: Dictionary = Controller.calculate_controls(right_state, parameters, route)
+		_assert(right_result["valid"], "Controller must return controls for a vehicle right of the racing line.")
+		if right_result["valid"]:
+			_assert(right_result["lateral_error"] < -2.0, "Controller must preserve signed right-of-line error.")
+			_assert(right_result["controls"]["steer"] > 0.0, "A vehicle right of the line must steer left toward the route.")
+		_assert(left_result["lookahead"] > 7.0, "Lookahead must increase with speed.")
+		_assert(left_result["target_speed"] > 0.0 and is_finite(left_result["target_speed"]), "Curvature-based target speed must be finite and positive.")
+	_assert(not Controller.calculate_controls({}, {}, {"valid": false})["valid"], "Invalid route data must be rejected.")
+	var bad_state := {"position": Vector3(NAN, 0.0, 0.0), "forward": Vector3.FORWARD, "speed": 20.0}
+	_assert(not Controller.calculate_controls(bad_state, {}, route)["valid"], "Non-finite vehicle state must be rejected.")
+	if _failed:
+		quit(1)
+		return
+	print("ASTRION distance-domain route pursuit controller regression checks passed")
+	quit(0)
+
+var _failed := false
+func _assert(condition: bool, message: String) -> void:
+	if not condition:
+		_failed = true
+		push_error("TrackRoutePursuitController regression failed: " + message)
