@@ -57,11 +57,13 @@ test("bounds page and text budgets", () => {
 
 test("creates a public search seed and preserves an optional direct source", () => {
   const seeds = buildResearchSeeds("https://example.com/", "  Godot vehicle suspension  ");
-  assert.equal(seeds.length, 2);
+  assert.equal(seeds.length, 3);
   assert.equal(seeds[0].source, "duckduckgo_html_search");
   assert.equal(new URL(seeds[0].url).searchParams.get("q"), "Godot vehicle suspension");
-  assert.equal(seeds[1].url, "https://example.com/");
-  assert.equal(seeds[1].source, "user_supplied_start_url");
+  assert.equal(seeds[1].source, "bing_search");
+  assert.equal(new URL(seeds[1].url).searchParams.get("q"), "Godot vehicle suspension");
+  assert.equal(seeds[2].url, "https://example.com/");
+  assert.equal(seeds[2].source, "user_supplied_start_url");
 });
 
 test("bounds search queries and supports query-only research", async () => {
