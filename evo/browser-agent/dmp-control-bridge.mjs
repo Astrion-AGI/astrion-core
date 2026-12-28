@@ -3,6 +3,7 @@ import { createEngineeringTask, transitionEngineeringTask } from "../code-agent/
 import { createDmpSprintFromFounderTask } from "../code-agent/dual-mission-runtime.mjs";
 import { createDualMissionWorker, runActiveDmpSprints } from "../code-agent/dual-mission-worker.mjs";
 import { createAstrionRuntimeCapabilityRegistry } from "../code-agent/astrion-agent-registry.mjs";
+import { parsePublicHttpsUrl } from "./remote-policy.mjs";
 
 const ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const OWNER = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -27,7 +28,10 @@ function validateDescriptor(value, label) {
     if (Object.keys(value).some(key => !allowed.has(key))) throw new Error("DMP " + label + " browser descriptor contains unsupported fields.");
     const urls = kind === "research_task" ? value.urls : [value.url];
     if (!Array.isArray(urls) || urls.length < 1 || urls.length > (kind === "research_task" ? 5 : 1) ||
-        urls.some(url => typeof url !== "string" || !/^https:\/\//i.test(url) || url.length > 2048) ||
+        urls.some(url => {
+          if (typeof url !== "string" || !/^https:\/\//i.test(url) || url.length > 2048) return true;
+          try { parsePublicHttpsUrl(url); return false; } catch { return true; }
+        }) ||
         new Set(urls).size !== urls.length) {
       throw new Error("DMP " + label + " requires 1–5 unique public HTTPS URL(s).");
     }
