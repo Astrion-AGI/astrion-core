@@ -15,6 +15,7 @@ static func build(definition: Dictionary, spacing: float = 24.0, shoulder_offset
 	if not is_finite(shoulder_offset) or shoulder_offset < 1.0 or shoulder_offset > 100.0:
 		return {"valid": false, "errors": ["shoulder_offset must be between 1 and 100 metres"]}
 	var points: Array = definition["centerline"]
+	var bank_angles: Array = definition.get("bank_angles_degrees", [])
 	var total_length := 0.0
 	for index in range(points.size()):
 		var current: Vector3 = points[index]
@@ -40,8 +41,13 @@ static func build(definition: Dictionary, spacing: float = 24.0, shoulder_offset
 		while target_distance < segment_end:
 			var blend := (target_distance - segment_start) / segment_length
 			var center := current.lerp(following, blend)
+			var next_index := (index + 1) % points.size()
+			var bank_start := float(bank_angles[index]) if not bank_angles.is_empty() else 0.0
+			var bank_end := float(bank_angles[next_index]) if not bank_angles.is_empty() else 0.0
+			var bank_degrees := lerpf(bank_start, bank_end, blend)
+			var banked_side := side.rotated(tangent, deg_to_rad(bank_degrees)).normalized()
 			for side_sign in [-1.0, 1.0]:
-				var position: Vector3 = center + side * side_sign * road_offset
+				var position: Vector3 = center + banked_side * side_sign * road_offset
 				var facing: Vector3 = tangent * -side_sign
 				var basis: Basis = Basis.looking_at(facing, Vector3.UP)
 				anchors.append({
