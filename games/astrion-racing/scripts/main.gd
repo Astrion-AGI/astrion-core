@@ -126,6 +126,7 @@ var opponent_near_miss_lap_rewards: Array[int] = []
 var nitro_flames: Array[MeshInstance3D] = []
 var player_brake_lights: Array[MeshInstance3D] = []
 var player_brake_light_material: StandardMaterial3D
+var hero_active_aero_pivot: Node3D
 var player_chassis_visual: Node3D
 var tire_smoke_emitters: Array[GPUParticles3D] = []
 var tire_spray_emitters: Array[GPUParticles3D] = []
@@ -280,6 +281,15 @@ static func calculate_steering_wheel_angle(steer_input: float) -> float:
 	# The imported Spectral GT RS cockpit controller is authored around its local forward axis.
 	# Mirror the steering-wheel response to the game's positive-left steering convention.
 	return -clampf(steer_input, -1.0, 1.0) * deg_to_rad(14.0)
+
+static func calculate_active_aero_deployment(vehicle_speed: float, brake_input: float) -> float:
+	# Speed progressively loads the rear wing; hard braking raises it as an airbrake.
+	if not is_finite(vehicle_speed) or not is_finite(brake_input):
+		return 0.0
+	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
+	var speed_deployment := speed_ratio * speed_ratio * 0.62
+	var braking_deployment := clampf(brake_input, 0.0, 1.0) * 0.92
+	return clampf(maxf(speed_deployment, braking_deployment), 0.0, 1.0)
 
 static func calculate_speed(current_speed: float, throttle: float, brake_input: float, delta: float) -> float:
 	# Brake takes priority if both pedals are held.
@@ -2655,6 +2665,7 @@ func _build_car() -> void:
 			player_steering_wheel_rest_rotation = player_steering_wheel_control.rotation
 		_build_spectral_nitro_flames()
 		_build_vehicle_headlights()
+		_build_spectral_active_aero()
 		# A dedicated clear-coated metallic hood blade keeps the hero livery consistent
 		# across GLTF importer/material variants while adding a readable specular accent.
 		var hood_livery := _add_ellipsoid_part(car, "ASTRIONMetallicHoodLivery", Vector3(0.72, 0.045, 1.05), Vector3(0.0, 0.49, -1.12), Color(0.025, 0.19, 0.68), 0.2, 0.78)
@@ -2884,6 +2895,58 @@ func _build_car() -> void:
 		car.add_child(flame)
 		nitro_flames.append(flame)
 
+
+func _build_spectral_active_aero() -> void:
+	# ASTRION's own two-position rear aero: speed load for stability, raised flap under braking.
+	var support_material := _material(Color(0.018, 0.028, 0.05), 0.34)
+	support_material.metallic = 0.82
+	var wing_material := _material(Color(0.025, 0.16, 0.48), 0.2)
+	wing_material.metallic = 0.78
+	wing_material.clearcoat_enabled = true
+	wing_material.clearcoat = 0.9
+	wing_material.clearcoat_roughness = 0.1
+	var accent_material := _material(Color(0.02, 0.48, 0.92), 0.24)
+	accent_material.emission_enabled = true
+	accent_material.emission = Color(0.015, 0.22, 0.72)
+	accent_material.emission_energy_multiplier = 0.72
+	for x in [-0.62, 0.62]:
+		var support := MeshInstance3D.new()
+		support.name = "ASTRIONActiveAeroSupport"
+		var support_mesh := BoxMesh.new()
+		support_mesh.size = Vector3(0.075, 0.34, 0.11)
+		support.mesh = support_mesh
+		support.position = Vector3(x, 0.72, 1.76)
+		support.material_override = support_material
+		car.add_child(support)
+	hero_active_aero_pivot = Node3D.new()
+	hero_active_aero_pivot.name = "ASTRIONActiveAeroFlap"
+	hero_active_aero_pivot.position = Vector3(0.0, 0.91, 1.76)
+	car.add_child(hero_active_aero_pivot)
+	var blade := MeshInstance3D.new()
+	blade.name = "ASTRIONActiveAeroBlade"
+	var blade_mesh := BoxMesh.new()
+	blade_mesh.size = Vector3(1.86, 0.065, 0.31)
+	blade.mesh = blade_mesh
+	blade.position = Vector3(0.0, 0.015, 0.0)
+	blade.material_override = wing_material
+	hero_active_aero_pivot.add_child(blade)
+	var trailing_edge := MeshInstance3D.new()
+	trailing_edge.name = "ASTRIONActiveAeroCyanTrailingEdge"
+	var edge_mesh := BoxMesh.new()
+	edge_mesh.size = Vector3(1.72, 0.018, 0.035)
+	trailing_edge.mesh = edge_mesh
+	trailing_edge.position = Vector3(0.0, 0.055, 0.125)
+	trailing_edge.material_override = accent_material
+	hero_active_aero_pivot.add_child(trailing_edge)
+	for x in [-0.91, 0.91]:
+		var endplate := MeshInstance3D.new()
+		endplate.name = "ASTRIONActiveAeroEndplate"
+		var endplate_mesh := BoxMesh.new()
+		endplate_mesh.size = Vector3(0.045, 0.22, 0.34)
+		endplate.mesh = endplate_mesh
+		endplate.position = Vector3(x, 0.075, 0.0)
+		endplate.material_override = support_material
+		hero_active_aero_pivot.add_child(endplate)
 
 func _build_vehicle_headlights() -> void:
 	# Twin forward-facing, shadowless spotlights illuminate nearby road geometry
@@ -3837,7 +3900,7 @@ func _resolve_vehicle_collisions(delta: float) -> void:
 		collision_cooldown = 0.65
 		return
 
-func _update_car_pose(delta: float) -> void:
+func _update_car_pose(delta: float, brake_input: float = 0.0) -> void:
 	var angle := track_angle - PI * 0.5
 	var tangent := _oval_tangent(angle)
 	var longitudinal_acceleration := 0.0
@@ -3861,6 +3924,10 @@ func _update_car_pose(delta: float) -> void:
 	if player_chassis_visual != null:
 		player_chassis_visual.rotation.x = chassis_pitch
 		player_chassis_visual.rotation.z = chassis_roll
+	if hero_active_aero_pivot != null:
+		var aero_deployment := calculate_active_aero_deployment(speed, brake_input)
+		var aero_angle := lerpf(deg_to_rad(2.0), deg_to_rad(29.0), aero_deployment)
+		hero_active_aero_pivot.rotation.x = lerpf(hero_active_aero_pivot.rotation.x, aero_angle, clampf(delta * 8.0, 0.0, 1.0))
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
 	car.position = center + side * lateral_offset + Vector3.UP * 0.65
@@ -3979,7 +4046,7 @@ func _process(delta: float) -> void:
 		spray.amount_ratio = wet_spray_intensity
 		spray.emitting = wet_spray_intensity > 0.08
 	_update_player_brake_lights(brake_input)
-	_update_car_pose(delta)
+	_update_car_pose(delta, brake_input)
 	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
 	var target_fov := calculate_camera_fov(speed, nitro_active)
 	camera.fov = lerpf(camera.fov, target_fov, minf(delta * 4.0, 1.0))
