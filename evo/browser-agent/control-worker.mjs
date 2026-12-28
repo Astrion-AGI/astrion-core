@@ -410,6 +410,10 @@ console.log("ASTRION E.V.O. bounded hosted control worker started.");
 const workerStartedAt = Date.now();
 healthCycleStartedAt = workerStartedAt;
 await writeHealthHeartbeat();
+const heartbeatTimer = setInterval(() => {
+  writeHealthHeartbeat().catch(error => console.error("E.V.O. SENTRY heartbeat write failed:", String(error?.message || error).slice(0, 160)));
+}, 15_000);
+heartbeatTimer.unref?.();
 let shuttingDown = false;
 let lastDmpCycleAt = 0;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingDown = true; });
@@ -469,6 +473,7 @@ try {
   }
   console.log("ASTRION E.V.O. hosted worker reached its safe stop window; no new command will be claimed.");
 } finally {
+  clearInterval(heartbeatTimer);
   await unlink(WORKER_PIDFILE).catch(() => {});
   await unlink(HEALTHFILE).catch(() => {});
 }
