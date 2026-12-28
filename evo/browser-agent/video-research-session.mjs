@@ -140,7 +140,7 @@ export async function runVideoResearchSession({
     try {
       const response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
       await page.waitForTimeout?.(900);
-      const initialStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: (await readPageSignals(page)).bodyText || "" });\n      if (initialStatus !== "accessible") {
+      const initialSignals = await readPageSignals(page);\n      const initialStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: initialSignals.bodyText || "" });\n      if (initialStatus !== "accessible") {
         videos.push({ ...target, url: safeUrl.href, accessStatus: initialStatus, title: "", transcriptStatus: "blocked" });
         continue;
       }
