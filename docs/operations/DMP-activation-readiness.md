@@ -504,3 +504,8 @@ A fresh read-only recheck was performed after the founder authorized continued D
 - Leaked-password protection remains disabled; it was not changed as part of DMP work.
 
 No database rows, schema, migration ledger, Auth settings, secrets, repository variables, activation gates, or deployments were changed during this recheck. Backup/restore and migration-history release gates remain in force.
+
+
+### Storage-object inventory — 2026-12-28
+
+A read-only query of `storage.buckets` returned zero buckets. The current project therefore has no Storage buckets or Storage objects to include in the present backup inventory. The recovery procedure must still include a fresh bucket/object inventory at backup time and separately export object bytes if any buckets are created before then.
