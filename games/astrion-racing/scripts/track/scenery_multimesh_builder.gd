@@ -91,10 +91,19 @@ static func apply_pending_transforms(root: Node3D) -> Dictionary:
 		var pending: Variant = instance.get_meta("pending_transforms")
 		if not (pending is Array) or instance.multimesh == null or pending.size() != instance.multimesh.instance_count:
 			return {"valid": false, "errors": ["scenery batch '%s' has an invalid pending transform buffer" % instance.name]}
+		var transform_data := PackedVector3Array()
+		transform_data.resize(pending.size() * 4)
 		for transform_index in range(pending.size()):
 			if not (pending[transform_index] is Transform3D) or not _is_finite_transform(pending[transform_index]):
 				return {"valid": false, "errors": ["scenery batch '%s' contains an invalid pending transform" % instance.name]}
-			instance.multimesh.set_instance_transform(transform_index, pending[transform_index])
+			var transform: Transform3D = pending[transform_index]
+			var data_index := transform_index * 4
+			transform_data[data_index] = transform.basis.x
+			transform_data[data_index + 1] = transform.basis.y
+			transform_data[data_index + 2] = transform.basis.z
+			transform_data[data_index + 3] = transform.origin
+		# Bulk buffer assignment avoids the Godot 4.4/4.5 per-instance interpolation-buffer edge case.
+		instance.multimesh.transform_array = transform_data
 		instance.remove_meta("pending_transforms")
 		applied_count += pending.size()
 	return {"valid": true, "instance_count": applied_count}
