@@ -11,41 +11,52 @@ const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...GITHUB_AC
 
 function validateDmpTaskDescriptor(value, label) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("DMP " + label + " descriptor is required.");
-  const allowed = ["sprintTaskId", "engineeringTaskId", "objective", "repository", "baseRef", "domain", "paths", "context", "evidence", "suite"];
-  if (Object.keys(value).some(key => !allowed.includes(key))) throw new Error("DMP " + label + " descriptor contains unsupported fields.");
-  if (typeof value.sprintTaskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(value.sprintTaskId) ||
-      typeof value.engineeringTaskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(value.engineeringTaskId) ||
+  const kind = value.kind ?? "engineering_task";
+  if (!["engineering_task", "product_task", "racing_task", "research_task", "browser_task"].includes(kind) ||
+      typeof value.sprintTaskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(value.sprintTaskId) ||
       typeof value.objective !== "string" || !value.objective.trim() || value.objective.length > 1000 ||
+      (value.context !== undefined && (typeof value.context !== "string" || value.context.length > 2500))) {
+    throw new Error("DMP " + label + " descriptor failed bounded task validation.");
+  }
+  if (kind === "research_task" || kind === "browser_task") {
+    const allowed = new Set(["sprintTaskId", "objective", "kind", "context", ...(kind === "research_task" ? ["urls"] : ["url"])]);
+    if (Object.keys(value).some(key => !allowed.has(key))) throw new Error("DMP " + label + " browser descriptor contains unsupported fields.");
+    const urls = kind === "research_task" ? value.urls : [value.url];
+    if (!Array.isArray(urls) || urls.length < 1 || urls.length > (kind === "research_task" ? 5 : 1) ||
+        urls.some(url => typeof url !== "string" || !/^https:\/\//i.test(url) || url.length > 2048) ||
+        new Set(urls).size !== urls.length) throw new Error("DMP " + label + " requires 1–5 unique public HTTPS URL(s).");
+    return { sprintTaskId: value.sprintTaskId, objective: value.objective.trim(), kind, context: value.context ?? "", urls: [...urls] };
+  }
+  const allowed = new Set(["sprintTaskId", "engineeringTaskId", "objective", "repository", "baseRef", "domain", "kind", "paths", "context", "evidence", "suite"]);
+  const paths = value.paths;
+  const domain = kind === "product_task" ? "product" : kind === "racing_task" ? "racing" : (value.domain ?? "engineering");
+  const extensions = new Set([".gd", ".tscn", ".tres", ".gdshader", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml"]);
+  if (Object.keys(value).some(key => !allowed.has(key)) ||
+      typeof value.engineeringTaskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(value.engineeringTaskId) ||
       typeof value.repository !== "string" || value.repository !== DEFAULT_GITHUB_OWNER + "/" + DEFAULT_GITHUB_REPO ||
       typeof value.baseRef !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(value.baseRef) || value.baseRef.includes("..") ||
-      !["engineering", "racing"].includes(value.domain) ||
-      !Array.isArray(value.paths) || value.paths.length < 1 || value.paths.length > 8 ||
-      new Set(value.paths).size !== value.paths.length ||
-      value.paths.some(filePath => typeof filePath !== "string" ||
+      !["engineering", "product", "racing"].includes(domain) ||
+      (kind === "product_task" && domain !== "product") || (kind === "racing_task" && domain !== "racing") ||
+      (kind === "engineering_task" && domain !== "engineering") ||
+      !Array.isArray(paths) || paths.length < 1 || paths.length > 8 || new Set(paths).size !== paths.length ||
+      paths.some(filePath => typeof filePath !== "string" ||
         !/^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(filePath) ||
         filePath.startsWith("/") || filePath.includes("\\") ||
         filePath.split("/").some(part => !part || part === "." || part === "..") ||
         /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(filePath) ||
-        !new Set([".gd", ".tscn", ".tres", ".gdshader", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml"]).has(filePath.slice(filePath.lastIndexOf("."))) ||
-        ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(filePath.split("/").at(-1))) ||
-      (value.domain === "racing" && value.paths.some(filePath => !filePath.startsWith("games/astrion-racing/"))) ||
-      (value.context !== undefined && (typeof value.context !== "string" || value.context.length > 2500)) ||
+        !extensions.has(filePath.slice(filePath.lastIndexOf("."))) ||
+        ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(filePath.split("/").at(-1)) ||
+        (domain === "racing" && !filePath.startsWith("games/astrion-racing/")) ||
+        (domain === "product" && !filePath.startsWith("product/"))) ||
       (value.evidence !== undefined && (!Array.isArray(value.evidence) || value.evidence.length > 12 ||
         value.evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 700))) ||
       !["code-agent", "browser-agent"].includes(value.suite)) {
     throw new Error("DMP " + label + " descriptor failed bounded engineering-task validation.");
   }
   return {
-    sprintTaskId: value.sprintTaskId,
-    engineeringTaskId: value.engineeringTaskId,
-    objective: value.objective.trim(),
-    repository: value.repository,
-    baseRef: value.baseRef,
-    domain: value.domain,
-    paths: [...value.paths],
-    context: value.context ?? "",
-    evidence: value.evidence ?? [],
-    suite: value.suite
+    sprintTaskId: value.sprintTaskId, engineeringTaskId: value.engineeringTaskId, objective: value.objective.trim(),
+    repository: value.repository, baseRef: value.baseRef, domain, kind, paths: [...paths],
+    context: value.context ?? "", evidence: value.evidence ?? [], suite: value.suite
   };
 }
 
