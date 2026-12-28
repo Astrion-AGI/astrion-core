@@ -34,3 +34,9 @@ These utilities are an isolated production foundation. The live oval scene remai
 - Banking, per-sample width, surface zones, pit lane and scenery anchors are future schema extensions.
 - Road normals are currently flat-up; banking-aware frame transport and smooth normals must be implemented before using steeply banked or strongly undulating routes.
 - The generator is not yet wired into the live oval scene.
+## Generated barrier and checkpoint placements
+`TrackMeshGenerator.build_barrier_paths(definition, shoulder_width, barrier_height)` returns deterministic left/right guide-point arrays and matching travel tangents. It deliberately does not create a separate collision body per sample; callers should instance a small set of reusable barrier modules along each path and batch collision into coherent sections.
+
+`TrackMeshGenerator.build_checkpoint_gates(definition, gate_height)` returns ordered transforms for the validated checkpoint indices. Each gate transform faces the direction of travel and includes a road-relative width and height. Gate visuals and trigger volumes remain caller-owned.
+
+Both placement outputs include the source route fingerprint. Cache them with the road and kerb resources, and invalidate all dependent modules when the route or race markers change.
