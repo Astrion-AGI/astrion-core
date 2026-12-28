@@ -11,14 +11,14 @@ static func build_definition() -> Dictionary:
 	var bank_angles: Array[float] = []
 	for index in range(SAMPLE_COUNT):
 		var angle := TAU * float(index) / float(SAMPLE_COUNT)
-		var radius_x := 320.0 + 34.0 * sin(angle * 3.0 + 0.45) + 18.0 * cos(angle * 5.0 - 0.25)
-		var radius_z := 250.0 + 28.0 * cos(angle * 2.0 - 0.4) + 16.0 * sin(angle * 4.0 + 0.2)
+		var radius_x := 320.0 + 52.0 * sin(angle * 3.0 + 0.45) + 24.0 * cos(angle * 5.0 - 0.25)
+		var radius_z := 250.0 + 42.0 * cos(angle * 2.0 - 0.4) + 24.0 * sin(angle * 4.0 + 0.2)
 		var x := radius_x * cos(angle)
 		var z := radius_z * sin(angle)
-		var elevation := 8.0 * sin(angle + 0.4) + 3.5 * sin(angle * 3.0 - 0.6) + 1.5 * cos(angle * 5.0)
-		var bank := 8.5 * sin(angle * 2.0 + 0.2) + 5.0 * cos(angle * 5.0 - 0.5) + 2.0 * sin(angle * 3.0)
+		var elevation := 14.0 * sin(angle + 0.4) + 6.0 * sin(angle * 3.0 - 0.6) + 2.0 * cos(angle * 5.0)
+		var bank := 9.5 * sin(angle * 2.0 + 0.2) + 6.0 * cos(angle * 5.0 - 0.5) + 2.5 * sin(angle * 3.0)
 		centerline.append(Vector3(x, elevation, z))
-		bank_angles.append(clampf(bank, -15.5, 15.5))
+		bank_angles.append(clampf(bank, -17.0, 17.0))
 	return {
 		"version": TrackDefinition.CURRENT_VERSION,
 		"route_id": ROUTE_ID,
