@@ -90,3 +90,53 @@ test("free vision route refuses unconfirmed or paid configuration before network
   assert.equal(paid.status, "blocked_paid_model");
   assert.equal(called, false);
 });
+
+test("sends six labeled visual evidence frames only through a confirmed free model", async () => {
+  let sentPayload = null;
+  const frames = Array.from({ length: 6 }, (_, index) => ({
+    dataUrl: "data:image/jpeg;base64,AA==",
+    videoUrl: "https://www.youtube.com/watch?v=abcDEF12345",
+    videoTitle: "Public racing footage",
+    timeSeconds: index * 10
+  }));
+  const result = await requestFreeVisionAnalysis({
+    prompt: buildGameplayAnalysisPrompt({ query: "Analyze racing camera and handling", videos: [], transcripts: [] }),
+    frames,
+    env: {
+      ASTRION_OPENROUTER_API_KEY: "free-test-key",
+      ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
+      ASTRION_OPENROUTER_VISION_MODEL: "google/gemma-4-31b-it:free"
+    },
+    fetchImpl: async (_url, options) => {
+      sentPayload = JSON.parse(options.body);
+      return {
+        ok: true,
+        async json() {
+          return { choices: [{ message: { content: JSON.stringify({
+            summary: "Test visual analysis",
+            visualObservations: [],
+            gameplayObservations: [],
+            originalDesignLessons: [],
+            tasks: []
+          }) } }] };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.mode, "frames_and_transcript");
+  const content = sentPayload.messages[0].content;
+  assert.equal(content.filter(part => part.type === "image_url").length, 6);
+  assert.equal(content.filter(part => part.type === "text").length, 7);
+  assert.match(content[1].text, /youtube\.com\/watch/);
+  await assert.rejects(requestFreeVisionAnalysis({
+    prompt: "test",
+    frames: [...frames, frames[0]],
+    env: {
+      ASTRION_OPENROUTER_API_KEY: "free-test-key",
+      ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
+      ASTRION_OPENROUTER_VISION_MODEL: "google/gemma-4-31b-it:free"
+    },
+    fetchImpl: async () => { throw new Error("must reject before provider call"); }
+  }), /at most six/);
+});
