@@ -40,7 +40,7 @@ export class SupabaseDmpGuardianAuditStore {
       method: "POST",
       headers: {
         apikey: this.key,
-        authorization: "Bearer " + this.key,
+        ...(this.key.startsWith("sb_secret_") ? {} : { authorization: "Bearer " + this.key }),
         "content-type": "application/json",
         accept: "application/json"
       },
