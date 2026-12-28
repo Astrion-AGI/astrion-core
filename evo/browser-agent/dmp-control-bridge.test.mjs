@@ -198,7 +198,10 @@ test("executes a bounded browser task through read-only public navigation and GU
   });
   assert.equal(result.result.completed, 1);
   const status = await bridge.status("dmp-bridge-browser-001");
-  assert.equal(status.tasks.find(task => task.track === "founder_delivery").status, "completed");
+  const founder = status.tasks.find(task => task.track === "founder_delivery");
+  assert.equal(founder.status, "completed");
+  assert.equal(founder.latestEvidence.pages[0].title, "Verified public page");
+  assert.equal(founder.latestEvidence.mode, "read_only_public_web");
   assert.equal(status.tasks.find(task => task.track === "agent_improvement").status, "checkpointed");
 });
 
