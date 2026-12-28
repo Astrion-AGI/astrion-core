@@ -116,7 +116,7 @@ func _build_scenery_catalog() -> Dictionary:
 		"foundry_silo": silo,
 		"district_lamp": lamp,
 		"container_stack": container,
-		"dock_pylon": crane
+		"dock_pylon": pylon
 	}
 func _build_barriers(circuit_root: Node3D, paths: Dictionary) -> void:
 	var left_points: PackedVector3Array = paths["left_points"]
