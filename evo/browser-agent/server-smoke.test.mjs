@@ -235,6 +235,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(videoResearchWithoutCsrf.status, 403, "Video research must require authenticated CSRF proof.");
 
     const videoResearchResponse = await fetch(base + "/video-research", {
+      signal: AbortSignal.timeout(90000),
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
       body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=6w_wqzocNpQ", maxVideos: 1 })
