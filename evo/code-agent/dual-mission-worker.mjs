@@ -254,7 +254,7 @@ export async function runActiveDmpSprints({
   if (!Number.isInteger(maxSprintsPerCycle) || maxSprintsPerCycle < 1 || maxSprintsPerCycle > 10) {
     throw new Error("DMP recovery batch must be between 1 and 10 sprints.");
   }
-  const rows = selectFairActiveDmpSprintRows(await store.listActive(1000), maxSprintsPerCycle);
+  const rows = selectFairActiveDmpSprintRows(await store.listActive(50), maxSprintsPerCycle);
   const outcomes = [];
   // Oldest-updated sprints are processed first; the batch is deliberately
   // sequential so one hosted worker cannot monopolize every owner's tasks.
