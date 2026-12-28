@@ -18,6 +18,7 @@ import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
 import { createGitHubActionsCommandHandler } from "./github-actions-command.mjs";
 import { DualMissionSprintStore } from "../code-agent/dual-mission-store.mjs";
 import { SupabaseDmpGuardianAuditStore } from "../security/dmp-guardian-audit-store.mjs";
+import { startDmpGuardianProcess } from "../security/dmp-guardian-process.mjs";
 import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
@@ -43,6 +44,8 @@ const DMP_REQUESTED = process.env.ASTRION_EVO_DMP_ENABLED === "true";
 const DMP_MIGRATION_VERIFIED = process.env.ASTRION_DMP_MIGRATION_VERIFIED === "true";
 const DMP_BACKUP_VERIFIED = process.env.ASTRION_DMP_BACKUP_VERIFIED === "true";
 const DMP_ENABLED = DMP_REQUESTED && DMP_MIGRATION_VERIFIED && DMP_BACKUP_VERIFIED;
+const DMP_GUARDIAN_HEALTHFILE = "/tmp/astrion-evo-dmp-guardian-health.json";
+const dmpGuardianProcess = DMP_ENABLED ? await startDmpGuardianProcess({ healthFile: DMP_GUARDIAN_HEALTHFILE }) : null;
 const dmpSprintStore = DMP_ENABLED ? new DualMissionSprintStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
 const dmpGuardianAuditStore = DMP_ENABLED ? new SupabaseDmpGuardianAuditStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
 const dmpWorkerId = process.env.GITHUB_RUN_ID || process.env.CODESPACE_NAME || "astrion-evo-control";
@@ -51,6 +54,7 @@ function createDmpBridge(ownerId = null, backgroundOnly = false) {
   return createDmpControlBridge({
     sprintStore: dmpSprintStore,
     guardianAuditStore: dmpGuardianAuditStore,
+    guardianReviewer: dmpGuardianProcess ? request => dmpGuardianProcess.review(request) : undefined,
     engineeringTaskStore,
     executeControlCommand: execute,
     ownerId,
@@ -62,11 +66,12 @@ function createDmpBridge(ownerId = null, backgroundOnly = false) {
 const dmpBackgroundBridge = DMP_ENABLED ? createDmpBridge(null, true) : null;
 // A local proposal-policy check is not an independent GUARDIAN worker.
 // Keep SENTRY fail-closed until a separate Guardian heartbeat/audit service is verified.
-const guardianAvailable = false;
+let guardianAvailable = false;
 let persistentStoreVerified = false;
 let activeLeases = 0;
 let healthCycleStartedAt = Date.now();
 async function writeHealthHeartbeat() {
+  guardianAvailable = dmpGuardianProcess ? await dmpGuardianProcess.isHealthy() : false;
   await writeFile(HEALTHFILE, JSON.stringify({
     workerId: dmpWorkerId,
     heartbeatAt: Date.now(),
@@ -474,4 +479,5 @@ try {
   clearInterval(heartbeatTimer);
   await unlink(WORKER_PIDFILE).catch(() => {});
   await unlink(HEALTHFILE).catch(() => {});
+  await dmpGuardianProcess?.stop();
 }
