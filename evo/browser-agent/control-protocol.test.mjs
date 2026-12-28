@@ -426,8 +426,11 @@ test("DMP commands are routed exclusively through the authenticated hosted-contr
   assert.match(enqueue, /role = 'owner'/);
   assert.match(enqueueAllowlist, /'browser_health'/,
     "passive browser health probes must remain owner-enqueueable");
-  assert.match(enqueue, /'browser_health'\\)\\s*AND p_payload <> '\\{\\}'::jsonb/,
-    "browser health probes must accept no caller-supplied payload");
+  assert.ok(
+    enqueue.includes("IF p_command IN ('codespaces_status','codespaces_start','codespaces_stop','codespaces_restart','browser_health')") &&
+    enqueue.includes("AND p_payload <> '{}'::jsonb"),
+    "browser health probes must accept no caller-supplied payload"
+  );
   assert.doesNotMatch(codespaceClaim, /'browser_health'/,
     "browser health belongs to the Codespace worker lane, not the hosted-controller exclusion list");
   assert.doesNotMatch(hostedClaim, /'browser_health'/,
