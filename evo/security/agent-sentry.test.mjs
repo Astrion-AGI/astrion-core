@@ -55,3 +55,12 @@ test("Sentry rejects malformed and unbounded telemetry", () => {
   assert.throws(() => evaluateSentrySnapshot({ workers: Array(33).fill(worker) }, { now }), /exceeds its bound/);
   assert.equal(SENTRY_LIMITS.observesOnly, true);
 });
+
+test("Sentry bounds continuous worker restarts and stops on missing configuration", async () => {
+  const { evaluateRestartDirective } = await import("./agent-sentry.mjs");
+  assert.deepEqual(evaluateRestartDirective({ exitCode: 1, consecutiveFailures: 0 }), { action: "restart", delayMs: 5000, reason: "worker_cycle_failed" });
+  assert.equal(evaluateRestartDirective({ exitCode: 1, consecutiveFailures: 3 }).delayMs, 30_000);
+  assert.equal(evaluateRestartDirective({ exitCode: 0, consecutiveFailures: 0 }).reason, "worker_cycle_completed");
+  assert.deepEqual(evaluateRestartDirective({ exitCode: 2, consecutiveFailures: 0 }), { action: "stop", delayMs: 0, reason: "configuration_missing" });
+  assert.equal(evaluateRestartDirective({ exitCode: 1, consecutiveFailures: 8 }).reason, "restart_budget_exhausted");
+});
