@@ -21,6 +21,7 @@ static func validate(definition: Dictionary) -> Dictionary:
 	var width := float(definition.get("road_width", 0.0))
 	if not is_finite(width) or width < MIN_ROAD_WIDTH or width > MAX_ROAD_WIDTH:
 		errors.append("road_width must be finite and between %.1f and %.1f metres" % [MIN_ROAD_WIDTH, MAX_ROAD_WIDTH])
+	var total_length := 0.0
 	if centerline.size() >= MIN_SAMPLES:
 		for index in range(centerline.size()):
 			var point: Variant = centerline[index]
@@ -32,6 +33,7 @@ static func validate(definition: Dictionary) -> Dictionary:
 			var next_point: Variant = centerline[(index + 1) % centerline.size()]
 			if next_point is Vector3 and point is Vector3:
 				var segment_length := point.distance_to(next_point)
+				total_length += segment_length
 				if segment_length < MIN_SEGMENT_LENGTH:
 					errors.append("centerline segment %d is shorter than %.2f metres" % [index, MIN_SEGMENT_LENGTH])
 				elif segment_length > MAX_SEGMENT_LENGTH:
@@ -61,8 +63,10 @@ static func validate(definition: Dictionary) -> Dictionary:
 			errors.append("sector samples must be strictly increasing and ordered")
 		previous_sector = sample_index
 	if centerline.size() >= MIN_SAMPLES and centerline[0] is Vector3 and centerline[-1] is Vector3:
-		if centerline[0].distance_to(centerline[-1]) > MAX_SEGMENT_LENGTH:
-			errors.append("route is not closed: final sample is too far from the first sample")
+		var average_segment_length := total_length / float(centerline.size())
+		var closing_distance := centerline[-1].distance_to(centerline[0])
+		if closing_distance > maxf(MIN_SEGMENT_LENGTH, average_segment_length * 1.75):
+			errors.append("route closure gap exceeds 1.75 times the average segment length")
 	return {"valid": errors.is_empty(), "errors": errors, "version": version, "sample_count": centerline.size()}
 
 ## Stable route hash for repeatable generator output and cache keys.
