@@ -201,11 +201,16 @@ test("one owner's failed sprint does not starve later owners in the recovery bat
       row.snapshot = structuredClone(next); row.revision = next.revision; return structuredClone(row);
     }
   };
-  const hashes = new Set(); let count = 0;
+  const hashes = new Set(); const records = new Map(); let count = 0;
   const auditStore = {
-    async append() { const recordHash = String(++count).padStart(64, "0"); hashes.add(recordHash); return { recordHash }; },
+    async append(event) {
+      const recordHash = String(++count).padStart(64, "0"); hashes.add(recordHash);
+      records.set(recordHash, { schemaVersion: 1, sprintId: event.sprintId, event });
+      return { recordHash };
+    },
     async verify() { return { valid: true, count }; },
-    async hasRecordHash(value) { return hashes.has(value); }
+    async hasRecordHash(value) { return hashes.has(value); },
+    async getRecordByHash(value, sprint) { const record = records.get(value); return record?.sprintId === sprint ? structuredClone(record) : null; }
   };
   const result = await runActiveDmpSprints({
     store, workerId: "dmp-batch-worker", capabilityRegistry,
@@ -232,11 +237,20 @@ test("Mission B blocks documented-only agents while preserving founder delivery"
       founder_task: async () => ({ status: "completed", evidence: { tests: [{ name: "founder", status: "passed" }] } }),
       agent_task: async () => ({ status: "completed", evidence: { tests: [{ name: "agent", status: "passed" }] } })
     },
-    guardianAuditStore: {
-      async append() { return { recordHash: "b".repeat(64) }; },
-      async verify() { return { valid: true, count: 1 }; },
-      async hasRecordHash(value) { return value === "b".repeat(64); }
-    }
+    guardianAuditStore: (() => {
+      const event = {
+        kind: "dmp_task_completion_review", sprintId: "dmp-worker-sprint-001",
+        taskId: "dmp-worker-founder-task", track: "founder_delivery",
+        sourceHash: "0".repeat(64), evidenceHash: "0".repeat(64),
+        policyVersion: "1.0.0", decision: "allow_untrusted_data", authority: "none"
+      };
+      return {
+        async append(value) { return { recordHash: "b".repeat(64), event: value }; },
+        async verify() { return { valid: true, count: 1 }; },
+        async hasRecordHash(value) { return value === "b".repeat(64); },
+        async getRecordByHash(value, sprint) { return value === "b".repeat(64) && sprint === "dmp-worker-sprint-001" ? { schemaVersion: 1, sprintId: sprint, event } : null; }
+      };
+    })()
   });
   const result = await worker.runSprint("dmp-worker-sprint-001", { now });
   assert.equal(result.completed, 1);
@@ -280,15 +294,18 @@ test("an expired lease cannot be completed by a handler that outlives its lease;
   };
   let auditCount = 0;
   const auditHashes = new Set();
+  const auditRecords = new Map();
   const audit = {
-    async append() {
+    async append(event) {
       auditCount++;
       const recordHash = String(auditCount).padStart(64, "0");
       auditHashes.add(recordHash);
+      auditRecords.set(recordHash, { schemaVersion: 1, sprintId: event.sprintId, event });
       return { recordHash };
     },
     async verify() { return { valid: true, count: auditCount }; },
-    async hasRecordHash(hash) { return auditHashes.has(hash); }
+    async hasRecordHash(hash) { return auditHashes.has(hash); },
+    async getRecordByHash(hash, sprint) { const record = auditRecords.get(hash); return record?.sprintId === sprint ? structuredClone(record) : null; }
   };
   const staleWorker = createDualMissionWorker({
     store, workerId: "dmp-live-stale", ownerId: owner, capabilityRegistry,
