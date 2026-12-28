@@ -133,8 +133,9 @@ and `evo_hosted_browser_command_lane`.
 
 Do not edit `supabase_migrations.schema_migrations`, delete ledger rows, replay
 migrations, or apply DMP to force parity. Preserve the live ledger as evidence.
-For the remaining version differences, inspect Git history and compare SQL
-semantics against the live schema before proposing a reviewed reconciliation.
+For the remaining engineering-task-store appended SQL section, inspect Git
+history and compare the function definition against all stored migration
+statements before proposing any reviewed file-history reconciliation.
 
 ## Backup and restore gate
 
@@ -275,11 +276,11 @@ fact. No production mutation is required to resolve the SQL identity.
 
 ### Reconciliation rule
 
-For each candidate pair above, verify the historical Git blob and commit
-ancestry, compare its SQL effects with the live catalog, and record the
-evidence and uncertainty. Treat the duplicate racing row as a separate
-unresolved identity. Do not change migration filenames, rewrite ledger
-metadata, replay SQL, or apply DMP merely to make the counts line up.
+For each candidate pair above, preserve the stored-statement comparison and
+record any remaining file-content drift. The duplicate racing row's SQL
+identity is resolved; only the reason for its second application remains
+unknown. Do not change migration filenames, rewrite ledger metadata, replay
+SQL, or apply DMP merely to make the counts line up.
 
 
 ## Revalidation — exact live ledger and current PR head (2026-12-28)
