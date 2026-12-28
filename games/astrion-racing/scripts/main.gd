@@ -103,8 +103,8 @@ func _build_camera() -> void:
 	camera.name = "PlayerChaseCamera"
 	# Tighter, lower chase framing gives the hero GT real screen presence while
 	# retaining enough road ahead for steering and mobile race readability.
-	camera.position = Vector3(0.0, 5.6, 12.4)
-	camera.fov = 64.0
+	camera.position = Vector3(0.0, 4.8, 9.8)
+	camera.fov = 60.0
 	camera.near = 0.08
 	camera.far = 720.0
 	car.add_child(camera)
@@ -660,7 +660,52 @@ func _build_car() -> void:
 	_add_box_part(car, Vector3(1.55, 0.055, 0.04), Vector3(0.0, 0.30, 2.36), Color(0.95, 0.025, 0.035), 0.18, 0.1)
 
 	# A lower, tapered canopy creates a recognisable sports-coupe silhouette.
-	_add_ellipsoid_part(car, "DarkGlassCanopy", Vector3(1.5, 0.62, 1.92), Vector3(0.0, 0.68, 0.1), Color(0.018, 0.045, 0.075), 0.12, 0.3)
+	var canopy := _add_ellipsoid_part(car, "DarkGlassCanopy", Vector3(1.5, 0.62, 1.92), Vector3(0.0, 0.68, 0.1), Color(0.018, 0.045, 0.075), 0.12, 0.3)
+	var canopy_material := _material(Color(0.018, 0.052, 0.082, 0.74), 0.1)
+	canopy_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	canopy_material.metallic = 0.34
+	canopy_material.clearcoat_enabled = true
+	canopy_material.clearcoat = 1.0
+	canopy_material.clearcoat_roughness = 0.06
+	canopy.material_override = canopy_material
+
+	# A visible two-seat cockpit gives the glass canopy depth instead of a black void.
+	var seat_material := _material(Color(0.012, 0.018, 0.028), 0.78)
+	var seat_accent := _material(Color(0.025, 0.16, 0.28), 0.48)
+	for seat_x in [-0.39, 0.39]:
+		var seat_base := _add_box_part(car, Vector3(0.43, 0.14, 0.58), Vector3(seat_x, 0.28, 0.24), Color(0.012, 0.018, 0.028), 0.78)
+		seat_base.name = "GTBucketSeatBase"
+		seat_base.material_override = seat_material
+		var seat_back := _add_box_part(car, Vector3(0.42, 0.56, 0.16), Vector3(seat_x, 0.58, 0.53), Color(0.012, 0.018, 0.028), 0.78, 0.0, Vector3(-9.0, 0.0, 0.0))
+		seat_back.name = "GTBucketSeatBack"
+		seat_back.material_override = seat_material
+		var seat_stripe := _add_box_part(car, Vector3(0.055, 0.34, 0.025), Vector3(seat_x, 0.58, 0.435), Color(0.025, 0.16, 0.28), 0.48)
+		seat_stripe.material_override = seat_accent
+	var dashboard := _add_box_part(car, Vector3(1.3, 0.15, 0.24), Vector3(0.0, 0.56, -0.73), Color(0.012, 0.022, 0.035), 0.34, 0.28)
+	dashboard.name = "GTWraparoundDashboard"
+	var steering_column := MeshInstance3D.new()
+	var steering_column_mesh := CylinderMesh.new()
+	steering_column_mesh.top_radius = 0.035
+	steering_column_mesh.bottom_radius = 0.035
+	steering_column_mesh.height = 0.28
+	steering_column.mesh = steering_column_mesh
+	steering_column.rotation_degrees.x = 90.0
+	steering_column.position = Vector3(0.0, 0.59, -0.56)
+	steering_column.material_override = seat_material
+	car.add_child(steering_column)
+	var steering_wheel := MeshInstance3D.new()
+	steering_wheel.name = "GTLeatherSteeringWheel"
+	var steering_wheel_mesh := TorusMesh.new()
+	steering_wheel_mesh.inner_radius = 0.105
+	steering_wheel_mesh.outer_radius = 0.145
+	steering_wheel_mesh.rings = 12
+	steering_wheel_mesh.ring_segments = 24
+	steering_wheel.mesh = steering_wheel_mesh
+	steering_wheel.rotation_degrees.y = 90.0
+	steering_wheel.position = Vector3(0.0, 0.64, -0.67)
+	steering_wheel.material_override = seat_accent
+	car.add_child(steering_wheel)
+
 	# Layered smoked glazing gives the canopy readable windshield and side-window planes.
 	var glazing := _material(Color(0.018, 0.052, 0.082), 0.12)
 	glazing.metallic = 0.42
