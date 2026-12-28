@@ -6,6 +6,9 @@ on:
     paths:
       - "evo/code-agent/dual-mission-runtime.mjs"
       - "evo/code-agent/dual-mission-runtime.test.mjs"
+      - "evo/code-agent/dual-mission-store.mjs"
+      - "evo/code-agent/dual-mission-store.test.mjs"
+      - "supabase/migrations/*dmp*"
       - ".github/workflows/dmp-runtime-tests.yml"
   push:
     branches: [feat/dmp-runtime-foundation]
