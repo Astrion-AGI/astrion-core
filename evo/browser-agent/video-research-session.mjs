@@ -74,6 +74,18 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
   catch { return { status: "blocked_or_unsafe_caption_url", transcript: null }; }
   const page = await context.newPage();
   if (typeof blockWebSockets === "function") blockWebSockets(page);
+  if (typeof page.route === "function") {
+    await page.route("**/*", async route => {
+      try {
+        const requestUrl = validateUrl(route.request().url());
+        if (!isAllowedCaptionRedirect(parsed.hostname, requestUrl.hostname)) return route.abort();
+        await assertPublicResolution(requestUrl.hostname);
+        return route.continue();
+      } catch {
+        return route.abort();
+      }
+    });
+  }
   try {
     const response = await page.goto(parsed.href, { waitUntil: "domcontentloaded", timeout: 15000 });
     if (!response || !response.ok()) return { status: "unavailable", transcript: null };
