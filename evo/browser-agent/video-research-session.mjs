@@ -7,7 +7,7 @@ import {
 } from "./video-research.mjs";
 
 async function readPageSignals(page) {
-  return page.evaluate(() => {
+  const mainSignals = await page.evaluate(() => {
     const meta = key => document.querySelector('meta[property="' + key + '"],meta[name="' + key + '"]')?.content || "";
     let playerResponse = window.ytInitialPlayerResponse || null;
     if (!playerResponse) {
@@ -31,6 +31,27 @@ async function readPageSignals(page) {
       videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
     };
   });
+  const childSignals = [];
+  for (const frame of (page.frames?.() || []).slice(1, 7)) {
+    const child = await frame.evaluate(() => {
+      const video = document.querySelector("video");
+      const tracks = video ? [...video.querySelectorAll("track")].map(track => ({
+        src: track.src || track.getAttribute("src") || "",
+        language: track.srclang || "",
+        label: track.label || ""
+      })).filter(track => track.src.startsWith("https://")).slice(0, 4) : [];
+      return {
+        tracks,
+        videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
+      };
+    }).catch(() => null);
+    if (child) childSignals.push(child);
+  }
+  return {
+    ...mainSignals,
+    tracks: [...(mainSignals.tracks || []), ...childSignals.flatMap(item => item.tracks || [])].slice(0, 8),
+    videoState: mainSignals.videoState || childSignals.find(item => item.videoState)?.videoState || null
+  };
 }
 
 async function fetchTranscript(context, url, validateUrl, assertPublicResolution, blockWebSockets) {
@@ -61,8 +82,15 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
 
 async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 3) {
   if (maxFrames <= 0) return [];
-  const locator = page.locator("video").first();
-  if (await locator.count().catch(() => 0) === 0) return [];
+  let locator = null;
+  for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 7)) {
+    const candidate = frame.locator("video").first();
+    if (await candidate.count().catch(() => 0) > 0) {
+      locator = candidate;
+      break;
+    }
+  }
+  if (!locator) return [];
   let state = await locator.evaluate(video => ({
     duration: Number(video.duration),
     currentTime: Number(video.currentTime),
