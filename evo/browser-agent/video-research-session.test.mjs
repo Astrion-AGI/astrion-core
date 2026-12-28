@@ -17,3 +17,71 @@ test("checks the public network policy before opening a direct video page", asyn
   }), /blocked public URL/);
   assert.equal(opened, false);
 });
+
+test("runs the full public YouTube metadata, caption and frame evidence pipeline without a paid model", async () => {
+  const targetUrl = "https://www.youtube.com/watch?v=abcDEF12345";
+  const playerResponse = {
+    videoDetails: { title: "Asphalt hypercar race", author: "Racing channel", lengthSeconds: "120", viewCount: "9000", shortDescription: "Public gameplay footage" },
+    microformat: { playerMicroformatRenderer: { category: "Gaming", publishDate: "2026-01-01" } },
+    captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ languageCode: "en", name: { simpleText: "English" }, baseUrl: "https://www.youtube.com/api/timedtext?v=abcDEF12345" }] } }
+  };
+  const signals = {
+    title: "Asphalt hypercar race",
+    description: "Public gameplay footage",
+    image: "https://i.ytimg.com/vi/abcDEF12345/hqdefault.jpg",
+    siteName: "YouTube",
+    playerResponse,
+    tracks: [],
+    bodyText: "Public racing gameplay video",
+    videoState: { duration: 120, currentTime: 0, readyState: 4, paused: true }
+  };
+  const frame = {
+    locator() {
+      return {
+        first() { return this; },
+        async count() { return 1; },
+        async evaluate(_fn, target) {
+          if (target === undefined) return { duration: 120, currentTime: 0, readyState: 4, seekableCount: 1, paused: true };
+          return target;
+        },
+        async screenshot() { return Buffer.from("jpeg-frame"); }
+      };
+    }
+  };
+  const videoPage = {
+    async goto() { return { status: () => 200 }; },
+    async waitForTimeout() {},
+    async evaluate() { return signals; },
+    frames() { return [frame]; },
+    async close() {}
+  };
+  const captionPage = {
+    async goto() {
+      return {
+        ok: () => true,
+        headers: () => ({ "content-type": "text/xml" }),
+        async text() { return '<transcript><text start="1.0" dur="2.0">Brake before the apex</text></transcript>'; }
+      };
+    },
+    async close() {}
+  };
+  const pages = [videoPage, captionPage];
+  const context = { async newPage() { return pages.shift(); } };
+  const result = await runVideoResearchSession({
+    context,
+    targetUrl,
+    maxVideos: 1,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {},
+    env: {},
+    discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
+  });
+  assert.equal(result.videos.length, 1);
+  assert.equal(result.videos[0].title, "Asphalt hypercar race");
+  assert.equal(result.videos[0].transcriptStatus, "available");
+  assert.equal(result.transcripts[0].text, "Brake before the apex");
+  assert.equal(result.frameEvidence[0].frameCount, 3);
+  assert.equal(result.analysis.status, "not_configured");
+  assert.equal(result.tasks.length, 0);
+});
