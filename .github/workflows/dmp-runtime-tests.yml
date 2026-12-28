@@ -2,7 +2,7 @@ name: ASTRION DMP runtime tests
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/dmp-runtime-foundation]
     paths:
       - "evo/code-agent/dual-mission-runtime.mjs"
       - "evo/code-agent/dual-mission-runtime.test.mjs"
