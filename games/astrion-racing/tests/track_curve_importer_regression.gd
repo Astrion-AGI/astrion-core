@@ -2,6 +2,7 @@ extends SceneTree
 
 const Route = preload("res://scripts/track/track_definition.gd")
 const Importer = preload("res://scripts/track/track_curve_importer.gd")
+const Factory = preload("res://scripts/track/track_factory_runtime.gd")
 
 func _initialize() -> void:
 	_run_regressions()
@@ -39,6 +40,12 @@ func _run_regressions() -> void:
 	_assert(near_finish_result["valid"], "A marker immediately before the finish seam must remain on the final sample.")
 	if near_finish_result["valid"]:
 		_assert(near_finish_result["definition"]["checkpoints"][0] == near_finish_result["sample_count"] - 1, "Near-finish markers must not wrap to sample zero.")
+	var runtime: Dictionary = Factory.build_from_curve(curve, 18.0, 4.0, checkpoints, sectors)
+	_assert(runtime["valid"], "The runtime factory must build a complete circuit directly from Curve3D.")
+	if runtime["valid"]:
+		_assert(runtime["imported_sample_count"] == runtime["road_sample_count"], "Imported route and generated road must share sample resolution.")
+		_assert(runtime["source_route_fingerprint"] == runtime["route_fingerprint"], "Curve import and runtime circuit must preserve the same source route fingerprint.")
+		runtime["root"].free()
 	var bad_marker: Array[float] = [length + 1.0]
 	_assert(not Importer.build(curve, 18.0, 4.0, bad_marker)["valid"], "Out-of-route checkpoint distances must be rejected.")
 	var duplicate_markers: Array[float] = [10.0, 10.0]
