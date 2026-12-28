@@ -54,8 +54,6 @@ func _run_harbourline_race() -> void:
 					braking_rear += wheel_offset * 0.5
 			_assert(braking_front > 0.0 and braking_rear < 0.0, "Braking must compress the front and extend the rear suspension.")
 		if scenery_root != null:
-			var lowest_scenery_contact := INF
-			var below_terrain_samples: Array[String] = []
 			for scenery_batch in scenery_root.get_children():
 				_assert(scenery_batch is MultiMeshInstance3D and scenery_batch.multimesh.instance_count > 0, "Every scenery batch must contain real instanced city/industrial geometry.")
 				if scenery_batch is MultiMeshInstance3D and scenery_batch.multimesh.mesh is PrimitiveMesh:
@@ -64,13 +62,8 @@ func _run_harbourline_race() -> void:
 						var instance_transform: Transform3D = scenery_batch.multimesh.get_instance_transform(instance_index)
 						var ground_contact := instance_transform.origin.y + mesh_bounds.position.y * instance_transform.basis.y.y
 						var scenery_top := instance_transform.origin.y + mesh_bounds.end.y * instance_transform.basis.y.y
-						lowest_scenery_contact = minf(lowest_scenery_contact, ground_contact)
-						if ground_contact < -30.0 and below_terrain_samples.size() < 6:
-							below_terrain_samples.append("%s#%d: %.4f (origin %.4f, mesh-min %.4f, basis-y %.4f)" % [scenery_batch.name, instance_index, ground_contact, instance_transform.origin.y, mesh_bounds.position.y, instance_transform.basis.y.y])
 						_assert(ground_contact >= -30.0, "Harbourline scenery geometry must clear the playable terrain plane.")
 						_assert(scenery_top > ground_contact + 1.0, "Harbourline scenery must retain positive vertical extent above its placement point.")
-			var scenery_diagnostics := "Harbourline scenery minimum ground contact: %.4f; below terrain samples: %s" % [lowest_scenery_contact, ", ".join(below_terrain_samples)]
-			print(scenery_diagnostics)
 		if visible_gates != null:
 			for gate_frame in visible_gates.get_children():
 				_assert(gate_frame.get_child_count() == 3, "Each checkpoint frame must contain two posts and one header.")
