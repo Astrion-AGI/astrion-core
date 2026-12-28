@@ -45,3 +45,16 @@ export function clampResearchLimits(maxPages, maxTextChars) {
     maxTextChars: Math.min(Math.max(chars, 1000), 12000)
   };
 }
+
+export function buildResearchSeeds(targetUrl, researchQuery) {
+  const seeds = [];
+  const query = String(researchQuery || "").trim().slice(0, 300);
+  const target = String(targetUrl || "").trim();
+  if (query) {
+    const searchUrl = new URL("https://html.duckduckgo.com/html/");
+    searchUrl.searchParams.set("q", query);
+    seeds.push({ url: searchUrl.href, source: "duckduckgo_html_search", query });
+  }
+  if (target) seeds.push({ url: target, source: "user_supplied_start_url" });
+  return seeds;
+}
