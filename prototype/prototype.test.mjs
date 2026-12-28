@@ -26,10 +26,12 @@ test("authenticated workspace controls and explicit demo fallback exist", () => 
 });
 
 
-test("Gemini AI reply is an explicit authenticated synthetic-only workflow", () => {
+test("Business Assistant AI reply requires the authenticated four-provider synthetic-only workflow", () => {
   assert.match(businessHtml, /id="geminiDraft"/);
-  assert.match(source, /generateGeminiSyntheticDraft/);
-  assert.match(source, /geminiDraftConfirm/);
-  assert.match(source, /other_providers_called!==false/);
+  assert.match(businessHtml, /4-provider panel/);
+  assert.match(source, /generateFourProviderSyntheticDraft/);
+  assert.match(source, /fourProviderDraftConfirm/);
+  assert.match(source, /providerCount!==4/);
+  assert.match(source, /humanReviewRequired!==true/);
   assert.match(source, /sent!==false/);
 });
