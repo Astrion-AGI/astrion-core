@@ -413,6 +413,8 @@ test("DMP commands are routed exclusively through the authenticated hosted-contr
   assert.match(codespaceClaim, /command <> ALL\(lifecycle_commands \|\| controller_commands\)/);
   assert.match(hostedClaim, /command = ANY\(controller_commands\)/);
   assert.match(enqueue, /role = 'owner'/);
+  assert.doesNotMatch(enqueue, /VALUES\\s*\\(\\s*'codespaces_start'/,
+    "DMP enqueue must never implicitly start a Codespace.");
   assert.match(wake, /requested_by = caller/);
   assert.match(wake, /status = 'queued'/);
   const retryableReads = hostedClaim.split("retryable_reads text[]")[1]?.split("]::text[]")[0] ?? "";
