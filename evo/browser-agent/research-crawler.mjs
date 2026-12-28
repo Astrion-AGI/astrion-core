@@ -18,7 +18,7 @@ export function normalizeResearchUrl(raw, baseUrl) {
   return url.href;
 }
 
-export function selectResearchLinks(links, currentUrl, visited = new Set(), limit = 30) {
+export function selectResearchLinks(links, currentUrl, visited = new Set(), limit = 30, preferExternal = false) {
   const current = new URL(currentUrl);
   const candidates = [];
   const seen = new Set(visited);
@@ -29,8 +29,11 @@ export function selectResearchLinks(links, currentUrl, visited = new Set(), limi
     seen.add(href);
     const target = new URL(href);
     const sameOrigin = target.origin === current.origin;
+    const redirectPath = /^\/(?:l|url|sp\/click|RU)(?:\/|$)/i.test(target.pathname) || ["uddg", "url", "RU", "u"].some(key => target.searchParams.has(key));
+    if (preferExternal && sameOrigin && !redirectPath) continue;
     const usefulLabel = /about|research|documentation|docs|guide|reference|benchmark|paper|specification|release|changelog|architecture|security|performance|vehicle|physics|license|source|project|repository|features|api/i.test(label);
-    const score = (sameOrigin ? 100 : 0) + (usefulLabel ? 30 : 0) + Math.min(label.length, 80) / 80;
+    const originScore = sameOrigin ? (preferExternal ? 50 : 100) : 100;
+    const score = originScore + (usefulLabel ? 30 : 0) + Math.min(label.length, 80) / 80;
     candidates.push({ url: href, text: label, score, sameOrigin });
   }
   candidates.sort((a, b) => b.score - a.score || a.url.localeCompare(b.url));
