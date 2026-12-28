@@ -128,6 +128,7 @@ try {
         };
       }, Math.min(remaining, 12000));
 
+      const searchEngine = next.searchEngine || (next.source.endsWith("_search") ? next.source : null);
       const accessStatus = /unusual traffic|verify (that )?you(?:'| a)re human|captcha|automated requests|robot check|bot detection|security challenge|access denied/i.test(snapshot.text.slice(0, 1800)) ? "challenge" : "accessible";
       const canonicalUrl = normalizeResearchUrl(snapshot.canonical, finalUrl.href) || finalUrl.href;
       const safeCanonical = await validateRemoteUrl(canonicalUrl);
@@ -152,16 +153,17 @@ try {
         httpStatus: response?.status() ?? null,
         contentType,
         discoveredFrom: next.source,
+        discoveredBySearchEngine: next.searchEngine || null,
         discoveredByLinkText: next.anchorText || null
       };
       pages.push(pageRecord);
       totalTextChars += snapshot.text.length;
 
-      const candidates = selectResearchLinks(snapshot.links, finalUrl.href, enqueued, 80);
+      const candidates = selectResearchLinks(snapshot.links, finalUrl.href, enqueued, 80, Boolean(searchEngine));
       for (const candidate of candidates) {
         if (enqueued.size >= maxPages * 12) break;
         enqueued.add(candidate.url);
-        queue.push({ url: candidate.url, source: finalUrl.href, anchorText: candidate.text });
+        queue.push({ url: candidate.url, source: finalUrl.href, anchorText: candidate.text, searchEngine });
       }
     } catch (error) {
       errors.push({
