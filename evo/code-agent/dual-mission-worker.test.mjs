@@ -7,7 +7,7 @@ import { reviewDmpTaskCompletion } from "../security/dmp-guardian.mjs";
 
 const testGuardianReviewer = request => reviewDmpTaskCompletion(request);
 function createTestWorker(options) {
-  return createTestWorker({ guardianReviewer: testGuardianReviewer, ...options });
+  return createDualMissionWorker({ guardianReviewer: testGuardianReviewer, ...options });
 }
 
 const owner = "00000000-0000-4000-8000-000000000001";
