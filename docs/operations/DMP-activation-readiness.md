@@ -655,4 +655,37 @@ Verification on code-bearing head `08a57fd084eee40509269100680c3285badd76d3`:
 
 These results verify branch code and isolated CI only. They do not establish a 24/7 process: the Codespaces supervisor exists only while its Codespace is running, and the hosted Actions controller remains ephemeral and best-effort.
 
-Mission B production activation remains blocked by the existing release gates: no independent encrypted off-site production backup and isolated restore, unresolved live migration-history reconciliation, and no live hosted multi-worker/process-restart recovery demonstration. The two staged DMP migrations remain unapplied; all activation flags remain false/unset. PR #458 remains draft/unmerged. No production schema/data, secrets, repository variables, or deployment state were changed.
+Mission B production activation remains blocked by the existing release gates: no independent encrypted off-site production backup and isolated restore, no live hosted multi-worker/process-restart recovery demonstration, and CI verification of the newly recovered exact migration manifest is still pending. The two staged DMP migrations remain unapplied; all activation flags remain false/unset. PR #458 remains draft/unmerged. No production schema/data, secrets, repository variables, or deployment state were changed.
+
+
+## Fresh Supabase advisor and RPC review — 2026-12-28
+
+Read-only advisor and catalog inspection of the live PostgreSQL 17 project found:
+
+- Four public `SECURITY DEFINER` RPCs are executable by `authenticated`:
+  `evo_authorize_hosted_worker_wake`, `evo_enqueue_workspace_command`,
+  `evo_get_owner_engineering_task`, and `evo_get_workspace_command`.
+  Their current ACLs show `postgres` and `authenticated`, not `PUBLIC` or
+  `anon`. Function bodies require `auth.uid()` and owner membership; task and
+  command reads are additionally bound to `requested_by = auth.uid()`. The
+  advisor still reports these as warnings and they remain an explicit security
+  review item before activation. No grants or function definitions were changed.
+- Supabase Auth leaked-password protection is disabled. This is a project Auth
+  setting, not a SQL migration; it was not changed.
+- Five private tables have RLS enabled without policies. Direct table privileges
+  are revoked from `PUBLIC`, `anon`, `authenticated`, and (for DMP tables)
+  `service_role`; no broad policies were added.
+- Performance advisor reports two unindexed foreign keys and four unused
+  indexes. These are recorded for separate review; no indexes were changed.
+
+The live `evo_enqueue_workspace_command` body still has the implicit
+`codespaces_start` insertion and does not accept the DMP queue commands.
+The staged `20261228150000_dmp_hosted_command_lane.sql` removes that implicit
+startup, retires new `workspace_apply`/`workspace_test` submissions, restores
+the passive `browser_health` Codespace lane, and routes DMP commands only to
+the hosted controller. The expanded PostgreSQL integration test now exercises
+those boundaries, including non-owner rejection and no automatic replay of an
+expired DMP command.
+
+No live settings, grants, schema, data, migrations, or activation flags were
+changed during this inspection.
