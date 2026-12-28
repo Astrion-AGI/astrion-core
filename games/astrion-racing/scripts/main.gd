@@ -996,6 +996,7 @@ func _build_signature_track() -> void:
 	var circuit_root: Node3D = generated["root"]
 	circuit_root.name = "ASTRIONHarbourlinePlayableCircuit"
 	add_child(circuit_root)
+	_build_harbourline_checkpoint_visuals(circuit_root)
 	print("ASTRION Harbourline playable runtime ready: %.1f m, %d road samples, %d checkpoints" % [
 		float(active_route_sampler.get("total_length")),
 		int(generated["road_sample_count"]),
@@ -1027,6 +1028,46 @@ func _build_signature_track() -> void:
 	finish_line.mesh = _make_finish_line_mesh()
 	finish_line.material_override = _material(Color(0.98, 0.98, 0.94), 0.5)
 	add_child(finish_line)
+
+func _build_harbourline_checkpoint_visuals(circuit_root: Node3D) -> void:
+	var markers := circuit_root.get_node_or_null("GeneratedCheckpointGates")
+	if markers == null:
+		return
+	var visuals := Node3D.new()
+	visuals.name = "HarbourlineCheckpointVisuals"
+	var gate_material := _material(Color(0.12, 0.78, 0.92), 0.38)
+	gate_material.emission_enabled = true
+	gate_material.emission = Color(0.04, 0.28, 0.38)
+	gate_material.emission_energy_multiplier = 0.75
+	var accent_material := _material(Color(1.0, 0.66, 0.24), 0.42)
+	accent_material.emission_enabled = true
+	accent_material.emission = Color(0.5, 0.22, 0.035)
+	accent_material.emission_energy_multiplier = 0.55
+	for marker in markers.get_children():
+		var width := float(marker.get_meta("width", ROAD_WIDTH + 4.0))
+		var height := float(marker.get_meta("height", 7.0))
+		var frame := Node3D.new()
+		frame.name = "Visible_%s" % marker.name
+		frame.transform = marker.transform
+		for side in [-1.0, 1.0]:
+			var post := MeshInstance3D.new()
+			post.name = "GatePost"
+			var post_mesh := BoxMesh.new()
+			post_mesh.size = Vector3(0.62, height, 0.72)
+			post.mesh = post_mesh
+			post.position = Vector3(side * width * 0.5, 0.0, 0.0)
+			post.material_override = gate_material
+			frame.add_child(post)
+		var beam := MeshInstance3D.new()
+		beam.name = "GateHeader"
+		var beam_mesh := BoxMesh.new()
+		beam_mesh.size = Vector3(width + 0.72, 0.72, 0.82)
+		beam.mesh = beam_mesh
+		beam.position = Vector3(0.0, height * 0.5, 0.0)
+		beam.material_override = accent_material
+		frame.add_child(beam)
+		visuals.add_child(frame)
+	circuit_root.add_child(visuals)
 
 func _build_asphalt_material() -> Material:
 	# Prefer the bundled, CC0 Poly Haven PBR set; keep the procedural shader as an
