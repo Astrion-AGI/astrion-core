@@ -61,10 +61,9 @@ function createDmpBridge(ownerId = null, backgroundOnly = false) {
   });
 }
 const dmpBackgroundBridge = DMP_ENABLED ? createDmpBridge(null, true) : null;
-const guardianAvailable = evaluateAiProposal({
-  provider: "sentry", action: "research", source: "user",
-  content: "ASTRION E.V.O. Sentry guardian availability probe."
-}).decision === "allow_untrusted_data";
+// A local proposal-policy check is not an independent GUARDIAN worker.
+// Keep SENTRY fail-closed until a separate Guardian heartbeat/audit service is verified.
+const guardianAvailable = false;
 let persistentStoreVerified = false;
 let activeLeases = 0;
 let healthCycleStartedAt = Date.now();
