@@ -43,7 +43,7 @@ async function main() {
     throw new Error("DMP GUARDIAN child requires private IPC and a supervisor-bound nonce.");
   }
   const supabaseUrl = process.env.ASTRION_SUPABASE_URL;
-  const serviceKey = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
+  const serviceKey = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
   const auditStore = new SupabaseDmpGuardianAuditStore({ supabaseUrl, serviceKey });
   const probe = await auditStore.verify(PROBE_SPRINT);
   if (!probe?.valid || probe.count !== 0) throw new Error("DMP GUARDIAN audit RPC health probe did not return a valid empty chain.");
