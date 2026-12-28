@@ -145,6 +145,22 @@ jobs:
           fi
           grep -F "ASTRION distance-domain route pursuit controller regression checks passed" /tmp/godot-track-route-ai.log
 
+      - name: Validate distance-domain race progress tracking
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/track_race_progress_tracker_regression.gd 2>&1 | tee /tmp/godot-race-progress.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Race progress tracker regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|TrackRaceProgressTracker regression failed' /tmp/godot-race-progress.log; then
+            echo "::error::Godot reported a race progress tracking failure"
+            exit 1
+          fi
+          grep -F "ASTRION distance-domain race progress regression checks passed" /tmp/godot-race-progress.log
+
       - name: Validate deterministic TrackDefinition contract
         shell: bash
         run: |
