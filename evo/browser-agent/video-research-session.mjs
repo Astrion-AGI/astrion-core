@@ -59,7 +59,7 @@ export function isAllowedCaptionRedirect(initialHost, finalHost) {
   const initial = normalize(initialHost);
   const final = normalize(finalHost);
   const isYoutubeHost = host => host === "youtube.com" || host.endsWith(".youtube.com");
-  const isTwitchHost = host => host === "twitch.tv" || host.endsWith(".twitch.tv") || host === "jtvnw.net" || host.endsWith(".jtvnw.net");
+  const isTwitchHost = host => host === "twitch.tv" || host.endsWith(".twitch.tv") || host === "jtvnw.net" || host.endsWith(".jtvnw.net") || host === "ttvnw.net" || host.endsWith(".ttvnw.net");
   if (isYoutubeHost(initial)) return isYoutubeHost(final);
   if (isTwitchHost(initial)) return isTwitchHost(final);
   return initial === final;
