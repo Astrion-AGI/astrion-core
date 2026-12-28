@@ -28,7 +28,7 @@ const sprintId = "dmp-guardian-sprint-001";
 const evidence = { tests: [{ name: "unit tests", status: "passed" }, { name: "security tests", status: "passed" }] };
 
 test("GUARDIAN issues a task-bound receipt only after passed tests and durable audit append", async () => {
-  const receipt = await reviewDmpTaskCompletion({ task, evidence, auditStore: auditFixture() });
+  const receipt = await reviewDmpTaskCompletion({ task, evidence, auditStore: auditFixture(), sprintId });
   const verified = await verifyDmpGuardianReceipt(receipt, { task, evidence });
   assert.equal(verified.verified, true);
   assert.equal(verified.authority, "none");
@@ -39,7 +39,7 @@ test("GUARDIAN fails closed when audit storage is absent, invalid or missing the
   await assert.rejects(() => reviewDmpTaskCompletion({ task, evidence, auditStore: auditFixture({ valid: false }), sprintId }), /audit chain/);
   const audit = auditFixture();
   audit.hasRecordHash = async () => false;
-  await assert.rejects(() => reviewDmpTaskCompletion({ task, evidence, auditStore: audit }), /does not contain/);
+  await assert.rejects(() => reviewDmpTaskCompletion({ task, evidence, auditStore: audit, sprintId }), /does not contain/);
 });
 
 test("GUARDIAN rejects failed, missing and malformed test evidence", async () => {
