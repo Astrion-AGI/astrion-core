@@ -61,7 +61,7 @@ BEGIN
 
   IF claimed IS NOT NULL THEN
     INSERT INTO private.evo_control_command_events(command_id,event_type,attempt,details)
-    VALUES ((claimed->>'id')::uuid,( 'claimed'),(claimed->>'attempt_count')::integer,
+    VALUES ((claimed->>'id')::uuid,'claimed',(claimed->>'attempt_count')::integer,
             jsonb_build_object('worker','codespace'));
   END IF;
   RETURN claimed;
