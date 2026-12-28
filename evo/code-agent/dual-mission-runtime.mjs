@@ -161,6 +161,11 @@ export function createDualMissionSprint({
     primaryReservedSlots,
     ownerId,
     missionIds: { founder: founderId, agentImprovement: improvementId },
+    agentImprovementSelection: {
+      selectedRole: agentImprovementMission.selectedRole ?? null,
+      skippedRoles: clone(agentImprovementMission.skippedRoles ?? []),
+      registryRevision: agentImprovementMission.registryRevision ?? null
+    },
     rotationCursor,
     tasks,
     events: [{ type: "sprint_created", at: createdAt, actor: "orchestrator", detail: "Both DMP missions initialized; founder capacity reserved." }]
@@ -336,6 +341,7 @@ export function createAgentImprovementMission({
     rotationCursor: selection.nextCursor,
     selectedRole: selection.selected.role,
     skippedRoles: selection.skipped,
+    registryRevision: registry.revision ?? null,
     tasks: [{
       taskId,
       objective: required(objective, "Agent-improvement objective"),
