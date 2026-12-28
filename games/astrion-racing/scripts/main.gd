@@ -136,6 +136,7 @@ var chassis_pitch := 0.0
 var chassis_roll := 0.0
 var player_wheel_meshes: Array[MeshInstance3D] = []
 var player_wheel_spin_pivots: Array[Node3D] = []
+var player_wheel_rest_positions: Array[Vector3] = []
 var player_front_wheel_pivots: Array[Node3D] = []
 var player_steering_wheel_control: Node3D
 var player_steering_wheel_rest_rotation := Vector3.ZERO
@@ -592,6 +593,16 @@ static func calculate_chassis_pitch(longitudinal_acceleration: float) -> float:
 static func calculate_chassis_roll(steer_input: float, lateral_speed_input: float) -> float:
 	# Roll follows steering load and lateral slip, with a strict visual envelope.
 	return clampf(-steer_input * 0.055 - lateral_speed_input * 0.006, -0.075, 0.075)
+
+static func calculate_wheel_suspension_offset(longitudinal_acceleration: float, chassis_roll_value: float, is_front: bool, wheel_side: float) -> float:
+	if not is_finite(longitudinal_acceleration) or not is_finite(chassis_roll_value) or not is_finite(wheel_side) or is_zero_approx(wheel_side):
+		return 0.0
+	# Load transfer compresses the front axle under braking and the rear under acceleration.
+	var axle_direction := -1.0 if is_front else 1.0
+	var longitudinal_load := clampf(longitudinal_acceleration / 45.0, -1.0, 1.0) * axle_direction * 0.095
+	# Positive roll loads the positive-Z (left) side; negative roll loads the opposite side.
+	var lateral_load := clampf(chassis_roll_value / 0.075, -1.0, 1.0) * signf(wheel_side) * 0.055
+	return clampf(longitudinal_load + lateral_load, -0.11, 0.11)
 
 static func calculate_ai_chassis_roll(lane_change_rate: float) -> float:
 	# Rival bodies lean subtly into deterministic lane transitions; clamp abrupt corrections.
@@ -2290,6 +2301,7 @@ func _group_spectral_wheel(model: Node3D, pivot_name: String, prefix: String, is
 		if component != null:
 			component.reparent(pivot, true)
 	player_wheel_spin_pivots.append(pivot)
+	player_wheel_rest_positions.append(pivot.position)
 	if is_front:
 		player_front_wheel_pivots.append(pivot)
 
@@ -3797,6 +3809,12 @@ func _update_car_pose(delta: float) -> void:
 	var response := clampf(delta * 5.5, 0.0, 1.0)
 	chassis_pitch = lerpf(chassis_pitch, target_pitch, response)
 	chassis_roll = lerpf(chassis_roll, target_roll, response)
+	for wheel_index in range(mini(player_wheel_spin_pivots.size(), player_wheel_rest_positions.size())):
+		var wheel_pivot := player_wheel_spin_pivots[wheel_index]
+		var rest_position := player_wheel_rest_positions[wheel_index]
+		var wheel_side := signf(rest_position.z)
+		var suspension_offset := calculate_wheel_suspension_offset(longitudinal_acceleration, chassis_roll, wheel_pivot.name.begins_with("Front"), wheel_side)
+		wheel_pivot.position.y = lerpf(wheel_pivot.position.y, rest_position.y + suspension_offset, clampf(delta * 12.0, 0.0, 1.0))
 	if player_chassis_visual != null:
 		player_chassis_visual.rotation.x = chassis_pitch
 		player_chassis_visual.rotation.z = chassis_roll
