@@ -2350,7 +2350,11 @@ func _configure_spectral_brake_rotors(model: Node3D) -> void:
 		if rotor == null:
 			continue
 		var source := rotor.get_active_material(0) as StandardMaterial3D
-		var tuned := source.duplicate() as StandardMaterial3D if source != null else _material(Color(0.16, 0.17, 0.19), 0.38)
+		var tuned: StandardMaterial3D
+		if source != null:
+			tuned = source.duplicate() as StandardMaterial3D
+		else:
+			tuned = _material(Color(0.16, 0.17, 0.19), 0.38)
 		tuned.emission_enabled = true
 		tuned.emission = Color(1.0, 0.12, 0.018)
 		tuned.emission_energy_multiplier = 0.0
