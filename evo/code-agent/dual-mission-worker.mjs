@@ -2,7 +2,6 @@ import {
   claimRunnableTasks, checkpointSprintTask, completeSprintTask, renewSprintTaskLease,
   transitionSprintTask, verifySprintCheckpoint, verifyPersistedSprintCompletionReceipts
 } from "./dual-mission-runtime.mjs";
-import { reviewDmpTaskCompletion } from "../security/dmp-guardian.mjs";
 
 const ACTIVE = new Set(["leased", "running"]);
 function required(value, label, max = 128) {
