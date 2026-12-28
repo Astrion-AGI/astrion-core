@@ -628,3 +628,11 @@ activation gates remain unchanged.
 - DMP runtime workflow #357 (run `52349994698`) passed: **91/91 deterministic runtime tests, 0 failures**, and the isolated PostgreSQL 17 migration/role integration job passed.
 - Added real-role negative tests proving an authenticated user without owner membership cannot enqueue DMP work or authorize a hosted worker wake for another owner's command.
 - This extends isolated role coverage only; production schema remains unchanged and DMP stays disabled pending independent encrypted backup/restore and live hosted multi-worker/restart evidence.
+
+
+## Encrypted backup/restore rehearsal — 2026-12-28
+
+- DMP runtime workflow #369 (run `52351019208`) passed: **91/91 deterministic runtime tests, 0 failures**, PostgreSQL 17 migration/real-role integration, and encrypted backup/restore rehearsal.
+- The rehearsal generated an ephemeral age identity, created a PostgreSQL 17 custom-format dump, encrypted it, verified the ciphertext SHA-256, restored into a separate database, and checked sprint, GUARDIAN audit, owner-command records and RPC privilege boundaries. Verified restore: 1 sprint, 2 GUARDIAN records, 1 owner command.
+- The rehearsal runs only against an isolated CI database and ephemeral key. It is **not** an independent off-site production backup and does not satisfy the live backup gate.
+- Production remains unchanged; DMP migrations remain unapplied. Independent encrypted off-site backup/restore and live hosted multi-worker/restart proof remain required before activation.
