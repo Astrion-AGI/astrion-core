@@ -11,7 +11,7 @@ ALTER TABLE private.evo_control_commands
   ADD CONSTRAINT evo_control_commands_command_check
   CHECK (
     command = ANY (ARRAY[
-      'start','status','stop','navigate','inspect','research','plan','prepare','execute',
+      'start','status','stop','navigate','inspect','research','video_research','plan','prepare','execute',
       'github_status','github_repositories','github_issues','github_pulls','github_workflows',
       'workspace_status','workspace_read','workspace_apply','workspace_test',
       'code_generate','code_repair',
