@@ -187,7 +187,15 @@ export async function runActiveDmpSprints({
       store, workerId, ownerId: row.requested_by, handlers, guardianAuditStore,
       maxClaims, leaseMs
     });
-    outcomes.push(await worker.runSprint(row.snapshot.sprintId, { now }));
+    try {
+      outcomes.push(await worker.runSprint(row.snapshot.sprintId, { now }));
+    } catch (error) {
+      outcomes.push({
+        sprintId: row.snapshot.sprintId,
+        status: "blocked",
+        reason: String(error?.message || error).slice(0, 300)
+      });
+    }
   }
   return { scanned: rows.length, processed: outcomes.length, outcomes };
 }
