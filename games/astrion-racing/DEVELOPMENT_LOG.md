@@ -1,3 +1,7 @@
+## 2026-12-28 — Grandstand crowd atmosphere
+- Filled all 504 grandstand seats with deterministic seated spectator silhouettes, using separate body/head MultiMeshes and shared vertex-color materials to keep the crowd to two draw calls rather than hundreds of nodes.
+- Added regression assertions for full seat coverage, both instanced batches, and color variation. Crowd placement is deterministic and adds no runtime animation or network dependency.
+
 # ASTRION Racing development log
 
 ## 2026-12-27 — Runtime performance telemetry
