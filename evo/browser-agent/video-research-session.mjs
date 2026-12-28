@@ -24,7 +24,7 @@ async function readPageSignals(page) {
       description: meta("og:description") || meta("description"),
       image: meta("og:image"),
       siteName: meta("og:site_name"),
-      playerResponse,
+      playerResponse: playerResponse ? { videoDetails: playerResponse.videoDetails || {}, microformat: playerResponse.microformat || {}, captions: playerResponse.captions || {} } : null,
       tracks,
       videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
     };
@@ -98,7 +98,7 @@ export async function runVideoResearchSession({
   validateUrl, assertPublicResolution, blockWebSockets, env = process.env, fetchImpl = fetch
 } = {}) {
   if (!context || typeof context.newPage !== "function") throw new Error("A live E.V.O. browser context is required.");
-  const cleanQuery = String(query || "").trim().slice(0, 240);
+  const cleanQuery = String(query || "").trim().slice(0, 180);
   const cleanTarget = String(targetUrl || "").trim().slice(0, 2048);
   if (!cleanQuery && !cleanTarget) throw new Error("Enter a racing-game topic or a public YouTube/Twitch URL.");
   if (cleanTarget && !parseVideoTarget(cleanTarget)) throw new Error("The direct URL must be a supported public YouTube or Twitch video, clip or channel.");
