@@ -346,6 +346,37 @@ export function createAgentImprovementMission({
   };
 }
 
+
+export function createDmpSprintFromFounderTask({
+  sprintId, ownerId, founderMission, registry,
+  agentImprovementMissionId, agentImprovementTaskId, agentImprovementObjective,
+  cursor = 0, excludedRoles = [], agentImprovementKind = "manual",
+  agentImprovementPayload = {}, maxConcurrency = 2, primaryReservedSlots = 1,
+  createdAt = new Date().toISOString()
+} = {}) {
+  const mission = createAgentImprovementMission({
+    registry,
+    missionId: agentImprovementMissionId,
+    taskId: agentImprovementTaskId,
+    objective: agentImprovementObjective,
+    cursor,
+    excludedRoles,
+    kind: agentImprovementKind,
+    payload: agentImprovementPayload
+  });
+  const sprint = createDualMissionSprint({
+    sprintId, ownerId, founderMission,
+    agentImprovementMission: mission,
+    maxConcurrency, primaryReservedSlots, createdAt
+  });
+  return Object.freeze({
+    sprint,
+    selectedAgentRole: mission.selectedRole,
+    skippedAgentRoles: mission.skippedRoles,
+    nextRotationCursor: mission.rotationCursor
+  });
+}
+
 export function verifySprintSnapshot(snapshot) {
   assertSprint(snapshot);
   for (const task of snapshot.tasks) if (task.checkpoint && !verifySprintCheckpoint(task)) throw new Error("Sprint checkpoint integrity check failed for " + task.taskId + ".");
