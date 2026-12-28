@@ -153,5 +153,5 @@ test("resumes after owner approval, runs tests and Guardian-verifies both missio
   const status = await bridge.status("dmp-bridge-resume-001");
   assert.ok(status.tasks.every(task => task.status === "completed"));
   const persisted = await sprintStore.get("dmp-bridge-resume-001", owner);
-  assert.ok(persisted.snapshot.events.some(event => event.type === "task_transition" && event.to === "completed"));
+  assert.ok(persisted.snapshot.events.some(event => event.type === "task_completed"));
 });
