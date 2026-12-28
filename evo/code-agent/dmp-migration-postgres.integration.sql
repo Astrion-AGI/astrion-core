@@ -40,6 +40,18 @@ CREATE TABLE private.evo_control_command_events (
   details jsonb NOT NULL DEFAULT '{}'::jsonb
 );
 
+-- Test-only SECURITY DEFINER observer preserves the production table privilege boundary.
+CREATE OR REPLACE FUNCTION public.dmp_test_command_status(p_id uuid)
+RETURNS text
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = pg_catalog, private
+AS $
+  SELECT status FROM private.evo_control_commands WHERE id = p_id
+$;
+REVOKE ALL ON FUNCTION public.dmp_test_command_status(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.dmp_test_command_status(uuid) TO service_role;
+
 CREATE TEMP TABLE dmp_test_state(command_id uuid, browser_health_id uuid, engineering_read_id uuid, retry_command_id uuid);
 GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 
@@ -282,7 +294,7 @@ BEGIN
   IF v_claim IS NOT NULL THEN
     RAISE EXCEPTION 'expired DMP command was automatically replayed';
   END IF;
-  SELECT status INTO v_status FROM private.evo_control_commands WHERE id=v_retry_command;
+  SELECT public.dmp_test_command_status(v_retry_command) INTO v_status;
   IF v_status <> 'failed' THEN
     RAISE EXCEPTION 'expired DMP command did not fail closed (status=%)',v_status;
   END IF;
