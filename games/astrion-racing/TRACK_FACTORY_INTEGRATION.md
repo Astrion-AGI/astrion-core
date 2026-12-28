@@ -9,6 +9,15 @@ These utilities are an isolated production foundation. The live oval scene remai
 - `checkpoints` and `sectors` are ordered centerline sample indices.
 - `TrackDefinition.fingerprint(definition)` identifies the route and its race markers for deterministic caches.
 
+## Runtime circuit composition
+`TrackFactoryRuntime.build(definition, options)` composes the validated factory outputs into a detached Node3D subtree:
+- Indexed road mesh plus matching static concave collision.
+- Separate material-ready red/white kerb surfaces and left/right runoff surfaces.
+- Checkpoint marker nodes carrying source sample index, width and height metadata.
+- Validated left/right barrier guide paths in the result for a caller-owned barrier system.
+- Optional caller-supplied scenery MultiMesh batches.
+The returned root is detached; the owning scene decides when to attach it. The existing oval scene is not replaced by this factory until the runtime integration is separately reviewed against race markers, AI pathing, physics and mobile frame-time budgets.
+
 ## Scenery MultiMesh materialization
 `SceneryMultiMeshBuilder.build(batch_result, mesh_catalog)` turns the bounded asset-keyed planner output into a Node3D containing one `MultiMeshInstance3D` per planned batch.
 - Callers provide already-loaded Mesh resources keyed by the exact asset IDs used by the planner; the builder performs no resource loading, network access or scene instantiation from untrusted paths.
