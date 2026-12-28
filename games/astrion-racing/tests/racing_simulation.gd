@@ -30,8 +30,11 @@ func _run_simulation() -> void:
 	race._set_difficulty(2)
 	_assert(race.opponent_speeds == [54.0, 58.0, 62.0] and race.difficulty_button.text == "AI: HARD", "Hard difficulty must raise all opponent speeds and update the HUD.")
 	race._set_difficulty(1)
-	_assert(race.player_wheel_meshes.size() == 8, "The player car must build four tires and four rims for rolling animation.")
-	_assert(race.player_front_wheel_pivots.size() == 2, "The front wheels must use steering pivot assemblies.")
+	_assert(race.spectral_asset_loaded, "The player car must load the pinned Spectral GT RS asset.")
+	_assert(race.spectral_wheel_pivots.size() == 4, "The imported hero car must expose four rolling wheel pivots.")
+	_assert(race.spectral_front_wheel_pivots.size() == 2, "The imported front wheels must use steering pivots.")
+	_assert(race.player_wheel_meshes.size() == 8, "The procedural fallback must retain four tires and four rims.")
+	_assert(race.player_front_wheel_pivots.size() == 2, "The procedural fallback must retain steering pivots.")
 	var sculpted_body := race.find_child("ASTRION_GT_ContinuousSculptedBody", true, false) as MeshInstance3D
 	_assert(sculpted_body != null and sculpted_body.mesh is ArrayMesh, "The player car must use its continuous sculpted GT body loft.")
 	if sculpted_body != null and sculpted_body.mesh is ArrayMesh:
@@ -76,7 +79,7 @@ func _run_simulation() -> void:
 	_assert(race.speed <= RacingMain.MAX_SPEED, "Simulation must never exceed the speed cap.")
 	_assert(race.completed_laps >= 1, "A sustained race simulation must complete at least one lap.")
 	_assert(race.car.position.distance_to(start_position) > 1.0, "Player vehicle must move through the world.")
-	_assert(absf(race.player_wheel_meshes[0].rotation.x) > 0.1, "Player wheel rotation must respond to travelled distance.")
+	_assert(absf(race.spectral_wheel_pivots[0].rotation.z) > 0.1, "Imported Spectral GT wheels must rotate with travelled distance.")
 	_assert(absf(race.opponent_wheel_meshes[0][0].rotation.x) > 0.1, "Opponent wheel rotation must respond to AI movement.")
 	_assert(race.opponent_angles[0] > start_opponents[0], "AI opponents must advance during the race.")
 	_assert(race.lap_label.text.contains("LAP"), "Lap HUD must remain populated.")
@@ -88,7 +91,7 @@ func _run_simulation() -> void:
 		race._process(STEP)
 	race.touch_left = false
 	_assert(race.lateral_offset > previous_offset, "Left steering must move the car toward the left side.")
-	_assert(race.player_front_wheel_pivots[0].rotation.y < 0.0, "Front wheel assemblies must visibly steer with player input.")
+	_assert(race.spectral_front_wheel_pivots[0].rotation.y < 0.0, "Imported Spectral GT front wheel assemblies must visibly steer with player input.")
 	var left_offset: float = race.lateral_offset
 	race.touch_right = true
 	for frame in range(90):
