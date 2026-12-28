@@ -4,7 +4,7 @@ export const MAX_WORKER_RUNTIME_MS = 240_000;
 export const WORKER_COMMAND_RESERVE_MS = 60_000;
 
 export function getWorkerRuntimeMs(value) {
-  const parsed = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : NaN;
+  const parsed = typeof value === "string" && /^\\d+$/.test(value) ? Number(value) : NaN;
   if (!Number.isSafeInteger(parsed)) return DEFAULT_WORKER_RUNTIME_MS;
   return Math.min(MAX_WORKER_RUNTIME_MS, Math.max(MIN_WORKER_RUNTIME_MS, parsed));
 }
@@ -17,4 +17,49 @@ export function shouldStopBeforeClaim(startedAt, now, maxRuntimeMs, reserveMs = 
 // The default worker runs inside the Codespace and owns all non-lifecycle work.
 export function getWorkerClaimRpc(kind = "codespace") {
   return kind === "hosted_controller" ? "rpc/evo_claim_controller_command" : "rpc/evo_claim_command";
+}
+
+// Keep the two-minute database lease alive while a bounded command is running.
+// A false renewal means the lease expired or another worker recovered it; stop
+// heartbeating and let the queue's fail-closed completion rules decide the outcome.
+export function startCommandLeaseHeartbeat({
+  commandId, renew, intervalMs = 30_000, onLeaseLost = () => {}, onError = () => {}
+}) {
+  if (typeof commandId !== "string" || !/^[0-9a-f-]{36}$/i.test(commandId) ||
+      typeof renew !== "function" || !Number.isSafeInteger(intervalMs) || intervalMs < 1_000 ||
+      typeof onLeaseLost !== "function" || typeof onError !== "function") {
+    throw new Error("A valid command ID, renewal function, interval and callbacks are required.");
+  }
+
+  let stopped = false;
+  let inFlight = false;
+  let pending = Promise.resolve();
+
+  const tick = () => {
+    if (stopped || inFlight) return;
+    inFlight = true;
+    pending = (async () => {
+      try {
+        const renewed = await renew(commandId);
+        if (renewed !== true) {
+          stopped = true;
+          clearInterval(timer);
+          try { onLeaseLost(commandId); } catch {}
+        }
+      } catch (error) {
+        try { onError(error, commandId); } catch {}
+      } finally {
+        inFlight = false;
+      }
+    })();
+  };
+
+  const timer = setInterval(tick, intervalMs);
+  timer.unref?.();
+
+  return async function stopCommandLeaseHeartbeat() {
+    stopped = true;
+    clearInterval(timer);
+    await pending;
+  };
 }
