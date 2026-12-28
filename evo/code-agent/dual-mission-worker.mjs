@@ -99,6 +99,16 @@ export function createDualMissionWorker({
       }
       if (result.status === "completed") {
         if (!guardianAuditStore) throw new Error("DMP GUARDIAN audit store is unavailable; completion is blocked.");
+        // A long-running handler may return after its lease expires. Re-read
+        // ownership before GUARDIAN appends a completion-review receipt, so a
+        // stale worker cannot create an orphan audit entry for work it no
+        // longer owns.
+        const latest = await store.get(sprintId, owner);
+        const latestTask = latest?.snapshot?.tasks?.find(item => item.taskId === task.taskId);
+        const guardianNow = Math.max(now, clock());
+        if (!Number.isFinite(guardianNow) || !isCurrentLease(latestTask, worker, claim.lease.token, guardianNow)) {
+          return { taskId: task.taskId, track: task.track, status: latestTask?.status ?? "missing", outcome: "skipped_stale_lease" };
+        }
         const guardianReceipt = await reviewDmpTaskCompletion({ task, evidence: result.evidence, auditStore: guardianAuditStore, sprintId });
         const saved = await persistTaskMutation(sprintId, task.taskId, claim.lease.token, now, snapshot =>
           completeSprintTask(snapshot, {
