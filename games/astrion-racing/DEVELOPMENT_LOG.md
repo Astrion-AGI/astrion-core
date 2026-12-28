@@ -385,3 +385,10 @@
 - Added deterministic regressions for the zero-reaction baseline, positive reaction distance and speed scaling.
 - This is a conservative AI-only safety improvement; player vehicle handling is unchanged.
 - Validation is pending the Racing CI workflow on the stacked feature branch.
+
+
+## 2026-12-28 — Live hero-car cockpit steering
+- Connected the imported Spectral GT RS `STEERING_INPUT_CTRL` cockpit animation pivot to the smoothed player steering input, so the steering wheel now responds with the front wheels instead of remaining static.
+- Kept the imported model, original CC0 provenance, exterior geometry and wheel pivots unchanged; steering travel is bounded to the asset's authored 14-degree animation range in both directions.
+- Added deterministic checks for center, left, right and over-range steering inputs. Runtime model-node validation fails loudly if the GLB loses its named cockpit control.
+- CI must validate Godot import, scene smoke, the complete regression suite, rendered captures and Android ARM64 export. No device test or APK download requested.
