@@ -700,15 +700,19 @@ func _build_car() -> void:
 			# Forged multi-spoke wheel, ventilated brake rotor and contrasting caliper.
 			var spoke_material := _material(Color(0.19, 0.23, 0.29), 0.2)
 			spoke_material.metallic = 0.94
+			var spoke_mesh := BoxMesh.new()
+			spoke_mesh.size = Vector3(0.045, 0.31, 0.052)
+			var spoke_batch := MultiMesh.new()
+			spoke_batch.transform_format = MultiMesh.TRANSFORM_3D
+			spoke_batch.mesh = spoke_mesh
+			spoke_batch.instance_count = 10
 			for spoke_index in range(10):
-				var spoke := MeshInstance3D.new()
-				var spoke_mesh := BoxMesh.new()
-				spoke_mesh.size = Vector3(0.045, 0.31, 0.052)
-				spoke.mesh = spoke_mesh
-				spoke.position = Vector3(x * 0.155, 0.0, 0.0)
-				spoke.rotation.x = TAU * float(spoke_index) / 10.0
-				spoke.material_override = spoke_material
-				wheel_mount.add_child(spoke)
+				var spoke_basis := Basis(Vector3.RIGHT, TAU * float(spoke_index) / 10.0)
+				spoke_batch.set_instance_transform(spoke_index, Transform3D(spoke_basis, Vector3(x * 0.155, 0.0, 0.0)))
+			var spokes := MultiMeshInstance3D.new()
+			spokes.multimesh = spoke_batch
+			spokes.material_override = spoke_material
+			wheel_mount.add_child(spokes)
 
 			var hub := MeshInstance3D.new()
 			var hub_mesh := CylinderMesh.new()
