@@ -229,9 +229,7 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
     const status = response.status;
     return { status: status === 429 ? "quota_limited" : "provider_unavailable", analysis: null, message: "Free vision provider request failed (HTTP " + status + "); no paid fallback was attempted." };
   }
-  const payload = await response.json();
-  const raw = payload?.choices?.[0]?.message?.content;
-  const analysis = normalizeGameplayAnalysis(typeof raw === "string" ? raw : "");
+  let payload;\n  try { payload = await response.json(); } catch { return { status: "invalid_model_output", analysis: null, message: "The free vision provider returned an unreadable response." }; }\n  const raw = payload?.choices?.[0]?.message?.content;\n  const analysis = normalizeGameplayAnalysis(typeof raw === "string" ? raw : Array.isArray(raw) ? raw.map(part => part?.text || "").join("\\n") : "");
   return analysis
     ? { status: "analyzed", analysis, model, mode: frames.length ? "frames_and_transcript" : "transcript_only" }
     : { status: "invalid_model_output", analysis: null, message: "The vision provider returned no valid structured gameplay analysis." };
