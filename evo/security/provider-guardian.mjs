@@ -100,11 +100,12 @@ export async function screenProviderContent({ provider, phase, content, sourceHa
     authority: "none"
   };
   // Audit persistence is part of the security boundary: no provider content proceeds if it fails.
-  await auditStore.append(event);
+  const auditEntry = await auditStore.append(event);
   if (decision.decision !== "allow_untrusted_data" || typeof decision.content !== "string") {
     throw new Error("AI Security Guardian blocked provider " + phase + ": " + decision.reason + " (ASTRION GUARDIAN; provider=" + provider + ").");
   }
-  return Object.freeze({ content: decision.content, sourceHash: stableSourceHash, contentHash: digest(content), policyVersion: GUARDIAN_POLICY_VERSION });
+  const receipt = Object.freeze({ provider, phase, sourceHash: stableSourceHash, contentHash: digest(content), policyVersion: GUARDIAN_POLICY_VERSION, guardianDecision: decision.decision, auditRecordHash: auditEntry.recordHash });
+  return Object.freeze({ content: decision.content, sourceHash: stableSourceHash, contentHash: digest(content), policyVersion: GUARDIAN_POLICY_VERSION, receipt });
 }
 
 export function assertGuardianPanel({ contributions, sourceHash, requiredProviders = REQUIRED_CORE_PROVIDERS } = {}) {
@@ -112,15 +113,23 @@ export function assertGuardianPanel({ contributions, sourceHash, requiredProvide
     throw new Error("GUARDIAN requires a complete four-provider evidence panel.");
   }
   const seen = new Set();
+  const phases = new Set();
   for (const item of contributions) {
-    if (!item || !requiredProviders.includes(item.provider) || seen.has(item.provider) ||
-        item.sourceHash !== sourceHash || item.guardianDecision !== "allow_untrusted_data") {
-      throw new Error("GUARDIAN rejected duplicate, unbound, or unscreened provider evidence.");
+    if (!item || !requiredProviders.includes(item.provider) ||
+        !["input", "output"].includes(item.phase) || item.sourceHash !== sourceHash ||
+        item.guardianDecision !== "allow_untrusted_data" ||
+        item.policyVersion !== GUARDIAN_POLICY_VERSION ||
+        typeof item.contentHash !== "string" || !/^[a-f0-9]{64}$/.test(item.contentHash) ||
+        typeof item.auditRecordHash !== "string" || !/^[a-f0-9]{64}$/.test(item.auditRecordHash)) {
+      throw new Error("GUARDIAN rejected fabricated, unbound, stale, or unscreened provider evidence.");
     }
-    seen.add(item.provider);
+    const key = item.provider + ":" + item.phase;
+    if (phases.has(key)) throw new Error("GUARDIAN rejected duplicate provider screening receipts.");
+    phases.add(key); seen.add(item.provider);
   }
-  if (seen.size !== requiredProviders.length || requiredProviders.some(provider => !seen.has(provider))) {
-    throw new Error("GUARDIAN fails closed: incomplete provider panel.");
+  if (seen.size !== requiredProviders.length || requiredProviders.some(provider =>
+      !phases.has(provider + ":input") || !phases.has(provider + ":output"))) {
+    throw new Error("GUARDIAN fails closed: incomplete provider screening receipt panel.");
   }
   return Object.freeze({ status: "panel_screened", policyVersion: GUARDIAN_POLICY_VERSION, sourceHash, providers: [...seen], authority: "none", ownerApprovalRequired: true });
 }
