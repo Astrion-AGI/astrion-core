@@ -3664,7 +3664,11 @@ func _build_hud() -> void:
 	finish_panel.add_child(finish_label)
 
 func _open_spectral_car_studio() -> void:
-	get_tree().change_scene_to_file("res://scenes/spectral_gt_rs_studio.tscn")
+	const STUDIO_SCENE_PATH := "res://scenes/spectral_gt_rs_studio.tscn"
+	if not ResourceLoader.exists(STUDIO_SCENE_PATH):
+		push_error("ASTRION hero car studio scene is missing.")
+		return
+	get_tree().change_scene_to_file(STUDIO_SCENE_PATH)
 
 func _make_hud_panel_style(accent: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
