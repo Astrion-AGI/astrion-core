@@ -17,7 +17,11 @@ export function createAstrionRuntimeCapabilityRegistry({
     entrypoint: "evo/browser-agent/control-worker.mjs",
     capabilities: [
       "supervised_browser_control",
+      "read_only_public_research",
+      "read_only_browser_inspection",
       "engineering_task_orchestration",
+      "product_engineering_proposals",
+      "racing_engineering_proposals",
       "coordinated_code_proposals",
       "codespaces",
       "github_actions"
