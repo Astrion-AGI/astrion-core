@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
-import { createPinnedConnectProxy } from "./remote-proxy.mjs";
+import { closePinnedConnectProxy, createPinnedConnectProxy } from "./remote-proxy.mjs";
 import { validateRemoteUrl } from "./remote-policy.mjs";
 import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
 
@@ -15,7 +15,6 @@ const researchQuery = process.env.EVO_RESEARCH_QUERY || "";
 await mkdir("evo-result", { recursive: true });
 let browser;
 let proxy;
-const proxySockets = new Set();
 try {
   const seeds = buildResearchSeeds(rawUrl, researchQuery);
   if (seeds.length === 0) throw new Error("Provide a public HTTPS target URL or a research query.");
@@ -25,10 +24,6 @@ try {
     validatedSeeds.push({ ...seed, url: validated.href });
   }
   proxy = createPinnedConnectProxy();
-  proxy.on("connection", socket => {
-    proxySockets.add(socket);
-    socket.once("close", () => proxySockets.delete(socket));
-  });
   await new Promise((resolve, reject) => {
     proxy.once("error", reject);
     proxy.listen(0, "127.0.0.1", resolve);
@@ -246,8 +241,5 @@ try {
   process.exitCode = 1;
 } finally {
   if (browser) await browser.close();
-  if (proxy) {
-    for (const socket of proxySockets || []) socket.destroy();
-    if (proxy.listening) await new Promise(resolve => proxy.close(resolve));
-  }
+  if (proxy) await closePinnedConnectProxy(proxy);
 }
