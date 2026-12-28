@@ -40,6 +40,12 @@ func _run_regressions() -> void:
 			_assert(right_result["controls"]["steer"] > 0.0, "A vehicle right of the line must steer left toward the route.")
 		_assert(left_result["lookahead"] > 7.0, "Lookahead must increase with speed.")
 		_assert(left_result["target_speed"] > 0.0 and is_finite(left_result["target_speed"]), "Curvature-based target speed must be finite and positive.")
+		var wet_state := left_state.duplicate(true)
+		wet_state["surface_grip"] = 0.6
+		var wet_result: Dictionary = Controller.calculate_controls(wet_state, parameters, route)
+		_assert(wet_result["valid"], "AI route pursuit must accept reduced surface grip.")
+		if wet_result["valid"]:
+			_assert(wet_result["target_speed"] < left_result["target_speed"], "Reduced surface grip must lower the AI's curvature-safe target speed.")
 	_assert(not Controller.calculate_controls({}, {}, {"valid": false})["valid"], "Invalid route data must be rejected.")
 	var bad_state := {"position": Vector3(NAN, 0.0, 0.0), "forward": Vector3.FORWARD, "speed": 20.0}
 	_assert(not Controller.calculate_controls(bad_state, {}, route)["valid"], "Non-finite vehicle state must be rejected.")
