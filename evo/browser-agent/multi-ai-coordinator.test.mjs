@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { coordinateTask, createCoordinatorStore, resolveCoordinatorDecision } from "./multi-ai-coordinator.mjs";
+import { resolveEvoSkillPack, listEvoSkills } from "../skills/registry.mjs";
 
 const env = {
   ASTRION_GROQ_API_KEY: "groq-test-secret",
@@ -77,6 +78,8 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
     assert.deepEqual(calls[4].body.chat_template_kwargs, { enable_thinking: false });
     assert.equal(result.workers.finalAuditor.provider, "cloudflare");
     assert.equal(calls[2].body.messages[1].content.includes("groqProposal"), true);
+    assert.deepEqual(result.skillsUsed, ["security.untrusted-input", "continuity.sentry-supervision", "research.evidence-synthesis"]);
+    assert.match(calls[0].body.messages[0].content, /research.evidence-synthesis/);
     assert.equal(result.status, "revision_required", "reviewer votes cannot override an incomplete planner schema");
     assert.equal(result.decision.unanimousModelVote, true);
     assert.equal(result.decision.reviewerCount, 3);
@@ -443,4 +446,23 @@ test("starts all three independent reviewers concurrently after the Groq plan", 
     for (const release of releases) release();
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("E.V.O. skill packs provide bounded evidence, engineering, racing and continuity checklists", () => {
+  const expected = {
+    research: "research.evidence-synthesis",
+    skills: "skills.capability-design",
+    engineering: "engineering.source-inspection",
+    racing: "racing.mobile-systems"
+  };
+  for (const [domain, skill] of Object.entries(expected)) {
+    const pack = resolveEvoSkillPack(domain);
+    assert.equal(pack.domain, domain);
+    assert.ok(pack.skills.includes(skill));
+    assert.ok(pack.skills.includes("security.untrusted-input"));
+    assert.ok(pack.skills.includes("continuity.sentry-supervision"));
+    assert.match(pack.guidance, /owner authorization|durable checkpoints|exact source/i);
+  }
+  assert.equal(listEvoSkills().length, 16);
+  assert.throws(() => resolveEvoSkillPack("unknown"), /Unsupported/);
 });
