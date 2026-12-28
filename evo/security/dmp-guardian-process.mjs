@@ -171,11 +171,14 @@ export async function startDmpGuardianProcess({
       await unlink(healthFile).catch(() => {});
       return;
     }
+    const exited = new Promise(resolve => child.once("exit", resolve));
     child.kill("SIGTERM");
+    let stopTimer;
     await Promise.race([
-      new Promise(resolve => child.once("exit", resolve)),
-      new Promise(resolve => setTimeout(resolve, 3000))
+      exited,
+      new Promise(resolve => { stopTimer = setTimeout(resolve, 3000); })
     ]);
+    clearTimeout(stopTimer);
     if (!stopped) child.kill("SIGKILL");
     await unlink(healthFile).catch(() => {});
     stopped = true;
