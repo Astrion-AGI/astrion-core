@@ -8,6 +8,8 @@ on:
       - "evo/code-agent/dual-mission-runtime.test.mjs"
       - "evo/code-agent/dual-mission-store.mjs"
       - "evo/code-agent/dual-mission-store.test.mjs"
+      - "evo/security/dmp-guardian.mjs"
+      - "evo/security/dmp-guardian.test.mjs"
       - "supabase/migrations/*dmp*"
       - ".github/workflows/dmp-runtime-tests.yml"
   push:
@@ -34,4 +36,4 @@ jobs:
         with:
           node-version: 22
       - name: Run DMP runtime tests
-        run: node --test evo/code-agent/dual-mission-runtime.test.mjs evo/code-agent/dual-mission-store.test.mjs
+        run: node --test evo/code-agent/dual-mission-runtime.test.mjs evo/code-agent/dual-mission-store.test.mjs evo/security/dmp-guardian.test.mjs
