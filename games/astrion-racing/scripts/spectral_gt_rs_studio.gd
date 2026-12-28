@@ -1,0 +1,274 @@
+extends Node3D
+
+## Interactive, mobile-friendly inspection studio for the ASTRION Spectral GT RS.
+## Drag to orbit, use the mouse wheel to zoom, and use the on-screen controls.
+
+const MODEL_PART_COUNT := 6
+const MODEL_PART_PREFIX := "res://assets/vehicles/spectral_gt_rs_game_ready.part"
+const MODEL_PART_SUFFIX := ".b64"
+
+var inspection_root: Node3D
+var camera: Camera3D
+var yaw := 0.55
+var pitch := 0.28
+var orbit_radius := 8.2
+var dragging := false
+var auto_rotate := false
+var last_touch_position := Vector2.ZERO
+var status_label: Label
+var auto_button: Button
+
+func _ready() -> void:
+	_build_environment()
+	_build_stage()
+	_build_car()
+	_build_camera()
+	_build_interface()
+	_update_camera()
+
+func _build_environment() -> void:
+	var world := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.012, 0.019, 0.034)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.40, 0.49, 0.66)
+	environment.ambient_light_energy = 0.72
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 1.05
+	environment.tonemap_white = 5.0
+	world.environment = environment
+	add_child(world)
+
+	var key := DirectionalLight3D.new()
+	key.name = "Softbox_Key"
+	key.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
+	key.light_color = Color(0.78, 0.87, 1.0)
+	key.light_energy = 1.65
+	key.shadow_enabled = true
+	key.directional_shadow_max_distance = 22.0
+	add_child(key)
+
+	_add_area_light("Cool_Rim", Vector3(-4.0, 3.2, -2.8), Color(0.18, 0.48, 1.0), 3.0, 8.0)
+	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.48, 0.22), 2.0, 7.0)
+	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.72, 0.83, 1.0), 2.2, 9.0)
+
+func _add_area_light(light_name: String, at: Vector3, tint: Color, energy: float, radius: float) -> void:
+	var light := OmniLight3D.new()
+	light.name = light_name
+	light.position = at
+	light.light_color = tint
+	light.light_energy = energy
+	light.omni_range = radius
+	light.omni_attenuation = 1.35
+	light.shadow_enabled = false
+	add_child(light)
+
+func _build_stage() -> void:
+	var floor_mesh := MeshInstance3D.new()
+	floor_mesh.name = "Studio_Floor"
+	var floor := PlaneMesh.new()
+	floor.size = Vector2(32.0, 32.0)
+	floor_mesh.mesh = floor
+	var floor_material := StandardMaterial3D.new()
+	floor_material.albedo_color = Color(0.025, 0.034, 0.052)
+	floor_material.metallic = 0.28
+	floor_material.roughness = 0.32
+	floor_mesh.material_override = floor_material
+	floor_mesh.position.y = -0.13
+	add_child(floor_mesh)
+
+	var plinth := MeshInstance3D.new()
+	plinth.name = "Display_Plinth"
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 3.45
+	cylinder.bottom_radius = 3.55
+	cylinder.height = 0.16
+	cylinder.radial_segments = 96
+	plinth.mesh = cylinder
+	var plinth_material := StandardMaterial3D.new()
+	plinth_material.albedo_color = Color(0.035, 0.052, 0.082)
+	plinth_material.metallic = 0.68
+	plinth_material.roughness = 0.24
+	plinth.material_override = plinth_material
+	plinth.position.y = -0.045
+	add_child(plinth)
+
+func _load_vehicle_model() -> Node3D:
+	var encoded := ""
+	for part_index in range(MODEL_PART_COUNT):
+		var part_path := MODEL_PART_PREFIX + "%02d" % (part_index + 1) + MODEL_PART_SUFFIX
+		var part_text := FileAccess.get_file_as_string(part_path)
+		if part_text.is_empty():
+			push_error("Spectral GT RS data chunk missing: " + part_path)
+			return null
+		encoded += part_text
+	var bytes := Marshalls.base64_to_raw(encoded)
+	if bytes.is_empty():
+		push_error("Spectral GT RS model data could not be decoded.")
+		return null
+	var document := GLTFDocument.new()
+	var state := GLTFState.new()
+	var parse_error := document.append_from_buffer(bytes, "res://assets/vehicles/", state)
+	if parse_error != OK:
+		push_error("Spectral GT RS GLB import failed: " + error_string(parse_error))
+		return null
+	return document.generate_scene(state) as Node3D
+
+func _build_car() -> void:
+	inspection_root = Node3D.new()
+	inspection_root.name = "ASTRION_SPECTRAL_GT_RS_360"
+	add_child(inspection_root)
+	var model := _load_vehicle_model()
+	if model == null:
+		var warning := Label.new()
+		warning.text = "SPECTRAL GT RS MODEL COULD NOT LOAD"
+		return
+	model.name = "Spectral_GT_RS_Model"
+	model.rotation.y = PI * 0.5
+	inspection_root.add_child(model)
+	_tune_paint(model)
+	_center_model(model)
+
+func _tune_paint(model: Node3D) -> void:
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		for surface_index in range(mesh_instance.mesh.get_surface_count()):
+			var source := mesh_instance.get_active_material(surface_index)
+			if not source is StandardMaterial3D:
+				continue
+			var material := source as StandardMaterial3D
+			if material.resource_name == "Spectral Blue — Clearcoat":
+				var tuned := material.duplicate() as StandardMaterial3D
+				tuned.albedo_color = Color(0.055, 0.24, 0.62, material.albedo_color.a)
+				tuned.metallic = 0.72
+				tuned.roughness = 0.23
+				tuned.clearcoat_enabled = true
+				tuned.clearcoat = 0.9
+				tuned.clearcoat_roughness = 0.16
+				mesh_instance.set_surface_override_material(surface_index, tuned)
+
+func _center_model(model: Node3D) -> void:
+	var bounds := AABB()
+	var has_bounds := false
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		var local_bounds := mesh_instance.get_aabb()
+		for x in [local_bounds.position.x, local_bounds.end.x]:
+			for y in [local_bounds.position.y, local_bounds.end.y]:
+				for z in [local_bounds.position.z, local_bounds.end.z]:
+					var point := model.to_local(mesh_instance.to_global(Vector3(x, y, z)))
+					if not has_bounds:
+						bounds = AABB(point, Vector3.ZERO)
+						has_bounds = true
+					else:
+						bounds = bounds.expand(point)
+	if has_bounds:
+		model.position -= bounds.get_center()
+
+func _build_camera() -> void:
+	camera = Camera3D.new()
+	camera.name = "Inspection_Camera"
+	camera.current = true
+	camera.fov = 42.0
+	add_child(camera)
+
+func _build_interface() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "Car_Studio_UI"
+	add_child(layer)
+
+	var title := Label.new()
+	title.text = "ASTRION  /  SPECTRAL GT RS"
+	title.position = Vector2(24.0, 20.0)
+	title.add_theme_font_size_override("font_size", 21)
+	title.add_theme_color_override("font_color", Color(0.82, 0.91, 1.0))
+	layer.add_child(title)
+
+	status_label = Label.new()
+	status_label.text = "360° DESIGN INSPECTION  •  DRAG TO ROTATE"
+	status_label.position = Vector2(26.0, 51.0)
+	status_label.add_theme_font_size_override("font_size", 12)
+	status_label.add_theme_color_override("font_color", Color(0.42, 0.68, 0.95))
+	layer.add_child(status_label)
+
+	auto_button = Button.new()
+	auto_button.text = "AUTO ROTATE"
+	auto_button.position = Vector2(24.0, 92.0)
+	auto_button.custom_minimum_size = Vector2(132.0, 42.0)
+	auto_button.pressed.connect(_toggle_auto_rotate)
+	layer.add_child(auto_button)
+
+	var reset_button := Button.new()
+	reset_button.text = "RESET VIEW"
+	reset_button.position = Vector2(166.0, 92.0)
+	reset_button.custom_minimum_size = Vector2(122.0, 42.0)
+	reset_button.pressed.connect(_reset_view)
+	layer.add_child(reset_button)
+
+	var footer := Label.new()
+	footer.text = "ONE CAR. EVERY ANGLE. BUILT FOR ASTRION."
+	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	footer.offset_left = 24.0
+	footer.offset_right = -24.0
+	footer.offset_top = -42.0
+	footer.offset_bottom = -18.0
+	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	footer.add_theme_font_size_override("font_size", 12)
+	footer.add_theme_color_override("font_color", Color(0.58, 0.70, 0.86))
+	layer.add_child(footer)
+
+func _toggle_auto_rotate() -> void:
+	auto_rotate = not auto_rotate
+	auto_button.text = "STOP ROTATION" if auto_rotate else "AUTO ROTATE"
+
+func _reset_view() -> void:
+	yaw = 0.55
+	pitch = 0.28
+	orbit_radius = 8.2
+	auto_rotate = false
+	auto_button.text = "AUTO ROTATE"
+	_update_camera()
+
+func _update_camera() -> void:
+	if camera == null:
+		return
+	var horizontal := cos(pitch) * orbit_radius
+	camera.position = Vector3(sin(yaw) * horizontal, 0.55 + sin(pitch) * orbit_radius, cos(yaw) * horizontal)
+	camera.look_at(Vector3(0.0, 0.15, 0.0), Vector3.UP)
+
+func _process(delta: float) -> void:
+	if auto_rotate and not dragging:
+		yaw = fposmod(yaw + delta * 0.24, TAU)
+		_update_camera()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mouse_button := event as InputEventMouseButton
+		if mouse_button.button_index == MOUSE_BUTTON_LEFT:
+			dragging = mouse_button.pressed
+		elif mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_WHEEL_UP:
+			orbit_radius = maxf(5.0, orbit_radius - 0.45)
+			_update_camera()
+		elif mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			orbit_radius = minf(13.0, orbit_radius + 0.45)
+			_update_camera()
+	elif event is InputEventMouseMotion and dragging:
+		var motion := event as InputEventMouseMotion
+		yaw -= motion.relative.x * 0.008
+		pitch = clampf(pitch + motion.relative.y * 0.006, -0.12, 0.92)
+		_update_camera()
+	elif event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		dragging = touch.pressed
+		last_touch_position = touch.position
+	elif event is InputEventScreenDrag and dragging:
+		var drag := event as InputEventScreenDrag
+		yaw -= drag.relative.x * 0.008
+		pitch = clampf(pitch + drag.relative.y * 0.006, -0.12, 0.92)
+		_update_camera()
