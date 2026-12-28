@@ -58,6 +58,32 @@ func _run_regressions() -> void:
 	_expect(race_scene.find_child("ASTRIONRearPlate", true, false) is MeshInstance3D, "Hero GT must include a finished rear plate.")
 	var hero_car := race_scene.find_child("ASTRIONHeroGT", true, false) as Node3D
 	_expect(hero_car != null, "Race scene must expose the player hero GT root.")
+	var spectral_root := hero_car.find_child("SpectralGTVisualRoot", true, false) as Node3D if hero_car != null else null
+	_expect(spectral_root != null, "Hero GT must use the pinned Spectral GT RS visual asset.")
+	var spectral_model := spectral_root.find_child("SpectralGTRSModel", true, false) as Node3D if spectral_root != null else null
+	_expect(spectral_model != null, "Spectral GT RS model scene must be instantiated.")
+	var legacy_fallback := hero_car.find_child("LegacyProceduralHeroFallback", true, false) as Node3D if hero_car != null else null
+	_expect(legacy_fallback != null and not legacy_fallback.visible, "Procedural hero geometry must remain preserved but hidden behind the detailed asset.")
+	var astrion_badge := spectral_root.find_child("ASTRIONHeroRearBadge", true, false) as Label3D if spectral_root != null else null
+	_expect(astrion_badge != null and astrion_badge.text == "ASTRION", "Imported hero car must carry the ASTRION rear identity.")
+	if spectral_model != null:
+		var imported_meshes := spectral_model.find_children("*", "MeshInstance3D", true, false)
+		_expect(imported_meshes.size() > 180, "Spectral GT RS must retain its detailed multi-object mesh assembly.")
+		var triangle_count := 0
+		for imported_mesh in imported_meshes:
+			var imported_mesh_instance := imported_mesh as MeshInstance3D
+			if imported_mesh_instance.mesh != null:
+				triangle_count += imported_mesh_instance.mesh.get_faces().size() / 3
+		_expect(triangle_count > 10000 and triangle_count < 300000, "Spectral GT RS triangle budget must remain detailed but mobile-bounded.")
+		var model_animations := spectral_model.find_child("*", "AnimationPlayer", true, false) as AnimationPlayer
+		_expect(model_animations != null, "Spectral GT RS door, hood and steering animations must import.")
+		if model_animations != null:
+			var animation_names := model_animations.get_animation_list()
+			_expect(animation_names.has("Doors_PingPong"), "Spectral GT RS door animation must be preserved.")
+			_expect(animation_names.has("Hood_Service_PingPong"), "Spectral GT RS hood service animation must be preserved.")
+			_expect(animation_names.has("Steering_Input_PingPong"), "Spectral GT RS steering demonstration animation must be preserved.")
+		for pivot_name in ["SpectralFrontLeftWheelPivot", "SpectralFrontRightWheelPivot", "SpectralRearLeftWheelPivot", "SpectralRearRightWheelPivot"]:
+			_expect(spectral_model.find_child(pivot_name, true, false) is Node3D, "Spectral GT RS wheel pivot must exist: " + pivot_name)
 	var left_headlamp: SpotLight3D = hero_car.find_child("AdaptiveLEDHeadlampLeft", true, false) as SpotLight3D if hero_car != null else null
 	var right_headlamp: SpotLight3D = hero_car.find_child("AdaptiveLEDHeadlampRight", true, false) as SpotLight3D if hero_car != null else null
 	_expect(left_headlamp != null and right_headlamp != null, "Hero GT must have left and right functional adaptive LED headlamps.")
@@ -82,6 +108,6 @@ func _run_regressions() -> void:
 
 	if _failed:
 		return
-	print("ASTRION Racing regression checks passed: controls, cinematic camera, sculpted GT body, panoramic glazing, cockpit, adaptive LED headlamps and forged wheels, brake assemblies and instanced tire tread.")
+	print("ASTRION Racing regression checks passed: controls, cinematic camera, Spectral GT RS asset, imported animations, four live wheel pivots, ASTRION badge, mobile LED headlamps and procedural fallback integrity.")
 	race_scene.queue_free()
 	quit()
