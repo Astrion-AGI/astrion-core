@@ -118,3 +118,40 @@ test("recovery batch requires the persistent active-sprint index and bounded lim
   await assert.rejects(() => runActiveDmpSprints({ store: {}, workerId: "worker", handlers: {} }), /active-sprint listing/);
   await assert.rejects(() => runActiveDmpSprints({ store: { listActive: async () => [] }, workerId: "worker", handlers: {}, maxSprintsPerCycle: 11 }), /between 1 and 10/);
 });
+
+test("persists expired-lease recovery even when the retry budget leaves no runnable tasks", async () => {
+  const snapshot = createDualMissionSprint({
+    sprintId: "dmp-worker-expiry-001",
+    ownerId: owner,
+    maxConcurrency: 2,
+    createdAt: new Date(now).toISOString(),
+    founderMission: { missionId: "dmp-expiry-founder-001", tasks: [
+      { taskId: "dmp-expiry-founder-task", kind: "founder_task", objective: "Founder work.", maxAttempts: 1 }
+    ] },
+    agentImprovementMission: { missionId: "dmp-expiry-agent-001", tasks: [
+      { taskId: "dmp-expiry-agent-task", kind: "agent_task", objective: "Agent improvement.", agentRole: "FORGE", maxAttempts: 1 }
+    ] }
+  });
+  const row = { requested_by: owner, revision: 0, snapshot };
+  const store = {
+    async get() { return structuredClone(row); },
+    async save(next, expectedRevision) {
+      if (row.revision !== expectedRevision) throw new Error("DMP sprint revision conflict");
+      row.snapshot = structuredClone(next); row.revision = next.revision; return structuredClone(row);
+    }
+  };
+  const worker = createDualMissionWorker({
+    store, workerId: "dmp-expiry-worker", ownerId: owner,
+    handlers: {
+      founder_task: async () => ({ status: "running", message: "Still working." }),
+      agent_task: async () => ({ status: "running", message: "Still working." })
+    },
+    maxClaims: 2, leaseMs: 10_000
+  });
+  const first = await worker.runSprint(snapshot.sprintId, { now });
+  assert.equal(first.claimed, 2);
+  const recovered = await worker.runSprint(snapshot.sprintId, { now: now + 11_000 });
+  assert.equal(recovered.claimed, 0);
+  assert.equal(recovered.recoveredExpiredLeases, 2);
+  assert.ok(row.snapshot.tasks.every(task => task.status === "blocked" && task.lease === null));
+});
