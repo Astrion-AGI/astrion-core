@@ -369,7 +369,8 @@ export function createDmpControlBridge({
           kind: task.kind,
           status: task.status,
           attempts: task.attempts,
-          checkpoint: task.checkpoint ? { recordedAt: task.checkpoint.recordedAt, sourceHash: task.checkpoint.sourceHash } : null
+          checkpoint: task.checkpoint ? { recordedAt: task.checkpoint.recordedAt, sourceHash: task.checkpoint.sourceHash } : null,
+          latestEvidence: task.testEvidence.at(-1) ?? null
         }))
       };
     },
