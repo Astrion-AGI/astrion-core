@@ -18,7 +18,7 @@ The active development branch has moved beyond the original primitive-car protot
 
 - Original unbranded Spectral GT RS hero vehicle integrated from a pinned CC0 source asset. The detailed model retains separate paint, glass, cockpit, aero, wheels, brakes, lights and mechanical parts.
 - Procedurally assembled night-city circuit with high-rise skyline, batched warm/cyan windows, track lighting, pit complex, grandstand, landscape, foliage, start arch, barriers, racing kerbs and a rubberized racing line.
-- Original **Harbourline Grand Prix** signature circuit: approximately 1.89 km, 256 authored centerline points, banked/elevated spline, generated road/runoff/collision, four visible checkpoint gates, safety barriers and three bounded MultiMesh batches for waterfront/industrial scenery.
+- Original **Harbourline Grand Prix** signature circuit: approximately 1.89 km, 256 authored centerline points, banked/elevated spline, generated road/runoff/collision, four visible checkpoint gates, safety barriers and five bounded MultiMesh batches for waterfront/industrial scenery (towers, silos, lamps, container forms and dock pylons).
 - Persistent in-game circuit selector for Night City and Harbourline. The selected circuit is stored in `user://astrion_racing_settings.cfg`; players can switch before the race or while paused. Night City remains the default for existing installations.
 - Wet-look asphalt material pipeline with verified CC0 PBR maps prepared by CI and a procedural fallback.
 - Filmic world lighting, bounded one-shot reflection probe, and distinct desktop/mobile rendering choices.
