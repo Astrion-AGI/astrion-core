@@ -138,6 +138,7 @@ var chassis_roll := 0.0
 var player_wheel_meshes: Array[MeshInstance3D] = []
 var player_wheel_spin_pivots: Array[Node3D] = []
 var player_wheel_rest_positions: Array[Vector3] = []
+var player_wheel_suspension_velocities: Array[float] = []
 var player_front_wheel_pivots: Array[Node3D] = []
 var player_steering_wheel_control: Node3D
 var player_steering_wheel_rest_rotation := Vector3.ZERO
@@ -606,6 +607,27 @@ static func calculate_wheel_suspension_offset(longitudinal_acceleration: float, 
 	# Positive roll loads the positive-Z (left) side; negative roll loads the opposite side.
 	var lateral_load := clampf(chassis_roll_value / 0.075, -1.0, 1.0) * signf(wheel_side) * 0.055
 	return clampf(longitudinal_load + lateral_load, -0.11, 0.11)
+
+static func calculate_suspension_spring_step(current_offset: float, current_velocity: float, target_offset: float, delta: float, frequency: float = 7.0, damping_ratio: float = 0.9) -> Vector2:
+	if not is_finite(current_offset) or not is_finite(current_velocity) or not is_finite(target_offset) or not is_finite(delta) or not is_finite(frequency) or not is_finite(damping_ratio) or delta <= 0.0:
+		return Vector2(clampf(target_offset if is_finite(target_offset) else 0.0, -0.11, 0.11), 0.0)
+	var step_delta := minf(delta, 0.1)
+	var omega := TAU * clampf(frequency, 1.0, 12.0)
+	var damping := clampf(damping_ratio, 0.65, 1.2)
+	var damped_frequency := omega * sqrt(maxf(1.0 - damping * damping, 0.0001))
+	var displacement := current_offset - target_offset
+	var coefficient := (current_velocity + damping * omega * displacement) / damped_frequency
+	var phase := damped_frequency * step_delta
+	var cosine := cos(phase)
+	var sine := sin(phase)
+	var decay := exp(-damping * omega * step_delta)
+	var response := displacement * cosine + coefficient * sine
+	var next_displacement := decay * response
+	var next_velocity := decay * (-damping * omega * response - displacement * damped_frequency * sine + coefficient * damped_frequency * cosine)
+	var next_offset := target_offset + next_displacement
+	if next_offset < -0.11 or next_offset > 0.11:
+		return Vector2(clampf(next_offset, -0.11, 0.11), 0.0)
+	return Vector2(next_offset, next_velocity)
 
 static func calculate_ai_chassis_roll(lane_change_rate: float) -> float:
 	# Rival bodies lean subtly into deterministic lane transitions; clamp abrupt corrections.
@@ -2316,6 +2338,7 @@ func _group_spectral_wheel(model: Node3D, pivot_name: String, prefix: String, is
 			component.reparent(pivot, true)
 	player_wheel_spin_pivots.append(pivot)
 	player_wheel_rest_positions.append(pivot.position)
+	player_wheel_suspension_velocities.append(0.0)
 	if is_front:
 		player_front_wheel_pivots.append(pivot)
 
@@ -3823,12 +3846,14 @@ func _update_car_pose(delta: float) -> void:
 	var response := clampf(delta * 5.5, 0.0, 1.0)
 	chassis_pitch = lerpf(chassis_pitch, target_pitch, response)
 	chassis_roll = lerpf(chassis_roll, target_roll, response)
-	for wheel_index in range(mini(player_wheel_spin_pivots.size(), player_wheel_rest_positions.size())):
+	for wheel_index in range(mini(player_wheel_spin_pivots.size(), mini(player_wheel_rest_positions.size(), player_wheel_suspension_velocities.size()))):
 		var wheel_pivot := player_wheel_spin_pivots[wheel_index]
 		var rest_position := player_wheel_rest_positions[wheel_index]
 		var wheel_side := signf(rest_position.z)
-		var suspension_offset := calculate_wheel_suspension_offset(longitudinal_acceleration, chassis_roll, wheel_pivot.name.begins_with("Front"), wheel_side)
-		wheel_pivot.position.y = lerpf(wheel_pivot.position.y, rest_position.y + suspension_offset, clampf(delta * 12.0, 0.0, 1.0))
+		var suspension_target := calculate_wheel_suspension_offset(longitudinal_acceleration, chassis_roll, wheel_pivot.name.begins_with("Front"), wheel_side)
+		var spring_state := calculate_suspension_spring_step(wheel_pivot.position.y - rest_position.y, player_wheel_suspension_velocities[wheel_index], suspension_target, delta)
+		wheel_pivot.position.y = rest_position.y + spring_state.x
+		player_wheel_suspension_velocities[wheel_index] = spring_state.y
 	if player_chassis_visual != null:
 		player_chassis_visual.rotation.x = chassis_pitch
 		player_chassis_visual.rotation.z = chassis_roll
