@@ -1,0 +1,33 @@
+SPECTRAL GT RS — GAME-READY VEHICLE ASSET
+
+Source repository:
+https://github.com/JaronKBragg7337/spectral-gt-rs
+
+Source revision:
+34499c501908818a2b08e589a7aecf963343cee7
+
+Source file:
+spectral_gt_rs_game_ready.glb
+
+Pinned Git blob SHA-1:
+f5b814848453a6c75a48f5047fdadaa7bdc78969
+
+License:
+CC0 1.0 Universal (public domain dedication). The source author waives all copyright and related or neighboring rights to the extent possible. The asset may be copied, modified, distributed and used commercially without permission or attribution. Do not imply endorsement by the original author. No warranties are provided.
+
+The asset source's LICENSE file states:
+
+CC0 1.0 Universal
+
+Copyright (c) 2026 JaronKBragg7337
+
+To the extent possible under law, the person who associated CC0 with this work has waived all copyright and related or neighboring rights to this work.
+
+You can copy, modify, distribute and perform the work, even for commercial purposes, all without asking permission.
+
+This dedication does not affect patent or trademark rights, publicity or privacy rights, or other rights that may apply to particular uses of the work. The work is provided without warranties to the fullest extent permitted by applicable law. Do not imply endorsement by the author when using or citing it.
+
+Canonical legal code:
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+SPDX-License-Identifier: CC0-1.0
