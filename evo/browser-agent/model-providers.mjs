@@ -81,7 +81,7 @@ export function getProviderConfiguration({ env = process.env } = {}) {
   return { provider, supported: true, configured: Boolean(primaryKey || fallbackKey) && freeTierConfirmed, model, credentialVariable };
 }
 
-export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, maxOutputTokens = 350, responseSchema, env = process.env } = {}) {
+export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, images = [], signal, maxOutputTokens = 350, responseSchema, env = process.env } = {}) {
   const config = PROVIDERS[provider];
   if (!config) throw new TypeError("Unsupported E.V.O. model provider.");
   const primaryKey = env[config.keyEnv];
@@ -94,6 +94,13 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
   }
   const selectedModel = model || (provider === "openrouter" ? env.ASTRION_OPENROUTER_MODEL : (config.modelEnv ? env[config.modelEnv] : "")) || env.ASTRION_EVO_MODEL || config.defaultModel;
   const prompt = typeof input === "string" ? input : JSON.stringify(input);
+  if (!Array.isArray(images) || images.length > 4) throw new TypeError("Vision requests accept at most four selected frames.");
+  const safeImages = images.map(image => {
+    if (!image || !["image/jpeg", "image/png", "image/webp"].includes(image.mimeType) || typeof image.data !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(image.data) || image.data.length > 2_000_000) throw new TypeError("Video frame image is invalid or exceeds the per-frame size limit.");
+    return image;
+  });
+  if (safeImages.reduce((sum, image) => sum + image.data.length, 0) > 5_000_000) throw new TypeError("Video frame images exceed the total size limit.");
+  if (safeImages.length && provider !== "openrouter") throw new TypeError("Vision analysis is restricted to the explicitly free OpenRouter model; paid providers are not permitted.");
   if (provider === "cloudflare") {
     if (env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED !== "true") throw new Error("Cloudflare free-tier use is not explicitly confirmed; no provider request was sent.");
     const accountId = typeof env.ASTRION_CLOUDFLARE_ACCOUNT_ID === "string" ? env.ASTRION_CLOUDFLARE_ACCOUNT_ID.trim() : "";
@@ -138,7 +145,9 @@ export function buildProviderRequest({ provider = "openai", apiKey, model, instr
       model: selectedModel,
       messages: [
         { role: "system", content: instructions },
-        { role: "user", content: prompt }
+        { role: "user", content: safeImages.length
+          ? [{ type: "text", text: prompt }, ...safeImages.map(image => ({ type: "image_url", image_url: { url: "data:" + image.mimeType + ";base64," + image.data } }))]
+          : prompt }
       ],
       ...(provider === "groq" && selectedModel === "openai/gpt-oss-20b"
         ? { response_format: { type: "json_object" } }
@@ -185,7 +194,7 @@ export function extractProviderText(provider, data) {
   return "";
 }
 
-export async function requestModelPlan({ provider = "openai", apiKey, model, instructions, input, fetchImpl = fetch, signal, maxOutputTokens = 350, responseSchema, env = process.env } = {}) {
+export async function requestModelPlan({ provider = "openai", apiKey, model, instructions, input, images = [], fetchImpl = fetch, signal, maxOutputTokens = 350, responseSchema, env = process.env } = {}) {
   if (typeof instructions !== "string" || !instructions.trim()) {
     throw new TypeError("Trusted model instructions are required.");
   }
@@ -205,7 +214,7 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
   if (guardedInput.decision !== "allow_untrusted_data" || !("content" in guardedInput) || typeof guardedInput.content !== "string") {
     throw new Error("AI Security Guardian blocked provider input: " + guardedInput.reason + ".");
   }
-  const request = buildProviderRequest({ provider, apiKey, model, instructions, input: guardedInput.content, signal, maxOutputTokens, responseSchema, env });
+  const request = buildProviderRequest({ provider, apiKey, model, instructions, input: guardedInput.content, images, signal, maxOutputTokens, responseSchema, env });
   const response = await fetchImpl(request.url, request.options);
   if (!response.ok) {
     const status = response.status;
