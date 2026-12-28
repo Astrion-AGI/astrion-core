@@ -232,6 +232,13 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=abcDEF12345", maxVideos: 1 })
     });
     assert.equal(videoResearchWithoutCsrf.status, 403, "Video research must require authenticated CSRF proof.");
+
+    const invalidVideoResearch = await fetch(base + "/video-research", {
+      method: "POST",
+      headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
+      body: JSON.stringify({ targetUrl: "https://example.com", maxVideos: 1 })
+    });
+    assert.equal(invalidVideoResearch.status, 400, "Video research must reject non-video public URLs before navigation.");
     assert.match(researchResult.pages[0].contentSha256, /^[a-f0-9]{64}$/);
     for (const field of ["metadata", "headings", "tables", "structuredData"]) assert.ok(Array.isArray(researchResult.pages[0][field]));
 
