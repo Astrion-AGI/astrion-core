@@ -143,7 +143,7 @@ test("persists expired-lease recovery even when the retry budget leaves no runna
     }
   };
   const worker = createDualMissionWorker({
-    store, workerId: "dmp-expiry-worker", ownerId: owner,
+    store, workerId: "dmp-expiry-worker", ownerId: owner, capabilityRegistry,
     handlers: {
       founder_task: async () => ({ status: "running", message: "Still working." }),
       agent_task: async () => ({ status: "running", message: "Still working." })
@@ -203,4 +203,34 @@ test("one owner's failed sprint does not starve later owners in the recovery bat
   assert.equal(result.processed, 2);
   assert.equal(result.outcomes[0].status, "blocked");
   assert.equal(result.outcomes[1].completed, 2);
+});
+
+test("Mission B blocks documented-only agents while preserving founder delivery", async () => {
+  const { store, row } = fixture();
+  const documentedOnly = createCapabilityRegistry([{ role: "FORGE", implemented: false, runnable: false }]);
+  const worker = createDualMissionWorker({
+    store, workerId: "dmp-registry-worker", ownerId: owner,
+    capabilityRegistry: documentedOnly,
+    handlers: {
+      founder_task: async () => ({ status: "completed", evidence: { tests: [{ name: "founder", status: "passed" }] } }),
+      agent_task: async () => ({ status: "completed", evidence: { tests: [{ name: "agent", status: "passed" }] } })
+    },
+    guardianAuditStore: {
+      async append() { return { recordHash: "b".repeat(64) }; },
+      async verify() { return { valid: true, count: 1 }; },
+      async hasRecordHash(value) { return value === "b".repeat(64); }
+    }
+  });
+  const result = await worker.runSprint("dmp-worker-sprint-001", { now });
+  assert.equal(result.completed, 1);
+  assert.ok(result.outcomes.some(item => item.outcome === "blocked_agent_not_runnable"));
+  assert.equal(row.snapshot.tasks.find(task => task.track === "founder_delivery").status, "completed");
+  assert.equal(row.snapshot.tasks.find(task => task.track === "agent_improvement").status, "blocked");
+});
+
+test("worker refuses to run without a live capability registry", () => {
+  const { store } = fixture();
+  assert.throws(() => createDualMissionWorker({
+    store, workerId: "dmp-no-registry", ownerId: owner, handlers: {}
+  }), /live DMP capability registry/);
 });
