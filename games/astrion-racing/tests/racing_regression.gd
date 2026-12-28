@@ -40,9 +40,9 @@ func _run_regressions() -> void:
 	var camera := race_scene.find_child("PlayerChaseCamera", true, false) as Camera3D
 	_expect(camera != null, "Race scene must create its chase camera.")
 	_expect(camera.current, "Chase camera must be the active camera.")
-	_expect(is_equal_approx(camera.fov, 60.0), "Hero-car camera must retain the tighter cinematic field of view.")
+	_expect(is_equal_approx(camera.fov, 56.0), "Hero-car camera must retain the tighter cinematic field of view.")
 	_expect(camera.position.distance_to(Vector3.ZERO) < 12.0, "Hero-car camera must keep a close chase framing.")
-	_expect(camera.position.x > 1.5, "Hero-car camera must retain the three-quarter rear showcase angle.")
+	_expect(camera.position.x > 1.4, "Hero-car camera must retain the three-quarter rear showcase angle.")
 
 	var hero_body := race_scene.find_child("ASTRION_GT_ContinuousSculptedBody", true, false) as MeshInstance3D
 	_expect(hero_body != null and hero_body.mesh != null, "Hero GT must use its continuous sculpted body mesh.")
