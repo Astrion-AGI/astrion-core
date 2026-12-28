@@ -400,3 +400,10 @@
 - Added regressions for smooth initial compression, settling, rebound, deterministic replay, travel bounds and non-finite input handling.
 - This is a visual suspension refinement only; the custom bicycle model remains the physics authority. No new runtime dependencies or per-wheel raycasts were introduced.
 - Validation pending Godot 4.4.1 CI on the stacked feature branch. Galaxy A07 suspension feel and performance remain unmeasured until the next planned device acceptance test.
+
+
+## 2026-12-28 — Spectral GT RS hero framing refinement
+- Tightened the chase-camera composition by lowering the camera and bringing it closer to the vehicle, increasing the car's screen presence on mobile while retaining progressive speed and nitro pull-back.
+- Updated deterministic camera regression expectations for the new framing envelope.
+- This is a composition pass, not a claim that the scene now has photorealistic assets; city architecture, road materials and lighting still need a dedicated art-quality pass and visual validation on device.
+- Validation pending CI on `feat/racing-spectral-visual-polish`; no phone reinstall requested.
