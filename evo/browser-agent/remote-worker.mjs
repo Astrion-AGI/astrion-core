@@ -24,6 +24,11 @@ try {
     validatedSeeds.push({ ...seed, url: validated.href });
   }
   proxy = createPinnedConnectProxy();
+  const proxySockets = new Set();
+  proxy.on("connection", socket => {
+    proxySockets.add(socket);
+    socket.once("close", () => proxySockets.delete(socket));
+  });
   await new Promise((resolve, reject) => {
     proxy.once("error", reject);
     proxy.listen(0, "127.0.0.1", resolve);
@@ -161,6 +166,10 @@ try {
 
       const searchEngine = next.searchEngine || (next.source.endsWith("_search") ? next.source : null);
       const accessStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: snapshot.text });
+      if (accessStatus !== "accessible") {
+        errors.push({ url: finalUrl.href, source: next.source, error: `Skipped page with ${accessStatus} access status.` });
+        continue;
+      }
       const canonicalUrl = normalizeResearchUrl(snapshot.canonical, finalUrl.href) || finalUrl.href;
       const safeCanonical = await validateRemoteUrl(canonicalUrl);
       const pageRecord = {
@@ -237,5 +246,8 @@ try {
   process.exitCode = 1;
 } finally {
   if (browser) await browser.close();
-  if (proxy) await new Promise(resolve => proxy.close(resolve));
+  if (proxy) {
+    for (const socket of proxySockets || []) socket.destroy();
+    if (proxy.listening) await new Promise(resolve => proxy.close(resolve));
+  }
 }
