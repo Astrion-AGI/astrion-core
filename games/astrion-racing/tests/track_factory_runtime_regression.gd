@@ -85,6 +85,7 @@ func _run_regressions() -> void:
 				var expected_offset := 2.0 if offset_batch.name.begins_with("Scenery_lamp_modular") else 5.0
 				var base_transform: Transform3D = base_batch.multimesh.get_instance_transform(0)
 				var offset_transform: Transform3D = offset_batch.multimesh.get_instance_transform(0)
+				print("ASTRION scenery offset regression: %s base=%.4f adjusted=%.4f expected=%.4f" % [offset_batch.name, base_transform.origin.y, offset_transform.origin.y, expected_offset])
 				_assert(is_equal_approx(offset_transform.origin.y - base_transform.origin.y, expected_offset), "MultiMesh builder must persist the exact per-asset local offset in each instance transform.")
 		with_scenery["root"].free()
 		if offset_scenery["valid"]:
