@@ -60,6 +60,33 @@ AS $
 $;
 REVOKE ALL ON FUNCTION public.dmp_test_has_command(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.dmp_test_has_command(text) TO service_role;
+CREATE OR REPLACE FUNCTION public.dmp_test_complete_command(p_id uuid)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = pg_catalog, private
+AS $
+  UPDATE private.evo_control_commands
+     SET status='completed', completed_at=now(), lease_expires_at=NULL
+   WHERE id=p_id
+$;
+REVOKE ALL ON FUNCTION public.dmp_test_complete_command(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.dmp_test_complete_command(uuid) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.dmp_test_expire_command(p_id uuid)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = pg_catalog, private
+AS $
+  UPDATE private.evo_control_commands
+     SET status='running', claimed_at=now()-interval '3 minutes',
+         lease_expires_at=now()-interval '1 minute', attempt_count=1
+   WHERE id=p_id
+$;
+REVOKE ALL ON FUNCTION public.dmp_test_expire_command(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.dmp_test_expire_command(uuid) TO service_role;
+
 
 GRANT EXECUTE ON FUNCTION public.dmp_test_command_status(uuid) TO service_role;
 
@@ -276,31 +303,25 @@ BEGIN
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_browser_health THEN
     RAISE EXCEPTION 'Codespace lane did not exclusively claim browser_health';
   END IF;
-  UPDATE private.evo_control_commands SET status='completed',completed_at=now(),lease_expires_at=NULL
-   WHERE id=v_browser_health;
+  PERFORM public.dmp_test_complete_command(v_browser_health);
 
   v_claim := public.evo_claim_controller_command();
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_command THEN
     RAISE EXCEPTION 'Hosted controller did not claim the owner DMP command';
   END IF;
-  UPDATE private.evo_control_commands SET status='completed',completed_at=now(),lease_expires_at=NULL
-   WHERE id=v_command;
+  PERFORM public.dmp_test_complete_command(v_command);
 
   v_claim := public.evo_claim_controller_command();
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_engineering_read THEN
     RAISE EXCEPTION 'Hosted controller did not claim engineering_task_read';
   END IF;
-  UPDATE private.evo_control_commands SET status='completed',completed_at=now(),lease_expires_at=NULL
-   WHERE id=v_engineering_read;
+  PERFORM public.dmp_test_complete_command(v_engineering_read);
 
   v_claim := public.evo_claim_controller_command();
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_retry_command THEN
     RAISE EXCEPTION 'Hosted controller did not claim the second DMP command';
   END IF;
-  UPDATE private.evo_control_commands
-     SET status='running',claimed_at=now()-interval '3 minutes',
-         lease_expires_at=now()-interval '1 minute',attempt_count=1
-   WHERE id=v_retry_command;
+  PERFORM public.dmp_test_expire_command(v_retry_command);
   v_claim := public.evo_claim_controller_command();
   IF v_claim IS NOT NULL THEN
     RAISE EXCEPTION 'expired DMP command was automatically replayed';
