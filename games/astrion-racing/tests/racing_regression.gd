@@ -75,7 +75,8 @@ func _run_regressions() -> void:
 			if imported_mesh_instance.mesh != null:
 				triangle_count += int(imported_mesh_instance.mesh.get_faces().size() / 3)
 		_expect(triangle_count > 10000 and triangle_count < 300000, "Spectral GT RS triangle budget must remain detailed but mobile-bounded.")
-		var model_animations := spectral_model.find_child("*", "AnimationPlayer", true, false) as AnimationPlayer
+		var imported_animation_players := spectral_model.find_children("*", "AnimationPlayer", true, false)
+		var model_animations: AnimationPlayer = imported_animation_players[0] as AnimationPlayer if not imported_animation_players.is_empty() else null
 		_expect(model_animations != null, "Spectral GT RS door, hood and steering animations must import.")
 		if model_animations != null:
 			var animation_names := model_animations.get_animation_list()
