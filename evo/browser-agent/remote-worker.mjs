@@ -162,7 +162,7 @@ try {
     ok: pages.length > 0,
     pagesVisited: pages.length,
     totalTextChars,
-    errors: errors.length,
+    errors: errors.slice(0, 5),
     titles: pages.map(item => item.title)
   }));
   if (pages.length === 0) process.exitCode = 1;
