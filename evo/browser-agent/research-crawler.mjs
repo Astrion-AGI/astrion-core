@@ -123,6 +123,12 @@ export function buildResearchSeeds(targetUrl, researchQuery) {
     const startpageUrl = new URL("https://www.startpage.com/sp/search");
     startpageUrl.searchParams.set("query", query);
     seeds.push({ url: startpageUrl.href, source: "startpage_search", query });
+    const youtubeUrl = new URL("https://www.youtube.com/results");
+    youtubeUrl.searchParams.set("search_query", query);
+    seeds.push({ url: youtubeUrl.href, source: "youtube_video_search", query });
+    const twitchUrl = new URL("https://www.twitch.tv/search");
+    twitchUrl.searchParams.set("term", query);
+    seeds.push({ url: twitchUrl.href, source: "twitch_channel_search", query });
   }
   if (target) seeds.push({ url: target, source: "user_supplied_start_url" });
   return seeds;
