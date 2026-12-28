@@ -1082,7 +1082,7 @@ func _build_harbourline_scenery_catalog() -> Dictionary:
 		"foundry_silo": silo,
 		"district_lamp": lamp,
 		"container_stack": container,
-		"dock_pylon": crane
+		"dock_pylon": pylon
 	}
 func _build_harbourline_checkpoint_visuals(circuit_root: Node3D) -> void:
 	var markers := circuit_root.get_node_or_null("GeneratedCheckpointGates")
