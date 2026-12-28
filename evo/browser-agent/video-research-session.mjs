@@ -1,6 +1,6 @@
 import { runResearchSession } from "./research-session.mjs";
 import {
-  buildGameplayAnalysisPrompt, parseVideoTarget, parseYoutubePlayerResponse,
+  buildGameplayAnalysisPrompt, buildVideoResearchQuery, parseVideoTarget, parseYoutubePlayerResponse,
   parseYoutubeTranscriptXml, parseWebVttTranscript, sampleVideoFrameTimes,
   requestFreeVisionAnalysis
 } from "./video-research.mjs";
@@ -104,7 +104,7 @@ export async function runVideoResearchSession({
   if (cleanTarget && !parseVideoTarget(cleanTarget)) throw new Error("The direct URL must be a supported public YouTube or Twitch video, clip or channel.");
   const limit = Math.max(1, Math.min(2, Math.trunc(Number(maxVideos) || 2)));
   const discoveryQuery = cleanQuery ? buildGameplayAnalysisPrompt({ query: cleanQuery, videos: [], transcripts: [] }).slice(0, 240) : "";
-  const searchQuery = cleanQuery ? '(site:youtube.com/watch OR site:youtu.be OR site:twitch.tv/videos OR site:clips.twitch.tv) ' + cleanQuery : "";
+  const searchQuery = cleanQuery ? buildVideoResearchQuery(cleanQuery) : "";
   const discovery = await runResearchSession({
     context,
     query: searchQuery,
