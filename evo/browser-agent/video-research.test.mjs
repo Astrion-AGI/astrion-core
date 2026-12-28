@@ -40,3 +40,9 @@ test("ranks title matches above unrelated videos", () => {
   assert.ok(rankVideoCandidate({ platform: "youtube", title: "Asphalt Legends handling guide" }, "Asphalt handling") >
     rankVideoCandidate({ platform: "twitch", title: "Cooking stream" }, "Asphalt handling"));
 });
+
+
+test("parses YouTube XML timed-text captions", () => {
+  const cues = parseCaptionDocument('<transcript><text start="0" dur="1">Welcome &amp; race</text><text start="1" dur="1">Brake now</text></transcript>');
+  assert.deepEqual(cues, ["Welcome & race", "Brake now"]);
+});
