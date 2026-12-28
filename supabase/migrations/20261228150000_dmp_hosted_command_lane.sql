@@ -212,7 +212,7 @@ BEGIN
   IF p_command <> ALL(ARRAY[
     'workspace_status','workspace_read','workspace_apply','workspace_test',
     'code_generate','code_repair',
-    'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
+    'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart','browser_health',
     'engineering_task_create','engineering_task_get','engineering_task_read','engineering_task_transition',
     'engineering_task_attach','engineering_task_approve',
     'github_dispatch_racing_proposal','github_racing_proposal_status',
@@ -223,9 +223,9 @@ BEGIN
   IF p_payload IS NULL OR jsonb_typeof(p_payload) <> 'object' OR octet_length(p_payload::text) > 2000000 THEN
     RAISE EXCEPTION 'Workspace command payload is invalid or too large.' USING errcode = '22023';
   END IF;
-  IF p_command IN ('codespaces_status','codespaces_start','codespaces_stop','codespaces_restart')
+  IF p_command IN ('codespaces_status','codespaces_start','codespaces_stop','codespaces_restart','browser_health')
      AND p_payload <> '{}'::jsonb THEN
-    RAISE EXCEPTION 'Codespaces lifecycle commands accept no caller-supplied payload.' USING errcode = '22023';
+    RAISE EXCEPTION 'Codespaces lifecycle and browser health commands accept no caller-supplied payload.' USING errcode = '22023';
   END IF;
 
   -- No implicit Codespaces wake: only an explicit owner lifecycle command may start it.
@@ -252,7 +252,7 @@ DECLARE
     'github_pulls','github_workflows','navigate','plan','prepare','execute',
     'code_generate','code_repair','engineering_task_create','engineering_task_get',
     'engineering_task_read','engineering_task_transition','engineering_task_attach',
-    'engineering_task_approve','browser_health',
+    'engineering_task_approve',
     'dmp_start','dmp_resume','dmp_status'
   ]::text[];
 BEGIN
