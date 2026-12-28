@@ -229,7 +229,6 @@ export async function runVideoResearchSession({
         segments: captionResult.transcript.segments.slice(0, 100)
       });
       const capturedSoFar = frameSets.reduce((sum, item) => sum + item.frames.length, 0);
-      const remainingVideos = Math.max(1, Math.min(limit, orderedCandidates.length) - Math.max(0, videos.length - 1));
       const frameBudget = Math.min(3, 6 - capturedSoFar);
       const frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
       if (frames.length) frameSets.push({ videoUrl: safeUrl.href, frames });
