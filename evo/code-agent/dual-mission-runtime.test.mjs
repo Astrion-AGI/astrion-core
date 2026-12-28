@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   createDualMissionSprint, createAgentImprovementMission, createDmpSprintFromFounderTask, claimRunnableTasks, checkpointSprintTask, completeSprintTask,
   verifySprintCheckpoint, transitionSprintTask, createCapabilityRegistry, renewSprintTaskLease,
-  selectNextAgentImprovement, verifySprintSnapshot, DMP_RUNTIME_POLICY
+  selectNextAgentImprovement, verifySprintSnapshot, verifyPersistedSprintCompletionReceipts, DMP_RUNTIME_POLICY
 } from "./dual-mission-runtime.mjs";
 import { reviewDmpTaskCompletion } from "../security/dmp-guardian.mjs";
 
@@ -128,17 +128,29 @@ test("task completion is impossible without an independently issued GUARDIAN rec
     evidence, now: at + 1
   }), /fabricated/);
   const hashes = new Set();
+  const records = new Map();
   const auditStore = {
-    async append() { const recordHash = "a".repeat(64); hashes.add(recordHash); return { recordHash }; },
+    async append(event) {
+      const recordHash = "a".repeat(64); hashes.add(recordHash);
+      records.set(recordHash, { schemaVersion: 1, sprintId: event.sprintId, event });
+      return { recordHash };
+    },
     async verify() { return { valid: true, count: hashes.size, head: "a".repeat(64) }; },
-    async hasRecordHash(value) { return hashes.has(value); }
+    async hasRecordHash(value) { return hashes.has(value); },
+    async getRecordByHash(value, sprint) { const record = records.get(value); return record?.sprintId === sprint ? structuredClone(record) : null; }
   };
   const guardianReceipt = await reviewDmpTaskCompletion({ task, evidence, auditStore, sprintId: "dmp-sprint-test-001" });
   const next = await completeSprintTask(first.sprint, {
     taskId: claim.taskId, workerId: "worker-1", leaseToken: claim.lease.token,
-    evidence, guardianReceipt, message: "GUARDIAN verified completion.", now: at + 1
+    evidence, guardianReceipt, auditStore, message: "GUARDIAN verified completion.", now: at + 1
   });
-  assert.equal(next.tasks.find(item => item.taskId === claim.taskId).status, "completed");
+  const completedTask = next.tasks.find(item => item.taskId === claim.taskId);
+  assert.equal(completedTask.status, "completed");
+  assert.equal(completedTask.guardianReceipt.auditRecordHash, guardianReceipt.auditRecordHash);
+  assert.deepEqual(await verifyPersistedSprintCompletionReceipts(structuredClone(next), auditStore), { valid: true, count: 1 });
+  const tampered = structuredClone(next);
+  tampered.tasks.find(item => item.taskId === claim.taskId).guardianReceipt.auditRecordHash = "b".repeat(64);
+  await assert.rejects(() => verifyPersistedSprintCompletionReceipts(tampered, auditStore), /mismatched|chain/);
 });
 
 test("capability registry distinguishes runnable agents from documented-only roles", () => {
