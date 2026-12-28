@@ -1,0 +1,34 @@
+name: ASTRION DMP runtime tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "evo/code-agent/dual-mission-runtime.mjs"
+      - "evo/code-agent/dual-mission-runtime.test.mjs"
+      - ".github/workflows/dmp-runtime-tests.yml"
+  push:
+    branches: [feat/dmp-runtime-foundation]
+    paths:
+      - "evo/code-agent/dual-mission-runtime.mjs"
+      - "evo/code-agent/dual-mission-runtime.test.mjs"
+      - ".github/workflows/dmp-runtime-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  dmp-runtime:
+    name: DMP deterministic runtime tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Run DMP runtime tests
+        run: node --test evo/code-agent/dual-mission-runtime.test.mjs
