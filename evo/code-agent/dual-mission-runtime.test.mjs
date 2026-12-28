@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createDualMissionSprint, createAgentImprovementMission, claimRunnableTasks, checkpointSprintTask, completeSprintTask,
+  createDualMissionSprint, createAgentImprovementMission, createDmpSprintFromFounderTask, claimRunnableTasks, checkpointSprintTask, completeSprintTask,
   verifySprintCheckpoint, transitionSprintTask, createCapabilityRegistry,
   selectNextAgentImprovement, verifySprintSnapshot, DMP_RUNTIME_POLICY
 } from "./dual-mission-runtime.mjs";
@@ -244,4 +244,32 @@ test("Mission B fails closed when no implemented runnable agent exists", () => {
     registry, missionId: "agent-maintenance-none", taskId: "agent-task-none",
     objective: "Improve an agent."
   }), /No implemented and runnable/);
+});
+
+test("DMP creates both missions from one founder task and automatically selects the next runnable agent", () => {
+  const registry = createCapabilityRegistry([
+    { role: "EVO_BROWSER", implemented: true, runnable: true, entrypoint: "evo/browser-agent/control-worker.mjs" },
+    { role: "EVO_CODE", implemented: true, runnable: true, entrypoint: "evo/code-agent/engineering-orchestrator.mjs" },
+    { role: "NOVA", implemented: false, runnable: false }
+  ]);
+  const result = createDmpSprintFromFounderTask({
+    sprintId: "dmp-sprint-auto-001",
+    ownerId: "00000000-0000-4000-8000-000000000001",
+    founderMission: {
+      missionId: "founder-mission-auto-001",
+      tasks: [{ taskId: "founder-task-auto-001", objective: "Complete the founder's requested task.", kind: "engineering_task" }]
+    },
+    registry,
+    agentImprovementMissionId: "agent-mission-auto-001",
+    agentImprovementTaskId: "agent-task-auto-001",
+    agentImprovementObjective: "Prepare an improvement for the next runnable agent.",
+    cursor: 1,
+    agentImprovementKind: "engineering_task"
+  });
+  assert.equal(result.sprint.tasks.length, 2);
+  assert.equal(result.sprint.tasks.filter(task => task.track === "founder_delivery").length, 1);
+  assert.equal(result.sprint.tasks.filter(task => task.track === "agent_improvement").length, 1);
+  assert.equal(result.selectedAgentRole, "EVO_CODE");
+  assert.deepEqual(result.skippedAgentRoles, [{ role: "NOVA", reason: "documented_only" }]);
+  assert.equal(result.sprint.rotationCursor, 0);
 });
