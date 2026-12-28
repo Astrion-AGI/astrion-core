@@ -20,6 +20,7 @@ on:
       - "evo/security/dmp-guardian-process.mjs"
       - "evo/security/dmp-guardian-process.test.mjs"
       - "evo/security/dmp-guardian-worker.mjs"
+      - "evo/security/dmp-guardian-test-worker.mjs"
       - "evo/security/dmp-guardian-audit-store.mjs"
       - "evo/security/dmp-guardian-audit-store.test.mjs"
       - "evo/security/agent-sentry.mjs"
@@ -148,6 +149,7 @@ jobs:
           node --check evo/security/dmp-guardian-audit-store.mjs
           node --check evo/security/dmp-guardian-process.mjs
           node --check evo/security/dmp-guardian-worker.mjs
+          node --check evo/security/dmp-guardian-test-worker.mjs
           node --check evo/security/agent-sentry.mjs
           node --check evo/security/sentry-worker-health.mjs
           node --check evo/code-agent/dual-mission-runtime.mjs
