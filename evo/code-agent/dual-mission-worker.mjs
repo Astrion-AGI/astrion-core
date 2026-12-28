@@ -1,0 +1,167 @@
+import {
+  claimRunnableTasks, checkpointSprintTask, completeSprintTask,
+  transitionSprintTask, verifySprintCheckpoint
+} from "./dual-mission-runtime.mjs";
+import { reviewDmpTaskCompletion } from "../security/dmp-guardian.mjs";
+
+const ACTIVE = new Set(["leased", "running"]);
+function required(value, label, max = 128) {
+  if (typeof value !== "string" || !value.trim() || value.length > max) throw new Error(label + " is missing or invalid.");
+  return value.trim();
+}
+function clone(value) { return structuredClone(value); }
+function isCurrentLease(task, workerId, leaseToken, now) {
+  return task && ACTIVE.has(task.status) && task.lease?.workerId === workerId &&
+    task.lease?.token === leaseToken && task.lease.expiresAt > now;
+}
+function isConflict(error) {
+  const message = String(error?.message || error).toLowerCase();
+  return error?.statusCode === 409 || message.includes("revision conflict") ||
+    message.includes("serialization failure") || message.includes("40001");
+}
+
+export function createDualMissionWorker({
+  store, workerId, ownerId, handlers, guardianAuditStore,
+  maxClaims = 2, leaseMs = 120_000, conflictRetries = 3
+} = {}) {
+  const worker = required(workerId, "DMP worker ID");
+  const owner = required(ownerId, "DMP owner UUID");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(owner)) throw new Error("DMP worker owner must be a UUID.");
+  if (!store || typeof store.get !== "function" || typeof store.save !== "function") throw new Error("A persistent DMP sprint store is required.");
+  if (!handlers || typeof handlers !== "object" || Array.isArray(handlers)) throw new Error("An explicit DMP task-handler registry is required.");
+  if (!Number.isInteger(maxClaims) || maxClaims < 1 || maxClaims > 16) throw new Error("DMP worker claim limit is invalid.");
+  if (!Number.isInteger(conflictRetries) || conflictRetries < 1 || conflictRetries > 5) throw new Error("DMP conflict retry limit is invalid.");
+  if (!Number.isFinite(leaseMs) || leaseMs < 1000 || leaseMs > 15 * 60_000) throw new Error("DMP worker lease duration is invalid.");
+
+  async function persistTaskMutation(sprintId, taskId, leaseToken, now, mutate) {
+    for (let attempt = 0; attempt < conflictRetries; attempt++) {
+      const row = await store.get(sprintId, owner);
+      const task = row?.snapshot?.tasks?.find(item => item.taskId === taskId);
+      if (!isCurrentLease(task, worker, leaseToken, now)) {
+        return { status: task?.status ?? "missing", persisted: false, reason: "lease_no_longer_owned" };
+      }
+      const next = await mutate(row.snapshot, task);
+      try {
+        const saved = await store.save(next, row.revision, owner);
+        return { status: next.tasks.find(item => item.taskId === taskId).status, persisted: true, revision: saved?.revision ?? next.revision };
+      } catch (error) {
+        if (!isConflict(error) || attempt === conflictRetries - 1) throw error;
+      }
+    }
+    throw new Error("DMP sprint update exhausted its bounded conflict retries.");
+  }
+
+  async function executeClaim(sprintId, claim, now) {
+    const row = await store.get(sprintId, owner);
+    const task = row?.snapshot?.tasks?.find(item => item.taskId === claim.taskId);
+    if (!isCurrentLease(task, worker, claim.lease.token, now)) {
+      return { taskId: claim.taskId, track: claim.track, status: task?.status ?? "missing", outcome: "skipped_stale_lease" };
+    }
+    const handler = handlers[task.kind];
+    if (typeof handler !== "function") {
+      const saved = await persistTaskMutation(sprintId, task.taskId, claim.lease.token, now, snapshot =>
+        transitionSprintTask(snapshot, {
+          taskId: task.taskId, workerId: worker, leaseToken: claim.lease.token,
+          to: "blocked", message: "No registered handler for task kind " + task.kind + ".", now
+        }));
+      return { taskId: task.taskId, track: task.track, status: saved.status, outcome: "blocked_no_handler" };
+    }
+
+    try {
+      const result = await handler(Object.freeze(clone(task)), Object.freeze({
+        workerId: worker, ownerId: owner, sprintId, checkpoint: clone(task.checkpoint),
+        verifyCheckpoint: () => verifySprintCheckpoint(task)
+      }));
+      if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("DMP handler returned an invalid result.");
+      if (result.status === "checkpointed") {
+        const saved = await persistTaskMutation(sprintId, task.taskId, claim.lease.token, now, snapshot =>
+          checkpointSprintTask(snapshot, {
+            taskId: task.taskId, workerId: worker, leaseToken: claim.lease.token,
+            checkpoint: result.checkpoint, now
+          }));
+        return { taskId: task.taskId, track: task.track, status: saved.status, outcome: "checkpointed" };
+      }
+      if (result.status === "completed") {
+        if (!guardianAuditStore) throw new Error("DMP GUARDIAN audit store is unavailable; completion is blocked.");
+        const guardianReceipt = await reviewDmpTaskCompletion({ task, evidence: result.evidence, auditStore: guardianAuditStore });
+        const saved = await persistTaskMutation(sprintId, task.taskId, claim.lease.token, now, snapshot =>
+          completeSprintTask(snapshot, {
+            taskId: task.taskId, workerId: worker, leaseToken: claim.lease.token,
+            evidence: result.evidence, guardianReceipt, message: result.message, now
+          }));
+        return { taskId: task.taskId, track: task.track, status: saved.status, outcome: "completed_guardian_verified" };
+      }
+      if (result.status === "running" || result.status === "blocked" || result.status === "failed") {
+        const saved = await persistTaskMutation(sprintId, task.taskId, claim.lease.token, now, snapshot =>
+          transitionSprintTask(snapshot, {
+            taskId: task.taskId, workerId: worker, leaseToken: claim.lease.token,
+            to: result.status, message: result.message || ("Handler returned " + result.status + "."), evidence: result.evidence ?? null, now
+          }));
+        return { taskId: task.taskId, track: task.track, status: saved.status, outcome: result.status };
+      }
+      throw new Error("DMP handler returned an unsupported status.");
+    } catch (error) {
+      const message = String(error?.message || error).slice(0, 500);
+      try {
+        const saved = await persistTaskMutation(sprintId, task.taskId, claim.lease.token, now, snapshot =>
+          transitionSprintTask(snapshot, {
+            taskId: task.taskId, workerId: worker, leaseToken: claim.lease.token,
+            to: "blocked", message: "GUARDIAN or task handler blocked completion: " + message, now
+          }));
+        return { taskId: task.taskId, track: task.track, status: saved.status, outcome: "blocked", reason: message };
+      } catch (persistError) {
+        return { taskId: task.taskId, track: task.track, status: "unverified", outcome: "persistence_blocked", reason: String(persistError?.message || persistError).slice(0, 300) };
+      }
+    }
+  }
+
+  return Object.freeze({
+    async runSprint(sprintId, { now = Date.now() } = {}) {
+      const id = required(sprintId, "DMP sprint ID", 64);
+      if (!Number.isFinite(now)) throw new Error("DMP worker clock value is invalid.");
+      let row = await store.get(id, owner);
+      let claims = row.snapshot.tasks
+        .filter(task => isCurrentLease(task, worker, task.lease?.token, now))
+        .slice(0, maxClaims)
+        .map(task => ({ taskId: task.taskId, track: task.track, lease: clone(task.lease), checkpoint: clone(task.checkpoint) }));
+
+      if (claims.length === 0) {
+        const scheduled = claimRunnableTasks(row.snapshot, { workerId: worker, now, leaseMs, maxClaims });
+        if (scheduled.claimed.length === 0) {
+          return { sprintId: id, claimed: 0, completed: 0, outcomes: [], revision: row.revision };
+        }
+        try {
+          const saved = await store.save(scheduled.sprint, row.revision, owner);
+          row = saved?.snapshot ? saved : { ...row, snapshot: scheduled.sprint, revision: scheduled.sprint.revision };
+          claims = scheduled.claimed;
+        } catch (error) {
+          if (!isConflict(error)) throw error;
+          row = await store.get(id, owner);
+          claims = row.snapshot.tasks
+            .filter(task => isCurrentLease(task, worker, task.lease?.token, now))
+            .slice(0, maxClaims)
+            .map(task => ({ taskId: task.taskId, track: task.track, lease: clone(task.lease), checkpoint: clone(task.checkpoint) }));
+          if (claims.length === 0) return { sprintId: id, claimed: 0, completed: 0, outcomes: [], revision: row.revision, conflictRecovered: true };
+        }
+      }
+
+      const outcomes = await Promise.all(claims.map(claim => executeClaim(id, claim, now)));
+      return {
+        sprintId: id,
+        claimed: claims.length,
+        completed: outcomes.filter(item => item.outcome === "completed_guardian_verified").length,
+        outcomes,
+        revision: (await store.get(id, owner)).revision
+      };
+    }
+  });
+}
+
+export const DMP_WORKER_POLICY = Object.freeze({
+  maxConcurrency: 16,
+  maxConflictRetries: 5,
+  requiresPersistentStore: true,
+  requiresIndependentGuardianAuditStore: true,
+  parallelTaskExecution: true,
+  noPrivilegedRepositoryOperations: true
+});
