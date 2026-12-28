@@ -8,9 +8,14 @@ on:
         required: true
         type: string
       max_text_chars:
-        description: Maximum extracted text length (1000–12000)
+        description: Maximum total extracted text length (1000–12000)
         required: false
         default: "8000"
+        type: string
+      max_pages:
+        description: Maximum public HTML pages to inspect (1–12)
+        required: false
+        default: "5"
         type: string
 
 permissions:
@@ -23,7 +28,7 @@ concurrency:
 jobs:
   inspect-public-page:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Check out ASTRION
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -43,6 +48,7 @@ jobs:
         env:
           EVO_TARGET_URL: ${{ inputs.target_url }}
           EVO_MAX_TEXT_CHARS: ${{ inputs.max_text_chars }}
+          EVO_MAX_PAGES: ${{ inputs.max_pages }}
         run: node remote-worker.mjs
       - name: Save inspection result
         id: upload
