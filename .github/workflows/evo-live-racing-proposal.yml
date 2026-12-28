@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   reviewed-racing-proposal:
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || github.event_name == 'push' || github.event_name == 'schedule'
+    if: ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || github.event_name == 'push' || github.event_name == 'schedule') && vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
