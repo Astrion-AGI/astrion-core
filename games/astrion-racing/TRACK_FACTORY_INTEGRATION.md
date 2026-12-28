@@ -15,7 +15,8 @@ These utilities are an isolated production foundation. The live oval scene remai
 - The output preserves each authored anchor at segment boundaries and wraps smoothly across the start/finish seam.
 - Checkpoint and sector indices are remapped exactly into the denser sample space, preserving race-marker positions for downstream consumers.
 - Output is capped at 20,000 samples and carries both source-route and sampling-settings fingerprints.
-- The sampler is data-only. Geometry consumers may opt into its denser centerline after validating checkpoint mapping, AI path continuity and collision costs; the authored TrackDefinition remains unchanged.
+- `TrackMeshGenerator.build_road(definition, subdivisions_per_segment)` now accepts an opt-in subdivision count (1–16); the default remains 1 for compatibility. Values above 1 build both render and collision geometry from the same spline-resampled centerline, while retaining the authored route fingerprint. The regression suite covers four subdivisions and matching collision density.
+- The sampler is data-only. Other geometry consumers may opt into its denser centerline after validating checkpoint mapping, AI path continuity and collision costs; the authored TrackDefinition remains unchanged.
 
 ## Generated road
 `TrackMeshGenerator.build_road(definition)` returns:
