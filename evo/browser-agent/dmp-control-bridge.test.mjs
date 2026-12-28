@@ -49,7 +49,7 @@ function fixture({ proposalAttached = true, testsPass = true } = {}) {
       if (!row || row.requested_by !== requestedOwner || row.revision !== expected) throw new Error("revision conflict");
       row.snapshot = structuredClone(next); row.revision = next.revision; return structuredClone(row);
     },
-    async listActive(limit = 10) { return [...sprint.values()].filter(row => row.snapshot.tasks.some(task => ["queued", "leased", "running", "checkpointed"].includes(task.status))).slice(0, limit).map(structuredClone); }
+    async listActive(limit = 10) { return [...sprint.values()].filter(row => row.snapshot.tasks.some(task => ["queued", "leased", "running", "checkpointed"].includes(task.status))).slice(0, limit).map(row => structuredClone(row)); }
   };
   const guardianAuditStore = {
     async append(record) {
