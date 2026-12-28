@@ -189,7 +189,7 @@ test("shared provider boundary rejects credential-like model output", async () =
       ok: true,
       json: async () => ({ choices: [{ message: { content: "Leaked token: ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdef" } }] })
     })
-  }), /Guardian blocked provider output: possible_credential_material/);
+  }), /ASTRION GUARDIAN blocked groq output: possible_credential_material/);
 });
 
 
