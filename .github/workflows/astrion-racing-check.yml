@@ -319,6 +319,36 @@ jobs:
           grep -F "ASTRION rendered-frame visual smoke test passed" /tmp/godot-render.log
           test -s build/astrion-racing-visual-smoke.png
 
+      - name: Capture Harbourline preview with software OpenGL
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASTRION_HARBOURLINE_CAPTURE_PATH="$GITHUB_WORKSPACE/build/astrion-harbourline-preview.png" \
+            xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" \
+              env LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+              godot --verbose --audio-driver Dummy --path games/astrion-racing --rendering-method gl_compatibility \
+                --resolution 1280x720 --windowed --script res://tests/render_capture_harbourline.gd \
+                2>&1 | tee /tmp/godot-harbourline-render.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline render capture exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline render capture failed' /tmp/godot-harbourline-render.log; then
+            echo "::error::Godot reported a Harbourline render capture failure"
+            exit 1
+          fi
+          grep -F "ASTRION Harbourline rendered-frame smoke test passed" /tmp/godot-harbourline-render.log
+          test -s build/astrion-harbourline-preview.png
+
+      - name: Upload Harbourline preview diagnostic
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrion-harbourline-preview
+          path: build/astrion-harbourline-preview.png
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload rendered-frame diagnostic
         uses: actions/upload-artifact@v4
         with:
