@@ -12,7 +12,7 @@ import { validateCodeTask } from "../code-agent/write-policy.mjs";
 import { extractReviewExcerpts } from "../code-agent/source-excerpts.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, assertReviewedArtifactBinding } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
-import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
+import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc, startCommandLeaseHeartbeat } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
 import { createGitHubActionsCommandHandler } from "./github-actions-command.mjs";
@@ -367,12 +367,24 @@ try {
         if (remaining > 0) await sleep(Math.min(POLL_INTERVAL_MS, remaining));
         continue;
       }
+      const stopHeartbeat = startCommandLeaseHeartbeat({
+        commandId: row.id,
+        renew: async (id) => request("rpc/evo_heartbeat_command", { p_id: id }),
+        onLeaseLost: () => console.error("E.V.O. command lease was lost; completion will be accepted only if this worker still owns the running row."),
+        onError: (error) => console.error("E.V.O. command lease heartbeat failed:", String(error?.message || error).slice(0, 200))
+      });
       try {
-        const result = await execute(row);
-        await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
-      } catch (error) {
-        const message = String(error?.message || error).slice(0, 500);
-        await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
+        try {
+          const result = await execute(row);
+          const completed = await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
+          if (completed !== true) console.error("E.V.O. command completion was rejected; the lease may have expired or been recovered.");
+        } catch (error) {
+          const message = String(error?.message || error).slice(0, 500);
+          const completed = await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
+          if (completed !== true) console.error("E.V.O. command failure could not be recorded because its lease is no longer active.");
+        }
+      } finally {
+        await stopHeartbeat();
       }
     } catch (error) {
       console.error("E.V.O. control poll failed:", String(error?.message || error).slice(0, 200));
