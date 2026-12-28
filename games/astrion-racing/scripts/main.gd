@@ -609,11 +609,15 @@ static func calculate_wheel_suspension_offset(longitudinal_acceleration: float, 
 	return clampf(longitudinal_load + lateral_load, -0.11, 0.11)
 
 static func calculate_suspension_spring_step(current_offset: float, current_velocity: float, target_offset: float, delta: float, frequency: float = 7.0, damping_ratio: float = 0.9) -> Vector2:
-	if not is_finite(current_offset) or not is_finite(current_velocity) or not is_finite(target_offset) or not is_finite(delta) or not is_finite(frequency) or not is_finite(damping_ratio) or delta <= 0.0:
+	if not is_finite(current_offset) or not is_finite(current_velocity) or not is_finite(target_offset):
 		return Vector2(clampf(target_offset if is_finite(target_offset) else 0.0, -0.11, 0.11), 0.0)
+	if not is_finite(delta) or not is_finite(frequency) or not is_finite(damping_ratio):
+		return Vector2(clampf(current_offset, -0.11, 0.11), 0.0)
+	if delta <= 0.0:
+		return Vector2(clampf(current_offset, -0.11, 0.11), current_velocity)
 	var step_delta := minf(delta, 0.1)
 	var omega := TAU * clampf(frequency, 1.0, 12.0)
-	var damping := clampf(damping_ratio, 0.65, 1.2)
+	var damping := clampf(damping_ratio, 0.65, 0.98)
 	var damped_frequency := omega * sqrt(maxf(1.0 - damping * damping, 0.0001))
 	var displacement := current_offset - target_offset
 	var coefficient := (current_velocity + damping * omega * displacement) / damped_frequency
