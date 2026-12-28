@@ -3670,7 +3670,7 @@ static func format_sector_delta(live_time: float, best_time: float) -> String:
 		return "--"
 	var delta := calculate_sector_delta(live_time, best_time)
 	var sign := "+" if delta >= 0.0 else "-"
-	return sign + String.num(absf(delta), 2)
+	return sign + ("%.2f" % absf(delta))
 
 func _record_sector_crossings(previous_angle: float, current_angle: float) -> void:
 	var previous_sequence := int(floor(maxf(previous_angle, 0.0) / (TAU / 3.0)))
