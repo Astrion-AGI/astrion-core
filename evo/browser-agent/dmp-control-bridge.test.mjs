@@ -29,7 +29,7 @@ function fixture({ proposalAttached = true, testsPass = true } = {}) {
     },
     async save(next, expected) {
       const row = engineering.get(next.taskId);
-      if (!row || row.revision !== expected) throw new Error("revision conflict");
+      if (!row || row.revision !== expected || next.revision !== expected + 1) throw new Error("revision conflict");
       row.snapshot = structuredClone(next); row.revision = next.revision; return structuredClone(row);
     }
   };
@@ -133,10 +133,11 @@ test("resumes after owner approval, runs tests and Guardian-verifies both missio
     const executing = transitionEngineeringTask(stored.snapshot, {
       to: "executing", actor: "owner", message: "Owner approved the reviewed proposal."
     });
-    const testing = transitionEngineeringTask(executing, {
+    const savedExecuting = await engineeringTaskStore.save(executing, stored.revision);
+    const testing = transitionEngineeringTask(savedExecuting.snapshot, {
       to: "testing", actor: "evo", message: "Owner-approved workspace changes were applied."
     });
-    await engineeringTaskStore.save(testing, stored.revision);
+    await engineeringTaskStore.save(testing, savedExecuting.revision);
   }
   const resumed = await bridge.resume("dmp-bridge-resume-001", { now: Date.now() + 301_000 });
   assert.equal(resumed.completed, 2);
