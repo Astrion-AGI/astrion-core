@@ -11,6 +11,9 @@ func _initialize() -> void:
 	_assert(result["valid"], "Existing oval fixture must satisfy the TrackDefinition contract: %s" % str(result["errors"]))
 	_assert(result["sample_count"] == SAMPLE_COUNT, "Oval fixture must preserve its deterministic sample count.")
 	_assert(Route.fingerprint(oval) == Route.fingerprint(_make_oval_definition()), "A fixed route definition must produce a stable fingerprint.")
+	var changed_markers := oval.duplicate(true)
+	changed_markers["checkpoints"] = [0, 40, 64, 96]
+	_assert(Route.fingerprint(oval) != Route.fingerprint(changed_markers), "Changing race markers must invalidate the route fingerprint.")
 
 	var invalid_width := oval.duplicate(true)
 	invalid_width["road_width"] = 100.0
