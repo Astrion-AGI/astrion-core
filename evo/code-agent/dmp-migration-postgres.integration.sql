@@ -50,6 +50,17 @@ AS $$
   SELECT status FROM private.evo_control_commands WHERE id = p_id
 $$;
 REVOKE ALL ON FUNCTION public.dmp_test_command_status(uuid) FROM PUBLIC, anon, authenticated;
+CREATE OR REPLACE FUNCTION public.dmp_test_has_command(p_command text)
+RETURNS boolean
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = pg_catalog, private
+AS $
+  SELECT EXISTS (SELECT 1 FROM private.evo_control_commands WHERE command = p_command)
+$;
+REVOKE ALL ON FUNCTION public.dmp_test_has_command(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.dmp_test_has_command(text) TO service_role;
+
 GRANT EXECUTE ON FUNCTION public.dmp_test_command_status(uuid) TO service_role;
 
 CREATE TEMP TABLE dmp_test_state(command_id uuid, browser_health_id uuid, engineering_read_id uuid, retry_command_id uuid);
@@ -254,7 +265,7 @@ DECLARE
   v_status text;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','service_role',true);
-  IF EXISTS (SELECT 1 FROM private.evo_control_commands WHERE command='codespaces_start') THEN
+  IF public.dmp_test_has_command('codespaces_start') THEN
     RAISE EXCEPTION 'ordinary/DMP enqueue implicitly inserted a Codespace start';
   END IF;
   SELECT command_id,browser_health_id,engineering_read_id,retry_command_id
