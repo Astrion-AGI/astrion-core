@@ -237,10 +237,23 @@ export async function runVideoResearchSession({
       }
       const signals = initialSignals;
       const youtube = target.platform === "youtube" ? parseYoutubePlayerResponse(signals.playerResponse) : null;
+      const pageTitle = String(signals.title || "").trim().slice(0, 300);
+      const extractedTitle = youtube?.title || (target.platform === "youtube" && /^youtube$/i.test(pageTitle) ? "" : pageTitle);
+      if (target.platform === "youtube" && !extractedTitle) {
+        videos.push({
+          ...target,
+          url: finalVideoUrl.href,
+          accessStatus: "metadata_incomplete",
+          metadataStatus: "player_metadata_unavailable",
+          title: "",
+          transcriptStatus: "not_available"
+        });
+        continue;
+      }
       const video = {
         ...target,
         url: finalVideoUrl.href,
-        title: youtube?.title || String(signals.title || "").slice(0, 300),
+        title: extractedTitle,
         channel: youtube?.channel || target.channel || String(signals.siteName || "").slice(0, 160),
         description: youtube?.description || String(signals.description || "").slice(0, 1200),
         durationSeconds: youtube?.durationSeconds || (Number.isFinite(Number(signals.videoState?.duration)) ? Number(signals.videoState.duration) : 0),
