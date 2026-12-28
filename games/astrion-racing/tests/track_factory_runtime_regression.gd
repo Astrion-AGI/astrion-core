@@ -85,6 +85,7 @@ func _run_regressions() -> void:
 			var base_applied: Dictionary = Builder.apply_pending_transforms(base_batches)
 			var offset_applied: Dictionary = Builder.apply_pending_transforms(offset_batches)
 			_assert(base_applied["valid"] and offset_applied["valid"], "Static scenery transforms must materialize after both circuit roots enter the SceneTree.")
+			print("ASTRION deferred scenery results: base=%s offset=%s base_in_tree=%s offset_in_tree=%s" % [str(base_applied), str(offset_applied), str(base_batches.is_inside_tree()), str(offset_batches.is_inside_tree())])
 			for batch_index in range(offset_batches.get_child_count()):
 				var base_batch := base_batches.get_child(batch_index) as MultiMeshInstance3D
 				var offset_batch := offset_batches.get_child(batch_index) as MultiMeshInstance3D
