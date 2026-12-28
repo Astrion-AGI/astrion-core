@@ -44,6 +44,8 @@ static func build(batch_result: Dictionary, mesh_catalog: Dictionary, local_offs
 				return {"valid": false, "errors": ["batch %d transform %d is not a Transform3D" % [batch_index, transform_index]]}
 			var instance_transform: Transform3D = transforms[transform_index]
 			var local_offset: Variant = local_offsets.get(asset_id, Vector3.ZERO)
+			if local_offset != Vector3.ZERO:
+				print("ASTRION scenery offset: %s = %s" % [asset_id, str(local_offset)])
 			if not (local_offset is Vector3) or not _is_finite_vector(local_offset):
 				root.free()
 				return {"valid": false, "errors": ["asset '%s' has an invalid local offset" % asset_id]}
