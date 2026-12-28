@@ -120,6 +120,7 @@ export function createDualMissionSprint({
     throw new Error("At least one primary slot is required and maintenance capacity must remain when concurrency exceeds one.");
   }
   if (!founderMission || !agentImprovementMission) throw new Error("Both DMP missions are required.");
+  if (ownerId !== null && (typeof ownerId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId))) throw new Error("DMP owner ID must be a valid UUID.");
   const founderId = required(founderMission.missionId, "Founder mission ID", 64);
   const improvementId = required(agentImprovementMission.missionId, "Agent-improvement mission ID", 64);
   if (!ID.test(founderId) || !ID.test(improvementId) || founderId === improvementId) throw new Error("Mission IDs must be distinct stable slugs.");
