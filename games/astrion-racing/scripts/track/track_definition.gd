@@ -72,4 +72,10 @@ static func fingerprint(definition: Dictionary) -> String:
 	for point in centerline:
 		if point is Vector3:
 			canonical += "%.4f,%.4f,%.4f;" % [point.x, point.y, point.z]
+	canonical += "|checkpoints:"
+	for sample_index in definition.get("checkpoints", []):
+		canonical += "%d," % int(sample_index)
+	canonical += "|sectors:"
+	for sample_index in definition.get("sectors", []):
+		canonical += "%d," % int(sample_index)
 	return canonical.sha256_text()
