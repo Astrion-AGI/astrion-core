@@ -112,8 +112,8 @@ export async function runVideoResearchSession({
     context,
     query: searchQuery,
     targetUrl: cleanTarget,
-    maxPages: 12,
-    maxTextChars: 12000,
+    maxPages: cleanQuery ? 12 : 1,
+    maxTextChars: cleanQuery ? 12000 : 4000,
     validateUrl,
     assertPublicResolution,
     blockWebSockets
