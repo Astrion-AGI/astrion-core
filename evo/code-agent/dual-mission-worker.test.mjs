@@ -305,12 +305,18 @@ test("an expired lease cannot be completed by a handler that outlives its lease;
 
 test("long-running handlers can renew both mission leases before the original expiry", async () => {
   let clockNow = now;
+  let renewedCount = 0;
+  let signalBothRenewed;
+  const bothRenewed = new Promise(resolve => { signalBothRenewed = resolve; });
   const handler = async (_task, context) => {
     clockNow = now + 9_000;
     const renewed = await context.heartbeat();
     assert.equal(renewed.persisted, true);
     assert.equal(renewed.status, "leased");
     assert.equal(renewed.leaseExpiresAt, now + 39_000);
+    renewedCount += 1;
+    if (renewedCount === 2) signalBothRenewed();
+    await bothRenewed;
     clockNow = now + 11_000;
     return { status: "completed", evidence: { tests: [{ name: "lease heartbeat acceptance", status: "passed" }] } };
   };
