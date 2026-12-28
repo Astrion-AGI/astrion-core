@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Captures the standalone Harbourline blockout with the same real OpenGL Compatibility path as the game scene.
 const SAMPLE_STEP := 8
-const MIN_VISIBLE_RATIO := 0.025
+const MIN_VISIBLE_RATIO := 0.03
 
 func _initialize() -> void:
 	call_deferred("_capture_frame")
