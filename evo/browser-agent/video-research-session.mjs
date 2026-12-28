@@ -60,6 +60,7 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
 }
 
 async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 3) {
+  if (maxFrames <= 0) return [];
   const locator = page.locator("video").first();
   if (await locator.count().catch(() => 0) === 0) return [];
   const state = await locator.evaluate(video => ({
@@ -133,7 +134,8 @@ export async function runVideoResearchSession({
   const transcripts = [];
   const frameSets = [];
   const errors = [];
-  const orderedCandidates = cleanTarget ? candidateUrls : candidateUrls.sort((left, right) => Number(parseVideoTarget(left)?.kind === "channel") - Number(parseVideoTarget(right)?.kind === "channel"));\n  for (const videoUrl of orderedCandidates.slice(0, limit)) {
+  const orderedCandidates = cleanTarget ? candidateUrls : candidateUrls.sort((left, right) => Number(parseVideoTarget(left)?.kind === "channel") - Number(parseVideoTarget(right)?.kind === "channel"));
+  for (const videoUrl of orderedCandidates.slice(0, limit)) {
     const target = parseVideoTarget(videoUrl);
     const safeUrl = validateUrl(videoUrl);
     await assertPublicResolution(safeUrl.hostname);
@@ -177,7 +179,7 @@ export async function runVideoResearchSession({
         segments: captionResult.transcript.segments.slice(0, 100)
       });
       const capturedSoFar = frameSets.reduce((sum, item) => sum + item.frames.length, 0);
-      const remainingVideos = Math.max(1, Math.min(limit, orderedCandidates.length) - videos.length + 1);
+      const remainingVideos = Math.max(1, Math.min(limit, orderedCandidates.length) - Math.max(0, videos.length - 1));
       const frameBudget = Math.min(3 - capturedSoFar, Math.max(1, Math.ceil((3 - capturedSoFar) / remainingVideos)));
       const frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
       if (frames.length) frameSets.push({ videoUrl: safeUrl.href, frames });
