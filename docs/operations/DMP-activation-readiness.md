@@ -315,3 +315,29 @@ is a strong provenance hypothesis, not proof of the exact applied SQL body.
 Keep both ledger rows intact. The safe resolution is to preserve the
 historical evidence and record the likely association without rewriting
 either migration identity.
+
+
+### Execution-evidence check — PR #285 merge window (2026-12-28)
+
+A further read-only check covered the UTC interval
+`2026-12-27T13:00:00Z` through `2026-12-27T13:30:00Z`:
+
+- Supabase unified logs returned no rows for `postgres_logs`,
+  `function_logs`, or `function_edge_logs` in that interval. This means the
+  connected log view supplied no migration-execution evidence; it does not
+  establish that no migration ran.
+- GitHub Actions on merge commit
+  `631aa44a972e46d61e86ca4ccca674ad22520287` include successful push
+  runs `52113332475` (ASTRION quality checks) and `52113332504` (E.V.O. Hosted
+  Control Worker). The quality run's PostgreSQL job applied repository
+  migrations to its isolated test container and passed its queue/lease/audit
+  and tenant-isolation checks. The hosted worker run's bounded queue-consumer
+  job also completed successfully.
+- These CI runs verify the merged repository state and its test behavior;
+  they do not identify the SQL body associated with either live ledger row,
+  nor prove that PR #285's migration was applied to production. No workflow
+  artifacts were retained for either run.
+
+The `20261227130913 / evo_hosted_racing_dispatch` identity therefore remains
+unresolved. The PR #285 association remains a strong hypothesis only. No
+production state or migration metadata was changed.
