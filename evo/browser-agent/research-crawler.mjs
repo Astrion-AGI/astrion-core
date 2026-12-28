@@ -24,7 +24,7 @@ export function normalizeSearchResultUrl(raw, baseUrl) {
   const url = new URL(normalized);
   const host = url.hostname.toLowerCase();
   let target = null;
-  if (host.endsWith("duckduckgo.com") && url.pathname === "/l") {
+  if (host.endsWith("duckduckgo.com") && url.pathname.startsWith("/l")) {
     target = url.searchParams.get("uddg");
   } else if (host === "www.bing.com" && url.pathname === "/ck/a") {
     const token = url.searchParams.get("u") || "";
@@ -75,7 +75,7 @@ export function clampResearchLimits(maxPages, maxTextChars) {
 export function classifyResearchAccess({ status = 200, text = "" } = {}) {
   const code = Number(status);
   if ([401, 403, 407, 429].includes(code) ||
-      /unusual traffic|verify (that )?you(?:'| a)re human|captcha|automated requests|automated queries|robot check|bot detection|security challenge|access denied|access temporarily suspended|if this persists,? please email us|too many requests|rate limit|403\s*-\s*forbidden/i.test(String(text).slice(0, 2400))) {
+      /unusual traffic|verif(?:y|ying) (that )?you(?:'| a)re (?:human|not a bot)|confirm (that )?you(?:'| a)re not a robot|captcha|automated requests|automated queries|robot check|bot detection|security challenge|access denied|access temporarily suspended|if this persists,? please email us|too many requests|rate limit|403\\s*-\\s*forbidden/i.test(String(text).slice(0, 2400))) {
     return "challenge";
   }
   if (Number.isFinite(code) && code >= 500) return "unavailable";
