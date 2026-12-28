@@ -222,7 +222,7 @@ function validateTask(task) {
       Object.keys(task).some(key => !["domain", "objective", "context", "evidence"].includes(key))) {
     throw new TypeError("Coordinator task contains unsupported fields.");
   }
-  if (!DOMAINS.has(task.domain)) throw new TypeError("Coordinator domain must be research, skills, engineering or racing.");
+  if (typeof task.domain !== "string" || !/^[a-z][a-z0-9_-]{1,39}$/.test(task.domain)) throw new TypeError("Coordinator domain must be a lowercase ASTRION task-domain slug (2–40 characters).");
   const objective = boundedString(task.objective, "Objective", 1000);
   const context = task.context === undefined ? "" : boundedString(task.context, "Context", 2500);
   const evidence = task.evidence === undefined ? [] : task.evidence;
@@ -430,8 +430,53 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
         fetchImpl: timedFetch, signal: controller.signal, env, maxOutputTokens: 1200
       })
     ]);
-    const reviewerFailure = reviewerResults.find(result => result.status === "rejected");
-    if (reviewerFailure) throw reviewerFailure.reason;
+    const reviewerNames = ["openrouter", "clod", "cloudflare"];
+    const pendingProviders = reviewerResults.flatMap((result, index) => result.status === "rejected"
+      ? [{ provider: reviewerNames[index], failureClass: result.reason?.failureClass || "provider_unavailable",
+          statusCode: Number.isInteger(result.reason?.statusCode) ? result.reason.statusCode : null,
+          retryAfterMs: Number.isFinite(result.reason?.retryAfterMs) ? result.reason.retryAfterMs : null,
+          quotaExhausted: result.reason?.quotaExhausted === true }]
+      : []);
+    if (pendingProviders.length) {
+      const partialWorkers = {
+        planner: { provider: "groq", model: groq.model, output: plan },
+        reviewer: { provider: "openrouter", model: openrouter.model, status: "pending" },
+        auditor: { provider: "clod", model: clod.model, status: "pending" },
+        finalAuditor: { provider: "cloudflare", model: cloudflare.model, status: "pending" }
+      };
+      const workerKeys = ["reviewer", "auditor", "finalAuditor"];
+      for (let index = 0; index < reviewerResults.length; index++) {
+        const result = reviewerResults[index];
+        if (result.status !== "fulfilled") continue;
+        const provider = reviewerNames[index];
+        const raw = guarded(result.value, provider, "model");
+        const required = ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"];
+        partialWorkers[workerKeys[index]] = {
+          provider, model: [openrouter, clod, cloudflare][index].model,
+          status: "completed",
+          output: validateWorkerOutput(raw, provider + " reviewer", required, ["approvedForHumanReview"])
+        };
+      }
+      const record = {
+        id: randomUUID(), createdAt: startedAt, completedAt: now().toISOString(),
+        domain: persistedTask.domain, objective: persistedTask.objective,
+        context: persistedTask.context, evidence: persistedTask.evidence,
+        status: "awaiting_provider_review",
+        plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields },
+        decision: {
+          status: "awaiting_provider_review", unanimousModelVote: false,
+          reviewerCount: reviewerResults.filter(result => result.status === "fulfilled").length,
+          requiredReviewerCount: 3, pendingProviders,
+          blockingFindings: [{ provider: "coordinator", type: "incomplete_provider_panel",
+            findings: ["No final decision is possible until every assigned provider has completed its independent review."] }],
+          evidenceGaps: []
+        },
+        workers: partialWorkers,
+        authority: { mayExecute: false, mayWriteFiles: false, mayApprove: false, requiresOwnerApproval: true }
+      };
+      await store.append(record);
+      return record;
+    }
     const [reviewRaw, auditRaw, cloudflareRaw] = reviewerResults.map(result => result.value);
     const reviewGuard = guarded(reviewRaw, "openrouter", "model");
     const review = validateWorkerOutput(reviewGuard, "OpenRouter reviewer",
