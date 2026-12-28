@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
@@ -377,4 +378,35 @@ test("DMP protocol constrains product and racing proposals to their own workspac
       agentImprovement: dmpDescriptor("agent-product2")
     }
   }), /bounded engineering-task validation/);
+});
+
+
+test("DMP commands are routed exclusively through the authenticated hosted-controller SQL lane", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/20261228150000_dmp_hosted_command_lane.sql", import.meta.url), "utf8");
+  const commands = ["dmp_start", "dmp_resume", "dmp_status"];
+  const body = (name) => {
+    const start = sql.indexOf("CREATE OR REPLACE FUNCTION public." + name);
+    assert.notEqual(start, -1, name + " migration definition is required");
+    const end = sql.indexOf("$function$;", start);
+    assert.notEqual(end, -1, name + " function terminator is required");
+    return sql.slice(start, end);
+  };
+
+  const codespaceClaim = body("evo_claim_command");
+  const hostedClaim = body("evo_claim_controller_command");
+  const enqueue = body("evo_enqueue_workspace_command");
+  const wake = body("evo_authorize_hosted_worker_wake");
+
+  for (const command of commands) {
+    assert.match(codespaceClaim, new RegExp("'" + command + "'"));
+    assert.match(hostedClaim, new RegExp("'" + command + "'"));
+    assert.match(enqueue, new RegExp("'" + command + "'"));
+    assert.match(wake, new RegExp("'" + command + "'"));
+  }
+
+  assert.match(codespaceClaim, /command <> ALL\(lifecycle_commands \|\| controller_commands\)/);
+  assert.match(hostedClaim, /command = ANY\(controller_commands\)/);
+  assert.match(enqueue, /role = 'owner'/);
+  assert.match(wake, /requested_by = caller/);
+  assert.match(wake, /status = 'queued'/);
 });
