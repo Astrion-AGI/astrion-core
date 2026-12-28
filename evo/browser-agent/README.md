@@ -2,6 +2,12 @@
 
 **Status: experimental, supervised, and not production-ready.** E.V.O. has two hosted execution paths: a persistent Codespaces browser (only while that Codespace is running) and a bounded GitHub Actions controller that polls the private Supabase queue on a best-effort five-minute schedule. The hosted controller can start a temporary local Playwright browser for queued browser tasks; its profile, cookies and in-memory approvals do not persist between runs. The Codespaces browser keeps its profile inside the Codespace. Neither mode is a guaranteed 24/7 service. The Codespaces startup script launches a supervised control-worker loop. SENTRY applies bounded exponential backoff and stops after eight consecutive failed cycles or immediately when required configuration is missing; a successful cycle resets the failure counter. This loop exists only while its Codespace is running. The hosted GitHub Actions controller remains a separate, ephemeral, best-effort scheduled worker. A local desktop browser is also supported.
 
+The Codespaces supervisor now consumes a private, mode-0600 worker heartbeat every 15 seconds. SENTRY independently checks heartbeat freshness, worker-cycle duration, restart count, active-lease capacity, the last verified Supabase persistence response, and the deterministic AI Security Guardian probe. Critical health findings stop the current worker cycle; the supervisor then applies bounded restart backoff. Heartbeats continue during long-running commands. SENTRY observes and blocks only: it cannot execute work, approve tasks, or change policy. This is implemented on the feature branch and is not proof that a continuously running Codespace is currently online.
+
+The multi-AI coordinator now attaches a bounded domain skill pack to each request. Packs combine evidence synthesis, source-inspection/test-first engineering, mobile-racing constraints, or capability-design checklists with common Guardian and SENTRY continuity rules. The selected skill IDs are persisted with each coordinator result. The four provider roles remain Groq planner, OpenRouter reviewer, CLōD auditor and Cloudflare final auditor; unanimous model votes only qualify an artifact for owner review and never authorize execution.
+
+
+
 ## Phone-friendly validation
 
 Open the repository's **Actions** page and run **E.V.O. Browser Agent Tests**. It installs Chromium and runs syntax, policy, proxy, server and browser smoke tests. The workflow can also run automatically when relevant code changes.
