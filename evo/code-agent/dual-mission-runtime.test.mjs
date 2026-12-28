@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createDualMissionSprint, claimRunnableTasks, checkpointSprintTask, completeSprintTask,
+  createDualMissionSprint, createAgentImprovementMission, claimRunnableTasks, checkpointSprintTask, completeSprintTask,
   verifySprintCheckpoint, transitionSprintTask, createCapabilityRegistry,
   selectNextAgentImprovement, verifySprintSnapshot, DMP_RUNTIME_POLICY
 } from "./dual-mission-runtime.mjs";
@@ -207,4 +207,39 @@ test("binds persistent sprint ownership to a valid founder UUID", () => {
     founderMission: { missionId: "founder-mission-owner2", tasks: [{ taskId: "founder-task-owner2", objective: "Task." }] },
     agentImprovementMission: { missionId: "agent-maintenance-owner2", tasks: [{ taskId: "agent-task-owner2", objective: "Task.", agentRole: "FORGE" }] }
   }), /valid UUID/);
+});
+
+test("Mission B selects only runnable agents and carries fair rotation into the sprint", () => {
+  const registry = createCapabilityRegistry([
+    { role: "EVO_BROWSER", implemented: true, runnable: true, entrypoint: "evo/browser-agent/control-worker.mjs", capabilities: ["browser"] },
+    { role: "EVO_CODE", implemented: true, runnable: true, entrypoint: "evo/code-agent/engineering-orchestrator.mjs", capabilities: ["engineering"] },
+    { role: "ORCHESTRATOR", implemented: false, runnable: false }
+  ]);
+  const first = createAgentImprovementMission({
+    registry, missionId: "agent-maintenance-rotation1", taskId: "agent-task-rotation1",
+    objective: "Improve the next runnable agent.", cursor: 0
+  });
+  const second = createAgentImprovementMission({
+    registry, missionId: "agent-maintenance-rotation2", taskId: "agent-task-rotation2",
+    objective: "Improve the next runnable agent.", cursor: first.rotationCursor
+  });
+  assert.equal(first.selectedRole, "EVO_BROWSER");
+  assert.equal(second.selectedRole, "EVO_CODE");
+  assert.deepEqual(first.skippedRoles, [{ role: "ORCHESTRATOR", reason: "documented_only" }]);
+  const value = createDualMissionSprint({
+    sprintId: "dmp-sprint-rotation-01",
+    founderMission: { missionId: "founder-mission-rotation", tasks: [{ taskId: "founder-task-rotation", objective: "Founder delivery." }] },
+    agentImprovementMission: first
+  });
+  assert.equal(value.rotationCursor, first.rotationCursor);
+});
+
+test("Mission B fails closed when no implemented runnable agent exists", () => {
+  const registry = createCapabilityRegistry([
+    { role: "ATLAS", implemented: false, runnable: false }
+  ]);
+  assert.throws(() => createAgentImprovementMission({
+    registry, missionId: "agent-maintenance-none", taskId: "agent-task-none",
+    objective: "Improve an agent."
+  }), /No implemented and runnable/);
 });
