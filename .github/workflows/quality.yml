@@ -210,6 +210,25 @@ jobs:
       - name: Run E.V.O. coding and Codespace protocol tests
         run: node --test evo/security/*.test.mjs evo/code-agent/*.test.mjs evo/browser-agent/control-protocol.test.mjs evo/browser-agent/evo-codespaces-start-ui.test.mjs evo/browser-agent/model-review.test.mjs evo/browser-agent/model-providers.test.mjs evo/browser-agent/browser-guard.test.mjs
 
+  evo-multi-ai-coordinator-tests:
+    name: E.V.O. multi-AI coordinator tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Check multi-AI coordinator syntax
+        run: |
+          node --check evo/browser-agent/multi-ai-coordinator.mjs
+          node --check evo/browser-agent/model-providers.mjs
+      - name: Test four-provider coordination and recovery states
+        run: node --test evo/browser-agent/multi-ai-coordinator.test.mjs evo/browser-agent/model-providers.test.mjs
+
   evo-repository-health-tests:
     name: E.V.O. repository health reporter tests
     runs-on: ubuntu-24.04
