@@ -396,8 +396,14 @@ test("DMP commands are routed exclusively through the authenticated hosted-contr
   const hostedClaim = body("evo_claim_controller_command");
   const enqueue = body("evo_enqueue_workspace_command");
   const wake = body("evo_authorize_hosted_worker_wake");
+  const queueConstraintStart = sql.indexOf("ADD CONSTRAINT evo_control_commands_command_check");
+  assert.notEqual(queueConstraintStart, -1, "queue command constraint must be updated");
+  const queueConstraintEnd = sql.indexOf(");", queueConstraintStart);
+  assert.notEqual(queueConstraintEnd, -1, "queue command constraint must terminate");
+  const queueConstraint = sql.slice(queueConstraintStart, queueConstraintEnd);
 
   for (const command of commands) {
+    assert.match(queueConstraint, new RegExp("'" + command + "'"));
     assert.match(codespaceClaim, new RegExp("'" + command + "'"));
     assert.match(hostedClaim, new RegExp("'" + command + "'"));
     assert.match(enqueue, new RegExp("'" + command + "'"));
