@@ -234,19 +234,19 @@ test("bounds oversized Groq findings and marks the planner incomplete", async ()
   }
 });
 
-test("fails closed before provider calls when either free-tier confirmation or key is missing", async () => {
+test("fails closed before provider calls when the required Groq planning provider is unavailable", async () => {
   let calls = 0;
   await assert.rejects(coordinateTask({
     task: { domain: "skills", objective: "Improve a skill" },
-    env: { ...env, ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "false" },
+    env: { ...env, ASTRION_GROQ_FREE_TIER_CONFIRMED: "false" },
     fetchImpl: async () => { calls++; throw new Error("must not call provider"); }
-  }), /not explicitly confirmed/);
+  }), /unavailable \(free_tier_not_confirmed\)/);
   assert.equal(calls, 0);
   await assert.rejects(coordinateTask({
     task: { domain: "engineering", objective: "Improve tests" },
     env: { ...env, ASTRION_GROQ_API_KEY: "" },
     fetchImpl: async () => { calls++; throw new Error("must not call provider"); }
-  }), /API key is missing/);
+  }), /unavailable \(provider_key_missing\)/);
   assert.equal(calls, 0);
 });
 
@@ -263,38 +263,86 @@ test("rejects unsafe task shapes and quarantines prompt injection before provide
   assert.equal(calls, 0);
 });
 
-test("does not persist or approve when the second worker returns invalid data", async () => {
+test("quarantines an invalid reviewer response and persists the task as pending without authority", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-coordinator-"));
   const filePath = path.join(dir, "ledger.jsonl");
-  const store = createCoordinatorStore({ filePath });
-  let calls = 0;
+  const store = createCoordinatorStore({
+    filePath, usagePath: path.join(dir, "clod-usage.jsonl"),
+    cloudflareUsagePath: path.join(dir, "cloudflare-usage.jsonl")
+  });
+  let groqCalls = 0;
   try {
-    await assert.rejects(coordinateTask({
+    const completePlan = {
+      summary: "Evidence-first plan", findings: ["One finding"], assumptions: [], unknowns: ["Cause unknown"],
+      risks: ["Avoid unsupported changes"], nextSteps: ["Inspect source"], evidenceNeeded: ["Relevant source file"],
+      proposal: "Inspect the relevant source and add a deterministic regression test."
+    };
+    const invalidReview = { approvedForHumanReview: "yes", summary: "review", disagreements: [], corrections: [], missingEvidence: [], safetyConcerns: [], recommendedNextSteps: [] };
+    const result = await coordinateTask({
       task: { domain: "engineering", objective: "Review an engineering proposal" },
-      env, store, fetchImpl: async () => {
-        calls++;
-        const completePlan = {
-          summary: "Evidence-first plan", findings: ["One finding"], assumptions: [], unknowns: ["Cause unknown"],
-          risks: ["Avoid unsupported changes"], nextSteps: ["Inspect source"], evidenceNeeded: ["Relevant source file"],
-          proposal: "Inspect the relevant source and add a deterministic regression test."
-        };
-        const invalidReview = { approvedForHumanReview: "yes", summary: "review", disagreements: [], corrections: [], missingEvidence: [], safetyConcerns: [], recommendedNextSteps: [] };
-        const output = calls === 1 ? plan : calls === 2 ? completePlan : invalidReview;
+      env, store, fetchImpl: async url => {
+        const host = new URL(url).hostname;
+        let output;
+        if (host === "api.groq.com") output = ++groqCalls === 1 ? plan : completePlan;
+        else if (host === "openrouter.ai") output = invalidReview;
+        else if (host === "api.clod.io") output = audit;
+        else output = finalAudit;
         return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] }) };
       }
-    }), /invalid approvedForHumanReview/);
-    assert.deepEqual(await store.list(), []);
+    });
+    assert.equal(result.status, "awaiting_provider_review");
+    assert.equal(result.decision.pendingProviders[0].provider, "openrouter");
+    assert.equal(result.decision.pendingProviders[0].failureClass, "invalid_or_quarantined_review");
+    assert.equal(result.workers.auditor.status, "completed");
+    assert.equal(result.workers.finalAuditor.status, "completed");
+    assert.equal(result.authority.mayApprove, false);
+    assert.equal((await store.list()).length, 1);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test("fails closed if CLōD or Cloudflare is not confirmed or key/account ID is missing", async () => {
-  let calls = 0;
-  await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_CLOD_FREE_TIER_CONFIRMED: "false" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /not explicitly confirmed/);
-  await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_CLOD_API_KEY: "" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /API key is missing/);
-  await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /not explicitly confirmed/);
-  await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_CLOUDFLARE_API_TOKEN: "" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /API key is missing/);
-  await assert.rejects(coordinateTask({ task: { domain: "research", objective: "Audit" }, env: { ...env, ASTRION_CLOUDFLARE_ACCOUNT_ID: "invalid" }, fetchImpl: async () => { calls++; throw Error("must not call"); } }), /Account ID is missing or invalid/);
-  assert.equal(calls, 0);
+test("keeps CLōD and Cloudflare pending when their free-tier configuration is unavailable", async () => {
+  const completePlan = {
+    summary: "Bounded plan", findings: ["Grounded finding"], assumptions: [],
+    unknowns: ["Cause remains unknown"], risks: ["No unsupported change"],
+    nextSteps: ["Inspect source"], evidenceNeeded: ["Exact source"], proposal: "Inspect and test."
+  };
+  const cases = [
+    [{ ASTRION_CLOD_FREE_TIER_CONFIRMED: "false" }, "clod", "free_tier_not_confirmed"],
+    [{ ASTRION_CLOD_API_KEY: "" }, "clod", "provider_key_missing"],
+    [{ ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false" }, "cloudflare", "free_tier_not_confirmed"],
+    [{ ASTRION_CLOUDFLARE_API_TOKEN: "" }, "cloudflare", "provider_key_missing"],
+    [{ ASTRION_CLOUDFLARE_ACCOUNT_ID: "invalid" }, "cloudflare", "provider_configuration_invalid"]
+  ];
+  for (const [overrides, expectedProvider, expectedFailure] of cases) {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-provider-config-"));
+    const store = createCoordinatorStore({
+      filePath: path.join(dir, "ledger.jsonl"),
+      usagePath: path.join(dir, "clod-usage.jsonl"),
+      cloudflareUsagePath: path.join(dir, "cloudflare-usage.jsonl")
+    });
+    let groqCalls = 0;
+    const calledHosts = [];
+    try {
+      const result = await coordinateTask({
+        task: { domain: "research", objective: "Audit a research opportunity" },
+        env: { ...env, ...overrides }, store,
+        fetchImpl: async url => {
+          const host = new URL(url).hostname;
+          calledHosts.push(host);
+          let output;
+          if (host === "api.groq.com") output = ++groqCalls === 1 ? plan : completePlan;
+          else if (host === "openrouter.ai") output = review;
+          else if (host === "api.clod.io") output = audit;
+          else output = finalAudit;
+          return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] }) };
+        }
+      });
+      assert.equal(result.status, "awaiting_provider_review");
+      assert.ok(result.decision.pendingProviders.some(item => item.provider === expectedProvider && item.failureClass === expectedFailure));
+      assert.equal(calledHosts.includes(expectedProvider === "clod" ? "api.clod.io" : "api.cloudflare.com"), false);
+      assert.equal(result.authority.mayApprove, false);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
 });
 
 test("returns empty coordinator history before the first run", async () => {
