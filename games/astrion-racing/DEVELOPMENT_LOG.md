@@ -410,3 +410,11 @@
 
 - Added speed-aware brake-rotor thermal glow to the four imported disc meshes; glow warms under braking and cools after release, with bounded deterministic integration.
 - Added regression checks for stationary braking, gradual heating, cooling, hitch bounds and invalid inputs.
+
+
+## 2026-12-28 — Spectral GT RS visual finish pass
+- Tightened and lowered the hero chase camera for stronger mobile car presence while retaining the speed/nitro pull-back envelope.
+- Added restrained high-threshold glow, contrast/saturation separation and subtle non-volumetric atmospheric depth for the Night City lighting hierarchy.
+- Refined CC0 asphalt PBR micro-normal detail and added a restrained clear-coat response for track-light highlights.
+- Added deterministic scene assertions for camera framing, post-processing bounds and the asphalt material when bundled PBR textures are present.
+- Connected gameplay-video research recommended stronger hero framing, selective emissive fixtures, baked/static lighting and controlled asphalt reflections. These are original design principles, not copied game assets.
