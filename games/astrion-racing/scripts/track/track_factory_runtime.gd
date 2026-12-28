@@ -24,6 +24,7 @@ static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionar
 		geometry_definition["centerline"] = spline["centerline"]
 		geometry_definition["checkpoints"] = spline["checkpoints"]
 		geometry_definition["sectors"] = spline["sectors"]
+		geometry_definition["bank_angles_degrees"] = spline["bank_angles_degrees"]
 	var road_result: Dictionary = MeshGenerator.build_road(definition, subdivisions)
 	if not road_result["valid"]:
 		root.free()
@@ -113,6 +114,7 @@ static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionar
 		"root": root,
 		"road_sample_count": int(road_result["sample_count"]),
 		"road_triangle_count": int(road_result["triangle_count"]),
+		"banked_sample_count": int(road_result.get("banked_sample_count", 0)),
 		"collision_face_count": int(road_result["collision_faces"].size()),
 		"kerb_surface_count": int(kerb_result["surface_count"]),
 		"runoff_surface_count": int(runoff_result["surface_count"]),
