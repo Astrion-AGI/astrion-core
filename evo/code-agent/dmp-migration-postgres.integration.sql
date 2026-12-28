@@ -66,6 +66,7 @@ DECLARE
   v_sprint jsonb;
   v_updated jsonb;
   v_audit jsonb;
+  v_active jsonb;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','service_role',true);
   v_sprint := jsonb_build_object(
@@ -84,6 +85,16 @@ BEGIN
     'events',jsonb_build_array(jsonb_build_object('type','created'),jsonb_build_object('type','started'))
   );
   PERFORM public.evo_update_dmp_sprint('integration-sprint-0001',0,v_updated);
+  v_active := public.evo_list_active_dmp_sprints(10);
+  IF jsonb_array_length(v_active) <> 1
+     OR v_active->0->>'sprint_id' <> 'integration-sprint-0001' THEN
+    RAISE EXCEPTION 'active DMP sprint listing did not return the running sprint';
+  END IF;
+  BEGIN
+    PERFORM public.evo_list_active_dmp_sprints(51);
+    RAISE EXCEPTION 'unbounded DMP sprint listing unexpectedly succeeded';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
   BEGIN
     PERFORM public.evo_update_dmp_sprint('integration-sprint-0001',0,v_updated);
     RAISE EXCEPTION 'stale DMP revision unexpectedly succeeded';
