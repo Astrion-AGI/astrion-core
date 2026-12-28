@@ -1808,6 +1808,64 @@ func _build_venue() -> void:
 	seats.material_override = seat_material
 	stand.add_child(seats)
 
+	# Populate every seat with a restrained, seated crowd silhouette. Two MultiMeshes
+	# keep hundreds of spectators to two draw calls instead of hundreds of scene nodes.
+	var spectator_body_mesh := CapsuleMesh.new()
+	spectator_body_mesh.radius = 0.19
+	spectator_body_mesh.height = 0.72
+	spectator_body_mesh.radial_segments = 6
+	spectator_body_mesh.rings = 3
+	var spectator_head_mesh := SphereMesh.new()
+	spectator_head_mesh.radius = 0.145
+	spectator_head_mesh.height = 0.29
+	spectator_head_mesh.radial_segments = 6
+	spectator_head_mesh.rings = 4
+	var spectator_colors: Array[Color] = [
+		Color(0.12, 0.48, 0.82), Color(0.82, 0.84, 0.86),
+		Color(0.88, 0.34, 0.16), Color(0.12, 0.16, 0.23),
+		Color(0.34, 0.68, 0.48), Color(0.72, 0.62, 0.38)
+	]
+	var spectator_bodies := MultiMesh.new()
+	spectator_bodies.transform_format = MultiMesh.TRANSFORM_3D
+	spectator_bodies.use_colors = true
+	spectator_bodies.mesh = spectator_body_mesh
+	spectator_bodies.instance_count = seat_batch.instance_count
+	var spectator_heads := MultiMesh.new()
+	spectator_heads.transform_format = MultiMesh.TRANSFORM_3D
+	spectator_heads.use_colors = true
+	spectator_heads.mesh = spectator_head_mesh
+	spectator_heads.instance_count = seat_batch.instance_count
+	for spectator_index in range(seat_batch.instance_count):
+		var row_index := spectator_index / 42
+		var column_index := spectator_index % 42
+		var x := -30.0 + float(column_index) * 1.46
+		var z := -5.8 + float(row_index) * 1.05
+		var y := 4.0 + float(row_index) * 0.55
+		var color_index := (column_index * 3 + row_index * 5) % spectator_colors.size()
+		var body_scale := 0.88 + float((column_index + row_index * 2) % 4) * 0.07
+		var facing_angle := float((column_index * 7 + row_index * 11) % 9 - 4) * 0.045
+		var facing := Basis(Vector3.UP, facing_angle)
+		var body_position := Vector3(x, y + 0.48, z + 0.12)
+		var head_position := Vector3(x, y + 0.91, z + 0.12)
+		spectator_bodies.set_instance_transform(spectator_index, Transform3D(facing.scaled(Vector3(body_scale, body_scale, body_scale)), body_position))
+		spectator_bodies.set_instance_color(spectator_index, spectator_colors[color_index])
+		spectator_heads.set_instance_transform(spectator_index, Transform3D(Basis().scaled(Vector3(body_scale, body_scale, body_scale)), head_position))
+		spectator_heads.set_instance_color(spectator_index, Color(0.62, 0.43, 0.31).lerp(Color(0.9, 0.72, 0.56), float((column_index * 5 + row_index * 3) % 5) / 4.0))
+	var spectator_body_instance := MultiMeshInstance3D.new()
+	spectator_body_instance.name = "GrandstandSpectatorBodies"
+	spectator_body_instance.multimesh = spectator_bodies
+	var spectator_body_material := _material(Color.WHITE, 0.88)
+	spectator_body_material.vertex_color_use_as_albedo = true
+	spectator_body_instance.material_override = spectator_body_material
+	stand.add_child(spectator_body_instance)
+	var spectator_head_instance := MultiMeshInstance3D.new()
+	spectator_head_instance.name = "GrandstandSpectatorHeads"
+	spectator_head_instance.multimesh = spectator_heads
+	var spectator_head_material := _material(Color.WHITE, 0.82)
+	spectator_head_material.vertex_color_use_as_albedo = true
+	spectator_head_instance.material_override = spectator_head_material
+	stand.add_child(spectator_head_instance)
+
 	for row_index in range(12):
 		var step := MeshInstance3D.new()
 		var step_mesh := BoxMesh.new()
