@@ -13,7 +13,7 @@ database mutation, project restore, merge, deployment, or DMP activation.
 - Organization plan: Free.
 - PostgreSQL: 17.12.
 - Live migration ledger: 30 rows.
-- Repository migration directory on this branch: 32 SQL files (30 historical/base
+- Repository migration directory on this branch: 32 SQL files (30 pre-DMP
   files plus two staged DMP migrations).
 - DMP migration `20261228140000_dmp_dual_mission_sprints.sql` is present in
   this branch and is not recorded as applied in the live ledger.
