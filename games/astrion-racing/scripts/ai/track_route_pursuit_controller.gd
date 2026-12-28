@@ -59,7 +59,9 @@ static func calculate_controls(state: Dictionary, parameters: Dictionary, route:
 		brake = 0.0
 	if speed_error < 0.5:
 		throttle = 0.0
-	var lateral_error := (position - nearest["position"]).dot(current_sample["side"])
+	var nearest_position: Vector3 = nearest["position"]
+	var current_side: Vector3 = current_sample["side"]
+	var lateral_error: float = (position - nearest_position).dot(current_side)
 	return {
 		"valid": true,
 		"controls": {"throttle": throttle, "brake": brake, "steer": steering},
