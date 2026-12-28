@@ -1042,7 +1042,9 @@ func _install_spectral_gt_model() -> void:
 	astrion_badge.rotation_degrees.y = 90.0
 	spectral_model_root.add_child(astrion_badge)
 
-	spectral_animation_player = model.find_child("*", "AnimationPlayer", true, false) as AnimationPlayer
+	var imported_animation_players := model.find_children("*", "AnimationPlayer", true, false)
+	if not imported_animation_players.is_empty():
+		spectral_animation_player = imported_animation_players[0] as AnimationPlayer
 	var legacy := Node3D.new()
 	legacy.name = "LegacyProceduralHeroFallback"
 	car.add_child(legacy)
