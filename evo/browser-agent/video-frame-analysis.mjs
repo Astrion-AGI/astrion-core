@@ -27,7 +27,14 @@ export async function analyzeVideoFrames({ sourceUrl, frames, query = "ASTRION R
   for (const key of ["summary", "observations", "visualLessons", "mobileOptimizations", "originalRacingTasks", "uncertainty"]) {
     if (key === "summary") {
       if (typeof result[key] !== "string" || result[key].length > 1200) throw new Error("Vision model returned an invalid summary.");
-    } else if (!Array.isArray(result[key]) || result[key].length > 12 || result[key].some(item => typeof item !== "string" || item.length > 800)) {
+    } else if (!Array.isArray(result[key]) || result[key].length > 12 || result[key].some(item => {
+      if (key !== "originalRacingTasks") return typeof item !== "string" || item.length > 800;
+      return !item || typeof item.title !== "string" || item.title.length > 180 ||
+        typeof item.rationale !== "string" || item.rationale.length > 500 ||
+        typeof item.implementationHint !== "string" || item.implementationHint.length > 600 ||
+        !Array.isArray(item.acceptanceCriteria) || item.acceptanceCriteria.length < 1 ||
+        item.acceptanceCriteria.length > 8 || item.acceptanceCriteria.some(value => typeof value !== "string" || value.length > 300);
+    })) {
       throw new Error("Vision model returned an invalid " + key + " list.");
     }
   }
