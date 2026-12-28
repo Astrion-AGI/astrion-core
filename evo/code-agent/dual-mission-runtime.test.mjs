@@ -275,3 +275,19 @@ test("DMP creates both missions from one founder task and automatically selects 
   assert.equal(result.sprint.agentImprovementSelection.selectedRole, "EVO_CODE");
   assert.equal(result.sprint.agentImprovementSelection.registryRevision, 1);
 });
+
+test("deferred checkpoint waits for its retryAfter without spinning or consuming capacity", () => {
+  const first = claimRunnableTasks(sprint(), { workerId: "defer-worker", now: at, leaseMs: 120_000 });
+  const maintenance = first.claimed.find(item => item.track === "agent_improvement");
+  const deferred = checkpointSprintTask(first.sprint, {
+    taskId: maintenance.taskId, workerId: "defer-worker", leaseToken: maintenance.lease.token,
+    checkpoint: { phase: "awaiting_owner_approval", retryAfter: at + 60_000 }, now: at + 1
+  });
+  const waiting = claimRunnableTasks(deferred, { workerId: "next-worker", now: at + 1_000, leaseMs: 120_000 });
+  assert.equal(waiting.claimed.length, 0);
+  assert.equal(waiting.changed, false);
+  assert.equal(waiting.sprint.revision, deferred.revision);
+  const due = claimRunnableTasks(deferred, { workerId: "next-worker", now: at + 60_000, leaseMs: 120_000 });
+  assert.equal(due.claimed.length, 1);
+  assert.equal(due.claimed[0].track, "agent_improvement");
+});
