@@ -36,7 +36,7 @@ static func build(definition: Dictionary, zones: Array[Dictionary]) -> Dictionar
 		if surface_id.is_empty() or surface_id.length() > 48:
 			return {"valid": false, "errors": ["zone %d has an invalid surface_id" % zone_index]}
 		if grip < MIN_GRIP or grip > MAX_GRIP:
-			return {"valid": false, "errors": ["zone %d grip must be between %.1f and %.1f" % [MIN_GRIP, MAX_GRIP]]}
+			return {"valid": false, "errors": ["zone %d grip must be between %.1f and %.1f" % [zone_index, MIN_GRIP, MAX_GRIP]]}
 		normalized_zones.append({"start_distance": start_distance, "end_distance": end_distance, "surface_id": surface_id, "grip_multiplier": grip})
 	normalized_zones.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["start_distance"] < b["start_distance"])
 	for index in range(1, normalized_zones.size()):
