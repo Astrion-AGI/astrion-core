@@ -6,11 +6,6 @@ on:
   # commits, merges, publishes or releases code.
   push:
     branches:
-      - feat/astrion-racing-foundation
-      - feat/racing-cinematic-visual-foundation
-      - feat/racing-ai-traffic-safety
-      - feat/racing-ai-brake-light-feedback
-      - feat/racing-ai-wet-traffic-braking
       - feat/racing-route-race-progress
     paths:
       - "games/astrion-racing/**"
