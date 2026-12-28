@@ -49,6 +49,15 @@ These utilities are an isolated production foundation. The live oval scene remai
 - The planner returns transforms only. The scene layer owns mesh/material loading and creates one `MultiMeshInstance3D` per batch, not one node per decoration.
 - Keep collision separate from decorative MultiMeshes; only gameplay-relevant barriers and signs should receive collision.
 
+## Surface-zone planning for shared rendering and physics
+`TrackSurfaceZonePlanner.build(definition, zones)` maps route-distance intervals onto exact centerline segment sub-ranges.
+- Each zone supplies `start_distance`, `end_distance`, `surface_id` and `grip_multiplier`.
+- Intervals are bounded to the closed route, may not overlap, and use grip multipliers from 0.1 to 2.0.
+- Output spans include source segment index, normalized start/end interpolation values, surface ID and grip multiplier.
+- Unzoned spans default to asphalt at 1.0 grip. Zone order does not affect the stable surface fingerprint.
+- Rendering and vehicle physics should consume the same span metadata so visible wet/gravel patches and traction behavior cannot drift apart.
+- The planner is data-only; callers still own material assignment, mesh splitting and runtime surface selection.
+
 ## Integration rules
 1. Keep generated resources in a route-fingerprint-named cache so a route edit cannot reuse stale geometry.
 2. Assign shared mobile-safe materials; do not create a unique material per stripe segment.
