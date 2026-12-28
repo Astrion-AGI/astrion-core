@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
@@ -331,7 +331,67 @@ async function execute(row) {
     next = consumeEngineeringApproval(saved?.snapshot || next, { approvedBy: row.requested_by, taskHash: payload.taskHash });
     next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal for isolated execution." });
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
-    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
+    let executing = saved?.snapshot || next;
+    let revision = saved?.revision ?? executing.revision;
+    try {
+      const proposal = validateCodeTask(executing.proposal);
+      const workspaceApproval = {
+        taskId: executing.taskId,
+        taskHash: executing.proposalHash,
+        approvedBy: row.requested_by,
+        baseSha: executing.proposalBaseSha || (await getWorkspaceStatus()).headSha,
+        branch: "evo/task-" + executing.taskId.slice(5),
+        expiresAt: Date.now() + 5 * 60_000,
+        nonce: randomBytes(16).toString("hex")
+      };
+      const workspace = await createWorkspaceTask({
+        taskId: executing.taskId,
+        task: proposal,
+        approval: workspaceApproval,
+        requestedBy: row.requested_by
+      });
+      let testing = transitionEngineeringTask(executing, {
+        to: "testing", actor: "evo-worker",
+        message: "Owner-approved proposal was applied only to its isolated worktree; bounded regression suites are running.",
+        evidence: { workspace: { branch: workspace.branch, baseSha: workspace.baseSha, changedFiles: workspace.changedFiles, commitCreated: false } }
+      });
+      saved = await engineeringTaskStore.save(testing, revision);
+      testing = saved?.snapshot || testing;
+      revision = saved?.revision ?? testing.revision;
+      const suites = [];
+      for (const suite of ["code-agent", "browser-agent"]) {
+        const result = await runWorkspaceTests({ taskId: executing.taskId, suite });
+        suites.push({ suite, passed: result.passed, durationMs: result.durationMs, output: result.output?.slice(-12000) || "" });
+      }
+      const passed = suites.every(item => item.passed);
+      const finalTask = transitionEngineeringTask(testing, {
+        to: passed ? "ready_for_review" : "blocked",
+        actor: "evo-worker",
+        message: passed
+          ? "Owner-approved isolated implementation passed both bounded E.V.O. regression suites; ready for owner review."
+          : "Owner-approved isolated implementation failed at least one regression suite; isolated changes are preserved for diagnosis.",
+        evidence: {
+          workspace: { branch: workspace.branch, baseSha: workspace.baseSha, changedFiles: workspace.changedFiles, commitCreated: false },
+          tests: suites.map(({ suite, passed: ok, durationMs }) => ({ suite, passed: ok, durationMs }))
+        }
+      });
+      saved = await engineeringTaskStore.save(finalTask, revision);
+      return {
+        task: saved?.snapshot || finalTask,
+        revision: saved?.revision ?? finalTask.revision,
+        workspace,
+        tests: suites.map(({ suite, passed: ok, durationMs }) => ({ suite, passed: ok, durationMs })),
+        requiresOwnerReview: true,
+        mayCommit: false, mayPush: false, mayMerge: false, mayDeploy: false
+      };
+    } catch (error) {
+      const blocked = transitionEngineeringTask(executing, {
+        to: "blocked", actor: "evo-worker",
+        message: "Approved isolated execution could not complete safely: " + String(error?.message || error).slice(0, 500)
+      });
+      saved = await engineeringTaskStore.save(blocked, revision);
+      return { task: saved?.snapshot || blocked, revision: saved?.revision ?? blocked.revision, blocked: true, requiresOwnerReview: true };
+    }
   }
   if (request?.workspace === "engineering-task-get") {
     const stored = await engineeringTaskStore.get(payload.taskId);
