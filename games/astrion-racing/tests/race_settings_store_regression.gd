@@ -4,6 +4,7 @@ const Settings = preload("res://scripts/race_settings_store.gd")
 const TEST_PATH := "user://astrion_racing_settings_regression.cfg"
 
 func _initialize() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PATH))
 	var initial := Settings.load_track_id(TEST_PATH)
 	_assert(initial == Settings.DEFAULT_TRACK_ID, "A missing or unreadable track setting must fall back to Night City.")
 	_assert(Settings.save_track_id(Settings.HARBOURLINE_TRACK_ID, TEST_PATH), "The selected Harbourline circuit must persist.")
