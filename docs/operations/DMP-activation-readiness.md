@@ -51,9 +51,10 @@ DMP branch. Their source blob SHAs were verified before copying:
 | 20261225150509 | `20261225150509_evo_authorized_event_worker_wake.sql` | `657573659a44ebc20c7a6dbb3afc942a53ddbbf7` |
 | 20261225150511 | `20261225150511_evo_disable_implicit_codespace_start.sql` | `f342e40c524e7bb6b191c10c4be63e84d8a90597` |
 
-The live ledger now has no migration *names* absent from the repository. This
-is source recovery only; it does not prove that every historical SQL file is
-identical to the exact SQL originally applied in production.
+The live ledger now has no migration *names* absent from the repository. A
+read-only comparison of each restored file against its corresponding live
+`statements` array confirms all seven restored SQL bodies match exactly
+(including content length), not merely by name.
 
 ### Read-only semantic checks against the live schema
 
@@ -340,7 +341,8 @@ The live Supabase migration ledger was queried read-only for its stored
 `statements` arrays. Each of the 14 shared name pairs with differing version
 prefixes was compared against its current repository migration file. Thirteen
 rows match the stored applied SQL after accounting for comments and/or a
-terminal newline. No ledger version or name was changed.
+terminal newline. Separately, all seven restored live-only files match their
+stored applied SQL exactly. No ledger version or name was changed.
 
 The sole partial match is:
 
