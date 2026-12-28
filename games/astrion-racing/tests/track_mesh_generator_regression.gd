@@ -26,6 +26,21 @@ func _run_regressions() -> void:
 	if kerbs["valid"]:
 		_assert(kerbs["surface_count"] == 2, "Kerb mesh must expose separate red and white material surfaces.")
 		_assert(kerbs["mesh"].get_surface_count() == 2, "Kerb mesh must contain both alternating stripe groups.")
+	var barriers: Dictionary = Generator.build_barrier_paths(definition)
+	_assert(barriers["valid"], "Valid route must generate barrier placement paths.")
+	if barriers["valid"]:
+		_assert(barriers["left_points"].size() == COUNT and barriers["right_points"].size() == COUNT, "Both barrier paths must preserve route sample count.")
+		_assert(barriers["left_tangents"].size() == COUNT and barriers["right_tangents"].size() == COUNT, "Barrier paths must include deterministic orientation vectors.")
+		_assert(barriers["route_fingerprint"] == Route.fingerprint(definition), "Barrier paths must identify their source route.")
+	var gates: Dictionary = Generator.build_checkpoint_gates(definition)
+	_assert(gates["valid"], "Valid checkpoint markers must generate gate placements.")
+	if gates["valid"]:
+		_assert(gates["gates"].size() == 4, "One gate placement must be generated for every checkpoint.")
+		_assert(gates["gates"][0]["sample_index"] == 0, "Gate placements must preserve checkpoint order.")
+	var invalid_barrier: Dictionary = Generator.build_barrier_paths(definition, 30.0)
+	_assert(not invalid_barrier["valid"], "Barrier generator must reject unsafe shoulder offsets.")
+	var invalid_gate: Dictionary = Generator.build_checkpoint_gates(definition, 40.0)
+	_assert(not invalid_gate["valid"], "Checkpoint generator must reject unsafe gate heights.")
 	var invalid_kerb_width: Dictionary = Generator.build_kerbs(definition, 8.0)
 	_assert(not invalid_kerb_width["valid"], "Kerb generator must reject unsafe kerb widths.")
 	var invalid := definition.duplicate(true)
