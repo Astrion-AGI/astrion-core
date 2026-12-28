@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { buildResearchSeeds, clampResearchLimits, normalizeResearchUrl, selectResearchLinks } from "./research-crawler.mjs";
+import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, normalizeResearchUrl, selectResearchLinks } from "./research-crawler.mjs";
 
 const SEARCH_HOSTS = new Set([
   "html.duckduckgo.com", "www.bing.com", "www.google.com", "search.brave.com",
@@ -99,7 +99,7 @@ export async function runResearchSession({
         }, Math.min(remaining, 12000));
 
         const searchEngine = next.searchEngine || (next.source.endsWith("_search") ? next.source : null);
-        const accessStatus = /unusual traffic|verify (that )?you(?:'| a)re human|captcha|automated requests|robot check|bot detection|security challenge|access denied/i.test(snapshot.text.slice(0, 1800)) ? "challenge" : "accessible";
+        const accessStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: snapshot.text });
         const canonicalUrl = normalizeResearchUrl(snapshot.canonical, finalUrl.href) || finalUrl.href;
         const safeCanonical = validateUrl(canonicalUrl);
         await assertPublicResolution(safeCanonical.hostname);
