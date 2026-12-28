@@ -72,9 +72,10 @@ recovered migration names are present in the live database:
   live `evo_enqueue_workspace_command` allowlist also still accepts both.
 - The repository migration
   `20261227131000_evo_racing_dispatch_queue_constraint.sql` contains the same
-  contradiction despite its terminal-only comment. The staged DMP migration
-  removes both commands from the active allowlist and enqueue RPC while
-  preserving the separate terminal-state clause for audit reads.
+  contradiction despite its terminal-only comment. The staged DMP migration first marks any queued/running legacy
+  write/test rows failed, then removes both commands from the active constraint
+  array and owner enqueue RPC while preserving the separate terminal-state
+  clause so existing terminal audit rows remain readable.
 - The live `evo_enqueue_workspace_command(text,jsonb)` function currently
   **does contain an implicit `codespaces_start` insert** for certain ordinary
   commands. This contradicts the intended effect of
