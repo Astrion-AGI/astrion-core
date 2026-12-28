@@ -94,7 +94,7 @@ test("classifies access challenges and unavailable sources without disguising th
 
 test("creates a public search seed and preserves an optional direct source", () => {
   const seeds = buildResearchSeeds("https://example.com/", "  Godot vehicle suspension  ");
-  assert.equal(seeds.length, 9);
+  assert.equal(seeds.length, 11);
   assert.equal(seeds[0].source, "duckduckgo_html_search");
   assert.equal(new URL(seeds[0].url).searchParams.get("q"), "Godot vehicle suspension");
   assert.equal(seeds[1].source, "bing_search");
@@ -111,16 +111,20 @@ test("creates a public search seed and preserves an optional direct source", () 
   assert.equal(new URL(seeds[6].url).searchParams.get("q"), "Godot vehicle suspension");
   assert.equal(seeds[7].source, "startpage_search");
   assert.equal(new URL(seeds[7].url).searchParams.get("query"), "Godot vehicle suspension");
-  assert.equal(seeds[8].url, "https://example.com/");
-  assert.equal(seeds[8].source, "user_supplied_start_url");
+  assert.equal(seeds[8].source, "youtube_video_search");
+  assert.equal(new URL(seeds[8].url).searchParams.get("search_query"), "Godot vehicle suspension");
+  assert.equal(seeds[9].source, "twitch_channel_search");
+  assert.equal(new URL(seeds[9].url).searchParams.get("term"), "Godot vehicle suspension");
+  assert.equal(seeds[10].url, "https://example.com/");
+  assert.equal(seeds[10].source, "user_supplied_start_url");
 });
 
 test("bounds search queries and supports query-only research", async () => {
   const seeds = buildResearchSeeds("", "x".repeat(500));
-  assert.equal(seeds.length, 8);
+  assert.equal(seeds.length, 10);
   for (const seed of seeds) {
     const url = new URL(seed.url);
-    const queryKey = seed.source === "yahoo_search" ? "p" : seed.source === "startpage_search" ? "query" : "q";
+    const queryKey = seed.source === "yahoo_search" ? "p" : seed.source === "startpage_search" ? "query" : seed.source === "youtube_video_search" ? "search_query" : seed.source === "twitch_channel_search" ? "term" : "q";
     assert.equal(url.searchParams.get(queryKey).length, 300);
   }
   assert.equal(buildResearchSeeds("", "").length, 0);
