@@ -205,7 +205,9 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
   }
   const content = [{ type: "text", text: guarded.content }];
   for (const frame of frames) content.push({ type: "image_url", image_url: { url: frame.dataUrl } });
-  const response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
+  let response;
+  try {
+    response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: { authorization: "Bearer " + key, "content-type": "application/json" },
     body: JSON.stringify({
@@ -220,6 +222,9 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
     }),
     signal: AbortSignal.timeout(30000)
   });
+  } catch {
+    return { status: "provider_unavailable", analysis: null, message: "The free vision provider could not be reached; no paid fallback was attempted." };
+  }
   if (!response.ok) {
     const status = response.status;
     return { status: status === 429 ? "quota_limited" : "provider_unavailable", analysis: null, message: "Free vision provider request failed (HTTP " + status + "); no paid fallback was attempted." };
