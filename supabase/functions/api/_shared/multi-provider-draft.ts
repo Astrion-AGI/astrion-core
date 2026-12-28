@@ -3,15 +3,15 @@ import { ModelGateway, type ModelAdapter, type ModelRequest, type ModelResult } 
 type ProviderName = "groq" | "openrouter" | "clod" | "cloudflare";
 type ProviderProfile = { endpoint: string; key: string; confirmation: string; model: string; accountId?: string };
 const PROFILES: Record<ProviderName, { keyEnv: string; confirmEnv: string; model: string; endpoint: string; accountEnv?: string }> = {
-  groq: { keyEnv: "ASTRION_GROQ_API_KEY", confirmEnv: "ASTRION_GROQ_FREE_TIER_CONFIRMED", model: "openai/gpt-oss-20b", endpoint: "https://api.groq.com/openai/v1/chat/completions" },
-  openrouter: { keyEnv: "ASTRION_OPENROUTER_API_KEY", confirmEnv: "ASTRION_OPENROUTER_FREE_TIER_CONFIRMED", model: "openrouter/free", endpoint: "https://openrouter.ai/api/v1/chat/completions" },
-  clod: { keyEnv: "ASTRION_CLOD_API_KEY", confirmEnv: "ASTRION_CLOD_FREE_TIER_CONFIRMED", model: "clod/gemma-4-31b-it", endpoint: "https://api.clod.io/v1/chat/completions" },
-  cloudflare: { keyEnv: "ASTRION_CLOUDFLARE_API_TOKEN", confirmEnv: "ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED", model: "@cf/zai-org/glm-4.7-flash", endpoint: "https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1/chat/completions", accountEnv: "ASTRION_CLOUDFLARE_ACCOUNT_ID" },
+  groq: { keyEnv: "ASTRION_GROQ_API_KEY", keyAlias: "GROQ_API_KEY", confirmEnv: "ASTRION_GROQ_FREE_TIER_CONFIRMED", model: "openai/gpt-oss-20b", endpoint: "https://api.groq.com/openai/v1/chat/completions" },
+  openrouter: { keyEnv: "ASTRION_OPENROUTER_API_KEY", keyAlias: "OPENROUTER_API_KEY", confirmEnv: "ASTRION_OPENROUTER_FREE_TIER_CONFIRMED", model: "openrouter/free", endpoint: "https://openrouter.ai/api/v1/chat/completions" },
+  clod: { keyEnv: "ASTRION_CLOD_API_KEY", keyAlias: "CLOD_API_KEY", confirmEnv: "ASTRION_CLOD_FREE_TIER_CONFIRMED", model: "clod/gemma-4-31b-it", endpoint: "https://api.clod.io/v1/chat/completions" },
+  cloudflare: { keyEnv: "ASTRION_CLOUDFLARE_API_TOKEN", keyAlias: "CLOUDFLARE_API_TOKEN", confirmEnv: "ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED", model: "@cf/zai-org/glm-4.7-flash", endpoint: "https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1/chat/completions", accountEnv: "ASTRION_CLOUDFLARE_ACCOUNT_ID" },
 };
 
 function providerProfile(provider: ProviderName, env: Record<string, string | undefined>): ProviderProfile | null {
   const config = PROFILES[provider];
-  const key = (env[config.keyEnv] || "").trim();
+  const key = (env[config.keyEnv] || env[config.keyAlias] || "").trim();
   const confirmed = env[config.confirmEnv] === "true";
   const accountId = config.accountEnv ? (env[config.accountEnv] || "").trim() : undefined;
   if (!key || !confirmed) return null;
