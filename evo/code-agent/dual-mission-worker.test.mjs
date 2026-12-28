@@ -143,7 +143,7 @@ test("persists expired-lease recovery even when the retry budget leaves no runna
     }
   };
   const worker = createDualMissionWorker({
-    store, workerId: "dmp-expiry-worker", ownerId: owner, capabilityRegistry,
+    store, workerId: "dmp-expiry-worker", ownerId: owner, capabilityRegistry, capabilityRegistry,
     handlers: {
       founder_task: async () => ({ status: "running", message: "Still working." }),
       agent_task: async () => ({ status: "running", message: "Still working." })
