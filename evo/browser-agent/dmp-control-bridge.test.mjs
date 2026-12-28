@@ -205,6 +205,33 @@ test("executes a bounded browser task through read-only public navigation and GU
   assert.equal(status.tasks.find(task => task.track === "agent_improvement").status, "checkpointed");
 });
 
+test("rejects private, local and credentialed HTTPS targets before creating a browser task", async () => {
+  for (const [index, url] of [
+    "https://localhost/",
+    "https://service.internal/",
+    "https://127.0.0.1/",
+    "https://10.0.0.8/",
+    "https://[::1]/",
+    "https://user:pass@example.com/"
+  ].entries()) {
+    const { bridge, sprintStore } = fixture();
+    await assert.rejects(() => bridge.start({
+      sprintId: "dmp-browser-deny-" + String(index).padStart(3, "0"),
+      founderMissionId: "dmp-browser-deny-founder-" + String(index).padStart(3, "0"),
+      agentImprovementMissionId: "dmp-browser-deny-agent-" + String(index).padStart(3, "0"),
+      founder: {
+        sprintTaskId: "founder-browser-deny-" + String(index).padStart(3, "0"),
+        objective: "Attempt a disallowed navigation.",
+        kind: "browser_task",
+        url,
+        context: "This must be rejected before any browser command."
+      },
+      agentImprovement: descriptor("agent-deny-" + String(index).padStart(3, "0"), "Improve E.V.O.")
+    }), /requires 1–5 unique public HTTPS URL/);
+    await assert.rejects(() => sprintStore.get("dmp-browser-deny-" + String(index).padStart(3, "0"), owner), /not found/);
+  }
+});
+
 test("research tasks checkpoint between public pages and resume without repeating completed URLs", async () => {
   const { bridge } = fixture();
   const urls = ["https://example.com/", "https://www.iana.org/domains/reserved"];
