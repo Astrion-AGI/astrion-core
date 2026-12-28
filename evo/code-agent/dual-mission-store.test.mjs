@@ -58,3 +58,17 @@ test("rejects unsafe RPC names before making a network request", async () => {
   await assert.rejects(() => store.rpc("evo_delete_dmp_sprint", {}), /Unsupported/);
   assert.equal(calls.length, 0);
 });
+
+test("preserves Postgres serialization conflict codes for bounded worker retries", async () => {
+  const store = new DualMissionSprintStore({
+    supabaseUrl: "https://example.supabase.co",
+    serviceKey: "test-service-key",
+    fetchImpl: async () => new Response(JSON.stringify({ code: "40001", message: "DMP sprint revision conflict" }), {
+      status: 400, headers: { "content-type": "application/json" }
+    })
+  });
+  await assert.rejects(
+    () => store.rpc("evo_update_dmp_sprint", { p_sprint_id: "dmp-store-sprint-001" }),
+    error => error.statusCode === 400 && error.databaseCode === "40001" && /40001/.test(error.message)
+  );
+});
