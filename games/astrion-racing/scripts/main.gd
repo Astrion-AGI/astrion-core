@@ -659,6 +659,33 @@ func _build_car() -> void:
 	led_rear.emission_energy_multiplier = 2.4
 	_add_box_part(car, Vector3(1.55, 0.055, 0.04), Vector3(0.0, 0.30, 2.36), Color(0.95, 0.025, 0.035), 0.18, 0.1)
 
+	# Ice-silver ASTRION livery breaks up the large blue body panels with a continuous visual theme.
+	var livery := _material(Color(0.78, 0.88, 0.98), 0.18)
+	livery.metallic = 0.72
+	livery.clearcoat_enabled = true
+	livery.clearcoat = 0.85
+	for stripe_x in [-0.17, 0.17]:
+		var hood_stripe := _add_box_part(car, Vector3(0.072, 0.022, 1.16), Vector3(stripe_x, 0.615, -1.47), Color.WHITE, 0.18, 0.72)
+		hood_stripe.material_override = livery
+		var roof_stripe := _add_box_part(car, Vector3(0.072, 0.018, 1.28), Vector3(stripe_x, 1.225, 0.12), Color.WHITE, 0.18, 0.72)
+		roof_stripe.material_override = livery
+		var rear_stripe := _add_box_part(car, Vector3(0.072, 0.02, 0.72), Vector3(stripe_x, 0.585, 1.64), Color.WHITE, 0.18, 0.72)
+		rear_stripe.material_override = livery
+
+	var rear_plate := _add_box_part(car, Vector3(0.78, 0.17, 0.035), Vector3(0.0, 0.12, 2.385), Color(0.012, 0.025, 0.045), 0.32, 0.5)
+	rear_plate.name = "ASTRIONRearPlate"
+	var rear_badge := Label3D.new()
+	rear_badge.name = "ASTRIONRearBadge"
+	rear_badge.text = "ASTRION"
+	rear_badge.font_size = 28
+	rear_badge.pixel_size = 0.0024
+	rear_badge.modulate = Color(0.48, 0.78, 1.0)
+	rear_badge.outline_size = 3
+	rear_badge.outline_modulate = Color(0.008, 0.018, 0.032)
+	rear_badge.position = Vector3(0.0, 0.12, 2.41)
+	rear_badge.rotation_degrees.y = 180.0
+	car.add_child(rear_badge)
+
 	# A lower, tapered canopy creates a recognisable sports-coupe silhouette.
 	var canopy := _add_ellipsoid_part(car, "DarkGlassCanopy", Vector3(1.5, 0.62, 1.92), Vector3(0.0, 0.68, 0.1), Color(0.018, 0.045, 0.075), 0.12, 0.3)
 	var canopy_material := _material(Color(0.018, 0.052, 0.082, 0.74), 0.1)
