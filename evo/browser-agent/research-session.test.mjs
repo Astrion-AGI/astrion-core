@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { runResearchSession } from "./research-session.mjs";
 
-function fakeContext(snapshot = {}) {
+function fakeContext(snapshot = {}, contentType = "text/html; charset=utf-8", rawText = "") {
   let currentUrl = "about:blank";
   let closed = false;
   let navigations = 0;
@@ -10,7 +10,7 @@ function fakeContext(snapshot = {}) {
   const page = {
     setDefaultNavigationTimeout() {},
     setDefaultTimeout() {},
-    async goto(url) { currentUrl = url; navigations += 1; return { headers: () => ({ "content-type": "text/html; charset=utf-8" }), status: () => 200 }; },
+    async goto(url) { currentUrl = url; navigations += 1; return { headers: () => ({ "content-type": "text/html; charset=utf-8" }), status: () => 200, text: async () => rawText }; },
     async waitForTimeout() {},
     url() { return currentUrl; },
     async evaluate() { return {
@@ -57,6 +57,23 @@ test("rejects insecure targets before opening a browser tab", async () => {
     assertPublicResolution: async () => {}
   }), /Only HTTPS/);
   assert.equal(opened, false);
+});
+
+test("extracts bounded JSON and text responses without requiring an HTML DOM", async () => {
+  const fake = fakeContext({}, "application/json; charset=utf-8", '{"project":"ASTRION","ready":true}');
+  const result = await runResearchSession({
+    context: fake.context,
+    targetUrl: "https://example.com/data.json",
+    maxPages: 1,
+    maxTextChars: 1000,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {}
+  });
+  assert.equal(result.pages.length, 1);
+  assert.equal(result.pages[0].contentMode, "text");
+  assert.match(result.pages[0].text, /"project": "ASTRION"/);
+  assert.equal(result.pages[0].metadata[0].content, "application/json; charset=utf-8");
+  assert.equal(fake.state().closed, true);
 });
 
 test("runs a bounded read-only research session in the supplied persistent context", async () => {
