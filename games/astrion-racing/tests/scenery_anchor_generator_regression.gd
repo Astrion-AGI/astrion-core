@@ -1,0 +1,44 @@
+extends SceneTree
+
+const Route = preload("res://scripts/track/track_definition.gd")
+const Scenery = preload("res://scripts/track/scenery_anchor_generator.gd")
+const COUNT := 128
+
+func _initialize() -> void:
+	_run_regressions()
+
+func _run_regressions() -> void:
+	var points: Array[Vector3] = []
+	for index in range(COUNT):
+		var angle := TAU * float(index) / float(COUNT)
+		points.append(Vector3(112.0 * cos(angle), 0.0, 158.0 * sin(angle)))
+	var definition := {"version": Route.CURRENT_VERSION, "road_width": 18.0, "centerline": points, "checkpoints": [0, 32, 64, 96], "sectors": [42, 85]}
+	var result: Dictionary = Scenery.build(definition, 24.0, 18.0)
+	_assert(result["valid"], "Valid closed route must produce scenery anchors.")
+	if result["valid"]:
+		var anchors: Array = result["anchors"]
+		_assert(result["anchor_count"] == anchors.size(), "Reported anchor count must match the output array.")
+		_assert(anchors.size() > 20 and anchors.size() % 2 == 0, "Placements must cover both sides of the circuit.")
+		_assert(result["route_fingerprint"] == Route.fingerprint(definition), "Scenery output must identify its source route.")
+		_assert(not result["placement_fingerprint"].is_empty(), "Placement settings must have a stable cache fingerprint.")
+		if anchors.size() >= 2:
+			_assert(anchors[0]["route_distance"] == anchors[1]["route_distance"], "Left and right anchors must share each placement station.")
+			_assert(anchors[0]["side"] == -1 and anchors[1]["side"] == 1, "Each station must emit left then right anchors.")
+			_assert(anchors[0]["transform"] is Transform3D, "Every anchor must provide a reusable instance transform.")
+	var repeat: Dictionary = Scenery.build(definition, 24.0, 18.0)
+	if result["valid"] and repeat["valid"]:
+		_assert(result["placement_fingerprint"] == repeat["placement_fingerprint"], "Identical inputs must produce an identical placement fingerprint.")
+		_assert(result["anchors"][0]["position"].is_equal_approx(repeat["anchors"][0]["position"]), "Identical inputs must reproduce exact anchor positions.")
+	_assert(not Scenery.build(definition, 2.0, 18.0)["valid"], "Generator must reject excessively dense placements.")
+	_assert(not Scenery.build(definition, 24.0, 0.0)["valid"], "Generator must reject unsafe shoulder offsets.")
+	if _failed:
+		quit(1)
+		return
+	print("ASTRION scenery anchor regression checks passed")
+	quit(0)
+
+var _failed := false
+func _assert(condition: bool, message: String) -> void:
+	if not condition:
+		_failed = true
+		push_error("SceneryAnchorGenerator regression failed: " + message)
