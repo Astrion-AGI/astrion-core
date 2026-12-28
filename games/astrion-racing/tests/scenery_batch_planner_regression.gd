@@ -34,6 +34,8 @@ func _run_regressions() -> void:
 		if not result["batches"].is_empty():
 			_assert(result["batches"][0]["transforms"][0].is_equal_approx(repeat["batches"][0]["transforms"][0]), "Identical inputs must reproduce instance transforms.")
 	_assert(not Planner.build({"valid": false}, assets)["valid"], "Invalid anchor output must be rejected.")
+	var malformed := {"valid": true, "anchors": [{"transform": Transform3D(Basis.IDENTITY, Vector3(NAN, 0.0, 0.0)), "side": 1}], "placement_fingerprint": "bad"}
+	_assert(not Planner.build(malformed, assets, 64)["valid"], "Non-finite transforms must be rejected.")
 	_assert(not Planner.build(anchors, [], 64)["valid"], "Empty asset catalogs must be rejected.")
 	_assert(not Planner.build(anchors, assets, 8)["valid"], "Undersized batches must be rejected.")
 	_assert(not Planner.build(anchors, ["duplicate", "duplicate"])["valid"], "Duplicate asset IDs must be rejected.")
