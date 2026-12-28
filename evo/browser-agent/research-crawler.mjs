@@ -73,11 +73,11 @@ export function clampResearchLimits(maxPages, maxTextChars) {
 }
 
 export function isReadableResearchContentType(contentType) {
-  return /text\\/(?:plain|csv|markdown|xml|javascript)|application\\/(?:json|ld\\+json|xml|rss\\+xml|atom\\+xml|yaml|x-yaml|javascript)/i.test(String(contentType || ""));
+  return /text\/(?:plain|csv|markdown|xml|javascript)|application\/(?:json|ld\+json|xml|rss\+xml|atom\+xml|yaml|x-yaml|javascript)/i.test(String(contentType || ""));
 }
 
 export function normalizeTextResearchContent(raw, contentType, limit) {
-  let text = String(raw || "").replace(/^\\uFEFF/, "");
+  let text = String(raw || "").replace(/^\uFEFF/, "");
   if (/json/i.test(String(contentType || ""))) {
     try { text = JSON.stringify(JSON.parse(text), null, 2); } catch {}
   }
