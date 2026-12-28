@@ -62,6 +62,8 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
+      - name: Install the pinned E.V.O. browser-policy dependency
+        run: npm install --prefix evo/browser-agent --ignore-scripts --no-audit --no-fund
       - name: Syntax-check hosted E.V.O. worker integration
         run: node --check evo/browser-agent/control-worker.mjs
       - name: Run DMP runtime tests
