@@ -2805,6 +2805,9 @@ func _update_opponent_poses(delta: float) -> void:
 		var draft_bonus := 0.0
 		var overtake_bonus := 0.0
 		var traffic_brake := 0.0
+		var traffic_surface_point := _oval_point(angle) + _oval_side(angle) * lane_snapshot[index]
+		var traffic_surface_grip := calculate_wet_surface_grip(traffic_surface_point.x, traffic_surface_point.z)
+		var traffic_braking_limit := calculate_ai_wet_braking_limit(9.0, traffic_surface_grip)
 		for other_index in range(opponent_cars.size()):
 			if other_index == index:
 				continue
@@ -2814,7 +2817,7 @@ func _update_opponent_poses(delta: float) -> void:
 			overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(gap_ahead, lane_gap, driver_personality["pass_patience"]))
 			var closing_speed := speed_snapshot[index] - speed_snapshot[other_index]
 			var proximity := calculate_opponent_proximity_awareness(Vector2(gap_ahead, lane_gap).length(), closing_speed)
-			var base_traffic_brake := calculate_ai_traffic_brake(gap_ahead, lane_gap, closing_speed, 9.0, 2.5 * driver_personality["defensive_awareness"])
+			var base_traffic_brake := calculate_ai_traffic_brake(gap_ahead, lane_gap, closing_speed, traffic_braking_limit, 2.5 * driver_personality["defensive_awareness"])
 			traffic_brake = maxf(traffic_brake, base_traffic_brake * (1.0 + proximity * 0.25))
 		# Treat the player as a real rival: draft behind them, then use an open
 		# adjacent lane and a short acceleration burst to attempt a clean pass.
@@ -2824,7 +2827,7 @@ func _update_opponent_poses(delta: float) -> void:
 		overtake_bonus = maxf(overtake_bonus, calculate_ai_overtake_bonus(player_gap_ahead, player_lane_gap, driver_personality["pass_patience"]))
 		var player_closing_speed := speed_snapshot[index] - speed
 		var player_proximity := calculate_opponent_proximity_awareness(Vector2(player_gap_ahead, player_lane_gap).length(), player_closing_speed)
-		var player_traffic_brake := calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, player_closing_speed, 9.0, 2.5 * driver_personality["defensive_awareness"])
+		var player_traffic_brake := calculate_ai_traffic_brake(player_gap_ahead, player_lane_gap, player_closing_speed, traffic_braking_limit, 2.5 * driver_personality["defensive_awareness"])
 		traffic_brake = maxf(traffic_brake, player_traffic_brake * (1.0 + player_proximity * 0.25))
 		var driver_aggression := calculate_ai_driver_aggression(ai_tactical_aggression, index)
 		var driver_performance: Dictionary = opponent_driver_performance[index]
@@ -2834,8 +2837,7 @@ func _update_opponent_poses(delta: float) -> void:
 		if index < opponent_speed_profiles.size():
 			corner_speed_limit = sample_ai_speed_profile(opponent_speed_profiles[index], angle_snapshot[index])
 		corner_speed_limit *= sqrt(skill_factor)
-		var opponent_surface_point := _oval_point(angle) + _oval_side(angle) * lane_snapshot[index]
-		var opponent_wet_grip := calculate_wet_surface_grip(opponent_surface_point.x, opponent_surface_point.z)
+		var opponent_wet_grip := traffic_surface_grip
 		var ai_corner_load := clampf((speed_snapshot[index] * speed_snapshot[index] / local_radius) / 24.0, 0.0, 1.0)
 		var ai_brake_demand := clampf(traffic_brake, 0.0, 1.0)
 		opponent_tire_wear[index] = clampf(opponent_tire_wear[index] + calculate_ai_tire_wear_rate(speed_snapshot[index], ai_corner_load, ai_brake_demand) * calculate_tire_compound_wear_multiplier(opponent_tire_compounds[index]) * delta, 0.0, 100.0)
