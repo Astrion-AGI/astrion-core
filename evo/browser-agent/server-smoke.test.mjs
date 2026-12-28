@@ -207,6 +207,21 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(navigationUrl.origin, "https://example.com");
     assert.equal(navigationUrl.pathname, "/");
     assert.match(navigationResult.page.title, /Example Domain/);
+    const researchResponse = await fetch(base + "/research", {
+      method: "POST",
+      headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
+      body: JSON.stringify({ targetUrl: "https://example.com/", maxPages: 1, maxTextChars: 1000 })
+    });
+    const researchText = await researchResponse.text();
+    assert.equal(researchResponse.status, 200, researchText);
+    const researchResult = JSON.parse(researchText);
+    assert.equal(researchResult.mode, "bounded_read_only_persistent_profile_research");
+    assert.equal(researchResult.limits.pagesVisited, 1);
+    assert.match(researchResult.pages[0].title, /Example Domain/);
+    assert.equal(researchResult.pages[0].accessStatus, "accessible");
+    assert.match(researchResult.pages[0].contentSha256, /^[a-f0-9]{64}$/);
+    for (const field of ["metadata", "headings", "tables", "structuredData"]) assert.ok(Array.isArray(researchResult.pages[0][field]));
+
     assert.equal(navigationResult.page.accessStatus, "accessible");
     for (const field of ["metadata", "headings", "tables", "structuredData"]) assert.ok(Array.isArray(navigationResult.page[field]), "Persistent browser inspect must expose " + field);
     assert.match(navigationResult.page.text, /Example Domain/);
