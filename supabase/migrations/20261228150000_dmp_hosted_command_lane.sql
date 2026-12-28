@@ -2,6 +2,16 @@
 -- The queue table has its own command allowlist. Updating RPC allowlists alone
 -- would still make Postgres reject every DMP command at INSERT time.
 BEGIN;
+-- Retire any legacy Codespace write/test commands that were queued after
+-- the earlier retirement migration was accidentally weakened by a later replacement.
+UPDATE private.evo_control_commands
+SET status = 'failed',
+    completed_at = now(),
+    lease_expires_at = NULL,
+    error = 'Legacy Codespace write/test command retired; use hosted engineering tasks.'
+WHERE command IN ('workspace_apply','workspace_test')
+  AND status IN ('queued','running');
+
 ALTER TABLE private.evo_control_commands
   DROP CONSTRAINT IF EXISTS evo_control_commands_command_check;
 
