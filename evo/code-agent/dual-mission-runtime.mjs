@@ -110,7 +110,7 @@ function assertSprint(sprint) {
 }
 
 export function createDualMissionSprint({
-  sprintId, founderMission, agentImprovementMission, maxConcurrency = 2,
+  sprintId, founderMission, agentImprovementMission, ownerId = founderMission?.requestedBy ?? null, maxConcurrency = 2,
   primaryReservedSlots = 1, createdAt = new Date().toISOString()
 }) {
   const id = required(sprintId, "Sprint ID", 64);
@@ -144,6 +144,7 @@ export function createDualMissionSprint({
     updatedAt: createdAt,
     maxConcurrency,
     primaryReservedSlots,
+    ownerId,
     missionIds: { founder: founderId, agentImprovement: improvementId },
     rotationCursor: 0,
     tasks,
