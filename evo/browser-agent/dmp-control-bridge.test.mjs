@@ -59,7 +59,11 @@ function fixture({ proposalAttached = true, testsPass = true, finalUrl = null } 
       list.push({ record, recordHash }); audit.set(record.sprintId, list); return { record, recordHash };
     },
     async verify(id) { const list = audit.get(id) ?? []; return { valid: true, count: list.length }; },
-    async hasRecordHash(hash, id) { return (audit.get(id) ?? []).some(item => item.recordHash === hash); }
+    async hasRecordHash(hash, id) { return (audit.get(id) ?? []).some(item => item.recordHash === hash); },
+    async getRecordByHash(hash, id) {
+      const item = (audit.get(id) ?? []).find(entry => entry.recordHash === hash);
+      return item ? { schemaVersion: 1, sprintId: id, event: structuredClone(item.record) } : null;
+    }
   };
   const executeControlCommand = async row => {
     if (row.command === "engineering_task_coordinate_proposal") {
