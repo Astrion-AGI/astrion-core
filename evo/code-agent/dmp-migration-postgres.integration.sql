@@ -114,6 +114,12 @@ BEGIN
   v_command := public.evo_enqueue_workspace_command(
     'dmp_start',jsonb_build_object('sprintId','integration-sprint-0001')
   );
+  IF NOT public.evo_authorize_hosted_worker_wake(v_command) THEN
+    RAISE EXCEPTION 'owner-authorized hosted DMP wake was rejected';
+  END IF;
+  IF public.evo_authorize_hosted_worker_wake(gen_random_uuid()) THEN
+    RAISE EXCEPTION 'unowned or unknown command wake was authorized';
+  END IF;
   INSERT INTO pg_temp.dmp_test_state(command_id) VALUES (v_command);
 END
 $authenticated$;
