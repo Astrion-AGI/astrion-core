@@ -287,3 +287,31 @@ were still running on older heads.
 No production SQL, migration ledger, backup destination, secret, repository
 variable, activation gate, merge, or deployment was changed by this
 revalidation.
+
+
+## Racing duplicate provenance — PR #285 cross-check (2026-12-28)
+
+A repository PR-history search found PR #285, titled
+`fix(evo): admit racing proposal dispatch in durable queue`:
+
+- PR #285 merged at `2026-12-27T13:09:10Z`.
+- Its merge commit is `631aa44a972e46d61e86ca4ccca674ad22520287`.
+- Its only changed file is
+  `supabase/migrations/20261227131000_evo_racing_dispatch_queue_constraint.sql`.
+- The merge commit diff contains the exact 29-line SQL currently present in
+  that repository file.
+- The live ledger contains a second
+  `evo_hosted_racing_dispatch` row at `20261227130913`, three seconds after
+  the PR merge, and a separate
+  `evo_racing_dispatch_queue_constraint` row at `20261227130917`, seven
+  seconds after the PR merge.
+
+This timing plus the exact merged SQL and live catalog behavior make it
+highly likely that the `20261227130913` duplicate row was created when the
+PR #285 migration was applied, with an incorrect/reused migration name.
+However, the migration ledger alone does not store SQL content, and no
+migration-execution log/audit record has yet been retrieved. Therefore this
+is a strong provenance hypothesis, not proof of the exact applied SQL body.
+Keep both ledger rows intact. The safe resolution is to preserve the
+historical evidence and record the likely association without rewriting
+either migration identity.
