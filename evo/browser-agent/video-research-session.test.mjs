@@ -124,6 +124,6 @@ test("caption redirects stay within YouTube or Twitch platform domains", () => {
   assert.equal(isAllowedCaptionRedirect("youtube.com", "googlevideo.com"), false);
   assert.equal(isAllowedCaptionRedirect("www.twitch.tv", "static-cdn.jtvnw.net"), true);
   assert.equal(isAllowedCaptionRedirect("clips.twitch.tv", "usher.ttvnw.net"), true);
-  assert.equal(isAllowedCaptionRedirect("media.example.org", "media.example.org"), true);
+  assert.equal(isAllowedCaptionRedirect("media.example.org", "media.example.org"), false);
   assert.equal(isAllowedCaptionRedirect("media.example.org", "evil.example.org"), false);
 });
