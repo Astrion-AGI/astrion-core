@@ -309,11 +309,11 @@ row, matching the repository file
 hosted-racing migration body was recorded twice under two versions; it is not
 the PR #285 queue-constraint migration.
 
-The current PR head is `3dab97c7d038e2d4f8a6beecf2c10135e8d3d72c`.
-All five GitHub Actions workflows completed successfully on this exact head:
-DMP runtime, hosted repository operations, remote worker, browser agent, and
-ASTRION quality checks. This supersedes earlier statements that some checks
-were still running on older heads.
+At this historical revalidation point, PR head
+`3dab97c7d038e2d4f8a6beecf2c10135e8d3d72c` had all five GitHub Actions
+workflows completed successfully: DMP runtime, hosted repository operations,
+remote worker, browser agent, and ASTRION quality checks. Later branch
+verification is recorded in the final section below.
 
 No production SQL, migration ledger, backup destination, secret, repository
 variable, activation gate, merge, or deployment was changed by this
@@ -396,3 +396,19 @@ must **not** be replayed as a migration. Preserve the historical file and
 ledger unchanged; any future cleanup must use a separate reviewed migration
 or an explicitly documented archival reconciliation, never rewrite the live
 ledger.
+
+
+## Current branch verification — 2026-12-28
+
+Current PR #458 head:
+`aeaf6110c38296fa98c514df7c4740114f60380c`.
+
+All five GitHub Actions workflows completed successfully on this exact head:
+DMP runtime tests, E.V.O. Hosted Repository Operations, E.V.O. Remote Worker
+Tests, E.V.O. Browser Agent Tests, and ASTRION quality checks. The last two
+documentation commits only record the recovered migration-file provenance
+and clarify the release blockers; no runtime code or production state changed.
+
+PR #458 remains open and draft. No production migration, backup, restore,
+secret or repository-variable change, hosted activation, merge, or deployment
+was performed.
