@@ -29,9 +29,9 @@ test("authenticated workspace controls and explicit demo fallback exist", () => 
 test("Business Assistant AI reply requires the authenticated four-provider synthetic-only workflow", () => {
   assert.match(businessHtml, /id="geminiDraft"/);
   assert.match(businessHtml, /4-provider panel/);
-  assert.match(source, /generateFourProviderSyntheticDraft/);
-  assert.match(source, /fourProviderDraftConfirm/);
-  assert.match(source, /providerCount!==4/);
-  assert.match(source, /humanReviewRequired!==true/);
-  assert.match(source, /sent!==false/);
+  assert.match(businessHtml, /generateFourProviderSyntheticDraft/);
+  assert.match(businessHtml, /fourProviderDraftConfirm/);
+  assert.match(businessHtml, /providerCount!==4/);
+  assert.match(businessHtml, /humanReviewRequired!==true/);
+  assert.match(businessHtml, /sent!==false/);
 });
