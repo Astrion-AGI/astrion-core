@@ -18,7 +18,7 @@ const descriptor = (prefix, objective, overrides = {}) => ({
   suite: "code-agent",
   ...overrides
 });
-function fixture({ proposalAttached = true, testsPass = true } = {}) {
+function fixture({ proposalAttached = true, testsPass = true, finalUrl = null } = {}) {
   const engineering = new Map();
   const sprint = new Map();
   const audit = new Map();
@@ -71,7 +71,7 @@ function fixture({ proposalAttached = true, testsPass = true } = {}) {
     }
     if (row.command === "workspace_test") return { passed: testsPass, durationMs: 10, output: "tests output" };
     if (row.command === "navigate") return { page: {
-      url: row.payload.url, title: "Verified public page", text: "Public read-only page content for deterministic DMP test."
+      url: finalUrl ?? row.payload.url, title: "Verified public page", text: "Public read-only page content for deterministic DMP test."
     } };
     throw new Error("unsupported command in test fixture");
   };
@@ -230,6 +230,27 @@ test("rejects private, local and credentialed HTTPS targets before creating a br
     }), /requires 1–5 unique public HTTPS URL/);
     await assert.rejects(() => sprintStore.get("dmp-browser-deny-" + String(index).padStart(3, "0"), owner), /not found/);
   }
+});
+
+test("blocks read-only browser evidence when a redirect resolves to a private destination", async () => {
+  const { bridge } = fixture({ finalUrl: "http://127.0.0.1/admin" });
+  await bridge.start({
+    sprintId: "dmp-redirect-private-001",
+    founderMissionId: "dmp-redirect-founder",
+    agentImprovementMissionId: "dmp-redirect-agent",
+    founder: {
+      sprintTaskId: "founder-redirect-task",
+      objective: "Inspect a public page without following redirects to private destinations.",
+      kind: "browser_task",
+      url: "https://example.com/",
+      context: "A private redirect must never become accepted evidence."
+    },
+    agentImprovement: descriptor("agent-redirect", "Improve E.V.O. redirect safety.")
+  });
+  const status = await bridge.status("dmp-redirect-private-001");
+  const founder = status.tasks.find(task => task.track === "founder_delivery");
+  assert.equal(founder.status, "blocked");
+  assert.equal(founder.latestEvidence, null);
 });
 
 test("research tasks checkpoint between public pages and resume without repeating completed URLs", async () => {
