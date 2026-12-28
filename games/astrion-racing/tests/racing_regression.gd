@@ -353,7 +353,7 @@ func _run_regressions() -> void:
 		push_error("ASTRION Racing regression checks failed.")
 		quit(1)
 		return
-	print("ASTRION Racing regression checks passed: steering, acceleration, braking, coasting, speed cap, speed-reactive camera framing and active camera.")
+	print("ASTRION Racing regression checks passed: steering, progressive independent wheel suspension, acceleration, braking, coasting, speed cap, speed-reactive camera framing and active camera.")
 	quit(0)
 
 func _assert(condition: bool, message: String) -> void:
