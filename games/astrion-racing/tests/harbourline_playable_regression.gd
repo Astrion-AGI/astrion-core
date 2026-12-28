@@ -12,6 +12,8 @@ func _initialize() -> void:
 func _run_harbourline_race() -> void:
 	var race: Variant = load("res://scenes/main.tscn").instantiate()
 	root.add_child(race)
+	await process_frame
+	await process_frame
 	race.set_process(false)
 	_assert(race.active_track_id == Route.ROUTE_ID, "The playable scene must select the exact Harbourline route identifier.")
 	_assert(race.active_route_sampler != null, "The live race must own a configured arc-length route sampler.")
