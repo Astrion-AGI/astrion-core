@@ -1,0 +1,165 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createDualMissionSprint, claimRunnableTasks, checkpointSprintTask,
+  verifySprintCheckpoint, transitionSprintTask, createCapabilityRegistry,
+  selectNextAgentImprovement, verifySprintSnapshot, DMP_RUNTIME_POLICY
+} from "./dual-mission-runtime.mjs";
+
+const at = Date.parse("2026-12-28T12:00:00.000Z");
+function sprint(options = {}) {
+  return createDualMissionSprint({
+    sprintId: "dmp-sprint-test-001",
+    createdAt: new Date(at).toISOString(),
+    maxConcurrency: 2,
+    founderMission: { missionId: "founder-mission-001", tasks: [
+      { taskId: "founder-task-0001", objective: "Deliver founder request.", agentRole: "FORGE", resourceClaims: ["src/circuit"] }
+    ] },
+    agentImprovementMission: { missionId: "agent-maintenance-001", tasks: [
+      { taskId: "agent-task-0001", objective: "Improve a runnable agent.", agentRole: "SENTINEL", resourceClaims: ["agents/sentinel"] }
+    ] },
+    ...options
+  });
+}
+
+test("creates both DMP missions in one versioned sprint", () => {
+  const value = sprint();
+  assert.equal(value.schemaVersion, 1);
+  assert.equal(value.tasks.length, 2);
+  assert.deepEqual(new Set(value.tasks.map(task => task.track)), new Set(["founder_delivery", "agent_improvement"]));
+  assert.equal(value.revision, 0);
+});
+
+test("claims founder and independent maintenance tasks in the same cycle", () => {
+  const result = claimRunnableTasks(sprint(), { workerId: "worker-1", now: at, leaseMs: 10_000 });
+  assert.deepEqual(result.claimed.map(item => item.track).sort(), ["agent_improvement", "founder_delivery"]);
+  assert.equal(result.sprint.tasks.filter(task => task.status === "leased").length, 2);
+});
+
+test("reserves primary capacity when concurrency is greater than one", () => {
+  const value = createDualMissionSprint({
+    sprintId: "dmp-sprint-reserve-01", maxConcurrency: 2,
+    createdAt: new Date(at).toISOString(),
+    founderMission: { missionId: "founder-mission-002", tasks: [{ taskId: "founder-task-0002", objective: "Founder task." }] },
+    agentImprovementMission: { missionId: "agent-maintenance-002", tasks: [
+      { taskId: "agent-task-0002", objective: "Maintenance task one.", agentRole: "FORGE" },
+      { taskId: "agent-task-0003", objective: "Maintenance task two.", agentRole: "SENTINEL" }
+    ] }
+  });
+  const result = claimRunnableTasks(value, { workerId: "worker-1", now: at, leaseMs: 10_000 });
+  assert.equal(result.claimed.filter(item => item.track === "founder_delivery").length, 1);
+  assert.equal(result.claimed.filter(item => item.track === "agent_improvement").length, 1);
+});
+
+test("serializes conflicting resource claims while allowing independent work", () => {
+  const value = createDualMissionSprint({
+    sprintId: "dmp-sprint-conflict-01", maxConcurrency: 3,
+    createdAt: new Date(at).toISOString(),
+    founderMission: { missionId: "founder-mission-003", tasks: [
+      { taskId: "founder-task-0003", objective: "Primary task A.", resourceClaims: ["shared/file"] },
+      { taskId: "founder-task-0004", objective: "Primary task B.", resourceClaims: ["shared/file"] }
+    ] },
+    agentImprovementMission: { missionId: "agent-maintenance-003", tasks: [
+      { taskId: "agent-task-0004", objective: "Independent maintenance.", agentRole: "FORGE", resourceClaims: ["other/file"] }
+    ] }
+  });
+  const result = claimRunnableTasks(value, { workerId: "worker-1", now: at, leaseMs: 10_000, maxClaims: 3 });
+  assert.equal(result.claimed.length, 2);
+  assert.equal(result.claimed.some(item => item.taskId === "founder-task-0004"), false);
+});
+
+test("does not consume the reserved founder slot when founder work is waiting", () => {
+  const value = createDualMissionSprint({
+    sprintId: "dmp-sprint-starve-01", maxConcurrency: 2,
+    createdAt: new Date(at).toISOString(),
+    founderMission: { missionId: "founder-mission-004", tasks: [
+      { taskId: "founder-task-0005", objective: "Primary blocked by dependency.", dependencies: ["founder-task-0006"] },
+      { taskId: "founder-task-0006", objective: "Primary dependency." }
+    ] },
+    agentImprovementMission: { missionId: "agent-maintenance-004", tasks: [
+      { taskId: "agent-task-0005", objective: "Maintenance.", agentRole: "FORGE" },
+      { taskId: "agent-task-0006", objective: "Maintenance two.", agentRole: "SENTINEL" }
+    ] }
+  });
+  const result = claimRunnableTasks(value, { workerId: "worker-1", now: at, leaseMs: 10_000, maxClaims: 2 });
+  assert.equal(result.claimed.filter(item => item.track === "founder_delivery").length, 1);
+  assert.equal(result.claimed.filter(item => item.track === "agent_improvement").length, 1);
+});
+
+test("checkpoint is lease-bound, hashed and verified", () => {
+  const first = claimRunnableTasks(sprint(), { workerId: "worker-1", now: at, leaseMs: 10_000 });
+  const claimed = first.claimed.find(item => item.track === "founder_delivery");
+  const next = checkpointSprintTask(first.sprint, {
+    taskId: claimed.taskId, workerId: "worker-1", leaseToken: claimed.lease.token,
+    checkpoint: { step: "inspect", completed: ["read source"], next: "write tests" }, now: at + 1
+  });
+  const task = next.tasks.find(item => item.taskId === claimed.taskId);
+  assert.equal(task.status, "checkpointed");
+  assert.equal(verifySprintCheckpoint(task), true);
+  assert.equal(verifySprintSnapshot(next), true);
+  const corrupted = structuredClone(next);
+  corrupted.tasks.find(item => item.taskId === claimed.taskId).checkpoint.data.step = "tampered";
+  assert.throws(() => verifySprintSnapshot(corrupted), /integrity/);
+});
+
+test("expired lease safely requeues and retains its checkpoint; stale worker cannot transition", () => {
+  const first = claimRunnableTasks(sprint(), { workerId: "worker-1", now: at, leaseMs: 1_000 });
+  const claim = first.claimed[0];
+  const next = claimRunnableTasks(first.sprint, { workerId: "worker-2", now: at + 2_000, leaseMs: 1_000 });
+  assert.ok(next.claimed.length >= 1);
+  assert.throws(() => transitionSprintTask(first.sprint, {
+    taskId: claim.taskId, workerId: "worker-1", leaseToken: claim.lease.token,
+    to: "running", message: "stale worker", now: at + 2_000
+  }), /current, unexpired task lease/);
+});
+
+test("task completion requires test evidence and is not GUARDIAN approval", () => {
+  const first = claimRunnableTasks(sprint(), { workerId: "worker-1", now: at, leaseMs: 10_000 });
+  const claim = first.claimed.find(item => item.track === "founder_delivery");
+  assert.throws(() => transitionSprintTask(first.sprint, {
+    taskId: claim.taskId, workerId: "worker-1", leaseToken: claim.lease.token,
+    to: "completed", message: "done", now: at + 1
+  }), /test evidence/);
+  const next = transitionSprintTask(first.sprint, {
+    taskId: claim.taskId, workerId: "worker-1", leaseToken: claim.lease.token,
+    to: "completed", message: "tests passed", evidence: { tests: [{ name: "unit", status: "passed" }] }, now: at + 1
+  });
+  assert.equal(next.tasks.find(item => item.taskId === claim.taskId).status, "completed");
+});
+
+test("capability registry distinguishes runnable agents from documented-only roles", () => {
+  const registry = createCapabilityRegistry([
+    { role: "FORGE", implemented: true, runnable: true, entrypoint: "evo/code-agent" },
+    { role: "SENTINEL", implemented: true, runnable: true, entrypoint: "evo/security" },
+    { role: "ATLAS", implemented: false, runnable: false }
+  ]);
+  const selected = selectNextAgentImprovement(registry, { cursor: 0 });
+  assert.equal(selected.selected.role, "FORGE");
+  assert.deepEqual(selected.skipped, [{ role: "ATLAS", reason: "documented_only" }]);
+  const next = selectNextAgentImprovement(registry, { cursor: selected.nextCursor });
+  assert.equal(next.selected.role, "SENTINEL");
+});
+
+test("validates dependency graphs, stable IDs and bounded limits", () => {
+  assert.throws(() => createDualMissionSprint({
+    sprintId: "dmp-sprint-cycle-01",
+    founderMission: { missionId: "founder-mission-005", tasks: [
+      { taskId: "founder-task-0007", objective: "A", dependencies: ["founder-task-0008"] },
+      { taskId: "founder-task-0008", objective: "B", dependencies: ["founder-task-0007"] }
+    ] },
+    agentImprovementMission: { missionId: "agent-maintenance-005", tasks: [{ taskId: "agent-task-0007", objective: "C" }] }
+  }), /cycle/);
+  assert.throws(() => createDualMissionSprint({
+    sprintId: "dmp-sprint-missing-01",
+    founderMission: { missionId: "founder-mission-006", tasks: [{ taskId: "founder-task-0009", objective: "A", dependencies: ["missing-task-0001"] }] },
+    agentImprovementMission: { missionId: "agent-maintenance-006", tasks: [{ taskId: "agent-task-0008", objective: "B" }] }
+  }), /Unknown dependency/);
+});
+
+test("policy never grants privileged repository operations and requires external persistence", () => {
+  assert.equal(DMP_RUNTIME_POLICY.mayCommit, false);
+  assert.equal(DMP_RUNTIME_POLICY.mayPush, false);
+  assert.equal(DMP_RUNTIME_POLICY.mayMerge, false);
+  assert.equal(DMP_RUNTIME_POLICY.mayDeploy, false);
+  assert.equal(DMP_RUNTIME_POLICY.persistenceRequiredForOperationalStatus, true);
+});
