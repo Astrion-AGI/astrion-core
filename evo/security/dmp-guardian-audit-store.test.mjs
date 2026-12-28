@@ -44,6 +44,9 @@ test("appends and verifies a durable per-sprint SHA-256 audit chain", async () =
   assert.equal(verified.count, 2);
   assert.equal(verified.head, second.recordHash);
   assert.equal(await store.hasRecordHash(first.recordHash, sprintId), true);
+  const persistedRecord = await store.getRecordByHash(first.recordHash, sprintId);
+  assert.equal(persistedRecord.event.taskId, "founder-task-0001");
+  assert.equal(await store.getRecordByHash(first.recordHash, "dmp-other-sprint-001"), null);
   assert.equal(await store.hasRecordHash("0".repeat(64), sprintId), false);
   assert.equal(rows.length, 2);
   assert.ok(calls.some(call => call.name === "evo_append_dmp_guardian_audit"));
