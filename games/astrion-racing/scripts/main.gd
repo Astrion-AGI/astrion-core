@@ -596,16 +596,19 @@ func _build_car() -> void:
 	accent.emission_energy_multiplier = 0.7
 	for side_sign in [-1.0, 1.0]:
 		_add_box_part(car, Vector3(0.30, 0.16, 0.68), Vector3(side_sign * 0.91, 0.28, 0.72), Color(0.006, 0.012, 0.022), 0.25, 0.52, Vector3(0.0, 0.0, side_sign * -8.0))
-		_add_box_part(car, Vector3(0.035, 0.045, 0.48), Vector3(side_sign * 1.015, 0.28, 0.73), Color(0.12, 0.62, 1.0), 0.2, 0.45)
+		var intake_lip := _add_box_part(car, Vector3(0.035, 0.045, 0.48), Vector3(side_sign * 1.015, 0.28, 0.73), Color(0.12, 0.62, 1.0), 0.2, 0.45)
+		intake_lip.material_override = accent
 		_add_box_part(car, Vector3(0.055, 0.035, 1.08), Vector3(side_sign * 0.73, 0.545, -1.36), Color(0.008, 0.025, 0.055), 0.3, 0.42)
 		_add_box_part(car, Vector3(0.06, 0.035, 0.92), Vector3(side_sign * 0.73, 0.545, -1.36), Color(0.11, 0.58, 0.98), 0.24, 0.5, Vector3(0.0, 0.0, side_sign * 2.0))
 		_add_box_part(car, Vector3(0.10, 0.16, 0.82), Vector3(side_sign * 0.96, -0.04, 0.05), Color(0.012, 0.018, 0.028), 0.3, 0.68)
 	# Front splitter, rear diffuser strakes and a raised two-plane rear wing.
-	_add_box_part(car, Vector3(2.22, 0.055, 0.42), Vector3(0.0, -0.24, -2.27), Color(0.008, 0.012, 0.019), 0.28, 0.62)
+	var front_splitter := _add_box_part(car, Vector3(2.22, 0.055, 0.42), Vector3(0.0, -0.24, -2.27), Color(0.008, 0.012, 0.019), 0.28, 0.62)
+	front_splitter.material_override = carbon
 	_add_box_part(car, Vector3(1.98, 0.07, 0.34), Vector3(0.0, -0.20, 2.28), Color(0.008, 0.012, 0.019), 0.28, 0.62)
 	for x in [-0.72, -0.36, 0.0, 0.36, 0.72]:
 		_add_box_part(car, Vector3(0.045, 0.12, 0.42), Vector3(x, -0.23, 2.20), Color(0.12, 0.15, 0.19), 0.32, 0.72)
-	_add_box_part(car, Vector3(2.0, 0.055, 0.30), Vector3(0.0, 1.04, 1.91), Color(0.012, 0.018, 0.028), 0.24, 0.64)
+	var rear_wing := _add_box_part(car, Vector3(2.0, 0.055, 0.30), Vector3(0.0, 1.04, 1.91), Color(0.012, 0.018, 0.028), 0.24, 0.64)
+	rear_wing.material_override = carbon
 	_add_box_part(car, Vector3(1.82, 0.045, 0.22), Vector3(0.0, 1.10, 1.91), Color(0.04, 0.10, 0.17), 0.22, 0.58)
 	# Narrow continuous LED signatures make the nose and tail read at night.
 	var led_front := _material(Color(0.58, 0.84, 1.0), 0.18)
