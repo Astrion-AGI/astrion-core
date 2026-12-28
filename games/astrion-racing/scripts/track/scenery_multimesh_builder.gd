@@ -112,7 +112,7 @@ static func apply_pending_transforms(root: Node3D) -> Dictionary:
 			transform_buffer[data_index + 10] = transform.basis.z.z
 			transform_buffer[data_index + 11] = transform.origin.z
 		# Bulk buffer assignment avoids the Godot 4.4/4.5 per-instance interpolation-buffer edge case.
-		instance.multimesh.buffer = transform_buffer
+		RenderingServer.multimesh_set_buffer(instance.multimesh.get_rid(), transform_buffer)
 		instance.remove_meta("pending_transforms")
 		applied_count += pending.size()
 	return {"valid": true, "instance_count": applied_count}
