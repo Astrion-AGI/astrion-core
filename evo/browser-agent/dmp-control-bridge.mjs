@@ -74,6 +74,17 @@ function validateDescriptor(value, label) {
 }
 
 function digest(value) { return createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
+function canonicalJson(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + canonicalJson(value[key])).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+function sameTaskIntent(left, right) {
+  const fields = ["taskId", "track", "objective", "kind", "agentRole", "payload", "dependencies", "resourceClaims", "baseCommit"];
+  return fields.every(field => canonicalJson(left[field] ?? null) === canonicalJson(right[field] ?? null));
+}
 
 export function createDmpControlBridge({
   sprintStore, guardianAuditStore, engineeringTaskStore, executeControlCommand,
@@ -339,8 +350,12 @@ export function createDmpControlBridge({
       } catch (error) {
         if (error?.databaseCode !== "23505") throw error;
         const existing = await sprintStore.get(sprintId, ownerId);
-        const sameTasks = existing.snapshot.tasks.map(item => item.taskId).sort().join("|") === built.sprint.tasks.map(item => item.taskId).sort().join("|");
-        if (existing.snapshot.missionIds.founder !== founderMissionId ||
+        const existingTasks = existing.snapshot.tasks.slice().sort((a, b) => a.taskId.localeCompare(b.taskId));
+        const requestedTasks = built.sprint.tasks.slice().sort((a, b) => a.taskId.localeCompare(b.taskId));
+        const sameTasks = existingTasks.length === requestedTasks.length &&
+          existingTasks.every((task, index) => sameTaskIntent(task, requestedTasks[index]));
+        if (existing.snapshot.ownerId !== ownerId ||
+            existing.snapshot.missionIds.founder !== founderMissionId ||
             existing.snapshot.missionIds.agentImprovement !== agentImprovementMissionId || !sameTasks) {
           throw new Error("Existing DMP sprint ID is bound to different missions or tasks.");
         }
