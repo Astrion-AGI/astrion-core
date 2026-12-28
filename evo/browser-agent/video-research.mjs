@@ -203,7 +203,6 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
   if (guarded.decision !== "allow_untrusted_data" || typeof guarded.content !== "string") {
     return { status: "blocked_by_guardian", analysis: null, message: "The ASTRION AI Security Guardian blocked the video-analysis prompt." };
   }
-  if (!frames.length) return { status: "no_frames", analysis: null, message: "No playable video frames were available for visual analysis." };
   const content = [{ type: "text", text: guarded.content }];
   for (const frame of frames) content.push({ type: "image_url", image_url: { url: frame.dataUrl } });
   const response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
@@ -229,6 +228,6 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
   const raw = payload?.choices?.[0]?.message?.content;
   const analysis = normalizeGameplayAnalysis(typeof raw === "string" ? raw : "");
   return analysis
-    ? { status: "analyzed", analysis, model }
+    ? { status: "analyzed", analysis, model, mode: frames.length ? "frames_and_transcript" : "transcript_only" }
     : { status: "invalid_model_output", analysis: null, message: "The vision provider returned no valid structured gameplay analysis." };
 }
