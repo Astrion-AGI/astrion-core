@@ -22,12 +22,14 @@ function isConflict(error) {
 
 export function createDualMissionWorker({
   store, workerId, ownerId, handlers, capabilityRegistry, guardianAuditStore,
+  guardianReviewer = reviewDmpTaskCompletion,
   maxClaims = 2, leaseMs = 120_000, conflictRetries = 3, clock = () => Date.now()
 } = {}) {
   const worker = required(workerId, "DMP worker ID");
   const owner = required(ownerId, "DMP owner UUID");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(owner)) throw new Error("DMP worker owner must be a UUID.");
   if (!store || typeof store.get !== "function" || typeof store.save !== "function") throw new Error("A persistent DMP sprint store is required.");
+  if (typeof guardianReviewer !== "function") throw new Error("DMP worker requires an independent GUARDIAN review function.");
   if (!handlers || typeof handlers !== "object" || Array.isArray(handlers)) throw new Error("An explicit DMP task-handler registry is required.");
   if (!capabilityRegistry || capabilityRegistry.schemaVersion !== 1 || !Array.isArray(capabilityRegistry.agents)) throw new Error("A live DMP capability registry is required.");
   if (capabilityRegistry.agents.some(agent => !agent || typeof agent.role !== "string" || typeof agent.implemented !== "boolean" || typeof agent.runnable !== "boolean" || (agent.runnable && !agent.implemented))) throw new Error("DMP capability registry contains an invalid agent record.");
@@ -120,7 +122,7 @@ export function createDualMissionWorker({
         if (!Number.isFinite(guardianNow) || !isCurrentLease(latestTask, worker, claim.lease.token, guardianNow)) {
           return { taskId: task.taskId, track: task.track, status: latestTask?.status ?? "missing", outcome: "skipped_stale_lease" };
         }
-        const guardianReceipt = await reviewDmpTaskCompletion({ task, evidence: result.evidence, auditStore: guardianAuditStore, sprintId });
+        const guardianReceipt = await guardianReviewer({ task, evidence: result.evidence, auditStore: guardianAuditStore, sprintId });
         const saved = await persistTaskMutation(sprintId, task.taskId, claim.lease.token, now, snapshot =>
           completeSprintTask(snapshot, {
             taskId: task.taskId, workerId: worker, leaseToken: claim.lease.token,
