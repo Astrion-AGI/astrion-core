@@ -62,9 +62,9 @@ static func validate(definition: Dictionary) -> Dictionary:
 		elif sample_index <= previous_sector:
 			errors.append("sector samples must be strictly increasing and ordered")
 		previous_sector = sample_index
-	if centerline.size() >= MIN_SAMPLES and centerline[0] is Vector3 and centerline[-1] is Vector3:
+	if centerline.size() >= MIN_SAMPLES and centerline[0] is Vector3 and centerline[centerline.size() - 1] is Vector3:
 		var average_segment_length := total_length / float(centerline.size())
-		var closing_distance := centerline[-1].distance_to(centerline[0])
+		var closing_distance := centerline[centerline.size() - 1].distance_to(centerline[0])
 		if closing_distance > maxf(MIN_SEGMENT_LENGTH, average_segment_length * 1.75):
 			errors.append("route closure gap exceeds 1.75 times the average segment length")
 	return {"valid": errors.is_empty(), "errors": errors, "version": version, "sample_count": centerline.size()}
