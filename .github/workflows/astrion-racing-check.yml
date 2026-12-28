@@ -161,6 +161,22 @@ jobs:
           fi
           grep -F "ASTRION scenery batch planner regression checks passed" /tmp/godot-scenery-batches.log
 
+      - name: Validate deterministic track surface zones
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/track_surface_zone_planner_regression.gd 2>&1 | tee /tmp/godot-surface-zones.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Track surface zone regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|TrackSurfaceZonePlanner regression failed' /tmp/godot-surface-zones.log; then
+            echo "::error::Godot reported a track surface zone failure"
+            exit 1
+          fi
+          grep -F "ASTRION track surface zone planner regression checks passed" /tmp/godot-surface-zones.log
+
       - name: Run deterministic whole-race simulation
         shell: bash
         run: |
