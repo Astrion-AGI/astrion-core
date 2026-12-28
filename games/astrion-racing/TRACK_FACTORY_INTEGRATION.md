@@ -9,6 +9,13 @@ These utilities are an isolated production foundation. The live oval scene remai
 - `checkpoints` and `sectors` are ordered centerline sample indices.
 - `TrackDefinition.fingerprint(definition)` identifies the route and its race markers for deterministic caches.
 
+## Closed-track spline sampling
+`TrackSplineSampler.build(definition, subdivisions_per_segment)` creates a deterministic Catmull-Rom resampling of the validated closed centerline.
+- Each source segment is subdivided uniformly; the default is four output samples per authored segment.
+- The output preserves each authored anchor at segment boundaries and wraps smoothly across the start/finish seam.
+- Output is capped at 20,000 samples and carries both source-route and sampling-settings fingerprints.
+- The sampler is data-only. Geometry consumers may opt into its denser centerline after validating checkpoint mapping, AI path continuity and collision costs; the authored TrackDefinition remains unchanged.
+
 ## Generated road
 `TrackMeshGenerator.build_road(definition)` returns:
 - `mesh`: one indexed `ArrayMesh` surface with two vertices per centerline sample.
