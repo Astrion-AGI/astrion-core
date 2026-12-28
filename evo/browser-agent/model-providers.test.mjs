@@ -219,7 +219,7 @@ test("OpenRouter uses its fixed endpoint and free router, rejecting paid model I
   const request = buildProviderRequest({ provider: "openrouter", apiKey: "router-test", instructions: "system", input: "task", env: {} });
   assert.equal(request.url, "https://openrouter.ai/api/v1/chat/completions");
   assert.equal(request.options.headers.authorization, "Bearer router-test");
-  assert.equal(JSON.parse(request.options.body).model, "google/gemma-4-31b-it:free");
+  assert.equal(JSON.parse(request.options.body).model, "openrouter/free");
   assert.deepEqual(JSON.parse(request.options.body).reasoning, { effort: "minimal" });
   assert.throws(() => buildProviderRequest({ provider: "openrouter", apiKey: "router-test", model: "openai/gpt-4o", instructions: "s", input: "u", env: {} }), /restricted to explicitly free/);
   const freeModel = buildProviderRequest({ provider: "openrouter", apiKey: "router-test", model: "google/gemma-4-31b-it:free", instructions: "s", input: "u", env: {} });
@@ -248,7 +248,7 @@ test("reports the effective free-tier provider and requires its explicit confirm
     ASTRION_OPENROUTER_API_KEY: "router-secret"
   }}), {
     provider: "openrouter", supported: true, configured: false,
-    model: "google/gemma-4-31b-it:free", credentialVariable: "ASTRION_OPENROUTER_API_KEY"
+    model: "openrouter/free", credentialVariable: "ASTRION_OPENROUTER_API_KEY"
   });
 });
 
