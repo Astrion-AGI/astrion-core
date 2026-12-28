@@ -1465,7 +1465,7 @@ func _process(delta: float) -> void:
 	_step_player_physics(throttle, brake_input, steering, touch_drift or Input.is_key_pressed(KEY_SHIFT), nitro_active, delta)
 	_update_car_pose(delta)
 	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
-	var target_fov := 72.0 + (8.0 if nitro_active else clampf(speed / MAX_SPEED, 0.0, 1.0) * 4.0)
+	var target_fov := 56.0 + (8.0 if nitro_active else clampf(speed / MAX_SPEED, 0.0, 1.0) * 4.0)
 	camera.fov = lerpf(camera.fov, target_fov, minf(delta * 4.0, 1.0))
 	for flame in nitro_flames:
 		flame.visible = nitro_active
