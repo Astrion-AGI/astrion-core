@@ -988,7 +988,7 @@ func _build_signature_track() -> void:
 	if not scenery_anchors.get("valid", false):
 		push_error("Harbourline scenery anchor generation failed: %s" % str(scenery_anchors.get("errors", [])))
 		return
-	var scenery_assets: Array[String] = ["harbour_tower", "foundry_silo", "district_lamp", "container_stack", "harbour_crane"]
+	var scenery_assets: Array[String] = ["harbour_tower", "foundry_silo", "district_lamp", "container_stack", "dock_pylon"]
 	var scenery_batches: Dictionary = SceneryBatchPlannerScript.build(scenery_anchors, scenery_assets, 128)
 	if not scenery_batches.get("valid", false):
 		push_error("Harbourline scenery batch planning failed: %s" % str(scenery_batches.get("errors", [])))
@@ -1050,7 +1050,7 @@ func _build_harbourline_scenery_catalog() -> Dictionary:
 	var silo_material := _material(Color(0.43, 0.47, 0.5), 0.9)
 	var lamp_material := _material(Color(0.95, 0.76, 0.46), 0.65)
 	var container_material := _material(Color(0.72, 0.24, 0.12), 0.82)
-	var crane_material := _material(Color(0.88, 0.62, 0.24), 0.7)
+	var pylon_material := _material(Color(0.88, 0.62, 0.24), 0.7)
 	var tower := BoxMesh.new()
 	tower.size = Vector3(22.0, 72.0, 22.0)
 	tower.center_offset = Vector3(0.0, 36.0, 0.0)
@@ -1073,16 +1073,16 @@ func _build_harbourline_scenery_catalog() -> Dictionary:
 	container.size = Vector3(18.0, 5.2, 7.2)
 	container.center_offset = Vector3(0.0, 2.6, 0.0)
 	container.material = container_material
-	var crane := BoxMesh.new()
-	crane.size = Vector3(30.0, 2.4, 2.4)
-	crane.center_offset = Vector3(0.0, 28.0, 0.0)
-	crane.material = crane_material
+	var pylon := BoxMesh.new()
+	pylon.size = Vector3(5.0, 56.0, 5.0)
+	pylon.center_offset = Vector3(0.0, 28.0, 0.0)
+	pylon.material = pylon_material
 	return {
 		"harbour_tower": tower,
 		"foundry_silo": silo,
 		"district_lamp": lamp,
 		"container_stack": container,
-		"harbour_crane": crane
+		"dock_pylon": crane
 	}
 func _build_harbourline_checkpoint_visuals(circuit_root: Node3D) -> void:
 	var markers := circuit_root.get_node_or_null("GeneratedCheckpointGates")
