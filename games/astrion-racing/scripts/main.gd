@@ -1030,6 +1030,18 @@ func _install_spectral_gt_model() -> void:
 		if spec[2]:
 			spectral_front_wheel_pivots.append(wheel_pivot)
 
+	var astrion_badge := Label3D.new()
+	astrion_badge.name = "ASTRIONHeroRearBadge"
+	astrion_badge.text = "ASTRION"
+	astrion_badge.font_size = 28
+	astrion_badge.pixel_size = 0.0024
+	astrion_badge.modulate = Color(0.48, 0.78, 1.0)
+	astrion_badge.outline_size = 3
+	astrion_badge.outline_modulate = Color(0.008, 0.018, 0.032)
+	astrion_badge.position = Vector3(-2.54, 0.58, 0.0)
+	astrion_badge.rotation_degrees.y = 90.0
+	spectral_model_root.add_child(astrion_badge)
+
 	spectral_animation_player = model.find_child("*", "AnimationPlayer", true, false) as AnimationPlayer
 	var legacy := Node3D.new()
 	legacy.name = "LegacyProceduralHeroFallback"
