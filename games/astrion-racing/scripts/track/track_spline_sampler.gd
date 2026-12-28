@@ -17,6 +17,8 @@ static func build(definition: Dictionary, subdivisions_per_segment: int = 4) -> 
 	if output_count > MAX_OUTPUT_SAMPLES:
 		return {"valid": false, "errors": ["spline output exceeds %d samples" % MAX_OUTPUT_SAMPLES]}
 	var sampled: Array[Vector3] = []
+	var sampled_bank_angles: Array[float] = []
+	var bank_angles: Array = definition.get("bank_angles_degrees", [])
 	for segment_index in range(points.size()):
 		var p0: Vector3 = points[(segment_index - 1 + points.size()) % points.size()]
 		var p1: Vector3 = points[segment_index]
@@ -25,6 +27,9 @@ static func build(definition: Dictionary, subdivisions_per_segment: int = 4) -> 
 		for step in range(subdivisions_per_segment):
 			var t := float(step) / float(subdivisions_per_segment)
 			sampled.append(_catmull_rom(p0, p1, p2, p3, t))
+			if not bank_angles.is_empty():
+				var next_bank_index := (segment_index + 1) % bank_angles.size()
+				sampled_bank_angles.append(lerpf(float(bank_angles[segment_index]), float(bank_angles[next_bank_index]), t))
 	var sampled_checkpoints: Array[int] = []
 	for marker in definition.get("checkpoints", []):
 		sampled_checkpoints.append(int(marker) * subdivisions_per_segment)
@@ -36,6 +41,7 @@ static func build(definition: Dictionary, subdivisions_per_segment: int = 4) -> 
 	return {
 		"valid": true,
 		"centerline": sampled,
+		"bank_angles_degrees": sampled_bank_angles,
 		"source_sample_count": points.size(),
 		"sample_count": sampled.size(),
 		"subdivisions_per_segment": subdivisions_per_segment,
