@@ -21,12 +21,14 @@ export async function isDmpGuardianHeartbeatHealthy({
   now = Date.now(),
   maxAgeMs = MAX_HEARTBEAT_AGE_MS,
   expectedPid = null,
+  expectedParentPid = null,
   isProcessAlive = processIsAlive
 } = {}) {
   if (typeof healthFile !== "string" || !healthFile.trim() ||
       typeof nonce !== "string" || !/^[a-f0-9]{48}$/i.test(nonce) ||
       !Number.isFinite(now) || !Number.isFinite(maxAgeMs) || maxAgeMs < 1 ||
       (expectedPid !== null && (!Number.isInteger(expectedPid) || expectedPid < 1)) ||
+      (expectedParentPid !== null && (!Number.isInteger(expectedParentPid) || expectedParentPid < 1)) ||
       typeof isProcessAlive !== "function") return false;
   let heartbeat;
   try { heartbeat = JSON.parse(await readFile(healthFile, "utf8")); }
@@ -34,7 +36,9 @@ export async function isDmpGuardianHeartbeatHealthy({
   if (!heartbeat || heartbeat.role !== "dmp-guardian" ||
       heartbeat.nonce !== nonce ||
       !Number.isInteger(heartbeat.pid) || heartbeat.pid < 1 ||
+      !Number.isInteger(heartbeat.parentPid) || heartbeat.parentPid < 1 ||
       (expectedPid !== null && heartbeat.pid !== expectedPid) ||
+      (expectedParentPid !== null && heartbeat.parentPid !== expectedParentPid) ||
       !Number.isFinite(heartbeat.heartbeatAt) || heartbeat.heartbeatAt > now ||
       now - heartbeat.heartbeatAt > maxAgeMs ||
       heartbeat.policyVersion !== DMP_GUARDIAN_POLICY.version ||
@@ -63,7 +67,8 @@ export async function startDmpGuardianProcess({
     env: {
       ...process.env,
       ASTRION_DMP_GUARDIAN_HEALTH_FILE: healthFile,
-      ASTRION_DMP_GUARDIAN_NONCE: nonce
+      ASTRION_DMP_GUARDIAN_NONCE: nonce,
+      ASTRION_DMP_GUARDIAN_PARENT_PID: String(process.pid)
     },
     stdio: ["ignore", "ignore", "inherit", "ipc"]
   });
@@ -130,7 +135,7 @@ export async function startDmpGuardianProcess({
       })
     ]);
     clearTimeout(startupTimer);
-    const healthy = await isDmpGuardianHeartbeatHealthy({ healthFile, nonce, expectedPid: child.pid });
+    const healthy = await isDmpGuardianHeartbeatHealthy({ healthFile, nonce, expectedPid: child.pid, expectedParentPid: process.pid });
     if (!healthy) throw new Error("DMP GUARDIAN did not publish an independently verifiable heartbeat.");
   } catch (error) {
     clearTimeout(startupTimer);
@@ -140,7 +145,7 @@ export async function startDmpGuardianProcess({
   }
 
   async function review({ task, evidence, sprintId } = {}) {
-    if (stopped || !await isDmpGuardianHeartbeatHealthy({ healthFile, nonce, expectedPid: child.pid })) {
+    if (stopped || !await isDmpGuardianHeartbeatHealthy({ healthFile, nonce, expectedPid: child.pid, expectedParentPid: process.pid })) {
       throw new Error("Independent DMP GUARDIAN is unavailable; completion is blocked.");
     }
     const id = randomUUID();
