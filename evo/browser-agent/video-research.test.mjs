@@ -49,7 +49,7 @@ test("selects English captions without mislabeling the transcript language", () 
     { languageCode: "de", baseUrl: "https://www.youtube.com/api/timedtext?lang=de" }
   ];
   assert.equal(selectPreferredCaptionTrack(tracks), tracks[1]);
-  assert.equal(selectPreferredCaptionTrack([{ languageCode: "fr", baseUrl: "https://www.youtube.com/api/timedtext?lang=fr" }]), tracks[0] && selectPreferredCaptionTrack([{ languageCode: "fr", baseUrl: "https://www.youtube.com/api/timedtext?lang=fr" }]));
+  assert.deepEqual(selectPreferredCaptionTrack([{ languageCode: "fr", baseUrl: "https://www.youtube.com/api/timedtext?lang=fr" }]), { languageCode: "fr", baseUrl: "https://www.youtube.com/api/timedtext?lang=fr" });
   assert.equal(selectPreferredCaptionTrack([{ languageCode: "en", baseUrl: "http://unsafe.example/captions" }]), null);
   assert.equal(selectPreferredCaptionTrack([]), null);
 });
