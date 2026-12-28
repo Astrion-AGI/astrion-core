@@ -425,6 +425,10 @@ func _run_simulation() -> void:
 	for floodlight in track_lighting.get_children():
 		_assert(floodlight is OmniLight3D and floodlight.light_energy >= 5.0 and floodlight.omni_range >= 68.0 and not floodlight.shadow_enabled, "Mobile track floodlights must be bright and shadowless.")
 	_assert(race.camera.position.is_equal_approx(Vector3(0.0, 3.55, 5.25)) and is_equal_approx(race.camera.fov, 62.0), "The hero car must use tighter cinematic chase framing.")
+	var asphalt_road := race.find_child("ASTRIONAsphaltRoad", true, false) as MeshInstance3D
+	var asphalt_material := asphalt_road.material_override as StandardMaterial3D if asphalt_road != null else null
+	if asphalt_material != null:
+		_assert(asphalt_material.normal_enabled and asphalt_material.normal_scale >= 0.4 and asphalt_material.clearcoat_enabled and asphalt_material.clearcoat > 0.1, "The asphalt PBR finish must retain readable micro-normal detail and restrained wet-look highlights.")
 	var terrain_ground := race.find_child("ASTRIONTerrainGround", true, false) as MeshInstance3D
 	_assert(terrain_ground != null and terrain_ground.position.y < -absf(RacingMain.TRACK_ELEVATION_MAJOR) - absf(RacingMain.TRACK_ELEVATION_MINOR), "The terrain plane must remain below the circuit low points so it cannot occlude the asphalt mesh.")
 	_assert(race.world_environment.glow_enabled and race.world_environment.glow_intensity > 0.3 and race.world_environment.glow_hdr_threshold > 1.0, "The night circuit must use restrained high-threshold fixture bloom.")
