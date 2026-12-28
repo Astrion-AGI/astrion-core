@@ -17,13 +17,13 @@ test("sends selected frames only to the explicitly free multimodal model and ret
         observations: ["Timestamp 3s: bright fixture against dark background."],
         visualLessons: ["Use selective emissive fixtures."],
         mobileOptimizations: ["Bake static illumination."],
-        originalRacingTasks: ["Add varied light pools to Night City."],
+        originalRacingTasks: [{ title: "Improve Night City lighting", rationale: "Current contrast is weak.", implementationHint: "Vary static emissive light pools.", acceptanceCriteria: ["Add deterministic light pool variation.", "Keep draw calls bounded."] }],
         uncertainty: ["No performance measurements available."]
       }) } }] }) };
     }
   });
   assert.equal(result.provider, "openrouter");
-  assert.equal(result.analysis.originalRacingTasks.length, 1);
+  assert.equal(result.analysis.originalRacingTasks.length, 1);\n  assert.equal(result.analysis.originalRacingTasks[0].acceptanceCriteria.length, 2);
 });
 
 test("does not send images when the free provider is not configured", async () => {
