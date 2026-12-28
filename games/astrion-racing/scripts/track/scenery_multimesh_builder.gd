@@ -34,6 +34,15 @@ static func build(batch_result: Dictionary, mesh_catalog: Dictionary, local_offs
 		if transforms.is_empty() or transforms.size() > MAX_BATCH_SIZE:
 			root.free()
 			return {"valid": false, "errors": ["batch %d must contain between 1 and %d transforms" % [batch_index, MAX_BATCH_SIZE]]}
+		var local_offset: Variant = Vector3.ZERO
+		for offset_key in local_offsets.keys():
+			if str(offset_key).strip_edges() == asset_id:
+				local_offset = local_offsets[offset_key]
+				break
+		if not (local_offset is Vector3) or not _is_finite_vector(local_offset):
+			root.free()
+			return {"valid": false, "errors": ["asset '%s' has an invalid local offset" % asset_id]}
+		print("ASTRION scenery offset lookup: asset=%s keys=%s resolved=%s" % [asset_id, str(local_offsets.keys()), str(local_offset)])
 		var multimesh := MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		multimesh.mesh = mesh_catalog[asset_id]
@@ -43,16 +52,6 @@ static func build(batch_result: Dictionary, mesh_catalog: Dictionary, local_offs
 				root.free()
 				return {"valid": false, "errors": ["batch %d transform %d is not a Transform3D" % [batch_index, transform_index]]}
 			var instance_transform: Transform3D = transforms[transform_index]
-			var local_offset: Variant = Vector3.ZERO
-			for offset_key in local_offsets.keys():
-				if str(offset_key).strip_edges() == asset_id:
-					local_offset = local_offsets[offset_key]
-					break
-			if local_offset != Vector3.ZERO:
-				print("ASTRION scenery offset: %s = %s" % [asset_id, str(local_offset)])
-			if not (local_offset is Vector3) or not _is_finite_vector(local_offset):
-				root.free()
-				return {"valid": false, "errors": ["asset '%s' has an invalid local offset" % asset_id]}
 			instance_transform.origin += instance_transform.basis * local_offset
 			if not _is_finite_transform(instance_transform):
 				root.free()
