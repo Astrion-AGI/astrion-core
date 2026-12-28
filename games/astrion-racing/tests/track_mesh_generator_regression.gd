@@ -5,6 +5,9 @@ const Generator = preload("res://scripts/track/track_mesh_generator.gd")
 const COUNT := 128
 
 func _initialize() -> void:
+	call_deferred("_run_regressions")
+
+func _run_regressions() -> void:
 	var points: Array[Vector3] = []
 	for index in range(COUNT):
 		var angle := TAU * float(index) / float(COUNT)
