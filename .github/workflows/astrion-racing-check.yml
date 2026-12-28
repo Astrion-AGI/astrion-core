@@ -242,6 +242,22 @@ jobs:
           grep -F "ASTRION active circuit: astrion-harbourline-grand-prix-v1" /tmp/godot-harbourline-playable.log
           grep -F "ASTRION Harbourline playable runtime ready:" /tmp/godot-harbourline-playable.log
 
+      - name: Simulate player and AI on playable Harbourline circuit
+        shell: bash
+        run: |
+          set -o pipefail
+          ASTRION_TRACK_ID="astrion-harbourline-grand-prix-v1" godot --headless --path games/astrion-racing --script res://tests/harbourline_playable_regression.gd 2>&1 | tee /tmp/godot-harbourline-race.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline playable race regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline playable regression failed' /tmp/godot-harbourline-race.log; then
+            echo "::error::Godot reported a Harbourline playable race regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION Harbourline playable race regression passed" /tmp/godot-harbourline-race.log
+
       - name: Validate Harbourline preview scene composition
         shell: bash
         run: |
