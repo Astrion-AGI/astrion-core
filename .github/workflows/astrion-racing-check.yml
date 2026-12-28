@@ -213,7 +213,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/harbourline_preview_regression.gd 2>&1 | tee /tmp/godot-harbourline-preview.log
+          godot --headless --path games/astrion-racing --script res://tests/harbourline_preview_regression.gd 2>&1 | tee /tmp/godot-harbourline-preview.log
           godot_status=${PIPESTATUS[0]}
           if [ "$godot_status" -ne 0 ]; then
             echo "::error::Harbourline preview regression exited with status $godot_status"
