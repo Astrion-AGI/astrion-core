@@ -1,0 +1,301 @@
+import { createHash } from "node:crypto";
+import { createEngineeringTask, transitionEngineeringTask } from "../code-agent/engineering-orchestrator.mjs";
+import { createDmpSprintFromFounderTask } from "../code-agent/dual-mission-runtime.mjs";
+import { createDualMissionWorker, runActiveDmpSprints } from "../code-agent/dual-mission-worker.mjs";
+import { createAstrionRuntimeCapabilityRegistry } from "../code-agent/astrion-agent-registry.mjs";
+
+const ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
+const OWNER = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ALLOWED_EXTENSIONS = new Set([".gd", ".tscn", ".tres", ".gdshader", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml"]);
+
+function text(value, label, max = 1000) {
+  if (typeof value !== "string" || !value.trim() || value.length > max) throw new Error("DMP " + label + " is missing or invalid.");
+  return value.trim();
+}
+function validateDescriptor(value, label) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("DMP " + label + " descriptor is required.");
+  const keys = Object.keys(value);
+  const allowed = ["sprintTaskId", "engineeringTaskId", "objective", "repository", "baseRef", "domain", "paths", "context", "evidence", "suite"];
+  if (keys.some(key => !allowed.includes(key))) throw new Error("DMP " + label + " descriptor contains unsupported fields.");
+  if (!ID.test(value.sprintTaskId || "") || !ID.test(value.engineeringTaskId || "")) throw new Error("DMP " + label + " requires stable sprint and engineering task IDs.");
+  const objective = text(value.objective, label + " objective");
+  const repository = text(value.repository, label + " repository", 200);
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) throw new Error("DMP " + label + " repository is invalid.");
+  const baseRef = text(value.baseRef, label + " base ref", 120);
+  if (!/^[A-Za-z0-9._/-]+$/.test(baseRef) || baseRef.includes("..") || baseRef.startsWith("-")) throw new Error("DMP " + label + " base ref is unsafe.");
+  if (!["engineering", "racing"].includes(value.domain)) throw new Error("DMP " + label + " domain is invalid.");
+  if (!Array.isArray(value.paths) || value.paths.length < 1 || value.paths.length > 8 || new Set(value.paths).size !== value.paths.length) {
+    throw new Error("DMP " + label + " requires 1–8 unique source paths.");
+  }
+  for (const filePath of value.paths) {
+    if (typeof filePath !== "string" || !/^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(filePath) ||
+        filePath.startsWith("/") || filePath.includes("\\") ||
+        filePath.split("/").some(part => !part || part === "." || part === "..") ||
+        /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(filePath) ||
+        !ALLOWED_EXTENSIONS.has(filePath.slice(filePath.lastIndexOf("."))) ||
+        ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(filePath.split("/").at(-1))) {
+      throw new Error("DMP " + label + " contains a non-allowlisted source path.");
+    }
+    if (value.domain === "racing" && !filePath.startsWith("games/astrion-racing/")) throw new Error("DMP racing tasks are restricted to the ASTRION Racing workspace.");
+  }
+  if (value.context !== undefined && (typeof value.context !== "string" || value.context.length > 2500)) throw new Error("DMP " + label + " context is invalid.");
+  if (value.evidence !== undefined && (!Array.isArray(value.evidence) || value.evidence.length > 12 ||
+      value.evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 700))) throw new Error("DMP " + label + " evidence is invalid.");
+  if (!["code-agent", "browser-agent"].includes(value.suite)) throw new Error("DMP " + label + " test suite is invalid.");
+  return {
+    sprintTaskId: value.sprintTaskId,
+    engineeringTaskId: value.engineeringTaskId,
+    objective,
+    repository,
+    baseRef,
+    domain: value.domain,
+    paths: [...value.paths],
+    context: value.context ?? "",
+    evidence: value.evidence ?? [],
+    suite: value.suite
+  };
+}
+
+function digest(value) { return createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
+
+export function createDmpControlBridge({
+  sprintStore, guardianAuditStore, engineeringTaskStore, executeControlCommand,
+  ownerId, repository = "Astrion-AGI/astrion-core", workerId = "astrion-evo-hosted-dmp",
+  capabilityRegistry = createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: true })
+} = {}) {
+  if (!OWNER.test(ownerId || "")) throw new Error("DMP bridge requires an authenticated owner UUID.");
+  if (!sprintStore || typeof sprintStore.create !== "function" || typeof sprintStore.get !== "function" ||
+      typeof sprintStore.listActive !== "function" || typeof sprintStore.save !== "function") {
+    throw new Error("DMP bridge requires persistent sprint storage.");
+  }
+  if (!guardianAuditStore || typeof guardianAuditStore.append !== "function" ||
+      typeof guardianAuditStore.verify !== "function" || typeof guardianAuditStore.hasRecordHash !== "function") {
+    throw new Error("DMP bridge requires persistent independent GUARDIAN audit storage.");
+  }
+  if (!engineeringTaskStore || typeof engineeringTaskStore.get !== "function" ||
+      typeof engineeringTaskStore.create !== "function" || typeof engineeringTaskStore.save !== "function") {
+    throw new Error("DMP bridge requires the existing E.V.O. engineering task store.");
+  }
+  if (typeof executeControlCommand !== "function") throw new Error("DMP bridge requires the existing guarded E.V.O. command executor.");
+  if (!capabilityRegistry || capabilityRegistry.schemaVersion !== 1 || !Array.isArray(capabilityRegistry.agents)) throw new Error("DMP bridge requires a live capability registry.");
+
+  async function saveEngineeringTransition(taskId, to, message, evidence = null) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const stored = await engineeringTaskStore.get(taskId);
+      if (!stored || stored.requested_by !== ownerId) throw new Error("Linked engineering task was not found for this owner.");
+      const next = transitionEngineeringTask(stored.snapshot, { to, actor: "dmp-orchestrator", message, evidence });
+      try { return await engineeringTaskStore.save(next, stored.revision); }
+      catch (error) {
+        if (attempt === 2 || !String(error?.message || error).toLowerCase().includes("revision conflict")) throw error;
+      }
+    }
+    throw new Error("DMP engineering task transition exhausted bounded retries.");
+  }
+
+  async function ensureEngineeringTask(descriptor) {
+    const existing = await engineeringTaskStore.get(descriptor.engineeringTaskId);
+    if (existing) {
+      if (existing.requested_by !== ownerId ||
+          existing.snapshot.objective !== descriptor.objective ||
+          existing.snapshot.repository !== descriptor.repository ||
+          existing.snapshot.baseRef !== descriptor.baseRef) {
+        throw new Error("Existing engineering task ID is bound to different owner or task content.");
+      }
+      return existing;
+    }
+    const task = createEngineeringTask({
+      taskId: descriptor.engineeringTaskId,
+      objective: descriptor.objective,
+      requestedBy: ownerId,
+      repository: descriptor.repository,
+      baseRef: descriptor.baseRef
+    });
+    return engineeringTaskStore.create(task);
+  }
+
+  async function handleEngineeringTask(task, context) {
+    const descriptor = task.payload;
+    const taskId = descriptor?.engineeringTaskId;
+    if (!ID.test(taskId || "")) return { status: "blocked", message: "DMP task lacks a valid linked engineering task." };
+    let stored = await engineeringTaskStore.get(taskId);
+    if (!stored || stored.requested_by !== context.ownerId) return { status: "blocked", message: "Linked engineering task is unavailable to this owner." };
+    let state = stored.snapshot.state;
+
+    if (state === "queued") {
+      await saveEngineeringTransition(taskId, "inspecting", "DMP resumed the owner-scoped engineering task.");
+      stored = await engineeringTaskStore.get(taskId);
+      state = stored.snapshot.state;
+    }
+    if (state === "inspecting") {
+      await saveEngineeringTransition(taskId, "planning", "DMP prepared the task for a reviewed proposal.");
+      stored = await engineeringTaskStore.get(taskId);
+      state = stored.snapshot.state;
+    }
+    if (state === "planning") {
+      const result = await executeControlCommand({
+        command: "engineering_task_coordinate_proposal",
+        requested_by: context.ownerId,
+        payload: {
+          taskId,
+          domain: descriptor.domain,
+          paths: descriptor.paths,
+          context: descriptor.context,
+          evidence: descriptor.evidence
+        }
+      });
+      if (!result?.attached) return { status: "blocked", message: result?.message || "The coordinated proposal did not pass independent review." };
+      return {
+        status: "checkpointed",
+        checkpoint: { phase: "awaiting_owner_approval", engineeringTaskId: taskId, retryAfter: Date.now() + 300_000, proposalHash: result.task?.proposalHash ?? null }
+      };
+    }
+    if (state === "awaiting_approval") {
+      return { status: "checkpointed", checkpoint: { phase: "awaiting_owner_approval", engineeringTaskId: taskId, retryAfter: Date.now() + 300_000 } };
+    }
+    if (state === "executing") {
+      return { status: "checkpointed", checkpoint: { phase: "awaiting_approved_workspace_apply", engineeringTaskId: taskId, retryAfter: Date.now() + 60_000 } };
+    }
+    if (state === "testing") {
+      const tests = await executeControlCommand({
+        command: "workspace_test",
+        requested_by: context.ownerId,
+        payload: { taskId, suite: descriptor.suite }
+      });
+      const evidence = {
+        tests: [{ name: descriptor.suite + " suite", status: tests?.passed === true ? "passed" : "failed" }],
+        durationMs: Number.isFinite(tests?.durationMs) ? tests.durationMs : null,
+        outputHash: digest(String(tests?.output ?? ""))
+      };
+      if (tests?.passed !== true) {
+        await saveEngineeringTransition(taskId, "blocked", "DMP test suite failed; owner review is required before further repair.", evidence);
+        return { status: "blocked", message: "The approved workspace test suite failed." };
+      }
+      await saveEngineeringTransition(taskId, "ready_for_review", "DMP verified the approved test suite; result is ready for owner review.", evidence);
+      return { status: "completed", evidence };
+    }
+    if (state === "ready_for_review") {
+      const readyEvent = stored.snapshot.events.findLast(event => event.to === "ready_for_review");
+      const evidence = readyEvent?.evidence;
+      if (evidence?.tests?.length && evidence.tests.every(item => item.status === "passed")) {
+        return { status: "completed", evidence };
+      }
+      return { status: "blocked", message: "Engineering task reached review state without complete passing test evidence." };
+    }
+    if (["blocked", "failed", "cancelled"].includes(state)) {
+      return { status: "blocked", message: "Linked engineering task is " + state + "; owner intervention is required." };
+    }
+    return { status: "checkpointed", checkpoint: { phase: state, engineeringTaskId: taskId, retryAfter: Date.now() + 60_000 } };
+  }
+
+  const handlers = { engineering_task: handleEngineeringTask };
+
+  async function makeWorker(owner = ownerId) {
+    return createDualMissionWorker({
+      store: sprintStore,
+      workerId,
+      ownerId: owner,
+      handlers,
+      capabilityRegistry,
+      guardianAuditStore,
+      maxClaims: 2,
+      leaseMs: 120_000,
+      conflictRetries: 3
+    });
+  }
+
+  return Object.freeze({
+    async start({ sprintId, founderMissionId, agentImprovementMissionId, founder, agentImprovement, maxConcurrency = 2 } = {}) {
+      const founderTask = validateDescriptor(founder, "founder");
+      const improvementTask = validateDescriptor(agentImprovement, "agent-improvement");
+      if (founderTask.repository !== repository || improvementTask.repository !== repository) {
+        throw new Error("DMP engineering tasks are restricted to the configured ASTRION repository.");
+      }
+      if (improvementTask.domain !== "engineering") throw new Error("Mission B must target the implemented E.V.O. engineering agent.");
+      await ensureEngineeringTask(founderTask);
+      await ensureEngineeringTask(improvementTask);
+      const built = createDmpSprintFromFounderTask({
+        sprintId,
+        ownerId,
+        founderMission: {
+          missionId: founderMissionId,
+          tasks: [{
+            taskId: founderTask.sprintTaskId,
+            objective: founderTask.objective,
+            agentRole: "ORCHESTRATOR",
+            kind: "engineering_task",
+            payload: {
+              engineeringTaskId: founderTask.engineeringTaskId,
+              domain: founderTask.domain,
+              paths: founderTask.paths,
+              context: founderTask.context,
+              evidence: founderTask.evidence,
+              suite: founderTask.suite
+            }
+          }]
+        },
+        registry: capabilityRegistry,
+        agentImprovementMissionId,
+        agentImprovementTaskId: improvementTask.sprintTaskId,
+        agentImprovementObjective: improvementTask.objective,
+        agentImprovementKind: "engineering_task",
+        agentImprovementPayload: {
+          engineeringTaskId: improvementTask.engineeringTaskId,
+          domain: improvementTask.domain,
+          paths: improvementTask.paths,
+          context: improvementTask.context,
+          evidence: improvementTask.evidence,
+          suite: improvementTask.suite
+        },
+        maxConcurrency
+      });
+      await sprintStore.create(built.sprint);
+      const worker = await makeWorker();
+      const result = await worker.runSprint(sprintId);
+      return {
+        sprintId,
+        selectedAgentRole: built.selectedAgentRole,
+        skippedAgentRoles: built.skippedAgentRoles,
+        result
+      };
+    },
+
+    async resume(sprintId) {
+      const row = await sprintStore.get(sprintId, ownerId);
+      const worker = await makeWorker();
+      return worker.runSprint(row.snapshot.sprintId);
+    },
+
+    async status(sprintId) {
+      const row = await sprintStore.get(sprintId, ownerId);
+      return {
+        sprintId: row.snapshot.sprintId,
+        revision: row.revision,
+        ownerId: row.requested_by,
+        rotationCursor: row.snapshot.rotationCursor,
+        agentImprovementSelection: row.snapshot.agentImprovementSelection,
+        tasks: row.snapshot.tasks.map(task => ({
+          taskId: task.taskId,
+          track: task.track,
+          agentRole: task.agentRole,
+          kind: task.kind,
+          status: task.status,
+          attempts: task.attempts,
+          checkpoint: task.checkpoint ? { recordedAt: task.checkpoint.recordedAt, sourceHash: task.checkpoint.sourceHash } : null
+        }))
+      };
+    },
+
+    async runActive({ maxSprintsPerCycle = 5 } = {}) {
+      return runActiveDmpSprints({
+        store: sprintStore,
+        workerId,
+        handlers,
+        capabilityRegistry,
+        guardianAuditStore,
+        maxSprintsPerCycle,
+        maxClaims: 2,
+        leaseMs: 120_000
+      });
+    }
+  });
+}
