@@ -36,6 +36,19 @@ jobs:
       - run: node --check control-worker.mjs
       - run: node --check control-protocol.mjs
       - run: npm test
+      - name: Allow Chromium user namespaces through a scoped AppArmor profile
+        run: |
+          if [ -r /sys/module/apparmor/parameters/enabled ] && [ "$(cat /sys/module/apparmor/parameters/enabled)" = "Y" ] && command -v apparmor_parser >/dev/null 2>&1; then
+            sudo tee /etc/apparmor.d/playwright-chromium >/dev/null <<'EOF'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile playwright-chromium @{HOME}/.cache/ms-playwright/**/chrome-headless-shell flags=(unconfined) {
+            userns,
+            include if exists <local/playwright-chromium>
+          }
+          EOF
+            sudo apparmor_parser -r /etc/apparmor.d/playwright-chromium
+          fi
       - name: Exercise live public multi-page browser crawl
         env:
           EVO_TARGET_URL: https://example.com/
