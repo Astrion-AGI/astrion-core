@@ -58,6 +58,8 @@ static func build(batch_result: Dictionary, mesh_catalog: Dictionary, local_offs
 				root.free()
 				return {"valid": false, "errors": ["batch %d transform %d is non-finite" % [batch_index, transform_index]]}
 			multimesh.set_instance_transform(transform_index, instance_transform)
+			if transform_index == 0:
+				print("ASTRION builder stored transform: asset=%s source=%s adjusted=%s stored=%s" % [asset_id, str(source_transform.origin), str(adjusted_origin), str(multimesh.get_instance_transform(transform_index).origin)])
 		var instance := MultiMeshInstance3D.new()
 		instance.name = "Scenery_%s_%03d" % [asset_id.validate_node_name(), batch_index]
 		instance.multimesh = multimesh
