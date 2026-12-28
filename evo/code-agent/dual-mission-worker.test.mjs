@@ -235,3 +235,60 @@ test("worker refuses to run without a live capability registry", () => {
     store, workerId: "dmp-no-registry", ownerId: owner, handlers: {}
   }), /live DMP capability registry/);
 });
+
+test("an expired lease cannot be completed by a handler that outlives its lease; a new worker recovers it", async () => {
+  let clockNow = now;
+  const snapshot = createDualMissionSprint({
+    sprintId: "dmp-worker-live-expiry",
+    ownerId: owner,
+    maxConcurrency: 2,
+    createdAt: new Date(now).toISOString(),
+    founderMission: { missionId: "dmp-live-founder", tasks: [
+      { taskId: "dmp-live-founder-task", kind: "founder_task", objective: "Founder work.", maxAttempts: 3 }
+    ] },
+    agentImprovementMission: { missionId: "dmp-live-agent", tasks: [
+      { taskId: "dmp-live-agent-task", kind: "agent_task", objective: "Improve E.V.O.", agentRole: "EVO", maxAttempts: 3 }
+    ] }
+  });
+  const row = { requested_by: owner, revision: 0, snapshot };
+  const store = {
+    async get(id, requestedOwner) {
+      if (id !== snapshot.sprintId || requestedOwner !== owner) throw new Error("not found for this owner");
+      return structuredClone(row);
+    },
+    async listActive() { return [structuredClone(row)]; },
+    async save(next, expectedRevision, requestedOwner) {
+      if (requestedOwner !== owner || row.revision !== expectedRevision) throw new Error("DMP sprint revision conflict");
+      row.snapshot = structuredClone(next); row.revision = next.revision; return structuredClone(row);
+    }
+  };
+  const audit = {
+    async append() { return { recordHash: "c".repeat(64) }; },
+    async verify() { return { valid: true, count: 1 }; },
+    async hasRecordHash(hash) { return hash === "c".repeat(64); }
+  };
+  const staleWorker = createDualMissionWorker({
+    store, workerId: "dmp-live-stale", ownerId: owner, capabilityRegistry,
+    guardianAuditStore: audit, maxClaims: 2, leaseMs: 10_000, clock: () => clockNow,
+    handlers: {
+      founder_task: async () => { clockNow = now + 11_000; return { status: "completed", evidence: { tests: [{ name: "founder", status: "passed" }] } }; },
+      agent_task: async () => { clockNow = now + 11_000; return { status: "completed", evidence: { tests: [{ name: "agent", status: "passed" }] } }; }
+    }
+  });
+  const stale = await staleWorker.runSprint(snapshot.sprintId, { now });
+  assert.equal(stale.completed, 0);
+  assert.ok(stale.outcomes.every(item => item.outcome === "persistence_blocked"));
+  assert.ok(row.snapshot.tasks.every(task => task.status === "leased"));
+
+  const recoveredWorker = createDualMissionWorker({
+    store, workerId: "dmp-live-recovery", ownerId: owner, capabilityRegistry,
+    guardianAuditStore: audit, maxClaims: 2, leaseMs: 10_000, clock: () => clockNow,
+    handlers: {
+      founder_task: async () => ({ status: "completed", evidence: { tests: [{ name: "founder", status: "passed" }] } }),
+      agent_task: async () => ({ status: "completed", evidence: { tests: [{ name: "agent", status: "passed" }] } })
+    }
+  });
+  const recovered = await recoveredWorker.runSprint(snapshot.sprintId, { now });
+  assert.equal(recovered.completed, 2);
+  assert.ok(row.snapshot.tasks.every(task => task.status === "completed"));
+});
