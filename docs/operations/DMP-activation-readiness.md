@@ -68,13 +68,29 @@ recovered migration names are present in the live database:
 - The live command constraint preserves terminal audit rows for retired
   `workspace_apply`/`workspace_test` commands while not permitting them as
   new queued/running work.
-- The live `evo_enqueue_workspace_command(text,jsonb)` function mentions
-  explicit `codespaces_start` but contains no implicit insert of a
-  `codespaces_start` command.
+- The live `evo_enqueue_workspace_command(text,jsonb)` function currently
+  **does contain an implicit `codespaces_start` insert** for certain ordinary
+  commands. This contradicts the intended effect of
+  `20261225150511_evo_disable_implicit_codespace_start.sql`.
+- The later repository migration
+  `20261226195000_evo_hosted_racing_dispatch.sql` contains the same implicit
+  Codespace-start insertion while replacing `evo_enqueue_workspace_command`;
+  the live function body matches that replacement pattern. This is a verified
+  regression in the migration sequence, not a hypothetical DMP-only risk.
+- The live queue constraint and owner result-read function include
+  `browser_health`, but the current live enqueue function omits it. The live
+  enqueue allowlist also omits `engineering_task_read`, although the claim and
+  read paths support it.
+- The staged DMP command-lane migration removes implicit startup, restores
+  owner enqueue for passive `browser_health` with an empty-payload rule, routes
+  it only to the Codespace lane (not hosted claim/wake), and adds
+  `engineering_task_read` plus the DMP commands to the appropriate owner and
+  hosted-controller allowlists. Regression tests cover these invariants.
 
-These checks establish that key migration effects exist, not that the exact
-historical SQL bytes are identical. The remaining version-prefix differences
-and the second racing-dispatch ledger row still require reconciliation.
+These checks establish that several historical migration effects exist, but
+also expose a later replacement regression. The remaining version-prefix
+differences and the second racing-dispatch ledger row still require
+reconciliation.
 
 ### Remaining ledger/repository discrepancies
 
