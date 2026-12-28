@@ -186,7 +186,7 @@ export function claimRunnableTasks(snapshot, { workerId, now = Date.now(), lease
   const claimed = [];
   const founderActive = activeTasks.filter(task => task.track === "founder_delivery").length;
   const founderCandidates = next.tasks.filter(task => task.track === "founder_delivery" && canClaim(task, byId, activeTasks, now));
-  const improvementCandidates = next.tasks.filter(task => task.track === "agent_improvement" && canClaim(task, byId, activeTasks));
+  const improvementCandidates = next.tasks.filter(task => task.track === "agent_improvement" && canClaim(task, byId, activeTasks, now));
 
   // Founder delivery always owns its reserved slot. Maintenance can use only
   // spare capacity, and cannot occupy the final reserved slot while founder
@@ -195,7 +195,7 @@ export function claimRunnableTasks(snapshot, { workerId, now = Date.now(), lease
   const founderNeed = Math.max(0, reserve - founderActive);
   const founderClaims = Math.min(capacity, founderNeed, founderCandidates.length);
   for (const task of founderCandidates) {
-    if (claimed.filter(item => item.track === "founder_delivery").length >= founderClaims || !canClaim(task, byId, activeTasks)) continue;
+    if (claimed.filter(item => item.track === "founder_delivery").length >= founderClaims || !canClaim(task, byId, activeTasks, now)) continue;
     task.status = "leased";
     task.attempts += 1;
     task.lease = { workerId: worker, claimedAt: now, expiresAt: now + leaseMs, token: hash({ sprintId: next.sprintId, taskId: task.taskId, worker, attempt: task.attempts, now }) };
@@ -215,7 +215,7 @@ export function claimRunnableTasks(snapshot, { workerId, now = Date.now(), lease
       })
     : [];
   for (const task of ordered) {
-    if (claimed.filter(item => item.track === "agent_improvement").length >= maintenanceSlots || !canClaim(task, byId, activeTasks)) continue;
+    if (claimed.filter(item => item.track === "agent_improvement").length >= maintenanceSlots || !canClaim(task, byId, activeTasks, now)) continue;
     task.status = "leased";
     task.attempts += 1;
     task.lease = { workerId: worker, claimedAt: now, expiresAt: now + leaseMs, token: hash({ sprintId: next.sprintId, taskId: task.taskId, worker, attempt: task.attempts, now }) };
