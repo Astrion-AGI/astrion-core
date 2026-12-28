@@ -16,6 +16,7 @@ var dragging := false
 var auto_rotate := false
 var status_label: Label
 var auto_button: Button
+var xray_button: Button
 var model_loaded := false
 var paint_surfaces_tuned := 0
 var touch_points: Dictionary = {}
@@ -149,6 +150,7 @@ func _build_car() -> void:
 	model.rotation.y = PI * 0.5
 	inspection_root.add_child(model)
 	_tune_paint(model)
+	_tune_signature_details(model)
 	_center_model(model)
 	model_loaded = true
 
@@ -172,6 +174,20 @@ func _tune_paint(model: Node3D) -> void:
 				tuned.clearcoat_roughness = 0.12
 				mesh_instance.set_surface_override_material(surface_index, tuned)
 				paint_surfaces_tuned += 1
+
+func _tune_signature_details(model: Node3D) -> void:
+	var caliper_material := StandardMaterial3D.new()
+	caliper_material.albedo_color = Color(0.78, 0.018, 0.045)
+	caliper_material.metallic = 0.72
+	caliper_material.roughness = 0.22
+	caliper_material.clearcoat_enabled = true
+	caliper_material.clearcoat = 0.85
+	caliper_material.clearcoat_roughness = 0.16
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh != null and "Brake_Caliper" in mesh_instance.name:
+			mesh_instance.material_override = caliper_material
+			paint_surfaces_tuned += 1
 
 func _center_model(model: Node3D) -> void:
 	var bounds := AABB()
@@ -239,6 +255,18 @@ func _build_interface() -> void:
 	step_button.pressed.connect(_step_view)
 	layer.add_child(step_button)
 
+	_add_view_button(layer, "FRONT", Vector2(24.0, 198.0), "front")
+	_add_view_button(layer, "SIDE", Vector2(98.0, 198.0), "side")
+	_add_view_button(layer, "REAR", Vector2(172.0, 198.0), "rear")
+	_add_view_button(layer, "TOP", Vector2(246.0, 198.0), "top")
+
+	xray_button = Button.new()
+	xray_button.text = "X-RAY DETAIL"
+	xray_button.position = Vector2(24.0, 250.0)
+	xray_button.custom_minimum_size = Vector2(150.0, 42.0)
+	xray_button.pressed.connect(_toggle_xray)
+	layer.add_child(xray_button)
+
 	var reset_button := Button.new()
 	reset_button.text = "RESET VIEW"
 	reset_button.position = Vector2(166.0, 92.0)
@@ -257,6 +285,48 @@ func _build_interface() -> void:
 	footer.add_theme_font_size_override("font_size", 12)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.70, 0.86))
 	layer.add_child(footer)
+
+func _add_view_button(layer: CanvasLayer, label_text: String, at: Vector2, view_name: String) -> void:
+	var view_button := Button.new()
+	view_button.text = label_text
+	view_button.position = at
+	view_button.custom_minimum_size = Vector2(68.0, 42.0)
+	view_button.pressed.connect(_set_view.bind(view_name))
+	layer.add_child(view_button)
+
+func _set_view(view_name: String) -> void:
+	auto_rotate = false
+	auto_button.text = "AUTO ROTATE"
+	pitch = 0.28
+	orbit_radius = 7.2
+	match view_name:
+		"front":
+			yaw = -PI * 0.5
+		"side":
+			yaw = 0.0
+		"rear":
+			yaw = PI * 0.5
+		"top":
+			yaw = 0.0
+			pitch = 1.16
+			orbit_radius = 9.4
+	_update_camera()
+
+func _toggle_xray() -> void:
+	var model := inspection_root.get_node_or_null("Spectral_GT_RS_Model")
+	if model == null:
+		return
+	var body_names := [
+		"BODY_Shell_Hero", "CABIN_Roof_Shell", "Door_Skin_L", "Door_Skin_R",
+		"Hood_Center_Panel", "Front_Windshield", "Rear_Windshield",
+		"L_Glass_Rear", "L_Glass_Main", "R_Glass_Rear", "R_Glass_Main",
+		"Panoramic_Roof_Glass"
+	]
+	var show_internal := xray_button.text == "X-RAY DETAIL"
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		if node.name in body_names:
+			node.visible = not show_internal
+	xray_button.text = "RESTORE BODY" if show_internal else "X-RAY DETAIL"
 
 func _return_to_race() -> void:
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
@@ -303,7 +373,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and dragging:
 		var motion := event as InputEventMouseMotion
 		yaw -= motion.relative.x * 0.008
-		pitch = clampf(pitch + motion.relative.y * 0.006, -0.12, 0.92)
+		pitch = clampf(pitch + motion.relative.y * 0.006, -0.12, 1.25)
 		_update_camera()
 	elif event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
@@ -331,5 +401,5 @@ func _unhandled_input(event: InputEvent) -> void:
 			pinch_distance = next_distance
 		elif dragging:
 			yaw -= drag.relative.x * 0.008
-			pitch = clampf(pitch + drag.relative.y * 0.006, -0.12, 0.92)
+			pitch = clampf(pitch + drag.relative.y * 0.006, -0.12, 1.25)
 			_update_camera()
