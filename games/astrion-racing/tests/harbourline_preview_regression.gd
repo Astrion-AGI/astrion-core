@@ -1,6 +1,9 @@
 extends SceneTree
 
 func _initialize() -> void:
+	call_deferred("_run_preview_regression")
+
+func _run_preview_regression() -> void:
 	var packed: PackedScene = load("res://scenes/harbourline_preview.tscn")
 	_assert(packed != null, "Harbourline preview scene must load.")
 	if packed == null:
