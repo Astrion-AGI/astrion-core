@@ -17,7 +17,7 @@ This section supersedes older inventory counts elsewhere in the historical runbo
 - Repository `supabase/migrations` on `feat/dmp-runtime-foundation`: **24 SQL files** (23 on `main`, plus the proposed DMP migration).
 - Seven live ledger names have no matching repository migration file: `evo_command_lease_heartbeat`, `evo_engineering_task_leases`, `evo_hosted_engineering_task_read`, `evo_hosted_engineering_task_read_constraint`, `evo_retire_legacy_codespace_write_commands`, `evo_authorized_event_worker_wake`, and `evo_disable_implicit_codespace_start`.
 - Live ledger also contains two `evo_hosted_racing_dispatch` entries (versions `20261226195737` and `20261227130913`), while the repository has one corresponding migration file.
-- Two repository migration names are not present in the live ledger: `evo_created_by_index` and `dmp_dual_mission_sprints`. The latter is proposed and intentionally unapplied.
+- Three repository migration names are not present in the live ledger: `evo_created_by_index`, `dmp_dual_mission_sprints`, and `dmp_hosted_command_lane`. The two DMP migrations are proposed and intentionally unapplied.
 - Multiple shared migration names have differing version prefixes between the live ledger and repository filenames. The exact mapping is documented in `docs/operations/DMP-activation-readiness.md`.
 - Read-only catalog inventory: 4 public application tables (all 4 RLS-enabled), 5 private tables (all 5 RLS-enabled), 27 Auth tables (16 RLS-enabled), 10 Storage tables (all 10 RLS-enabled), 2 Realtime tables, 1 Vault table, and 1 migration-ledger table.
 - Storage inventory at check time: **0 buckets** and **0 Storage object metadata rows**. Recheck immediately before backup; this is not a guarantee that Storage will remain empty.
