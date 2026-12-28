@@ -17,7 +17,7 @@ This checklist defines the eventual physical-device acceptance pass. Automated c
 
 - [ ] Original hero car, wheels, brake lights, headlights and exhaust read clearly in motion.
 - [ ] Track has a production-level environment, convincing road materials, varied corners/elevation and readable kerbs/runoff.
-- [ ] Grandstand crowd is visible, seated in the full 504-seat layout, and remains batched for mobile rendering.
+- [ ] Grandstand crowd is visible from the opening chase-camera view, seated in the full 504-seat layout, and remains batched for mobile rendering.
 - [ ] Wet/dry surface response and reflections are visually coherent.
 - [ ] Camera, suspension/body motion, steering, braking, drift and nitro communicate speed and grip.
 - [ ] AI opponents race convincingly, avoid collisions and execute credible overtakes.

@@ -439,7 +439,7 @@ func _run_simulation() -> void:
 	_assert(start_arch != null and start_arch.get_child_count() >= 5, "The start/finish line must have a complete overhead arch.")
 	_assert(start_arch.find_child("StartFinishBranding", true, false) is Label3D, "The start/finish gantry must carry original ASTRION racing identity.")
 	var grandstand := race.find_child("ASTRIONGrandstand", true, false) as Node3D
-	_assert(grandstand != null and grandstand.position.is_equal_approx(Vector3(54.0, 0.0, -195.0)), "The grandstand must sit beside the start straight in the venue composition.")
+	_assert(grandstand != null and grandstand.position.is_equal_approx(Vector3(40.0, 0.0, -188.0)), "The grandstand must sit beside the start straight in the venue composition.")
 	var spectator_bodies := race.find_child("GrandstandSpectatorBodies", true, false) as MultiMeshInstance3D
 	var spectator_heads := race.find_child("GrandstandSpectatorHeads", true, false) as MultiMeshInstance3D
 	_assert(spectator_bodies != null and spectator_heads != null, "The grandstand must contain instanced seated spectator silhouettes.")
