@@ -89,12 +89,12 @@ static func build_kerbs(definition: Dictionary, kerb_width: float = 1.0, kerb_he
 		var next_center: Vector3 = points[next_index]
 		var segment_length := center.distance_to(next_center)
 		var tangent := (next_center - center).normalized()
-		var next_tangent := (points[(next_index + 1) % points.size()] - next_center).normalized()
+		var next_tangent: Vector3 = (points[(next_index + 1) % points.size()] - next_center).normalized()
 		var side := Vector3.UP.cross(tangent).normalized()
 		var next_side := Vector3.UP.cross(next_tangent).normalized()
 		var offset := 0.0
 		while offset < segment_length - 0.0001:
-			var stripe_boundary := (floor((distance + offset) / stripe_length) + 1.0) * stripe_length
+			var stripe_boundary: float = (floor((distance + offset) / stripe_length) + 1.0) * stripe_length
 			var chunk_end := minf(segment_length, offset + maxf(stripe_boundary - (distance + offset), 0.001))
 			var t_a := offset / segment_length
 			var t_b := chunk_end / segment_length
