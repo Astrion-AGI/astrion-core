@@ -23,7 +23,8 @@ test("sends selected frames only to the explicitly free multimodal model and ret
     }
   });
   assert.equal(result.provider, "openrouter");
-  assert.equal(result.analysis.originalRacingTasks.length, 1);\n  assert.equal(result.analysis.originalRacingTasks[0].acceptanceCriteria.length, 2);
+  assert.equal(result.analysis.originalRacingTasks.length, 1);
+  assert.equal(result.analysis.originalRacingTasks[0].acceptanceCriteria.length, 2);
 });
 
 test("does not send images when the free provider is not configured", async () => {
