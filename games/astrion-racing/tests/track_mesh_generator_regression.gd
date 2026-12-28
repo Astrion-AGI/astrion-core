@@ -45,6 +45,8 @@ func _run_regressions() -> void:
 		_assert(runoff["vertex_count"] == COUNT * 4, "Runoff must use two vertices per side and route sample.")
 		_assert(runoff["triangle_count"] == COUNT * 4, "Both closed runoff strips must have two triangles per segment.")
 		_assert(runoff["route_fingerprint"] == Route.fingerprint(definition), "Runoff must identify its source route.")
+		_assert(_surface_faces_up(runoff["mesh"], 0), "Left runoff triangles must face upward.")
+		_assert(_surface_faces_up(runoff["mesh"], 1), "Right runoff triangles must face upward.")
 	_assert(not Runoff.build(definition, 40.0)["valid"], "Runoff generator must reject excessive width.")
 	var invalid_barrier: Dictionary = Generator.build_barrier_paths(definition, 30.0)
 	_assert(not invalid_barrier["valid"], "Barrier generator must reject unsafe shoulder offsets.")
@@ -63,6 +65,18 @@ func _run_regressions() -> void:
 		return
 	print("ASTRION TrackMeshGenerator regression checks passed")
 	quit(0)
+
+func _surface_faces_up(mesh: ArrayMesh, surface_index: int) -> bool:
+	var arrays: Array = mesh.surface_get_arrays(surface_index)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for offset in range(0, indices.size(), 3):
+		var a: Vector3 = vertices[indices[offset]]
+		var b: Vector3 = vertices[indices[offset + 1]]
+		var c: Vector3 = vertices[indices[offset + 2]]
+		if (b - a).cross(c - a).y <= 0.0:
+			return false
+	return true
 
 var _failed := false
 func _assert(condition: bool, message: String) -> void:
