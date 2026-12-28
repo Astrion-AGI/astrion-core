@@ -69,6 +69,7 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
   let parsed;
   try { parsed = validateUrl(url); await assertPublicResolution(parsed.hostname); }
   catch { return { status: "blocked_or_unsafe_caption_url", transcript: null }; }
+  if (!isAllowedCaptionRedirect(parsed.hostname, parsed.hostname)) return { status: "blocked_or_unsafe_caption_url", transcript: null };
   const page = await context.newPage();
   if (typeof blockWebSockets === "function") blockWebSockets(page);
   try {
