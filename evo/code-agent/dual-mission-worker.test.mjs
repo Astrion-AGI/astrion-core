@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createDualMissionSprint } from "./dual-mission-runtime.mjs";
 import { createAstrionRuntimeCapabilityRegistry } from "./astrion-agent-registry.mjs";
-import { createDualMissionWorker, runActiveDmpSprints } from "./dual-mission-worker.mjs";
+import { createDualMissionWorker, runActiveDmpSprints, selectFairActiveDmpSprintRows } from "./dual-mission-worker.mjs";
 
 const owner = "00000000-0000-4000-8000-000000000001";
 const now = 1_800_000_000_000;
@@ -429,4 +429,31 @@ test("a restarted worker revalidates persisted Guardian receipts before resuming
     guardianAuditStore, handlers: {}
   });
   await assert.rejects(() => tamperCheckingWorker.runSprint("dmp-worker-sprint-001", { now: now + 2 }), /audit receipt|valid chain|mismatched/i);
+});
+
+test("DMP recovery rotates across owners before taking a second sprint from one owner", () => {
+  const ownerA = "00000000-0000-4000-8000-000000000001";
+  const ownerB = "00000000-0000-4000-8000-000000000002";
+  const row = (requested_by, sprintId) => ({
+    requested_by,
+    snapshot: { ownerId: requested_by, sprintId }
+  });
+  const selected = selectFairActiveDmpSprintRows([
+    row(ownerA, "owner-a-sprint-0001"),
+    row(ownerA, "owner-a-sprint-0002"),
+    row(ownerA, "owner-a-sprint-0003"),
+    row(ownerB, "owner-b-sprint-0001"),
+    row(ownerB, "owner-b-sprint-0002")
+  ], 4);
+  assert.deepEqual(selected.map(item => item.snapshot.sprintId), [
+    "owner-a-sprint-0001",
+    "owner-b-sprint-0001",
+    "owner-a-sprint-0002",
+    "owner-b-sprint-0002"
+  ]);
+  assert.equal(selectFairActiveDmpSprintRows([
+    row(ownerA, "owner-a-sprint-0004"),
+    { requested_by: ownerB, snapshot: { ownerId: ownerA, sprintId: "cross-owner-invalid" } }
+  ], 5).length, 1);
+  assert.throws(() => selectFairActiveDmpSprintRows([], 0), /between 1 and 10/);
 });
