@@ -778,7 +778,7 @@ func _build_car() -> void:
 	# Real forward light cones make the GT headlights functional without shadow-map cost.
 	for x in [-0.68, 0.68]:
 		var headlamp := SpotLight3D.new()
-		headlamp.name = "AdaptiveLEDHeadlamp"
+		headlamp.name = "AdaptiveLEDHeadlampLeft" if x < 0.0 else "AdaptiveLEDHeadlampRight"
 		headlamp.position = Vector3(x, 0.25, -2.34)
 		headlamp.spot_range = 34.0
 		headlamp.spot_angle = 26.0
