@@ -57,6 +57,13 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
     async close() {}
   };
   const captionPage = {
+    async route(_pattern, handler) {
+      await handler({
+        request: () => ({ url: () => "https://www.youtube.com/api/timedtext?v=abcDEF12345" }),
+        async continue() {},
+        async abort() { throw new Error("The trusted YouTube caption request should not be aborted."); }
+      });
+    },
     url() { return "https://www.youtube.com/api/timedtext?v=abcDEF12345"; },
     async goto() {
       return {
