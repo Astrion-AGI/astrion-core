@@ -76,3 +76,13 @@ Do not describe E.V.O. as fully autonomous or always-on until the hosted worker,
 The proposed migration `20261222200000_evo_queue_retries_and_audit.sql` adds three attempts by default, bounded exponential retry delays, two-minute lease recovery (read-only requeue only; unsafe in-flight commands fail closed), terminal dead-letter handling, and append-only operational events. A transactional PostgreSQL CI test now exercises retry scheduling, success completion, unsafe-command no-replay, lease recovery, dead-lettering and role permissions. The worker retries only transient failures for status, inspect and GitHub read commands. It does not retry navigation, AI planning, lifecycle changes, prepare or execute. This implementation is covered by CI once the PR is opened; it remains inactive in the live Supabase project until separately approved and applied.
 
 The durable hosted queue consumer is still unresolved. GitHub Actions cron polling is not being introduced because a frequent schedule could consume included runner minutes without providing a true persistent worker. The next architecture decision must select an event-driven trigger/runtime, establish narrowly scoped credentials, and verify end-to-end one-use approval and audit behavior before deployment.
+
+
+## Racing engineering handoff — 28 December 2026
+
+- The hosted E.V.O. controller already polls the owner-scoped command queue on a best-effort five-minute schedule. Its live configuration and scheduled run were verified; the Codespace may be stopped, so this lane must not depend on waking Codespaces or consuming uncertain compute.
+- The E.V.O. Live ASTRION Racing Proposal workflow now targets the active Racing source branch `feat/racing-ai-wet-traffic-braking`, accepts a bounded owner-supplied objective through the supervised dispatch command, and runs automatically when that branch receives a Racing source update.
+- The hosted proposal lane checks exact source commit CI evidence, generates a bounded proposal, and requires independent model review. It preserves the proposal as an artifact only.
+- The workflow retains read-only GitHub permissions. It does not write files, create branches or pull requests, commit, merge, publish, release or deploy. Code application remains behind the existing one-use owner approval and isolated workspace controls.
+- No periodic model polling was added: repeated scheduled model calls without a new source revision would waste free-tier quotas and regenerate duplicate proposals. Source changes and explicit owner dispatches are the event triggers.
+- Activation requires this integration PR to be reviewed and merged to `main`; until then the default-branch workflow continues to use its prior branch allowlist.
