@@ -224,7 +224,8 @@ export function createBrowserApiRequest(command, payload) {
   if (command === "github_pulls") return { path: "/integrations/github/repos/" + encodeURIComponent(payload.owner) + "/" + encodeURIComponent(payload.repo) + "/pulls" + (payload.state ? "?state=" + encodeURIComponent(payload.state) : ""), method: "GET" };
   if (command === "github_workflows") return { path: "/integrations/github/repos/" + encodeURIComponent(payload.owner) + "/" + encodeURIComponent(payload.repo) + "/workflows", method: "GET" };
   if (command === "navigate") return { path: "/navigate", method: "POST", body: { url: payload.url } };
-  if (command === "research") return { path: "/research", method: "POST", body: payload };\n  if (command === "video_research") return { path: "/video-research", method: "POST", body: payload };
+  if (command === "research") return { path: "/research", method: "POST", body: payload };
+  if (command === "video_research") return { path: "/video-research", method: "POST", body: payload };
   if (command === "inspect") return { path: "/inspect", method: "GET" };
   if (command === "plan") return { path: "/plan", method: "POST", body: { goal: payload.goal } };
   if (command === "prepare") return { path: "/prepare", method: "POST", body: payload.action };
