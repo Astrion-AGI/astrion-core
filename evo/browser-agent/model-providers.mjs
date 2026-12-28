@@ -236,7 +236,7 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
           : "unknown_rate_limit";
     const error = new Error(status === 401 || status === 403
       ? `${prefix}: the configured API key was rejected.`
-      : status === 429 ? `${prefix}: ${failureClass}.`
+      : status === 429 ? `${prefix}: rate limit or quota reached (${failureClass}).`
       : `${prefix}.${providerDetail ? ` Provider detail: ${providerDetail}` : ""}`);
     error.statusCode = status === 429 ? 429 : 502;
     error.provider = provider;
