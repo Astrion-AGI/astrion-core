@@ -1,5 +1,5 @@
 const COMMANDS = new Set(["github_dispatch_racing_proposal", "github_racing_proposal_status"]);
-const SOURCE_REF = "feat/astrion-racing-foundation";
+const SOURCE_REF = "feat/racing-ai-wet-traffic-braking";
 const DISPATCH_URL = "https://api.github.com/repos/Astrion-AGI/astrion-core/actions/workflows/evo-live-racing-proposal.yml/dispatches";
 
 export function createGitHubActionsCommandHandler({
@@ -25,7 +25,10 @@ export function createGitHubActionsCommandHandler({
         "X-GitHub-Api-Version": "2022-11-28",
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({ ref: "main", inputs: { source_ref: SOURCE_REF } }),
+      body: JSON.stringify({ ref: "main", inputs: {
+        source_ref: SOURCE_REF,
+        ...(typeof payload.objective === "string" && payload.objective.trim() ? { objective: payload.objective.trim() } : {})
+      } }),
       signal: AbortSignal.timeout(15_000)
     });
     if (response.status !== 204) {
