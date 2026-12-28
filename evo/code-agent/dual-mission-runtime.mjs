@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { verifyDmpGuardianReceipt } from "../security/dmp-guardian.mjs";
 
 const TRACKS = new Set(["founder_delivery", "agent_improvement"]);
 const TASK_STATES = new Set(["queued", "leased", "running", "checkpointed", "completed", "blocked", "failed"]);
@@ -239,7 +240,7 @@ export function verifySprintCheckpoint(task) {
   return typeof task.checkpoint.sourceHash === "string" && task.checkpoint.sourceHash === hash(task.checkpoint.data);
 }
 
-export function transitionSprintTask(snapshot, { taskId, workerId, leaseToken, to, message, evidence = null, now = Date.now() }) {
+function applySprintTaskTransition(snapshot, { taskId, workerId, leaseToken, to, message, evidence = null, now = Date.now() }) {
   assertSprint(snapshot);
   if (!["running", "completed", "blocked", "failed"].includes(to)) throw new Error("Unsupported sprint task transition.");
   const next = clone(snapshot);
@@ -258,6 +259,26 @@ export function transitionSprintTask(snapshot, { taskId, workerId, leaseToken, t
   next.updatedAt = new Date(now).toISOString();
   next.events.push({ type: "task_" + to, at: new Date(now).toISOString(), actor: workerId, detail: taskId });
   return next;
+}
+
+
+export function transitionSprintTask(snapshot, args) {
+  if (args?.to === "completed") {
+    throw new Error("DMP tasks can complete only through completeSprintTask after independent GUARDIAN verification.");
+  }
+  return applySprintTaskTransition(snapshot, args);
+}
+
+export async function completeSprintTask(snapshot, args) {
+  assertSprint(snapshot);
+  const task = snapshot.tasks.find(item => item.taskId === args?.taskId);
+  if (!task) throw new Error("DMP task was not found in this sprint.");
+  await verifyDmpGuardianReceipt(args.guardianReceipt, { task, evidence: args.evidence });
+  return applySprintTaskTransition(snapshot, {
+    ...args,
+    to: "completed",
+    message: args.message ?? "GUARDIAN verified test evidence and the task is complete."
+  });
 }
 
 export function createCapabilityRegistry(entries, { revision = 1, updatedAt = new Date().toISOString() } = {}) {
@@ -298,6 +319,7 @@ export const DMP_RUNTIME_POLICY = Object.freeze({
   checkpointMaxBytes: 64_000,
   primaryReservedSlots: 1,
   protectedTransitionsRequireSeparateGuardianVerification: true,
+  requiresGuardianReceiptForTaskCompletion: true,
   persistenceRequiredForOperationalStatus: true,
   mayCommit: false,
   mayPush: false,
