@@ -991,7 +991,7 @@ func _build_signature_track() -> void:
 	white_kerb.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var runoff_material := _material(Color(0.19, 0.23, 0.27), 0.94)
 	runoff_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var scenery_anchors: Dictionary = SceneryAnchorGeneratorScript.build(active_track_definition, 38.0, 34.0, -29.0)
+	var scenery_anchors: Dictionary = SceneryAnchorGeneratorScript.build(active_track_definition, 38.0, 34.0, -28.0)
 	if not scenery_anchors.get("valid", false):
 		push_error("Harbourline scenery anchor generation failed: %s" % str(scenery_anchors.get("errors", [])))
 		return
