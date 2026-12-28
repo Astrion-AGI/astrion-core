@@ -396,6 +396,16 @@ test("DMP commands are routed exclusively through the authenticated hosted-contr
   const hostedClaim = body("evo_claim_controller_command");
   const enqueue = body("evo_enqueue_workspace_command");
   const wake = body("evo_authorize_hosted_worker_wake");
+  const enqueueAllowlistStart = enqueue.indexOf("IF p_command <> ALL(ARRAY[");
+  assert.notEqual(enqueueAllowlistStart, -1, "owner enqueue allowlist must be present");
+  const enqueueAllowlistEnd = enqueue.indexOf("]::text[]) THEN", enqueueAllowlistStart);
+  assert.notEqual(enqueueAllowlistEnd, -1, "owner enqueue allowlist must terminate");
+  const enqueueAllowlist = enqueue.slice(enqueueAllowlistStart, enqueueAllowlistEnd);
+  const hostedCommandsStart = enqueue.indexOf("hosted_commands text[] := ARRAY[");
+  assert.notEqual(hostedCommandsStart, -1, "hosted command lane allowlist must be present");
+  const hostedCommandsEnd = enqueue.indexOf("]::text[];", hostedCommandsStart);
+  assert.notEqual(hostedCommandsEnd, -1, "hosted command lane allowlist must terminate");
+  const hostedCommands = enqueue.slice(hostedCommandsStart, hostedCommandsEnd);
   const queueConstraintStart = sql.indexOf("ADD CONSTRAINT evo_control_commands_command_check");
   assert.notEqual(queueConstraintStart, -1, "queue command constraint must be updated");
   const queueConstraintEnd = sql.indexOf(");", queueConstraintStart);
@@ -406,14 +416,15 @@ test("DMP commands are routed exclusively through the authenticated hosted-contr
     assert.match(queueConstraint, new RegExp("'" + command + "'"));
     assert.match(codespaceClaim, new RegExp("'" + command + "'"));
     assert.match(hostedClaim, new RegExp("'" + command + "'"));
-    assert.match(enqueue, new RegExp("'" + command + "'"));
+    assert.match(enqueueAllowlist, new RegExp("'" + command + "'"));
+    assert.match(hostedCommands, new RegExp("'" + command + "'"));
     assert.match(wake, new RegExp("'" + command + "'"));
   }
 
   assert.match(codespaceClaim, /command <> ALL\(lifecycle_commands \|\| controller_commands\)/);
   assert.match(hostedClaim, /command = ANY\(controller_commands\)/);
   assert.match(enqueue, /role = 'owner'/);
-  assert.doesNotMatch(enqueue, /VALUES\\s*\\(\\s*'codespaces_start'/,
+  assert.equal(enqueue.includes("VALUES ('codespaces_start'"), false,
     "DMP enqueue must never implicitly start a Codespace.");
   assert.match(wake, /requested_by = caller/);
   assert.match(wake, /status = 'queued'/);
