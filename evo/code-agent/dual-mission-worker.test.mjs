@@ -292,3 +292,38 @@ test("an expired lease cannot be completed by a handler that outlives its lease;
   assert.equal(recovered.completed, 2);
   assert.ok(row.snapshot.tasks.every(task => task.status === "completed"));
 });
+
+test("founder delivery and agent improvement handlers genuinely overlap within the reserved two-track capacity", async () => {
+  let active = 0;
+  let peak = 0;
+  let startedCount = 0;
+  let signalStarted;
+  let releaseHandlers;
+  const bothStarted = new Promise(resolve => { signalStarted = resolve; });
+  const release = new Promise(resolve => { releaseHandlers = resolve; });
+  const handler = async () => {
+    active += 1;
+    peak = Math.max(peak, active);
+    startedCount += 1;
+    if (startedCount === 2) signalStarted();
+    await release;
+    active -= 1;
+    return { status: "completed", evidence: { tests: [{ name: "overlap acceptance", status: "passed" }] } };
+  };
+  const { worker, store } = fixture({
+    handlers: { founder_task: handler, agent_task: handler }
+  });
+  const run = worker.runSprint("dmp-worker-sprint-001", { now });
+  const overlap = await Promise.race([
+    bothStarted.then(() => true),
+    new Promise(resolve => setTimeout(() => resolve(false), 1500))
+  ]);
+  assert.equal(overlap, true, "both tracks must enter their handlers before either is released");
+  assert.equal(active, 2);
+  releaseHandlers();
+  const result = await run;
+  assert.equal(result.completed, 2);
+  assert.equal(peak, 2);
+  const final = await store.get("dmp-worker-sprint-001", owner);
+  assert.ok(final.snapshot.tasks.every(task => task.status === "completed"));
+});
