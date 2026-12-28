@@ -64,12 +64,28 @@ insert into auth.users (
    'rls-user-b@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now())
 on conflict (id) do nothing;
 
-set local role authenticated;
-
-do $$
+-- Seed tenant memberships as the database owner while preserving synthetic JWT claims.
+-- The isolation assertions below still execute as authenticated, without widening private schema access.
+do $seed_tenants$
 declare
   tenant_a uuid;
   tenant_b uuid;
+begin
+  perform set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  tenant_a := public.create_tenant('ASTRION Isolation A', 'en');
+  perform set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  tenant_b := public.create_tenant('ASTRION Isolation B', 'fr');
+  perform set_config('test.tenant_a', tenant_a::text, true);
+  perform set_config('test.tenant_b', tenant_b::text, true);
+end;
+$seed_tenants$;
+
+set local role authenticated;
+
+do $
+declare
+  tenant_a uuid := current_setting('test.tenant_a')::uuid;
+  tenant_b uuid := current_setting('test.tenant_b')::uuid;
   enquiry_a uuid;
   enquiry_b uuid;
   visible_count integer;
@@ -77,13 +93,11 @@ declare
   rejected boolean := false;
 begin
   perform set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
-  tenant_a := public.create_tenant('ASTRION Isolation A', 'en');
   insert into public.enquiries (tenant_id, created_by, customer_label, request_text, language)
   values (tenant_a, auth.uid(), 'Synthetic A', 'Synthetic request A', 'en')
   returning id into enquiry_a;
 
   perform set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
-  tenant_b := public.create_tenant('ASTRION Isolation B', 'fr');
   insert into public.enquiries (tenant_id, created_by, customer_label, request_text, language)
   values (tenant_b, auth.uid(), 'Synthetic B', 'Synthetic request B', 'fr')
   returning id into enquiry_b;
