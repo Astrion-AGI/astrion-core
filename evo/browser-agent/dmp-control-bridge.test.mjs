@@ -197,6 +197,7 @@ test("ownerless hosted recovery bridge can resume active sprints but cannot star
   });
   const background = createDmpControlBridge({
     sprintStore, guardianAuditStore, engineeringTaskStore, executeControlCommand,
+    guardianReviewer: request => reviewDmpTaskCompletion(request),
     ownerId: null, backgroundOnly: true,
     capabilityRegistry: createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: true })
   });
