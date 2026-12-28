@@ -60,10 +60,11 @@ function digest(value) { return createHash("sha256").update(JSON.stringify(value
 
 export function createDmpControlBridge({
   sprintStore, guardianAuditStore, engineeringTaskStore, executeControlCommand,
-  ownerId, repository = "Astrion-AGI/astrion-core", workerId = "astrion-evo-hosted-dmp",
+  ownerId = null, backgroundOnly = false, repository = "Astrion-AGI/astrion-core", workerId = "astrion-evo-hosted-dmp",
   capabilityRegistry = createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: true })
 } = {}) {
-  if (!OWNER.test(ownerId || "")) throw new Error("DMP bridge requires an authenticated owner UUID.");
+  if (ownerId !== null && !OWNER.test(ownerId)) throw new Error("DMP bridge owner UUID is invalid.");
+  if (ownerId === null && backgroundOnly !== true) throw new Error("DMP command bridge requires an authenticated owner UUID.");
   if (!sprintStore || typeof sprintStore.create !== "function" || typeof sprintStore.get !== "function" ||
       typeof sprintStore.listActive !== "function" || typeof sprintStore.save !== "function") {
     throw new Error("DMP bridge requires persistent sprint storage.");
@@ -79,10 +80,10 @@ export function createDmpControlBridge({
   if (typeof executeControlCommand !== "function") throw new Error("DMP bridge requires the existing guarded E.V.O. command executor.");
   if (!capabilityRegistry || capabilityRegistry.schemaVersion !== 1 || !Array.isArray(capabilityRegistry.agents)) throw new Error("DMP bridge requires a live capability registry.");
 
-  async function saveEngineeringTransition(taskId, to, message, evidence = null) {
+  async function saveEngineeringTransition(taskId, to, message, evidence = null, requestedBy = ownerId) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const stored = await engineeringTaskStore.get(taskId);
-      if (!stored || stored.requested_by !== ownerId) throw new Error("Linked engineering task was not found for this owner.");
+      if (!stored || stored.requested_by !== requestedBy) throw new Error("Linked engineering task was not found for this owner.");
       const next = transitionEngineeringTask(stored.snapshot, { to, actor: "dmp-orchestrator", message, evidence });
       try { return await engineeringTaskStore.save(next, stored.revision); }
       catch (error) {
@@ -122,12 +123,12 @@ export function createDmpControlBridge({
     let state = stored.snapshot.state;
 
     if (state === "queued") {
-      await saveEngineeringTransition(taskId, "inspecting", "DMP resumed the owner-scoped engineering task.");
+      await saveEngineeringTransition(taskId, "inspecting", "DMP resumed the owner-scoped engineering task.", null, context.ownerId);
       stored = await engineeringTaskStore.get(taskId);
       state = stored.snapshot.state;
     }
     if (state === "inspecting") {
-      await saveEngineeringTransition(taskId, "planning", "DMP prepared the task for a reviewed proposal.");
+      await saveEngineeringTransition(taskId, "planning", "DMP prepared the task for a reviewed proposal.", null, context.ownerId);
       stored = await engineeringTaskStore.get(taskId);
       state = stored.snapshot.state;
     }
@@ -167,10 +168,10 @@ export function createDmpControlBridge({
         outputHash: digest(String(tests?.output ?? ""))
       };
       if (tests?.passed !== true) {
-        await saveEngineeringTransition(taskId, "blocked", "DMP test suite failed; owner review is required before further repair.", evidence);
+        await saveEngineeringTransition(taskId, "blocked", "DMP test suite failed; owner review is required before further repair.", evidence, context.ownerId);
         return { status: "blocked", message: "The approved workspace test suite failed." };
       }
-      await saveEngineeringTransition(taskId, "ready_for_review", "DMP verified the approved test suite; result is ready for owner review.", evidence);
+      await saveEngineeringTransition(taskId, "ready_for_review", "DMP verified the approved test suite; result is ready for owner review.", evidence, context.ownerId);
       return { status: "completed", evidence };
     }
     if (state === "ready_for_review") {
@@ -205,6 +206,7 @@ export function createDmpControlBridge({
 
   return Object.freeze({
     async start({ sprintId, founderMissionId, agentImprovementMissionId, founder, agentImprovement, maxConcurrency = 2 } = {}) {
+      if (!ownerId) throw new Error("DMP start requires an authenticated owner UUID.");
       const founderTask = validateDescriptor(founder, "founder");
       const improvementTask = validateDescriptor(agentImprovement, "agent-improvement");
       if (founderTask.repository !== repository || improvementTask.repository !== repository) {
@@ -270,12 +272,14 @@ export function createDmpControlBridge({
     },
 
     async resume(sprintId, options = {}) {
+      if (!ownerId) throw new Error("DMP resume requires an authenticated owner UUID.");
       const row = await sprintStore.get(sprintId, ownerId);
       const worker = await makeWorker();
       return worker.runSprint(row.snapshot.sprintId, options);
     },
 
     async status(sprintId) {
+      if (!ownerId) throw new Error("DMP status requires an authenticated owner UUID.");
       const row = await sprintStore.get(sprintId, ownerId);
       return {
         sprintId: row.snapshot.sprintId,
