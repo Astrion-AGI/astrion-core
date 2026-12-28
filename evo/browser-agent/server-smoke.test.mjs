@@ -207,6 +207,12 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(navigationUrl.origin, "https://example.com");
     assert.equal(navigationUrl.pathname, "/");
     assert.match(navigationResult.page.title, /Example Domain/);
+    const researchWithoutCsrf = await fetch(base + "/research", {
+      method: "POST",
+      headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ targetUrl: "https://example.com/", maxPages: 1, maxTextChars: 1000 })
+    });
+    assert.equal(researchWithoutCsrf.status, 403, "Research must require the same authenticated CSRF proof as other browser mutations.");
     const researchResponse = await fetch(base + "/research", {
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
