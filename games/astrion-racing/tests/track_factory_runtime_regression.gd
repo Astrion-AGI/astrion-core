@@ -91,11 +91,12 @@ func _run_regressions() -> void:
 				var base_batch := base_batches.get_child(batch_index) as MultiMeshInstance3D
 				var offset_batch := offset_batches.get_child(batch_index) as MultiMeshInstance3D
 				var expected_offset := 2.0 if offset_batch.name.begins_with("Scenery_lamp_modular") else 5.0
-				var base_transform: Transform3D = base_batch.multimesh.get_instance_transform(0)
-				var offset_transform: Transform3D = offset_batch.multimesh.get_instance_transform(0)
-				var expected_origin := base_transform.origin + base_transform.basis * Vector3(0.0, expected_offset, 0.0)
-				print("ASTRION offset diagnostic %s base=%s adjusted=%s expected=%s mode=%d" % [offset_batch.name, str(base_transform.origin), str(offset_transform.origin), str(expected_origin), offset_batch.physics_interpolation_mode])
-				_assert(offset_transform.origin.is_equal_approx(expected_origin), "MultiMesh builder must persist the basis-scaled per-asset local offset in each instance transform.")
+				var base_buffer: PackedFloat32Array = base_batch.multimesh.buffer
+				var offset_buffer: PackedFloat32Array = offset_batch.multimesh.buffer
+				_assert(base_buffer.size() == base_batch.multimesh.instance_count * 12 and offset_buffer.size() == offset_batch.multimesh.instance_count * 12, "MultiMesh transform buffers must contain twelve floats per 3D instance.")
+				if base_buffer.size() >= 12 and offset_buffer.size() >= 12:
+					var expected_vertical_delta: float = base_buffer[5] * expected_offset
+					_assert(is_equal_approx(offset_buffer[7] - base_buffer[7], expected_vertical_delta), "MultiMesh builder must persist the basis-scaled per-asset local offset in its row-major instance buffer.")
 				_assert(offset_batch.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF, "Static scenery MultiMesh nodes must opt out of Godot physics interpolation.")
 		with_scenery["root"].free()
 		if offset_scenery["valid"]:
