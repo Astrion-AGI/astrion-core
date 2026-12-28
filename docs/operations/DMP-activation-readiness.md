@@ -437,8 +437,11 @@ gates and explicit owner-approval requirements remain unchanged.
 ## Durable GUARDIAN completion receipts — 2026-12-28
 
 On DMP runtime head
-`63e635beebe499f4f8ed68299c8a2af2e9865bf0`, the deterministic DMP
-runtime/recovery workflow passed **86/86 tests, 0 failures**.
+`63e635beebe499f4f8ed68299c8a2af2e9865bf0`, all five GitHub Actions
+workflows passed: DMP runtime/recovery **86/86 tests, 0 failures**
+(run `52336767004`), ASTRION quality checks (`52336766982`), E.V.O.
+Browser Agent (`52336766962`), Remote Worker (`52336767060`), and Hosted
+Repository Operations (`52336767041`).
 
 The runtime now:
 - Persists the task-bound GUARDIAN receipt in the completed task snapshot.
