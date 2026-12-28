@@ -205,7 +205,14 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
     return { status: "blocked_by_guardian", analysis: null, message: "The ASTRION AI Security Guardian blocked the video-analysis prompt." };
   }
   const content = [{ type: "text", text: guarded.content }];
-  for (const frame of frames) content.push({ type: "image_url", image_url: { url: frame.dataUrl } });
+  for (let index = 0; index < frames.length; index++) {
+    const frame = frames[index];
+    const sourceLabel = String(frame.videoTitle || "Selected gameplay video").slice(0, 160);
+    const sourceUrl = String(frame.videoUrl || "").slice(0, 2048);
+    const timestamp = Number.isFinite(frame.timeSeconds) ? frame.timeSeconds.toFixed(2) + "s" : "unknown time";
+    content.push({ type: "text", text: "Evidence frame " + (index + 1) + " — " + sourceLabel + " — " + sourceUrl + " — " + timestamp + "." });
+    content.push({ type: "image_url", image_url: { url: frame.dataUrl } });
+  }
   let response;
   try {
     response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
