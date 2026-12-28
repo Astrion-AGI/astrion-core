@@ -488,3 +488,73 @@ test("keeps independent providers working when OpenRouter is rate-limited and le
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test("records partial provider contributions when one reviewer is not configured", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-provider-unconfigured-"));
+  const store = createCoordinatorStore({
+    filePath: path.join(dir, "ledger.jsonl"),
+    usagePath: path.join(dir, "clod-usage.jsonl"),
+    cloudflareUsagePath: path.join(dir, "cloudflare-usage.jsonl")
+  });
+  const partialEnv = { ...env };
+  delete partialEnv.ASTRION_OPENROUTER_API_KEY;
+  const calls = [];
+  try {
+    const result = await coordinateTask({
+      task: { domain: "business-assistant", objective: "Review a synthetic customer enquiry workflow" },
+      env: partialEnv, store,
+      fetchImpl: async (url, options) => {
+        calls.push(url);
+        const index = calls.length;
+        const output = index <= 2 ? plan : index === 3 ? audit : finalAudit;
+        return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] }) };
+      }
+    });
+    assert.equal(calls.length, 4, "the two configured reviewers must still contribute");
+    assert.equal(result.status, "awaiting_provider_review");
+    assert.equal(result.decision.reviewerCount, 2);
+    assert.equal(result.decision.pendingProviders.length, 1);
+    assert.equal(result.decision.pendingProviders[0].provider, "openrouter");
+    assert.equal(result.decision.pendingProviders[0].failureClass, "provider_key_missing");
+    assert.equal(result.workers.reviewer.status, "pending");
+    assert.equal(result.workers.auditor.status, "completed");
+    assert.equal(result.workers.finalAuditor.status, "completed");
+    assert.equal(result.authority.mayExecute, false);
+    assert.equal((await store.list())[0].id, result.id);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("records a pending reviewer when its local free-tier cap blocks dispatch", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-provider-cap-"));
+  const store = {
+    append: async record => { store.record = record; },
+    reserveClodDailySlot: async () => false,
+    reserveCloudflareDailySlot: async () => true
+  };
+  const calls = [];
+  try {
+    const result = await coordinateTask({
+      task: { domain: "research", objective: "Evaluate a bounded evidence question" },
+      env, store,
+      fetchImpl: async (url, options) => {
+        calls.push(url);
+        const index = calls.length;
+        const output = index <= 2 ? plan : index === 3 ? review : finalAudit;
+        return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] }) };
+      }
+    });
+    assert.equal(calls.length, 4, "CLōD is not called after its local cap is reached");
+    assert.equal(result.status, "awaiting_provider_review");
+    assert.equal(result.decision.pendingProviders[0].provider, "clod");
+    assert.equal(result.decision.pendingProviders[0].failureClass, "free_tier_daily_cap_reached");
+    assert.equal(result.workers.reviewer.status, "completed");
+    assert.equal(result.workers.auditor.status, "pending");
+    assert.equal(result.workers.finalAuditor.status, "completed");
+    assert.equal(result.authority.mayApprove, false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
