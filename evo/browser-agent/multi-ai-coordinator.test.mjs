@@ -56,7 +56,7 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
     assert.equal(calls[0].body.model, "openai/gpt-oss-20b");
     assert.equal(calls[1].body.model, "openai/gpt-oss-20b");
     assert.match(calls[2].url, /openrouter.ai/);
-    assert.equal(calls[2].body.model, "google/gemma-4-31b-it:free");
+    assert.equal(calls[2].body.model, "openrouter/free");
     assert.match(calls[3].url, /api.clod.io/);
     assert.equal(calls[3].body.model, "clod/gemma-4-31b-it");
     assert.equal(calls[3].body.messages[1].content.includes("openrouterReview"), false);
