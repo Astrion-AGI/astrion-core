@@ -15,6 +15,7 @@ static func build_road(definition: Dictionary) -> Dictionary:
 	var collision_faces := PackedVector3Array()
 	var accumulated_distance := 0.0
 	var side_vectors: Array[Vector3] = []
+	var normal_vectors: Array[Vector3] = []
 	for index in range(points.size()):
 		var previous: Vector3 = points[(index - 1 + points.size()) % points.size()]
 		var following: Vector3 = points[(index + 1) % points.size()]
@@ -23,13 +24,11 @@ static func build_road(definition: Dictionary) -> Dictionary:
 		if side.length_squared() < 0.0001:
 			return {"valid": false, "errors": ["centerline tangent is vertical at sample %d" % index]}
 		side_vectors.append(side)
+		normal_vectors.append(tangent.cross(side).normalized())
 	for index in range(points.size()):
 		var center: Vector3 = points[index]
 		var side: Vector3 = side_vectors[index]
-		var previous: Vector3 = points[(index - 1 + points.size()) % points.size()]
-		var following: Vector3 = points[(index + 1) % points.size()]
-		var tangent := (following - previous).normalized()
-		var road_normal := tangent.cross(side).normalized()
+		var road_normal: Vector3 = normal_vectors[index]
 		var left := center - side * half_width
 		var right := center + side * half_width
 		if index > 0:
