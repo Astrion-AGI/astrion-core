@@ -6,6 +6,9 @@ const RADIUS_X := 112.0
 const RADIUS_Z := 158.0
 
 func _initialize() -> void:
+	call_deferred("_run_regressions")
+
+func _run_regressions() -> void:
 	var oval := _make_oval_definition()
 	var result: Dictionary = Route.validate(oval)
 	_assert(result["valid"], "Existing oval fixture must satisfy the TrackDefinition contract: %s" % str(result["errors"]))
