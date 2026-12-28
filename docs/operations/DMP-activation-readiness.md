@@ -13,8 +13,8 @@ database mutation, project restore, merge, deployment, or DMP activation.
 - Organization plan: Free.
 - PostgreSQL: 17.12.
 - Live migration ledger: 30 rows.
-- Repository migration directory on this branch: 32 SQL files (30 pre-DMP
-  files plus two staged DMP migrations).
+- Repository migration directory on this branch: 33 SQL files (30 exact live-ledger
+  migrations plus three explicitly repository-only migrations).
 - DMP migration `20261228140000_dmp_dual_mission_sprints.sql` is present in
   this branch and is not recorded as applied in the live ledger.
 - Hosted DMP remains disabled. No environment flags were changed.
@@ -31,8 +31,9 @@ database mutation, project restore, merge, deployment, or DMP activation.
 
 ## Migration reconciliation findings
 
-The live ledger and repository files cannot currently be reconciled by a
-one-to-one filename/version match.
+The live ledger and repository migration directory are now aligned one-to-one by
+version and name for all 30 live rows. Exact SQL-body SHA-256 checks are pinned in
+`evo/code-agent/dmp-live-migration-manifest.json` and enforced by a regression test.
 
 ### Historical migration files recovered
 
@@ -72,7 +73,7 @@ recovered migration names are present in the live database:
   clause ineffective, so new queued/running rows are still permitted. The
   live `evo_enqueue_workspace_command` allowlist also still accepts both.
 - The repository migration
-  `20261227131000_evo_racing_dispatch_queue_constraint.sql` contains the same
+  `20261227130917_evo_racing_dispatch_queue_constraint.sql` contains the same
   contradiction despite its terminal-only comment. The staged DMP migration first marks any queued/running legacy
   write/test rows failed, then removes both commands from the active constraint
   array and owner enqueue RPC while preserving the separate terminal-state
@@ -82,7 +83,8 @@ recovered migration names are present in the live database:
   commands. This contradicts the intended effect of
   `20261225150511_evo_disable_implicit_codespace_start.sql`.
 - The later repository migration
-  `20261226195000_evo_hosted_racing_dispatch.sql` contains the same implicit
+  `20261226195737_evo_hosted_racing_dispatch.sql` and the byte-identical
+  `20261227130913_evo_hosted_racing_dispatch.sql` contains the same implicit
   Codespace-start insertion while replacing `evo_enqueue_workspace_command`;
   the live function body matches that replacement pattern. This is a verified
   regression in the migration sequence, not a hypothetical DMP-only risk.
@@ -103,40 +105,40 @@ mismatches, 13 applied SQL bodies map to their repository files; the remaining
 engineering-task-store file's appended SQL section has now been traced to a
 post-application Git commit, as documented below.
 
-### Remaining ledger/repository discrepancies
+### Recovered migration-ledger parity — 2026-12-28
 
-The live ledger contains two rows named `evo_hosted_racing_dispatch`
-(versions `20261226195737` and `20261227130913`), but only one corresponding
-repository file exists (`20261226195000_evo_hosted_racing_dispatch.sql`). A
-search across the current racing-related branches found no distinct
-`20261227130913` migration file. Do not synthesize it.
+A fresh read-only export of the 30 live ledger rows provided one stored SQL
+statement per migration. Every body was hashed in PostgreSQL with SHA-256 and
+recovered into a file named with the exact live version and name.
 
-Three repository migration names are not recorded in the live ledger:
-`evo_created_by_index` and the two proposed DMP migrations
-(`dmp_dual_mission_sprints`, `dmp_hosted_command_lane`). The latter two
-are intentionally unapplied.
+- All **30/30** live version/name pairs now have an exact matching repository
+  file.
+- All **30/30** SQL bodies are pinned by SHA-256 and byte length in
+  `evo/code-agent/dmp-live-migration-manifest.json`.
+- The migration-ledger regression test checks the exact file inventory and
+  every body hash. The two Racing dispatch ledger entries are preserved as two
+  separate versioned files because their stored SQL bodies are byte-identical.
+- The engineering-task-store migration was restored to its exact 9,536-byte
+  live statement. Its previously appended 1,635-character
+  `evo_get_workspace_command` definition was removed from that historical file;
+  the later `evo_owner_task_result_access` migration already contains the
+  forward-only owner-result read repair.
+- The duplicate Racing dispatch migration is explicitly replayed twice in the
+  isolated PostgreSQL integration fixture to verify that this historical
+  duplicate does not break a clean migration restore.
 
-Fourteen shared migration names have version-prefix differences between
-the live ledger and repository filenames. A direct comparison against the
-ledger's stored `statements` arrays now maps 13 of these 14 rows to their
-repository SQL (allowing for comments and terminal-newline differences).
-The remaining `evo_engineering_task_store` row is an exact prefix match, but
-the current repository file contains an additional 1,635-character SQL
-section after the applied statement. Its Git provenance is established below.
-These include `initial_tenant_core`,
-`security_hardening`, `evo_shared_core`,
-`evo_supervised_browser_commands`, `evo_github_readonly_commands`,
-`evo_engineering_task_store`, `evo_hosted_agent_command_lane`,
-`evo_persistent_browser_command_lane`, `evo_owner_task_result_access`,
-`evo_browser_health_command`, `evo_browser_health_queue_constraint`,
-`evo_hosted_racing_dispatch`, `evo_racing_dispatch_queue_constraint`,
-and `evo_hosted_browser_command_lane`.
+Three repository-only migrations remain and are intentional:
+`202612210001_evo_created_by_index.sql` plus the two staged DMP migrations
+`20261228140000_dmp_dual_mission_sprints.sql` and
+`20261228150000_dmp_hosted_command_lane.sql`. The DMP migrations are not
+recorded as applied in production.
 
-Do not edit `supabase_migrations.schema_migrations`, delete ledger rows, replay
-migrations, or apply DMP to force parity. Preserve the live ledger as evidence.
-For the remaining engineering-task-store appended SQL section, inspect Git
-history and compare the function definition against all stored migration
-statements before proposing any reviewed file-history reconciliation.
+This resolves the filename/version and SQL-body reconciliation blocker for the
+30 current live ledger rows without editing the live ledger, replaying any
+production migration, or changing production schema/data. It does **not**
+authorize DMP migration application: independent encrypted off-site backup and
+restore, live hosted multi-worker/restart proof, and explicit owner approval
+remain separate gates.
 
 ## Backup and restore gate
 
@@ -171,9 +173,8 @@ create a Supabase branch/project without explicit cost approval.
 
 ## Release sequence
 
-1. Recover historical migration SQL (the seven live-only files are now
-   restored), retain the proven racing duplicate as historical evidence, and
-   explain the appended SQL section in the engineering-task-store file.
+1. Preserve the now-recovered 30/30 live migration files and their SHA-256
+   manifest; do not edit the production migration ledger.
 2. Establish encrypted off-site logical backups and complete an isolated restore.
 3. Run DMP migration security checks against an isolated database.
 4. Obtain explicit owner approval for the production DMP migration.
