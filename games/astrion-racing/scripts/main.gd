@@ -23,6 +23,8 @@ const RaceMinimapScript = preload("res://scripts/ui/race_minimap.gd")
 const SignatureCircuitDefinitionScript = preload("res://scripts/track/signature_circuit_definition.gd")
 const SignatureCircuitRuntimeScript = preload("res://scripts/track/signature_circuit_runtime.gd")
 const TrackFactoryRuntimeScript = preload("res://scripts/track/track_factory_runtime.gd")
+const SceneryAnchorGeneratorScript = preload("res://scripts/track/scenery_anchor_generator.gd")
+const SceneryBatchPlannerScript = preload("res://scripts/track/scenery_batch_planner.gd")
 const RaceRecordStore = preload("res://scripts/race_record_store.gd")
 const RaceSettingsStore = preload("res://scripts/race_settings_store.gd")
 const RacingAudio = preload("res://scripts/audio/procedural_racing_audio.gd")
@@ -982,6 +984,15 @@ func _build_signature_track() -> void:
 	white_kerb.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var runoff_material := _material(Color(0.19, 0.23, 0.27), 0.94)
 	runoff_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var scenery_anchors: Dictionary = SceneryAnchorGeneratorScript.build(active_track_definition, 38.0, 34.0)
+	if not scenery_anchors.get("valid", false):
+		push_error("Harbourline scenery anchor generation failed: %s" % str(scenery_anchors.get("errors", [])))
+		return
+	var scenery_assets: Array[String] = ["harbour_tower", "foundry_silo", "district_lamp"]
+	var scenery_batches: Dictionary = SceneryBatchPlannerScript.build(scenery_anchors, scenery_assets, 128)
+	if not scenery_batches.get("valid", false):
+		push_error("Harbourline scenery batch planning failed: %s" % str(scenery_batches.get("errors", [])))
+		return
 	var generated: Dictionary = TrackFactoryRuntimeScript.build(active_track_definition, {
 		"subdivisions_per_segment": 2,
 		"road_material": _build_asphalt_material(),
@@ -990,7 +1001,9 @@ func _build_signature_track() -> void:
 		"runoff_material": runoff_material,
 		"runoff_width": 6.0,
 		"stripe_length": 3.0,
-		"gate_height": 7.0
+		"gate_height": 7.0,
+		"scenery_batch_result": scenery_batches,
+		"scenery_mesh_catalog": _build_harbourline_scenery_catalog()
 	})
 	if not generated.get("valid", false):
 		push_error("Harbourline runtime circuit generation failed: %s" % str(generated.get("errors", [])))
@@ -1004,6 +1017,7 @@ func _build_signature_track() -> void:
 		int(generated["road_sample_count"]),
 		int(generated["checkpoint_count"])
 	])
+	print("ASTRION Harbourline scenery instances: %d" % int(generated.get("scenery_instance_count", 0)))
 
 	var barriers := MeshInstance3D.new()
 	barriers.name = "HarbourlineSafetyBarriers"
@@ -1030,6 +1044,27 @@ func _build_signature_track() -> void:
 	finish_line.mesh = _make_finish_line_mesh()
 	finish_line.material_override = _material(Color(0.98, 0.98, 0.94), 0.5)
 	add_child(finish_line)
+
+func _build_harbourline_scenery_catalog() -> Dictionary:
+	var tower_material := _material(Color(0.32, 0.38, 0.5), 0.8)
+	var silo_material := _material(Color(0.43, 0.47, 0.5), 0.9)
+	var lamp_material := _material(Color(0.95, 0.76, 0.46), 0.65)
+	var tower := BoxMesh.new()
+	tower.size = Vector3(22.0, 72.0, 22.0)
+	tower.material = tower_material
+	var silo := CylinderMesh.new()
+	silo.top_radius = 6.0
+	silo.bottom_radius = 8.0
+	silo.height = 42.0
+	silo.radial_segments = 12
+	silo.material = silo_material
+	var lamp := BoxMesh.new()
+	lamp.size = Vector3(2.4, 24.0, 2.4)
+	lamp.material = lamp_material
+	lamp_material.emission_enabled = true
+	lamp_material.emission = Color(1.0, 0.62, 0.28)
+	lamp_material.emission_energy_multiplier = 1.4
+	return {"harbour_tower": tower, "foundry_silo": silo, "district_lamp": lamp}
 
 func _build_harbourline_checkpoint_visuals(circuit_root: Node3D) -> void:
 	var markers := circuit_root.get_node_or_null("GeneratedCheckpointGates")
