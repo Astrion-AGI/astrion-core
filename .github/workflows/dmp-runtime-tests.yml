@@ -16,6 +16,8 @@ on:
       - "evo/security/dmp-guardian.test.mjs"
       - "evo/security/dmp-guardian-audit-store.mjs"
       - "evo/security/dmp-guardian-audit-store.test.mjs"
+      - "evo/browser-agent/dmp-control-bridge.mjs"
+      - "evo/browser-agent/dmp-control-bridge.test.mjs"
       - "supabase/migrations/*dmp*"
       - ".github/workflows/dmp-runtime-tests.yml"
   push:
@@ -53,4 +55,4 @@ jobs:
         with:
           node-version: 22
       - name: Run DMP runtime tests
-        run: node --test evo/code-agent/dual-mission-runtime.test.mjs evo/code-agent/dual-mission-store.test.mjs evo/code-agent/dual-mission-worker.test.mjs evo/code-agent/astrion-agent-registry.test.mjs evo/security/dmp-guardian.test.mjs evo/security/dmp-guardian-audit-store.test.mjs
+        run: node --test evo/code-agent/dual-mission-runtime.test.mjs evo/code-agent/dual-mission-store.test.mjs evo/code-agent/dual-mission-worker.test.mjs evo/code-agent/astrion-agent-registry.test.mjs evo/security/dmp-guardian.test.mjs evo/security/dmp-guardian-audit-store.test.mjs evo/browser-agent/dmp-control-bridge.test.mjs
