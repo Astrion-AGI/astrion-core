@@ -60,8 +60,8 @@ jobs:
       - name: Exercise search-query browser entry
         env:
           EVO_RESEARCH_QUERY: Example Domain
-          EVO_MAX_PAGES: "1"
-          EVO_MAX_TEXT_CHARS: "2000"
+          EVO_MAX_PAGES: "2"
+          EVO_MAX_TEXT_CHARS: "4000"
         run: |
           node remote-worker.mjs
-          node --input-type=module -e 'import { readFileSync } from "node:fs"; import assert from "node:assert/strict"; const result = JSON.parse(readFileSync("evo-result/result.json", "utf8")); assert.equal(result.researchQuery, "Example Domain"); assert.equal(result.pages.length, 1); assert.match(new URL(result.pages[0].url).hostname, /duckduckgo\.com$/); console.log("Search-query browser E2E passed:", result.pages[0].title);'
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; import assert from "node:assert/strict"; const result = JSON.parse(readFileSync("evo-result/result.json", "utf8")); assert.equal(result.researchQuery, "Example Domain"); assert.ok(result.pages.length >= 1 && result.pages.length <= 2); assert.ok(result.pages.some(page => page.text.length > 300 && page.title.length > 0), "At least one search engine must return meaningful indexed content"); console.log("Search-query browser E2E pages:", JSON.stringify(result.pages.map(page => ({ title: page.title, url: page.url, chars: page.text.length, preview: page.text.slice(0, 240) }))));'
