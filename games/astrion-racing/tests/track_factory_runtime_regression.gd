@@ -70,11 +70,25 @@ func _run_regressions() -> void:
 	var plan: Dictionary = Planner.build(anchors, assets, 64)
 	var catalog := {"lamp_modular": BoxMesh.new(), "tree_cypress": SphereMesh.new()}
 	var with_scenery: Dictionary = Factory.build(definition, {"scenery_batch_result": plan, "scenery_mesh_catalog": catalog})
+	var offset_scenery: Dictionary = Factory.build(definition, {"scenery_batch_result": plan, "scenery_mesh_catalog": catalog, "scenery_local_offsets": {"lamp_modular": Vector3(0.0, 2.0, 0.0), "tree_cypress": Vector3(0.0, 5.0, 0.0)}})
 	_assert(with_scenery["valid"], "Factory must optionally attach validated MultiMesh scenery.")
 	if with_scenery["valid"]:
 		_assert(with_scenery["scenery_instance_count"] == anchors["anchor_count"], "Factory must preserve every scenery placement.")
 		_assert(with_scenery["root"].get_node_or_null("ASTRIONSceneryMultiMesh") is Node3D, "Factory must attach the generated MultiMesh root.")
+		_assert(offset_scenery["valid"], "Factory must accept validated per-asset local placement offsets.")
+		if offset_scenery["valid"]:
+			var base_batches: Node3D = with_scenery["root"].get_node("ASTRIONSceneryMultiMesh")
+			var offset_batches: Node3D = offset_scenery["root"].get_node("ASTRIONSceneryMultiMesh")
+			for batch_index in range(offset_batches.get_child_count()):
+				var base_batch := base_batches.get_child(batch_index) as MultiMeshInstance3D
+				var offset_batch := offset_batches.get_child(batch_index) as MultiMeshInstance3D
+				var expected_offset := 2.0 if offset_batch.name.begins_with("Scenery_lamp_modular") else 5.0
+				var base_transform: Transform3D = base_batch.multimesh.get_instance_transform(0)
+				var offset_transform: Transform3D = offset_batch.multimesh.get_instance_transform(0)
+				_assert(is_equal_approx(offset_transform.origin.y - base_transform.origin.y, expected_offset), "MultiMesh builder must persist the exact per-asset local offset in each instance transform.")
 		with_scenery["root"].free()
+		if offset_scenery["valid"]:
+			offset_scenery["root"].free()
 	_assert(not Factory.build(definition, {"scenery_batch_result": plan})["valid"], "Partial scenery options must be rejected.")
 	_assert(not Factory.build({"version": -1})["valid"], "Invalid TrackDefinition input must be rejected.")
 	if _failed:
