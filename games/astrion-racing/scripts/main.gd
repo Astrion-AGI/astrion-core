@@ -127,6 +127,8 @@ var nitro_flames: Array[MeshInstance3D] = []
 var player_brake_lights: Array[MeshInstance3D] = []
 var player_brake_light_material: StandardMaterial3D
 var hero_active_aero_pivot: Node3D
+var player_brake_rotor_materials: Array[StandardMaterial3D] = []
+var brake_rotor_heat := 0.0
 var player_chassis_visual: Node3D
 var tire_smoke_emitters: Array[GPUParticles3D] = []
 var tire_spray_emitters: Array[GPUParticles3D] = []
@@ -290,6 +292,15 @@ static func calculate_active_aero_deployment(vehicle_speed: float, brake_input: 
 	var speed_deployment := speed_ratio * speed_ratio * 0.62
 	var braking_deployment := clampf(brake_input, 0.0, 1.0) * 0.92
 	return clampf(maxf(speed_deployment, braking_deployment), 0.0, 1.0)
+
+static func calculate_brake_rotor_heat_step(current_heat: float, brake_input: float, vehicle_speed: float, delta: float) -> float:
+	if not is_finite(current_heat) or not is_finite(brake_input) or not is_finite(vehicle_speed) or not is_finite(delta) or delta <= 0.0:
+		return 0.0
+	var heat := clampf(current_heat, 0.0, 1.0)
+	var speed_ratio := clampf(absf(vehicle_speed) / MAX_SPEED, 0.0, 1.0)
+	var heat_gain := clampf(brake_input, 0.0, 1.0) * speed_ratio * 0.75
+	var cooling_rate := 0.08 + speed_ratio * 0.28
+	return clampf(heat + (heat_gain - cooling_rate * heat) * minf(delta, 0.1), 0.0, 1.0)
 
 static func calculate_speed(current_speed: float, throttle: float, brake_input: float, delta: float) -> float:
 	# Brake takes priority if both pedals are held.
@@ -2332,6 +2343,21 @@ func _configure_spectral_vehicle_wheels(model: Node3D) -> void:
 	_group_spectral_wheel(model, "RearLeftWheelPivot", "Rear_Left_", false)
 	_group_spectral_wheel(model, "RearRightWheelPivot", "Rear_Right_", false)
 
+func _configure_spectral_brake_rotors(model: Node3D) -> void:
+	player_brake_rotor_materials.clear()
+	for prefix in ["Front_Left_", "Front_Right_", "Rear_Left_", "Rear_Right_"]:
+		var rotor := model.find_child(prefix + "Brake_Disc", true, false) as MeshInstance3D
+		if rotor == null:
+			continue
+		var source := rotor.get_active_material(0) as StandardMaterial3D
+		var tuned := source.duplicate() as StandardMaterial3D if source != null else _material(Color(0.16, 0.17, 0.19), 0.38)
+		tuned.emission_enabled = true
+		tuned.emission = Color(1.0, 0.12, 0.018)
+		tuned.emission_energy_multiplier = 0.0
+		rotor.material_override = tuned
+		player_brake_rotor_materials.append(tuned)
+
+
 func _group_spectral_wheel(model: Node3D, pivot_name: String, prefix: String, is_front: bool) -> void:
 	var tire := model.find_child(prefix + "Tire", true, false) as Node3D
 	if tire == null:
@@ -2658,6 +2684,7 @@ func _build_car() -> void:
 		_build_drift_smoke()
 		_build_wet_tire_spray()
 		_configure_spectral_vehicle_wheels(spectral_model)
+		_configure_spectral_brake_rotors(spectral_model)
 		player_steering_wheel_control = spectral_model.find_child("STEERING_INPUT_CTRL", true, false) as Node3D
 		if player_steering_wheel_control == null:
 			push_error("ASTRION Spectral GT RS is missing its animated cockpit steering controller.")
@@ -3936,11 +3963,13 @@ func _update_car_pose(delta: float, brake_input: float = 0.0) -> void:
 	# Invert the visual yaw and wheel angle so steering, lateral motion and wheel direction agree.
 	car.rotation.y = atan2(-tangent.x, -tangent.z) + steering * 0.12 + lateral_velocity * 0.01
 
-func _update_player_brake_lights(brake_input: float) -> void:
-	if player_brake_light_material == null:
-		return
-	# Brake lamps respond continuously to pedal pressure instead of snapping on/off.
-	player_brake_light_material.emission_energy_multiplier = calculate_brake_light_energy(brake_input)
+func _update_player_brake_lights(brake_input: float, delta: float) -> void:
+	if player_brake_light_material != null:
+		# Brake lamps respond continuously to pedal pressure instead of snapping on/off.
+		player_brake_light_material.emission_energy_multiplier = calculate_brake_light_energy(brake_input)
+	brake_rotor_heat = calculate_brake_rotor_heat_step(brake_rotor_heat, brake_input, speed, delta)
+	for rotor_material in player_brake_rotor_materials:
+		rotor_material.emission_energy_multiplier = lerpf(0.0, 1.7, brake_rotor_heat)
 
 func _toggle_performance_overlay() -> void:
 	if performance_overlay == null:
@@ -4046,7 +4075,7 @@ func _process(delta: float) -> void:
 	for spray in tire_spray_emitters:
 		spray.amount_ratio = wet_spray_intensity
 		spray.emitting = wet_spray_intensity > 0.08
-	_update_player_brake_lights(brake_input)
+	_update_player_brake_lights(brake_input, delta)
 	_update_car_pose(delta, brake_input)
 	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
 	var target_fov := calculate_camera_fov(speed, nitro_active)
