@@ -101,3 +101,13 @@ export const SENTRY_LIMITS = Object.freeze({
   observesOnly: true,
   independentOfModelVerdicts: true
 });
+
+/** Decide whether an exited worker may be restarted. This is policy only. */
+export function evaluateRestartDirective({ exitCode, consecutiveFailures, baseDelayMs = 5000, maxDelayMs = 30_000, maxFailures = 8 } = {}) {
+  if (exitCode !== null && exitCode !== undefined && !Number.isInteger(exitCode)) throw new Error("Worker exit code is invalid.");
+  if (!Number.isInteger(consecutiveFailures) || consecutiveFailures < 0 || !Number.isInteger(baseDelayMs) || baseDelayMs < 1000 || !Number.isInteger(maxDelayMs) || maxDelayMs < baseDelayMs || !Number.isInteger(maxFailures) || maxFailures < 1 || maxFailures > MAX_RESTARTS) throw new Error("Worker restart limits are invalid.");
+  if (exitCode === 2) return Object.freeze({ action: "stop", delayMs: 0, reason: "configuration_missing" });
+  if (consecutiveFailures >= maxFailures) return Object.freeze({ action: "stop", delayMs: 0, reason: "restart_budget_exhausted" });
+  const exponent = Math.min(consecutiveFailures, 20);
+  return Object.freeze({ action: "restart", delayMs: Math.min(maxDelayMs, baseDelayMs * (2 ** exponent)), reason: exitCode === 0 ? "worker_cycle_completed" : "worker_cycle_failed" });
+}
