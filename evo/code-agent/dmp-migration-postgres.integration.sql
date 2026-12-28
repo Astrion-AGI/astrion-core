@@ -108,9 +108,9 @@ BEGIN
 END
 $assert$;
 
+SET ROLE authenticated;
 DO $denial$
 BEGIN
-  PERFORM set_config('request.jwt.claim.role','authenticated',true);
   BEGIN
     PERFORM public.evo_create_dmp_sprint('{}'::jsonb);
     RAISE EXCEPTION 'authenticated role unexpectedly executed service-only DMP RPC';
@@ -118,5 +118,6 @@ BEGIN
   END;
 END
 $denial$;
+RESET ROLE;
 
 SELECT 'DMP migrations and role/routing integration checks passed' AS result;
