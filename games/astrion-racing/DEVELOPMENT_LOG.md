@@ -371,3 +371,9 @@
 - Directly overlapping traffic retains full predictive braking; partially overlapping traffic receives proportionate deceleration; safely separated rivals do not trigger braking.
 - Added deterministic regression coverage for full, partial and zero lateral-risk cases.
 - This is a racecraft behavior increment; no rubber-banding, random decisions or device-performance claims were added.
+
+## 2026-12-28 — Wet-grip-aware AI traffic braking
+- AI rivals now derive their traffic stopping-force limit from the local road grip at their current racing line.
+- Wet patches reduce the available braking limit, causing earlier/stronger predictive deceleration rather than applying dry-road stopping assumptions.
+- Reuse the same local grip sample for the rival's corner/tire calculations to avoid redundant surface sampling.
+- Added a deterministic regression comparing dry and low-grip traffic braking.
