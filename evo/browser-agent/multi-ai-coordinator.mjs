@@ -203,19 +203,24 @@ function guarded(content, provider, source) {
   }
   return result.content;
 }
-function assertFreeWorker(provider, env) {
+function workerAvailability(provider, env) {
   const profile = PROVIDER_PROFILES[provider];
   if (!profile) throw new TypeError("Unsupported coordinator worker.");
-  if (env[profile.confirmation] !== "true") {
-    throw new Error(provider + " free-tier use is not explicitly confirmed; no provider request was sent.");
-  }
+  if (env[profile.confirmation] !== "true") return { profile, available: false, failureClass: "free_tier_not_confirmed" };
   if (typeof env[profile.key] !== "string" || !env[profile.key].trim()) {
-    throw new Error(provider + " server-side API key is missing; no provider request was sent.");
+    return { profile, available: false, failureClass: "provider_key_missing" };
   }
   if (profile.account && (typeof env[profile.account] !== "string" || !/^[a-f0-9]{32}$/i.test(env[profile.account].trim()))) {
-    throw new Error("Cloudflare Account ID is missing or invalid; no provider request was sent.");
+    return { profile, available: false, failureClass: "provider_configuration_invalid" };
   }
-  return profile;
+  return { profile, available: true, failureClass: null };
+}
+function assertFreeWorker(provider, env) {
+  const status = workerAvailability(provider, env);
+  if (!status.available) {
+    throw new Error(provider + " is unavailable (" + status.failureClass + "); no provider request was sent.");
+  }
+  return status.profile;
 }
 function validateTask(task) {
   if (!task || typeof task !== "object" || Array.isArray(task) ||
@@ -329,10 +334,15 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
   const normalized = validateTask(task);
   const safeTask = guarded(JSON.stringify(normalized), "evo-coordinator-input", "user");
   const persistedTask = JSON.parse(safeTask);
+  // Groq owns the planning/generation stage. Reviewer availability is independent:
+  // a missing key or exhausted free tier must not prevent other configured reviewers
+  // from contributing a durable partial result.
   const groq = assertFreeWorker("groq", env);
-  const openrouter = assertFreeWorker("openrouter", env);
-  const clod = assertFreeWorker("clod", env);
-  const cloudflare = assertFreeWorker("cloudflare", env);
+  const reviewerAvailability = {
+    openrouter: workerAvailability("openrouter", env),
+    clod: workerAvailability("clod", env),
+    cloudflare: workerAvailability("cloudflare", env)
+  };
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 150_000);
   const startedAt = now().toISOString();
@@ -405,58 +415,87 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     const plannerMissingFields = normalizedPlanner.missingFields;
     validateWorkerOutput(JSON.stringify(plan), "Groq planner",
       ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"]);
-    // Reserve both capped-provider slots before starting the three independent reviews.
     // Reviewers receive the same task and planner artifact, never another reviewer's verdict.
-    if (!await store.reserveClodDailySlot({ limit: 10, date: now().toISOString().slice(0, 10) })) {
-      throw new Error("CLōD local free-tier safety cap reached (10 requests per UTC day); no CLōD request was sent.");
+    // Providers that are unconfigured or at their local free-tier cap remain pending.
+    const reviewerSpecs = [
+      { provider: "openrouter", workerKey: "reviewer", model: reviewerAvailability.openrouter.profile.model,
+        instructions: REVIEW_INSTRUCTIONS + domainGuidance },
+      { provider: "clod", workerKey: "auditor", model: reviewerAvailability.clod.profile.model,
+        instructions: CLOD_AUDIT_INSTRUCTIONS + domainGuidance },
+      { provider: "cloudflare", workerKey: "finalAuditor", model: reviewerAvailability.cloudflare.profile.model,
+        instructions: CLOUDFLARE_AUDIT_INSTRUCTIONS + domainGuidance }
+    ];
+    const pendingProviders = [];
+    const eligibleReviewers = [];
+    for (const spec of reviewerSpecs) {
+      const availability = reviewerAvailability[spec.provider];
+      if (!availability.available) {
+        pendingProviders.push({ provider: spec.provider, failureClass: availability.failureClass,
+          statusCode: null, retryAfterMs: null, quotaExhausted: false });
+        continue;
+      }
+      if (spec.provider === "clod" || spec.provider === "cloudflare") {
+        const reserve = spec.provider === "clod" ? store.reserveClodDailySlot : store.reserveCloudflareDailySlot;
+        let reserved = false;
+        try {
+          reserved = await reserve.call(store, { limit: 10, date: now().toISOString().slice(0, 10) });
+        } catch {
+          pendingProviders.push({ provider: spec.provider, failureClass: "usage_cap_check_failed",
+            statusCode: null, retryAfterMs: null, quotaExhausted: false });
+          continue;
+        }
+        if (!reserved) {
+          pendingProviders.push({ provider: spec.provider, failureClass: "free_tier_daily_cap_reached",
+            statusCode: null, retryAfterMs: null, quotaExhausted: false });
+          continue;
+        }
+      }
+      eligibleReviewers.push(spec);
     }
-    if (!await store.reserveCloudflareDailySlot({ limit: 10, date: now().toISOString().slice(0, 10) })) {
-      throw new Error("Cloudflare local safety cap reached (10 requests per UTC day); no Cloudflare request was sent.");
-    }
-    const reviewerResults = await Promise.allSettled([
+    const reviewerResults = await Promise.allSettled(eligibleReviewers.map(spec =>
       requestModelPlan({
-        provider: "openrouter", model: openrouter.model, instructions: REVIEW_INSTRUCTIONS + domainGuidance,
-        input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields } },
-        fetchImpl: timedFetch, signal: controller.signal, maxOutputTokens: 3000, env
-      }),
-      requestModelPlan({
-        provider: "clod", model: clod.model, instructions: CLOD_AUDIT_INSTRUCTIONS + domainGuidance,
-        input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields } },
-        fetchImpl: timedFetch, signal: controller.signal, maxOutputTokens: 1200, env
-      }),
-      requestModelPlan({
-        provider: "cloudflare", model: cloudflare.model, instructions: CLOUDFLARE_AUDIT_INSTRUCTIONS + domainGuidance,
-        input: { task: safeTask, groqProposal: plan, plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields } },
-        fetchImpl: timedFetch, signal: controller.signal, env, maxOutputTokens: 1200
+        provider: spec.provider, model: spec.model, instructions: spec.instructions,
+        input: { task: safeTask, groqProposal: plan,
+          plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields } },
+        fetchImpl: timedFetch, signal: controller.signal, env,
+        maxOutputTokens: spec.provider === "openrouter" ? 3000 : 1200
       })
-    ]);
-    const reviewerNames = ["openrouter", "clod", "cloudflare"];
-    const pendingProviders = reviewerResults.flatMap((result, index) => result.status === "rejected"
-      ? [{ provider: reviewerNames[index], failureClass: result.reason?.failureClass || "provider_unavailable",
+    ));
+    const completedReviews = {};
+    const requiredReviewFields = ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"];
+    for (let index = 0; index < reviewerResults.length; index++) {
+      const result = reviewerResults[index];
+      const spec = eligibleReviewers[index];
+      if (result.status === "rejected") {
+        pendingProviders.push({ provider: spec.provider,
+          failureClass: result.reason?.failureClass || "provider_unavailable",
           statusCode: Number.isInteger(result.reason?.statusCode) ? result.reason.statusCode : null,
           retryAfterMs: Number.isFinite(result.reason?.retryAfterMs) ? result.reason.retryAfterMs : null,
-          quotaExhausted: result.reason?.quotaExhausted === true }]
-      : []);
+          quotaExhausted: result.reason?.quotaExhausted === true });
+        continue;
+      }
+      try {
+        const safeOutput = guarded(result.value, spec.provider, "model");
+        completedReviews[spec.provider] = validateWorkerOutput(safeOutput, spec.provider + " reviewer",
+          requiredReviewFields, ["approvedForHumanReview"]);
+      } catch {
+        pendingProviders.push({ provider: spec.provider, failureClass: "invalid_or_quarantined_review",
+          statusCode: null, retryAfterMs: null, quotaExhausted: false });
+      }
+    }
     if (pendingProviders.length) {
       const partialWorkers = {
         planner: { provider: "groq", model: groq.model, output: plan },
-        reviewer: { provider: "openrouter", model: openrouter.model, status: "pending" },
-        auditor: { provider: "clod", model: clod.model, status: "pending" },
-        finalAuditor: { provider: "cloudflare", model: cloudflare.model, status: "pending" }
+        reviewer: { provider: "openrouter", model: reviewerAvailability.openrouter.profile.model,
+          status: completedReviews.openrouter ? "completed" : "pending",
+          ...(completedReviews.openrouter ? { output: completedReviews.openrouter } : {}) },
+        auditor: { provider: "clod", model: reviewerAvailability.clod.profile.model,
+          status: completedReviews.clod ? "completed" : "pending",
+          ...(completedReviews.clod ? { output: completedReviews.clod } : {}) },
+        finalAuditor: { provider: "cloudflare", model: reviewerAvailability.cloudflare.profile.model,
+          status: completedReviews.cloudflare ? "completed" : "pending",
+          ...(completedReviews.cloudflare ? { output: completedReviews.cloudflare } : {}) }
       };
-      const workerKeys = ["reviewer", "auditor", "finalAuditor"];
-      for (let index = 0; index < reviewerResults.length; index++) {
-        const result = reviewerResults[index];
-        if (result.status !== "fulfilled") continue;
-        const provider = reviewerNames[index];
-        const raw = guarded(result.value, provider, "model");
-        const required = ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"];
-        partialWorkers[workerKeys[index]] = {
-          provider, model: [openrouter, clod, cloudflare][index].model,
-          status: "completed",
-          output: validateWorkerOutput(raw, provider + " reviewer", required, ["approvedForHumanReview"])
-        };
-      }
       const record = {
         id: randomUUID(), createdAt: startedAt, completedAt: now().toISOString(),
         domain: persistedTask.domain, objective: persistedTask.objective,
@@ -465,8 +504,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
         plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields },
         decision: {
           status: "awaiting_provider_review", unanimousModelVote: false,
-          reviewerCount: reviewerResults.filter(result => result.status === "fulfilled").length,
-          requiredReviewerCount: 3, pendingProviders,
+          reviewerCount: Object.keys(completedReviews).length, requiredReviewerCount: 3, pendingProviders,
           blockingFindings: [{ provider: "coordinator", type: "incomplete_provider_panel",
             findings: ["No final decision is possible until every assigned provider has completed its independent review."] }],
           evidenceGaps: []
@@ -477,19 +515,9 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
       await store.append(record);
       return record;
     }
-    const [reviewRaw, auditRaw, cloudflareRaw] = reviewerResults.map(result => result.value);
-    const reviewGuard = guarded(reviewRaw, "openrouter", "model");
-    const review = validateWorkerOutput(reviewGuard, "OpenRouter reviewer",
-      ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"],
-      ["approvedForHumanReview"]);
-    const auditGuard = guarded(auditRaw, "clod", "model");
-    const audit = validateWorkerOutput(auditGuard, "CLōD auditor",
-      ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"],
-      ["approvedForHumanReview"]);
-    const cloudflareGuard = guarded(cloudflareRaw, "cloudflare", "model");
-    const finalAudit = validateWorkerOutput(cloudflareGuard, "Cloudflare auditor",
-      ["approvedForHumanReview", "summary", "disagreements", "corrections", "missingEvidence", "safetyConcerns", "recommendedNextSteps"],
-      ["approvedForHumanReview"]);
+    const review = completedReviews.openrouter;
+    const audit = completedReviews.clod;
+    const finalAudit = completedReviews.cloudflare;
     const decision = resolveCoordinatorDecision({ review, audit, finalAudit, plannerMissingFields });
     const record = {
       id: randomUUID(), createdAt: startedAt, completedAt: now().toISOString(),
