@@ -5,7 +5,7 @@ import { createAstrionRuntimeCapabilityRegistry } from "../code-agent/astrion-ag
 import { transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 
 const owner = "00000000-0000-4000-8000-000000000001";
-const descriptor = (prefix, objective) => ({
+const descriptor = (prefix, objective, overrides = {}) => ({
   sprintTaskId: prefix + "-sprint-task",
   engineeringTaskId: prefix + "-engineering",
   objective,
@@ -15,7 +15,8 @@ const descriptor = (prefix, objective) => ({
   paths: ["evo/code-agent/engineering-orchestrator.mjs"],
   context: "Bounded DMP integration test.",
   evidence: ["Existing source is allowlisted."],
-  suite: "code-agent"
+  suite: "code-agent",
+  ...overrides
 });
 function fixture({ proposalAttached = true, testsPass = true } = {}) {
   const engineering = new Map();
@@ -69,6 +70,9 @@ function fixture({ proposalAttached = true, testsPass = true } = {}) {
       return { attached: proposalAttached, task: next };
     }
     if (row.command === "workspace_test") return { passed: testsPass, durationMs: 10, output: "tests output" };
+    if (row.command === "navigate") return { page: {
+      url: row.payload.url, title: "Verified public page", text: "Public read-only page content for deterministic DMP test."
+    } };
     throw new Error("unsupported command in test fixture");
   };
   const bridge = createDmpControlBridge({
@@ -175,4 +179,76 @@ test("ownerless hosted recovery bridge can resume active sprints but cannot star
   assert.equal(result.scanned, 1);
   assert.equal(result.processed, 1);
   assert.equal(result.outcomes[0].claimed, 2);
+});
+
+test("executes a bounded browser task through read-only public navigation and GUARDIAN verification", async () => {
+  const { bridge } = fixture();
+  const result = await bridge.start({
+    sprintId: "dmp-bridge-browser-001",
+    founderMissionId: "dmp-bridge-browser-founder",
+    agentImprovementMissionId: "dmp-bridge-browser-agent",
+    founder: {
+      sprintTaskId: "founder-browser-task",
+      objective: "Inspect the public project landing page.",
+      kind: "browser_task",
+      url: "https://example.com/",
+      context: "Read-only inspection only."
+    },
+    agentImprovement: descriptor("agent-browser", "Improve E.V.O. browser inspection.")
+  });
+  assert.equal(result.result.completed, 1);
+  const status = await bridge.status("dmp-bridge-browser-001");
+  assert.equal(status.tasks.find(task => task.track === "founder_delivery").status, "completed");
+  assert.equal(status.tasks.find(task => task.track === "agent_improvement").status, "checkpointed");
+});
+
+test("research tasks checkpoint between public pages and resume without repeating completed URLs", async () => {
+  const { bridge } = fixture();
+  const urls = ["https://example.com/", "https://www.iana.org/domains/reserved"];
+  await bridge.start({
+    sprintId: "dmp-bridge-research-001",
+    founderMissionId: "dmp-bridge-research-founder",
+    agentImprovementMissionId: "dmp-bridge-research-agent",
+    founder: {
+      sprintTaskId: "founder-research-task",
+      objective: "Inspect two public sources for a research note.",
+      kind: "research_task",
+      urls,
+      context: "Capture public page snapshots only."
+    },
+    agentImprovement: descriptor("agent-research", "Improve E.V.O. research workflow.")
+  });
+  const before = await bridge.status("dmp-bridge-research-001");
+  assert.equal(before.tasks.find(task => task.track === "founder_delivery").status, "checkpointed");
+  const resumed = await bridge.resume("dmp-bridge-research-001", { now: Date.now() + 2_000 });
+  assert.equal(resumed.completed, 1);
+  const after = await bridge.status("dmp-bridge-research-001");
+  assert.equal(after.tasks.find(task => task.track === "founder_delivery").status, "completed");
+});
+
+test("routes product and racing implementation tasks through the guarded engineering proposal lane", async () => {
+  const { bridge } = fixture();
+  const product = await bridge.start({
+    sprintId: "dmp-bridge-product-001",
+    founderMissionId: "dmp-bridge-product-founder",
+    agentImprovementMissionId: "dmp-bridge-product-agent",
+    founder: descriptor("founder-product", "Improve the product workflow.", {
+      kind: "product_task", domain: "product", paths: ["product/README.md"]
+    }),
+    agentImprovement: descriptor("agent-product", "Improve E.V.O. product engineering.")
+  });
+  assert.equal(product.result.completed, 0);
+  assert.equal((await bridge.status("dmp-bridge-product-001")).tasks.find(task => task.track === "founder_delivery").status, "checkpointed");
+
+  const racing = await bridge.start({
+    sprintId: "dmp-bridge-racing-002",
+    founderMissionId: "dmp-bridge-racing-founder",
+    agentImprovementMissionId: "dmp-bridge-racing-agent",
+    founder: descriptor("founder-racing", "Improve ASTRION Racing.", {
+      kind: "racing_task", domain: "racing", paths: ["games/astrion-racing/README.md"]
+    }),
+    agentImprovement: descriptor("agent-racing", "Improve E.V.O. racing engineering.")
+  });
+  assert.equal(racing.result.completed, 0);
+  assert.equal((await bridge.status("dmp-bridge-racing-002")).tasks.find(task => task.track === "founder_delivery").status, "checkpointed");
 });
