@@ -1047,7 +1047,7 @@ func _install_spectral_gt_model() -> void:
 	legacy.name = "LegacyProceduralHeroFallback"
 	car.add_child(legacy)
 	for child in car.get_children():
-		if child == legacy or child is SpotLight3D or child.name == "NitroFlame":
+		if child == legacy or child == spectral_model_root or child is SpotLight3D or child.name == "NitroFlame":
 			continue
 		car.remove_child(child)
 		legacy.add_child(child)
