@@ -5,6 +5,11 @@ import { createAstrionRuntimeCapabilityRegistry } from "./astrion-agent-registry
 import { createDualMissionWorker, runActiveDmpSprints, selectFairActiveDmpSprintRows } from "./dual-mission-worker.mjs";
 import { reviewDmpTaskCompletion } from "../security/dmp-guardian.mjs";
 
+const testGuardianReviewer = request => reviewDmpTaskCompletion(request);
+function createTestWorker(options) {
+  return createTestWorker({ guardianReviewer: testGuardianReviewer, ...options });
+}
+
 const owner = "00000000-0000-4000-8000-000000000001";
 const now = 1_800_000_000_000;
 const capabilityRegistry = createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: true });
@@ -52,7 +57,7 @@ function fixture({ handlers = {}, guardian = true, clock = () => Date.now() } = 
     async hasRecordHash(hash) { return hashes.has(hash); },
     async getRecordByHash(hash, sprint) { const record = records.get(hash); return record?.sprintId === sprint ? structuredClone(record) : null; }
   } : null;
-  const worker = createDualMissionWorker({
+  const worker = createTestWorker({
     store, workerId: "dmp-worker-01", ownerId: owner,
     capabilityRegistry,
     handlers: {
@@ -99,9 +104,17 @@ test("a failed agent-improvement handler does not cancel founder delivery", asyn
   assert.equal(final.snapshot.tasks.find(task => task.track === "agent_improvement").status, "blocked");
 });
 
-test("worker requires persistent storage, owner identity and an explicit handler registry", () => {
-  assert.throws(() => createDualMissionWorker({ workerId: "worker-1", ownerId: owner }), /persistent DMP sprint store/);
+test("worker refuses completion when no independent Guardian process is injected", () => {
+  const { store, guardianAuditStore } = fixture();
   assert.throws(() => createDualMissionWorker({
+    store, workerId: "dmp-no-guardian", ownerId: owner,
+    capabilityRegistry, handlers: {}, guardianAuditStore
+  }), /independent GUARDIAN review function/);
+});
+
+test("worker requires persistent storage, owner identity and an explicit handler registry", () => {
+  assert.throws(() => createTestWorker({ workerId: "worker-1", ownerId: owner }), /persistent DMP sprint store/);
+  assert.throws(() => createTestWorker({
     store: { get() {}, save() {} }, workerId: "worker-1", ownerId: "not-a-uuid", handlers: {}
   }), /owner must be a UUID/);
 });
@@ -109,6 +122,7 @@ test("worker requires persistent storage, owner identity and an explicit handler
 test("bounded recovery batch resumes owner-bound active sprints in oldest-first order", async () => {
   const { store } = fixture();
   const result = await runActiveDmpSprints({
+    guardianReviewer: testGuardianReviewer,
     store, workerId: "dmp-recovery-worker", capabilityRegistry, handlers: {
       founder_task: async () => ({ status: "completed", evidence: { tests: [{ name: "founder", status: "passed" }] } }),
       agent_task: async () => ({ status: "completed", evidence: { tests: [{ name: "agent", status: "passed" }] } })
@@ -135,8 +149,10 @@ test("bounded recovery batch resumes owner-bound active sprints in oldest-first 
 });
 
 test("recovery batch requires the persistent active-sprint index and bounded limits", async () => {
-  await assert.rejects(() => runActiveDmpSprints({ store: {}, workerId: "worker", handlers: {} }), /active-sprint listing/);
-  await assert.rejects(() => runActiveDmpSprints({ store: { listActive: async () => [] }, workerId: "worker", handlers: {}, maxSprintsPerCycle: 11 }), /between 1 and 10/);
+  await assert.rejects(() => runActiveDmpSprints({
+    guardianReviewer: testGuardianReviewer, store: {}, workerId: "worker", handlers: {} }), /active-sprint listing/);
+  await assert.rejects(() => runActiveDmpSprints({
+    guardianReviewer: testGuardianReviewer, store: { listActive: async () => [] }, workerId: "worker", handlers: {}, maxSprintsPerCycle: 11 }), /between 1 and 10/);
 });
 
 test("persists expired-lease recovery even when the retry budget leaves no runnable tasks", async () => {
@@ -160,7 +176,7 @@ test("persists expired-lease recovery even when the retry budget leaves no runna
       row.snapshot = structuredClone(next); row.revision = next.revision; return structuredClone(row);
     }
   };
-  const worker = createDualMissionWorker({
+  const worker = createTestWorker({
     store, workerId: "dmp-expiry-worker", ownerId: owner, capabilityRegistry, capabilityRegistry,
     handlers: {
       founder_task: async () => ({ status: "running", message: "Still working." }),
@@ -214,6 +230,7 @@ test("one owner's failed sprint does not starve later owners in the recovery bat
     async getRecordByHash(value, sprint) { const record = records.get(value); return record?.sprintId === sprint ? structuredClone(record) : null; }
   };
   const result = await runActiveDmpSprints({
+    guardianReviewer: testGuardianReviewer,
     store, workerId: "dmp-batch-worker", capabilityRegistry,
     handlers: {
       founder_task: async () => ({ status: "completed", evidence: { tests: [{ name: "founder", status: "passed" }] } }),
@@ -231,7 +248,7 @@ test("one owner's failed sprint does not starve later owners in the recovery bat
 test("Mission B blocks documented-only agents while preserving founder delivery", async () => {
   const { store, row } = fixture();
   const documentedOnly = createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: false });
-  const worker = createDualMissionWorker({
+  const worker = createTestWorker({
     store, workerId: "dmp-registry-worker", ownerId: owner,
     capabilityRegistry: documentedOnly,
     handlers: {
@@ -257,7 +274,7 @@ test("Mission B blocks documented-only agents while preserving founder delivery"
 
 test("worker refuses to run without a live capability registry", () => {
   const { store } = fixture();
-  assert.throws(() => createDualMissionWorker({
+  assert.throws(() => createTestWorker({
     store, workerId: "dmp-no-registry", ownerId: owner, handlers: {}
   }), /live DMP capability registry/);
 });
@@ -303,7 +320,7 @@ test("an expired lease cannot be completed by a handler that outlives its lease;
     async hasRecordHash(hash) { return auditHashes.has(hash); },
     async getRecordByHash(hash, sprint) { const record = auditRecords.get(hash); return record?.sprintId === sprint ? structuredClone(record) : null; }
   };
-  const staleWorker = createDualMissionWorker({
+  const staleWorker = createTestWorker({
     store, workerId: "dmp-live-stale", ownerId: owner, capabilityRegistry,
     guardianAuditStore: audit, maxClaims: 2, leaseMs: 10_000, clock: () => clockNow,
     handlers: {
@@ -317,7 +334,7 @@ test("an expired lease cannot be completed by a handler that outlives its lease;
   assert.equal(auditCount, 0, "stale workers must not append completion-review receipts");
   assert.ok(row.snapshot.tasks.every(task => task.status === "leased"));
 
-  const recoveredWorker = createDualMissionWorker({
+  const recoveredWorker = createTestWorker({
     store, workerId: "dmp-live-recovery", ownerId: owner, capabilityRegistry,
     guardianAuditStore: audit, maxClaims: 2, leaseMs: 10_000, clock: () => clockNow,
     handlers: {
@@ -397,7 +414,7 @@ test("founder delivery and agent improvement handlers genuinely overlap within t
 
 test("a restarted worker revalidates persisted Guardian receipts before resuming unfinished work", async () => {
   const { store, row, guardianAuditStore } = fixture();
-  const firstWorker = createDualMissionWorker({
+  const firstWorker = createTestWorker({
     store, workerId: "dmp-restart-first", ownerId: owner, capabilityRegistry,
     guardianAuditStore, leaseMs: 1_000,
     handlers: {
@@ -411,7 +428,7 @@ test("a restarted worker revalidates persisted Guardian receipts before resuming
   assert.equal(founder.status, "completed");
   assert.ok(founder.guardianReceipt?.auditRecordHash, "the founder completion receipt must be persisted with the sprint");
 
-  const restartedWorker = createDualMissionWorker({
+  const restartedWorker = createTestWorker({
     store, workerId: "dmp-restart-second", ownerId: owner, capabilityRegistry,
     guardianAuditStore, leaseMs: 1_000,
     handlers: {
@@ -425,7 +442,7 @@ test("a restarted worker revalidates persisted Guardian receipts before resuming
   assert.ok(row.snapshot.tasks.every(task => task.guardianReceipt?.auditRecordHash));
 
   row.snapshot.tasks.find(task => task.track === "founder_delivery").guardianReceipt.auditRecordHash = "f".repeat(64);
-  const tamperCheckingWorker = createDualMissionWorker({
+  const tamperCheckingWorker = createTestWorker({
     store, workerId: "dmp-restart-tamper-check", ownerId: owner, capabilityRegistry,
     guardianAuditStore, handlers: {}
   });
@@ -436,7 +453,7 @@ test("a restarted worker revalidates persisted Guardian receipts before resuming
 test("DMP worker delegates completion evidence to the injected independent GUARDIAN process", async () => {
   const { store, guardianAuditStore } = fixture();
   let reviewCalls = 0;
-  const worker = createDualMissionWorker({
+  const worker = createTestWorker({
     store,
     workerId: "dmp-worker-independent-guardian",
     ownerId: owner,
