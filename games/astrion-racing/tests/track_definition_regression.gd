@@ -9,8 +9,10 @@ func _initialize() -> void:
 	call_deferred("_run_regressions")
 
 func _run_regressions() -> void:
+	print("TrackDefinition regression: starting")
 	var oval := _make_oval_definition()
 	var result: Dictionary = Route.validate(oval)
+	print("TrackDefinition regression: oval validated")
 	_assert(result["valid"], "Existing oval fixture must satisfy the TrackDefinition contract: %s" % str(result["errors"]))
 	_assert(result["sample_count"] == SAMPLE_COUNT, "Oval fixture must preserve its deterministic sample count.")
 	_assert(Route.fingerprint(oval) == Route.fingerprint(_make_oval_definition()), "A fixed route definition must produce a stable fingerprint.")
@@ -18,6 +20,7 @@ func _run_regressions() -> void:
 	changed_markers["checkpoints"] = [0, 40, 64, 96]
 	_assert(Route.fingerprint(oval) != Route.fingerprint(changed_markers), "Changing race markers must invalidate the route fingerprint.")
 
+	print("TrackDefinition regression: fingerprint checks passed")
 	var invalid_width := oval.duplicate(true)
 	invalid_width["road_width"] = 100.0
 	_assert(not Route.validate(invalid_width)["valid"], "Route validator must reject unsafe road widths.")
@@ -30,6 +33,7 @@ func _run_regressions() -> void:
 	invalid_sector["sectors"] = [32, 128]
 	_assert(not Route.validate(invalid_sector)["valid"], "Route validator must reject out-of-range sector references.")
 
+	print("TrackDefinition regression: marker checks passed")
 	var broken_loop := oval.duplicate(true)
 	broken_loop["centerline"].pop_back()
 	broken_loop["centerline"].append(Vector3(900.0, 0.0, 900.0))
@@ -38,11 +42,13 @@ func _run_regressions() -> void:
 	loose_closure["centerline"][loose_closure["centerline"].size() - 1] = loose_closure["centerline"][0] + Vector3(0.0, 0.0, 25.0)
 	_assert(not Route.validate(loose_closure)["valid"], "Route validator must reject a closure gap disproportionate to route sample spacing.")
 
+	print("TrackDefinition regression: closure checks passed")
 	var non_finite := oval.duplicate(true)
 	var points: Array = non_finite["centerline"]
 	points[12] = Vector3(INF, 0.0, 0.0)
 	_assert(not Route.validate(non_finite)["valid"], "Route validator must reject non-finite coordinates.")
 
+	print("TrackDefinition regression: finite-coordinate checks passed")
 	if _failed:
 		quit(1)
 		return
