@@ -129,6 +129,22 @@ jobs:
           fi
           grep -F "ASTRION TrackMeshGenerator regression checks passed" /tmp/godot-track-mesh-generator.log
 
+      - name: Validate deterministic closed-track spline sampling
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/track_spline_sampler_regression.gd 2>&1 | tee /tmp/godot-track-spline.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Track spline sampler regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|TrackSplineSampler regression failed' /tmp/godot-track-spline.log; then
+            echo "::error::Godot reported a track spline sampler failure"
+            exit 1
+          fi
+          grep -F "ASTRION closed-track spline sampler regression checks passed" /tmp/godot-track-spline.log
+
       - name: Validate deterministic scenery anchor placement
         shell: bash
         run: |
