@@ -41,9 +41,9 @@ static func build(definition: Dictionary, spacing: float = 24.0, shoulder_offset
 			var blend := (target_distance - segment_start) / segment_length
 			var center := current.lerp(following, blend)
 			for side_sign in [-1.0, 1.0]:
-				var position := center + side * side_sign * road_offset
-				var facing := tangent * -side_sign
-				var basis := Basis.looking_at(facing, Vector3.UP)
+				var position: Vector3 = center + side * side_sign * road_offset
+				var facing: Vector3 = tangent * -side_sign
+				var basis: Basis = Basis.looking_at(facing, Vector3.UP)
 				anchors.append({
 					"position": position,
 					"transform": Transform3D(basis, position),
