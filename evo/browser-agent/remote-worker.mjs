@@ -82,7 +82,7 @@ try {
       if (visited.has(requestedUrl.href)) continue;
       visited.add(requestedUrl.href);
       const response = await page.goto(requestedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(next.source.endsWith("_search") ? 1500 : 500);
       const finalUrl = await validateRemoteUrl(page.url());
       const contentType = response?.headers()?.["content-type"] || "";
       if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
