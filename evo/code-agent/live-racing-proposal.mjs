@@ -60,12 +60,11 @@ for (const file of rawFiles) {
     Buffer.from("blob " + body.length + "\0"), body
   ])).digest("hex");
 }
-let reviewBudget = 6500;
+// Allocate review space per source file so no late file is left with a zero-byte excerpt budget.
+const perFileReviewBudget = Math.floor(6400 / rawFiles.length);
 const excerpts = new Map();
-for (const file of [...rawFiles].sort((a, b) => Buffer.byteLength(a.content, "utf8") - Buffer.byteLength(b.content, "utf8"))) {
-  const selected = extractReviewExcerpts(file.content, objective, reviewBudget);
-  reviewBudget -= selected.reduce((sum, item) => sum + Buffer.byteLength(item, "utf8"), 0);
-  excerpts.set(file.path, selected);
+for (const file of rawFiles) {
+  excerpts.set(file.path, extractReviewExcerpts(file.content, objective, perFileReviewBudget));
 }
 const sourceSnapshot = {
   repository,
