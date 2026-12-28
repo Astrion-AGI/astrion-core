@@ -238,17 +238,12 @@ test("Mission B blocks documented-only agents while preserving founder delivery"
       agent_task: async () => ({ status: "completed", evidence: { tests: [{ name: "agent", status: "passed" }] } })
     },
     guardianAuditStore: (() => {
-      const event = {
-        kind: "dmp_task_completion_review", sprintId: "dmp-worker-sprint-001",
-        taskId: "dmp-worker-founder-task", track: "founder_delivery",
-        sourceHash: "0".repeat(64), evidenceHash: "0".repeat(64),
-        policyVersion: "1.0.0", decision: "allow_untrusted_data", authority: "none"
-      };
+      let recordedEvent = null;
       return {
-        async append(value) { return { recordHash: "b".repeat(64), event: value }; },
+        async append(value) { recordedEvent = structuredClone(value); return { recordHash: "b".repeat(64) }; },
         async verify() { return { valid: true, count: 1 }; },
         async hasRecordHash(value) { return value === "b".repeat(64); },
-        async getRecordByHash(value, sprint) { return value === "b".repeat(64) && sprint === "dmp-worker-sprint-001" ? { schemaVersion: 1, sprintId: sprint, event } : null; }
+        async getRecordByHash(value, sprint) { return value === "b".repeat(64) && sprint === "dmp-worker-sprint-001" && recordedEvent ? { schemaVersion: 1, sprintId: sprint, event: structuredClone(recordedEvent) } : null; }
       };
     })()
   });
