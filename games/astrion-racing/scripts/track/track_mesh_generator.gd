@@ -147,3 +147,55 @@ static func _add_surface(mesh: ArrayMesh, vertices: PackedVector3Array, normals:
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+## Route-aligned barrier guide paths. Physical barrier modules can be instanced along these points.
+## The generator intentionally returns placement data, not hundreds of separate collision bodies.
+static func build_barrier_paths(definition: Dictionary, shoulder_width: float = 3.0, barrier_height: float = 0.9) -> Dictionary:
+	var validation: Dictionary = TrackDefinition.validate(definition)
+	if not validation["valid"]:
+		return {"valid": false, "errors": validation["errors"]}
+	if not is_finite(shoulder_width) or shoulder_width < 0.5 or shoulder_width > 20.0:
+		return {"valid": false, "errors": ["shoulder_width must be between 0.5 and 20 metres"]}
+	if not is_finite(barrier_height) or barrier_height < 0.3 or barrier_height > 2.5:
+		return {"valid": false, "errors": ["barrier_height must be between 0.3 and 2.5 metres"]}
+	var points: Array = definition["centerline"]
+	var offset := float(definition["road_width"]) * 0.5 + shoulder_width
+	var left_points := PackedVector3Array()
+	var right_points := PackedVector3Array()
+	var left_tangents := PackedVector3Array()
+	var right_tangents := PackedVector3Array()
+	for index in range(points.size()):
+		var previous: Vector3 = points[(index - 1 + points.size()) % points.size()]
+		var current: Vector3 = points[index]
+		var following: Vector3 = points[(index + 1) % points.size()]
+		var tangent := (following - previous).normalized()
+		var side := Vector3.UP.cross(tangent).normalized()
+		if side.length_squared() < 0.0001:
+			return {"valid": false, "errors": ["barrier frame is vertical at sample %d" % index]}
+		left_points.append(current - side * offset + Vector3.UP * barrier_height)
+		right_points.append(current + side * offset + Vector3.UP * barrier_height)
+		left_tangents.append(tangent)
+		right_tangents.append(tangent)
+	return {"valid": true, "left_points": left_points, "right_points": right_points, "left_tangents": left_tangents, "right_tangents": right_tangents, "route_fingerprint": TrackDefinition.fingerprint(definition)}
+
+## Checkpoint gate placements are deterministic and share the validated race-marker indices.
+## Each transform's local -Z axis faces the direction of travel.
+static func build_checkpoint_gates(definition: Dictionary, gate_height: float = 8.0) -> Dictionary:
+	var validation: Dictionary = TrackDefinition.validate(definition)
+	if not validation["valid"]:
+		return {"valid": false, "errors": validation["errors"]}
+	if not is_finite(gate_height) or gate_height < 2.0 or gate_height > 30.0:
+		return {"valid": false, "errors": ["gate_height must be between 2 and 30 metres"]}
+	var points: Array = definition["centerline"]
+	var gates: Array[Dictionary] = []
+	for marker_index in definition.get("checkpoints", []):
+		var index := int(marker_index)
+		var previous: Vector3 = points[(index - 1 + points.size()) % points.size()]
+		var current: Vector3 = points[index]
+		var following: Vector3 = points[(index + 1) % points.size()]
+		var tangent := (following - previous).normalized()
+		if tangent.length_squared() < 0.0001:
+			return {"valid": false, "errors": ["checkpoint tangent is degenerate at sample %d" % index]}
+		var transform := Transform3D(Basis.looking_at(tangent, Vector3.UP), current + Vector3.UP * (gate_height * 0.5))
+		gates.append({"sample_index": index, "transform": transform, "width": float(definition["road_width"]) + 4.0, "height": gate_height})
+	return {"valid": true, "gates": gates, "route_fingerprint": TrackDefinition.fingerprint(definition)}
