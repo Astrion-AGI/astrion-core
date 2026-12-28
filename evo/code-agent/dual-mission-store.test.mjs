@@ -32,7 +32,7 @@ test("DMP store accepts only HTTPS and a service credential", () => {
   assert.throws(() => new DualMissionSprintStore({ supabaseUrl: "https://example.supabase.co", serviceKey: "" }), /credential/);
 });
 
-test("create/get/save use only allowlisted owner-scoped RPCs", async () => {
+test("create/get/save use only allowlisted owner-scoped RPCs and refuse redirects", async () => {
   const { store, calls } = fixture();
   const sprint = initialSprint();
   await store.create(sprint);
@@ -43,6 +43,25 @@ test("create/get/save use only allowlisted owner-scoped RPCs", async () => {
   assert.match(calls[1].url, /rpc\/evo_get_dmp_sprint$/);
   assert.match(calls[2].url, /rpc\/evo_update_dmp_sprint$/);
   assert.equal(calls[2].options.headers.apikey, "test-service-key");
+  assert.ok(calls.every(call => call.options.redirect === "error"), "all credential-bearing RPC requests must reject redirects");
+});
+
+test("a redirect failure is terminal and cannot trigger a second request", async () => {
+  let calls = 0;
+  const store = new DualMissionSprintStore({
+    supabaseUrl: "https://example.supabase.co",
+    serviceKey: "test-service-key",
+    fetchImpl: async (_url, options) => {
+      calls += 1;
+      assert.equal(options.redirect, "error");
+      throw new TypeError("redirect mode is set to error");
+    }
+  });
+  await assert.rejects(
+    () => store.rpc("evo_get_dmp_sprint", { p_sprint_id: "dmp-store-sprint-001" }),
+    /redirect mode is set to error/
+  );
+  assert.equal(calls, 1, "redirect rejection must not retry or forward credentials elsewhere");
 });
 
 test("rejects invalid owner identity, stale revisions and cross-owner reads", async () => {
