@@ -434,6 +434,27 @@ results do not demonstrate a production backup/restore, applied migration,
 hosted DMP activation, or a real persistent dual-mission cycle. All release
 gates and explicit owner-approval requirements remain unchanged.
 
+## Durable GUARDIAN completion receipts — 2026-12-28
+
+On DMP runtime head
+`63e635beebe499f4f8ed68299c8a2af2e9865bf0`, the deterministic DMP
+runtime/recovery workflow passed **86/86 tests, 0 failures**.
+
+The runtime now:
+- Persists the task-bound GUARDIAN receipt in the completed task snapshot.
+- Retrieves the referenced audit record by SHA-256 hash and verifies the
+  record's sprint, task, mission track, evidence/source hashes, policy version
+  and append-only chain.
+- Revalidates every persisted completion receipt before a worker resumes or
+  claims more tasks in that sprint.
+- Rejects tampered receipts and does not rerun already completed Mission A
+  work when a worker is recreated; the regression resumes unfinished Mission B.
+
+This is a code-level restart/recovery test against the durable audit-store
+contract. It is **not** a live Supabase process restart, a multi-worker hosted
+cycle, a production backup/restore, or hosted DMP activation. The migration and
+independent backup/restore gates remain open; no production state was changed.
+
 ## Safe partial operating mode — available before hosted activation
 
 The DMP runtime remains disabled until its database migration and independent
