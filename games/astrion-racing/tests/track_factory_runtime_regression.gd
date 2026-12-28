@@ -4,6 +4,7 @@ const Route = preload("res://scripts/track/track_definition.gd")
 const Factory = preload("res://scripts/track/track_factory_runtime.gd")
 const Scenery = preload("res://scripts/track/scenery_anchor_generator.gd")
 const Planner = preload("res://scripts/track/scenery_batch_planner.gd")
+const Builder = preload("res://scripts/track/scenery_multimesh_builder.gd")
 const COUNT := 64
 
 func _initialize() -> void:
@@ -18,25 +19,25 @@ func _run_regressions() -> void:
 	var result: Dictionary = Factory.build(definition)
 	_assert(result["valid"], "A valid route must compose into a runtime circuit scene.")
 	if result["valid"]:
-		var root: Node3D = result["root"]
-		_assert(root.name == "ASTRIONGeneratedCircuit", "Factory root must have a stable scene identity.")
-		_assert(root.get_node_or_null("GeneratedRoad") is MeshInstance3D, "Factory must create a rendered road mesh.")
-		_assert(root.get_node_or_null("GeneratedKerbs") is MeshInstance3D, "Factory must create alternating kerb geometry.")
-		_assert(root.get_node_or_null("GeneratedRunoff") is MeshInstance3D, "Factory must create left/right runoff geometry.")
-		var collision_body := root.get_node_or_null("GeneratedRoadCollision") as StaticBody3D
+		var factory_root: Node3D = result["root"]
+		_assert(factory_root.name == "ASTRIONGeneratedCircuit", "Factory root must have a stable scene identity.")
+		_assert(factory_root.get_node_or_null("GeneratedRoad") is MeshInstance3D, "Factory must create a rendered road mesh.")
+		_assert(factory_root.get_node_or_null("GeneratedKerbs") is MeshInstance3D, "Factory must create alternating kerb geometry.")
+		_assert(factory_root.get_node_or_null("GeneratedRunoff") is MeshInstance3D, "Factory must create left/right runoff geometry.")
+		var collision_body := factory_root.get_node_or_null("GeneratedRoadCollision") as StaticBody3D
 		_assert(collision_body != null, "Factory must create a static road collision body.")
 		if collision_body != null:
 			var collision := collision_body.get_node("RoadConcaveCollision") as CollisionShape3D
 			_assert(collision.shape is ConcavePolygonShape3D, "Road collision must use a static concave polygon shape.")
 			if collision.shape is ConcavePolygonShape3D:
 				_assert((collision.shape as ConcavePolygonShape3D).get_faces().size() == result["collision_face_count"], "Collision shape must contain the exact generated road faces.")
-		var gates := root.get_node_or_null("GeneratedCheckpointGates") as Node3D
+		var gates := factory_root.get_node_or_null("GeneratedCheckpointGates") as Node3D
 		_assert(gates != null and gates.get_child_count() == 4, "Factory must create one marker node per checkpoint.")
 		_assert(result["checkpoint_count"] == 4, "Factory summary must report the checkpoint count.")
 		_assert(result["barrier_guide_count"] == COUNT * 2, "Factory must validate and expose both barrier guide paths.")
 		_assert(result["barrier_paths"]["left_points"].size() == COUNT and result["barrier_paths"]["right_points"].size() == COUNT, "Factory must return both complete barrier guide paths.")
 		_assert(result["road_sample_count"] == COUNT, "Default factory geometry must preserve authored route resolution.")
-		root.free()
+		factory_root.free()
 
 	var smoothed: Dictionary = Factory.build(definition, {"subdivisions_per_segment": 2})
 	_assert(smoothed["valid"], "Runtime factory must compose all track layers from a spline-resampled route.")
@@ -77,8 +78,13 @@ func _run_regressions() -> void:
 		_assert(with_scenery["root"].get_node_or_null("ASTRIONSceneryMultiMesh") is Node3D, "Factory must attach the generated MultiMesh root.")
 		_assert(offset_scenery["valid"], "Factory must accept validated per-asset local placement offsets.")
 		if offset_scenery["valid"]:
+			root.add_child(with_scenery["root"])
+			root.add_child(offset_scenery["root"])
 			var base_batches: Node3D = with_scenery["root"].get_node("ASTRIONSceneryMultiMesh")
 			var offset_batches: Node3D = offset_scenery["root"].get_node("ASTRIONSceneryMultiMesh")
+			var base_applied: Dictionary = Builder.apply_pending_transforms(base_batches)
+			var offset_applied: Dictionary = Builder.apply_pending_transforms(offset_batches)
+			_assert(base_applied["valid"] and offset_applied["valid"], "Static scenery transforms must materialize after both circuit roots enter the SceneTree.")
 			for batch_index in range(offset_batches.get_child_count()):
 				var base_batch := base_batches.get_child(batch_index) as MultiMeshInstance3D
 				var offset_batch := offset_batches.get_child(batch_index) as MultiMeshInstance3D
