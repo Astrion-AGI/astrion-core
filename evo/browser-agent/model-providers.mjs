@@ -82,7 +82,7 @@ export function getProviderConfiguration({ env = process.env } = {}) {
   return { provider, supported: true, configured: Boolean(primaryKey || fallbackKey) && freeTierConfirmed, model, credentialVariable };
 }
 
-export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, maxOutputTokens = 350, responseSchema, env = process.env, guardianAuditStore, guardianSourceHash } = {}) {
+export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, maxOutputTokens = 350, responseSchema, env = process.env, guardianAuditStore, guardianSourceHash, onGuardianReceipt } = {}) {
   const config = PROVIDERS[provider];
   if (!config) throw new TypeError("Unsupported E.V.O. model provider.");
   const primaryKey = env[config.keyEnv];
@@ -207,6 +207,7 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
         }
         return { content: result.content, sourceHash: null };
       })();
+  if (coreProvider && typeof onGuardianReceipt === "function") onGuardianReceipt(guardedInput.receipt);
   const request = buildProviderRequest({ provider, apiKey, model, instructions, input: guardedInput.content, signal, maxOutputTokens, responseSchema, env });
   const response = await fetchImpl(request.url, request.options);
   if (!response.ok) {
@@ -281,6 +282,7 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
     const guardedOutput = await screenProviderContent({
       provider, phase: "output", content: output, sourceHash: guardedInput.sourceHash, auditStore: guardianAuditStore
     });
+    if (typeof onGuardianReceipt === "function") onGuardianReceipt(guardedOutput.receipt);
     return guardedOutput.content;
   }
   const guardedOutput = evaluateAiProposal({ provider, action: "classify", source: "model", content: output });
