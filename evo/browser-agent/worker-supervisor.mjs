@@ -24,68 +24,64 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
   });
 }
 
-function runWorker() {
-  return new Promise(async (resolve) => {
-    child = spawn(process.execPath, [WORKER], {
-      cwd: APP,
-      env: process.env,
-      stdio: "inherit"
-    });
-    let launchError = null;
-    child.once("error", (error) => {
-      launchError = error;
-      console.error("E.V.O. worker launch failed:", String(error?.message || error).slice(0, 200));
-    });
-    const exited = new Promise((done) => child.once("exit", (code, signal) => done({ code, signal })));
-    while (!stopping) {
-      let timer;
-      const pulse = new Promise((done) => {
-        timer = setTimeout(() => done(null), SENTRY_POLL_MS);
-        timer.unref?.();
-      });
-      const result = await Promise.race([exited, pulse]);
-      clearTimeout(timer);
-      if (result) {
-        resolve(launchError ? { code: null, signal: null } : result);
-        return;
-      }
-      let telemetry = null;
-      try {
-        telemetry = JSON.parse(await readFile(HEALTHFILE, "utf8"));
-      } catch { /* Missing or malformed heartbeat is treated as unverified telemetry. */ }
-      const now = Date.now();
-      const report = evaluateSentrySnapshot({
-        workers: [{
-          id: typeof telemetry?.workerId === "string" ? telemetry.workerId : "evo-hosted-control",
-          heartbeatAt: Number.isFinite(telemetry?.heartbeatAt) ? telemetry.heartbeatAt : 0,
-          consecutiveRestarts,
-          cycleStartedAt: Number.isFinite(telemetry?.cycleStartedAt) ? telemetry.cycleStartedAt : now,
-          activeLeases: Number.isInteger(telemetry?.activeLeases) ? telemetry.activeLeases : 0,
-          maxLeaseMs: Number.isFinite(telemetry?.maxLeaseMs) ? telemetry.maxLeaseMs : 120_000
-        }],
-        persistentStoreVerified: telemetry?.persistentStoreVerified === true,
-        guardianAvailable: telemetry?.guardianAvailable === true,
-        ownerApprovalPending: telemetry?.ownerApprovalPending === true
-      }, {
-        now,
-        heartbeatGraceMs: 90_000,
-        maxCycleMs: 300_000,
-        maxConsecutiveRestarts: 5,
-        maxActiveLeases: 1
-      });
-      if (report.status === "blocked") {
-        console.error("ASTRION SENTRY blocked the worker cycle:", report.findings.map(item => item.code).join(", "));
-        if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
-        resolve(await exited);
-        return;
-      }
-      if (report.status === "degraded") {
-        console.warn("ASTRION SENTRY reports degraded worker health:", report.findings.map(item => item.code).join(", "));
-      }
-    }
-    if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
-    resolve(await exited);
+async function runWorker() {
+  child = spawn(process.execPath, [WORKER], {
+    cwd: APP,
+    env: process.env,
+    stdio: "inherit"
   });
+  const exited = new Promise((resolve) => {
+    child.once("error", (error) => {
+      console.error("E.V.O. worker launch failed:", String(error?.message || error).slice(0, 200));
+      resolve({ code: null, signal: null });
+    });
+    child.once("exit", (code, signal) => resolve({ code, signal }));
+  });
+  while (!stopping) {
+    let timer;
+    const pulse = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), SENTRY_POLL_MS);
+      timer.unref?.();
+    });
+    const result = await Promise.race([exited, pulse]);
+    clearTimeout(timer);
+    if (result) return result;
+
+    let telemetry = null;
+    try {
+      telemetry = JSON.parse(await readFile(HEALTHFILE, "utf8"));
+    } catch { /* Missing or malformed heartbeat is treated as unverified telemetry. */ }
+    const now = Date.now();
+    const report = evaluateSentrySnapshot({
+      workers: [{
+        id: typeof telemetry?.workerId === "string" ? telemetry.workerId : "evo-hosted-control",
+        heartbeatAt: Number.isFinite(telemetry?.heartbeatAt) ? telemetry.heartbeatAt : 0,
+        consecutiveRestarts,
+        cycleStartedAt: Number.isFinite(telemetry?.cycleStartedAt) ? telemetry.cycleStartedAt : now,
+        activeLeases: Number.isInteger(telemetry?.activeLeases) ? telemetry.activeLeases : 0,
+        maxLeaseMs: Number.isFinite(telemetry?.maxLeaseMs) ? telemetry.maxLeaseMs : 120_000
+      }],
+      persistentStoreVerified: telemetry?.persistentStoreVerified === true,
+      guardianAvailable: telemetry?.guardianAvailable === true,
+      ownerApprovalPending: telemetry?.ownerApprovalPending === true
+    }, {
+      now,
+      heartbeatGraceMs: 90_000,
+      maxCycleMs: 300_000,
+      maxConsecutiveRestarts: 5,
+      maxActiveLeases: 1
+    });
+    if (report.status === "blocked") {
+      console.error("ASTRION SENTRY blocked the worker cycle:", report.findings.map(item => item.code).join(", "));
+      if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+      return await exited;
+    }
+    if (report.status === "degraded") {
+      console.warn("ASTRION SENTRY reports degraded worker health:", report.findings.map(item => item.code).join(", "));
+    }
+  }
+  if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+  return await exited;
 }
 
 let consecutiveFailures = 0;
