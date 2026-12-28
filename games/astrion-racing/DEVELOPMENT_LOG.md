@@ -411,3 +411,5 @@
 ## 2026-12-28 — Mobile night-scene lighting pass
 - Added restrained high-threshold glow, modest color/contrast tuning and subtle non-volumetric distance fog to improve emissive fixtures, material separation and city depth without introducing volumetric effects.
 - Added deterministic scene assertions for the post-processing envelope; final visual quality and frame-time still require a real rendered-device check.
+
+- Refined the CC0 asphalt PBR response with slightly stronger micro-normal detail and a restrained clear-coat highlight, based on the connected gameplay visual review; added a scene-level assertion when the bundled PBR texture set is present.
