@@ -59,8 +59,8 @@ func _run_simulation() -> void:
 	_assert(sky_material != null and sky_material.sky_top_color != Color.BLACK, "The world must use a deliberate sky gradient.")
 	var canopies := race.find_child("TreeCanopies", true, false) as MultiMeshInstance3D
 	_assert(canopies != null and canopies.multimesh.use_colors, "Instanced tree canopies must support per-instance variation.")
-	var shared_box_material_a := race._cached_box_material(Color(0.02, 0.03, 0.04), 0.3, 0.4)
-	var shared_box_material_b := race._cached_box_material(Color(0.02, 0.03, 0.04), 0.3, 0.4)
+	var shared_box_material_a: StandardMaterial3D = race._cached_box_material(Color(0.02, 0.03, 0.04), 0.3, 0.4)
+	var shared_box_material_b: StandardMaterial3D = race._cached_box_material(Color(0.02, 0.03, 0.04), 0.3, 0.4)
 	_assert(shared_box_material_a == shared_box_material_b, "Identical primitive PBR parts must reuse the same cached material resource.")
 	_assert(race._box_material_cache.size() < 40, "Primitive PBR material cache must remain bounded.")
 
