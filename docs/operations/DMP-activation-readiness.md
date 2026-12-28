@@ -602,3 +602,13 @@ verification remains the successful code-bearing PR head
 `a0a1e90dbe2a1d23ab0e18073c804dda8f88b148`; subsequent commits update
 documentation only. Production DMP migrations remain unapplied and all
 activation gates remain unchanged.
+
+
+## Final real-role integration verification — 2026-12-28 18:26 UTC+1
+
+- DMP runtime workflow #342 (run `52344114841`) passed on the latest recorded DMP branch head `8acfb00cf93b9f0d3138d6fbb0387758ee2017ad`.
+- Deterministic DMP runtime/recovery suite: **91 passed, 0 failed**.
+- The isolated PostgreSQL 17 integration job passed, applying both staged DMP migrations and exercising the positive persistence path under actual `SET ROLE service_role`, owner enqueue and hosted-wake authorization under actual `SET ROLE authenticated`, service-only RPC denial, and Codespace-versus-hosted-controller command routing.
+- All five associated workflows passed on that head: DMP runtime, ASTRION quality checks, E.V.O. Browser Agent, E.V.O. Remote Worker, and E.V.O. Hosted Repository Operations.
+- A fresh read-only Supabase check confirms project `astrion-business-assistant` remains `ACTIVE_HEALTHY` on PostgreSQL 17.12 and the live migration ledger still contains 30 rows. Neither staged DMP migration appears in the live ledger.
+- This proves isolated migration/role integration and code-level recovery only. It does not prove an independent encrypted backup/restore, live hosted multi-worker cycle, or production restart recovery. Production schema and activation flags remain unchanged; DMP remains disabled.
