@@ -636,3 +636,24 @@ activation gates remain unchanged.
 - The rehearsal generated an ephemeral age identity, created a PostgreSQL 17 custom-format dump, encrypted it, verified the ciphertext SHA-256, restored into a separate database, and checked sprint, GUARDIAN audit, owner-command records and RPC privilege boundaries. Verified restore: 1 sprint, 2 GUARDIAN records, 1 owner command.
 - The rehearsal runs only against an isolated CI database and ephemeral key. It is **not** an independent off-site production backup and does not satisfy the live backup gate.
 - Production remains unchanged; DMP migrations remain unapplied. Independent encrypted off-site backup/restore and live hosted multi-worker/restart proof remain required before activation.
+
+
+## E.V.O. SENTRY and continuous-worker integration — 2026-12-28
+
+Mission A engineering work on code-bearing head `08a57fd084eee40509269100680c3285badd76d3`:
+
+- Added `evo/security/agent-sentry.mjs`, a deterministic watchdog for worker heartbeat freshness, cycle duration, restart storms, active-lease capacity, persistent-store verification, GUARDIAN availability, owner-approval pauses, and zero-worker states.
+- Integrated SENTRY restart decisions into `evo/browser-agent/worker-supervisor.mjs`, which is launched by `.devcontainer/start-evo.sh`. It uses bounded exponential backoff, stops after eight consecutive failed cycles or immediately on missing required configuration (exit code 2), and resets the failure count after a successful cycle.
+- The existing multi-provider AI coordinator and autonomous code-proposal/repair pipeline remain integrated under E.V.O.; the runtime registry now explicitly advertises multi-provider coordination, bounded autonomous code proposals, and SENTRY-supervised continuous-worker capability.
+- SENTRY is an oversight subsystem, not a falsely promoted independent agent role. E.V.O. remains the only implemented/runnable ASTRION agent; documented-only roles remain non-runnable. Model votes and SENTRY never grant owner approval or execution authority.
+
+Verification on code-bearing head `08a57fd084eee40509269100680c3285badd76d3`:
+
+- DMP deterministic runtime/recovery: **99/99 tests passed, 0 failures** (run `52359425644`).
+- PostgreSQL 17 staged-migration and real-role integration passed, including encrypted isolated backup/restore rehearsal (same run `52359425644`).
+- All five associated workflows passed: DMP runtime `52359425644`, ASTRION quality `52359425618`, E.V.O. Browser Agent `52359426295`, E.V.O. Remote Worker `52359425773`, and Hosted Repository Operations `52359425675`.
+- Browser workflow also validated `.devcontainer/start-evo.sh`, syntax-checked the supervisor, and passed the policy/proxy/server/browser smoke-test suite.
+
+These results verify branch code and isolated CI only. They do not establish a 24/7 process: the Codespaces supervisor exists only while its Codespace is running, and the hosted Actions controller remains ephemeral and best-effort.
+
+Mission B production activation remains blocked by the existing release gates: no independent encrypted off-site production backup and isolated restore, unresolved live migration-history reconciliation, and no live hosted multi-worker/process-restart recovery demonstration. The two staged DMP migrations remain unapplied; all activation flags remain false/unset. PR #458 remains draft/unmerged. No production schema/data, secrets, repository variables, or deployment state were changed.
