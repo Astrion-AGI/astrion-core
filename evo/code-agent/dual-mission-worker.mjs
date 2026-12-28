@@ -213,6 +213,39 @@ export const DMP_WORKER_POLICY = Object.freeze({
   noPrivilegedRepositoryOperations: true
 });
 
+export function selectFairActiveDmpSprintRows(rows, limit = 5) {
+  if (!Array.isArray(rows)) throw new Error("Active DMP sprint rows must be an array.");
+  if (!Number.isInteger(limit) || limit < 1 || limit > 10) {
+    throw new Error("DMP recovery batch must be between 1 and 10 sprints.");
+  }
+  // listActive is oldest-first. Keep that order within each owner, but take
+  // one sprint per owner per pass so a busy tenant cannot occupy the whole
+  // bounded recovery batch while another tenant waits.
+  const ownerQueues = new Map();
+  for (const row of rows) {
+    const ownerId = row?.requested_by;
+    if (!row?.snapshot?.sprintId || ownerId !== row.snapshot.ownerId ||
+        typeof ownerId !== "string" || !ownerId.trim()) continue;
+    if (!ownerQueues.has(ownerId)) ownerQueues.set(ownerId, []);
+    ownerQueues.get(ownerId).push(row);
+  }
+  const owners = [...ownerQueues.keys()];
+  const selected = [];
+  while (selected.length < limit) {
+    let addedThisPass = false;
+    for (const ownerId of owners) {
+      if (selected.length >= limit) break;
+      const next = ownerQueues.get(ownerId).shift();
+      if (next) {
+        selected.push(next);
+        addedThisPass = true;
+      }
+    }
+    if (!addedThisPass) break;
+  }
+  return selected;
+}
+
 export async function runActiveDmpSprints({
   store, workerId, handlers, capabilityRegistry, guardianAuditStore,
   maxSprintsPerCycle = 5, maxClaims = 2, leaseMs = 120_000, now = Date.now()
@@ -221,7 +254,7 @@ export async function runActiveDmpSprints({
   if (!Number.isInteger(maxSprintsPerCycle) || maxSprintsPerCycle < 1 || maxSprintsPerCycle > 10) {
     throw new Error("DMP recovery batch must be between 1 and 10 sprints.");
   }
-  const rows = await store.listActive(maxSprintsPerCycle);
+  const rows = selectFairActiveDmpSprintRows(await store.listActive(1000), maxSprintsPerCycle);
   const outcomes = [];
   // Oldest-updated sprints are processed first; the batch is deliberately
   // sequential so one hosted worker cannot monopolize every owner's tasks.
