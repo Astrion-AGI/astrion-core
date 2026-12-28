@@ -41,7 +41,7 @@ export function parseVideoTarget(raw) {
 export function buildVideoResearchQuery(query) {
   const clean = String(query || "").replace(/\s+/g, " ").trim().slice(0, 180);
   if (!clean) throw new TypeError("A video/gameplay research question is required.");
-  return '(site:youtube.com/watch OR site:youtu.be OR site:twitch.tv/videos OR site:clips.twitch.tv) ' + clean;
+  return '(site:youtube.com/watch OR site:youtu.be OR site:twitch.tv OR site:clips.twitch.tv) ' + clean;
 }
 
 function decodeEntities(value) {
