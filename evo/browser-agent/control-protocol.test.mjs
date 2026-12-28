@@ -312,3 +312,69 @@ test("DMP commands validate owner-scoped dual missions and reject unsafe descrip
     }
   }), /Mission B must target/);
 });
+
+test("DMP protocol accepts bounded public research and browser tasks", () => {
+  const base = {
+    sprintTaskId: "founder-research-sprint",
+    objective: "Compare public research sources.",
+    context: "Read-only public research."
+  };
+  const research = validateControlCommand({
+    command: "dmp_start",
+    payload: {
+      sprintId: "dmp-research-protocol-001",
+      founderMissionId: "dmp-research-founder",
+      agentImprovementMissionId: "dmp-research-agent",
+      founder: { ...base, kind: "research_task", urls: ["https://example.com/", "https://www.iana.org/domains/reserved"] },
+      agentImprovement: dmpDescriptor("agent-research")
+    }
+  });
+  assert.equal(research.founder.kind, "research_task");
+  assert.equal(research.founder.urls.length, 2);
+
+  const browser = validateControlCommand({
+    command: "dmp_start",
+    payload: {
+      sprintId: "dmp-browser-protocol-001",
+      founderMissionId: "dmp-browser-founder",
+      agentImprovementMissionId: "dmp-browser-agent",
+      founder: { ...base, sprintTaskId: "founder-browser-sprint", kind: "browser_task", url: "https://example.com/" },
+      agentImprovement: dmpDescriptor("agent-browser")
+    }
+  });
+  assert.equal(browser.founder.kind, "browser_task");
+  assert.deepEqual(browser.founder.urls, ["https://example.com/"]);
+});
+
+test("DMP protocol constrains product and racing proposals to their own workspaces", () => {
+  const common = {
+    sprintTaskId: "founder-product-sprint",
+    engineeringTaskId: "founder-product-engineering",
+    objective: "Improve product experience.",
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "main",
+    paths: ["product/README.md"],
+    suite: "code-agent"
+  };
+  const valid = validateControlCommand({
+    command: "dmp_start",
+    payload: {
+      sprintId: "dmp-product-protocol-001",
+      founderMissionId: "dmp-product-founder",
+      agentImprovementMissionId: "dmp-product-agent",
+      founder: { ...common, kind: "product_task", domain: "product" },
+      agentImprovement: dmpDescriptor("agent-product")
+    }
+  });
+  assert.equal(valid.founder.domain, "product");
+  assert.throws(() => validateControlCommand({
+    command: "dmp_start",
+    payload: {
+      sprintId: "dmp-product-protocol-002",
+      founderMissionId: "dmp-product-founder2",
+      agentImprovementMissionId: "dmp-product-agent2",
+      founder: { ...common, kind: "product_task", domain: "product", paths: ["evo/README.md"] },
+      agentImprovement: dmpDescriptor("agent-product2")
+    }
+  }), /bounded engineering-task validation/);
+});
