@@ -24,6 +24,7 @@ const task = {
   agentRole: "FORGE",
   objective: "Complete a deterministic engineering task."
 };
+const sprintId = "dmp-guardian-sprint-001";
 const evidence = { tests: [{ name: "unit tests", status: "passed" }, { name: "security tests", status: "passed" }] };
 
 test("GUARDIAN issues a task-bound receipt only after passed tests and durable audit append", async () => {
@@ -35,7 +36,7 @@ test("GUARDIAN issues a task-bound receipt only after passed tests and durable a
 
 test("GUARDIAN fails closed when audit storage is absent, invalid or missing the receipt", async () => {
   await assert.rejects(() => reviewDmpTaskCompletion({ task, evidence }), /audit persistence/);
-  await assert.rejects(() => reviewDmpTaskCompletion({ task, evidence, auditStore: auditFixture({ valid: false }) }), /audit chain/);
+  await assert.rejects(() => reviewDmpTaskCompletion({ task, evidence, auditStore: auditFixture({ valid: false }), sprintId }), /audit chain/);
   const audit = auditFixture();
   audit.hasRecordHash = async () => false;
   await assert.rejects(() => reviewDmpTaskCompletion({ task, evidence, auditStore: audit }), /does not contain/);
@@ -43,13 +44,13 @@ test("GUARDIAN fails closed when audit storage is absent, invalid or missing the
 
 test("GUARDIAN rejects failed, missing and malformed test evidence", async () => {
   const auditStore = auditFixture();
-  await assert.rejects(() => reviewDmpTaskCompletion({ task, evidence: { tests: [] }, auditStore }), /test evidence/);
-  await assert.rejects(() => reviewDmpTaskCompletion({ task, evidence: { tests: [{ name: "unit", status: "failed" }] }, auditStore }), /every named acceptance test passed/);
+  await assert.rejects(() => reviewDmpTaskCompletion({ task, evidence: { tests: [] }, auditStore, sprintId }), /test evidence/);
+  await assert.rejects(() => reviewDmpTaskCompletion({ task, evidence: { tests: [{ name: "unit", status: "failed" }] }, auditStore, sprintId }), /every named acceptance test passed/);
 });
 
 test("GUARDIAN rejects forged receipts and receipts reused for another task or evidence", async () => {
   const auditStore = auditFixture();
-  const receipt = await reviewDmpTaskCompletion({ task, evidence, auditStore });
+  const receipt = await reviewDmpTaskCompletion({ task, evidence, auditStore, sprintId });
   await assert.rejects(() => verifyDmpGuardianReceipt({ ...receipt }, { task, evidence }), /fabricated/);
   await assert.rejects(() => verifyDmpGuardianReceipt(receipt, { task: { ...task, objective: "different objective" }, evidence }), /mismatched/);
   await assert.rejects(() => verifyDmpGuardianReceipt(receipt, { task, evidence: { tests: [{ name: "different", status: "passed" }] } }), /mismatched/);
@@ -59,7 +60,7 @@ test("GUARDIAN rechecks the audit chain at completion time", async () => {
   let valid = true;
   const auditStore = auditFixture();
   auditStore.verify = async () => ({ valid, count: 1 });
-  const receipt = await reviewDmpTaskCompletion({ task, evidence, auditStore });
+  const receipt = await reviewDmpTaskCompletion({ task, evidence, auditStore, sprintId });
   valid = false;
   await assert.rejects(() => verifyDmpGuardianReceipt(receipt, { task, evidence }), /no longer present/);
 });
