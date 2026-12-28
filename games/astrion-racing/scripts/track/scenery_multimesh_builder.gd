@@ -47,6 +47,11 @@ static func build(batch_result: Dictionary, mesh_catalog: Dictionary, local_offs
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		multimesh.mesh = mesh_catalog[asset_id]
 		multimesh.instance_count = transforms.size()
+		var instance := MultiMeshInstance3D.new()
+		# Godot 4.4/4.5 has a MultiMesh + physics-interpolation buffer bug for static batches.
+		# Static scenery does not need interpolation; turn it off before writing instance transforms.
+		instance.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		instance.multimesh = multimesh
 		for transform_index in range(transforms.size()):
 			if not (transforms[transform_index] is Transform3D):
 				root.free()
@@ -58,11 +63,7 @@ static func build(batch_result: Dictionary, mesh_catalog: Dictionary, local_offs
 				root.free()
 				return {"valid": false, "errors": ["batch %d transform %d is non-finite" % [batch_index, transform_index]]}
 			multimesh.set_instance_transform(transform_index, instance_transform)
-			if transform_index == 0:
-				print("ASTRION builder stored transform: asset=%s source=%s adjusted=%s stored=%s" % [asset_id, str(source_transform.origin), str(adjusted_origin), str(multimesh.get_instance_transform(transform_index).origin)])
-		var instance := MultiMeshInstance3D.new()
 		instance.name = "Scenery_%s_%03d" % [asset_id.validate_node_name(), batch_index]
-		instance.multimesh = multimesh
 		root.add_child(instance)
 		instance_count += transforms.size()
 		asset_ids[asset_id] = true
