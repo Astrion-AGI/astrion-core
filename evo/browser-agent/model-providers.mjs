@@ -186,7 +186,7 @@ export function extractProviderText(provider, data) {
   return "";
 }
 
-export async function requestModelPlan({ provider = "openai", apiKey, model, instructions, input, fetchImpl = fetch, signal, maxOutputTokens = 350, responseSchema, env = process.env } = {}) {
+export async function requestModelPlan({ provider = "openai", apiKey, model, instructions, input, fetchImpl = fetch, signal, maxOutputTokens = 350, responseSchema, env = process.env, guardianAuditStore, guardianSourceHash } = {}) {
   if (typeof instructions !== "string" || !instructions.trim()) {
     throw new TypeError("Trusted model instructions are required.");
   }
