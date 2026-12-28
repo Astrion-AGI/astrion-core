@@ -2,7 +2,7 @@ import { ModelGateway, type ModelAdapter, type ModelRequest, type ModelResult } 
 
 type ProviderName = "groq" | "openrouter" | "clod" | "cloudflare";
 type ProviderProfile = { endpoint: string; key: string; confirmation: string; model: string; accountId?: string };
-const PROFILES: Record<ProviderName, { keyEnv: string; confirmEnv: string; model: string; endpoint: string; accountEnv?: string }> = {
+const PROFILES: Record<ProviderName, { keyEnv: string; keyAlias: string; confirmEnv: string; model: string; endpoint: string; accountEnv?: string }> = {
   groq: { keyEnv: "ASTRION_GROQ_API_KEY", keyAlias: "GROQ_API_KEY", confirmEnv: "ASTRION_GROQ_FREE_TIER_CONFIRMED", model: "openai/gpt-oss-20b", endpoint: "https://api.groq.com/openai/v1/chat/completions" },
   openrouter: { keyEnv: "ASTRION_OPENROUTER_API_KEY", keyAlias: "OPENROUTER_API_KEY", confirmEnv: "ASTRION_OPENROUTER_FREE_TIER_CONFIRMED", model: "openrouter/free", endpoint: "https://openrouter.ai/api/v1/chat/completions" },
   clod: { keyEnv: "ASTRION_CLOD_API_KEY", keyAlias: "CLOD_API_KEY", confirmEnv: "ASTRION_CLOD_FREE_TIER_CONFIRMED", model: "clod/gemma-4-31b-it", endpoint: "https://api.clod.io/v1/chat/completions" },
