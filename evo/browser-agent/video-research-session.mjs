@@ -58,11 +58,11 @@ export function isAllowedCaptionRedirect(initialHost, finalHost) {
   const normalize = value => String(value || "").toLowerCase().replace(/\.$/, "");
   const initial = normalize(initialHost);
   const final = normalize(finalHost);
-  const isYoutubeHost = host => host === "youtube.com" || host.endsWith(".youtube.com");
+  const isYoutubeHost = host => host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com");
   const isTwitchHost = host => host === "twitch.tv" || host.endsWith(".twitch.tv") || host === "jtvnw.net" || host.endsWith(".jtvnw.net") || host === "ttvnw.net" || host.endsWith(".ttvnw.net");
   if (isYoutubeHost(initial)) return isYoutubeHost(final);
   if (isTwitchHost(initial)) return isTwitchHost(final);
-  return initial === final;
+  return false;
 }
 
 async function fetchTranscript(context, url, validateUrl, assertPublicResolution, blockWebSockets) {
