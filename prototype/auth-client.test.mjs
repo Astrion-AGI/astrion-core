@@ -207,6 +207,28 @@ test("does not allow synthetic Gemini diagnostics without authentication", async
   await assert.rejects(client.runGeminiSyntheticTest("tenant-1"), /Sign in/);
 });
 
+test("runs four-provider synthetic drafting only through the authenticated API", async () => {
+  const calls = [];
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: mockFetch([
+      ["/auth/v1/token?grant_type=password", "POST", { access_token: "access-secret", user: { id: "u1" } }],
+      ["/functions/v1/api/evo/synthetic-draft", "POST", { status: "completed", draft: "Synthetic draft", providerCount: 4, sent: false }],
+    ], calls),
+  });
+  await client.signIn("founder@example.com", "password");
+  const result = await client.generateFourProviderSyntheticDraft("tenant-1", "enquiry-1");
+  assert.equal(result.providerCount, 4);
+  assert.equal(calls[1].options.headers.Authorization, "Bearer access-secret");
+  assert.deepEqual(JSON.parse(calls[1].options.body), { tenant_id: "tenant-1", enquiry_id: "enquiry-1", confirm_synthetic_only: true });
+});
+
+test("does not allow four-provider synthetic drafting without authentication", async () => {
+  const client = createAuthClient({ supabaseUrl: "https://example.supabase.co", anonKey: "public-key", fetchImpl: async () => { throw new Error("unexpected network"); } });
+  await assert.rejects(client.generateFourProviderSyntheticDraft("tenant-1", "enquiry-1"), /Sign in/);
+});
+
+
 
 test("queues authenticated E.V.O. code generation and repair commands", async () => {
   const calls = [];
