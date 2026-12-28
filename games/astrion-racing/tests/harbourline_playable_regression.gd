@@ -26,7 +26,7 @@ func _run_harbourline_race() -> void:
 		var visible_gates: Variant = circuit.find_child("HarbourlineCheckpointVisuals", true, false)
 		_assert(visible_gates != null and visible_gates.get_child_count() == 4, "All four checkpoint gates must have visible bank-aligned frames.")
 		var scenery_root: Variant = circuit.find_child("ASTRIONSceneryMultiMesh", true, false)
-		_assert(scenery_root != null and scenery_root.get_child_count() == 3, "The live circuit must include three bounded MultiMesh scenery batches.")
+		_assert(scenery_root != null and scenery_root.get_child_count() == 5, "The live circuit must include five bounded MultiMesh scenery batches.")
 		if scenery_root != null:
 			for scenery_batch in scenery_root.get_children():
 				_assert(scenery_batch is MultiMeshInstance3D and scenery_batch.multimesh.instance_count > 0, "Every scenery batch must contain real instanced city/industrial geometry.")
