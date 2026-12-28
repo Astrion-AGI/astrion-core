@@ -101,6 +101,7 @@ var opponent_tire_spray_emitters: Array[Array] = []
 var opponent_speed_profiles: Array[Array] = []
 var opponent_driver_performance: Array[Dictionary] = []
 var race_position_label: Label
+var race_gap_label: Label
 var nitro_label: Label
 var damage_label: Label
 var tire_condition_label: Label
@@ -2909,6 +2910,19 @@ func _get_race_position() -> int:
 			opponents_ahead += 1
 	return opponents_ahead + 1
 
+func _get_race_gap_text() -> String:
+	if not race_started or race_finished or speed < 2.0:
+		return "GAP --"
+	var nearest_gap := INF
+	var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(track_angle - PI * 0.5), 0.0, TRACK_RADIUS_Z * cos(track_angle - PI * 0.5)).length(), 1.0)
+	for opponent_angle in opponent_angles:
+		var distance_ahead := (opponent_angle - track_angle) * local_radius
+		if distance_ahead > 0.0:
+			nearest_gap = minf(nearest_gap, distance_ahead)
+	if nearest_gap == INF:
+		return "GAP LEAD"
+	return "GAP " + format_race_gap(nearest_gap, speed)
+
 func _add_ellipsoid_part(parent: Node3D, part_name: String, size: Vector3, position: Vector3, color: Color, roughness: float, metallic: float = 0.0) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.name = part_name
@@ -3015,6 +3029,12 @@ func _build_hud() -> void:
 	race_position_label.add_theme_font_size_override("font_size", 16)
 	race_position_label.add_theme_color_override("font_color", Color(0.66, 0.81, 0.92))
 	info_column.add_child(race_position_label)
+	race_gap_label = Label.new()
+	race_gap_label.name = "RaceGapTelemetry"
+	race_gap_label.text = "GAP --"
+	race_gap_label.add_theme_font_size_override("font_size", 14)
+	race_gap_label.add_theme_color_override("font_color", Color(0.42, 0.84, 1.0))
+	info_column.add_child(race_gap_label)
 	near_miss_label = Label.new()
 	near_miss_label.text = ""
 	near_miss_label.visible = false
@@ -3640,6 +3660,7 @@ func _process(delta: float) -> void:
 	assist_label.add_theme_color_override("font_color", Color(1.0, 0.68, 0.24) if traction_cut > 0 or abs_modulation > 0 else Color(0.42, 0.84, 1.0))
 	lap_label.text = "LAP %02d  |  TIME %s  |  BEST %s" % [lap_number, _format_race_time(current_lap_time), "--:--.--" if best_lap_time < 0.0 else _format_race_time(best_lap_time)]
 	race_position_label.text = "POSITION %d/%d" % [_get_race_position(), opponent_cars.size() + 1]
+	race_gap_label.text = _get_race_gap_text()
 	nitro_label.text = "NITRO %d%%" % int(round(nitro_charge))
 	damage_label.text = "DAMAGE %d%%" % int(round(damage))
 	var tire_grip_percent := int(round(calculate_tire_compound_grip(calculate_tire_condition_grip(tire_wear, tire_temperature), player_tire_compound) * calculate_tire_compound_temperature_factor(tire_temperature, player_tire_compound) * 100.0))
@@ -3671,6 +3692,15 @@ static func format_sector_delta(live_time: float, best_time: float) -> String:
 	var delta := calculate_sector_delta(live_time, best_time)
 	var sign := "+" if delta >= 0.0 else "-"
 	return sign + ("%.2f" % absf(delta))
+
+static func calculate_race_gap_seconds(distance_to_ahead: float, reference_speed: float) -> float:
+	if distance_to_ahead < 0.0 or reference_speed <= 0.0:
+		return -1.0
+	return distance_to_ahead / maxf(reference_speed, 1.0)
+
+static func format_race_gap(distance_to_ahead: float, reference_speed: float) -> String:
+	var gap_seconds := calculate_race_gap_seconds(distance_to_ahead, reference_speed)
+	return "--" if gap_seconds < 0.0 else "+%.2fs" % gap_seconds
 
 func _record_sector_crossings(previous_angle: float, current_angle: float) -> void:
 	var previous_sequence := int(floor(maxf(previous_angle, 0.0) / (TAU / 3.0)))
