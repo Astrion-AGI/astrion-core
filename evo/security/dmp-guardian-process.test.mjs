@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   isDmpGuardianHeartbeatHealthy,
   startDmpGuardianProcess
@@ -69,6 +70,51 @@ test("SENTRY rejects forged, stale, future, unverified and mismatched Guardian h
       healthFile, nonce, now, expectedPid: 4242, expectedParentPid: 2020, isProcessAlive: () => false
     }), false, "dead Guardian process");
   } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+
+test("GUARDIAN runs in an independent child process and reviews evidence over private IPC", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "astrion-dmp-guardian-child-"));
+  const healthFile = path.join(directory, "guardian-health.json");
+  const workerPath = fileURLToPath(new URL("./dmp-guardian-test-worker.mjs", import.meta.url));
+  const guardian = await startDmpGuardianProcess({ healthFile, nonce, workerPath, startupTimeoutMs: 5000 });
+  try {
+    assert.notEqual(guardian.pid, process.pid, "Guardian must be a distinct operating-system process");
+    assert.equal(await guardian.isHealthy(), true);
+    const receipt = await guardian.review({
+      task: { taskId: "isolated-child-task" },
+      evidence: { tests: [{ name: "isolated", status: "passed" }] },
+      sprintId: "isolated-child-sprint"
+    });
+    assert.deepEqual(receipt, {
+      taskId: "isolated-child-task",
+      sprintId: "isolated-child-sprint",
+      reviewedBy: "isolated-test-child"
+    });
+  } finally {
+    await guardian.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+  assert.equal(await guardian.isHealthy(), false, "stopped Guardian must no longer be healthy");
+});
+
+test("SENTRY detects an independently spawned Guardian child after it exits", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "astrion-dmp-guardian-exit-"));
+  const healthFile = path.join(directory, "guardian-health.json");
+  const workerPath = fileURLToPath(new URL("./dmp-guardian-test-worker.mjs", import.meta.url));
+  const guardian = await startDmpGuardianProcess({ healthFile, nonce, workerPath, startupTimeoutMs: 5000 });
+  try {
+    process.kill(guardian.pid, "SIGKILL");
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(await guardian.isHealthy(), false);
+    await assert.rejects(
+      () => guardian.review({ task: { taskId: "dead-child" }, evidence: {}, sprintId: "dead-child-sprint" }),
+      /unavailable/
+    );
+  } finally {
+    await guardian.stop();
     await rm(directory, { recursive: true, force: true });
   }
 });
