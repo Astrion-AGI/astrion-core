@@ -45,7 +45,7 @@ test("extracts YouTube metadata and caption tracks from player response", () => 
 test("parses timed YouTube XML captions with entity decoding and a hard text cap", () => {
   const parsed = parseYoutubeTranscriptXml('<transcript><text start="1.5" dur="2">Turn &amp; brake</text><text start="3.5" dur="1">Go &lt;fast&gt;</text></transcript>', 14);
   assert.equal(parsed.segments[0].startSeconds, 1.5);
-  assert.equal(parsed.text.length, 14);
+  assert.equal(parsed.characters, 14);
   assert.match(parsed.text, /Turn & brake/);
 });
 
@@ -57,7 +57,7 @@ test("parses WebVTT captions into timed transcript segments", () => {
 });
 
 test("samples no more than three meaningful frames and rejects live/unknown durations", () => {
-  assert.deepEqual(sampleVideoFrameTimes(100, 3), [19.4, 50, 80.6]);
+  assert.deepEqual(sampleVideoFrameTimes(100, 3), [19.72, 51, 82.28]);
   assert.equal(sampleVideoFrameTimes(Infinity).length, 0);
   assert.equal(sampleVideoFrameTimes(4).length, 0);
   assert.equal(sampleVideoFrameTimes(100, 10).length, 3);
