@@ -230,7 +230,7 @@ export async function runVideoResearchSession({
       });
       const capturedSoFar = frameSets.reduce((sum, item) => sum + item.frames.length, 0);
       const remainingVideos = Math.max(1, Math.min(limit, orderedCandidates.length) - Math.max(0, videos.length - 1));
-      const frameBudget = Math.min(3 - capturedSoFar, Math.max(1, Math.ceil((3 - capturedSoFar) / remainingVideos)));
+      const frameBudget = Math.min(3, 6 - capturedSoFar);
       const frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
       if (frames.length) frameSets.push({ videoUrl: safeUrl.href, frames });
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
@@ -242,7 +242,7 @@ export async function runVideoResearchSession({
   }
 
   const prompt = buildGameplayAnalysisPrompt({ query: cleanQuery || "Analyze this selected racing-game reference", videos, transcripts });
-  const frames = frameSets.flatMap(item => item.frames).slice(0, 3);
+  const frames = frameSets.flatMap(item => item.frames).slice(0, 6);
   const analysis = videos.length && (transcripts.length || frames.length)
     ? await requestFreeVisionAnalysis({ prompt, frames, env, fetchImpl })
     : { status: "insufficient_media", analysis: null, message: "No accessible transcript or playable video frames were found." };
