@@ -19,7 +19,7 @@ DECLARE
     'github_pulls','github_workflows','github_dispatch_racing_proposal',
     'github_racing_proposal_status','code_generate','code_repair',
     'engineering_task_create','engineering_task_get','engineering_task_read',
-    'engineering_task_transition','engineering_task_attach','engineering_task_approve',
+    'engineering_task_transition','engineering_task_attach','engineering_task_approve','engineering_task_read',
     'dmp_start','dmp_resume','dmp_status'
   ]::text[];
 BEGIN
@@ -169,7 +169,7 @@ DECLARE
   caller uuid := auth.uid();
   new_id uuid;
   hosted_commands text[] := ARRAY[
-    'code_generate','code_repair','engineering_task_create','engineering_task_get',
+    'code_generate','code_repair','engineering_task_create','engineering_task_get','engineering_task_read',
     'engineering_task_transition','engineering_task_attach','engineering_task_approve',
     'github_dispatch_racing_proposal','github_racing_proposal_status',
     'dmp_start','dmp_resume','dmp_status'
