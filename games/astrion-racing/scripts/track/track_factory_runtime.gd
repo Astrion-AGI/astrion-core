@@ -7,6 +7,7 @@ const MeshGenerator = preload("res://scripts/track/track_mesh_generator.gd")
 const RunoffGenerator = preload("res://scripts/track/track_runoff_generator.gd")
 const SceneryBuilder = preload("res://scripts/track/scenery_multimesh_builder.gd")
 const SplineSampler = preload("res://scripts/track/track_spline_sampler.gd")
+const CurveImporter = preload("res://scripts/track/track_curve_importer.gd")
 
 static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionary:
 	var validation: Dictionary = TrackDefinition.validate(definition)
@@ -122,6 +123,24 @@ static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionar
 		"scenery_instance_count": scenery_instance_count,
 		"route_fingerprint": TrackDefinition.fingerprint(definition)
 	}
+
+static func build_from_curve(
+	curve: Curve3D,
+	road_width: float,
+	sample_spacing: float = 4.0,
+	checkpoint_distances: Array[float] = [],
+	sector_distances: Array[float] = [],
+	options: Dictionary = {}
+) -> Dictionary:
+	var imported: Dictionary = CurveImporter.build(curve, road_width, sample_spacing, checkpoint_distances, sector_distances)
+	if not imported["valid"]:
+		return imported
+	var result: Dictionary = build(imported["definition"], options)
+	if result["valid"]:
+		result["source_route_fingerprint"] = imported["route_fingerprint"]
+		result["imported_sample_count"] = imported["sample_count"]
+		result["imported_sample_spacing"] = imported["sample_spacing"]
+	return result
 
 static func _apply_material(instance: MeshInstance3D, material: Variant) -> void:
 	if material is Material:
