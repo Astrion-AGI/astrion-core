@@ -101,7 +101,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          godot --headless --path games/astrion-racing --script res://tests/track_definition_regression.gd 2>&1 | tee /tmp/godot-track-definition.log
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/track_definition_regression.gd 2>&1 | tee /tmp/godot-track-definition.log
           godot_status=${PIPESTATUS[0]}
           if [ "$godot_status" -ne 0 ]; then
             echo "::error::TrackDefinition regression exited with status $godot_status"
@@ -117,7 +117,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          godot --headless --path games/astrion-racing --script res://tests/track_mesh_generator_regression.gd 2>&1 | tee /tmp/godot-track-mesh-generator.log
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/track_mesh_generator_regression.gd 2>&1 | tee /tmp/godot-track-mesh-generator.log
           godot_status=${PIPESTATUS[0]}
           if [ "$godot_status" -ne 0 ]; then
             echo "::error::TrackMeshGenerator regression exited with status $godot_status"
