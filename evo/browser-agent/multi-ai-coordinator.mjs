@@ -4,6 +4,7 @@ import { mkdir, appendFile, readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { requestModelPlan } from "./model-providers.mjs";
 import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
+import { resolveEvoSkillPack } from "../skills/registry.mjs";
 
 const PROVIDER_PROFILES = Object.freeze({
   groq: { key: "ASTRION_GROQ_API_KEY", confirmation: "ASTRION_GROQ_FREE_TIER_CONFIRMED", model: "openai/gpt-oss-20b" },
@@ -336,7 +337,9 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 150_000);
   const startedAt = now().toISOString();
-  const domainGuidance = persistedTask.domain === "racing" ? "\n\n" + RACING_DOMAIN_GUIDANCE : "";
+  const skillPack = resolveEvoSkillPack(persistedTask.domain);
+  const domainGuidance = "\n\nE.V.O. VERIFIED SKILL PACK (" + skillPack.domain + "):\n" + skillPack.guidance +
+    (persistedTask.domain === "racing" ? "\n\n" + RACING_DOMAIN_GUIDANCE : "");
   const timedFetch = async (url, options) => {
     const host = new URL(url).hostname;
     const requestStartedAt = Date.now();
@@ -450,6 +453,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
       id: randomUUID(), createdAt: startedAt, completedAt: now().toISOString(),
       domain: persistedTask.domain, objective: persistedTask.objective,
       context: persistedTask.context, evidence: persistedTask.evidence,
+      skillsUsed: skillPack.skills,
       status: decision.status,
       plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields },
       decision,
