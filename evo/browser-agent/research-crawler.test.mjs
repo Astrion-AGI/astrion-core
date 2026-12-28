@@ -3,10 +3,7 @@ import assert from "node:assert/strict";
 import { clampResearchLimits, normalizeResearchUrl, selectResearchLinks } from "./research-crawler.mjs";
 
 test("normalizes HTTPS URLs and removes tracking parameters", () => {
-  assert.equal(
-    normalizeResearchUrl("https://example.com/docs?a=1&utm_source=news#section"),
-    "https://example.com/docs?a=1"
-  );
+  assert.equal(normalizeResearchUrl("https://example.com/docs?a=1&utm_source=news#section"), "https://example.com/docs?a=1");
 });
 
 test("rejects non-HTTPS, credentials, nonstandard ports and local hosts", () => {
@@ -14,6 +11,12 @@ test("rejects non-HTTPS, credentials, nonstandard ports and local hosts", () => 
   assert.equal(normalizeResearchUrl("https://user:pass@example.com"), null);
   assert.equal(normalizeResearchUrl("https://example.com:8443"), null);
   assert.equal(normalizeResearchUrl("https://printer.local"), null);
+});
+
+test("skips common binary asset URLs without rejecting HTML routes", () => {
+  assert.equal(normalizeResearchUrl("https://example.com/assets/car.webp"), null);
+  assert.equal(normalizeResearchUrl("https://example.com/archive.pdf"), "https://example.com/archive.pdf");
+  assert.equal(normalizeResearchUrl("https://example.com/docs/v4.4"), "https://example.com/docs/v4.4");
 });
 
 test("resolves relative links and removes duplicate and visited URLs", () => {
@@ -25,6 +28,15 @@ test("resolves relative links and removes duplicate and visited URLs", () => {
   ];
   const selected = selectResearchLinks(links, "https://example.com/start", new Set(["https://example.com/api"]));
   assert.deepEqual(selected.map(item => item.url), ["https://research.example.org/paper"]);
+});
+
+test("normalizes whitespace in labels and rejects empty labels", () => {
+  const selected = selectResearchLinks([
+    { text: "  API\n  documentation   reference ", url: "/docs" },
+    { text: "   ", url: "/empty" }
+  ], "https://example.com/start");
+  assert.equal(selected.length, 1);
+  assert.equal(selected[0].text, "API documentation reference");
 });
 
 test("prioritizes useful same-origin pages while retaining useful external sources", () => {
