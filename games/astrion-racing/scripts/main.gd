@@ -3515,7 +3515,7 @@ func _on_quality_selected(index: int) -> void:
 	_apply_quality(_resolve_auto_quality() if index == 0 else index)
 
 func _on_track_selected(selected_index: int) -> void:
-	if race_started or race_finished:
+	if (race_started and not paused) or race_finished:
 		return
 	var next_track_id := SignatureCircuitDefinitionScript.ROUTE_ID if selected_index == 1 else RaceSettingsStore.DEFAULT_TRACK_ID
 	if next_track_id == active_track_id:
@@ -3581,6 +3581,8 @@ func _toggle_pause() -> void:
 		return
 	paused = not paused
 	pause_button.text = "Resume" if paused else "Pause"
+	if track_selector != null:
+		track_selector.disabled = race_started and not paused
 	if racing_audio != null:
 		racing_audio.set_paused(paused)
 
@@ -3601,6 +3603,8 @@ func _finish_race() -> void:
 	physics_state["lateral_speed"] = 0.0
 	physics_state["yaw_rate"] = 0.0
 	pause_button.disabled = true
+	if track_selector != null:
+		track_selector.disabled = true
 	speed_label.text = "ASTRION RACING  |  0 km/h"
 	lap_label.text = "LAP %02d COMPLETE  |  RACE TIME %s" % [RACE_LAPS, _format_race_time(race_elapsed)]
 	var best_lap_text := "--:--.--" if best_lap_time < 0.0 else _format_race_time(best_lap_time)
