@@ -32,7 +32,7 @@ export function selectResearchLinks(links, currentUrl, visited = new Set(), limi
     const redirectPath = /^\/(?:l|url|sp\/click|RU)(?:\/|$)/i.test(target.pathname) || ["uddg", "url", "RU", "u"].some(key => target.searchParams.has(key));
     if (preferExternal && sameOrigin && !redirectPath) continue;
     const usefulLabel = /about|research|documentation|docs|guide|reference|benchmark|paper|specification|release|changelog|architecture|security|performance|vehicle|physics|license|source|project|repository|features|api/i.test(label);
-    const originScore = sameOrigin ? (preferExternal ? 50 : 100) : 100;
+    const originScore = preferExternal ? (sameOrigin ? 50 : 100) : (sameOrigin ? 100 : 0);
     const score = originScore + (usefulLabel ? 30 : 0) + Math.min(label.length, 80) / 80;
     candidates.push({ url: href, text: label, score, sameOrigin });
   }
