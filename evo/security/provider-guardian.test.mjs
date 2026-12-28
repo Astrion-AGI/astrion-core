@@ -89,3 +89,19 @@ test("serializes independent Guardian writers so concurrent providers cannot for
     assert.equal(verified.count, 16);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test("audit store can verify the presence of a specific record hash", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-guardian-receipt-"));
+  const filePath = path.join(dir, "audit.jsonl");
+  const store = createGuardianAuditStore({ filePath });
+  try {
+    const screened = await screenProviderContent({
+      provider: "groq", phase: "output", content: "receipt lookup fixture",
+      sourceHash: "9".repeat(64), auditStore: store
+    });
+    assert.equal(await store.hasRecordHash(screened.receipt.auditRecordHash), true);
+    assert.equal(await store.hasRecordHash("0".repeat(64)), false);
+    await appendFile(filePath, "{}\\n");
+    assert.equal(await store.hasRecordHash(screened.receipt.auditRecordHash), false);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
