@@ -62,7 +62,7 @@ func _run_simulation() -> void:
 	var shared_box_material_a: StandardMaterial3D = race._cached_box_material(Color(0.02, 0.03, 0.04), 0.3, 0.4)
 	var shared_box_material_b: StandardMaterial3D = race._cached_box_material(Color(0.02, 0.03, 0.04), 0.3, 0.4)
 	_assert(shared_box_material_a == shared_box_material_b, "Identical primitive PBR parts must reuse the same cached material resource.")
-	_assert(race._box_material_cache.size() < 40, "Primitive PBR material cache must remain bounded.")
+	_assert(race._box_material_cache.size() < 80, "Primitive PBR material cache must remain bounded after hero-car detail upgrades.")
 
 	var start_position: Vector3 = race.car.position
 	var start_opponents: Array = race.opponent_angles.duplicate()
