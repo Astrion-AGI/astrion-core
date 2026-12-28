@@ -57,19 +57,22 @@ test("bounds page and text budgets", () => {
 
 test("creates a public search seed and preserves an optional direct source", () => {
   const seeds = buildResearchSeeds("https://example.com/", "  Godot vehicle suspension  ");
-  assert.equal(seeds.length, 3);
+  assert.equal(seeds.length, 5);
   assert.equal(seeds[0].source, "duckduckgo_html_search");
   assert.equal(new URL(seeds[0].url).searchParams.get("q"), "Godot vehicle suspension");
   assert.equal(seeds[1].source, "bing_search");
   assert.equal(new URL(seeds[1].url).searchParams.get("q"), "Godot vehicle suspension");
-  assert.equal(seeds[2].url, "https://example.com/");
-  assert.equal(seeds[2].source, "user_supplied_start_url");
+  assert.equal(seeds[2].source, "google_search");
+  assert.equal(new URL(seeds[2].url).searchParams.get("q"), "Godot vehicle suspension");
+  assert.equal(seeds[3].source, "brave_search");
+  assert.equal(new URL(seeds[3].url).searchParams.get("q"), "Godot vehicle suspension");
+  assert.equal(seeds[4].url, "https://example.com/");
+  assert.equal(seeds[4].source, "user_supplied_start_url");
 });
 
 test("bounds search queries and supports query-only research", async () => {
   const seeds = buildResearchSeeds("", "x".repeat(500));
-  assert.equal(seeds.length, 2);
-  assert.equal(new URL(seeds[0].url).searchParams.get("q").length, 300);
-  assert.equal(new URL(seeds[1].url).searchParams.get("q").length, 300);
+  assert.equal(seeds.length, 4);
+  for (const seed of seeds) assert.equal(new URL(seed.url).searchParams.get("q").length, 300);
   assert.equal(buildResearchSeeds("", "").length, 0);
 });
