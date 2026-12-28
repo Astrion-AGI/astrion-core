@@ -58,3 +58,24 @@ test("detects audit tampering and refuses to extend a broken chain", async () =>
     await assert.rejects(screenProviderContent({ provider: "groq", phase: "output", content: "safe output", sourceHash: "e".repeat(64), auditStore: store }));
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+
+test("serializes independent Guardian writers so concurrent providers cannot fork the audit chain", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-guardian-concurrent-"));
+  const filePath = path.join(dir, "audit.jsonl");
+  const left = createGuardianAuditStore({ filePath });
+  const right = createGuardianAuditStore({ filePath });
+  try {
+    const writes = Array.from({ length: 16 }, (_, index) => screenProviderContent({
+      provider: ["groq", "openrouter", "clod", "cloudflare"][index % 4],
+      phase: index % 2 ? "output" : "input",
+      content: "bounded fixture " + index,
+      sourceHash: "f".repeat(64),
+      auditStore: index % 2 ? left : right
+    }));
+    await Promise.all(writes);
+    const verified = await left.verify();
+    assert.equal(verified.valid, true);
+    assert.equal(verified.count, 16);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
