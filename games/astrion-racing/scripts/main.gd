@@ -997,7 +997,7 @@ func _build_signature_track() -> void:
 	circuit_root.name = "ASTRIONHarbourlinePlayableCircuit"
 	add_child(circuit_root)
 	print("ASTRION Harbourline playable runtime ready: %.1f m, %d road samples, %d checkpoints" % [
-		float(active_route_sampler.call("total_length")),
+		float(active_route_sampler.get("total_length")),
 		int(generated["road_sample_count"]),
 		int(generated["checkpoint_count"])
 	])
