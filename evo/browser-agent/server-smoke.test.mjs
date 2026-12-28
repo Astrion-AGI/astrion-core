@@ -53,7 +53,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.ok(health?.ok, "server should start and answer its health endpoint; stderr=" + stderr.slice(-2000) + "; stdout=" + stdout.slice(-1000));
     const healthInfo = await health.json();
     assert.equal(healthInfo.service, "ASTRION E.V.O. Browser Agent");
-    assert.equal(healthInfo.version, "0.3.6");
+    assert.equal(healthInfo.version, "0.4.0");
     assert.deepEqual(healthInfo.planner, {
       provider: "openrouter",
       supported: true,
@@ -207,6 +207,9 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(navigationUrl.origin, "https://example.com");
     assert.equal(navigationUrl.pathname, "/");
     assert.match(navigationResult.page.title, /Example Domain/);
+    assert.equal(navigationResult.page.accessStatus, "accessible");
+    for (const field of ["metadata", "headings", "tables", "structuredData"]) assert.ok(Array.isArray(navigationResult.page[field]), "Persistent browser inspect must expose " + field);
+    assert.match(navigationResult.page.text, /Example Domain/);
     const liveDiagnosticsResponse = await fetch(base + "/diagnostics", { headers: { authorization: "Bearer " + internal } });
     const liveDiagnostics = await liveDiagnosticsResponse.json();
     assert.equal(liveDiagnostics.browserOpen, true);
