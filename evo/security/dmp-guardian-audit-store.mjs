@@ -96,6 +96,16 @@ export class SupabaseDmpGuardianAuditStore {
     return verification.valid && records.some(entry => entry.record_hash === recordHash);
   }
 
+  async getRecordByHash(recordHash, sprintId) {
+    if (!HASH.test(recordHash || "")) return null;
+    const sprint = validSprintId(sprintId);
+    const records = await this.getRecords(sprint);
+    const verification = this.verifyRecords(records, sprint);
+    if (!verification.valid) return null;
+    const entry = records.find(item => item.record_hash === recordHash);
+    return entry?.record ?? null;
+  }
+
   async append(event) {
     const sprintId = validSprintId(event?.sprintId);
     if (!event || typeof event !== "object" || Array.isArray(event)) throw new Error("DMP Guardian audit event must be a structured object.");
