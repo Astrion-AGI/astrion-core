@@ -37,13 +37,14 @@ export async function reviewDmpTaskCompletion({ task, evidence, auditStore, spri
   if (!/^[a-z0-9][a-z0-9-]{7,63}$/.test(sprint)) throw new Error("GUARDIAN requires a valid DMP sprint ID.");
   const safeEvidence = validateEvidence(evidence);
   const subject = {
+    sprintId: sprint,
     taskId: task.taskId,
     track: task.track,
     agentRole: requireText(task.agentRole, "agent role", 80),
     objective: requireText(task.objective, "task objective"),
     evidence: safeEvidence
   };
-  const sourceHash = digest({ task: { taskId: subject.taskId, track: subject.track, agentRole: subject.agentRole, objective: subject.objective } });
+  const sourceHash = digest({ sprintId: sprint, task: { taskId: subject.taskId, track: subject.track, agentRole: subject.agentRole, objective: subject.objective } });
   const evidenceHash = digest(safeEvidence);
   const screened = evaluateAiProposal({
     provider: "astrion-guardian",
@@ -57,7 +58,6 @@ export async function reviewDmpTaskCompletion({ task, evidence, auditStore, spri
   }
   const audit = await auditStore.append({
     kind: "dmp_task_completion_review",
-    sprintId: sprint,
     sprintId: sprint,
     taskId: task.taskId,
     track: task.track,
@@ -79,6 +79,7 @@ export async function reviewDmpTaskCompletion({ task, evidence, auditStore, spri
   }
   const receipt = Object.freeze({
     schemaVersion: 1,
+    sprintId: sprint,
     taskId: task.taskId,
     track: task.track,
     sourceHash,
@@ -97,7 +98,7 @@ export async function verifyDmpGuardianReceipt(receipt, { task, evidence } = {})
   const issued = receipt && issuedReceipts.get(receipt);
   if (!issued || !task || !evidence) throw new Error("GUARDIAN rejected a missing or fabricated DMP completion receipt.");
   const safeEvidence = validateEvidence(evidence);
-  const expectedSourceHash = digest({ task: {
+  const expectedSourceHash = digest({ sprintId: issued.sprintId, task: {
     taskId: task.taskId, track: task.track, agentRole: task.agentRole, objective: task.objective
   } });
   const expectedEvidenceHash = digest(safeEvidence);
