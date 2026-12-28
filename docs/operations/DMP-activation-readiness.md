@@ -84,7 +84,7 @@ recovered migration names are present in the live database:
   `20261225150511_evo_disable_implicit_codespace_start.sql`.
 - The later repository migration
   `20261226195737_evo_hosted_racing_dispatch.sql` and the byte-identical
-  `20261227130913_evo_hosted_racing_dispatch.sql` contains the same implicit
+  `20261227130913_evo_hosted_racing_dispatch.sql` both contain the same implicit
   Codespace-start insertion while replacing `evo_enqueue_workspace_command`;
   the live function body matches that replacement pattern. This is a verified
   regression in the migration sequence, not a hypothetical DMP-only risk.
@@ -98,12 +98,10 @@ recovered migration names are present in the live database:
   `engineering_task_read` plus the DMP commands to the appropriate owner and
   hosted-controller allowlists. Regression tests cover these invariants.
 
-These checks establish that several historical migration effects exist, but
-also expose a later replacement regression. The racing duplicate's exact SQL
-identity is now established from stored statements. Of the 14 version-prefix
-mismatches, 13 applied SQL bodies map to their repository files; the remaining
-engineering-task-store file's appended SQL section has now been traced to a
-post-application Git commit, as documented below.
+These checks establish the live queue regressions that the staged DMP
+migration repairs. Migration filename and SQL-body reconciliation is now
+complete for all 30 live ledger rows, as verified by the exact-version
+manifest and hash regression test below.
 
 ### Recovered migration-ledger parity — 2026-12-28
 
