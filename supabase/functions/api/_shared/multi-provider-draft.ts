@@ -13,7 +13,7 @@ function providerProfile(provider: ProviderName, env: Record<string, string | un
   const config = PROFILES[provider];
   const key = (env[config.keyEnv] || env[config.keyAlias] || "").trim();
   const confirmed = env[config.confirmEnv] === "true";
-  const accountId = config.accountEnv ? (env[config.accountEnv] || "").trim() : undefined;
+  const accountId = config.accountEnv ? (env[config.accountEnv] || env.CLOUDFLARE_ACCOUNT_ID || "").trim() : undefined;
   if (!key || !confirmed) return null;
   if (provider === "cloudflare" && (!accountId || !/^[a-f0-9]{32}$/i.test(accountId))) return null;
   return {
