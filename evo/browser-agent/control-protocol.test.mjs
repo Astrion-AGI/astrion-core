@@ -384,7 +384,14 @@ test("DMP protocol constrains product and racing proposals to their own workspac
 test("DMP commands are routed exclusively through the authenticated hosted-controller SQL lane", () => {
   const sql = readFileSync(new URL("../../supabase/migrations/20261228150000_dmp_hosted_command_lane.sql", import.meta.url), "utf8");
   const commands = ["dmp_start", "dmp_resume", "dmp_status", "engineering_task_read"];
-  assert.ok(sql.includes("WHERE command IN ('workspace_apply','workspace_test')\\n  AND status IN ('queued','running');"),
+  const retireStart = sql.indexOf("UPDATE private.evo_control_commands");
+  assert.notEqual(retireStart, -1, "legacy command retirement update must exist");
+  const retireEnd = sql.indexOf(";", retireStart);
+  assert.notEqual(retireEnd, -1, "legacy command retirement update must terminate");
+  const retireBlock = sql.slice(retireStart, retireEnd);
+  assert.ok(retireBlock.includes("SET status = 'failed'"));
+  assert.ok(retireBlock.includes("WHERE command IN ('workspace_apply','workspace_test')"));
+  assert.ok(retireBlock.includes("AND status IN ('queued','running')"),
     "legacy queued/running Codespace write/test commands must be retired before the new constraint is installed");
   const body = (name) => {
     const start = sql.indexOf("CREATE OR REPLACE FUNCTION public." + name);
