@@ -35,9 +35,9 @@ ALTER TABLE private.evo_dmp_sprints ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.evo_dmp_sprint_events ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.evo_dmp_sprints FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON private.evo_dmp_sprint_events FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE ON private.evo_dmp_sprints TO service_role;
-GRANT SELECT, INSERT ON private.evo_dmp_sprint_events TO service_role;
-GRANT USAGE, SELECT ON SEQUENCE private.evo_dmp_sprint_events_id_seq TO service_role;
+REVOKE ALL ON private.evo_dmp_sprints FROM service_role;
+REVOKE ALL ON private.evo_dmp_sprint_events FROM service_role;
+REVOKE ALL ON SEQUENCE private.evo_dmp_sprint_events_id_seq FROM service_role;
 
 CREATE OR REPLACE FUNCTION public.evo_create_dmp_sprint(p_snapshot jsonb)
 RETURNS jsonb
@@ -227,8 +227,8 @@ CREATE INDEX IF NOT EXISTS evo_dmp_guardian_audit_sprint_idx
 
 ALTER TABLE private.evo_dmp_guardian_audit_records ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.evo_dmp_guardian_audit_records FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT ON private.evo_dmp_guardian_audit_records TO service_role;
-GRANT USAGE, SELECT ON SEQUENCE private.evo_dmp_guardian_audit_records_id_seq TO service_role;
+REVOKE ALL ON private.evo_dmp_guardian_audit_records FROM service_role;
+REVOKE ALL ON SEQUENCE private.evo_dmp_guardian_audit_records_id_seq FROM service_role;
 
 CREATE OR REPLACE FUNCTION public.evo_get_dmp_guardian_audit_records(p_sprint_id text)
 RETURNS jsonb
@@ -279,7 +279,92 @@ BEGIN
   IF jsonb_typeof(p_record) <> 'object'
      OR p_record->>'sprintId' <> p_sprint_id
      OR p_record->>'previousHash' <> p_previous_hash
-     OR p_record_hash !~ '^[a-f0-9]{64}$' THEN
+     OR coalesce(p_previous_hash, '') !~ '^(GENESIS|[a-f0-9]{64})
+    RAISE EXCEPTION 'invalid DMP GUARDIAN audit record' USING ERRCODE = '22023';
+  END IF;
+  SELECT * INTO v_sprint
+    FROM private.evo_dmp_sprints
+   WHERE sprint_id = p_sprint_id
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'DMP sprint not found for GUARDIAN audit' USING ERRCODE = 'P0002';
+  END IF;
+  SELECT record_hash, sequence INTO v_head, v_sequence
+    FROM private.evo_dmp_guardian_audit_records
+   WHERE sprint_id = p_sprint_id
+   ORDER BY sequence DESC
+   LIMIT 1;
+  IF NOT FOUND THEN
+    v_head := 'GENESIS';
+    v_sequence := 0;
+  END IF;
+  IF p_previous_hash <> v_head THEN
+    RAISE EXCEPTION 'DMP GUARDIAN audit chain compare-and-swap conflict' USING ERRCODE = '40001';
+  END IF;
+  INSERT INTO private.evo_dmp_guardian_audit_records(
+    sprint_id, sequence, previous_hash, record, record_hash
+  ) VALUES (
+    p_sprint_id, v_sequence + 1, p_previous_hash, p_record, p_record_hash
+  ) RETURNING * INTO v_row;
+  RETURN jsonb_build_object(
+    'sprint_id', v_row.sprint_id,
+    'sequence', v_row.sequence,
+    'previous_hash', v_row.previous_hash,
+    'record', v_row.record,
+    'record_hash', v_row.record_hash,
+    'created_at', v_row.created_at
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.evo_get_dmp_guardian_audit_records(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.evo_append_dmp_guardian_audit(text, text, jsonb, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.evo_get_dmp_guardian_audit_records(text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.evo_append_dmp_guardian_audit(text, text, jsonb, text) TO service_role;
+
+     OR coalesce(p_record_hash, '') !~ '^[a-f0-9]{64}
+    RAISE EXCEPTION 'invalid DMP GUARDIAN audit record' USING ERRCODE = '22023';
+  END IF;
+  SELECT * INTO v_sprint
+    FROM private.evo_dmp_sprints
+   WHERE sprint_id = p_sprint_id
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'DMP sprint not found for GUARDIAN audit' USING ERRCODE = 'P0002';
+  END IF;
+  SELECT record_hash, sequence INTO v_head, v_sequence
+    FROM private.evo_dmp_guardian_audit_records
+   WHERE sprint_id = p_sprint_id
+   ORDER BY sequence DESC
+   LIMIT 1;
+  IF NOT FOUND THEN
+    v_head := 'GENESIS';
+    v_sequence := 0;
+  END IF;
+  IF p_previous_hash <> v_head THEN
+    RAISE EXCEPTION 'DMP GUARDIAN audit chain compare-and-swap conflict' USING ERRCODE = '40001';
+  END IF;
+  INSERT INTO private.evo_dmp_guardian_audit_records(
+    sprint_id, sequence, previous_hash, record, record_hash
+  ) VALUES (
+    p_sprint_id, v_sequence + 1, p_previous_hash, p_record, p_record_hash
+  ) RETURNING * INTO v_row;
+  RETURN jsonb_build_object(
+    'sprint_id', v_row.sprint_id,
+    'sequence', v_row.sequence,
+    'previous_hash', v_row.previous_hash,
+    'record', v_row.record,
+    'record_hash', v_row.record_hash,
+    'created_at', v_row.created_at
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.evo_get_dmp_guardian_audit_records(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.evo_append_dmp_guardian_audit(text, text, jsonb, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.evo_get_dmp_guardian_audit_records(text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.evo_append_dmp_guardian_audit(text, text, jsonb, text) TO service_role;
+ THEN
     RAISE EXCEPTION 'invalid DMP GUARDIAN audit record' USING ERRCODE = '22023';
   END IF;
   SELECT * INTO v_sprint
