@@ -180,7 +180,7 @@ export async function startDmpGuardianProcess({
     pid: child.pid,
     nonce,
     review,
-    isHealthy: () => isDmpGuardianHeartbeatHealthy({ healthFile, nonce, expectedPid: child.pid }),
+    isHealthy: () => !stopped && isDmpGuardianHeartbeatHealthy({ healthFile, nonce, expectedPid: child.pid }),
     stop
   });
 }
