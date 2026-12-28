@@ -86,3 +86,17 @@ The durable hosted queue consumer is still unresolved. GitHub Actions cron polli
 - The workflow retains read-only GitHub permissions. It does not write files, create branches or pull requests, commit, merge, publish, release or deploy. Code application remains behind the existing one-use owner approval and isolated workspace controls.
 - No periodic model polling was added: repeated scheduled model calls without a new source revision would waste free-tier quotas and regenerate duplicate proposals. Source changes and explicit owner dispatches are the event triggers.
 - Activation requires this integration PR to be reviewed and merged to `main`; until then the default-branch workflow continues to use its prior branch allowlist.
+
+## DMP workflow handler expansion — 28 December 2026
+
+The DMP runtime branch now has explicit task handlers for the following founder-delivery work types:
+
+- **Research:** inspect up to five supplied public HTTPS sources in sequence. Each page snapshot is checkpointed before moving to the next, so interruption recovery does not repeat completed pages.
+- **Browser:** perform a bounded read-only inspection of one supplied public HTTPS page. Navigation is subject to E.V.O.'s public-network/SSRF policy. No clicks, form fills, submissions, downloads, or external commitments are performed by this handler.
+- **Product:** route product-workspace changes through the existing engineering task lifecycle, independent code review, exact proposal hash, owner approval, isolated apply and test gates.
+- **Racing:** route ASTRION Racing changes through the same guarded lifecycle, with source paths restricted to `games/astrion-racing/`.
+- **E.V.O. improvement:** Mission B continues to use the live capability registry and the existing engineering proposal workflow. Documented-only agent roles remain excluded.
+
+Research/browser results are retained as bounded page snapshots and passed to GUARDIAN as untrusted evidence; a GUARDIAN receipt is still required before DMP marks a task complete. Product/racing code proposals remain proposals only until the owner approves the exact reviewed artifact.
+
+These handlers are implemented and covered by deterministic tests on PR #458. They are not proof of a live hosted execution: DMP activation remains disabled until migration reconciliation, independent backup/restore verification, owner authorization and hosted multi-worker recovery tests are complete.
