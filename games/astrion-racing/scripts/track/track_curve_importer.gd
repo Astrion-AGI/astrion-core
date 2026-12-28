@@ -71,7 +71,7 @@ static func _map_marker_distances(distances: Array[float], route_length: float, 
 			return {"valid": false, "errors": ["%s distance %d must be finite and within the closed route" % [marker_name, marker_index]]}
 		if distance <= previous_distance:
 			return {"valid": false, "errors": ["%s distances must be strictly increasing" % marker_name]}
-		var sample_index := posmod(roundi(distance / route_length * float(sample_count)), sample_count)
+		var sample_index := clampi(int(floor(distance / route_length * float(sample_count))), 0, sample_count - 1)
 		if sample_index <= previous_index:
 			return {"valid": false, "errors": ["%s distances collapse to duplicate or unordered samples" % marker_name]}
 		indices.append(sample_index)
