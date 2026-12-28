@@ -85,7 +85,8 @@ func _run_regressions() -> void:
 				var expected_offset := 2.0 if offset_batch.name.begins_with("Scenery_lamp_modular") else 5.0
 				var base_transform: Transform3D = base_batch.multimesh.get_instance_transform(0)
 				var offset_transform: Transform3D = offset_batch.multimesh.get_instance_transform(0)
-				_assert(is_equal_approx(offset_transform.origin.y - base_transform.origin.y, expected_offset), "MultiMesh builder must persist the exact per-asset local offset in each instance transform.")
+				var expected_origin := base_transform.origin + base_transform.basis * Vector3(0.0, expected_offset, 0.0)
+				_assert(offset_transform.origin.is_equal_approx(expected_origin), "MultiMesh builder must persist the basis-scaled per-asset local offset in each instance transform.")
 				_assert(offset_batch.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF, "Static scenery MultiMesh nodes must opt out of Godot physics interpolation.")
 		with_scenery["root"].free()
 		if offset_scenery["valid"]:
