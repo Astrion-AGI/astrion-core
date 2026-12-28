@@ -12,10 +12,11 @@ const repository = "Astrion-AGI/astrion-core";
 const sourceDir = process.env.ASTRION_RACING_SOURCE_DIR || "racing-source";
 // This ref is the latest validated circuit-factory stack, not the legacy oval branch.
 const sourceRef = process.env.ASTRION_RACING_SOURCE_REF || "feat/racing-route-race-progress";
+const ALLOWED_SOURCE_REFS = new Set(["feat/racing-ai-wet-traffic-braking", "feat/racing-route-race-progress"]);
 const DEFAULT_OBJECTIVE = "Inspect the current generalized ASTRION Racing circuit factory and propose one bounded, highest-impact improvement to circuit geometry, runtime composition, scenery batching, racing-line integration or deterministic validation. Include a measurable regression test. Do not redesign existing interfaces without evidence.";
 const objective = String(process.env.ASTRION_RACING_OBJECTIVE || DEFAULT_OBJECTIVE).trim();
 if (!objective || objective.length > 1000) throw new Error("ASTRION Racing objective must contain 1–1000 characters.");
-if (!/^[A-Za-z0-9._/-]{1,120}$/.test(sourceRef) || sourceRef.includes("..") || sourceRef.startsWith("-")) {
+if (!ALLOWED_SOURCE_REFS.has(sourceRef) || !/^[A-Za-z0-9._/-]{1,120}$/.test(sourceRef) || sourceRef.includes("..") || sourceRef.startsWith("-")) {
   throw new Error("Invalid Racing source ref.");
 }
 if (!process.env.GITHUB_TOKEN) throw new Error("GitHub read-only token is required to verify source CI evidence.");
