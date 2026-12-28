@@ -51,9 +51,12 @@ export function buildResearchSeeds(targetUrl, researchQuery) {
   const query = String(researchQuery || "").trim().slice(0, 300);
   const target = String(targetUrl || "").trim();
   if (query) {
-    const searchUrl = new URL("https://html.duckduckgo.com/html/");
-    searchUrl.searchParams.set("q", query);
-    seeds.push({ url: searchUrl.href, source: "duckduckgo_html_search", query });
+    const duckDuckGoUrl = new URL("https://html.duckduckgo.com/html/");
+    duckDuckGoUrl.searchParams.set("q", query);
+    seeds.push({ url: duckDuckGoUrl.href, source: "duckduckgo_html_search", query });
+    const bingUrl = new URL("https://www.bing.com/search");
+    bingUrl.searchParams.set("q", query);
+    seeds.push({ url: bingUrl.href, source: "bing_search", query });
   }
   if (target) seeds.push({ url: target, source: "user_supplied_start_url" });
   return seeds;
