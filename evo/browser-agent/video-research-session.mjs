@@ -147,7 +147,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
 
 export async function runVideoResearchSession({
   context, query = "", targetUrl = "", maxVideos = 2,
-  validateUrl, assertPublicResolution, blockWebSockets, env = process.env, fetchImpl = fetch
+  validateUrl, assertPublicResolution, blockWebSockets, env = process.env, fetchImpl = fetch, discover = runResearchSession
 } = {}) {
   if (!context || typeof context.newPage !== "function") throw new Error("A live E.V.O. browser context is required.");
   const cleanQuery = String(query || "").trim().slice(0, 180);
@@ -156,7 +156,7 @@ export async function runVideoResearchSession({
   if (cleanTarget && !parseVideoTarget(cleanTarget)) throw new Error("The direct URL must be a supported public YouTube or Twitch video, clip or channel.");
   const limit = Math.max(1, Math.min(2, Math.trunc(Number(maxVideos) || 2)));
   const searchQuery = cleanQuery ? buildVideoResearchQuery(cleanQuery) : "";
-  const discovery = await runResearchSession({
+  const discovery = await discover({
     context,
     query: searchQuery,
     targetUrl: cleanTarget,
