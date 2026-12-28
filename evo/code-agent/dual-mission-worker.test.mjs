@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createDualMissionSprint } from "./dual-mission-runtime.mjs";
 import { createAstrionRuntimeCapabilityRegistry } from "./astrion-agent-registry.mjs";
 import { createDualMissionWorker, runActiveDmpSprints, selectFairActiveDmpSprintRows } from "./dual-mission-worker.mjs";
+import { reviewDmpTaskCompletion } from "../security/dmp-guardian.mjs";
 
 const owner = "00000000-0000-4000-8000-000000000001";
 const now = 1_800_000_000_000;
@@ -429,6 +430,36 @@ test("a restarted worker revalidates persisted Guardian receipts before resuming
     guardianAuditStore, handlers: {}
   });
   await assert.rejects(() => tamperCheckingWorker.runSprint("dmp-worker-sprint-001", { now: now + 2 }), /audit receipt|valid chain|mismatched/i);
+});
+
+
+test("DMP worker delegates completion evidence to the injected independent GUARDIAN process", async () => {
+  const { store, guardianAuditStore } = fixture();
+  let reviewCalls = 0;
+  const worker = createDualMissionWorker({
+    store,
+    workerId: "dmp-worker-independent-guardian",
+    ownerId: owner,
+    capabilityRegistry,
+    guardianAuditStore,
+    guardianReviewer: async request => {
+      reviewCalls++;
+      assert.ok(request.task.taskId);
+      assert.ok(request.evidence.tests.every(item => item.status === "passed"));
+      return reviewDmpTaskCompletion(request);
+    },
+    handlers: {
+      founder_task: async () => ({ status: "completed", evidence: { tests: [{ name: "founder evidence", status: "passed" }] } }),
+      agent_task: async () => ({ status: "completed", evidence: { tests: [{ name: "agent evidence", status: "passed" }] } })
+    },
+    maxClaims: 2,
+    leaseMs: 30_000,
+    clock: () => now
+  });
+  const result = await worker.runSprint("dmp-worker-sprint-001", { now });
+  assert.equal(reviewCalls, 2, "each completed mission must be reviewed by the injected Guardian boundary");
+  assert.equal(result.completed, 2);
+  assert.ok(result.outcomes.every(item => item.outcome === "completed_guardian_verified"));
 });
 
 test("DMP recovery rotates across owners before taking a second sprint from one owner", () => {
