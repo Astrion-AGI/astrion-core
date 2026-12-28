@@ -612,3 +612,12 @@ activation gates remain unchanged.
 - All five associated workflows passed on that head: DMP runtime, ASTRION quality checks, E.V.O. Browser Agent, E.V.O. Remote Worker, and E.V.O. Hosted Repository Operations.
 - A fresh read-only Supabase check confirms project `astrion-business-assistant` remains `ACTIVE_HEALTHY` on PostgreSQL 17.12 and the live migration ledger still contains 30 rows. Neither staged DMP migration appears in the live ledger.
 - This proves isolated migration/role integration and code-level recovery only. It does not prove an independent encrypted backup/restore, live hosted multi-worker cycle, or production restart recovery. Production schema and activation flags remain unchanged; DMP remains disabled.
+
+
+## Adversarial persistence and audit integration — 2026-12-28 17:40 UTC+1
+
+- DMP runtime workflow #356 (run `52349641793`) passed after extending the isolated PostgreSQL 17 integration fixture.
+- Deterministic DMP runtime/recovery suite: **91 passed, 0 failed**.
+- PostgreSQL 17 now verifies that owner identity, both mission identities, and prior sprint events cannot be rewritten; stale GUARDIAN audit heads are rejected; a valid subsequent audit append remains ordered and readable.
+- Both real-role PostgreSQL integration and runtime/recovery jobs passed on the DMP test commit `797dd154ab66e737a27d29d7f565d8fd1e456518`.
+- These are isolated CI checks only. Live Supabase remains unchanged; staged migrations remain unapplied. Independent encrypted backup plus isolated restore and live hosted multi-worker/restart verification remain mandatory activation blockers.
