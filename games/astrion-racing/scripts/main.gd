@@ -480,12 +480,80 @@ func _build_start_arch() -> void:
 	sign.material_override = accent_material
 	arch.add_child(sign)
 
+func _add_sculpted_gt_body(parent: Node3D) -> MeshInstance3D:
+	# Continuous multi-station body loft: a low nose, wide shoulders, pinched waist
+	# and muscular rear haunches. The 10-point section keeps the silhouette smooth
+	# without a high polygon cost on mobile.
+	var stations: Array[Dictionary] = [
+		{"z": -2.38, "w": 0.52, "bottom": 0.02, "shoulder": 0.22, "top": 0.43},
+		{"z": -2.12, "w": 0.78, "bottom": -0.04, "shoulder": 0.31, "top": 0.49},
+		{"z": -1.62, "w": 0.94, "bottom": -0.10, "shoulder": 0.38, "top": 0.53},
+		{"z": -0.92, "w": 1.00, "bottom": -0.13, "shoulder": 0.40, "top": 0.54},
+		{"z": -0.20, "w": 1.01, "bottom": -0.14, "shoulder": 0.42, "top": 0.57},
+		{"z": 0.72, "w": 1.04, "bottom": -0.13, "shoulder": 0.43, "top": 0.59},
+		{"z": 1.48, "w": 1.06, "bottom": -0.09, "shoulder": 0.40, "top": 0.55},
+		{"z": 2.02, "w": 0.91, "bottom": -0.02, "shoulder": 0.34, "top": 0.49},
+		{"z": 2.34, "w": 0.62, "bottom": 0.04, "shoulder": 0.25, "top": 0.43}
+	]
+	var section_points := 10
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for station_index in range(stations.size() - 1):
+		var a: Dictionary = stations[station_index]
+		var b: Dictionary = stations[station_index + 1]
+		var ring_a := _gt_body_ring(a)
+		var ring_b := _gt_body_ring(b)
+		for point_index in range(section_points):
+			var next_index := (point_index + 1) % section_points
+			var a0: Vector3 = ring_a[point_index]
+			var a1: Vector3 = ring_a[next_index]
+			var b0: Vector3 = ring_b[point_index]
+			var b1: Vector3 = ring_b[next_index]
+			surface.add_vertex(a0)
+			surface.add_vertex(a1)
+			surface.add_vertex(b1)
+			surface.add_vertex(a0)
+			surface.add_vertex(b1)
+			surface.add_vertex(b0)
+	surface.generate_normals()
+	var body_mesh := MeshInstance3D.new()
+	body_mesh.name = "ASTRION_GT_ContinuousSculptedBody"
+	body_mesh.mesh = surface.commit()
+	var paint := _material(Color(0.025, 0.19, 0.62), 0.2, 0.72)
+	paint.clearcoat_enabled = true
+	paint.clearcoat = 1.0
+	paint.clearcoat_roughness = 0.12
+	paint.metallic_specular = 0.9
+	body_mesh.material_override = paint
+	parent.add_child(body_mesh)
+	return body_mesh
+
+func _gt_body_ring(station: Dictionary) -> Array[Vector3]:
+	var width: float = station["w"]
+	var bottom: float = station["bottom"]
+	var shoulder: float = station["shoulder"]
+	var top: float = station["top"]
+	var z: float = station["z"]
+	var points: Array[Vector3] = [
+		Vector3(-width * 0.66, bottom, z),
+		Vector3(-width, bottom + 0.10, z),
+		Vector3(-width, shoulder, z),
+		Vector3(-width * 0.78, shoulder + 0.15, z),
+		Vector3(-width * 0.48, top, z),
+		Vector3(width * 0.48, top, z),
+		Vector3(width * 0.78, shoulder + 0.15, z),
+		Vector3(width, shoulder, z),
+		Vector3(width, bottom + 0.10, z),
+		Vector3(width * 0.66, bottom, z)
+	]
+	return points
+
 func _build_car() -> void:
 	car = Node3D.new()
 	add_child(car)
 
-	# Rounded continuous body shell replaces the old hard-edged rectangular slab.
-	_add_ellipsoid_part(car, "PlayerSculptedBody", Vector3(2.12, 0.58, 4.72), Vector3(0.0, 0.13, 0.0), Color(0.035, 0.28, 0.82), 0.22, 0.58)
+	# Premium GT shell replaces the old sphere-based body silhouette.
+	_add_sculpted_gt_body(car)
 	for x in [-0.94, 0.94]:
 		for z in [-1.38, 1.38]:
 			_add_ellipsoid_part(car, "WheelArch", Vector3(0.34, 0.34, 0.76), Vector3(x, 0.08, z), Color(0.035, 0.28, 0.82), 0.24, 0.58)
@@ -516,6 +584,37 @@ func _build_car() -> void:
 		car.add_child(exhaust)
 	_add_ellipsoid_part(car, "SculptedFrontHood", Vector3(1.94, 0.18, 1.42), Vector3(0.0, 0.43, -1.45), Color(0.035, 0.28, 0.82), 0.22, 0.58)
 	_add_ellipsoid_part(car, "SculptedRearDeck", Vector3(1.88, 0.16, 0.94), Vector3(0.0, 0.42, 1.63), Color(0.035, 0.28, 0.82), 0.22, 0.58)
+
+	# Deep side intake blades, hood extraction channels and carbon aero details.
+	var carbon := _material(Color(0.009, 0.014, 0.023), 0.31, 0.58)
+	var accent := _material(Color(0.035, 0.58, 1.0), 0.2, 0.62)
+	accent.emission_enabled = true
+	accent.emission = Color(0.012, 0.16, 0.42)
+	accent.emission_energy_multiplier = 0.7
+	for side_sign in [-1.0, 1.0]:
+		_add_box_part(car, Vector3(0.30, 0.16, 0.68), Vector3(side_sign * 0.91, 0.28, 0.72), Color(0.006, 0.012, 0.022), 0.25, 0.52, Vector3(0.0, 0.0, side_sign * -8.0))
+		_add_box_part(car, Vector3(0.035, 0.045, 0.48), Vector3(side_sign * 1.015, 0.28, 0.73), Color(0.12, 0.62, 1.0), 0.2, 0.45)
+		_add_box_part(car, Vector3(0.055, 0.035, 1.08), Vector3(side_sign * 0.73, 0.545, -1.36), Color(0.008, 0.025, 0.055), 0.3, 0.42)
+		_add_box_part(car, Vector3(0.06, 0.035, 0.92), Vector3(side_sign * 0.73, 0.545, -1.36), Color(0.11, 0.58, 0.98), 0.24, 0.5, Vector3(0.0, 0.0, side_sign * 2.0))
+		_add_box_part(car, Vector3(0.10, 0.16, 0.82), Vector3(side_sign * 0.96, -0.04, 0.05), Color(0.012, 0.018, 0.028), 0.3, 0.68)
+	# Front splitter, rear diffuser strakes and a raised two-plane rear wing.
+	_add_box_part(car, Vector3(2.22, 0.055, 0.42), Vector3(0.0, -0.24, -2.27), Color(0.008, 0.012, 0.019), 0.28, 0.62)
+	_add_box_part(car, Vector3(1.98, 0.07, 0.34), Vector3(0.0, -0.20, 2.28), Color(0.008, 0.012, 0.019), 0.28, 0.62)
+	for x in [-0.72, -0.36, 0.0, 0.36, 0.72]:
+		_add_box_part(car, Vector3(0.045, 0.12, 0.42), Vector3(x, -0.23, 2.20), Color(0.12, 0.15, 0.19), 0.32, 0.72)
+	_add_box_part(car, Vector3(2.0, 0.055, 0.30), Vector3(0.0, 1.04, 1.91), Color(0.012, 0.018, 0.028), 0.24, 0.64)
+	_add_box_part(car, Vector3(1.82, 0.045, 0.22), Vector3(0.0, 1.10, 1.91), Color(0.04, 0.10, 0.17), 0.22, 0.58)
+	# Narrow continuous LED signatures make the nose and tail read at night.
+	var led_front := _material(Color(0.58, 0.84, 1.0), 0.18)
+	led_front.emission_enabled = true
+	led_front.emission = Color(0.32, 0.68, 1.0)
+	led_front.emission_energy_multiplier = 2.1
+	_add_box_part(car, Vector3(1.30, 0.045, 0.035), Vector3(0.0, 0.30, -2.36), Color(0.4, 0.72, 1.0), 0.18, 0.1)
+	var led_rear := _material(Color(0.95, 0.035, 0.045), 0.16)
+	led_rear.emission_enabled = true
+	led_rear.emission = Color(1.0, 0.012, 0.02)
+	led_rear.emission_energy_multiplier = 2.4
+	_add_box_part(car, Vector3(1.55, 0.055, 0.04), Vector3(0.0, 0.30, 2.36), Color(0.95, 0.025, 0.035), 0.18, 0.1)
 
 	# A lower, tapered canopy creates a recognisable sports-coupe silhouette.
 	_add_ellipsoid_part(car, "DarkGlassCanopy", Vector3(1.5, 0.62, 1.92), Vector3(0.0, 0.68, 0.1), Color(0.018, 0.045, 0.075), 0.12, 0.3)
@@ -573,7 +672,7 @@ func _build_car() -> void:
 			tire_mesh.top_radius = 0.39
 			tire_mesh.bottom_radius = 0.39
 			tire_mesh.height = 0.28
-			tire_mesh.radial_segments = 12
+			tire_mesh.radial_segments = 32
 			tire.mesh = tire_mesh
 			tire.rotation_degrees.z = 90.0
 			tire.material_override = tire_material
@@ -584,8 +683,8 @@ func _build_car() -> void:
 			var rim_mesh := TorusMesh.new()
 			rim_mesh.inner_radius = 0.135
 			rim_mesh.outer_radius = 0.235
-			rim_mesh.rings = 10
-			rim_mesh.ring_segments = 20
+			rim_mesh.rings = 16
+			rim_mesh.ring_segments = 32
 			rim.mesh = rim_mesh
 			rim.rotation_degrees.y = 90.0
 			rim.position = Vector3(x * 0.01, 0.0, 0.0)
