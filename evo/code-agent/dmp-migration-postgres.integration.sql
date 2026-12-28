@@ -39,17 +39,13 @@ CREATE TABLE private.evo_control_command_events (
   details jsonb NOT NULL DEFAULT '{}'::jsonb
 );
 
+CREATE TEMP TABLE dmp_test_state(command_id uuid);
+GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
+
 \i supabase/migrations/20261228140000_dmp_dual_mission_sprints.sql
 \i supabase/migrations/20261228150000_dmp_hosted_command_lane.sql
 
-DO $assert$
-DECLARE
-  v_owner uuid := '11111111-1111-4111-8111-111111111111';
-  v_sprint jsonb;
-  v_updated jsonb;
-  v_audit jsonb;
-  v_command uuid;
-  v_claim jsonb;
+DO $privileges$
 BEGIN
   IF has_table_privilege('service_role','private.evo_dmp_sprints','SELECT')
      OR has_table_privilege('authenticated','private.evo_dmp_sprints','SELECT') THEN
@@ -59,7 +55,18 @@ BEGIN
      OR has_function_privilege('authenticated','public.evo_create_dmp_sprint(jsonb)','EXECUTE') THEN
     RAISE EXCEPTION 'DMP RPC execute grants are incorrect';
   END IF;
+END
+$privileges$;
 
+-- Exercise the positive persistence path as the actual service_role database role.
+SET ROLE service_role;
+DO $service_role$
+DECLARE
+  v_owner uuid := '11111111-1111-4111-8111-111111111111';
+  v_sprint jsonb;
+  v_updated jsonb;
+  v_audit jsonb;
+BEGIN
   PERFORM set_config('request.jwt.claim.role','service_role',true);
   v_sprint := jsonb_build_object(
     'sprintId','integration-sprint-0001','ownerId',v_owner::text,'revision',0,
@@ -90,13 +97,37 @@ BEGIN
   IF jsonb_array_length(public.evo_get_dmp_guardian_audit_records('integration-sprint-0001')) <> 1 THEN
     RAISE EXCEPTION 'GUARDIAN audit record did not persist';
   END IF;
+END
+$service_role$;
+RESET ROLE;
 
-  INSERT INTO public.memberships(user_id,role) VALUES (v_owner,'owner');
+-- Exercise owner-authenticated command enqueue under the actual authenticated role.
+INSERT INTO public.memberships(user_id,role)
+VALUES ('11111111-1111-4111-8111-111111111111','owner');
+SET ROLE authenticated;
+DO $authenticated$
+DECLARE
+  v_command uuid;
+BEGIN
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
-  PERFORM set_config('request.jwt.claim.sub',v_owner::text,true);
-  v_command := public.evo_enqueue_workspace_command('dmp_start',jsonb_build_object('sprintId','integration-sprint-0001'));
+  PERFORM set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+  v_command := public.evo_enqueue_workspace_command(
+    'dmp_start',jsonb_build_object('sprintId','integration-sprint-0001')
+  );
+  INSERT INTO pg_temp.dmp_test_state(command_id) VALUES (v_command);
+END
+$authenticated$;
+RESET ROLE;
 
+-- The Codespace lane must not claim the owner command; the hosted lane must.
+SET ROLE service_role;
+DO $controller$
+DECLARE
+  v_claim jsonb;
+  v_command uuid;
+BEGIN
   PERFORM set_config('request.jwt.claim.role','service_role',true);
+  SELECT command_id INTO v_command FROM pg_temp.dmp_test_state;
   v_claim := public.evo_claim_command();
   IF v_claim IS NOT NULL THEN
     RAISE EXCEPTION 'Codespace lane claimed a hosted DMP command';
@@ -106,11 +137,14 @@ BEGIN
     RAISE EXCEPTION 'Hosted controller did not claim the owner DMP command';
   END IF;
 END
-$assert$;
+$controller$;
+RESET ROLE;
 
+-- Direct execution of service-only DMP persistence RPCs must fail as authenticated.
 SET ROLE authenticated;
 DO $denial$
 BEGIN
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
   BEGIN
     PERFORM public.evo_create_dmp_sprint('{}'::jsonb);
     RAISE EXCEPTION 'authenticated role unexpectedly executed service-only DMP RPC';
@@ -120,4 +154,4 @@ END
 $denial$;
 RESET ROLE;
 
-SELECT 'DMP migrations and role/routing integration checks passed' AS result;
+SELECT 'DMP migrations and real PostgreSQL role/routing integration checks passed' AS result;
