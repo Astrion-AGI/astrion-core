@@ -21,7 +21,7 @@ export class DualMissionSprintStore {
   }
 
   async rpc(name, payload) {
-    if (!["evo_create_dmp_sprint", "evo_get_dmp_sprint", "evo_update_dmp_sprint"].includes(name)) {
+    if (!["evo_create_dmp_sprint", "evo_get_dmp_sprint", "evo_update_dmp_sprint", "evo_list_active_dmp_sprints"].includes(name)) {
       throw new Error("Unsupported DMP sprint storage operation.");
     }
     const body = JSON.stringify(payload);
@@ -60,6 +60,13 @@ export class DualMissionSprintStore {
     return this.rpc("evo_create_dmp_sprint", { p_snapshot: snapshot });
   }
 
+  async listActive(limit = 10) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("DMP active sprint limit must be between 1 and 50.");
+    const rows = await this.rpc("evo_list_active_dmp_sprints", { p_limit: limit });
+    if (!Array.isArray(rows)) throw new Error("DMP active sprint listing returned an invalid result.");
+    return rows.filter(row => row && row.snapshot?.sprintId && row.requested_by === row.snapshot.ownerId);
+  }
+
   async get(sprintId, ownerId) {
     if (!ID.test(sprintId || "") || !UUID.test(ownerId || "")) throw new Error("A valid sprint ID and owner UUID are required.");
     const row = await this.rpc("evo_get_dmp_sprint", { p_sprint_id: sprintId });
@@ -85,7 +92,7 @@ export class DualMissionSprintStore {
 
 export const DMP_SPRINT_STORE_POLICY = Object.freeze({
   maxSnapshotBytes: MAX_BODY_BYTES,
-  operations: ["create", "get", "save"],
+  operations: ["create", "get", "save", "listActive"],
   concurrency: "database compare-and-swap revision",
   ownerScoped: true,
   productionMigrationApplied: false
