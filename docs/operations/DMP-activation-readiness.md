@@ -65,9 +65,16 @@ recovered migration names are present in the live database:
 - `public.evo_claim_engineering_task(text)` and
   `public.evo_heartbeat_engineering_task(text,text)` exist.
 - `public.evo_authorize_hosted_worker_wake(uuid)` exists.
-- The live command constraint preserves terminal audit rows for retired
-  `workspace_apply`/`workspace_test` commands while not permitting them as
-  new queued/running work.
+- The live command constraint currently includes
+  `workspace_apply`/`workspace_test` in its main allowlist **and** has a
+  separate terminal-only clause. The main allowlist makes that terminal-only
+  clause ineffective, so new queued/running rows are still permitted. The
+  live `evo_enqueue_workspace_command` allowlist also still accepts both.
+- The repository migration
+  `20261227131000_evo_racing_dispatch_queue_constraint.sql` contains the same
+  contradiction despite its terminal-only comment. The staged DMP migration
+  removes both commands from the active allowlist and enqueue RPC while
+  preserving the separate terminal-state clause for audit reads.
 - The live `evo_enqueue_workspace_command(text,jsonb)` function currently
   **does contain an implicit `codespaces_start` insert** for certain ordinary
   commands. This contradicts the intended effect of
