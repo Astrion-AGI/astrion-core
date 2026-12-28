@@ -1,4 +1,5 @@
 import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
+import { screenProviderContent } from "../security/provider-guardian.mjs";
 
 const PROVIDERS = Object.freeze({
   openai: {
@@ -196,15 +197,16 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
     throw new TypeError("Model input must be serializable.");
   }
   if (typeof rawInput !== "string") throw new TypeError("Model input must be serializable.");
-  const guardedInput = evaluateAiProposal({
-    provider,
-    action: "summarize",
-    source: "document",
-    content: rawInput,
-  });
-  if (guardedInput.decision !== "allow_untrusted_data" || !("content" in guardedInput) || typeof guardedInput.content !== "string") {
-    throw new Error("AI Security Guardian blocked provider input: " + guardedInput.reason + ".");
-  }
+  const coreProvider = ["groq", "openrouter", "clod", "cloudflare"].includes(provider);
+  const guardedInput = coreProvider
+    ? await screenProviderContent({ provider, phase: "input", content: rawInput })
+    : (() => {
+        const result = evaluateAiProposal({ provider, action: "summarize", source: "document", content: rawInput });
+        if (result.decision !== "allow_untrusted_data" || typeof result.content !== "string") {
+          throw new Error("AI Security Guardian blocked provider input: " + result.reason + ".");
+        }
+        return { content: result.content, sourceHash: null };
+      })();
   const request = buildProviderRequest({ provider, apiKey, model, instructions, input: guardedInput.content, signal, maxOutputTokens, responseSchema, env });
   const response = await fetchImpl(request.url, request.options);
   if (!response.ok) {
@@ -275,13 +277,14 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
     error.statusCode = 502;
     throw error;
   }
-  const guardedOutput = evaluateAiProposal({
-    provider,
-    action: "classify",
-    source: "model",
-    content: output,
-  });
-  if (guardedOutput.decision !== "allow_untrusted_data" || !("content" in guardedOutput) || typeof guardedOutput.content !== "string") {
+  if (coreProvider) {
+    const guardedOutput = await screenProviderContent({
+      provider, phase: "output", content: output, sourceHash: guardedInput.sourceHash
+    });
+    return guardedOutput.content;
+  }
+  const guardedOutput = evaluateAiProposal({ provider, action: "classify", source: "model", content: output });
+  if (guardedOutput.decision !== "allow_untrusted_data" || typeof guardedOutput.content !== "string") {
     throw new Error("AI Security Guardian blocked provider output: " + guardedOutput.reason + ".");
   }
   return guardedOutput.content;
