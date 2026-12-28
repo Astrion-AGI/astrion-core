@@ -359,11 +359,11 @@ test("routes every core provider input and output through GUARDIAN with hash-lin
         fetchImpl: async () => ({
           ok: true,
           json: async () => provider === "cloudflare"
-            ? { result: { choices: [{ message: { content: "{\\"status\\":\\"screened\\"}" } }] } }
-            : { choices: [{ message: { content: "{\\"status\\":\\"screened\\"}" } }] }
+            ? { result: { choices: [{ message: { content: "{\"status\":\"screened\"}" } }] } }
+            : { choices: [{ message: { content: "{\"status\":\"screened\"}" } }] }
         })
       });
-      assert.equal(output, "{\\"status\\":\\"screened\\"}");
+      assert.equal(output, "{\"status\":\"screened\"}");
     }
     const verified = await store.verify();
     assert.equal(verified.valid, true);
