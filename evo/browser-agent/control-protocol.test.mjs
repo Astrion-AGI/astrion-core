@@ -386,7 +386,7 @@ test("DMP commands are routed exclusively through the authenticated hosted-contr
   const commands = ["dmp_start", "dmp_resume", "dmp_status", "engineering_task_read"];
   const retireStart = sql.indexOf("UPDATE private.evo_control_commands");
   assert.notEqual(retireStart, -1, "legacy command retirement update must exist");
-  const retireEnd = sql.indexOf(";", retireStart);
+  const retireEnd = sql.indexOf("\n\nALTER TABLE private.evo_control_commands", retireStart);
   assert.notEqual(retireEnd, -1, "legacy command retirement update must terminate");
   const retireBlock = sql.slice(retireStart, retireEnd);
   assert.ok(retireBlock.includes("SET status = 'failed'"));
