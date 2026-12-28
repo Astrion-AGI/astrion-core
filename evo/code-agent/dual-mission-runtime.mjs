@@ -4,6 +4,7 @@ import { verifyDmpGuardianReceipt } from "../security/dmp-guardian.mjs";
 const TRACKS = new Set(["founder_delivery", "agent_improvement"]);
 const TASK_STATES = new Set(["queued", "leased", "running", "checkpointed", "completed", "blocked", "failed"]);
 const ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
+const HASH = /^[a-f0-9]{64}$/;
 const MAX_TASKS = 200;
 const MAX_CLAIMS = 16;
 const MAX_EVENTS = 1000;
@@ -51,6 +52,7 @@ function normalizeTask(task, track, now) {
     maxAttempts,
     lease: null,
     checkpoint: null,
+    guardianReceipt: null,
     artifactRefs: [],
     testEvidence: [],
     createdAt: now,
@@ -118,6 +120,12 @@ function assertSprint(sprint) {
   const ids = new Set();
   for (const task of sprint.tasks) {
     if (!ID.test(task.taskId) || ids.has(task.taskId) || !TRACKS.has(task.track) || !TASK_STATES.has(task.status)) throw new Error("Sprint contains an invalid or duplicate task.");
+    if (task.status === "completed" && (!task.guardianReceipt ||
+        task.guardianReceipt.schemaVersion !== 1 || task.guardianReceipt.sprintId !== sprint.sprintId ||
+        task.guardianReceipt.taskId !== task.taskId || task.guardianReceipt.track !== task.track ||
+        !HASH.test(task.guardianReceipt.auditRecordHash || ""))) {
+      throw new Error("A completed DMP task must retain its task-bound GUARDIAN audit receipt.");
+    }
     ids.add(task.taskId);
   }
   assertAcyclic(sprint.tasks);
@@ -301,7 +309,7 @@ export function verifySprintCheckpoint(task) {
   return typeof task.checkpoint.sourceHash === "string" && task.checkpoint.sourceHash === hash(task.checkpoint.data);
 }
 
-function applySprintTaskTransition(snapshot, { taskId, workerId, leaseToken, to, message, evidence = null, now = Date.now() }) {
+function applySprintTaskTransition(snapshot, { taskId, workerId, leaseToken, to, message, evidence = null, guardianReceipt = null, now = Date.now() }) {
   assertSprint(snapshot);
   if (!["running", "completed", "blocked", "failed"].includes(to)) throw new Error("Unsupported sprint task transition.");
   const next = clone(snapshot);
@@ -309,8 +317,16 @@ function applySprintTaskTransition(snapshot, { taskId, workerId, leaseToken, to,
   if (!task || !active(task) || task.lease?.workerId !== workerId || task.lease?.token !== leaseToken || task.lease.expiresAt <= now) {
     throw new Error("A current, unexpired task lease is required for this transition.");
   }
-  if (to === "completed" && (!evidence || typeof evidence !== "object" || !Array.isArray(evidence.tests) || evidence.tests.length === 0)) {
-    throw new Error("Task completion requires test evidence; this is not GUARDIAN approval.");
+  if (to === "completed") {
+    if (!evidence || typeof evidence !== "object" || !Array.isArray(evidence.tests) || evidence.tests.length === 0) {
+      throw new Error("Task completion requires test evidence; this is not GUARDIAN approval.");
+    }
+    if (!guardianReceipt || guardianReceipt.schemaVersion !== 1 || guardianReceipt.sprintId !== next.sprintId ||
+        guardianReceipt.taskId !== task.taskId || guardianReceipt.track !== task.track ||
+        !HASH.test(guardianReceipt.auditRecordHash || "")) {
+      throw new Error("Task completion requires its verified, task-bound GUARDIAN receipt.");
+    }
+    task.guardianReceipt = clone(guardianReceipt);
   }
   task.status = to;
   if (to !== "running") task.lease = null;
@@ -334,9 +350,10 @@ export async function completeSprintTask(snapshot, args) {
   assertSprint(snapshot);
   const task = snapshot.tasks.find(item => item.taskId === args?.taskId);
   if (!task) throw new Error("DMP task was not found in this sprint.");
-  await verifyDmpGuardianReceipt(args.guardianReceipt, { task, evidence: args.evidence });
+  await verifyDmpGuardianReceipt(args.guardianReceipt, { task, evidence: args.evidence, auditStore: args.auditStore });
   return applySprintTaskTransition(snapshot, {
     ...args,
+    guardianReceipt: args.guardianReceipt,
     to: "completed",
     message: args.message ?? "GUARDIAN verified test evidence and the task is complete."
   });
@@ -419,6 +436,18 @@ export function createDmpSprintFromFounderTask({
     skippedAgentRoles: mission.skippedRoles,
     nextRotationCursor: mission.rotationCursor
   });
+}
+
+export async function verifyPersistedSprintCompletionReceipts(snapshot, auditStore) {
+  assertSprint(snapshot);
+  const completed = snapshot.tasks.filter(task => task.status === "completed");
+  if (completed.length === 0) return { valid: true, count: 0 };
+  if (!auditStore) throw new Error("GUARDIAN audit storage is required to revalidate persisted completion receipts.");
+  for (const task of completed) {
+    const evidence = task.testEvidence?.at(-1);
+    await verifyDmpGuardianReceipt(task.guardianReceipt, { task, evidence, auditStore });
+  }
+  return { valid: true, count: completed.length };
 }
 
 export function verifySprintSnapshot(snapshot) {
