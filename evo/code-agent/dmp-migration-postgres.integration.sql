@@ -113,9 +113,6 @@ BEGIN
     RAISE EXCEPTION 'DMP append-only event history mutation unexpectedly succeeded';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
-  IF (SELECT count(*) FROM private.evo_dmp_sprint_events WHERE sprint_id='integration-sprint-0001') <> 2 THEN
-    RAISE EXCEPTION 'DMP event ledger did not retain exactly the two immutable events';
-  END IF;
   v_audit := public.evo_append_dmp_guardian_audit(
     'integration-sprint-0001','GENESIS',
     jsonb_build_object('sprintId','integration-sprint-0001','previousHash','GENESIS'),
@@ -141,6 +138,15 @@ BEGIN
 END
 $service_role$;
 RESET ROLE;
+
+-- Verify append-only event persistence as the isolated fixture's database owner.
+DO $event_ledger$
+BEGIN
+  IF (SELECT count(*) FROM private.evo_dmp_sprint_events WHERE sprint_id='integration-sprint-0001') <> 2 THEN
+    RAISE EXCEPTION 'DMP event ledger did not retain exactly the two immutable events';
+  END IF;
+END
+$event_ledger$;
 
 -- Exercise owner-authenticated command enqueue under the actual authenticated role.
 INSERT INTO public.memberships(user_id,role)
