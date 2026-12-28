@@ -179,3 +179,18 @@ test("rechecks cross-track resource conflicts after claiming the founder task", 
   assert.deepEqual(result.claimed.map(item => item.track), ["founder_delivery"]);
   assert.equal(result.sprint.tasks.find(task => task.track === "agent_improvement").status, "queued");
 });
+
+test("binds persistent sprint ownership to a valid founder UUID", () => {
+  const value = createDualMissionSprint({
+    sprintId: "dmp-sprint-owner-01",
+    ownerId: "00000000-0000-4000-8000-000000000001",
+    founderMission: { missionId: "founder-mission-owner", tasks: [{ taskId: "founder-task-owner", objective: "Owner-bound task." }] },
+    agentImprovementMission: { missionId: "agent-maintenance-owner", tasks: [{ taskId: "agent-task-owner", objective: "Maintenance task.", agentRole: "FORGE" }] }
+  });
+  assert.equal(value.ownerId, "00000000-0000-4000-8000-000000000001");
+  assert.throws(() => createDualMissionSprint({
+    sprintId: "dmp-sprint-owner-02", ownerId: "not-a-uuid",
+    founderMission: { missionId: "founder-mission-owner2", tasks: [{ taskId: "founder-task-owner2", objective: "Task." }] },
+    agentImprovementMission: { missionId: "agent-maintenance-owner2", tasks: [{ taskId: "agent-task-owner2", objective: "Task.", agentRole: "FORGE" }] }
+  }), /valid UUID/);
+});
