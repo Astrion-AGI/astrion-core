@@ -83,7 +83,7 @@ static func sample_at_distance(route: Dictionary, distance: float) -> Dictionary
 	var low := 0
 	var high := points.size()
 	while low < high:
-		var middle := (low + high) / 2
+		var middle := int((low + high) / 2.0)
 		if float(cumulative[middle + 1]) <= wrapped_distance:
 			low = middle + 1
 		else:
@@ -93,6 +93,8 @@ static func sample_at_distance(route: Dictionary, distance: float) -> Dictionary
 	var segment_start: float = cumulative[sample_index]
 	var segment_length: float = float(cumulative[sample_index + 1]) - segment_start
 	var segment_t := clampf((wrapped_distance - segment_start) / maxf(segment_length, 0.001), 0.0, 1.0)
+	var start_point: Vector3 = points[sample_index]
+	var end_point: Vector3 = points[next_index]
 	var tangent: Vector3 = route["tangents"][sample_index].lerp(route["tangents"][next_index], segment_t).normalized()
 	var side: Vector3 = route["sides"][sample_index].lerp(route["sides"][next_index], segment_t).normalized()
 	var normal: Vector3 = route["normals"][sample_index].lerp(route["normals"][next_index], segment_t).normalized()
@@ -102,7 +104,7 @@ static func sample_at_distance(route: Dictionary, distance: float) -> Dictionary
 		"sample_index": sample_index,
 		"next_sample_index": next_index,
 		"segment_t": segment_t,
-		"position": (points[sample_index] as Vector3).lerp(points[next_index], segment_t),
+		"position": start_point.lerp(end_point, segment_t),
 		"tangent": tangent,
 		"side": side,
 		"normal": normal,
