@@ -155,3 +155,50 @@ test("persists expired-lease recovery even when the retry budget leaves no runna
   assert.equal(recovered.recoveredExpiredLeases, 2);
   assert.ok(row.snapshot.tasks.every(task => task.status === "blocked" && task.lease === null));
 });
+
+test("one owner's failed sprint does not starve later owners in the recovery batch", async () => {
+  const secondOwner = "00000000-0000-4000-8000-000000000002";
+  const second = createDualMissionSprint({
+    sprintId: "dmp-worker-second-owner",
+    ownerId: secondOwner,
+    maxConcurrency: 2,
+    founderMission: { missionId: "dmp-second-founder", tasks: [{ taskId: "dmp-second-founder-task", kind: "founder_task", objective: "Founder." }] },
+    agentImprovementMission: { missionId: "dmp-second-agent", tasks: [{ taskId: "dmp-second-agent-task", kind: "agent_task", objective: "Maintenance.", agentRole: "FORGE" }] }
+  });
+  const row = { requested_by: secondOwner, revision: 0, snapshot: second };
+  const store = {
+    async listActive() {
+      return [
+        { requested_by: owner, snapshot: { sprintId: "dmp-worker-sprint-001", ownerId: owner } },
+        structuredClone(row)
+      ];
+    },
+    async get(id, requestedOwner) {
+      if (requestedOwner === owner) throw new Error("temporary storage outage");
+      return structuredClone(row);
+    },
+    async save(next, expectedRevision) {
+      if (row.revision !== expectedRevision) throw new Error("DMP sprint revision conflict");
+      row.snapshot = structuredClone(next); row.revision = next.revision; return structuredClone(row);
+    }
+  };
+  const hashes = new Set(); let count = 0;
+  const auditStore = {
+    async append() { const recordHash = String(++count).padStart(64, "0"); hashes.add(recordHash); return { recordHash }; },
+    async verify() { return { valid: true, count }; },
+    async hasRecordHash(value) { return hashes.has(value); }
+  };
+  const result = await runActiveDmpSprints({
+    store, workerId: "dmp-batch-worker",
+    handlers: {
+      founder_task: async () => ({ status: "completed", evidence: { tests: [{ name: "founder", status: "passed" }] } }),
+      agent_task: async () => ({ status: "completed", evidence: { tests: [{ name: "agent", status: "passed" }] } })
+    },
+    guardianAuditStore: auditStore,
+    maxSprintsPerCycle: 2,
+    now
+  });
+  assert.equal(result.processed, 2);
+  assert.equal(result.outcomes[0].status, "blocked");
+  assert.equal(result.outcomes[1].completed, 2);
+});
