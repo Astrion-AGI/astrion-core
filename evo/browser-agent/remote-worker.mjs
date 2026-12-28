@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createPinnedConnectProxy } from "./remote-proxy.mjs";
 import { validateRemoteUrl } from "./remote-policy.mjs";
@@ -114,6 +115,8 @@ try {
       const safeCanonical = await validateRemoteUrl(canonicalUrl);
       const pageRecord = {
         title: snapshot.title,
+        fetchedAt: new Date().toISOString(),
+        contentSha256: createHash("sha256").update(snapshot.text, "utf8").digest("hex"),
         url: finalUrl.href,
         canonicalUrl: safeCanonical.href,
         description: snapshot.description,
@@ -122,7 +125,8 @@ try {
         textCharacters: snapshot.text.length,
         httpStatus: response?.status() ?? null,
         contentType,
-        discoveredFrom: next.source
+        discoveredFrom: next.source,
+        discoveredByLinkText: next.anchorText || null
       };
       pages.push(pageRecord);
       totalTextChars += snapshot.text.length;
