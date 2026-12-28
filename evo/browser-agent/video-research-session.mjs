@@ -155,7 +155,7 @@ export async function runVideoResearchSession({
         viewCount: youtube?.viewCount || 0,
         category: youtube?.category || "",
         publishedAt: youtube?.publishedAt || "",
-        isLive: youtube?.isLive || !Number.isFinite(Number(signals.videoState?.duration)),
+        isLive: Boolean(youtube?.isLive || (signals.videoState && !Number.isFinite(Number(signals.videoState.duration)))),
         thumbnail: signals.image || "",
         captionLanguages: (youtube?.captionTracks || []).map(track => ({ languageCode: track.languageCode, name: track.name }))
       };
