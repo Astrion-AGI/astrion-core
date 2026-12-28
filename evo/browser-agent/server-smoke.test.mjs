@@ -30,6 +30,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       CODESPACE_NAME: `astrion-ci-${port}`,
       GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev",
       ASTRION_OPENROUTER_API_KEY: "test-openrouter-secret-never-return-this",
+      ASTRION_EVO_TEST_MODE: "true",
       ASTRION_EVO_FREE_PROVIDER: "openrouter",
       ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true"
     },
@@ -233,12 +234,18 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     });
     assert.equal(videoResearchWithoutCsrf.status, 403, "Video research must require authenticated CSRF proof.");
 
-    const invalidVideoResearch = await fetch(base + "/video-research", {
+    const videoResearchResponse = await fetch(base + "/video-research", {
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
-      body: JSON.stringify({ targetUrl: "https://example.com", maxVideos: 1 })
+      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=6w_wqzocNpQ", maxVideos: 1 })
     });
-    assert.equal(invalidVideoResearch.status, 400, "Video research must reject non-video public URLs before navigation.");
+    const videoResearchText = await videoResearchResponse.text();
+    assert.equal(videoResearchResponse.status, 200, videoResearchText);
+    const videoResearchResult = JSON.parse(videoResearchText);
+    assert.equal(videoResearchResult.product, "ASTRION E.V.O. Video Gameplay Research");
+    assert.equal(videoResearchResult.discovery.candidateVideos, 1, "A direct public YouTube URL must enter the video research pipeline.");
+    assert.ok(Array.isArray(videoResearchResult.videos) && Array.isArray(videoResearchResult.frameEvidence));
+    assert.ok(videoResearchResult.analysis.status === "disabled_in_test_mode" || videoResearchResult.analysis.status === "insufficient_media", "Automated video smoke tests must never call an external AI provider.");
     assert.match(researchResult.pages[0].contentSha256, /^[a-f0-9]{64}$/);
     for (const field of ["metadata", "headings", "tables", "structuredData"]) assert.ok(Array.isArray(researchResult.pages[0][field]));
 
