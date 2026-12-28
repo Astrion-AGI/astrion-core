@@ -96,9 +96,11 @@ recovered migration names are present in the live database:
   hosted-controller allowlists. Regression tests cover these invariants.
 
 These checks establish that several historical migration effects exist, but
-also expose a later replacement regression. The remaining version-prefix
-differences and the second racing-dispatch ledger row still require
-reconciliation.
+also expose a later replacement regression. The racing duplicate's exact SQL
+identity is now established from stored statements. Of the 14 version-prefix
+mismatches, 13 applied SQL bodies map to their repository files; the remaining
+engineering-task-store file has an appended SQL section whose provenance is
+still unresolved.
 
 ### Remaining ledger/repository discrepancies
 
@@ -113,8 +115,14 @@ Three repository migration names are not recorded in the live ledger:
 (`dmp_dual_mission_sprints`, `dmp_hosted_command_lane`). The latter two
 are intentionally unapplied.
 
-Fourteen shared migration names still have version-prefix differences between
-the live ledger and repository filenames. These include `initial_tenant_core`,
+Fourteen shared migration names have version-prefix differences between
+the live ledger and repository filenames. A direct comparison against the
+ledger's stored `statements` arrays now maps 13 of these 14 rows to their
+repository SQL (allowing for comments and terminal-newline differences).
+The remaining `evo_engineering_task_store` row is an exact prefix match, but
+the current repository file contains an additional 1,635-character SQL
+section after the applied statement; that appended section's provenance still
+needs explanation. These include `initial_tenant_core`,
 `security_hardening`, `evo_shared_core`,
 `evo_supervised_browser_commands`, `evo_github_readonly_commands`,
 `evo_engineering_task_store`, `evo_hosted_agent_command_lane`,
@@ -162,7 +170,8 @@ create a Supabase branch/project without explicit cost approval.
 ## Release sequence
 
 1. Recover historical migration SQL (the seven live-only files are now
-   restored) and reconcile the remaining version and duplicate-ledger identities.
+   restored), retain the proven racing duplicate as historical evidence, and
+   explain the appended SQL section in the engineering-task-store file.
 2. Establish encrypted off-site logical backups and complete an isolated restore.
 3. Run DMP migration security checks against an isolated database.
 4. Obtain explicit owner approval for the production DMP migration.
@@ -322,3 +331,30 @@ matching `20261227131000_evo_racing_dispatch_queue_constraint.sql`.
 This identifies the exact SQL body for each racing ledger row. It proves the
 hosted-racing migration was recorded twice, but not why the second application
 occurred. Preserve all three rows; do not rewrite migration metadata.
+
+
+## Stored-statement reconciliation — 2026-12-28
+
+The live Supabase migration ledger was queried read-only for its stored
+`statements` arrays. Each of the 14 shared name pairs with differing version
+prefixes was compared against its current repository migration file. Thirteen
+rows match the stored applied SQL after accounting for comments and/or a
+terminal newline. No ledger version or name was changed.
+
+The sole partial match is:
+
+- Live row: `20261223224328 / evo_engineering_task_store`.
+- Repository file: `20261223220500_evo_engineering_task_store.sql`.
+- The live `statements[1]` value is an exact 9,536-character prefix of the
+  current 11,171-character repository file. The repository file contains an
+  additional 1,635-character SQL section after the applied statement.
+- The appended section begins with a comment about aligning authenticated
+  command polling with the complete owner queue. It is not present in the
+  stored statements for version `20261223224328`. Its provenance must be
+  checked against the other ledger rows and live function definitions before
+  treating the full current file as the originally applied migration.
+
+This narrows migration-history reconciliation to one file-content drift
+question plus the known live regression in the hosted-racing function. The
+14 version-prefix differences themselves are not a reason to rewrite or
+replay migrations. Preserve the production ledger unchanged.
