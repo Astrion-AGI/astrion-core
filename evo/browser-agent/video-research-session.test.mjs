@@ -49,6 +49,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
     }
   };
   const videoPage = {
+    url() { return targetUrl; },
     async goto() { return { status: () => 200 }; },
     async waitForTimeout() {},
     async evaluate() { return signals; },
@@ -56,6 +57,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
     async close() {}
   };
   const captionPage = {
+    url() { return "https://www.youtube.com/api/timedtext?v=abcDEF12345"; },
     async goto() {
       return {
         ok: () => true,
