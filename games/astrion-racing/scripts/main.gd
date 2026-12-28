@@ -3666,9 +3666,9 @@ static func calculate_sector_delta(live_time: float, best_time: float) -> float:
 	return live_time - best_time
 
 static func format_sector_delta(live_time: float, best_time: float) -> String:
-	var delta := calculate_sector_delta(live_time, best_time)
-	if delta < -0.999:
+	if live_time < 0.0 or best_time < 0.0:
 		return "--"
+	var delta := calculate_sector_delta(live_time, best_time)
 	var sign := "+" if delta >= 0.0 else "-"
 	return sign + String.num(absf(delta), 2)
 
