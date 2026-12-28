@@ -409,4 +409,7 @@ test("DMP commands are routed exclusively through the authenticated hosted-contr
   assert.match(enqueue, /role = 'owner'/);
   assert.match(wake, /requested_by = caller/);
   assert.match(wake, /status = 'queued'/);
+  const retryableReads = hostedClaim.split("retryable_reads text[]")[1]?.split("]::text[]")[0] ?? "";
+  assert.doesNotMatch(retryableReads, /dmp_(?:start|resume|status)/,
+    "DMP commands must not be replayed automatically after an ambiguous worker failure.");
 });
