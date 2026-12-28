@@ -16,6 +16,7 @@ import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard
 import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
+import { classifyResearchAccess } from "./research-crawler.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -198,7 +199,6 @@ async function inspect() {
       disabled: !!e.disabled
     }));
     const text = clip(contentRoot?.innerText, 12000);
-    const accessStatus = /unusual traffic|verify (that )?you(?:'| a)re human|captcha|automated requests|robot check|bot detection|security challenge|access denied/i.test(text.slice(0,1800)) ? "challenge" : "accessible";
     return {
       title: document.title, url: location.href, accessStatus,
       description: clip(document.querySelector('meta[name="description"]')?.content,500),
@@ -209,6 +209,7 @@ async function inspect() {
       metadata, headings, tables, structuredData, text, links, buttons, fields
     };
   });
+  snapshot.accessStatus = classifyResearchAccess({ text: snapshot.text });
   return snapshot;
 }
 async function locatorFor(p, target, kind) {
