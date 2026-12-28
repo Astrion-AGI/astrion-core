@@ -272,4 +272,6 @@ test("DMP creates both missions from one founder task and automatically selects 
   assert.equal(result.selectedAgentRole, "EVO_CODE");
   assert.deepEqual(result.skippedAgentRoles, [{ role: "NOVA", reason: "documented_only" }]);
   assert.equal(result.sprint.rotationCursor, 0);
+  assert.equal(result.sprint.agentImprovementSelection.selectedRole, "EVO_CODE");
+  assert.equal(result.sprint.agentImprovementSelection.registryRevision, 1);
 });
