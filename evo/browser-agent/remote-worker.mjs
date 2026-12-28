@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createPinnedConnectProxy } from "./remote-proxy.mjs";
 import { validateRemoteUrl } from "./remote-policy.mjs";
-import { buildResearchSeeds, clampResearchLimits, normalizeResearchUrl, selectResearchLinks } from "./research-crawler.mjs";
+import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, normalizeResearchUrl, selectResearchLinks } from "./research-crawler.mjs";
 
 const { maxPages, maxTextChars } = clampResearchLimits(
   process.env.EVO_MAX_PAGES || 5,
@@ -129,7 +129,7 @@ try {
       }, Math.min(remaining, 12000));
 
       const searchEngine = next.searchEngine || (next.source.endsWith("_search") ? next.source : null);
-      const accessStatus = /unusual traffic|verify (that )?you(?:'| a)re human|captcha|automated requests|robot check|bot detection|security challenge|access denied/i.test(snapshot.text.slice(0, 1800)) ? "challenge" : "accessible";
+      const accessStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: snapshot.text });
       const canonicalUrl = normalizeResearchUrl(snapshot.canonical, finalUrl.href) || finalUrl.href;
       const safeCanonical = await validateRemoteUrl(canonicalUrl);
       const pageRecord = {
