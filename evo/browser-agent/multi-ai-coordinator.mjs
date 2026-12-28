@@ -380,10 +380,12 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     }
   };
   try {
+    const guardianReceipts = [];
+    const collectGuardianReceipt = receipt => guardianReceipts.push(receipt);
     let planRaw = await requestModelPlan({
       provider: "groq", model: groq.model, instructions: PLANNER_INSTRUCTIONS + domainGuidance,
       input: { task: safeTask, role: "planner" }, fetchImpl: timedFetch, signal: controller.signal,
-      maxOutputTokens: 4096, env, guardianSourceHash: taskSourceHash
+      maxOutputTokens: 4096, env, guardianSourceHash: taskSourceHash, onGuardianReceipt: collectGuardianReceipt
     });
     let normalizedPlanner;
     let plannerRepairAttempted = false;
@@ -398,7 +400,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
         input: { task: safeTask, role: "planner_repair", repairReason: String(reason).slice(0, 300),
           requiredFields: ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"],
           priorOutput: previousOutput },
-        fetchImpl: timedFetch, signal: controller.signal, maxOutputTokens: 4096, env, guardianSourceHash: taskSourceHash
+        fetchImpl: timedFetch, signal: controller.signal, maxOutputTokens: 4096, env, guardianSourceHash: taskSourceHash, onGuardianReceipt: collectGuardianReceipt
       });
       plannerRepairAttempted = true;
       normalizedPlanner = normalizePlannerOutput(guarded(planRaw, "groq", "model"));
@@ -461,7 +463,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
           plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields } },
         fetchImpl: timedFetch, signal: controller.signal, env,
         maxOutputTokens: spec.provider === "openrouter" ? 3000 : 1200,
-        guardianSourceHash: taskSourceHash
+        guardianSourceHash: taskSourceHash, onGuardianReceipt: collectGuardianReceipt
       })
     ));
     const completedReviews = {};
@@ -524,9 +526,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     const finalAudit = completedReviews.cloudflare;
     const guardianPanel = assertGuardianPanel({
       sourceHash: taskSourceHash,
-      contributions: ["groq", "openrouter", "clod", "cloudflare"].map(provider => ({
-        provider, sourceHash: taskSourceHash, guardianDecision: "allow_untrusted_data"
-      }))
+      contributions: guardianReceipts
     });
     const decision = resolveCoordinatorDecision({ review, audit, finalAudit, plannerMissingFields });
     const record = {
