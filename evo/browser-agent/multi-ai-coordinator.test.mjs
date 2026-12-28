@@ -444,3 +444,47 @@ test("starts all three independent reviewers concurrently after the Groq plan", 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test("keeps independent providers working when OpenRouter is rate-limited and leaves the task pending", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astrion-provider-degraded-"));
+  const store = createCoordinatorStore({
+    filePath: path.join(dir, "ledger.jsonl"),
+    usagePath: path.join(dir, "clod-usage.jsonl"),
+    cloudflareUsagePath: path.join(dir, "cloudflare-usage.jsonl")
+  });
+  const calls = [];
+  try {
+    const result = await coordinateTask({
+      task: { domain: "finance", objective: "Assess a new ASTRION operating-cost opportunity" },
+      env, store,
+      fetchImpl: async (url, options) => {
+        calls.push(url);
+        const index = calls.length;
+        if (url.includes("openrouter.ai")) {
+          return {
+            ok: false, status: 429,
+            headers: { get: name => name.toLowerCase() === "retry-after" ? "60" : null },
+            json: async () => ({ error: { code: "rate_limit_exceeded", message: "Too many requests" } })
+          };
+        }
+        const output = index <= 2 ? plan : index === 4 ? audit : finalAudit;
+        return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] }) };
+      }
+    });
+    assert.equal(calls.length, 5);
+    assert.equal(result.status, "awaiting_provider_review");
+    assert.equal(result.decision.status, "awaiting_provider_review");
+    assert.equal(result.decision.unanimousModelVote, false);
+    assert.equal(result.decision.pendingProviders[0].provider, "openrouter");
+    assert.equal(result.decision.pendingProviders[0].failureClass, "temporary_rate_limit");
+    assert.equal(result.decision.pendingProviders[0].retryAfterMs, 60000);
+    assert.equal(result.workers.auditor.status, "completed");
+    assert.equal(result.workers.finalAuditor.status, "completed");
+    assert.equal(result.workers.reviewer.status, "pending");
+    assert.deepEqual(result.authority, { mayExecute: false, mayWriteFiles: false, mayApprove: false, requiresOwnerApproval: true });
+    assert.equal((await store.list())[0].status, "awaiting_provider_review");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
