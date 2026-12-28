@@ -177,6 +177,22 @@ jobs:
           fi
           grep -F "ASTRION scenery batch planner regression checks passed" /tmp/godot-scenery-batches.log
 
+      - name: Validate runtime circuit scene composition
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/track_factory_runtime_regression.gd 2>&1 | tee /tmp/godot-track-factory-runtime.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Runtime track factory regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|TrackFactoryRuntime regression failed' /tmp/godot-track-factory-runtime.log; then
+            echo "::error::Godot reported a runtime track factory failure"
+            exit 1
+          fi
+          grep -F "ASTRION runtime track factory regression checks passed" /tmp/godot-track-factory-runtime.log
+
       - name: Run deterministic whole-race simulation
         shell: bash
         run: |
