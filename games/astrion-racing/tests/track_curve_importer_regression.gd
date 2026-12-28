@@ -34,6 +34,11 @@ func _run_regressions() -> void:
 	_assert(not Importer.build(short_curve, 18.0)["valid"], "Curves with too few control points must be rejected.")
 	_assert(not Importer.build(curve, 18.0, 0.1)["valid"], "Undersized sample spacing must be rejected.")
 	_assert(not Importer.build(curve, 18.0, 21.0)["valid"], "Oversized sample spacing must be rejected.")
+	var near_finish: Array[float] = [length - 0.01]
+	var near_finish_result: Dictionary = Importer.build(curve, 18.0, 4.0, near_finish)
+	_assert(near_finish_result["valid"], "A marker immediately before the finish seam must remain on the final sample.")
+	if near_finish_result["valid"]:
+		_assert(near_finish_result["definition"]["checkpoints"][0] == near_finish_result["sample_count"] - 1, "Near-finish markers must not wrap to sample zero.")
 	var bad_marker: Array[float] = [length + 1.0]
 	_assert(not Importer.build(curve, 18.0, 4.0, bad_marker)["valid"], "Out-of-route checkpoint distances must be rejected.")
 	var duplicate_markers: Array[float] = [10.0, 10.0]
