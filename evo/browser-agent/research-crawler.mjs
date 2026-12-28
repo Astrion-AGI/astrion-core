@@ -1,0 +1,47 @@
+const TRACKING_PARAMETERS = /^(utm_[a-z0-9_]+|fbclid|gclid|mc_cid|mc_eid|ref_src)$/i;
+const NON_HTML_SUFFIXES = /\\.(?:png|jpe?g|gif|webp|svg|ico|mp[34]|zip|gz|7z|exe|dmg|apk|woff2?|ttf|otf)(?:$|\\?)/i;
+
+export function normalizeResearchUrl(raw, baseUrl) {
+  let url;
+  try {
+    url = baseUrl ? new URL(raw, baseUrl) : new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) return null;
+  if (!url.hostname || url.hostname === "localhost" || url.hostname.endsWith(".localhost") || url.hostname.endsWith(".local")) return null;
+  if (NON_HTML_SUFFIXES.test(url.pathname)) return null;
+  url.hash = "";
+  for (const key of [...url.searchParams.keys()]) {
+    if (TRACKING_PARAMETERS.test(key)) url.searchParams.delete(key);
+  }
+  return url.href;
+}
+
+export function selectResearchLinks(links, currentUrl, visited = new Set(), limit = 30) {
+  const current = new URL(currentUrl);
+  const candidates = [];
+  const seen = new Set(visited);
+  for (const link of Array.isArray(links) ? links : []) {
+    const href = normalizeResearchUrl(link?.url || link?.href || "", currentUrl);
+    const label = String(link?.text || link?.label || "").replace(/\\s+/g, " ").trim().slice(0, 180);
+    if (!href || !label || seen.has(href)) continue;
+    seen.add(href);
+    const target = new URL(href);
+    const sameOrigin = target.origin === current.origin;
+    const usefulLabel = /about|research|documentation|docs|guide|reference|benchmark|paper|specification|release|changelog|architecture|security|performance|vehicle|physics|license|source|project|repository|features|api/i.test(label);
+    const score = (sameOrigin ? 100 : 0) + (usefulLabel ? 30 : 0) + Math.min(label.length, 80) / 80;
+    candidates.push({ url: href, text: label, score, sameOrigin });
+  }
+  candidates.sort((a, b) => b.score - a.score || a.url.localeCompare(b.url));
+  return candidates.slice(0, Math.max(0, Math.min(100, limit))).map(({ url, text, sameOrigin }) => ({ url, text, sameOrigin }));
+}
+
+export function clampResearchLimits(maxPages, maxTextChars) {
+  const pages = Number.isFinite(Number(maxPages)) ? Math.trunc(Number(maxPages)) : 5;
+  const chars = Number.isFinite(Number(maxTextChars)) ? Math.trunc(Number(maxTextChars)) : 8000;
+  return {
+    maxPages: Math.min(Math.max(pages, 1), 12),
+    maxTextChars: Math.min(Math.max(chars, 1000), 12000)
+  };
+}
