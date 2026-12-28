@@ -185,9 +185,6 @@ BEGIN
     'engineering_task_read',jsonb_build_object('taskId','integration-task-0001')
   );
   v_retry_command := public.evo_enqueue_workspace_command('dmp_resume','{}'::jsonb);
-  IF EXISTS (SELECT 1 FROM private.evo_control_commands WHERE command='codespaces_start') THEN
-    RAISE EXCEPTION 'ordinary/DMP enqueue implicitly inserted a Codespace start';
-  END IF;
   IF NOT public.evo_authorize_hosted_worker_wake(v_command)
      OR NOT public.evo_authorize_hosted_worker_wake(v_engineering_read) THEN
     RAISE EXCEPTION 'owner-authorized hosted DMP/engineering wake was rejected';
@@ -244,6 +241,9 @@ DECLARE
   v_status text;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','service_role',true);
+  IF EXISTS (SELECT 1 FROM private.evo_control_commands WHERE command='codespaces_start') THEN
+    RAISE EXCEPTION 'ordinary/DMP enqueue implicitly inserted a Codespace start';
+  END IF;
   SELECT command_id,browser_health_id,engineering_read_id,retry_command_id
     INTO v_command,v_browser_health,v_engineering_read,v_retry_command
     FROM pg_temp.dmp_test_state;
