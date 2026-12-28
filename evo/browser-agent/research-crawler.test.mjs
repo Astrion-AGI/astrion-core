@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildResearchSeeds, clampResearchLimits, normalizeResearchUrl, normalizeSearchResultUrl, selectResearchLinks } from "./research-crawler.mjs";
+import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, normalizeResearchUrl, normalizeSearchResultUrl, selectResearchLinks } from "./research-crawler.mjs";
 
 test("normalizes HTTPS URLs and removes tracking parameters", () => {
   assert.equal(normalizeResearchUrl("https://example.com/docs?a=1&utm_source=news#section"), "https://example.com/docs?a=1");
@@ -71,6 +71,15 @@ test("prioritizes useful same-origin pages while retaining useful external sourc
 test("bounds page and text budgets", () => {
   assert.deepEqual(clampResearchLimits(99, 99999), { maxPages: 12, maxTextChars: 12000 });
   assert.deepEqual(clampResearchLimits(-4, 10), { maxPages: 1, maxTextChars: 1000 });
+});
+
+test("classifies access challenges and unavailable sources without disguising them as evidence", () => {
+  assert.equal(classifyResearchAccess({ status: 403, text: "Forbidden" }), "challenge");
+  assert.equal(classifyResearchAccess({ status: 429, text: "Too many requests" }), "challenge");
+  assert.equal(classifyResearchAccess({ status: 200, text: "If this persists, please email us." }), "challenge");
+  assert.equal(classifyResearchAccess({ status: 200, text: "Verify you're not a bot" }), "challenge");
+  assert.equal(classifyResearchAccess({ status: 503, text: "Service unavailable" }), "unavailable");
+  assert.equal(classifyResearchAccess({ status: 200, text: "A useful article with normal content." }), "accessible");
 });
 
 test("creates a public search seed and preserves an optional direct source", () => {
