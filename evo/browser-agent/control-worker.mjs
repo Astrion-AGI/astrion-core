@@ -19,6 +19,7 @@ import { createGitHubActionsCommandHandler } from "./github-actions-command.mjs"
 import { DualMissionSprintStore } from "../code-agent/dual-mission-store.mjs";
 import { SupabaseDmpGuardianAuditStore } from "../security/dmp-guardian-audit-store.mjs";
 import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
+import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
@@ -26,6 +27,7 @@ const PIDFILE = "/tmp/astrion-evo.pid";
 const LOGFILE = "/tmp/astrion-evo.log";
 const TOKENFILE = "/tmp/astrion-evo-api-token";
 const WORKER_PIDFILE = "/tmp/astrion-evo-control-worker.pid";
+const HEALTHFILE = "/tmp/astrion-evo-control-worker-health.json";
 const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
 const BASE = normalizeSupabaseRestBase(process.env.ASTRION_SUPABASE_URL);
 const KEY = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
@@ -59,6 +61,25 @@ function createDmpBridge(ownerId = null, backgroundOnly = false) {
   });
 }
 const dmpBackgroundBridge = DMP_ENABLED ? createDmpBridge(null, true) : null;
+const guardianAvailable = evaluateAiProposal({
+  provider: "sentry", action: "research", source: "user",
+  content: "ASTRION E.V.O. Sentry guardian availability probe."
+}).decision === "allow_untrusted_data";
+let persistentStoreVerified = false;
+let activeLeases = 0;
+let healthCycleStartedAt = Date.now();
+async function writeHealthHeartbeat() {
+  await writeFile(HEALTHFILE, JSON.stringify({
+    workerId: dmpWorkerId,
+    heartbeatAt: Date.now(),
+    cycleStartedAt: healthCycleStartedAt,
+    activeLeases,
+    maxLeaseMs: 120_000,
+    persistentStoreVerified,
+    guardianAvailable,
+    ownerApprovalPending: false
+  }), { mode: 0o600 });
+}
 const handleCodespacesCommand = createCodespacesCommandHandler();
 const handleGitHubActionsCommand = createGitHubActionsCommandHandler();
 
@@ -387,15 +408,21 @@ async function execute(row) {
 
 console.log("ASTRION E.V.O. bounded hosted control worker started.");
 const workerStartedAt = Date.now();
+healthCycleStartedAt = workerStartedAt;
+await writeHealthHeartbeat();
 let shuttingDown = false;
 let lastDmpCycleAt = 0;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingDown = true; });
 try {
   while (!shuttingDown && !shouldStopBeforeClaim(workerStartedAt, Date.now(), MAX_RUNTIME_MS)) {
     try {
+      await writeHealthHeartbeat();
       const claimed = await request(CLAIM_RPC, {});
+      persistentStoreVerified = true;
       const row = Array.isArray(claimed) ? claimed[0] : claimed;
       if (!row) {
+        activeLeases = 0;
+        await writeHealthHeartbeat();
         if (dmpBackgroundBridge && Date.now() - lastDmpCycleAt >= 60_000) {
           lastDmpCycleAt = Date.now();
           try {
@@ -410,8 +437,13 @@ try {
         continue;
       }
       try {
+        activeLeases = 1;
+        await writeHealthHeartbeat();
         const result = await execute(row);
         await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
+        activeLeases = 0;
+        persistentStoreVerified = true;
+        await writeHealthHeartbeat();
         if (dmpBackgroundBridge && Date.now() - lastDmpCycleAt >= 60_000) {
           lastDmpCycleAt = Date.now();
           try {
@@ -424,6 +456,9 @@ try {
       } catch (error) {
         const message = String(error?.message || error).slice(0, 500);
         await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
+        activeLeases = 0;
+        persistentStoreVerified = true;
+        await writeHealthHeartbeat();
       }
     } catch (error) {
       console.error("E.V.O. control poll failed:", String(error?.message || error).slice(0, 200));
@@ -433,4 +468,5 @@ try {
   console.log("ASTRION E.V.O. hosted worker reached its safe stop window; no new command will be claimed.");
 } finally {
   await unlink(WORKER_PIDFILE).catch(() => {});
+  await unlink(HEALTHFILE).catch(() => {});
 }
