@@ -721,6 +721,8 @@ func _build_car() -> void:
 	_add_box_part(car, Vector3(2.12, 0.12, 0.34), Vector3(0.0, 0.92, 1.82), Color(0.025, 0.03, 0.04), 0.35, 0.35)
 
 	var tire_material := _material(Color(0.018, 0.02, 0.025), 0.96)
+	var tire_tread_material := _material(Color(0.032, 0.037, 0.044), 0.94)
+	var tire_sidewall_material := _material(Color(0.026, 0.031, 0.038), 0.72)
 	var rim_material := _material(Color(0.52, 0.58, 0.66), 0.24)
 	rim_material.metallic = 0.88
 	for x in [-1.0, 1.0]:
@@ -743,6 +745,36 @@ func _build_car() -> void:
 			tire.material_override = tire_material
 			wheel_mount.add_child(tire)
 			player_wheel_meshes.append(tire)
+
+			# Directional tread blocks are instanced as one mesh per tire for low draw-call cost.
+			var tread_mesh := BoxMesh.new()
+			tread_mesh.size = Vector3(0.17, 0.052, 0.026)
+			var tread_batch := MultiMesh.new()
+			tread_batch.transform_format = MultiMesh.TRANSFORM_3D
+			tread_batch.mesh = tread_mesh
+			tread_batch.instance_count = 28
+			for tread_index in range(28):
+				var tread_angle := TAU * float(tread_index) / 28.0
+				var tread_basis := Basis(Vector3.RIGHT, tread_angle)
+				var tread_position := Vector3(0.0, cos(tread_angle) * 0.382, sin(tread_angle) * 0.382)
+				tread_batch.set_instance_transform(tread_index, Transform3D(tread_basis, tread_position))
+			var tread_instance := MultiMeshInstance3D.new()
+			tread_instance.name = "DirectionalTireTread"
+			tread_instance.multimesh = tread_batch
+			tread_instance.material_override = tire_tread_material
+			wheel_mount.add_child(tread_instance)
+
+			var sidewall := MeshInstance3D.new()
+			var sidewall_mesh := TorusMesh.new()
+			sidewall_mesh.inner_radius = 0.285
+			sidewall_mesh.outer_radius = 0.325
+			sidewall_mesh.rings = 8
+			sidewall_mesh.ring_segments = 28
+			sidewall.mesh = sidewall_mesh
+			sidewall.rotation_degrees.y = 90.0
+			sidewall.position.x = signf(x) * 0.125
+			sidewall.material_override = tire_sidewall_material
+			wheel_mount.add_child(sidewall)
 
 			var rim := MeshInstance3D.new()
 			var rim_mesh := TorusMesh.new()
