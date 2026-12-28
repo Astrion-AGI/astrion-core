@@ -39,7 +39,7 @@ test.after(async () => { await rm(temp, { recursive: true, force: true }); });
 test("creates an isolated worktree and preserves existing dirty Codespace files", async () => {
   await initRepo();
   const reviewedBaseSha = (await git(["rev-parse", "HEAD"])).stdout.trim();
-  await writeFile(path.join(repo, "evo", "code-agent", "base.mjs"), "export const base = false;\\n");
+  await writeFile(path.join(repo, "evo", "code-agent", "base.mjs"), "export const base = false;\n");
   await git(["add", "."]);
   await git(["commit", "-m", "advance active Codespace branch"]);
   const dirtyFile = path.join(repo, "evo", "code-agent", "user-change.mjs");
