@@ -87,6 +87,22 @@ test("retries a database compare-and-swap conflict by refreshing the chain head"
   assert.equal(result.recordHash, rows[1].record_hash);
 });
 
+test("supports Supabase secret API keys without treating them as JWT bearer tokens", async () => {
+  let captured = null;
+  const secretKey = "sb_secret_" + "s".repeat(32);
+  const store = new SupabaseDmpGuardianAuditStore({
+    supabaseUrl: "https://example.supabase.co",
+    serviceKey: secretKey,
+    fetchImpl: async (_url, options) => {
+      captured = options;
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+  await store.getRecords(sprintId);
+  assert.equal(captured.headers.apikey, secretKey);
+  assert.equal(Object.hasOwn(captured.headers, "authorization"), false);
+});
+
 test("uses only HTTPS and the two allowlisted audit RPCs", async () => {
   assert.throws(() => new SupabaseDmpGuardianAuditStore({ supabaseUrl: "http://example.supabase.co", serviceKey: "x" }), /HTTPS/);
   const { store } = fixture();
