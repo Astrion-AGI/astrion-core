@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DualMissionSprintStore } from "./dual-mission-store.mjs";
+import { createDualMissionSprint, claimRunnableTasks } from "./dual-mission-runtime.mjs";
+
+const owner = "00000000-0000-4000-8000-000000000001";
+function fixture() {
+  const calls = [];
+  const store = new DualMissionSprintStore({
+    supabaseUrl: "https://example.supabase.co",
+    serviceKey: "test-service-key",
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      return new Response(JSON.stringify({ ok: true, requested_by: owner, revision: 0, snapshot: { ownerId: owner } }), {
+        status: 200, headers: { "content-type": "application/json" }
+      });
+    }
+  });
+  return { store, calls };
+}
+function initialSprint() {
+  return createDualMissionSprint({
+    sprintId: "dmp-store-sprint-001",
+    ownerId: owner,
+    founderMission: { missionId: "dmp-store-founder-001", tasks: [{ taskId: "dmp-store-founder-task", objective: "Deliver founder task." }] },
+    agentImprovementMission: { missionId: "dmp-store-maintenance-001", tasks: [{ taskId: "dmp-store-agent-task", objective: "Improve agent.", agentRole: "FORGE" }] }
+  });
+}
+
+test("DMP store accepts only HTTPS and a service credential", () => {
+  assert.throws(() => new DualMissionSprintStore({ supabaseUrl: "http://example.supabase.co", serviceKey: "x" }), /HTTPS/);
+  assert.throws(() => new DualMissionSprintStore({ supabaseUrl: "https://example.supabase.co", serviceKey: "" }), /credential/);
+});
+
+test("create/get/save use only allowlisted owner-scoped RPCs", async () => {
+  const { store, calls } = fixture();
+  const sprint = initialSprint();
+  await store.create(sprint);
+  await store.get(sprint.sprintId, owner);
+  const claimed = claimRunnableTasks(sprint, { workerId: "store-worker", now: Date.now() });
+  await store.save(claimed.sprint, 0, owner);
+  assert.match(calls[0].url, /rpc\/evo_create_dmp_sprint$/);
+  assert.match(calls[1].url, /rpc\/evo_get_dmp_sprint$/);
+  assert.match(calls[2].url, /rpc\/evo_update_dmp_sprint$/);
+  assert.equal(calls[2].options.headers.apikey, "test-service-key");
+});
+
+test("rejects invalid owner identity, stale revisions and cross-owner reads", async () => {
+  const { store } = fixture();
+  const sprint = initialSprint();
+  await assert.rejects(() => store.create({ ...sprint, ownerId: "not-a-uuid" }), /owner-bound/);
+  await assert.rejects(() => store.get(sprint.sprintId, "00000000-0000-4000-8000-000000000002"), /not found for this owner/);
+  await assert.rejects(() => store.save(sprint, 0, owner), /next exact revision/);
+});
+
+test("rejects unsafe RPC names before making a network request", async () => {
+  const { store, calls } = fixture();
+  await assert.rejects(() => store.rpc("evo_delete_dmp_sprint", {}), /Unsupported/);
+  assert.equal(calls.length, 0);
+});
