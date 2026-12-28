@@ -775,6 +775,19 @@ func _build_car() -> void:
 		headlight.material_override = headlight_material
 		car.add_child(headlight)
 
+	# Real forward light cones make the GT headlights functional without shadow-map cost.
+	for x in [-0.68, 0.68]:
+		var headlamp := SpotLight3D.new()
+		headlamp.name = "AdaptiveLEDHeadlamp"
+		headlamp.position = Vector3(x, 0.25, -2.34)
+		headlamp.spot_range = 34.0
+		headlamp.spot_angle = 26.0
+		headlamp.light_energy = 1.25
+		headlamp.light_color = Color(0.72, 0.86, 1.0)
+		headlamp.light_size = 0.12
+		headlamp.shadow_enabled = false
+		car.add_child(headlamp)
+
 	var taillight_material := _material(Color(0.8, 0.025, 0.035), 0.2)
 	taillight_material.emission_enabled = true
 	taillight_material.emission = Color(0.7, 0.015, 0.02)
