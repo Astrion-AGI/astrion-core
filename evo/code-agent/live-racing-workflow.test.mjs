@@ -10,5 +10,9 @@ test("live Racing proposal workflow pins supported actions and confirms free-onl
     assert.ok(workflow.includes("ASTRION_" + provider + "_FREE_TIER_CONFIRMED: 'true'"));
   }
   assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /feat\/racing-ai-wet-traffic-braking/);
+  assert.match(workflow, /objective:/);
+  assert.match(workflow, /ASTRION_RACING_OBJECTIVE:/);
   assert.match(workflow, /permissions:\n  contents: read\n  checks: read/);
+  assert.doesNotMatch(workflow, /contents: write|pull-requests: write|actions: write/);
 });
