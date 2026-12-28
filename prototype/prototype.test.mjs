@@ -34,4 +34,5 @@ test("Business Assistant AI reply requires the authenticated four-provider synth
   assert.match(businessHtml, /providerCount!==4/);
   assert.match(businessHtml, /humanReviewRequired!==true/);
   assert.match(businessHtml, /sent!==false/);
+  assert.doesNotMatch(businessHtml, /ASTRION_(?:GROQ|OPENROUTER|CLOD|CLOUDFLARE)_API_KEY/);
 });
