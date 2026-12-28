@@ -203,3 +203,121 @@ $$;
 
 REVOKE ALL ON FUNCTION public.evo_list_active_dmp_sprints(integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.evo_list_active_dmp_sprints(integer) TO service_role;
+
+
+-- Durable per-sprint GUARDIAN audit chain. Hashes are computed and verified by
+-- the independent Node GUARDIAN module; SQL serializes appends and enforces the
+-- previous-hash compare-and-swap so concurrent workers cannot fork the chain.
+CREATE TABLE IF NOT EXISTS private.evo_dmp_guardian_audit_records (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  sprint_id text NOT NULL REFERENCES private.evo_dmp_sprints(sprint_id) ON DELETE RESTRICT,
+  sequence bigint NOT NULL CHECK (sequence > 0),
+  previous_hash text NOT NULL CHECK (previous_hash = 'GENESIS' OR previous_hash ~ '^[a-f0-9]{64}$'),
+  record jsonb NOT NULL CHECK (jsonb_typeof(record) = 'object'),
+  record_hash text NOT NULL CHECK (record_hash ~ '^[a-f0-9]{64}$'),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (sprint_id, sequence),
+  UNIQUE (sprint_id, record_hash),
+  CHECK (record->>'sprintId' = sprint_id),
+  CHECK (record->>'previousHash' = previous_hash)
+);
+
+CREATE INDEX IF NOT EXISTS evo_dmp_guardian_audit_sprint_idx
+  ON private.evo_dmp_guardian_audit_records (sprint_id, sequence);
+
+ALTER TABLE private.evo_dmp_guardian_audit_records ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.evo_dmp_guardian_audit_records FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON private.evo_dmp_guardian_audit_records TO service_role;
+GRANT USAGE, SELECT ON SEQUENCE private.evo_dmp_guardian_audit_records_id_seq TO service_role;
+
+CREATE OR REPLACE FUNCTION public.evo_get_dmp_guardian_audit_records(p_sprint_id text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, private, auth
+AS $$
+DECLARE
+  v_records jsonb;
+BEGIN
+  IF coalesce(auth.role(), '') <> 'service_role' THEN
+    RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
+  END IF;
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'sequence', sequence,
+      'previous_hash', previous_hash,
+      'record', record,
+      'record_hash', record_hash,
+      'created_at', created_at
+    ) ORDER BY sequence), '[]'::jsonb)
+    INTO v_records
+    FROM private.evo_dmp_guardian_audit_records
+   WHERE sprint_id = p_sprint_id;
+  RETURN v_records;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.evo_append_dmp_guardian_audit(
+  p_sprint_id text,
+  p_previous_hash text,
+  p_record jsonb,
+  p_record_hash text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, private, auth
+AS $$
+DECLARE
+  v_sprint private.evo_dmp_sprints;
+  v_head text := 'GENESIS';
+  v_sequence bigint := 0;
+  v_row private.evo_dmp_guardian_audit_records;
+BEGIN
+  IF coalesce(auth.role(), '') <> 'service_role' THEN
+    RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
+  END IF;
+  IF jsonb_typeof(p_record) <> 'object'
+     OR p_record->>'sprintId' <> p_sprint_id
+     OR p_record->>'previousHash' <> p_previous_hash
+     OR p_record_hash !~ '^[a-f0-9]{64}$' THEN
+    RAISE EXCEPTION 'invalid DMP GUARDIAN audit record' USING ERRCODE = '22023';
+  END IF;
+  SELECT * INTO v_sprint
+    FROM private.evo_dmp_sprints
+   WHERE sprint_id = p_sprint_id
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'DMP sprint not found for GUARDIAN audit' USING ERRCODE = 'P0002';
+  END IF;
+  SELECT record_hash, sequence INTO v_head, v_sequence
+    FROM private.evo_dmp_guardian_audit_records
+   WHERE sprint_id = p_sprint_id
+   ORDER BY sequence DESC
+   LIMIT 1;
+  IF NOT FOUND THEN
+    v_head := 'GENESIS';
+    v_sequence := 0;
+  END IF;
+  IF p_previous_hash <> v_head THEN
+    RAISE EXCEPTION 'DMP GUARDIAN audit chain compare-and-swap conflict' USING ERRCODE = '40001';
+  END IF;
+  INSERT INTO private.evo_dmp_guardian_audit_records(
+    sprint_id, sequence, previous_hash, record, record_hash
+  ) VALUES (
+    p_sprint_id, v_sequence + 1, p_previous_hash, p_record, p_record_hash
+  ) RETURNING * INTO v_row;
+  RETURN jsonb_build_object(
+    'sprint_id', v_row.sprint_id,
+    'sequence', v_row.sequence,
+    'previous_hash', v_row.previous_hash,
+    'record', v_row.record,
+    'record_hash', v_row.record_hash,
+    'created_at', v_row.created_at
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.evo_get_dmp_guardian_audit_records(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.evo_append_dmp_guardian_audit(text, text, jsonb, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.evo_get_dmp_guardian_audit_records(text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.evo_append_dmp_guardian_audit(text, text, jsonb, text) TO service_role;
