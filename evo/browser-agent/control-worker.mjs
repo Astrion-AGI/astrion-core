@@ -19,7 +19,6 @@ import { createGitHubActionsCommandHandler } from "./github-actions-command.mjs"
 import { DualMissionSprintStore } from "../code-agent/dual-mission-store.mjs";
 import { SupabaseDmpGuardianAuditStore } from "../security/dmp-guardian-audit-store.mjs";
 import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
-import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
