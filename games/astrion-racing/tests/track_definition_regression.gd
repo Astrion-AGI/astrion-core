@@ -32,7 +32,7 @@ func _initialize() -> void:
 	broken_loop["centerline"].append(Vector3(900.0, 0.0, 900.0))
 	_assert(not Route.validate(broken_loop)["valid"], "Route validator must reject a broken route closure.")
 	var loose_closure := oval.duplicate(true)
-	loose_closure["centerline"][-1] = loose_closure["centerline"][0] + Vector3(0.0, 0.0, 25.0)
+	loose_closure["centerline"][loose_closure["centerline"].size() - 1] = loose_closure["centerline"][0] + Vector3(0.0, 0.0, 25.0)
 	_assert(not Route.validate(loose_closure)["valid"], "Route validator must reject a closure gap disproportionate to route sample spacing.")
 
 	var non_finite := oval.duplicate(true)
