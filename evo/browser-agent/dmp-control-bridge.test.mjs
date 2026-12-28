@@ -1,0 +1,119 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
+import { createAstrionRuntimeCapabilityRegistry } from "../code-agent/astrion-agent-registry.mjs";
+
+const owner = "00000000-0000-4000-8000-000000000001";
+const descriptor = (prefix, objective) => ({
+  sprintTaskId: prefix + "-sprint-task",
+  engineeringTaskId: prefix + "-engineering",
+  objective,
+  repository: "Astrion-AGI/astrion-core",
+  baseRef: "main",
+  domain: "engineering",
+  paths: ["evo/code-agent/engineering-orchestrator.mjs"],
+  context: "Bounded DMP integration test.",
+  evidence: ["Existing source is allowlisted."],
+  suite: "code-agent"
+});
+function fixture({ proposalAttached = true, testsPass = true } = {}) {
+  const engineering = new Map();
+  const sprint = new Map();
+  const audit = new Map();
+  const engineeringTaskStore = {
+    async get(id) { const value = engineering.get(id); return value ? structuredClone(value) : null; },
+    async create(task) {
+      const row = { requested_by: owner, revision: task.revision, snapshot: structuredClone(task) };
+      engineering.set(task.taskId, row); return structuredClone(row);
+    },
+    async save(next, expected) {
+      const row = engineering.get(next.taskId);
+      if (!row || row.revision !== expected) throw new Error("revision conflict");
+      row.snapshot = structuredClone(next); row.revision = next.revision; return structuredClone(row);
+    }
+  };
+  const sprintStore = {
+    async create(snapshot) {
+      if (sprint.has(snapshot.sprintId)) throw new Error("duplicate sprint");
+      const row = { requested_by: owner, revision: snapshot.revision, snapshot: structuredClone(snapshot) };
+      sprint.set(snapshot.sprintId, row); return structuredClone(row);
+    },
+    async get(id, requestedOwner) {
+      const row = sprint.get(id);
+      if (!row || row.requested_by !== requestedOwner) throw new Error("not found for this owner");
+      return structuredClone(row);
+    },
+    async save(next, expected, requestedOwner) {
+      const row = sprint.get(next.sprintId);
+      if (!row || row.requested_by !== requestedOwner || row.revision !== expected) throw new Error("revision conflict");
+      row.snapshot = structuredClone(next); row.revision = next.revision; return structuredClone(row);
+    },
+    async listActive(limit = 10) { return [...sprint.values()].filter(row => row.snapshot.tasks.some(task => ["queued", "leased", "running", "checkpointed"].includes(task.status))).slice(0, limit).map(structuredClone); }
+  };
+  const guardianAuditStore = {
+    async append(record) {
+      const list = audit.get(record.sprintId) ?? [];
+      const recordHash = String(list.length + 1).padStart(64, "0");
+      list.push({ record, recordHash }); audit.set(record.sprintId, list); return { record, recordHash };
+    },
+    async verify(id) { const list = audit.get(id) ?? []; return { valid: true, count: list.length }; },
+    async hasRecordHash(hash, id) { return (audit.get(id) ?? []).some(item => item.recordHash === hash); }
+  };
+  const executeControlCommand = async row => {
+    if (row.command === "engineering_task_coordinate_proposal") {
+      const stored = await engineeringTaskStore.get(row.payload.taskId);
+      const next = structuredClone(stored.snapshot);
+      next.state = "awaiting_approval"; next.revision++; next.events.push({ revision: next.revision, from: "planning", to: "awaiting_approval", evidence: { proposalHash: "a".repeat(64) } });
+      await engineeringTaskStore.save(next, stored.revision);
+      return { attached: proposalAttached, task: next };
+    }
+    if (row.command === "workspace_test") return { passed: testsPass, durationMs: 10, output: "tests output" };
+    throw new Error("unsupported command in test fixture");
+  };
+  const bridge = createDmpControlBridge({
+    sprintStore, guardianAuditStore, engineeringTaskStore, executeControlCommand,
+    ownerId: owner, capabilityRegistry: createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: true })
+  });
+  return { bridge, sprintStore, engineeringTaskStore, executeControlCommand };
+}
+
+test("starts a persistent DMP sprint with founder delivery and the next runnable E.V.O. improvement", async () => {
+  const { bridge, sprintStore } = fixture();
+  const result = await bridge.start({
+    sprintId: "dmp-bridge-sprint-001",
+    founderMissionId: "dmp-bridge-founder-001",
+    agentImprovementMissionId: "dmp-bridge-agent-001",
+    founder: descriptor("founder-bridge", "Deliver the founder request."),
+    agentImprovement: descriptor("agent-bridge", "Improve E.V.O. engineering capabilities.")
+  });
+  assert.equal(result.selectedAgentRole, "EVO");
+  assert.equal(result.result.claimed, 2);
+  const status = await bridge.status("dmp-bridge-sprint-001");
+  assert.equal(status.tasks.length, 2);
+  assert.equal(status.tasks.find(task => task.track === "agent_improvement").agentRole, "EVO");
+  assert.ok(status.tasks.every(task => task.status === "checkpointed"));
+  assert.equal((await sprintStore.get("dmp-bridge-sprint-001", owner)).snapshot.ownerId, owner);
+});
+
+test("blocks a proposal that does not pass coordinated review", async () => {
+  const { bridge } = fixture({ proposalAttached: false });
+  const result = await bridge.start({
+    sprintId: "dmp-bridge-blocked-001",
+    founderMissionId: "dmp-bridge-founder-002",
+    agentImprovementMissionId: "dmp-bridge-agent-002",
+    founder: descriptor("founder-blocked", "Deliver founder request."),
+    agentImprovement: descriptor("agent-blocked", "Improve E.V.O.")
+  });
+  assert.equal(result.result.completed, 0);
+});
+
+test("fails closed when Mission B targets a documented or non-runnable role", async () => {
+  const { bridge } = fixture();
+  await assert.rejects(() => bridge.start({
+    sprintId: "dmp-bridge-racing-001",
+    founderMissionId: "dmp-bridge-founder-003",
+    agentImprovementMissionId: "dmp-bridge-agent-003",
+    founder: descriptor("founder-racing", "Founder task."),
+    agentImprovement: { ...descriptor("agent-racing", "Improve E.V.O."), domain: "racing" }
+  }), /Mission B must target/);
+});
