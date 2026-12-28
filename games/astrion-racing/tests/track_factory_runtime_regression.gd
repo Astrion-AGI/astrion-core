@@ -34,6 +34,7 @@ func _run_regressions() -> void:
 		_assert(gates != null and gates.get_child_count() == 4, "Factory must create one marker node per checkpoint.")
 		_assert(result["checkpoint_count"] == 4, "Factory summary must report the checkpoint count.")
 		_assert(result["barrier_guide_count"] == COUNT * 2, "Factory must validate and expose both barrier guide paths.")
+		_assert(result["barrier_paths"]["left_points"].size() == COUNT and result["barrier_paths"]["right_points"].size() == COUNT, "Factory must return both complete barrier guide paths.")
 		_assert(result["road_sample_count"] == COUNT, "Default factory geometry must preserve authored route resolution.")
 		root.free()
 
