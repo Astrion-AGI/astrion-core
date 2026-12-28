@@ -8,9 +8,8 @@ import { validateReviewedRacingArtifact } from "./racing-proposal-handoff.mjs";
 const owner = "9821f7c9-94cd-410a-a252-2a82dd0412de";
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
-function fixture() {
+function fixture(baseRef = "feat/racing-ai-wet-traffic-braking") {
   const repository = "Astrion-AGI/astrion-core";
-  const baseRef = "feat/racing-ai-wet-traffic-braking";
   const baseSha = "a".repeat(40);
   const sourceSnapshot = {
     repository, baseRef, baseSha,
@@ -49,6 +48,14 @@ test("accepts a unanimous exact Racing proposal and derives a deterministic task
   assert.equal(result.taskId, "racing-" + artifact.reviewedArtifactHash.slice(0, 24));
   assert.equal(result.plan.length, 1);
   assert.equal(result.proposal.files.length, 1);
+});
+
+
+test("accepts the validated generalized circuit-factory source branch", () => {
+  const artifact = fixture("feat/racing-route-race-progress");
+  const result = validateReviewedRacingArtifact(artifact, owner);
+  assert.equal(result.eligible, true);
+  assert.equal(artifact.baseRef, "feat/racing-route-race-progress");
 });
 
 test("does not enqueue a proposal that is not unanimously reviewed", () => {
