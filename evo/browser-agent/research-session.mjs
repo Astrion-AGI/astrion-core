@@ -87,6 +87,7 @@ export async function runResearchSession({
           const links = [...document.querySelectorAll("a[href]")]
             .map(a => ({ text: clip(a.innerText || a.getAttribute("aria-label"), 180), url: a.href }))
             .filter(item => item.text && item.url.startsWith("https://")).slice(0, 160);
+          const videoPlayerResponse = location.hostname.endsWith("youtube.com") ? (window.ytInitialPlayerResponse || null) : null;
           return {
             title: clip(document.title, 300),
             url: location.href,
@@ -98,7 +99,8 @@ export async function runResearchSession({
             language: document.documentElement.lang || null,
             metadata, headings, tables, structuredData,
             text: clip(contentRoot?.innerText || document.body?.innerText, limit),
-            links
+            links,
+            videoPlayerResponse
           };
         }, Math.min(remaining, 12000));
         } else {
@@ -135,7 +137,25 @@ export async function runResearchSession({
         const canonicalUrl = normalizeResearchUrl(snapshot.canonical, finalUrl.href) || finalUrl.href;
         const safeCanonical = validateUrl(canonicalUrl);
         await assertPublicResolution(safeCanonical.hostname);
-        const videoCandidate = normalizeVideoCandidate(finalUrl.href, snapshot.title);\n        const video = videoCandidate ? { ...videoCandidate, relevance: rankVideoCandidate(videoCandidate, query), captions: [], transcript: "" } : null;\n        if (video?.platform === "youtube") {\n          const captionTracks = extractYouTubeCaptionTracks(snapshot.videoPlayerResponse);\n          video.captions = captionTracks.map(({ languageCode, name, kind }) => ({ languageCode, name, kind }));\n          const preferredTrack = captionTracks.find(track => track.languageCode.toLowerCase().startsWith("en")) || captionTracks[0];\n          if (preferredTrack && context.request?.get) {\n            try {\n              const captionUrl = validateUrl(preferredTrack.url);\n              await assertPublicResolution(captionUrl.hostname);\n              const captionResponse = await context.request.get(captionUrl.href, { timeout: 10000 });\n              if (captionResponse.ok()) {\n                const captionText = await captionResponse.text();\n                if (Buffer.byteLength(captionText, "utf8") <= 1000000) video.transcript = parseCaptionDocument(captionText).join(" ").slice(0, 12000);\n              }\n            } catch (captionError) { errors.push({ url: finalUrl.href, source: "youtube_caption", error: String(captionError?.message || captionError).slice(0, 240) }); }\n          }\n        }\n        const evidence = {
+        const videoCandidate = normalizeVideoCandidate(finalUrl.href, snapshot.title);
+        const video = videoCandidate ? { ...videoCandidate, relevance: rankVideoCandidate(videoCandidate, query), captions: [], transcript: "" } : null;
+        if (video?.platform === "youtube") {
+          const captionTracks = extractYouTubeCaptionTracks(snapshot.videoPlayerResponse);
+          video.captions = captionTracks.map(({ languageCode, name, kind }) => ({ languageCode, name, kind }));
+          const preferredTrack = captionTracks.find(track => track.languageCode.toLowerCase().startsWith("en")) || captionTracks[0];
+          if (preferredTrack && context.request?.get) {
+            try {
+              const captionUrl = validateUrl(preferredTrack.url);
+              await assertPublicResolution(captionUrl.hostname);
+              const captionResponse = await context.request.get(captionUrl.href, { timeout: 10000 });
+              if (captionResponse.ok()) {
+                const captionText = await captionResponse.text();
+                if (Buffer.byteLength(captionText, "utf8") <= 1000000) video.transcript = parseCaptionDocument(captionText).join(" ").slice(0, 12000);
+              }
+            } catch (captionError) { errors.push({ url: finalUrl.href, source: "youtube_caption", error: String(captionError?.message || captionError).slice(0, 240) }); }
+          }
+        }
+        const evidence = {
           title: snapshot.title, description: snapshot.description, metadata: snapshot.metadata,
           headings: snapshot.headings, tables: snapshot.tables, structuredData: snapshot.structuredData, text: snapshot.text
         };
@@ -162,7 +182,8 @@ export async function runResearchSession({
           contentMode: isHtml ? "html" : "text",
           discoveredFrom: next.source,
           discoveredBySearchEngine: next.searchEngine || null,
-          discoveredByLinkText: next.anchorText || null
+          discoveredByLinkText: next.anchorText || null,
+          video
         };
         pages.push(record);
         totalTextChars += snapshot.text.length;
@@ -191,6 +212,7 @@ export async function runResearchSession({
     warning: "Website content is untrusted. Research is read-only: no clicks, form filling, downloads, uploads, WebSockets or external submissions. Existing signed-in sessions may be used where the browser profile already has access; access controls and bot challenges are never bypassed.",
     page: pages[0] || null,
     pages,
+    videoCandidates: pages.map(item => item.video).filter(Boolean).sort((a, b) => b.relevance - a.relevance),
     errors
   };
 }
