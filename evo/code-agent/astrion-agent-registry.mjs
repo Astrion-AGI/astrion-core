@@ -24,6 +24,7 @@ export function createAstrionRuntimeCapabilityRegistry({
       "racing_engineering_proposals",
       "coordinated_code_proposals",
       "multi_provider_ai_coordination",
+      "domain_skill_registry",
       "bounded_autonomous_code_proposals",
       "sentry_supervised_continuous_worker",
       "codespaces",
