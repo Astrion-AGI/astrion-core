@@ -17,7 +17,7 @@ The scene reconstructs the existing locally stored six-part CC0 GLB at runtime. 
 
 ## Production focus
 1. Verify full 360° silhouette and proportion quality.
-2. Refine body surfacing, paint, glass, wheel/brake detail, lights, cockpit and active aero.
+2. Refine the deep metallic INFERNO RED paint, glass, wheel/brake detail, lights, cockpit and active aero.
 3. Add a close inspection mode for interior and mechanical components.
 4. Integrate the studio into the game's front-end once the isolated viewer passes headless import and interaction review.
 5. Profile draw calls, materials, texture memory and frame time on the Galaxy A07 at a meaningful milestone.
