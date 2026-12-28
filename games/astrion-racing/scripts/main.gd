@@ -25,6 +25,7 @@ const SignatureCircuitRuntimeScript = preload("res://scripts/track/signature_cir
 const TrackFactoryRuntimeScript = preload("res://scripts/track/track_factory_runtime.gd")
 const SceneryAnchorGeneratorScript = preload("res://scripts/track/scenery_anchor_generator.gd")
 const SceneryBatchPlannerScript = preload("res://scripts/track/scenery_batch_planner.gd")
+const SceneryMultiMeshBuilderScript = preload("res://scripts/track/scenery_multimesh_builder.gd")
 const RaceRecordStore = preload("res://scripts/race_record_store.gd")
 const RaceSettingsStore = preload("res://scripts/race_settings_store.gd")
 const RacingAudio = preload("res://scripts/audio/procedural_racing_audio.gd")
@@ -1036,6 +1037,13 @@ func _build_signature_track() -> void:
 	var circuit_root: Node3D = generated["root"]
 	circuit_root.name = "ASTRIONHarbourlinePlayableCircuit"
 	add_child(circuit_root)
+	var scenery_multimesh_root := circuit_root.get_node_or_null("ASTRIONSceneryMultiMesh") as Node3D
+	if scenery_multimesh_root != null:
+		var scenery_apply_result: Dictionary = SceneryMultiMeshBuilderScript.apply_pending_transforms(scenery_multimesh_root)
+		if not scenery_apply_result.get("valid", false):
+			push_error("Harbourline scenery transform materialization failed: %s" % str(scenery_apply_result.get("errors", [])))
+			circuit_root.queue_free()
+			return
 	_build_harbourline_checkpoint_visuals(circuit_root)
 	print("ASTRION Harbourline playable runtime ready: %.1f m, %d road samples, %d checkpoints" % [
 		float(active_route_sampler.get("total_length")),
