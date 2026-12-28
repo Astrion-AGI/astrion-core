@@ -3,6 +3,10 @@ import { validateEngineeringPlan } from "./engineering-orchestrator.mjs";
 import { validateCodeTask } from "./write-policy.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const ALLOWED_RACING_SOURCE_REFS = new Set([
+  "feat/racing-ai-wet-traffic-braking",
+  "feat/racing-route-race-progress"
+]);
 
 export function validateReviewedRacingArtifact(artifact, ownerId) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId || "")) {
@@ -16,7 +20,7 @@ export function validateReviewedRacingArtifact(artifact, ownerId) {
     throw new Error("Proposal authority metadata is unsafe.");
   }
   if (artifact.repository !== "Astrion-AGI/astrion-core" ||
-      artifact.baseRef !== "feat/racing-ai-wet-traffic-braking" ||
+      !ALLOWED_RACING_SOURCE_REFS.has(artifact.baseRef) ||
       !/^[a-f0-9]{40}$/.test(artifact.baseSha || "") ||
       !/^[a-f0-9]{64}$/.test(artifact.sourceSnapshotHash || "") ||
       !/^[a-f0-9]{64}$/.test(artifact.evidenceHash || "") ||
