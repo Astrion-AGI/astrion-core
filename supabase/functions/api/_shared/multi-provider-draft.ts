@@ -133,7 +133,7 @@ export async function coordinateSyntheticBusinessDraft(input: {
       maxOutputTokens: 300, estimatedMaxCostUsd: 0,
     });
     firstDraft = result.text;
-    contributions.push({ provider: "groq", role: "draft_lead", model: result.model, status: "completed" });
+    contributions.push({ provider: "groq", role: "draft_lead", model: result.model, status: "completed", output: firstDraft.slice(0, 5000) });
   } catch {
     return {
       status: "awaiting_provider_review",
