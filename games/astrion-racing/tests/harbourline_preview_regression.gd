@@ -11,6 +11,8 @@ func _run_preview_regression() -> void:
 		return
 	var preview: Node3D = packed.instantiate()
 	root.add_child(preview)
+	await process_frame
+	await process_frame
 	_assert(preview.get_meta("preview_valid", false), "Harbourline preview must generate a valid circuit: %s" % str(preview.get_meta("preview_error", "")))
 	_assert(preview.get_node_or_null("HarbourlineDuskEnvironment") is WorldEnvironment, "Preview must include its dusk environment.")
 	_assert(preview.get_node_or_null("HarbourlineOverviewCamera") is Camera3D, "Preview must include an overview camera.")
@@ -30,8 +32,9 @@ func _run_preview_regression() -> void:
 				_assert(batch is MultiMeshInstance3D and batch.multimesh.instance_count > 0, "Every preview scenery batch must contain instanced geometry.")
 				if batch is MultiMeshInstance3D:
 					var bounds: AABB = batch.multimesh.mesh.get_aabb()
-					var transform: Transform3D = batch.multimesh.get_instance_transform(0)
-					var bottom := transform.origin.y + bounds.position.y * transform.basis.y.y
+					var buffer: PackedFloat32Array = RenderingServer.multimesh_get_buffer(batch.multimesh.get_rid())
+					_assert(buffer.size() == batch.multimesh.instance_count * 12, "Preview scenery must retain complete 3D instance buffers.")
+					var bottom := buffer[7] + bounds.position.y * buffer[5]
 					_assert(bottom > -23.0, "Preview scenery must clear the -24m terrain plane.")
 		var gates := circuit.get_node_or_null("GeneratedCheckpointGates") as Node3D
 		_assert(gates != null and gates.get_child_count() == 4, "Preview must include all four checkpoint gates.")
