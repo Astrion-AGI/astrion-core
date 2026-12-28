@@ -43,6 +43,9 @@ func _run_regressions() -> void:
 	_assert(not invalid_gate["valid"], "Checkpoint generator must reject unsafe gate heights.")
 	var invalid_kerb_width: Dictionary = Generator.build_kerbs(definition, 8.0)
 	_assert(not invalid_kerb_width["valid"], "Kerb generator must reject unsafe kerb widths.")
+	var loose_closure := definition.duplicate(true)
+	loose_closure["centerline"][loose_closure["centerline"].size() - 1] = loose_closure["centerline"][0] + Vector3(0.0, 0.0, 25.0)
+	_assert(not Route.validate(loose_closure)["valid"], "Route validator must reject a closure gap disproportionate to route sample spacing.")
 	var invalid := definition.duplicate(true)
 	invalid["road_width"] = 0.0
 	_assert(not Generator.build_road(invalid)["valid"], "Generator must refuse invalid definitions.")
