@@ -22,5 +22,5 @@ if [[ "$actual_blob_sha" != "$EXPECTED_GIT_BLOB_SHA" ]]; then
   exit 1
 fi
 
-sha256sum "$ASSET" > "$ASSET.sha256"
+(cd "$ROOT" && sha256sum "assets/vehicles/spectral_gt_rs_game_ready.glb" > "assets/vehicles/spectral_gt_rs_game_ready.glb.sha256")
 echo "Verified pinned CC0 Spectral GT RS GLB ($actual_size bytes; Git blob $actual_blob_sha)."
