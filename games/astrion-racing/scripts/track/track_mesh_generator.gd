@@ -123,7 +123,7 @@ static func build_kerbs(definition: Dictionary, kerb_width: float = 1.0, kerb_he
 				var quad := PackedVector3Array([
 					center_a + side_a * side_sign * half_width + normal_a * kerb_height,
 					center_a + side_a * side_sign * (half_width + kerb_width) + normal_a * kerb_height,
-					center_b + side_b * side_sign * half_width + normal_a * kerb_height,
+					center_b + side_b * side_sign * half_width + normal_b * kerb_height,
 					center_b + side_b * side_sign * (half_width + kerb_width) + normal_b * kerb_height
 				])
 				var base_index := 0
