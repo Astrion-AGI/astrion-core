@@ -201,7 +201,63 @@ export function createDmpControlBridge({
     return { status: "checkpointed", checkpoint: { phase: state, engineeringTaskId: taskId, retryAfter: Date.now() + 60_000 } };
   }
 
-  const handlers = { engineering_task: handleEngineeringTask };
+  async function handleReadOnlyBrowserTask(task, context) {
+    const descriptor = task.payload;
+    const urls = descriptor?.urls;
+    if (!Array.isArray(urls) || urls.length < 1 || urls.length > 5) {
+      return { status: "blocked", message: "DMP browser task lacks a bounded URL list." };
+    }
+    const prior = context.verifyCheckpoint() ? context.checkpoint?.data : null;
+    const pages = Array.isArray(prior?.pages) ? [...prior.pages] : [];
+    const nextIndex = Number.isInteger(prior?.nextIndex) ? prior.nextIndex : 0;
+    if (nextIndex < 0 || nextIndex > urls.length || pages.length !== nextIndex) {
+      return { status: "blocked", message: "DMP browser checkpoint is inconsistent; GUARDIAN-safe recovery requires owner review." };
+    }
+    const url = urls[nextIndex];
+    const result = await executeControlCommand({
+      command: "navigate",
+      requested_by: context.ownerId,
+      payload: { url }
+    });
+    const page = result?.page;
+    if (!page || typeof page.url !== "string" || typeof page.title !== "string" || typeof page.text !== "string") {
+      throw new Error("E.V.O. returned an incomplete read-only page snapshot.");
+    }
+    pages.push({
+      requestedUrl: url,
+      finalUrl: page.url.slice(0, 2048),
+      title: page.title.slice(0, 300),
+      text: page.text.slice(0, 5000)
+    });
+    if (pages.length < urls.length) {
+      return {
+        status: "checkpointed",
+        checkpoint: {
+          phase: "read_only_research",
+          pages,
+          nextIndex: pages.length,
+          retryAfter: Date.now() + 1_000
+        }
+      };
+    }
+    return {
+      status: "completed",
+      evidence: {
+        tests: pages.map(item => ({ name: "Read-only public page inspected: " + item.finalUrl.slice(0, 110), status: "passed" })),
+        pages,
+        mode: "read_only_public_web",
+        ownerApprovalRequiredForAnyInteraction: true
+      }
+    };
+  }
+
+  const handlers = {
+    engineering_task: handleEngineeringTask,
+    product_task: (task, context) => handleEngineeringTask(task, context),
+    racing_task: (task, context) => handleEngineeringTask(task, context),
+    research_task: handleReadOnlyBrowserTask,
+    browser_task: handleReadOnlyBrowserTask
+  };
 
   async function makeWorker(owner = ownerId) {
     return createDualMissionWorker({
@@ -222,11 +278,14 @@ export function createDmpControlBridge({
       if (!ownerId) throw new Error("DMP start requires an authenticated owner UUID.");
       const founderTask = validateDescriptor(founder, "founder");
       const improvementTask = validateDescriptor(agentImprovement, "agent-improvement");
-      if (founderTask.repository !== repository || improvementTask.repository !== repository) {
+      if ((founderTask.repository && founderTask.repository !== repository) ||
+          improvementTask.repository !== repository) {
         throw new Error("DMP engineering tasks are restricted to the configured ASTRION repository.");
       }
-      if (improvementTask.domain !== "engineering") throw new Error("Mission B must target the implemented E.V.O. engineering agent.");
-      await ensureEngineeringTask(founderTask);
+      if (improvementTask.kind !== "engineering_task" || improvementTask.domain !== "engineering") {
+        throw new Error("Mission B must target the implemented E.V.O. engineering agent.");
+      }
+      if (founderTask.engineeringTaskId) await ensureEngineeringTask(founderTask);
       await ensureEngineeringTask(improvementTask);
       const built = createDmpSprintFromFounderTask({
         sprintId,
@@ -237,14 +296,17 @@ export function createDmpControlBridge({
             taskId: founderTask.sprintTaskId,
             objective: founderTask.objective,
             agentRole: "ORCHESTRATOR",
-            kind: "engineering_task",
-            payload: {
+            kind: founderTask.kind,
+            payload: founderTask.engineeringTaskId ? {
               engineeringTaskId: founderTask.engineeringTaskId,
               domain: founderTask.domain,
               paths: founderTask.paths,
               context: founderTask.context,
               evidence: founderTask.evidence,
               suite: founderTask.suite
+            } : {
+              urls: founderTask.urls,
+              context: founderTask.context
             }
           }]
         },
