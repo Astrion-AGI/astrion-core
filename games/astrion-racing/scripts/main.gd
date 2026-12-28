@@ -2872,7 +2872,7 @@ func _build_opponents() -> void:
 		opponent_wheel_meshes.append(opponent_wheels)
 		opponent_front_wheel_meshes.append(opponent_front_wheels)
 		opponent_angles.append(start_angles[index])
-		var initial_gap := wrapf(start_angles[index] - track_angle, -PI, PI) * TRACK_RADIUS_Z
+		var initial_gap := wrapf(start_angles[index] - track_angle, -PI, PI) * _track_local_radius(-PI * 0.5)
 		previous_opponent_pass_gaps.append(initial_gap)
 		opponent_near_miss_lap_rewards.append(-1)
 		opponent_lane_offsets.append(opponent_offsets[index])
@@ -3896,7 +3896,7 @@ func _record_sector_crossings(previous_angle: float, current_angle: float) -> vo
 		sector_times[completed_sector] = split_time
 		if best_sector_times[completed_sector] < 0.0 or split_time < best_sector_times[completed_sector]:
 			best_sector_times[completed_sector] = split_time
-			RaceRecordStore.save_track_records("night_city_circuit", best_lap_time, best_sector_times)
+			RaceRecordStore.save_track_records(active_track_id, best_lap_time, best_sector_times)
 		sector_started_at = race_elapsed
 	if sector_label != null:
 		var current_sector := calculate_sector_index(current_angle)
