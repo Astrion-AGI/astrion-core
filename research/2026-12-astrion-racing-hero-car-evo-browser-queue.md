@@ -100,7 +100,14 @@ This section is public-source research only. No model was run, no image uploaded
 
 ### Hosted-demo interaction status
 
-The official TRELLIS.2 Hugging Face Space is listed as running on ZeroGPU, but Hugging Face's Space agent guidance warns anonymous calls can hit ZeroGPU run limits and require the user's own token/quota. No token was available in this research, and no metered TinyFish browser session or paid inference was used. Therefore, the model has not yet been run. The founder can open the official Space directly in the Android browser and upload an ASTRION-owned concept image; do not use a personal/private image.
+Read-only browser fetch inspection on 2026-12-28 found:
+
+- TRELLIS.2 Space: the page loaded and reported **Running on Zero**. Its actual generation control was not submitted; no input image was uploaded and no GLB was generated.
+- TripoSR Space: the page was reachable but its runtime was currently failing during dependency installation. The displayed failure was a `scikit-build-core` version mismatch (installed 0.12.2, minimum required 1.0) while building `torchmcubes`. Do not rely on this hosted fallback until the Space owner repairs it.
+- Qwen landing page loaded and exposed a web chat entry point. This verifies the site is reachable, not that anonymous chat access or a particular model is available.
+- DeepSeek chat fetch was blocked by the site's bot protection; this is not evidence that the service itself is down.
+
+The official TRELLIS.2 Hugging Face Space is listed as running on ZeroGPU, but Hugging Face's Space agent guidance warns anonymous calls can hit ZeroGPU run limits and require the user's own token/quota. No token was available, and no generation was attempted. No metered TinyFish browser automation or paid inference was used. Therefore, the model has not yet been run. The founder can open the official Space directly in the Android browser and upload an ASTRION-owned concept image; do not use a personal/private image.
 
 ### Coding assistants
 
