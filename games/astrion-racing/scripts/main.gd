@@ -2898,6 +2898,7 @@ func _build_car() -> void:
 
 func _build_spectral_active_aero() -> void:
 	# ASTRION's own two-position rear aero: speed load for stability, raised flap under braking.
+	var aero_parent: Node3D = player_chassis_visual if player_chassis_visual != null else car
 	var support_material := _material(Color(0.018, 0.028, 0.05), 0.34)
 	support_material.metallic = 0.82
 	var wing_material := _material(Color(0.025, 0.16, 0.48), 0.2)
@@ -2917,11 +2918,11 @@ func _build_spectral_active_aero() -> void:
 		support.mesh = support_mesh
 		support.position = Vector3(x, 0.72, 1.76)
 		support.material_override = support_material
-		car.add_child(support)
+		aero_parent.add_child(support)
 	hero_active_aero_pivot = Node3D.new()
 	hero_active_aero_pivot.name = "ASTRIONActiveAeroFlap"
 	hero_active_aero_pivot.position = Vector3(0.0, 0.91, 1.76)
-	car.add_child(hero_active_aero_pivot)
+	aero_parent.add_child(hero_active_aero_pivot)
 	var blade := MeshInstance3D.new()
 	blade.name = "ASTRIONActiveAeroBlade"
 	var blade_mesh := BoxMesh.new()
