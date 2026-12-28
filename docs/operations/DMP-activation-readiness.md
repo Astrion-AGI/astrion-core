@@ -55,6 +55,27 @@ The live ledger now has no migration *names* absent from the repository. This
 is source recovery only; it does not prove that every historical SQL file is
 identical to the exact SQL originally applied in production.
 
+### Read-only semantic checks against the live schema
+
+A catalog/function inspection confirmed the expected effects of the seven
+recovered migration names are present in the live database:
+
+- `public.evo_heartbeat_command(uuid)` exists.
+- `private.evo_engineering_task_lease_events` exists.
+- `public.evo_claim_engineering_task(text)` and
+  `public.evo_heartbeat_engineering_task(text,text)` exist.
+- `public.evo_authorize_hosted_worker_wake(uuid)` exists.
+- The live command constraint preserves terminal audit rows for retired
+  `workspace_apply`/`workspace_test` commands while not permitting them as
+  new queued/running work.
+- The live `evo_enqueue_workspace_command(text,jsonb)` function mentions
+  explicit `codespaces_start` but contains no implicit insert of a
+  `codespaces_start` command.
+
+These checks establish that key migration effects exist, not that the exact
+historical SQL bytes are identical. The remaining version-prefix differences
+and the second racing-dispatch ledger row still require reconciliation.
+
 ### Remaining ledger/repository discrepancies
 
 The live ledger contains two rows named `evo_hosted_racing_dispatch`
