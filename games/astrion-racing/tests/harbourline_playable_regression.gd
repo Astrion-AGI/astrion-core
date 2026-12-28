@@ -30,6 +30,8 @@ func _run_harbourline_race() -> void:
 		if scenery_root != null:
 			for scenery_batch in scenery_root.get_children():
 				_assert(scenery_batch is MultiMeshInstance3D and scenery_batch.multimesh.instance_count > 0, "Every scenery batch must contain real instanced city/industrial geometry.")
+				if scenery_batch is MultiMeshInstance3D and scenery_batch.multimesh.mesh is PrimitiveMesh:
+					_assert((scenery_batch.multimesh.mesh as PrimitiveMesh).center_offset.y > 0.0, "Harbourline scenery meshes must be lifted from the ground plane, not buried at their origin.")
 		if visible_gates != null:
 			for gate_frame in visible_gates.get_children():
 				_assert(gate_frame.get_child_count() == 3, "Each checkpoint frame must contain two posts and one header.")
