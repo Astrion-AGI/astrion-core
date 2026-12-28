@@ -163,3 +163,19 @@ test("policy never grants privileged repository operations and requires external
   assert.equal(DMP_RUNTIME_POLICY.mayDeploy, false);
   assert.equal(DMP_RUNTIME_POLICY.persistenceRequiredForOperationalStatus, true);
 });
+
+test("rechecks cross-track resource conflicts after claiming the founder task", () => {
+  const value = createDualMissionSprint({
+    sprintId: "dmp-sprint-cross-conflict", maxConcurrency: 2,
+    createdAt: new Date(at).toISOString(),
+    founderMission: { missionId: "founder-mission-007", tasks: [
+      { taskId: "founder-task-0010", objective: "Own shared resource.", resourceClaims: ["shared/config"] }
+    ] },
+    agentImprovementMission: { missionId: "agent-maintenance-007", tasks: [
+      { taskId: "agent-task-0009", objective: "Must wait for shared resource.", agentRole: "FORGE", resourceClaims: ["shared/config"] }
+    ] }
+  });
+  const result = claimRunnableTasks(value, { workerId: "worker-1", now: at, leaseMs: 10_000 });
+  assert.deepEqual(result.claimed.map(item => item.track), ["founder_delivery"]);
+  assert.equal(result.sprint.tasks.find(task => task.track === "agent_improvement").status, "queued");
+});
