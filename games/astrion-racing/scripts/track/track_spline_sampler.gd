@@ -1,0 +1,48 @@
+extends RefCounted
+class_name TrackSplineSampler
+
+## Deterministic closed-loop Catmull-Rom resampling for higher-quality track geometry.
+const MIN_SUBDIVISIONS := 1
+const MAX_SUBDIVISIONS := 16
+const MAX_OUTPUT_SAMPLES := 20000
+
+static func build(definition: Dictionary, subdivisions_per_segment: int = 4) -> Dictionary:
+	var validation: Dictionary = TrackDefinition.validate(definition)
+	if not validation["valid"]:
+		return {"valid": false, "errors": validation["errors"]}
+	if subdivisions_per_segment < MIN_SUBDIVISIONS or subdivisions_per_segment > MAX_SUBDIVISIONS:
+		return {"valid": false, "errors": ["subdivisions_per_segment must be between %d and %d" % [MIN_SUBDIVISIONS, MAX_SUBDIVISIONS]]}
+	var points: Array = definition["centerline"]
+	var output_count := points.size() * subdivisions_per_segment
+	if output_count > MAX_OUTPUT_SAMPLES:
+		return {"valid": false, "errors": ["spline output exceeds %d samples" % MAX_OUTPUT_SAMPLES]}
+	var sampled: Array[Vector3] = []
+	for segment_index in range(points.size()):
+		var p0: Vector3 = points[(segment_index - 1 + points.size()) % points.size()]
+		var p1: Vector3 = points[segment_index]
+		var p2: Vector3 = points[(segment_index + 1) % points.size()]
+		var p3: Vector3 = points[(segment_index + 2) % points.size()]
+		for step in range(subdivisions_per_segment):
+			var t := float(step) / float(subdivisions_per_segment)
+			sampled.append(_catmull_rom(p0, p1, p2, p3, t))
+	var route_fingerprint := TrackDefinition.fingerprint(definition)
+	var settings_fingerprint := "%s|catmull-rom|%d" % [route_fingerprint, subdivisions_per_segment]
+	return {
+		"valid": true,
+		"centerline": sampled,
+		"source_sample_count": points.size(),
+		"sample_count": sampled.size(),
+		"subdivisions_per_segment": subdivisions_per_segment,
+		"route_fingerprint": route_fingerprint,
+		"sampling_fingerprint": settings_fingerprint.sha256_text()
+	}
+
+static func _catmull_rom(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
+	var t2 := t * t
+	var t3 := t2 * t
+	return 0.5 * (
+		2.0 * p1
+		+ (-p0 + p2) * t
+		+ (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+		+ (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+	)
