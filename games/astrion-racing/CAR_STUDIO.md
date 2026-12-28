@@ -4,8 +4,9 @@
 A dedicated, lightweight Godot inspection scene for the existing CC0 Spectral GT RS hero asset. This begins the car-first production phase: one hero vehicle receives focused visual, mechanical and presentation work before circuit expansion resumes.
 
 ## Current viewer controls
-- Android: drag one finger across the screen to orbit around the car.
+- Android: drag one finger across the screen to orbit; pinch with two fingers to zoom.
 - Desktop: click and drag to orbit; mouse wheel to zoom.
+- Step View 90°: jump to the next quarter-turn for deliberate angle inspection.
 - Auto Rotate: slow continuous orbit.
 - Reset View: restore the presentation angle and camera distance.
 
@@ -13,7 +14,7 @@ A dedicated, lightweight Godot inspection scene for the existing CC0 Spectral GT
 Open the Godot project at `games/astrion-racing/project.godot`, then run:
 `res://scenes/spectral_gt_rs_studio.tscn`
 
-The scene reconstructs the existing locally stored six-part CC0 GLB at runtime. It does not require a network request or external model service.
+The scene reconstructs the existing locally stored six-part CC0 GLB at runtime, adds an illuminated Inferno Red stage ring, and reports whether the expected paint material was actually tuned. It does not require a network request or external model service.
 
 ## Production focus
 1. Verify full 360° silhouette and proportion quality.
