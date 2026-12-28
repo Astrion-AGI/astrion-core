@@ -129,6 +129,22 @@ jobs:
           fi
           grep -F "ASTRION TrackMeshGenerator regression checks passed" /tmp/godot-track-mesh-generator.log
 
+      - name: Validate deterministic scenery anchor placement
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/scenery_anchor_generator_regression.gd 2>&1 | tee /tmp/godot-scenery-anchors.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Scenery anchor regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|SceneryAnchorGenerator regression failed' /tmp/godot-scenery-anchors.log; then
+            echo "::error::Godot reported a scenery anchor regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION scenery anchor regression checks passed" /tmp/godot-scenery-anchors.log
+
       - name: Run deterministic whole-race simulation
         shell: bash
         run: |
