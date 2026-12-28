@@ -139,6 +139,14 @@ BEGIN
     RAISE EXCEPTION 'DMP sprint revision, owner or event history is inconsistent' USING ERRCODE = '22023';
   END IF;
   v_old_event_count := jsonb_array_length(v_row.snapshot->'events');
+  IF p_snapshot->'missionIds' IS DISTINCT FROM v_row.snapshot->'missionIds'
+     OR EXISTS (
+       SELECT 1
+         FROM jsonb_array_elements(v_row.snapshot->'events') WITH ORDINALITY AS old_event(value, ordinality)
+        WHERE p_snapshot->'events'->((old_event.ordinality - 1)::integer) IS DISTINCT FROM old_event.value
+     ) THEN
+    RAISE EXCEPTION 'DMP mission identity and existing event history are immutable' USING ERRCODE = '22023';
+  END IF;
   UPDATE private.evo_dmp_sprints
      SET revision = v_new_revision,
          snapshot = p_snapshot,
