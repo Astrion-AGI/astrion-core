@@ -82,7 +82,7 @@ export function getProviderConfiguration({ env = process.env } = {}) {
   return { provider, supported: true, configured: Boolean(primaryKey || fallbackKey) && freeTierConfirmed, model, credentialVariable };
 }
 
-export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, maxOutputTokens = 350, responseSchema, env = process.env } = {}) {
+export function buildProviderRequest({ provider = "openai", apiKey, model, instructions, input, signal, maxOutputTokens = 350, responseSchema, env = process.env, guardianAuditStore } = {}) {
   const config = PROVIDERS[provider];
   if (!config) throw new TypeError("Unsupported E.V.O. model provider.");
   const primaryKey = env[config.keyEnv];
@@ -199,7 +199,7 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
   if (typeof rawInput !== "string") throw new TypeError("Model input must be serializable.");
   const coreProvider = ["groq", "openrouter", "clod", "cloudflare"].includes(provider);
   const guardedInput = coreProvider
-    ? await screenProviderContent({ provider, phase: "input", content: rawInput })
+    ? await screenProviderContent({ provider, phase: "input", content: rawInput, auditStore: guardianAuditStore })
     : (() => {
         const result = evaluateAiProposal({ provider, action: "summarize", source: "document", content: rawInput });
         if (result.decision !== "allow_untrusted_data" || typeof result.content !== "string") {
@@ -279,7 +279,7 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
   }
   if (coreProvider) {
     const guardedOutput = await screenProviderContent({
-      provider, phase: "output", content: output, sourceHash: guardedInput.sourceHash
+      provider, phase: "output", content: output, sourceHash: guardedInput.sourceHash, auditStore: guardianAuditStore
     });
     return guardedOutput.content;
   }
