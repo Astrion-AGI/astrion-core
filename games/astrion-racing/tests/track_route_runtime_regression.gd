@@ -47,6 +47,10 @@ func _run_regressions() -> void:
 				var recovered: Dictionary = Runtime.nearest_distance(route, query_position, wrong_hint)
 				_assert(recovered["used_fallback"], "A stale distant segment hint must trigger a safe global fallback.")
 				_assert(absf(recovered["distance"] - nearest["distance"]) < 0.01, "Fallback projection must recover the exact global nearest route distance.")
+		var seam_sample: Dictionary = Runtime.sample_at_distance(route, float(route["total_length"]) - 0.5)
+		var seam_query: Vector3 = seam_sample["position"] + seam_sample["side"] * 2.0
+		var seam_projection: Dictionary = Runtime.nearest_distance(route, seam_query, int(seam_sample["sample_index"]))
+		_assert(seam_projection["valid"] and seam_projection["used_hint"] and not seam_projection["used_fallback"], "Hinted projection must wrap its local search window across the start/finish seam.")
 		var at_finish: Dictionary = Runtime.sample_at_distance(route, route["total_length"])
 		var at_start: Dictionary = Runtime.sample_at_distance(route, 0.0)
 		_assert(at_finish["position"].is_equal_approx(at_start["position"]), "The total route distance must wrap exactly to the start/finish seam.")
