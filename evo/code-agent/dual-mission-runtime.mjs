@@ -7,6 +7,7 @@ const ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const MAX_TASKS = 200;
 const MAX_CLAIMS = 16;
 const MAX_EVENTS = 1000;
+const MAX_LEASE_RENEWALS = 20;
 
 function required(value, label, max = 1000) {
   if (typeof value !== "string" || !value.trim() || value.length > max) throw new Error(label + " is missing or invalid.");
@@ -198,7 +199,7 @@ export function claimRunnableTasks(snapshot, { workerId, now = Date.now(), lease
     if (claimed.filter(item => item.track === "founder_delivery").length >= founderClaims || !canClaim(task, byId, activeTasks, now)) continue;
     task.status = "leased";
     task.attempts += 1;
-    task.lease = { workerId: worker, claimedAt: now, expiresAt: now + leaseMs, token: hash({ sprintId: next.sprintId, taskId: task.taskId, worker, attempt: task.attempts, now }) };
+    task.lease = { workerId: worker, claimedAt: now, expiresAt: now + leaseMs, renewals: 0, token: hash({ sprintId: next.sprintId, taskId: task.taskId, worker, attempt: task.attempts, now }) };
     event(task, "leased", now, worker, "Founder mission reserved capacity claimed.");
     activeTasks.push(task); claimed.push(task); capacity--;
   }
@@ -218,7 +219,7 @@ export function claimRunnableTasks(snapshot, { workerId, now = Date.now(), lease
     if (claimed.filter(item => item.track === "agent_improvement").length >= maintenanceSlots || !canClaim(task, byId, activeTasks, now)) continue;
     task.status = "leased";
     task.attempts += 1;
-    task.lease = { workerId: worker, claimedAt: now, expiresAt: now + leaseMs, token: hash({ sprintId: next.sprintId, taskId: task.taskId, worker, attempt: task.attempts, now }) };
+    task.lease = { workerId: worker, claimedAt: now, expiresAt: now + leaseMs, renewals: 0, token: hash({ sprintId: next.sprintId, taskId: task.taskId, worker, attempt: task.attempts, now }) };
     event(task, "leased", now, worker, "Agent-improvement mission claimed spare capacity.");
     activeTasks.push(task); claimed.push(task); capacity--;
   }
@@ -236,6 +237,42 @@ export function claimRunnableTasks(snapshot, { workerId, now = Date.now(), lease
     recoveredExpiredLeases,
     changed
   };
+}
+
+/**
+ * Extend a current task lease from inside its handler. Renewals are bounded so
+ * a worker cannot retain a task forever; a retry receives a fresh allowance.
+ */
+export function renewSprintTaskLease(snapshot, {
+  taskId, workerId, leaseToken, leaseMs = 120_000, now = Date.now()
+} = {}) {
+  assertSprint(snapshot);
+  const worker = required(workerId, "Worker ID", 128);
+  if (!Number.isFinite(now) || !Number.isInteger(leaseMs) || leaseMs < 1000 || leaseMs > 15 * 60_000) {
+    throw new Error("Lease renewal timing is invalid.");
+  }
+  const next = clone(snapshot);
+  const task = next.tasks.find(item => item.taskId === taskId);
+  if (!task || !active(task) || task.lease?.workerId !== worker ||
+      task.lease?.token !== leaseToken || task.lease.expiresAt <= now) {
+    throw new Error("A current, unexpired task lease is required for renewal.");
+  }
+  const renewals = Number.isInteger(task.lease.renewals) ? task.lease.renewals : 0;
+  if (renewals >= MAX_LEASE_RENEWALS) {
+    throw new Error("Task lease renewal limit reached; checkpoint or yield the task.");
+  }
+  task.lease.renewals = renewals + 1;
+  task.lease.expiresAt = now + leaseMs;
+  event(task, "lease_renewed", now, worker, "Task lease renewed (" + task.lease.renewals + "/" + MAX_LEASE_RENEWALS + ").");
+  next.revision += 1;
+  next.updatedAt = new Date(now).toISOString();
+  next.events.push({
+    type: "task_lease_renewed",
+    at: new Date(now).toISOString(),
+    actor: worker,
+    detail: taskId + ":" + task.lease.renewals
+  });
+  return next;
 }
 
 export function checkpointSprintTask(snapshot, { taskId, workerId, leaseToken, checkpoint, now = Date.now() }) {
