@@ -49,6 +49,10 @@ func _run_regressions() -> void:
 	if kerbs["valid"]:
 		_assert(kerbs["surface_count"] == 2, "Kerb mesh must expose separate red and white material surfaces.")
 		_assert(kerbs["mesh"].get_surface_count() == 2, "Kerb mesh must contain both alternating stripe groups.")
+	var graded_runoff: Dictionary = Runoff.build(graded)
+	_assert(graded_runoff["valid"], "Runoff must generate on a graded route.")
+	if graded_runoff["valid"]:
+		_assert(_mesh_has_grade_aware_normals(graded_runoff["mesh"]), "Runoff normals must follow the local road grade.")
 	var graded_kerbs: Dictionary = Generator.build_kerbs(graded)
 	_assert(graded_kerbs["valid"], "Kerbs must generate on a graded route.")
 	if graded_kerbs["valid"]:
