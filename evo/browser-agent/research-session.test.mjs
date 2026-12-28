@@ -10,7 +10,7 @@ function fakeContext(snapshot = {}, contentType = "text/html; charset=utf-8", ra
   const page = {
     setDefaultNavigationTimeout() {},
     setDefaultTimeout() {},
-    async goto(url) { currentUrl = url; navigations += 1; return { headers: () => ({ "content-type": "text/html; charset=utf-8" }), status: () => 200, text: async () => rawText }; },
+    async goto(url) { currentUrl = url; navigations += 1; return { headers: () => ({ "content-type": contentType }), status: () => 200, text: async () => rawText }; },
     async waitForTimeout() {},
     url() { return currentUrl; },
     async evaluate() { return {
