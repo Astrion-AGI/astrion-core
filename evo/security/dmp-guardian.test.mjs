@@ -6,16 +6,22 @@ import {
 
 function auditFixture({ valid = true } = {}) {
   const hashes = new Set();
+  const records = new Map();
   let count = 0;
   return {
-    async append(record) {
+    async append(event) {
       count++;
       const recordHash = String(count).padStart(64, "0");
       hashes.add(recordHash);
-      return { record, recordHash };
+      records.set(recordHash, { schemaVersion: 1, sprintId: event.sprintId, event });
+      return { event, recordHash };
     },
     async verify() { return { valid, count, head: String(count).padStart(64, "0") }; },
-    async hasRecordHash(hash) { return hashes.has(hash); }
+    async hasRecordHash(hash) { return hashes.has(hash); },
+    async getRecordByHash(hash, sprint) {
+      const record = records.get(hash);
+      return record?.sprintId === sprint ? structuredClone(record) : null;
+    }
   };
 }
 const task = {
@@ -51,7 +57,9 @@ test("GUARDIAN rejects failed, missing and malformed test evidence", async () =>
 test("GUARDIAN rejects forged receipts and receipts reused for another task or evidence", async () => {
   const auditStore = auditFixture();
   const receipt = await reviewDmpTaskCompletion({ task, evidence, auditStore, sprintId });
-  await assert.rejects(() => verifyDmpGuardianReceipt({ ...receipt }, { task, evidence }), /fabricated/);
+  await assert.rejects(() => verifyDmpGuardianReceipt({ ...receipt }, { task, evidence }), /fabricated|durable audit lookup/);
+  const recoveredReceipt = await verifyDmpGuardianReceipt(structuredClone(receipt), { task, evidence, auditStore });
+  assert.equal(recoveredReceipt.verified, true, "a serialized receipt must be revalidated from the durable audit chain after restart");
   await assert.rejects(() => verifyDmpGuardianReceipt(receipt, { task: { ...task, objective: "different objective" }, evidence }), /mismatched/);
   await assert.rejects(() => verifyDmpGuardianReceipt(receipt, { task, evidence: { tests: [{ name: "different", status: "passed" }] } }), /mismatched/);
 });
