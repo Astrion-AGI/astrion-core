@@ -689,3 +689,14 @@ expired DMP command.
 
 No live settings, grants, schema, data, migrations, or activation flags were
 changed during this inspection.
+
+
+## Independent GUARDIAN process and SENTRY heartbeat — 2026-12-28
+
+- DMP completion review now runs in a separately spawned Node.js child process (dmp-guardian-worker.mjs), with a private IPC request/receipt channel. The parent supervisor generates a fresh 192-bit nonce for each E.V.O. worker instance; the child heartbeat binds its PID, parent PID, nonce, policy version, timestamp, and successful audit-RPC probe.
+- SENTRY accepts the Guardian heartbeat only when the nonce and parent/child process identities match, the process is alive, the timestamp is fresh and non-future, the policy version matches, and the audit store has passed its health probe. Missing/stale/forged telemetry fails closed. The Guardian child exits when its parent disappears and is stopped during normal worker shutdown.
+- The hosted DMP bridge now requires an explicitly injected independent Guardian reviewer for both founder and Mission B tasks, including recovery batches. The previous same-process review fallback was removed; a worker or bridge without the independent reviewer cannot run or certify completion.
+- Latest DMP CI on PR head 75b1156b1165476f75a5d56a13c869a7ab69143a: **128/128 deterministic tests passed**, PostgreSQL 17 staged-migration/real-role integration passed, and encrypted isolated backup/restore rehearsal passed (1 sprint, 2 Guardian records, 1 owner command). All five associated workflows passed: DMP runtime, ASTRION quality, E.V.O. Browser Agent, E.V.O. Remote Worker, and Hosted Repository Operations.
+- These are branch/CI results only. The child-process heartbeat is covered by deterministic verifier tests and syntax/worker integration checks; the actual hosted child process has not yet been demonstrated against the live Supabase project.
+
+Production activation remains blocked: DMP migrations are staged and unapplied; independent encrypted off-site production backup/restore and live hosted multi-worker/process-restart recovery evidence are absent; Supabase advisor/Auth review items remain open; all activation gates remain false/unset. PR #458 remains draft/unmerged. No production schema/data, secrets, repository variables, Auth settings, merge or deployment changed.
