@@ -588,6 +588,7 @@ func _add_gt_glass_panel(parent: Node3D, panel_name: String, corners: PackedVect
 
 func _build_car() -> void:
 	car = Node3D.new()
+	car.name = "ASTRIONHeroGT"
 	add_child(car)
 
 	# Premium GT shell replaces the old sphere-based body silhouette.
