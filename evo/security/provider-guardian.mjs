@@ -79,6 +79,22 @@ export function createGuardianAuditStore({ filePath = DEFAULT_AUDIT_PATH } = {})
         count++;
       }
       return { valid: true, count, head: previousHash };
+    },
+    async hasRecordHash(expectedHash) {
+      if (typeof expectedHash !== "string" || !/^[a-f0-9]{64}$/.test(expectedHash)) return false;
+      let previousHash = "GENESIS";
+      let found = false;
+      let raw;
+      try { raw = await readFile(filePath, "utf8"); }
+      catch (error) { if (error.code === "ENOENT") return false; throw error; }
+      for (const line of raw.split("\n").filter(Boolean)) {
+        const entry = JSON.parse(line);
+        if (!entry || typeof entry.record !== "object" || entry.record.previousHash !== previousHash ||
+            digest(JSON.stringify(entry.record)) !== entry.recordHash) return false;
+        if (entry.recordHash === expectedHash) found = true;
+        previousHash = entry.recordHash;
+      }
+      return found;
     }
   });
 }
