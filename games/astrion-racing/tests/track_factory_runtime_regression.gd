@@ -48,6 +48,23 @@ func _run_regressions() -> void:
 		_assert(smooth_gates.get_child(1).get_meta("sample_index") == 32, "Checkpoint indices must be remapped to the denser sample space.")
 		smoothed["root"].free()
 
+	var banked := definition.duplicate(true)
+	banked["bank_angles_degrees"] = []
+	for index in range(COUNT):
+		banked["bank_angles_degrees"].append(8.0)
+	var banked_factory: Dictionary = Factory.build(banked, {"subdivisions_per_segment": 2})
+	_assert(banked_factory["valid"], "Runtime factory must compose all circuit layers from a banked spline route.")
+	if banked_factory["valid"]:
+		_assert(banked_factory["banked_sample_count"] == COUNT * 2, "Factory must preserve interpolated banking in road geometry.")
+		_assert(banked_factory["barrier_guide_count"] == COUNT * 4, "Banked barrier guides must share the spline sample space.")
+		var banked_root: Node3D = banked_factory["root"]
+		var banked_road: MeshInstance3D = banked_root.get_node("GeneratedRoad")
+		var banked_road_arrays: Array = banked_road.mesh.surface_get_arrays(0)
+		var banked_road_vertices: PackedVector3Array = banked_road_arrays[Mesh.ARRAY_VERTEX]
+		_assert(banked_road_vertices[1].y > banked_road_vertices[0].y, "Factory road mesh must retain the positive bank direction.")
+		var banked_gates: Node3D = banked_root.get_node("GeneratedCheckpointGates")
+		_assert(banked_gates.get_child(0).transform.basis.y.x < -0.05, "Factory checkpoint gates must align to the banked surface.")
+		banked_root.free()
 	var anchors: Dictionary = Scenery.build(definition, 24.0, 18.0)
 	var assets: Array[String] = ["lamp_modular", "tree_cypress"]
 	var plan: Dictionary = Planner.build(anchors, assets, 64)
