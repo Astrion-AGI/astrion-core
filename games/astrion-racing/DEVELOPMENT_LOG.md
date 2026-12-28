@@ -123,3 +123,7 @@
 - GitHub Actions run #679 (ID 52352166518) passed Godot 4.4.1 import, scene smoke, steering/control regressions, whole-race simulation, bicycle dynamics, VehicleBody3D benchmark, pure-pursuit track AI, and a real 1280×720 rendered-frame capture.
 - ARM64 Android debug APK exported successfully; APK ZIP integrity and package com.astrion.racing were verified by CI. APK SHA-256: 0b5f50f3b07776259c8e0d812c145fc3934f80cf6b23432f5bf4c2416d67ca95. Artifact ID 18075080267, expires 2027-01-04.
 - Visual artifact ID 18073372745 contains the matching rendered-frame diagnostic. The car is still an evolving procedural prototype; high-end external model integration and real-device performance/visual testing remain future work.
+
+
+## Spectral GT RS integration validation
+The pinned CC0 GLB is imported by `tools/import_spectral_gt_rs.sh`, verified against its upstream Git blob identity and byte size, then packaged into both the racing source tree and Android export. Runtime integration keeps the original procedural hero assembly hidden as a fallback, groups the imported four wheel assemblies into independent pivots, and applies player steering/rolling to the imported wheels. Regression coverage checks the model hierarchy, mesh/triangle budget, animation tracks, wheel pivots and ASTRION rear badge. The CI pipeline must pass the rendered-frame capture and Android export before this model is treated as the new hero baseline.
