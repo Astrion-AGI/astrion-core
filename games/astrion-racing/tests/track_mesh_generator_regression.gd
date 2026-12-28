@@ -2,6 +2,7 @@ extends SceneTree
 
 const Route = preload("res://scripts/track/track_definition.gd")
 const Generator = preload("res://scripts/track/track_mesh_generator.gd")
+const Runoff = preload("res://scripts/track/track_runoff_generator.gd")
 const COUNT := 128
 
 func _initialize() -> void:
@@ -37,6 +38,14 @@ func _run_regressions() -> void:
 	if gates["valid"]:
 		_assert(gates["gates"].size() == 4, "One gate placement must be generated for every checkpoint.")
 		_assert(gates["gates"][0]["sample_index"] == 0, "Gate placements must preserve checkpoint order.")
+	var runoff: Dictionary = Runoff.build(definition)
+	_assert(runoff["valid"], "Valid route must generate runoff surfaces.")
+	if runoff["valid"]:
+		_assert(runoff["surface_count"] == 2, "Runoff must be batched into left and right material surfaces.")
+		_assert(runoff["vertex_count"] == COUNT * 4, "Runoff must use two vertices per side and route sample.")
+		_assert(runoff["triangle_count"] == COUNT * 4, "Both closed runoff strips must have two triangles per segment.")
+		_assert(runoff["route_fingerprint"] == Route.fingerprint(definition), "Runoff must identify its source route.")
+	_assert(not Runoff.build(definition, 40.0)["valid"], "Runoff generator must reject excessive width.")
 	var invalid_barrier: Dictionary = Generator.build_barrier_paths(definition, 30.0)
 	_assert(not invalid_barrier["valid"], "Barrier generator must reject unsafe shoulder offsets.")
 	var invalid_gate: Dictionary = Generator.build_checkpoint_gates(definition, 40.0)
