@@ -11,6 +11,7 @@ on:
       - feat/racing-ai-traffic-safety
       - feat/racing-ai-brake-light-feedback
       - feat/racing-ai-wet-traffic-braking
+      - feat/racing-route-race-progress
     paths:
       - "games/astrion-racing/**"
   workflow_dispatch:
@@ -18,11 +19,11 @@ on:
       source_ref:
         description: Racing source branch to inspect (must have passing Godot validation)
         required: true
-        default: feat/racing-ai-wet-traffic-braking
+        default: feat/racing-route-race-progress
       objective:
         description: Bounded Racing engineering objective for the E.V.O. multi-model proposal review
         required: false
-        default: "Review the latest ASTRION Racing source and propose one highest-impact, evidence-supported gameplay, AI, visual or performance improvement with deterministic regression coverage. Preserve original ASTRION identity, mobile performance and existing safety constraints."
+        default: "Review the latest ASTRION Racing circuit-factory source and propose one highest-impact, evidence-supported gameplay, AI, visual or performance improvement with deterministic regression coverage. Preserve original ASTRION identity, mobile performance and existing safety constraints."
         
 permissions:
   contents: read
@@ -43,7 +44,7 @@ jobs:
       - name: Checkout Racing source snapshot
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event_name == 'push' && github.ref_name || inputs.source_ref || 'feat/racing-ai-wet-traffic-braking' }}
+          ref: ${{ github.event_name == 'push' && github.ref_name || inputs.source_ref || 'feat/racing-route-race-progress' }}
           path: racing-source
           persist-credentials: false
       - name: Set up Node.js
