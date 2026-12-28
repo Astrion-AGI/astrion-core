@@ -193,6 +193,22 @@ jobs:
           fi
           grep -F "ASTRION runtime track factory regression checks passed" /tmp/godot-track-factory-runtime.log
 
+      - name: Validate original Harbourline signature circuit
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/signature_circuit_regression.gd 2>&1 | tee /tmp/godot-signature-circuit.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline signature circuit regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline signature circuit regression failed' /tmp/godot-signature-circuit.log; then
+            echo "::error::Godot reported a Harbourline signature circuit regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION Harbourline signature circuit regression checks passed" /tmp/godot-signature-circuit.log
+
       - name: Run deterministic whole-race simulation
         shell: bash
         run: |
