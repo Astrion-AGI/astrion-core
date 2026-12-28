@@ -104,6 +104,8 @@ static func build_kerbs(definition: Dictionary, kerb_width: float = 1.0, kerb_he
 		var next_tangent: Vector3 = (points[(next_index + 1) % points.size()] - next_center).normalized()
 		var side := Vector3.UP.cross(tangent).normalized()
 		var next_side := Vector3.UP.cross(next_tangent).normalized()
+		var normal := tangent.cross(side).normalized()
+		var next_normal := next_tangent.cross(next_side).normalized()
 		var offset := 0.0
 		while offset < segment_length - 0.0001:
 			var stripe_boundary: float = (floor((distance + offset) / stripe_length) + 1.0) * stripe_length
@@ -114,19 +116,21 @@ static func build_kerbs(definition: Dictionary, kerb_width: float = 1.0, kerb_he
 			var center_b := center.lerp(next_center, t_b)
 			var side_a := side.lerp(next_side, t_a).normalized()
 			var side_b := side.lerp(next_side, t_b).normalized()
+			var normal_a := normal.lerp(next_normal, t_a).normalized()
+			var normal_b := normal.lerp(next_normal, t_b).normalized()
 			var stripe_group := int(floor((distance + (offset + chunk_end) * 0.5) / stripe_length)) % 2
 			for side_sign in [-1.0, 1.0]:
 				var quad := PackedVector3Array([
-					center_a + side_a * side_sign * half_width + Vector3.UP * kerb_height,
-					center_a + side_a * side_sign * (half_width + kerb_width) + Vector3.UP * kerb_height,
-					center_b + side_b * side_sign * half_width + Vector3.UP * kerb_height,
-					center_b + side_b * side_sign * (half_width + kerb_width) + Vector3.UP * kerb_height
+					center_a + side_a * side_sign * half_width + normal_a * kerb_height,
+					center_a + side_a * side_sign * (half_width + kerb_width) + normal_a * kerb_height,
+					center_b + side_b * side_sign * half_width + normal_a * kerb_height,
+					center_b + side_b * side_sign * (half_width + kerb_width) + normal_b * kerb_height
 				])
 				var base_index := 0
 				if stripe_group == 0:
 					base_index = red_vertices.size()
 					red_vertices.append_array(quad)
-					red_normals.append_array(PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]))
+					red_normals.append_array(PackedVector3Array([normal_a, normal_a, normal_b, normal_b]))
 					red_uvs.append_array(PackedVector2Array([Vector2(0.0, distance + offset), Vector2(1.0, distance + offset), Vector2(0.0, distance + chunk_end), Vector2(1.0, distance + chunk_end)]))
 					if side_sign > 0.0:
 						red_indices.append_array(PackedInt32Array([base_index, base_index + 2, base_index + 1, base_index + 1, base_index + 2, base_index + 3]))
@@ -135,7 +139,7 @@ static func build_kerbs(definition: Dictionary, kerb_width: float = 1.0, kerb_he
 				else:
 					base_index = white_vertices.size()
 					white_vertices.append_array(quad)
-					white_normals.append_array(PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]))
+					white_normals.append_array(PackedVector3Array([normal_a, normal_a, normal_b, normal_b]))
 					white_uvs.append_array(PackedVector2Array([Vector2(0.0, distance + offset), Vector2(1.0, distance + offset), Vector2(0.0, distance + chunk_end), Vector2(1.0, distance + chunk_end)]))
 					if side_sign > 0.0:
 						white_indices.append_array(PackedInt32Array([base_index, base_index + 2, base_index + 1, base_index + 1, base_index + 2, base_index + 3]))
