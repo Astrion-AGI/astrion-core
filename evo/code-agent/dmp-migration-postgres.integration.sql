@@ -39,7 +39,7 @@ CREATE TABLE private.evo_control_command_events (
   details jsonb NOT NULL DEFAULT '{}'::jsonb
 );
 
-CREATE TEMP TABLE dmp_test_state(command_id uuid);
+CREATE TEMP TABLE dmp_test_state(command_id uuid, browser_health_id uuid, engineering_read_id uuid, retry_command_id uuid);
 GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 
 -- The live ledger contains two byte-identical Racing-dispatch versions.
@@ -171,19 +171,50 @@ SET ROLE authenticated;
 DO $authenticated$
 DECLARE
   v_command uuid;
+  v_browser_health uuid;
+  v_engineering_read uuid;
+  v_retry_command uuid;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
   v_command := public.evo_enqueue_workspace_command(
     'dmp_start',jsonb_build_object('sprintId','integration-sprint-0001')
   );
-  IF NOT public.evo_authorize_hosted_worker_wake(v_command) THEN
-    RAISE EXCEPTION 'owner-authorized hosted DMP wake was rejected';
+  v_browser_health := public.evo_enqueue_workspace_command('browser_health','{}'::jsonb);
+  v_engineering_read := public.evo_enqueue_workspace_command(
+    'engineering_task_read',jsonb_build_object('taskId','integration-task-0001')
+  );
+  v_retry_command := public.evo_enqueue_workspace_command('dmp_resume','{}'::jsonb);
+  IF EXISTS (SELECT 1 FROM private.evo_control_commands WHERE command='codespaces_start') THEN
+    RAISE EXCEPTION 'ordinary/DMP enqueue implicitly inserted a Codespace start';
+  END IF;
+  IF NOT public.evo_authorize_hosted_worker_wake(v_command)
+     OR NOT public.evo_authorize_hosted_worker_wake(v_engineering_read) THEN
+    RAISE EXCEPTION 'owner-authorized hosted DMP/engineering wake was rejected';
+  END IF;
+  IF public.evo_authorize_hosted_worker_wake(v_browser_health) THEN
+    RAISE EXCEPTION 'Codespace-only browser_health command was authorized for hosted wake';
   END IF;
   IF public.evo_authorize_hosted_worker_wake(gen_random_uuid()) THEN
     RAISE EXCEPTION 'unowned or unknown command wake was authorized';
   END IF;
-  INSERT INTO pg_temp.dmp_test_state(command_id) VALUES (v_command);
+  BEGIN
+    PERFORM public.evo_enqueue_workspace_command('browser_health',jsonb_build_object('unexpected',true));
+    RAISE EXCEPTION 'browser_health accepted a caller payload';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.evo_enqueue_workspace_command('workspace_apply','{}'::jsonb);
+    RAISE EXCEPTION 'retired workspace_apply command was accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.evo_enqueue_workspace_command('workspace_test','{}'::jsonb);
+    RAISE EXCEPTION 'retired workspace_test command was accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  INSERT INTO pg_temp.dmp_test_state(command_id,browser_health_id,engineering_read_id,retry_command_id)
+  VALUES (v_command,v_browser_health,v_engineering_read,v_retry_command);
 
   -- A different authenticated user without owner membership cannot wake or enqueue DMP work.
   PERFORM set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
@@ -207,16 +238,52 @@ DO $controller$
 DECLARE
   v_claim jsonb;
   v_command uuid;
+  v_browser_health uuid;
+  v_engineering_read uuid;
+  v_retry_command uuid;
+  v_status text;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','service_role',true);
-  SELECT command_id INTO v_command FROM pg_temp.dmp_test_state;
+  SELECT command_id,browser_health_id,engineering_read_id,retry_command_id
+    INTO v_command,v_browser_health,v_engineering_read,v_retry_command
+    FROM pg_temp.dmp_test_state;
+
   v_claim := public.evo_claim_command();
-  IF v_claim IS NOT NULL THEN
-    RAISE EXCEPTION 'Codespace lane claimed a hosted DMP command';
+  IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_browser_health THEN
+    RAISE EXCEPTION 'Codespace lane did not exclusively claim browser_health';
   END IF;
+  UPDATE private.evo_control_commands SET status='completed',completed_at=now(),lease_expires_at=NULL
+   WHERE id=v_browser_health;
+
   v_claim := public.evo_claim_controller_command();
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_command THEN
     RAISE EXCEPTION 'Hosted controller did not claim the owner DMP command';
+  END IF;
+  UPDATE private.evo_control_commands SET status='completed',completed_at=now(),lease_expires_at=NULL
+   WHERE id=v_command;
+
+  v_claim := public.evo_claim_controller_command();
+  IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_engineering_read THEN
+    RAISE EXCEPTION 'Hosted controller did not claim engineering_task_read';
+  END IF;
+  UPDATE private.evo_control_commands SET status='completed',completed_at=now(),lease_expires_at=NULL
+   WHERE id=v_engineering_read;
+
+  v_claim := public.evo_claim_controller_command();
+  IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_retry_command THEN
+    RAISE EXCEPTION 'Hosted controller did not claim the second DMP command';
+  END IF;
+  UPDATE private.evo_control_commands
+     SET status='running',claimed_at=now()-interval '3 minutes',
+         lease_expires_at=now()-interval '1 minute',attempt_count=1
+   WHERE id=v_retry_command;
+  v_claim := public.evo_claim_controller_command();
+  IF v_claim IS NOT NULL THEN
+    RAISE EXCEPTION 'expired DMP command was automatically replayed';
+  END IF;
+  SELECT status INTO v_status FROM private.evo_control_commands WHERE id=v_retry_command;
+  IF v_status <> 'failed' THEN
+    RAISE EXCEPTION 'expired DMP command did not fail closed (status=%)',v_status;
   END IF;
 END
 $controller$;
