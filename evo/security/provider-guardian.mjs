@@ -1,0 +1,117 @@
+import os from "node:os";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { mkdir, appendFile, readFile } from "node:fs/promises";
+import { evaluateAiProposal, AI_GUARDIAN_POLICY } from "./ai-security-guardian.mjs";
+
+export const GUARDIAN_POLICY_VERSION = "1.1.0";
+export const REQUIRED_CORE_PROVIDERS = Object.freeze(["groq", "openrouter", "clod", "cloudflare"]);
+const digest = value => createHash("sha256").update(String(value), "utf8").digest("hex");
+
+export function createGuardianAuditStore({ filePath = path.join(os.homedir(), ".astrion", "guardian", "provider-audit.jsonl") } = {}) {
+  if (typeof filePath !== "string" || !path.isAbsolute(filePath)) throw new TypeError("Guardian audit path must be absolute.");
+  let queue = Promise.resolve();
+  return Object.freeze({
+    async append(event) {
+      let saved;
+      queue = queue.catch(() => {}).then(async () => {
+        await mkdir(path.dirname(filePath), { recursive: true, mode: 0o700 });
+        let previousHash = "GENESIS";
+        try {
+          const lines = (await readFile(filePath, "utf8")).split("\n").filter(Boolean);
+          if (lines.length) {
+            const last = JSON.parse(lines.at(-1));
+            if (typeof last.recordHash !== "string" || typeof last.record !== "object") throw new Error("Guardian audit chain is malformed.");
+            if (digest(JSON.stringify(last.record)) !== last.recordHash) throw new Error("Guardian audit chain integrity check failed.");
+            previousHash = last.recordHash;
+          }
+        } catch (error) {
+          if (error.code !== "ENOENT") throw error;
+        }
+        const record = Object.freeze({
+          schema: "astrion.guardian.audit.v1",
+          at: new Date().toISOString(),
+          policyVersion: GUARDIAN_POLICY_VERSION,
+          previousHash,
+          ...event
+        });
+        const recordHash = digest(JSON.stringify(record));
+        await appendFile(filePath, JSON.stringify({ record, recordHash }) + "\n", { encoding: "utf8", mode: 0o600, flag: "a" });
+        saved = { record, recordHash };
+      });
+      await queue;
+      return saved;
+    },
+    async verify() {
+      let previousHash = "GENESIS";
+      let count = 0;
+      let raw;
+      try { raw = await readFile(filePath, "utf8"); }
+      catch (error) { if (error.code === "ENOENT") return { valid: true, count: 0, head: previousHash }; throw error; }
+      for (const line of raw.split("\n").filter(Boolean)) {
+        const entry = JSON.parse(line);
+        if (!entry || typeof entry.record !== "object" || entry.record.previousHash !== previousHash ||
+            digest(JSON.stringify(entry.record)) !== entry.recordHash) {
+          return { valid: false, count, head: previousHash };
+        }
+        previousHash = entry.recordHash;
+        count++;
+      }
+      return { valid: true, count, head: previousHash };
+    }
+  });
+}
+
+export async function screenProviderContent({ provider, phase, content, sourceHash, correlationId, auditStore = createGuardianAuditStore() } = {}) {
+  if (!REQUIRED_CORE_PROVIDERS.includes(provider)) throw new Error("GUARDIAN rejected an unregistered core provider.");
+  if (!["input", "output", "review", "reconciliation"].includes(phase)) throw new Error("GUARDIAN rejected an unknown provider phase.");
+  if (typeof content !== "string" || !content.trim()) throw new Error("GUARDIAN rejected empty provider content.");
+  const stableSourceHash = typeof sourceHash === "string" && /^[a-f0-9]{64}$/.test(sourceHash) ? sourceHash : digest(content);
+  const decision = evaluateAiProposal({
+    provider, action: phase === "input" ? "summarize" : "classify",
+    source: phase === "input" ? "document" : "model",
+    content, ...(correlationId ? { correlationId } : {})
+  });
+  const event = {
+    provider, phase, sourceHash: stableSourceHash, contentHash: digest(content),
+    decision: decision.decision, reason: decision.reason,
+    authority: "none"
+  };
+  // Audit persistence is part of the security boundary: no provider content proceeds if it fails.
+  await auditStore.append(event);
+  if (decision.decision !== "allow_untrusted_data" || typeof decision.content !== "string") {
+    throw new Error("ASTRION GUARDIAN blocked " + provider + " " + phase + ": " + decision.reason + ".");
+  }
+  return Object.freeze({ content: decision.content, sourceHash: stableSourceHash, contentHash: digest(content), policyVersion: GUARDIAN_POLICY_VERSION });
+}
+
+export function assertGuardianPanel({ contributions, sourceHash, requiredProviders = REQUIRED_CORE_PROVIDERS } = {}) {
+  if (!Array.isArray(contributions) || !Array.isArray(requiredProviders) || requiredProviders.length !== 4) {
+    throw new Error("GUARDIAN requires a complete four-provider evidence panel.");
+  }
+  const seen = new Set();
+  for (const item of contributions) {
+    if (!item || !requiredProviders.includes(item.provider) || seen.has(item.provider) ||
+        item.sourceHash !== sourceHash || item.guardianDecision !== "allow_untrusted_data") {
+      throw new Error("GUARDIAN rejected duplicate, unbound, or unscreened provider evidence.");
+    }
+    seen.add(item.provider);
+  }
+  if (seen.size !== requiredProviders.length || requiredProviders.some(provider => !seen.has(provider))) {
+    throw new Error("GUARDIAN fails closed: incomplete provider panel.");
+  }
+  return Object.freeze({ status: "panel_screened", policyVersion: GUARDIAN_POLICY_VERSION, sourceHash, providers: [...seen], authority: "none", ownerApprovalRequired: true });
+}
+
+export const GUARDIAN_POLICY = Object.freeze({
+  version: GUARDIAN_POLICY_VERSION,
+  basePolicyVersion: AI_GUARDIAN_POLICY.version,
+  providers: REQUIRED_CORE_PROVIDERS,
+  invariants: Object.freeze([
+    "Provider identity is allowlisted and every input/output is screened.",
+    "Every screen decision is hash-linked in an append-only local audit ledger.",
+    "Audit failure, malformed evidence, incomplete panels, or source-hash mismatch fail closed.",
+    "Provider output is untrusted data and grants no authority, approval, or access.",
+    "Human owner approval remains mandatory; no-AI operation remains possible."
+  ])
+});
