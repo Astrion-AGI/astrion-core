@@ -21,6 +21,14 @@ These utilities are an isolated production foundation. The live oval scene remai
 - Both road edges are generated from the same centerline frame; triangle winding is corrected per side.
 - Caller owns material assignment and collision policy.
 
+## Generated runoff
+`TrackRunoffGenerator.build(definition, runoff_width, drop)` returns one `ArrayMesh` with two batched surfaces:
+- `Runoff_Left` and `Runoff_Right`, each spanning from the road edge to the requested runoff width.
+- UV distance follows travelled route distance, so materials can use repeatable gravel/asphalt textures.
+- The optional drop offsets runoff slightly below the road surface to avoid z-fighting.
+- Geometry is batched per side; do not create a node per route sample.
+- Caller owns material assignment, collision policy and surface-zone metadata.
+
 ## Integration rules
 1. Keep generated resources in a route-fingerprint-named cache so a route edit cannot reuse stale geometry.
 2. Assign shared mobile-safe materials; do not create a unique material per stripe segment.
@@ -34,6 +42,7 @@ These utilities are an isolated production foundation. The live oval scene remai
 - Banking, per-sample width, surface zones, pit lane and scenery anchors are future schema extensions.
 - Road normals are currently flat-up; banking-aware frame transport and smooth normals must be implemented before using steeply banked or strongly undulating routes.
 - The generator is not yet wired into the live oval scene.
+
 ## Generated barrier and checkpoint placements
 `TrackMeshGenerator.build_barrier_paths(definition, shoulder_width, barrier_height)` returns deterministic left/right guide-point arrays and matching travel tangents. It deliberately does not create a separate collision body per sample; callers should instance a small set of reusable barrier modules along each path and batch collision into coherent sections.
 
