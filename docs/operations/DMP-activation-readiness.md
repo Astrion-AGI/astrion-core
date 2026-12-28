@@ -110,3 +110,21 @@ create a Supabase branch/project without explicit cost approval.
 Until every gate passes, DMP stays disabled in production. The assistant may
 apply the DMP task-intake policy immediately, but must distinguish that from
 the hosted runtime.
+
+
+## Additional hosted command-lane defect found — 2026-12-28
+
+Read-only inspection of the live function definitions showed that the hosted
+worker's Node allowlist already recognizes `dmp_start`, `dmp_resume`, and
+`dmp_status`, but the live SQL queue functions do not route them:
+- `evo_enqueue_workspace_command` rejects those command names.
+- `evo_claim_controller_command` does not claim them.
+- `evo_authorize_hosted_worker_wake` does not authorize their owner-bound wake.
+- `evo_claim_command` does not explicitly exclude them from the Codespace lane.
+
+A staged migration `20261228150000_dmp_hosted_command_lane.sql` now updates
+those four SQL function allowlists so owner-enqueued DMP commands are claimed
+only by the hosted controller and never by the Codespace worker. A deterministic
+test checks all four SQL boundaries. This is branch-only code: it has not been
+applied to Supabase. The migration-ledger and backup/restore release gates still
+block any production application.
