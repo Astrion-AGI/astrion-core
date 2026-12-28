@@ -1,5 +1,5 @@
 const COMMANDS = new Set(["github_dispatch_racing_proposal", "github_racing_proposal_status"]);
-const SOURCE_REF = "feat/racing-ai-wet-traffic-braking";
+const SOURCE_REF = "feat/racing-route-race-progress";
 const DISPATCH_URL = "https://api.github.com/repos/Astrion-AGI/astrion-core/actions/workflows/evo-live-racing-proposal.yml/dispatches";
 
 export function createGitHubActionsCommandHandler({
