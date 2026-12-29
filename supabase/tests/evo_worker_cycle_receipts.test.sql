@@ -23,7 +23,7 @@ BEGIN
   ) THEN RAISE EXCEPTION 'worker cycle terminal receipt was not persisted'; END IF;
   listed := public.evo_list_worker_cycle_receipts(10);
   IF NOT EXISTS (
-    SELECT 1 FROM jsonb_array_elements(listed) item
+    SELECT 1 FROM jsonb_array_elements(listed) AS elements(item)
     WHERE item->>'instanceId'=worker_id::text
       AND item->>'runId'='run-123'
       AND item->>'status'='completed'
