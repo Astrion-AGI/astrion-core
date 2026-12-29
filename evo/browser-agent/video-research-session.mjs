@@ -259,24 +259,47 @@ export async function runVideoResearchSession({
     const target = parseVideoTarget(videoUrl);
     const safeUrl = validateUrl(videoUrl);
     await assertPublicResolution(safeUrl.hostname);
-    const page = await context.newPage();
-    if (typeof blockWebSockets === "function") blockWebSockets(page);
+    let page = await context.newPage();
     const networkFailures = [];
-    page.on?.("requestfailed", request => {
-      try {
-        const failedUrl = new URL(request.url());
-        networkFailures.push({
-          host: failedUrl.hostname,
-          path: failedUrl.pathname.slice(0, 120),
-          reason: String(request.failure()?.errorText || "request_failed").slice(0, 160)
-        });
-        if (networkFailures.length > 30) networkFailures.shift();
-      } catch {}
-    });
+    const guardPage = activePage => {
+      if (typeof blockWebSockets === "function") blockWebSockets(activePage);
+      activePage.on?.("requestfailed", request => {
+        try {
+          const failedUrl = new URL(request.url());
+          networkFailures.push({
+            host: failedUrl.hostname,
+            path: failedUrl.pathname.slice(0, 120),
+            reason: String(request.failure()?.errorText || "request_failed").slice(0, 160)
+          });
+          if (networkFailures.length > 30) networkFailures.shift();
+        } catch {}
+      });
+    };
+    guardPage(page);
     try {
-      const response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
-      const finalVideoUrl = validateUrl(page.url());
-      if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) throw new Error("Video page redirected outside the supported public YouTube/Twitch URL set.");
+      let response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+      let finalVideoUrl = validateUrl(page.url());
+      // Fresh headless sessions can be redirected to YouTube's cookie-consent
+      // interstitial before the player is initialized. Use YouTube's official
+      // privacy-enhanced embed host instead of accepting or bypassing consent.
+      if (target.platform === "youtube" &&
+          (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) &&
+          /^(?:consent\\.)?youtube\\.com$/i.test(finalVideoUrl?.hostname || "")) {
+        await page.close().catch(() => {});
+        const embedUrl = validateUrl(
+          "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(target.id) +
+          "?autoplay=1&mute=1&playsinline=1&controls=1&rel=0"
+        );
+        await assertPublicResolution(embedUrl.hostname);
+        page = await context.newPage();
+        guardPage(page);
+        response = await page.goto(embedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+        finalVideoUrl = validateUrl(page.url());
+      }
+      if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) {
+        const finalHost = finalVideoUrl?.hostname || "unavailable";
+        throw new Error("Video page redirected outside supported public YouTube/Twitch hosts: " + finalHost);
+      }
       await assertPublicResolution(finalVideoUrl.hostname);
       await page.waitForTimeout?.(900);
       // YouTube hydrates its player after DOMContentLoaded. Poll for actual
