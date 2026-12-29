@@ -54,32 +54,44 @@ func _ready() -> void:
 
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
+	world.name = "Premium_Reflection_Environment"
 	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.012, 0.019, 0.034)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.68, 0.58, 0.62)
-	environment.ambient_light_energy = 1.02
+	var studio_sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	# A restrained cool-to-neutral studio gradient gives metallic paint a
+	# continuous reflection field instead of isolated, blown-out point glints.
+	sky_material.sky_top_color = Color(0.16, 0.21, 0.30)
+	sky_material.sky_horizon_color = Color(0.48, 0.52, 0.59)
+	sky_material.ground_bottom_color = Color(0.025, 0.032, 0.046)
+	sky_material.ground_horizon_color = Color(0.12, 0.14, 0.18)
+	sky_material.sun_angle_max = 8.0
+	sky_material.sun_curve = 0.035
+	studio_sky.sky_material = sky_material
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = studio_sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_energy = 0.92
+	environment.ambient_light_sky_contribution = 0.78
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 1.05
-	environment.tonemap_white = 5.0
+	environment.tonemap_exposure = 0.98
+	environment.tonemap_white = 6.0
 	world.environment = environment
 	add_child(world)
 
 	var key := DirectionalLight3D.new()
 	key.name = "Softbox_Key"
 	key.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-	key.light_color = Color(0.78, 0.87, 1.0)
-	key.light_energy = 1.8
+	key.light_color = Color(0.88, 0.90, 1.0)
+	key.light_energy = 1.25
 	key.shadow_enabled = true
 	key.directional_shadow_max_distance = 22.0
 	add_child(key)
 
-	_add_area_light("Cool_Rim", Vector3(-4.0, 3.2, -2.8), Color(0.18, 0.48, 1.0), 3.0, 8.0)
-	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.20, 0.16), 3.0, 8.0)
-	_add_area_light("Front_Fill", Vector3(-3.2, 2.0, 2.4), Color(1.0, 0.28, 0.22), 2.5, 7.5)
-	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.72, 0.83, 1.0), 2.2, 9.0)
+	_add_area_light("Cool_Rim", Vector3(-4.0, 3.2, -2.8), Color(0.24, 0.43, 0.72), 1.65, 8.0)
+	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.28, 0.22), 1.75, 8.0)
+	_add_area_light("Front_Fill", Vector3(-3.2, 2.0, 2.4), Color(1.0, 0.34, 0.28), 1.35, 7.5)
+	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.78, 0.84, 0.94), 1.35, 9.0)
 
 func _add_area_light(light_name: String, at: Vector3, tint: Color, energy: float, radius: float) -> void:
 	var light := OmniLight3D.new()
@@ -206,11 +218,11 @@ func _tune_paint(model: Node3D) -> void:
 			if material.resource_name == "Spectral Blue — Clearcoat":
 				var tuned := material.duplicate() as StandardMaterial3D
 				tuned.albedo_color = Color(0.60, 0.012, 0.032, material.albedo_color.a)
-				tuned.metallic = 0.62
-				tuned.roughness = 0.24
+				tuned.metallic = 0.52
+				tuned.roughness = 0.29
 				tuned.clearcoat_enabled = true
-				tuned.clearcoat = 0.92
-				tuned.clearcoat_roughness = 0.14
+				tuned.clearcoat = 0.78
+				tuned.clearcoat_roughness = 0.22
 				mesh_instance.set_surface_override_material(surface_index, tuned)
 				paint_surfaces_tuned += 1
 

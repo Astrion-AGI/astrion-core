@@ -92,6 +92,12 @@ func _run_regressions() -> void:
 	_assert(studio.orbit_velocity.length() < orbit_speed_before, "Camera orbit inertia must decay rather than continue indefinitely.")
 
 	var model: Node3D = studio.inspection_root.get_node("Spectral_GT_RS_Model")
+	var world_environment := studio.get_node_or_null("Premium_Reflection_Environment") as WorldEnvironment
+	_assert(world_environment != null and world_environment.environment != null, "The hero studio must provide its dedicated reflection environment.")
+	_assert(world_environment.environment.background_mode == Environment.BG_SKY and world_environment.environment.sky != null, "Metallic body paint must receive a continuous studio-sky reflection field.")
+	var body_shell := model.find_child("BODY_Shell_Hero", true, false) as MeshInstance3D
+	var body_material := body_shell.get_active_material(0) as StandardMaterial3D if body_shell != null else null
+	_assert(body_material != null and body_material.metallic <= 0.56 and body_material.roughness >= 0.26, "Inferno Red body paint must retain controlled metallic highlights rather than clipping into white hotspots.")
 	_assert(studio.vehicle_height > 1.0 and is_equal_approx(studio.vehicle_ground_offset, 0.05), "The hero car must be grounded with its wheels above the display plinth.")
 	_assert(studio.camera_target.is_equal_approx(studio.default_camera_target), "The hero camera must target the model's computed center.")
 	var driver_headrest: Node3D = model.find_child("Driver_Headrest", true, false)
