@@ -37,7 +37,14 @@ try {
     maxVideos: 1,
     validateUrl: validatePublicUrl,
     assertPublicResolution,
-    blockWebSockets: blockPageWebSockets,
+    blockWebSockets: page => {
+      console.log("E.V.O. live browser state", JSON.stringify({
+        pageClosed: page.isClosed(),
+        contextPages: context.pages().length,
+        browserConnected: browser.isConnected()
+      }));
+      blockPageWebSockets(page);
+    },
     env: {},
     discover: async () => ({ pages: [], limits: { pagesVisited: 0 } })
   });
