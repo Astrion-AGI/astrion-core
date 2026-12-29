@@ -27,7 +27,7 @@ class CaptureService:Service(){
  private var display:VirtualDisplay?=null
  private var reader:ImageReader?=null
  private var count=0
- private var lastCaptureAt=0L
+ private var lastCaptureAt=0L\n private var captureStartedAt=0L
  private val frames=mutableListOf<File>()
  private lateinit var thread:HandlerThread
  private lateinit var handler:Handler
@@ -46,7 +46,7 @@ class CaptureService:Service(){
   projection=manager.getMediaProjection(resultCode,data)
   projection?.registerCallback(object:MediaProjection.Callback(){override fun onStop(){finishCapture()}},Handler(mainLooper))
   thread=HandlerThread("evo-screen-capture").apply{start()};handler=Handler(thread.looper)
-  lastCaptureAt=SystemClock.elapsedRealtime()+1500L
+  captureStartedAt=SystemClock.elapsedRealtime()\n  lastCaptureAt=captureStartedAt+1500L
   val metrics=resources.displayMetrics
   reader=ImageReader.newInstance(metrics.widthPixels,metrics.heightPixels,PixelFormat.RGBA_8888,3)
   display=projection?.createVirtualDisplay("EVO supervised video capture",metrics.widthPixels,metrics.heightPixels,metrics.densityDpi,
@@ -64,7 +64,7 @@ class CaptureService:Service(){
     val output=ByteArrayOutputStream();var quality=42
     do{output.reset();scaled.compress(Bitmap.CompressFormat.JPEG,quality,output);quality-=5}while(output.size()>140000&&quality>=22)
     scaled.recycle()
-    if(output.size()<=150000){val dir=File(cacheDir,"frames").apply{mkdirs()};val file=File(dir,"frame_${count+1}.jpg")
+    if(output.size()<=150000){val dir=File(cacheDir,"frames").apply{mkdirs()};val elapsed=(now-captureStartedAt).coerceAtLeast(0L)\n     val file=File(dir,"frame_${count+1}_${elapsed}ms.jpg")
      FileOutputStream(file).use{it.write(output.toByteArray())};frames.add(file);count++}
     if(count>=6)finishCapture()
    }finally{image.close()}
