@@ -308,7 +308,11 @@ export async function runVideoResearchSession({
         ? await waitForYouTubePlayerSignals(page)
         : await readPageSignals(page);
       const botChallenge = /sign in to confirm you(?:'|’)re not a bot|confirm you(?:'|’)re not a bot/i;
-      if (target.platform === "youtube" && botChallenge.test(initialSignals.bodyText || "")) {
+      let platformChallengeSeen = target.platform === "youtube" && botChallenge.test(initialSignals.bodyText || "");
+      const originalYoutubeTitle = target.platform === "youtube"
+        ? (parseYoutubePlayerResponse(initialSignals.playerResponse)?.title || String(initialSignals.title || "").trim().slice(0, 300))
+        : "";
+      if (platformChallengeSeen) {
         // Try the official privacy-enhanced embed endpoint once. This is not a
         // challenge bypass: if YouTube still requires verification, stop safely.
         await page.close().catch(() => {});
@@ -327,13 +331,15 @@ export async function runVideoResearchSession({
         await assertPublicResolution(finalVideoUrl.hostname);
         await page.waitForTimeout?.(900);
         initialSignals = await waitForYouTubePlayerSignals(page);
+        platformChallengeSeen = platformChallengeSeen || botChallenge.test(initialSignals.bodyText || "");
       }
-      if (target.platform === "youtube" && botChallenge.test(initialSignals.bodyText || "")) {
-        const youtube = parseYoutubePlayerResponse(initialSignals.playerResponse);
+      const embedYoutube = target.platform === "youtube" ? parseYoutubePlayerResponse(initialSignals.playerResponse) : null;
+      const embedHasDecodedFrame = Number(initialSignals.videoState?.readyState) >= 2;
+      if (target.platform === "youtube" && platformChallengeSeen && !embedYoutube?.title && !embedHasDecodedFrame) {
         videos.push({
           ...target,
           url: target.canonicalUrl,
-          title: youtube?.title || String(initialSignals.title || "").slice(0, 300),
+          title: originalYoutubeTitle || String(initialSignals.title || "").slice(0, 300),
           accessStatus: "platform_verification_required",
           transcriptStatus: "not_available",
           frameCaptureStatus: "blocked_by_platform_challenge",
@@ -352,7 +358,7 @@ export async function runVideoResearchSession({
       const signals = initialSignals;
       const youtube = target.platform === "youtube" ? parseYoutubePlayerResponse(signals.playerResponse) : null;
       const pageTitle = String(signals.title || "").trim().slice(0, 300);
-      const extractedTitle = youtube?.title || (target.platform === "youtube" && /^youtube$/i.test(pageTitle) ? "" : pageTitle);
+      const extractedTitle = youtube?.title || originalYoutubeTitle || (target.platform === "youtube" && /^youtube$/i.test(pageTitle) ? "" : pageTitle);
       if (target.platform === "youtube" && !extractedTitle) {
         videos.push({
           ...target,
