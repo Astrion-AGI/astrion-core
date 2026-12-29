@@ -1,0 +1,40 @@
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import {
+  createDualMissionSprint, claimRunnableTasks, DMP_RUNTIME_POLICY
+} from "../code-agent/dual-mission-runtime.mjs";
+
+test("DMP runtime module is loadable by the E.V.O. worker test environment", () => {
+  const sprint = createDualMissionSprint({
+    sprintId: "dmp-smoke-sprint-001",
+    maxConcurrency: 2,
+    founderMission: {
+      missionId: "dmp-smoke-founder-001",
+      tasks: [{ taskId: "dmp-smoke-founder-task", objective: "Preserve founder delivery." }]
+    },
+    agentImprovementMission: {
+      missionId: "dmp-smoke-maintenance-001",
+      tasks: [{ taskId: "dmp-smoke-agent-task", objective: "Improve runnable agents.", agentRole: "FORGE" }]
+    }
+  });
+  const result = claimRunnableTasks(sprint, { workerId: "dmp-smoke-worker", now: 1_800_000_000_000 });
+  assert.equal(result.claimed.length, 2);
+  assert.equal(DMP_RUNTIME_POLICY.persistenceRequiredForOperationalStatus, true);
+});
+
+
+test("hosted controller receives all three DMP activation gates and defaults each to false", () => {
+  const workflow = readFileSync(new URL("../../.github/workflows/evo-hosted-control-worker.yml", import.meta.url), "utf8");
+  const names = [
+    "ASTRION_EVO_DMP_ENABLED",
+    "ASTRION_DMP_MIGRATION_VERIFIED",
+    "ASTRION_DMP_BACKUP_VERIFIED"
+  ];
+  for (const name of names) {
+    const binding = name + ": ${{ vars." + name + " == 'true' && 'true' || 'false' }}";
+    assert.ok(workflow.includes(binding), name + " must be passed from an explicit repository variable with a false default");
+  }
+  const workerStep = workflow.split("- name: Run bounded queue consumer")[1] ?? "";
+  assert.ok(names.every(name => workerStep.includes(name)), "all three gates must reach the hosted worker process");
+});
