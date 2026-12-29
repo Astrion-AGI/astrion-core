@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { closePinnedConnectProxy, createPinnedConnectProxy } from "./remote-proxy.mjs";
 import { validateRemoteUrl } from "./remote-policy.mjs";
-import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
+import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeTextResearchContent, selectResearchLinks, hasMeaningfulSearchContent } from "./research-crawler.mjs";
 
 const { maxPages, maxTextChars } = clampResearchLimits(
   process.env.EVO_MAX_PAGES || 5,
@@ -160,6 +160,10 @@ try {
       }
 
       const searchEngine = next.searchEngine || (next.source.endsWith("_search") ? next.source : null);
+      if (searchEngine && !hasMeaningfulSearchContent(snapshot, finalUrl.href)) {
+        errors.push({ url: finalUrl.href, source: next.source, error: "Search engine returned no extractable result text and external links." });
+        continue;
+      }
       const accessStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: snapshot.text });
       if (accessStatus !== "accessible") {
         errors.push({ url: finalUrl.href, source: next.source, error: `Skipped page with ${accessStatus} access status.` });
