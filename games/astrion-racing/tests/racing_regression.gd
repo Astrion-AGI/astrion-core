@@ -244,10 +244,10 @@ func _run_regressions() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(0.0, false), 9.0), "The stationary chase camera must prioritize visible racing surface over the distant horizon.")
 	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(75.0, false), 17.0), "High-speed camera lookahead must extend progressively for corner preview.")
 	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(75.0, true), 21.0), "Nitro camera lookahead must retain an additional horizon cue.")
-	_assert(is_equal_approx(RacingMain.calculate_camera_follow_height(0.0), 4.0), "The low-speed chase camera must keep the hero car visually prominent.")
-	_assert(is_equal_approx(RacingMain.calculate_camera_follow_height(75.0), 4.25), "The chase camera height must rise only slightly with speed.")
-	_assert(is_equal_approx(RacingMain.calculate_camera_follow_distance(0.0, false), 6.6), "The low-speed chase camera must stay close to the hero car.")
-	_assert(is_equal_approx(RacingMain.calculate_camera_follow_distance(75.0, true), 7.85), "Nitro camera distance must remain close while allowing a speed cue.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_follow_height(0.0), 3.55), "The low-speed chase camera must keep the hero car visually prominent.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_follow_height(75.0), 3.85), "The chase camera height must rise only slightly with speed.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_follow_distance(0.0, false), 5.25), "The low-speed chase camera must stay close to the hero car.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_follow_distance(75.0, true), 6.3), "Nitro camera distance must remain close while allowing a speed cue.")
 
 	var speed_after_three_seconds := RacingMain.calculate_speed(0.0, 1.0, 0.0, 3.0)
 	_assert(is_equal_approx(speed_after_three_seconds, 18.0), "Acceleration must be progressive; 3 seconds should not reach top speed.")
@@ -364,6 +364,8 @@ func _run_regressions() -> void:
 	_assert(garage_bay_number_count == 8, "All eight pit garages must display a numbered bay marker.")
 
 	race_scene.queue_free()
+	await process_frame
+
 	if _failed:
 		push_error("ASTRION Racing regression checks failed.")
 		quit(1)

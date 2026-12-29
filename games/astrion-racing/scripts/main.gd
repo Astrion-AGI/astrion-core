@@ -218,11 +218,11 @@ static func calculate_camera_lateral_offset(steer_input: float, lateral_velocity
 
 static func calculate_camera_follow_height(vehicle_speed: float) -> float:
 	# Lower the chase camera to keep the hero body, cockpit and wheel stance readable.
-	return 4.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.25
+	return 3.55 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.3
 
 static func calculate_camera_follow_distance(vehicle_speed: float, nitro_active: bool) -> float:
 	# A closer chase framing gives the hero car more screen presence without hiding the road.
-	return 6.6 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.9 + (0.35 if nitro_active else 0.0)
+	return 5.25 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.75 + (0.3 if nitro_active else 0.0)
 
 static func calculate_player_nitro_charge(current_charge: float, nitro_active: bool, drift_active: bool, vehicle_speed: float, steering_input: float, lateral_velocity_input: float, delta: float) -> float:
 	var charge := clampf(current_charge, 0.0, 100.0)
@@ -915,7 +915,7 @@ func _build_camera() -> void:
 	camera.name = "PlayerChaseCamera"
 	# A tighter chase framing gives the original hero car more screen presence
 	# while retaining enough road visibility for high-speed corner entry.
-	camera.position = Vector3(0.0, 4.0, 6.6)
+	camera.position = Vector3(0.0, 3.55, 5.25)
 	camera.fov = CAMERA_BASE_FOV
 	car.add_child(camera)
 	camera.look_at(car.global_position + (-car.global_transform.basis.z.normalized()) * calculate_camera_lookahead(0.0, false) + Vector3.UP * 0.25, Vector3.UP)
@@ -946,6 +946,19 @@ func _build_world() -> void:
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world_environment.ambient_light_color = Color(0.52, 0.61, 0.78)
 	world_environment.ambient_light_energy = 0.92
+	# Restrained glow and non-volumetric haze deepen the night scene without heavy mobile effects.
+	world_environment.glow_enabled = true
+	world_environment.glow_intensity = 0.42
+	world_environment.glow_strength = 0.72
+	world_environment.glow_bloom = 0.08
+	world_environment.glow_hdr_threshold = 1.35
+	world_environment.adjustment_enabled = true
+	world_environment.adjustment_contrast = 1.08
+	world_environment.adjustment_saturation = 1.16
+	world_environment.fog_enabled = true
+	world_environment.fog_light_color = Color(0.16, 0.23, 0.34)
+	world_environment.fog_density = 0.0011
+	world_environment.fog_sky_affect = 0.24
 	world.environment = world_environment
 	add_child(world)
 
@@ -1218,11 +1231,14 @@ func _build_asphalt_material() -> Material:
 		pbr.albedo_color = Color(0.88, 0.88, 0.88)
 		pbr.normal_enabled = true
 		pbr.normal_texture = load(normal_path) as Texture2D
-		pbr.normal_scale = 0.38
+		pbr.normal_scale = 0.46
 		pbr.roughness_texture = load(roughness_path) as Texture2D
 		pbr.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-		pbr.roughness = 0.88
+		pbr.roughness = 0.82
 		pbr.metallic = 0.0
+		pbr.clearcoat_enabled = true
+		pbr.clearcoat = 0.16
+		pbr.clearcoat_roughness = 0.42
 		pbr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		pbr.cull_mode = BaseMaterial3D.CULL_DISABLED
 		return pbr
@@ -3431,6 +3447,13 @@ func _build_hud() -> void:
 	track_selector.item_selected.connect(_on_track_selected)
 	_style_hud_button(track_selector, Color(0.08, 0.72, 1.0))
 	info_column.add_child(track_selector)
+	var car_studio_button := Button.new()
+	car_studio_button.name = "InspectSpectralGTRS"
+	car_studio_button.text = "INSPECT HERO CAR  •  360°"
+	car_studio_button.custom_minimum_size = Vector2(224.0, 36.0)
+	car_studio_button.pressed.connect(_open_spectral_car_studio)
+	_style_hud_button(car_studio_button, Color(0.24, 0.72, 1.0))
+	info_column.add_child(car_studio_button)
 	speed_label = Label.new()
 	speed_label.text = "ASTRION RACING  |  0 km/h  |  LAP 01"
 	speed_label.add_theme_font_size_override("font_size", 24)
@@ -3639,6 +3662,13 @@ func _build_hud() -> void:
 	finish_label.add_theme_font_size_override("font_size", 26)
 	finish_label.custom_minimum_size = Vector2(420.0, 220.0)
 	finish_panel.add_child(finish_label)
+
+func _open_spectral_car_studio() -> void:
+	const STUDIO_SCENE_PATH := "res://scenes/spectral_gt_rs_studio.tscn"
+	if not ResourceLoader.exists(STUDIO_SCENE_PATH):
+		push_error("ASTRION hero car studio scene is missing.")
+		return
+	get_tree().change_scene_to_file(STUDIO_SCENE_PATH)
 
 func _make_hud_panel_style(accent: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
