@@ -292,7 +292,8 @@ export async function runVideoResearchSession({
         publishedAt: youtube?.publishedAt || "",
         isLive: Boolean(youtube?.isLive || Number(signals.videoState?.duration) === Infinity),
         thumbnail: signals.image || "",
-        captionLanguages: (youtube?.captionTracks || []).map(track => ({ languageCode: track.languageCode, name: track.name }))
+        captionLanguages: (youtube?.captionTracks || []).map(track => ({ languageCode: track.languageCode, name: track.name })),
+        playbackState: signals.videoState || null
       };
       let captionResult = { status: "not_available", transcript: null };
       const selectedCaptionTrack = selectPreferredCaptionTrack(youtube?.captionTracks || []) || (
@@ -314,6 +315,7 @@ export async function runVideoResearchSession({
       const frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
       if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames });
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
+      video.frameCaptureStatus = frames.length ? "captured" : "no_decoded_frames";
     } catch (error) {
       errors.push({ url: safeUrl.href, error: String(error?.message || error).slice(0, 240) });
     } finally {
