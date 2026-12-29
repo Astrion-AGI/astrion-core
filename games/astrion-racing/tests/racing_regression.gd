@@ -364,6 +364,8 @@ func _run_regressions() -> void:
 	_assert(garage_bay_number_count == 8, "All eight pit garages must display a numbered bay marker.")
 
 	race_scene.queue_free()
+	await process_frame
+
 	if _failed:
 		push_error("ASTRION Racing regression checks failed.")
 		quit(1)

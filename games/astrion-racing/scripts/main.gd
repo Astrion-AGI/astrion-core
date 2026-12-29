@@ -3447,6 +3447,13 @@ func _build_hud() -> void:
 	track_selector.item_selected.connect(_on_track_selected)
 	_style_hud_button(track_selector, Color(0.08, 0.72, 1.0))
 	info_column.add_child(track_selector)
+	var car_studio_button := Button.new()
+	car_studio_button.name = "InspectSpectralGTRS"
+	car_studio_button.text = "INSPECT HERO CAR  •  360°"
+	car_studio_button.custom_minimum_size = Vector2(224.0, 36.0)
+	car_studio_button.pressed.connect(_open_spectral_car_studio)
+	_style_hud_button(car_studio_button, Color(0.24, 0.72, 1.0))
+	info_column.add_child(car_studio_button)
 	speed_label = Label.new()
 	speed_label.text = "ASTRION RACING  |  0 km/h  |  LAP 01"
 	speed_label.add_theme_font_size_override("font_size", 24)
@@ -3655,6 +3662,13 @@ func _build_hud() -> void:
 	finish_label.add_theme_font_size_override("font_size", 26)
 	finish_label.custom_minimum_size = Vector2(420.0, 220.0)
 	finish_panel.add_child(finish_label)
+
+func _open_spectral_car_studio() -> void:
+	const STUDIO_SCENE_PATH := "res://scenes/spectral_gt_rs_studio.tscn"
+	if not ResourceLoader.exists(STUDIO_SCENE_PATH):
+		push_error("ASTRION hero car studio scene is missing.")
+		return
+	get_tree().change_scene_to_file(STUDIO_SCENE_PATH)
 
 func _make_hud_panel_style(accent: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
