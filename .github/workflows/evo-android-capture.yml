@@ -1,5 +1,6 @@
 name: E.V.O. Android Capture Build
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "evo/android-native/**"
