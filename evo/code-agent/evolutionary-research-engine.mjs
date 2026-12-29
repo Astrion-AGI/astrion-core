@@ -279,7 +279,9 @@ export function approveResearchExperiment(run, {
   if (!experiment) throw new Error("The requested experiment does not exist.");
   if (approvedBy !== run.ownerId || actor !== run.ownerId) throw new Error("Only the mission owner may authorize an experiment.");
   if (experimentHash !== experiment.experimentHash) throw new Error("Approval must bind to the exact experiment proposal hash.");
-  if (experiment.approval || experiment.result) throw new Error("An experiment approval is one-time and cannot be replaced or reused.");
+  if (experiment.result || (experiment.approval && (experiment.approval.consumed || experiment.approval.expiresAt > nowMs))) {
+    throw new Error("An active or consumed experiment approval cannot be replaced or reused; only an expired, unused approval may be renewed.");
+  }
   if (!Number.isFinite(expiresAt) || expiresAt <= nowMs || expiresAt > nowMs + 15 * 60_000) {
     throw new Error("Experiment approval must expire within 15 minutes.");
   }
