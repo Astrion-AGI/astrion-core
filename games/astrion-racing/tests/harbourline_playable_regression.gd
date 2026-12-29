@@ -2,7 +2,7 @@ extends SceneTree
 
 const Route = preload("res://scripts/track/signature_circuit_definition.gd")
 const STEP := 1.0 / 60.0
-const RUN_FRAMES := 1
+const RUN_FRAMES := 120
 
 var _failed := false
 
@@ -95,9 +95,7 @@ func _run_harbourline_race() -> void:
 	race.touch_accelerate = true
 	var starting_angle: float = race.track_angle
 	for frame in range(RUN_FRAMES):
-		print("Harbourline simulation entering frame %d." % frame)
 		race._process(STEP)
-		print("Harbourline simulation completed frame %d." % frame)
 		if frame % 60 == 0:
 			print("Harbourline simulation checkpoint: frame=%d speed=%.3f angle=%.4f" % [frame, float(race.speed), float(race.track_angle)])
 			_assert(race.car.position.is_finite(), "The player car must remain finite while following the banked route.")
