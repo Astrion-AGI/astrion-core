@@ -632,8 +632,15 @@ export async function runVideoResearchSession({
   const cleanQuery = String(query || "").trim().slice(0, 180);
   const cleanTarget = String(targetUrl || "").trim().slice(0, 2048);
   if (!cleanQuery && !cleanTarget) throw new Error("Enter a research topic or a public HTTPS video URL.");
+  if (cleanTarget) {
+    let parsedUrl;
+    try { parsedUrl = new URL(cleanTarget); } catch {}
+    if (!parsedUrl || parsedUrl.protocol !== "https:" || parsedUrl.username || parsedUrl.password) {
+      throw new Error("The direct URL must be a supported public HTTPS video page or media URL.");
+    }
+  }
   const directTarget = cleanTarget ? parseVideoTarget(cleanTarget, { allowGeneric: true }) : null;
-  if (cleanTarget && !directTarget) throw new Error("The direct URL must be a public HTTPS video page or media URL without embedded credentials.");
+  if (cleanTarget && !directTarget) throw new Error("The direct URL must be a supported public HTTPS video page or media URL.");
   const limit = Math.max(1, Math.min(2, Math.trunc(Number(maxVideos) || 2)));
   const searchQuery = cleanQuery ? buildVideoResearchQuery(cleanQuery) : "";
   const discovery = await discover({
