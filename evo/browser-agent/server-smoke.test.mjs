@@ -264,14 +264,14 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       analysisStatus: videoResearchResult.analysis.status,
       errors: videoResearchResult.errors.length
     }));
-    const frameBytes = Buffer.from("ASTRION mobile frame evidence smoke test");
+    const frameBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0]);
     const frameSha = createHash("sha256").update(frameBytes).digest("hex");
     const frameResponse = await fetch(base + "/video-research", {
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
       body: JSON.stringify({ query: "Analyze this captured gameplay frame", frameEvidence: [{
         videoTitle: "Mobile capture smoke test", timeSeconds: 3, sha256: frameSha,
-        dataUrl: "data:image/jpeg;base64," + frameBytes.toString("base64")
+        dataUrl: "data:image/png;base64," + frameBytes.toString("base64")
       }] })
     });
     const frameResult = await frameResponse.json();
