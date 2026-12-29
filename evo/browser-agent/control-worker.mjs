@@ -33,7 +33,7 @@ const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
 const BASE = normalizeSupabaseRestBase(process.env.ASTRION_SUPABASE_URL);
 const KEY = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
 const MAX_RUNTIME_MS = getWorkerRuntimeMs(process.env.ASTRION_WORKER_MAX_RUNTIME_MS);
-const WORKER_KIND = process.env.ASTRION_WORKER_KIND === "hosted_controller" ? "hosted_controller" : "codespace";
+const WORKER_KIND = ["hosted_controller", "local_agent"].includes(process.env.ASTRION_WORKER_KIND) ? process.env.ASTRION_WORKER_KIND : "codespace";
 const CLAIM_RPC = getWorkerClaimRpc(WORKER_KIND);
 const WORKER_INSTANCE_ID = randomUUID();
 const POLL_INTERVAL_MS = 2000;
@@ -487,7 +487,7 @@ async function completeHostedCommand(id, result, error, retryable) {
       p_id: id, p_instance_id: WORKER_INSTANCE_ID, p_result: result, p_error: error, p_retryable: retryable
     });
   } catch (failure) {
-    if (!/PGRST202|evo_complete_controller_command/.test(String(failure?.message || failure))) throw failure;
+    if (WORKER_KIND === "local_agent" || !/PGRST202|evo_complete_controller_command/.test(String(failure?.message || failure))) throw failure;
     return request("rpc/evo_complete_command", { p_id: id, p_result: result, p_error: error, p_retryable: retryable });
   }
 }
@@ -503,10 +503,12 @@ heartbeatTimer.unref?.();
 let lastDmpCycleAt = 0;
 let shuttingDown = false;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingDown = true; });
-const WORKER_RUNTIME = WORKER_KIND === "hosted_controller" ? "github_actions" : "codespaces";
+const WORKER_RUNTIME = WORKER_KIND === "hosted_controller" ? "github_actions" : WORKER_KIND === "local_agent" ? "local_supervised" : "codespaces";
 const WORKER_CAPABILITIES = WORKER_KIND === "hosted_controller"
   ? ["browser.navigate", "browser.inspect", "web.research", "video.research", "github.read", "engineering.dispatch", "workspace.read", "workspace.test", "workspace.propose"]
-  : ["browser.navigate", "browser.inspect", "workspace.read", "workspace.test", "workspace.propose"];
+  : WORKER_KIND === "local_agent"
+    ? ["browser.navigate", "browser.inspect", "web.research", "video.research", "workspace.read", "workspace.test", "workspace.propose"]
+    : ["browser.navigate", "browser.inspect", "workspace.read", "workspace.test", "workspace.propose"];
 const stopPresenceHeartbeat = startWorkerHeartbeat({
   workerKind: WORKER_KIND,
   instanceId: WORKER_INSTANCE_ID,
@@ -529,7 +531,7 @@ const stopPresenceHeartbeat = startWorkerHeartbeat({
       });
     } catch (error) {
       // Keep older deployments alive until the additive registry migration is approved and applied.
-      if (error?.statusCode !== 404 && !/PGRST202/.test(String(error?.message || error))) throw error;
+      if (WORKER_KIND === "local_agent" || (error?.statusCode !== 404 && !/PGRST202/.test(String(error?.message || error)))) throw error;
       return request("rpc/evo_record_worker_heartbeat", {
         p_worker_kind: workerKind,
         p_instance_id: instanceId,
@@ -549,7 +551,7 @@ try {
         try {
           claimed = await request("rpc/evo_claim_controller_command", { p_instance_id: WORKER_INSTANCE_ID });
         } catch (error) {
-          if (!/PGRST202|evo_claim_controller_command/.test(String(error?.message || error))) throw error;
+          if (WORKER_KIND === "local_agent" || !/PGRST202|evo_claim_controller_command/.test(String(error?.message || error))) throw error;
           claimed = await request(CLAIM_RPC, {});
         }
       } else {
@@ -580,7 +582,7 @@ try {
           try {
             return await request("rpc/evo_heartbeat_controller_command", { p_id: id, p_instance_id: WORKER_INSTANCE_ID });
           } catch (error) {
-            if (!/PGRST202|evo_heartbeat_controller_command/.test(String(error?.message || error))) throw error;
+            if (WORKER_KIND === "local_agent" || !/PGRST202|evo_heartbeat_controller_command/.test(String(error?.message || error))) throw error;
             return request("rpc/evo_heartbeat_command", { p_id: id });
           }
         },
