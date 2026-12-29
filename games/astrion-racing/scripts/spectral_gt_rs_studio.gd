@@ -358,7 +358,7 @@ func _build_interface() -> void:
 	reset_button.pressed.connect(_reset_view)
 	layer.add_child(reset_button)
 
-	var focus_x := get_viewport().size.x - 170.0
+	var focus_x: float = float(get_viewport().size.x) - 170.0
 	var systems_label := Label.new()
 	systems_label.text = "SYSTEM INSPECTION"
 	systems_label.position = Vector2(focus_x, 112.0)
