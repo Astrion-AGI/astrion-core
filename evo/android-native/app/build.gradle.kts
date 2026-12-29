@@ -22,3 +22,5 @@ android { namespace = "org.astrion.evo.capture"; compileSdk = 35
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget = "17" } }
 dependencies { implementation("androidx.core:core-ktx:1.15.0"); implementation("androidx.appcompat:appcompat:1.7.0") }
+
+// CI: keep the persistent-signing configuration exercised on pull-request updates.
