@@ -393,9 +393,9 @@ export async function runVideoResearchSession({
         });
         if (frames.length) frameSource = "public_embed_fallback";
       }
-      if (!frames.length && target.platform === "youtube" && oembed?.thumbnailUrl) {
+      if (!frames.length && target.platform === "youtube") {
         const thumbnail = await captureYoutubeThumbnail({
-          context, thumbnailUrl: oembed.thumbnailUrl, videoId: target.id,
+          context, thumbnailUrl: oembed?.thumbnailUrl || "", videoId: target.id,
           validateUrl, assertPublicResolution, blockWebSockets
         });
         if (thumbnail) { frames = [thumbnail]; frameSource = "oembed_thumbnail"; }
