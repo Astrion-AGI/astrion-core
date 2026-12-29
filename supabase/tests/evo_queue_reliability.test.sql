@@ -206,9 +206,9 @@ begin
   if has_function_privilege('anon', 'public.evo_claim_command()', 'EXECUTE')
      or has_function_privilege('authenticated', 'public.evo_claim_command()', 'EXECUTE')
      or not has_function_privilege('service_role', 'public.evo_claim_command()', 'EXECUTE')
-     or has_function_privilege('anon', 'public.evo_claim_controller_command(v_worker)', 'EXECUTE')
-     or has_function_privilege('authenticated', 'public.evo_claim_controller_command(v_worker)', 'EXECUTE')
-     or not has_function_privilege('service_role', 'public.evo_claim_controller_command(v_worker)', 'EXECUTE') then
+     or has_function_privilege('anon', 'public.evo_claim_controller_command(uuid)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.evo_claim_controller_command(uuid)', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.evo_claim_controller_command(uuid)', 'EXECUTE') then
     raise exception 'Queue claim function ACL is not service-role-only.';
   end if;
 
