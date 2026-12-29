@@ -307,7 +307,7 @@ const server = http.createServer(async (req, res) => {
   // Every state-changing request, including login, requires a non-simple JSON request
   // and a secret CSRF header. This safely handles Codespaces rewriting Origin to localhost
   // without trusting X-Forwarded-Host or other proxy-supplied headers.
-  if (req.method === "POST") {
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
     if (!isJsonContentType(req.headers["content-type"])) {
       return json(res, 403, { error: "JSON content type required for state-changing requests." });
     }
@@ -320,9 +320,9 @@ const server = http.createServer(async (req, res) => {
       }
     }
   }
-  // GET requests remain protected by strict Origin validation. POST requests are
-  // protected by the secret CSRF token above, not by untrusted forwarded headers.
-  if (origin && !originAllowed && req.method !== "POST") return json(res, 403, {
+  // Read requests remain protected by strict Origin validation. State-changing requests
+  // are protected by the secret CSRF token above, not by untrusted forwarded headers.
+  if (origin && !originAllowed && !["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return json(res, 403, {
     error: "Origin not allowed.",
     receivedOrigin: origin,
     expectedOrigin: REMOTE_ORIGIN,
