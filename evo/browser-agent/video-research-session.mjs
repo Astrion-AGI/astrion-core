@@ -57,16 +57,28 @@ async function readPageSignals(page) {
 }
 
 export function isAllowedCaptionRedirect(initialHost, finalHost) {
-  const normalize = value => String(value || "").toLowerCase().replace(/\.$/, "");
+  const normalize = value => String(value || "").toLowerCase().replace(/\\.$/, "").replace(/^www\\./, "");
   const initial = normalize(initialHost);
   const final = normalize(finalHost);
-  const isYoutubeHost = host => host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com");
-  const isTwitchHost = host => host === "twitch.tv" || host.endsWith(".twitch.tv") || host === "jtvnw.net" || host.endsWith(".jtvnw.net") || host === "ttvnw.net" || host.endsWith(".ttvnw.net");
-  if (isYoutubeHost(initial)) return isYoutubeHost(final);
-  if (isTwitchHost(initial)) return isTwitchHost(final);
-  return false;
+  if (!initial || !final) return false;
+  const families = [
+    ["youtube.com", "youtube-nocookie.com", "googlevideo.com", "ytimg.com"],
+    ["twitch.tv", "jtvnw.net", "ttvnw.net"],
+    ["vimeo.com", "vimeocdn.com", "akamaized.net"],
+    ["dailymotion.com", "dmcdn.net"],
+    ["tiktok.com", "tiktokcdn.com", "byteoversea.com"],
+    ["instagram.com", "cdninstagram.com", "fbcdn.net"],
+    ["facebook.com", "fbcdn.net", "fbsbx.com"],
+    ["x.com", "twitter.com", "twimg.com"],
+    ["rumble.com", "rumble.cloud"],
+    ["streamable.com", "streamableusercontent.com"]
+  ];
+  const matches = (host, root) => host === root || host.endsWith("." + root);
+  const family = families.find(roots => roots.some(root => matches(initial, root)));
+  if (family) return family.some(root => matches(final, root));
+  // PeerTube and independent hosts may serve captions from the same origin only.
+  return final === initial || final.endsWith("." + initial);
 }
-
 async function fetchTranscript(context, url, validateUrl, assertPublicResolution, blockWebSockets) {
   let parsed;
   try { parsed = validateUrl(url); }
