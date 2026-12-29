@@ -4,7 +4,7 @@ begin;
 SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claim.role','service_role',true);
 
-do $
+do $$
 declare
   v_id uuid;
   v_claim jsonb;
