@@ -182,6 +182,12 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   return frames;
 }
 
+export function isGenericYoutubePageTitle(value, videoId = "") {
+  const title = String(value || "").trim();
+  return !title || title === String(videoId || "") ||
+    /^(?:youtube(?:\s*[-|:·].*)?|[-|:·]\s*youtube)$/i.test(title);
+}
+
 export async function fetchYoutubeOembedMetadata({
   context, videoUrl, validateUrl, assertPublicResolution, blockWebSockets
 } = {}) {
@@ -301,8 +307,7 @@ export async function runVideoResearchSession({
       const pageTitle = String(signals.title || "").trim().slice(0, 300);
       const playerTitle = String(youtube?.title || "").trim().slice(0, 300);
       const candidateTitle = String(playerTitle || pageTitle).trim().slice(0, 300);
-      const genericYoutubeTitle = /^youtube(?:\s*[-|:·].*)?$/i.test(candidateTitle) || candidateTitle === target.id;
-      const extractedTitle = genericYoutubeTitle ? "" : candidateTitle;
+      const extractedTitle = isGenericYoutubePageTitle(candidateTitle, target.id) ? "" : candidateTitle;
       const oembed = target.platform === "youtube" && !extractedTitle
         ? await fetchYoutubeOembedMetadata({ context, videoUrl: finalVideoUrl.href, validateUrl, assertPublicResolution, blockWebSockets })
         : null;
