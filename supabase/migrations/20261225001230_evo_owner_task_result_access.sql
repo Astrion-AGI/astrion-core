@@ -1,5 +1,5 @@
 -- Restore owner visibility for the engineering commands accepted by the queue.
--- This is a forward-only repair: do not edit or replay earlier migration files.
+-- This forward-only migration also restores owner access to lifecycle command results.
 
 CREATE OR REPLACE FUNCTION public.evo_get_workspace_command(p_id uuid)
 RETURNS jsonb
@@ -50,8 +50,7 @@ $function$;
 REVOKE ALL ON FUNCTION public.evo_get_workspace_command(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.evo_get_workspace_command(uuid) TO authenticated;
 
--- Task snapshots remain private/service-role-only. Owners can read only their
--- own task through this narrow RPC, using auth.uid() rather than caller input.
+-- Owners can read only their own persistent engineering task.
 CREATE OR REPLACE FUNCTION public.evo_get_owner_engineering_task(p_task_id text)
 RETURNS jsonb
 LANGUAGE plpgsql

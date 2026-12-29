@@ -7,7 +7,7 @@
 - PR #481 merged the supervised DMP runtime, independent GUARDIAN/SENTRY workers, bridge integration, two staged DMP migrations, and deterministic/isolated-PostgreSQL tests.
 - On the merged commit, the DMP runtime suite, PostgreSQL migration/role integration, isolated encrypted-backup/restore test, E.V.O. Browser Agent tests, E.V.O. Remote Worker tests, and mainline quality checks all passed.
 - The isolated backup/restore test uses disposable CI PostgreSQL data. It is **not** an encrypted off-site backup or restore of the live Supabase project.
-- The live Supabase migration ledger still contains 30 rows. The current mainline repository migration directory retains several older repository-era filenames and does **not** yet provide a canonical version/name file for every live row. The manifest records the live SQL fingerprints, but repository-wide 30/30 file parity is still an outstanding reconciliation task. Historical 30/30 parity statements later in this document are not current evidence.
+- PR #482 restores all 30 live migrations under their exact version/name filenames and SQL bodies. Its dedicated DMP workflow passed the strict 30/30 SHA-256 and byte-length regression, exact 35-file inventory, duplicate Racing migration replay, PostgreSQL role-boundary integration, and isolated encrypted-backup/restore checks. The PR is not yet merged at this document revision.
 - Both DMP migrations remain staged and unapplied. Hosted DMP remains disabled; no production flags, secrets, schema or data were changed by PR #481.
 - Production activation remains blocked by exact migration-file reconciliation, an independent encrypted off-site production backup and isolated restore, live hosted multi-worker/restart proof, and explicit owner approval.
 
@@ -24,7 +24,7 @@ database mutation, project restore, merge, deployment, or DMP activation.
 - Organization plan: Free.
 - PostgreSQL: 17.12.
 - Live migration ledger: 30 rows.
-- Repository migration directory on main: 26 SQL files. Four are repository-only/staged; the remaining files retain some earlier repository-era timestamp prefixes, so this is not yet a canonical 30-file representation of the live ledger.
+- Repository migration directory on the PR #482 branch: 35 SQL files (30 exact live-ledger migrations plus five explicitly repository-only migrations).
 - DMP migration `20261228140000_dmp_dual_mission_sprints.sql` is present in
   this branch and is not recorded as applied in the live ledger.
 - Hosted DMP remains disabled. No environment flags were changed.
@@ -41,12 +41,11 @@ database mutation, project restore, merge, deployment, or DMP activation.
 
 ## Migration reconciliation findings
 
-The live ledger contains 30 rows. The mainline repository migration directory is
-not yet aligned one-to-one by canonical version and name. Exact SQL-body SHA-256
+The live ledger contains 30 rows. PR #482 restores the repository migration
+directory one-to-one by canonical version and name. Exact SQL-body SHA-256
 fingerprints for all 30 database statements are pinned in
-`evo/code-agent/dmp-live-migration-manifest.json`; the current regression test
-checks manifest integrity and verifies exact matches where canonical files are
-present, but it does not prove full 30/30 repository-file parity.
+`evo/code-agent/dmp-live-migration-manifest.json`, and the strict regression
+test verifies every file byte-for-byte.
 
 ### Historical migration files recovered
 
@@ -112,41 +111,47 @@ recovered migration names are present in the live database:
   hosted-controller allowlists. Regression tests cover these invariants.
 
 These checks establish the live queue regressions that the staged DMP
-migration repairs. Migration filename and SQL-body reconciliation remains
-incomplete on mainline and is still a prerequisite before production application.
+migration repairs. PR #482 completes the source-control filename and SQL-body
+reconciliation; its strict hash and inventory tests passed in CI. This does not
+apply any migration to production.
 
-### Migration-ledger parity — pending on mainline
+### Recovered migration-ledger parity — PR #482
 
 A read-only export of the 30 live ledger rows is recorded in
 `evo/code-agent/dmp-live-migration-manifest.json`, including each version,
-name, SHA-256 and byte length. This preserves the database-side evidence.
+name, SHA-256 and byte length. PR #482 restores the exact canonical SQL files.
 
-The exact 30 canonical migration files have not yet all been restored into
-mainline. Several repository-era files use different timestamp prefixes, and
-some live rows still need their exact SQL body materialized under the canonical
-version/name. The earlier DMP foundation branch contains candidate recovered
-files, but that branch was not merged wholesale because it also carried stale
-migration-history changes that needed separate review.
+- All **30/30** live version/name pairs have a matching repository file.
+- All **30/30** SQL bodies pass SHA-256 and byte-length comparison.
+- The migration directory contains exactly **35 SQL files**: 30 live ledger
+  migrations and five repository-only migrations.
+- The two Racing dispatch ledger entries remain separate versioned files with
+  byte-identical SQL bodies. The isolated PostgreSQL fixture replays both in a
+  clean restore and passes.
+- The five repository-only migrations are:
+  `202612210001_evo_created_by_index.sql`,
+  `20261228120000_evo_hosted_research_command.sql`,
+  `20261228140000_dmp_dual_mission_sprints.sql`, and
+  `20261228150000_dmp_hosted_command_lane.sql`.
 
-The current mainline contains four repository-only migrations:
-- `202612210001_evo_created_by_index.sql`
-- `20261228120000_evo_hosted_research_command.sql`
-- `20261228140000_dmp_dual_mission_sprints.sql`
-- `20261228150000_dmp_hosted_command_lane.sql`
+A separate read-only catalog check found a live tenant-RPC permission defect:
+the `private` schema ACL grants USAGE only to postgres and service_role;
+authenticated has no schema USAGE. The invoker-rights `public.create_tenant`
+wrapper calls `private.create_tenant_internal`, so authenticated tenant
+creation fails with permission denied. The staged forward-only migration
+`20261229100000_restore_authenticated_private_schema_usage.sql` restores
+USAGE to authenticated without granting direct table privileges. A regression
+test confirms anon still has no schema USAGE and authenticated still cannot
+SELECT from private tables. This migration is not applied to production.
 
-The two DMP migrations are staged and are not recorded as applied in
-production. The isolated PostgreSQL CI fixture validates the two DMP migrations
-and their role boundaries; it does not establish production migration parity.
-The historical duplicate Racing-dispatch ledger entries must remain preserved
-as two distinct live ledger rows; no production ledger edits or replay are
-authorized.
+The DMP migrations and this tenant-RPC repair remain staged and unapplied.
+PR #482 changes repository files only; it does not edit the production
+migration ledger, replay a production migration, or change production
+schema/data. This resolves the source-control migration parity gate, but
+production activation still requires
+an independent encrypted off-site backup and isolated restore, live hosted
+multi-worker/restart proof, and explicit owner approval.
 
-This leaves exact repository-to-ledger reconciliation as an open release gate.
-Do not apply the DMP migrations until all 30 live SQL bodies are restored and
-verified byte-for-byte in the repository, the independent production backup
-and isolated restore are complete, and the owner explicitly approves the
-production migration.
- 
 ## Backup and restore gate
 
 Supabase's current Database Backups documentation states that automatic daily

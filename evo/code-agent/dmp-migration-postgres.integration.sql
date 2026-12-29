@@ -93,8 +93,11 @@ GRANT EXECUTE ON FUNCTION public.dmp_test_command_status(uuid) TO service_role;
 CREATE TEMP TABLE dmp_test_state(command_id uuid, browser_health_id uuid, engineering_read_id uuid, retry_command_id uuid);
 GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 
--- Apply the repository's current Racing-dispatch migration before the DMP additions.
-\i supabase/migrations/20261226195000_evo_hosted_racing_dispatch.sql
+-- The live ledger records two byte-identical Racing-dispatch applications.
+-- Replay both exact versioned files in a clean restore to verify idempotency.
+\i supabase/migrations/20261226195737_evo_hosted_racing_dispatch.sql
+\i supabase/migrations/20261227130913_evo_hosted_racing_dispatch.sql
+\i supabase/migrations/20261229100000_restore_authenticated_private_schema_usage.sql
 
 \i supabase/migrations/20261228140000_dmp_dual_mission_sprints.sql
 \i supabase/migrations/20261228150000_dmp_hosted_command_lane.sql

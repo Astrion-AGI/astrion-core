@@ -2,6 +2,21 @@
 -- Synthetic identities only. Run after all repository migrations in isolated PostgreSQL.
 BEGIN;
 
+DO $private_schema_privileges$
+BEGIN
+  IF NOT has_schema_privilege('authenticated', 'private', 'USAGE') THEN
+    RAISE EXCEPTION 'Authenticated tenant RPC callers need schema USAGE.';
+  END IF;
+  IF has_schema_privilege('anon', 'private', 'USAGE') THEN
+    RAISE EXCEPTION 'Anonymous callers must not resolve the private schema.';
+  END IF;
+  IF has_table_privilege('authenticated', 'private.evo_engineering_tasks', 'SELECT')
+     OR has_table_privilege('authenticated', 'private.evo_control_commands', 'SELECT') THEN
+    RAISE EXCEPTION 'Schema USAGE must not grant direct access to private tables.';
+  END IF;
+END
+$private_schema_privileges$;
+
 INSERT INTO auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at

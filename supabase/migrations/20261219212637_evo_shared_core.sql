@@ -1,4 +1,3 @@
--- ASTRION E.V.O. shared workspace records. Synthetic/development data only.
 create table public.evo_records (
  id uuid primary key default gen_random_uuid(),
  tenant_id uuid not null references public.tenants(id) on delete cascade,
