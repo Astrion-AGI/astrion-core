@@ -83,11 +83,11 @@ const json = (res, status, data) => {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(JSON.stringify(data));
 };
-async function body(req) {
+async function body(req, maxBytes = 16_384) {
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 16_384) throw new Error("Request too large.");
+    if (raw.length > maxBytes) throw new Error("Request too large.");
   }
   return raw ? JSON.parse(raw) : {};
 }
@@ -297,7 +297,7 @@ const server = http.createServer(async (req, res) => {
     res.setHeader("access-control-allow-origin", origin);
     res.setHeader("vary", "Origin");
     res.setHeader("access-control-allow-headers", "authorization,content-type,x-evo-csrf");
-    res.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");
+    res.setHeader("access-control-allow-methods", "GET,POST,DELETE,OPTIONS");
   }
   // Cross-origin preflights are denied. Same-origin browser requests do not preflight.
   if (req.method === "OPTIONS") {
@@ -423,7 +423,7 @@ const server = http.createServer(async (req, res) => {
   if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the dashboard access key." });
   try {
     if (req.url === "/bridge/ingest" && req.method === "POST") {
-      const input = await body(req);
+      const input = await body(req, 1_400_000);
       if (!input || typeof input !== "object" || Array.isArray(input) ||
           Object.keys(input).some(key => !["title", "url", "screenshot", "capturedAt"].includes(key)) ||
           typeof input.title !== "string" || input.title.length > 300 ||
