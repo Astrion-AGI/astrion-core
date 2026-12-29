@@ -245,7 +245,7 @@ func _build_interface() -> void:
 	layer.add_child(title)
 
 	status_label = Label.new()
-	status_label.text = ("INFERNO RED  •  %d RED FINISH PARTS" % paint_surfaces_tuned) if model_loaded and paint_surfaces_tuned > 0 else ("MODEL LOADED  •  PAINT SLOT NOT FOUND" if model_loaded else "MODEL LOAD FAILED  •  CHECK VEHICLE ASSET")
+	status_label.text = ("INFERNO RED  •  %d RED PARTS  •  %d CARBON AERO" % [paint_surfaces_tuned, aero_surfaces_tuned]) if model_loaded and paint_surfaces_tuned > 0 else ("MODEL LOADED  •  PAINT SLOT NOT FOUND" if model_loaded else "MODEL LOAD FAILED  •  CHECK VEHICLE ASSET")
 	status_label.position = Vector2(26.0, 51.0)
 	status_label.add_theme_font_size_override("font_size", 12)
 	status_label.add_theme_color_override("font_color", Color(1.0, 0.24, 0.30))
