@@ -489,8 +489,9 @@ async function completeHostedCommand(id, result, error, retryable) {
       p_id: id, p_instance_id: WORKER_INSTANCE_ID, p_result: result, p_error: error, p_retryable: retryable
     });
   } catch (failure) {
-    if (WORKER_KIND === "local_agent" || !/PGRST202|evo_complete_controller_command/.test(String(failure?.message || failure))) throw failure;
-    return request("rpc/evo_complete_command", { p_id: id, p_result: result, p_error: error, p_retryable: retryable });
+    // Hosted controller must fail closed until instance-owned lease RPCs are deployed.
+    // Falling back would bypass capability routing and instance lease ownership.
+    throw failure;
   }
 }
 
@@ -532,14 +533,9 @@ const stopPresenceHeartbeat = startWorkerHeartbeat({
         p_metadata: metadata
       });
     } catch (error) {
-      // Keep older deployments alive until the additive registry migration is approved and applied.
-      if (WORKER_KIND === "local_agent" || (error?.statusCode !== 404 && !/PGRST202/.test(String(error?.message || error)))) throw error;
-      return request("rpc/evo_record_worker_heartbeat", {
-        p_worker_kind: workerKind,
-        p_instance_id: instanceId,
-        p_status: status,
-        p_details: metadata
-      });
+      // Do not downgrade hosted identity to the legacy shared worker-kind heartbeat.
+      // Registry migration must be applied before this worker can advertise itself.
+      throw error;
     }
   },
   onError: error => console.error("E.V.O. worker presence heartbeat failed:", String(error?.message || error).slice(0, 200))
@@ -553,8 +549,9 @@ try {
         try {
           claimed = await request("rpc/evo_claim_controller_command", { p_instance_id: WORKER_INSTANCE_ID });
         } catch (error) {
-          if (WORKER_KIND === "local_agent" || !/PGRST202|evo_claim_controller_command/.test(String(error?.message || error))) throw error;
-          claimed = await request(CLAIM_RPC, {});
+          // Never fall back to the unscoped legacy queue claim: it bypasses
+          // per-instance capability routing and can claim another host's work.
+          throw error;
         }
       } else {
         claimed = await request(CLAIM_RPC, {});
@@ -584,8 +581,8 @@ try {
           try {
             return await request("rpc/evo_heartbeat_controller_command", { p_id: id, p_instance_id: WORKER_INSTANCE_ID });
           } catch (error) {
-            if (WORKER_KIND === "local_agent" || !/PGRST202|evo_heartbeat_controller_command/.test(String(error?.message || error))) throw error;
-            return request("rpc/evo_heartbeat_command", { p_id: id });
+            // A lease may only be renewed by its registered instance owner.
+            throw error;
           }
         },
         onLeaseLost: () => console.error("E.V.O. command lease was lost; completion will be accepted only if this worker still owns the running row."),
