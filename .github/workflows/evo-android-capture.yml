@@ -6,7 +6,7 @@ on:
       - "evo/android-native/**"
       - ".github/workflows/evo-android-capture.yml"
   push:
-    branches: [main]
+    branches: [main, fix/evo-hosted-worker-truthful-presence]
     paths:
       - "evo/android-native/**"
       - ".github/workflows/evo-android-capture.yml"
