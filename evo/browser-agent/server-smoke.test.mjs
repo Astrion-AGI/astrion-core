@@ -290,7 +290,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       assert.deepEqual(thumbnailEvidence.timestampsSeconds, []);
     }
     console.log("[video-research-metadata-smoke]", JSON.stringify(videoResearchResult.videos[0] || null));
-    if (videoResearchResult.videos[0]) assert.match(videoResearchResult.videos[0].title, /Asphalt|YouTube video/i, "The official Asphalt car showcase should resolve through player or oEmbed metadata.");
+    if (videoResearchResult.videos[0]) assert.match(videoResearchResult.videos[0].title, /Asphalt|YouTube video/i, "The public Asphalt gameplay reference should resolve through player or oEmbed metadata.");
     if (videoResearchResult.videos[0]?.accessStatus === "accessible") {
       assert.notEqual(videoResearchResult.videos[0].title, "YouTube", "An accessible YouTube video should expose its real title, not only the site shell.");
     }
