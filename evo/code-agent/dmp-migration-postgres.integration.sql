@@ -103,6 +103,7 @@ GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 \i supabase/migrations/20261229100000_restore_authenticated_private_schema_usage.sql
 \i supabase/migrations/20261229200000_evo_worker_instance_registry.sql
 \i supabase/migrations/20261229203000_evo_instance_owned_command_leases.sql
+\i supabase/migrations/20261229210000_evo_worker_cycle_receipts.sql
 
 DO $privileges$
 BEGIN
