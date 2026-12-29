@@ -123,7 +123,9 @@ export function parseVimeoPlayerConfig(source) {
 export function buildVideoResearchQuery(query) {
   const clean = String(query || "").replace(/\s+/g, " ").trim().slice(0, 180);
   if (!clean) throw new TypeError("A video/gameplay research question is required.");
-  return '(site:youtube.com/watch OR site:youtu.be OR site:twitch.tv OR site:clips.twitch.tv OR site:vimeo.com OR site:dailymotion.com OR site:tiktok.com OR site:instagram.com/reel OR site:facebook.com/watch OR site:fb.watch OR site:x.com OR site:rumble.com OR site:streamable.com OR site:bilibili.com/video OR site:kick.com OR site:archive.org/details OR site:reddit.com/r) ' + clean;
+  const knownSources = '(site:youtube.com/watch OR site:youtu.be OR site:twitch.tv OR site:clips.twitch.tv OR site:vimeo.com OR site:dailymotion.com OR site:tiktok.com OR site:instagram.com/reel OR site:facebook.com/watch OR site:fb.watch OR site:x.com OR site:rumble.com OR site:streamable.com OR site:bilibili.com/video OR site:kick.com OR site:archive.org/details OR site:reddit.com/r) ' + clean;
+  const openWeb = '"' + clean.replace(/"/g, "") + '" (video OR watch OR clip OR stream OR gameplay OR trailer OR replay)';
+  return '(' + knownSources + ') OR (' + openWeb + ')';
 }
 
 function decodeEntities(value) {
