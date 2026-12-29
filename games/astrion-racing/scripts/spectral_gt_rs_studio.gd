@@ -9,9 +9,9 @@ const MODEL_PART_SUFFIX := ".b64"
 
 var inspection_root: Node3D
 var camera: Camera3D
-var yaw := -0.48
-var pitch := 0.28
-var orbit_radius := 7.6
+var yaw := -1.15
+var pitch := 0.18
+var orbit_radius := 7.0
 var dragging := false
 var auto_rotate := false
 var status_label: Label
@@ -23,7 +23,7 @@ var aero_surfaces_tuned := 0
 var touch_points: Dictionary = {}
 var pinch_distance := 0.0
 var detail_zoomed := false
-var detail_restore_radius := 7.6
+var detail_restore_radius := 7.0
 var orbit_velocity := Vector2.ZERO
 var left_door_ctrl: Node3D
 var right_door_ctrl: Node3D
@@ -71,6 +71,7 @@ func _build_environment() -> void:
 
 	_add_area_light("Cool_Rim", Vector3(-4.0, 3.2, -2.8), Color(0.18, 0.48, 1.0), 3.0, 8.0)
 	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.20, 0.16), 3.0, 8.0)
+	_add_area_light("Front_Fill", Vector3(-3.2, 2.0, 2.4), Color(1.0, 0.28, 0.22), 2.5, 7.5)
 	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.72, 0.83, 1.0), 2.2, 9.0)
 
 func _add_area_light(light_name: String, at: Vector3, tint: Color, energy: float, radius: float) -> void:
@@ -243,7 +244,7 @@ func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.name = "Inspection_Camera"
 	camera.current = true
-	camera.fov = 42.0
+	camera.fov = 40.0
 	add_child(camera)
 
 func _build_interface() -> void:
@@ -448,9 +449,9 @@ func _reset_view() -> void:
 	var detail_button := get_node_or_null("Car_Studio_UI/DetailZoomButton")
 	if detail_button is Button:
 		(detail_button as Button).text = "DETAIL ZOOM"
-	yaw = -0.48
-	pitch = 0.28
-	orbit_radius = 7.6
+	yaw = -1.15
+	pitch = 0.18
+	orbit_radius = 7.0
 	auto_rotate = false
 	auto_button.text = "AUTO ROTATE"
 	_update_camera()
