@@ -1,17 +1,15 @@
 # DMP activation readiness — verified blockers
 
-# DMP activation readiness — verified blockers
-
 ## Current mainline correction — 2026-12-29
 
 - PR #481 merged the supervised DMP runtime, independent GUARDIAN/SENTRY workers, bridge integration, two staged DMP migrations, and deterministic/isolated-PostgreSQL tests.
 - On the merged commit, the DMP runtime suite, PostgreSQL migration/role integration, isolated encrypted-backup/restore test, E.V.O. Browser Agent tests, E.V.O. Remote Worker tests, and mainline quality checks all passed.
 - The isolated backup/restore test uses disposable CI PostgreSQL data. It is **not** an encrypted off-site backup or restore of the live Supabase project.
 - PR #482 restores all 30 live migrations under their exact version/name filenames and SQL bodies. Its dedicated DMP workflow passed the strict 30/30 SHA-256 and byte-length regression, exact 35-file inventory, duplicate Racing migration replay, PostgreSQL role-boundary integration, and isolated encrypted-backup/restore checks. PR #482 was squash-merged to main as `57c3ee3a8e80894409a29bcbd6db553de38f4765`.
-- Both DMP migrations remain staged and unapplied. Hosted DMP remains disabled; no production flags, secrets, schema or data were changed by PR #481.
-- Production activation remains blocked by exact migration-file reconciliation, an independent encrypted off-site production backup and isolated restore, live hosted multi-worker/restart proof, and explicit owner approval.
+- Both DMP migrations and the tenant-RPC permission repair remain staged and unapplied. Hosted DMP remains disabled; no production flags, secrets, schema or data were changed by PR #481 or #482.
+- Production activation remains blocked by an independent encrypted off-site production backup and isolated restore, live hosted multi-worker/restart proof, and explicit owner approval.
 
-Last checked: 2026-12-28
+Last checked: 2026-12-29
 
 This document records read-only checks against the live Supabase project and the
 repository migration directory. It does not authorize a production migration,
@@ -25,8 +23,8 @@ database mutation, project restore, merge, deployment, or DMP activation.
 - PostgreSQL: 17.12.
 - Live migration ledger: 30 rows.
 - Repository migration directory on main: 35 SQL files (30 exact live-ledger migrations plus five explicitly repository-only migrations).
-- DMP migration `20261228140000_dmp_dual_mission_sprints.sql` is present in
-  this branch and is not recorded as applied in the live ledger.
+- DMP migration `20261228140000_dmp_dual_mission_sprints.sql` is present on
+  main and is not recorded as applied in the live ledger.
 - Hosted DMP remains disabled. No environment flags were changed.
 - The hosted control-worker workflow now forwards `ASTRION_EVO_DMP_ENABLED`,
   `ASTRION_DMP_MIGRATION_VERIFIED`, and `ASTRION_DMP_BACKUP_VERIFIED` from
@@ -51,8 +49,8 @@ test verifies every file byte-for-byte.
 
 All seven previously missing live migration files were found on the existing
 `feat/evo-durable-recovery` branch (source branch head
-`f279a310e0b2219831cae44d4486bee5c23e4b30`) and restored byte-for-byte to this
-DMP branch. Their source blob SHAs were verified before copying:
+`f279a310e0b2219831cae44d4486bee5c23e4b30`) and restored byte-for-byte to main
+through PR #482. Their source blob SHAs were verified before copying:
 
 | Live version | Recovered repository file | Source blob SHA |
 |---|---|---|
