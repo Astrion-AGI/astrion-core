@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { runVideoResearchSession, isAllowedCaptionRedirect } from "./video-research-session.mjs";
+import { runVideoResearchSession, isAllowedCaptionRedirect, analyzeFrameBatches } from "./video-research-session.mjs";
 
 test("requires a research topic or a supported direct video URL", async () => {
   await assert.rejects(runVideoResearchSession({ context: { newPage() {} } }), /Enter a racing-game topic/);
@@ -142,4 +142,37 @@ test("caption redirects stay within YouTube or Twitch platform domains", () => {
   assert.equal(isAllowedCaptionRedirect("clips.twitch.tv", "usher.ttvnw.net"), true);
   assert.equal(isAllowedCaptionRedirect("media.example.org", "media.example.org"), false);
   assert.equal(isAllowedCaptionRedirect("media.example.org", "evil.example.org"), false);
+});
+
+test("analyses a complete frame set in six-frame batches and merges the evidence", async () => {
+  let calls = 0;
+  const frames = Array.from({ length: 24 }, (_, index) => ({
+    dataUrl: "data:image/jpeg;base64,AA==",
+    videoUrl: "https://www.youtube.com/watch?v=abcDEF12345",
+    videoTitle: "Full video",
+    timeSeconds: index * 5,
+    sha256: createHash("sha256").update(String(index)).digest("hex")
+  }));
+  const result = await analyzeFrameBatches("Analyze the video", frames, {
+    ASTRION_OPENROUTER_API_KEY: "test-key",
+    ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
+    ASTRION_OPENROUTER_VISION_MODEL: "google/gemma-4-31b-it:free"
+  }, async (_url, options) => {
+    calls += 1;
+    const frameCount = options.body ? JSON.parse(options.body).messages[1].content.filter(item => item.type === "image_url").length : 0;
+    return {
+      ok: true,
+      async json() {
+        return { choices: [{ message: { content: JSON.stringify({
+          summary: "Observed batch " + calls,
+          visualObservations: ["Distinct visual observation " + calls]
+        }) } }] };
+      }
+    };
+  });
+  assert.equal(calls, 4);
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.batchesCompleted, 4);
+  assert.equal(result.analysis.visualObservations.length, 4);
+  assert.match(result.analysis.summary, /Observed batch 4/);
 });
