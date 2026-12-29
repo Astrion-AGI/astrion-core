@@ -78,6 +78,10 @@ test("coordinates Groq planning, OpenRouter review and CLōD audit; persists own
     assert.equal(result.workers.finalAuditor.provider, "cloudflare");
     assert.equal(calls[2].body.messages[1].content.includes("groqProposal"), true);
     assert.equal(result.status, "revision_required", "reviewer votes cannot override an incomplete planner schema");
+    assert.equal(result.guardian.policyVersion, "1.1.0");
+    assert.equal(result.guardian.panel.status, "panel_screened");
+    assert.equal(result.guardian.panel.providers.length, 4);
+    assert.equal(result.guardian.sourceHash.length, 64);
     assert.equal(result.decision.unanimousModelVote, true);
     assert.equal(result.decision.reviewerCount, 3);
     assert.equal(result.plannerCompleteness.complete, false);
