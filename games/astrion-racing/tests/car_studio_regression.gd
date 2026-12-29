@@ -135,7 +135,7 @@ func _run_regressions() -> void:
 	studio._reset_view()
 	_assert(not studio.doors_open and not studio.hood_open, "Reset View must close the doors and service hood.")
 	_assert(body.visible and studio.xray_button.text == "X-RAY DETAIL", "Reset View must restore the exterior body shell.")
-	_assert(is_equal_approx(studio.orbit_radius, studio.default_orbit_radius) and is_equal_approx(studio.pitch, 0.34) and is_equal_approx(studio.yaw, -1.15) and studio.camera_target.is_equal_approx(studio.default_camera_target), "Reset View must restore the default inspection framing.")
+	_assert(is_equal_approx(studio.orbit_radius, studio.default_orbit_radius) and is_equal_approx(studio.pitch, 0.34) and is_equal_approx(studio.yaw, 2.25) and studio.camera_target.is_equal_approx(studio.default_camera_target), "Reset View must restore the default inspection framing.")
 
 	if _failed:
 		push_error("ASTRION car studio regression checks failed")
