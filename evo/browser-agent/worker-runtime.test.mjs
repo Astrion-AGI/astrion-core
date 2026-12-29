@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_WORKER_RUNTIME_MS, MIN_WORKER_RUNTIME_MS, MAX_WORKER_RUNTIME_MS,
-  WORKER_COMMAND_RESERVE_MS, getWorkerRuntimeMs, shouldStopBeforeClaim
+  WORKER_COMMAND_RESERVE_MS, getWorkerRuntimeMs, shouldStopBeforeClaim, startCommandLeaseHeartbeat
 } from "./worker-runtime.mjs";
 
 test("worker runtime uses a safe default and clamps configured limits", () => {
@@ -29,4 +29,33 @@ test("hosted controller and Codespace agent claim separate command queues", asyn
   assert.equal(getWorkerClaimRpc("codespace"), "rpc/evo_claim_command");
   assert.equal(getWorkerClaimRpc("hosted_controller"), "rpc/evo_claim_controller_command");
   assert.equal(getWorkerClaimRpc("unknown"), "rpc/evo_claim_command");
+});
+
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+test("long-running commands renew their lease until completion", async () => {
+  let calls = 0;
+  const stop = startCommandLeaseHeartbeat({
+    commandId: "dc1b9fb0-92bb-4227-ad7c-41191bafcc25", intervalMs: 10,
+    renew: async () => { calls += 1; return true; }
+  });
+  await wait(35);
+  await stop();
+  assert.ok(calls >= 2);
+  const stoppedAt = calls;
+  await wait(20);
+  assert.equal(calls, stoppedAt);
+});
+
+test("a lost lease stops further heartbeat attempts", async () => {
+  let calls = 0, lost = 0;
+  const stop = startCommandLeaseHeartbeat({
+    commandId: "dc1b9fb0-92bb-4227-ad7c-41191bafcc25", intervalMs: 10,
+    renew: async () => { calls += 1; return false; }, onLeaseLost: () => { lost += 1; }
+  });
+  await wait(35);
+  await stop();
+  assert.equal(calls, 1);
+  assert.equal(lost, 1);
 });
