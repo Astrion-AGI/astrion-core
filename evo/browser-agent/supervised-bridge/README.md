@@ -19,7 +19,7 @@ No screenshot is sent to a cloud service. The host has no arbitrary URL, shell, 
 4. From this directory run: `node install-native-host.mjs YOUR_EXTENSION_ID`.
 5. Restart Chrome. Open a public HTTPS page and click the E.V.O. extension icon.
 
-The extension requires the local agent's token file at `/tmp/astrion-evo-api-token` by default. Override with `ASTRION_EVO_API_TOKEN_FILE` for other setups. The local agent must be running on port 41739.
+The extension requires the local agent's token file at `/tmp/astrion-evo-api-token` by default. Override with `ASTRION_EVO_API_TOKEN_FILE` for other setups. The local agent must be running on port 41739. On Windows, the installer registers the native host under the current user's `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts` key and does not require administrator privileges.
 
 ## Android
 Chrome for Android does not support desktop Chrome extensions or Native Messaging. This package is a desktop bridge milestone; it does not enable extension installation on the Samsung phone. A native Android MediaProjection companion would be a separate implementation and requires Android's explicit screen-capture consent.
