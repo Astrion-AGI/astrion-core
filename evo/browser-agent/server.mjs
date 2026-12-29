@@ -18,6 +18,7 @@ import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
+import { YouTubeOAuth } from "./youtube-oauth.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -47,6 +48,11 @@ const plannerRequests = [];
 const researchRequests = [];
 const videoResearchRequests = [];
 let latestLocalYouTubeCapture = null;
+const youtubeOAuth = new YouTubeOAuth({
+  clientId: process.env.ASTRION_YOUTUBE_OAUTH_CLIENT_ID,
+  clientSecret: process.env.ASTRION_YOUTUBE_OAUTH_CLIENT_SECRET,
+  redirectUri: process.env.ASTRION_YOUTUBE_OAUTH_REDIRECT_URI
+});
 const coordinatorRequests = [];
 const coordinatorStore = createCoordinatorStore();
 let context;
@@ -317,7 +323,8 @@ const server = http.createServer(async (req, res) => {
   }
   // GET requests remain protected by strict Origin validation. POST requests are
   // protected by the secret CSRF token above, not by untrusted forwarded headers.
-  if (origin && !originAllowed && req.method !== "POST") return json(res, 403, {
+  const isYouTubeOAuthCallback = new URL(req.url, "http://127.0.0.1").pathname === "/integrations/youtube/oauth/callback";
+  if (origin && !originAllowed && req.method !== "POST" && !isYouTubeOAuthCallback) return json(res, 403, {
     error: "Origin not allowed.",
     receivedOrigin: origin,
     expectedOrigin: REMOTE_ORIGIN,
@@ -415,6 +422,17 @@ const server = http.createServer(async (req, res) => {
     res.setHeader("set-cookie", `evo_session=${TOKEN}; Path=/; HttpOnly; SameSite=Strict${REMOTE_MODE ? "; Secure" : ""}`);
     return json(res, 200, { ok: true, csrfToken: createCsrfToken(TOKEN) });
   }
+  if (isYouTubeOAuthCallback && req.method === "GET") {
+    try {
+      const params = new URL(req.url, "http://127.0.0.1").searchParams;
+      await youtubeOAuth.complete({ code: params.get("code"), state: params.get("state"), error: params.get("error") });
+      res.writeHead(303, { location: "/ui?youtube=connected", "cache-control": "no-store", "referrer-policy": "no-referrer" });
+      return res.end();
+    } catch {
+      res.writeHead(303, { location: "/ui?youtube=error", "cache-control": "no-store", "referrer-policy": "no-referrer" });
+      return res.end();
+    }
+  }
   if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the dashboard access key." });
   try {
     if (req.url === "/integrations/codespaces/status" && req.method === "GET") {
@@ -485,6 +503,10 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { workflowRuns: await client.listWorkflowRuns(owner, repo) });
     }
     if (req.url === "/csrf" && req.method === "GET") return json(res, 200, { csrfToken: createCsrfToken(TOKEN) });
+    if (req.url === "/integrations/youtube/status" && req.method === "GET") return json(res, 200, youtubeOAuth.status());
+    if (req.url === "/integrations/youtube/oauth/start" && req.method === "POST") return json(res, 200, youtubeOAuth.start());
+    if (req.url === "/integrations/youtube/channel" && req.method === "GET") return json(res, 200, await youtubeOAuth.fetchOwnChannel());
+    if (req.url === "/integrations/youtube/disconnect" && req.method === "POST") return json(res, 200, await youtubeOAuth.disconnect());
     if (req.url === "/status" && req.method === "GET") {
       const planner = getProviderConfiguration();
       const groqReady = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_GROQ_API_KEY?.trim());
