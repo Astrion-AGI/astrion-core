@@ -230,7 +230,7 @@ async function captureVimeoProgressiveFrames({
     if (Buffer.byteLength(raw, "utf8") > 2_000_000) return { frames: [], config: null, reason: "public_config_too_large" };
     const config = parseVimeoPlayerConfig(raw);
     if (!config) return { frames: [], config: null, reason: "public_config_unreadable" };
-    if (!config.progressive.length) return { frames: [], config, reason: "no_public_progressive_mp4_source", progressiveCount: 0 };
+    if (!config.progressive.length && !config.hlsUrl) return { frames: [], config, reason: "no_public_playable_stream", progressiveCount: 0 };
     for (const candidate of config.progressive.slice(0, 4)) {
       let mediaUrl;
       try {
@@ -251,7 +251,54 @@ async function captureVimeoProgressiveFrames({
       const frames = await captureFrames(page, durationSeconds || config.durationSeconds, false, Math.min(3, maxFrames));
       if (frames.length) return { frames, config, mediaQuality: candidate.quality || String(candidate.width || "") + "px", reason: "captured" };
     }
-    return { frames: [], config, reason: "progressive_sources_unplayable", progressiveCount: config.progressive.length };
+    if (config.hlsUrl) {
+      let hlsUrl;
+      let hlsLibraryUrl;
+      try {
+        hlsUrl = validateUrl(config.hlsUrl);
+        await assertPublicResolution(hlsUrl.hostname);
+        hlsLibraryUrl = validateUrl("https://cdn.jsdelivr.net/npm/hls.js@1.6.15/dist/hls.min.js");
+        await assertPublicResolution(hlsLibraryUrl.hostname);
+        await page.setContent(
+          '<!doctype html><html><head><meta name="referrer" content="origin"></head><body style="margin:0;background:#000"><video id="evo-vimeo-video" muted playsinline controls preload="auto" style="width:100%;height:100%;object-fit:contain"></video></body></html>',
+          { waitUntil: "domcontentloaded", timeout: 10000 }
+        );
+        await page.addScriptTag({ url: hlsLibraryUrl.href, timeout: 12000 });
+        await page.evaluate(streamUrl => {
+          const video = document.querySelector("video");
+          if (!video) throw new Error("The isolated video element is missing.");
+          video.muted = true;
+          if (window.Hls && window.Hls.isSupported()) {
+            const hls = new window.Hls({
+              enableWorker: false,
+              lowLatencyMode: false,
+              maxBufferLength: 18,
+              maxMaxBufferLength: 36,
+              backBufferLength: 6,
+              capLevelToPlayerSize: true
+            });
+            window.__evoHls = hls;
+            hls.on(window.Hls.Events.MEDIA_ATTACHED, () => hls.loadSource(streamUrl));
+            hls.on(window.Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+            hls.attachMedia(video);
+          } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+            video.src = streamUrl;
+            video.play().catch(() => {});
+          } else {
+            throw new Error("This browser does not support HLS playback.");
+          }
+        }, hlsUrl.href);
+        await page.waitForFunction(() => {
+          const video = document.querySelector("video");
+          return Boolean(video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0);
+        }, null, { timeout: 20000 }).catch(() => {});
+        const frames = await captureFrames(page, durationSeconds || config.durationSeconds, false, Math.min(3, maxFrames));
+        if (frames.length) return { frames, config, mediaQuality: "HLS", reason: "captured_hls" };
+      } catch {
+        // A public HLS manifest that cannot be played without bypassing access controls is not usable evidence.
+      }
+    }
+    return { frames: [], config, reason: config.progressive.length ? "progressive_and_hls_sources_unplayable" : config.hlsUrl ? "hls_source_unplayable" : "no_public_playable_stream", progressiveCount: config.progressive.length, hasHls: Boolean(config.hlsUrl) };
   } catch {
     return { frames: [], config: null, reason: "public_progressive_playback_error" };
   } finally {
