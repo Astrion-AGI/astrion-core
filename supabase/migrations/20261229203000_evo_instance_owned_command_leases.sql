@@ -101,11 +101,10 @@ BEGIN
   )
   SELECT count(*) INTO expired_count FROM expired;
 
-  IF worker.current_load - coalesce((SELECT count(*) FROM private.evo_control_commands
-      WHERE claimed_by_instance_id=p_instance_id AND status='failed' AND lease_expires_at IS NULL),0)
-      >= worker.max_concurrency THEN
-    RETURN NULL;
-  END IF;
+  SELECT * INTO worker
+  FROM private.evo_worker_instances
+  WHERE instance_id=p_instance_id;
+  IF worker.current_load >= worker.max_concurrency THEN RETURN NULL; END IF;
 
   WITH next_command AS (
     SELECT c.id,c.command
