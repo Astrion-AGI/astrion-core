@@ -2309,8 +2309,8 @@ func _load_spectral_vehicle() -> Node3D:
 	return document.generate_scene(state) as Node3D
 
 func _tune_spectral_paint_materials(model: Node3D) -> void:
-	# The source car uses near-black blue PBR factors that lose their body shape
-	# under a night camera. Lift only its two blue paint families; preserve glass,
+	# The source car uses near-black blue PBR factors. Refinish both paint families
+	# in ASTRION INFERNO RED while preserving glass,
 	# carbon, rubber, brake and emissive materials unchanged.
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := node as MeshInstance3D
@@ -2327,14 +2327,14 @@ func _tune_spectral_paint_materials(model: Node3D) -> void:
 			var tuned := source_standard.duplicate() as StandardMaterial3D
 			match material_name:
 				"Spectral Blue — Clearcoat":
-					tuned.albedo_color = Color(0.055, 0.24, 0.62, source_standard.albedo_color.a)
+					tuned.albedo_color = Color(0.82, 0.018, 0.038, source_standard.albedo_color.a)
 					tuned.metallic = 0.72
 					tuned.roughness = 0.23
 					tuned.clearcoat_enabled = true
 					tuned.clearcoat = 0.9
 					tuned.clearcoat_roughness = 0.16
 				"Midnight Blue — Shadow Panels":
-					tuned.albedo_color = Color(0.018, 0.055, 0.15, source_standard.albedo_color.a)
+					tuned.albedo_color = Color(0.12, 0.008, 0.018, source_standard.albedo_color.a)
 					tuned.metallic = 0.58
 					tuned.roughness = 0.29
 				"Smoked Smart Glass":
@@ -2715,7 +2715,7 @@ func _build_car() -> void:
 		_build_spectral_active_aero()
 		# A dedicated clear-coated metallic hood blade keeps the hero livery consistent
 		# across GLTF importer/material variants while adding a readable specular accent.
-		var hood_livery := _add_ellipsoid_part(car, "ASTRIONMetallicHoodLivery", Vector3(0.72, 0.045, 1.05), Vector3(0.0, 0.49, -1.12), Color(0.025, 0.19, 0.68), 0.2, 0.78)
+		var hood_livery := _add_ellipsoid_part(car, "ASTRIONMetallicHoodLivery", Vector3(0.72, 0.045, 1.05), Vector3(0.0, 0.49, -1.12), Color(0.82, 0.018, 0.038), 0.2, 0.78)
 		var hood_finish := hood_livery.material_override as StandardMaterial3D
 		hood_finish.clearcoat_enabled = true
 		hood_finish.clearcoat = 0.82
@@ -2728,7 +2728,7 @@ func _build_car() -> void:
 	var body_shell := MeshInstance3D.new()
 	body_shell.name = "PlayerSculptedBody"
 	body_shell.mesh = _make_hypercar_body_mesh()
-	var body_finish := _material(Color(0.025, 0.19, 0.68), 0.22)
+	var body_finish := _material(Color(0.82, 0.018, 0.038), 0.22)
 	body_finish.metallic = 0.72
 	body_finish.clearcoat_enabled = true
 	body_finish.clearcoat = 0.72
@@ -2737,7 +2737,7 @@ func _build_car() -> void:
 	car.add_child(body_shell)
 	for x in [-0.94, 0.94]:
 		for z in [-1.38, 1.38]:
-			_add_ellipsoid_part(car, "WheelArch", Vector3(0.34, 0.34, 0.76), Vector3(x, 0.08, z), Color(0.035, 0.28, 0.82), 0.24, 0.58)
+			_add_ellipsoid_part(car, "WheelArch", Vector3(0.34, 0.34, 0.76), Vector3(x, 0.08, z), Color(0.82, 0.018, 0.038), 0.24, 0.58)
 	_add_box_part(car, Vector3(1.98, 0.22, 4.25), Vector3(0.0, -0.12, 0.05), Color(0.025, 0.03, 0.045), 0.62)
 	# Aero details: splitter, grille, side skirts and rear diffuser.
 	_add_box_part(car, Vector3(2.12, 0.1, 0.3), Vector3(0.0, -0.17, -2.2), Color(0.012, 0.016, 0.022), 0.42, 0.35)
@@ -2763,8 +2763,8 @@ func _build_car() -> void:
 		exhaust.position = Vector3(x, -0.02, 2.34)
 		exhaust.material_override = exhaust_material
 		car.add_child(exhaust)
-	_add_ellipsoid_part(car, "SculptedFrontHood", Vector3(1.94, 0.18, 1.42), Vector3(0.0, 0.43, -1.45), Color(0.035, 0.28, 0.82), 0.22, 0.58)
-	_add_ellipsoid_part(car, "SculptedRearDeck", Vector3(1.88, 0.16, 0.94), Vector3(0.0, 0.42, 1.63), Color(0.035, 0.28, 0.82), 0.22, 0.58)
+	_add_ellipsoid_part(car, "SculptedFrontHood", Vector3(1.94, 0.18, 1.42), Vector3(0.0, 0.43, -1.45), Color(0.82, 0.018, 0.038), 0.22, 0.58)
+	_add_ellipsoid_part(car, "SculptedRearDeck", Vector3(1.88, 0.16, 0.94), Vector3(0.0, 0.42, 1.63), Color(0.82, 0.018, 0.038), 0.22, 0.58)
 
 	# Tapered, multi-section glasshouse replaces the ellipsoid cabin block.
 	var canopy := MeshInstance3D.new()
@@ -2891,7 +2891,7 @@ func _build_car() -> void:
 	for side_sign in [-1.0, 1.0]:
 		# Raised fender shoulders visually connect the body to each wheel arch.
 		for wheel_z in [-1.38, 1.38]:
-			_add_ellipsoid_part(car, "FenderShoulder", Vector3(0.34, 0.22, 1.08), Vector3(side_sign * 0.91, 0.43, wheel_z), Color(0.035, 0.28, 0.82), 0.22, 0.58)
+			_add_ellipsoid_part(car, "FenderShoulder", Vector3(0.34, 0.22, 1.08), Vector3(side_sign * 0.91, 0.43, wheel_z), Color(0.82, 0.018, 0.038), 0.22, 0.58)
 		# Deep sidepod inlet and its thin cyan perimeter blade.
 		_add_ellipsoid_part(car, "SidepodIntakeShadow", Vector3(0.045, 0.22, 0.78), Vector3(side_sign * 1.045, 0.22, 0.42), carbon_material, 0.34, 0.25)
 		_add_box_part(car, Vector3(0.045, 0.035, 0.62), Vector3(side_sign * 1.055, 0.36, 0.42), accent_material, 0.28, 0.42, Vector3(0.0, 0.0, side_sign * -8.0))
