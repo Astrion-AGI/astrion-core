@@ -223,6 +223,49 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
 }
 
 
+async function readPlayerCaptureDiagnostics(page, networkFailures = []) {
+  const frames = [];
+  for (const frame of (page.frames?.() || []).slice(0, 16)) {
+    const url = String(typeof frame.url === "function" ? frame.url() : "");
+    const state = await frame.evaluate(() => {
+      const videos = [...document.querySelectorAll("video")].slice(0, 4).map(video => {
+        let sourceHost = "";
+        try { sourceHost = video.currentSrc ? new URL(video.currentSrc).hostname : ""; } catch {}
+        const error = video.error;
+        return {
+          duration: Number.isFinite(video.duration) ? Number(video.duration) : null,
+          currentTime: Number(video.currentTime) || 0,
+          readyState: Number(video.readyState),
+          networkState: Number(video.networkState),
+          paused: Boolean(video.paused),
+          seekableCount: Number(video.seekable?.length || 0),
+          sourceHost,
+          mediaErrorCode: error ? Number(error.code) : 0,
+          mediaErrorMessage: String(error?.message || "").slice(0, 120)
+        };
+      });
+      return {
+        title: String(document.title || "").slice(0, 140),
+        videoCount: document.querySelectorAll("video").length,
+        videos,
+        playerError: String(document.querySelector(".ytp-error, .html5-video-player .ytp-error, .player-error")?.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 180),
+        bodyHint: String(document.body?.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 260)
+      };
+    }).catch(error => ({ inspectionError: String(error?.message || error).slice(0, 120) }));
+    let host = "";
+    let pathname = "";
+    try { const parsed = new URL(url); host = parsed.hostname; pathname = parsed.pathname.slice(0, 100); } catch {}
+    frames.push({ host, pathname, ...state });
+  }
+  return {
+    pageUrl: (() => { try { const parsed = new URL(page.url()); return parsed.hostname + parsed.pathname; } catch { return ""; } })(),
+    frameCount: page.frames?.().length || 1,
+    frames,
+    networkFailures: networkFailures.slice(0, 16)
+  };
+}
+
+
 function mergeFrameBatchAnalyses(results) {
   const analyses = results.map(item => item.analysis).filter(Boolean);
   const collect = (key, cap) => {
@@ -323,6 +366,15 @@ export async function runVideoResearchSession({
     await assertPublicResolution(safeUrl.hostname);
     const page = await context.newPage();
     if (typeof blockWebSockets === "function") blockWebSockets(page);
+    const videoNetworkFailures = [];
+    if (typeof page.on === "function") page.on("requestfailed", request => {
+      try {
+        const parsed = new URL(request.url());
+        if (/youtube|googlevideo|ytimg/i.test(parsed.hostname) && videoNetworkFailures.length < 16) {
+          videoNetworkFailures.push({ host: parsed.hostname, path: parsed.pathname.slice(0, 100), error: String(request.failure()?.errorText || "request failed").slice(0, 100) });
+        }
+      } catch {}
+    });
     try {
       const response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
       const finalVideoUrl = validateUrl(page.url());
@@ -404,6 +456,8 @@ export async function runVideoResearchSession({
           // The original metadata remains useful; report unavailable visual media.
         }
       }
+      video.captureDiagnostics = await readPlayerCaptureDiagnostics(page, videoNetworkFailures);
+      video.captureDiagnostics.captureFrameCount = frames.length;
       if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames });
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
     } catch (error) {
