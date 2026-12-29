@@ -118,7 +118,7 @@ func _run_regressions() -> void:
 	_assert(world_environment.environment.background_mode == Environment.BG_SKY and world_environment.environment.sky != null, "Metallic body paint must receive a continuous studio-sky reflection field.")
 	var body_shell := model.find_child("BODY_Shell_Hero", true, false) as MeshInstance3D
 	var body_material := body_shell.get_active_material(0) as StandardMaterial3D if body_shell != null else null
-	_assert(body_material != null and body_material.metallic <= 0.56 and body_material.roughness >= 0.26, "Inferno Red body paint must retain controlled metallic highlights rather than clipping into white hotspots.")
+	_assert(body_material != null and body_material.albedo_color.r >= 0.78 and body_material.albedo_color.r > body_material.albedo_color.g * 8.0 and body_material.metallic >= 0.3 and body_material.metallic <= 0.45 and body_material.roughness >= 0.2 and body_material.roughness <= 0.26 and body_material.clearcoat >= 0.6 and body_material.clearcoat <= 0.72, "Inferno Red body paint must stay bright red with controlled metallic and clearcoat highlights.")
 	var hood_vent := model.find_child("Hood_Vent_L_1", true, false) as MeshInstance3D
 	var splitter := model.find_child("Front_Splitter", true, false) as MeshInstance3D
 	_assert(hood_vent != null and hood_vent.material_override is StandardMaterial3D and (hood_vent.material_override as StandardMaterial3D).metallic <= 0.3, "Hood vents must use a dark, low-glare carbon finish.")
