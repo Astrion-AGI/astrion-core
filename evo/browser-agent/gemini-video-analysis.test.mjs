@@ -43,6 +43,7 @@ test("sends the YouTube URL as video file data to Gemini and returns model-attes
   assert.equal(result.verification.status, "model_attested");
   assert.equal(result.analysis.keyMoments[0].timestamp, "00:00:12");
   assert.equal(result.analysis.keyMoments[0].evidenceStatus, "model_attested");
+  assert.match(request.endpoint, /models\\/gemini-3\\.8-flash:generateContent$/);
   assert.equal(request.body.contents[0].parts[0].fileData.fileUri, url);
   assert.equal(request.options.headers["x-goog-api-key"], "test-key");
   assert.equal(result.billing, "not_verified");
