@@ -20,10 +20,19 @@ export function parseConnectAuthority(authority) {
   return { host, port: 443, url };
 }
 
+const proxySocketsByServer = new WeakMap();
+
 export function createPinnedConnectProxy({ lookupAddresses = resolvePublicAddresses, dial = connect, connectTimeoutMs = 5000 } = {}) {
   const server = createServer((request, response) => {
     response.writeHead(403, { "content-type": "text/plain", connection: "close" });
     response.end("Only HTTPS CONNECT is supported.");
+  });
+
+  const sockets = new Set();
+  proxySocketsByServer.set(server, sockets);
+  server.on("connection", socket => {
+    sockets.add(socket);
+    socket.once("close", () => sockets.delete(socket));
   });
 
   server.on("connect", async (request, client, head) => {
@@ -88,4 +97,14 @@ export function createPinnedConnectProxy({ lookupAddresses = resolvePublicAddres
   });
 
   return server;
+}
+
+export async function closePinnedConnectProxy(server) {
+  if (!server) return;
+  const sockets = proxySocketsByServer.get(server);
+  for (const socket of sockets || []) socket.destroy();
+  if (!server.listening) return;
+  await new Promise((resolve, reject) => {
+    server.close(error => error ? reject(error) : resolve());
+  });
 }
