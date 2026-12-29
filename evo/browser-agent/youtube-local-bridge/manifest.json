@@ -1,16 +1,20 @@
 {
   "manifest_version": 3,
   "name": "ASTRION E.V.O. — YouTube Session Bridge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "User-invoked, read-only access to the currently open YouTube video tab.",
   "permissions": [
     "activeTab",
-    "scripting"
+    "scripting",
+    "nativeMessaging"
   ],
   "host_permissions": [
     "https://www.youtube.com/*",
     "https://m.youtube.com/*"
   ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
     "default_popup": "popup.html"
   },
