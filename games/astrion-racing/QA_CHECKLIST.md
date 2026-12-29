@@ -16,6 +16,8 @@ This checklist defines the eventual physical-device acceptance pass. Automated c
 ## Visual/gameplay quality gate — before any new APK request
 
 - [ ] Original hero car, wheels, brake lights, headlights and exhaust read clearly in motion.
+- [ ] Active rear aero deploys progressively at speed and raises under braking without clipping the body.
+- [ ] Brake rotor glow rises under sustained braking and fades naturally after release.
 - [ ] Track has a production-level environment, convincing road materials, varied corners/elevation and readable kerbs/runoff.
 - [ ] Wet/dry surface response and reflections are visually coherent.
 - [ ] Camera, suspension/body motion, steering, braking, drift and nitro communicate speed and grip.

@@ -6,19 +6,47 @@ These utilities are an isolated production foundation. The live oval scene remai
 - `TrackDefinition.validate(definition)` must return `valid=true` before any mesh allocation.
 - `centerline` is a closed, ordered `Array[Vector3]` in world-space metres.
 - `road_width` is the full road width in metres.
+- `bank_angles_degrees` is optional; when present it contains one finite value per centerline sample, bounded to +/-18 degrees. Positive bank raises the driver's right edge; negative bank raises the left edge.
 - `checkpoints` and `sectors` are ordered centerline sample indices.
-- `TrackDefinition.fingerprint(definition)` identifies the route and its race markers for deterministic caches.
+- `TrackDefinition.fingerprint(definition)` includes centerline, banking and race markers for deterministic caches.
+
+## Runtime circuit composition
+`TrackFactoryRuntime.build(definition, options)` composes the validated factory outputs into a detached Node3D subtree:
+- Indexed road mesh plus matching static concave collision.
+- Separate material-ready red/white kerb surfaces and left/right runoff surfaces.
+- Checkpoint marker nodes carrying source sample index, width and height metadata.
+- Validated left/right barrier guide paths in the result for a caller-owned barrier system.
+- Optional caller-supplied scenery MultiMesh batches.
+The returned root is detached; the owning scene decides when to attach it. The existing oval scene is not replaced by this factory until the runtime integration is separately reviewed against race markers, AI pathing, physics and mobile frame-time budgets.
+
+## Scenery MultiMesh materialization
+`SceneryMultiMeshBuilder.build(batch_result, mesh_catalog)` turns the bounded asset-keyed planner output into a Node3D containing one `MultiMeshInstance3D` per planned batch.
+- Callers provide already-loaded Mesh resources keyed by the exact asset IDs used by the planner; the builder performs no resource loading, network access or scene instantiation from untrusted paths.
+- Full 3D transforms are preserved, batches remain capped at 1,024 instances, and malformed/missing resources or non-finite transforms fail closed.
+- The returned root can be attached to a track scene by its owner after validating the route and placement fingerprints. The builder intentionally creates no physics bodies; scenery collision should use a separately budgeted, selective system.
+
+## Closed-track spline sampling
+`TrackSplineSampler.build(definition, subdivisions_per_segment)` creates a deterministic Catmull-Rom resampling of the validated closed centerline.
+- Each source segment is subdivided uniformly; the default is four output samples per authored segment.
+- The output preserves each authored anchor at segment boundaries and wraps smoothly across the start/finish seam.
+- Checkpoint and sector indices are remapped exactly into the denser sample space, preserving race-marker positions for downstream consumers.
+- Output is capped at 20,000 samples and carries both source-route and sampling-settings fingerprints.
+- Optional banking is interpolated linearly between authored samples into the same spline sample space; no bank profile means a flat cross-section.
+- `TrackMeshGenerator.build_road(definition, subdivisions_per_segment)` accepts an opt-in subdivision count (1–16); the default remains 1 for compatibility. Values above 1 build both render and collision geometry from the same spline-resampled centerline and bank profile, while retaining the authored route fingerprint. The regression suite covers four subdivisions and matching collision density.
+- The sampler is data-only. Other geometry consumers may opt into its denser centerline after validating checkpoint mapping, AI path continuity and collision costs; the authored TrackDefinition remains unchanged.
 
 ## Generated road
 `TrackMeshGenerator.build_road(definition)` returns:
 - `mesh`: one indexed `ArrayMesh` surface with two vertices per centerline sample.
 - `collision_faces`: triangle vertices in the same order as the visible road surface; pass to a `ConcavePolygonShape3D` only after physics suitability checks.
-- `vertex_count`, `triangle_count`, and `route_fingerprint` for diagnostics and cache identity.
+- The road frame rotates each sample's lateral axis around its tangent by the authored bank angle. Surface normals, collision vertices and visible vertices share that same frame.
+- `banked_sample_count`, `vertex_count`, `triangle_count`, and `route_fingerprint` for diagnostics and cache identity.
 
 ## Generated kerbs
 `TrackMeshGenerator.build_kerbs(definition, kerb_width, kerb_height, stripe_length)` returns one `ArrayMesh` with up to two material-ready surfaces:
 - `Kerb_Red` and `Kerb_White`, alternating by travelled distance rather than sample count.
-- Both road edges are generated from the same centerline frame; triangle winding is corrected per side.
+- Both road edges are generated from the same bank-aware centerline frame; triangle winding is corrected per side.
+- Barrier guide offsets and checkpoint gate orientation follow the banked road normal; runoff drop is applied along that normal.
 - Caller owns material assignment and collision policy.
 
 ## Generated runoff
@@ -58,7 +86,6 @@ These utilities are an isolated production foundation. The live oval scene remai
 6. Capture fixed camera views and measure draw calls, frame time and memory before accepting visual or performance claims.
 
 ## Current limitations
-- The route schema currently stores centerline, constant road width, checkpoint indices and sector indices.
-- Banking, per-sample width, surface zones and pit lane are future schema extensions.
-- Road vertex normals now follow the local centerline grade, so gently undulating routes receive slope-aware lighting. Banking-aware frame transport and smooth corner joins remain future work before using steeply banked routes.
+- The route schema stores centerline, constant road width, optional per-sample banking, checkpoint indices and sector indices. Per-sample width, surface zones and pit lane remain future schema extensions.
+- Banking is bounded to +/-18 degrees and uses a tangent-rotated lateral frame. This is suitable for the current smooth circuit profiles; a parallel-transport frame and explicit corner-join/self-intersection validation remain required before steep or rapidly changing bank profiles.
 - The generators are not yet wired into the live oval scene.
