@@ -1,9 +1,10 @@
 import os from "node:os";
 import path from "node:path";
 import { mkdir, appendFile, readFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { requestModelPlan } from "./model-providers.mjs";
 import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
+import { assertGuardianPanel, GUARDIAN_POLICY_VERSION } from "../security/provider-guardian.mjs";
 
 const PROVIDER_PROFILES = Object.freeze({
   groq: { key: "ASTRION_GROQ_API_KEY", confirmation: "ASTRION_GROQ_FREE_TIER_CONFIRMED", model: "openai/gpt-oss-20b" },
@@ -334,6 +335,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
   const normalized = validateTask(task);
   const safeTask = guarded(JSON.stringify(normalized), "evo-coordinator-input", "user");
   const persistedTask = JSON.parse(safeTask);
+  const taskSourceHash = createHash("sha256").update(JSON.stringify(persistedTask), "utf8").digest("hex");
   // Groq owns the planning/generation stage. Reviewer availability is independent:
   // a missing key or exhausted free tier must not prevent other configured reviewers
   // from contributing a durable partial result.
@@ -378,10 +380,16 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     }
   };
   try {
+    const guardianReceipts = [];
+    const collectGuardianReceipt = receipt => {
+      const existing = guardianReceipts.findIndex(item => item.provider === receipt.provider && item.phase === receipt.phase);
+      if (existing >= 0) guardianReceipts[existing] = receipt;
+      else guardianReceipts.push(receipt);
+    };
     let planRaw = await requestModelPlan({
       provider: "groq", model: groq.model, instructions: PLANNER_INSTRUCTIONS + domainGuidance,
       input: { task: safeTask, role: "planner" }, fetchImpl: timedFetch, signal: controller.signal,
-      maxOutputTokens: 4096, env
+      maxOutputTokens: 4096, env, guardianSourceHash: taskSourceHash, onGuardianReceipt: collectGuardianReceipt
     });
     let normalizedPlanner;
     let plannerRepairAttempted = false;
@@ -396,7 +404,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
         input: { task: safeTask, role: "planner_repair", repairReason: String(reason).slice(0, 300),
           requiredFields: ["summary", "findings", "assumptions", "unknowns", "risks", "nextSteps", "evidenceNeeded", "proposal"],
           priorOutput: previousOutput },
-        fetchImpl: timedFetch, signal: controller.signal, maxOutputTokens: 4096, env
+        fetchImpl: timedFetch, signal: controller.signal, maxOutputTokens: 4096, env, guardianSourceHash: taskSourceHash, onGuardianReceipt: collectGuardianReceipt
       });
       plannerRepairAttempted = true;
       normalizedPlanner = normalizePlannerOutput(guarded(planRaw, "groq", "model"));
@@ -458,7 +466,8 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
         input: { task: safeTask, groqProposal: plan,
           plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields } },
         fetchImpl: timedFetch, signal: controller.signal, env,
-        maxOutputTokens: spec.provider === "openrouter" ? 3000 : 1200
+        maxOutputTokens: spec.provider === "openrouter" ? 3000 : 1200,
+        guardianSourceHash: taskSourceHash, onGuardianReceipt: collectGuardianReceipt
       })
     ));
     const completedReviews = {};
@@ -501,6 +510,7 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
         domain: persistedTask.domain, objective: persistedTask.objective,
         context: persistedTask.context, evidence: persistedTask.evidence,
         status: "awaiting_provider_review",
+        guardian: { policyVersion: GUARDIAN_POLICY_VERSION, sourceHash: taskSourceHash, panelStatus: "incomplete", screenedProviders: ["groq", ...Object.keys(completedReviews)] },
         plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields },
         decision: {
           status: "awaiting_provider_review", unanimousModelVote: false,
@@ -518,12 +528,17 @@ export async function coordinateTask({ task, env = process.env, fetchImpl = fetc
     const review = completedReviews.openrouter;
     const audit = completedReviews.clod;
     const finalAudit = completedReviews.cloudflare;
+    const guardianPanel = assertGuardianPanel({
+      sourceHash: taskSourceHash,
+      contributions: guardianReceipts
+    });
     const decision = resolveCoordinatorDecision({ review, audit, finalAudit, plannerMissingFields });
     const record = {
       id: randomUUID(), createdAt: startedAt, completedAt: now().toISOString(),
       domain: persistedTask.domain, objective: persistedTask.objective,
       context: persistedTask.context, evidence: persistedTask.evidence,
       status: decision.status,
+      guardian: { policyVersion: GUARDIAN_POLICY_VERSION, sourceHash: taskSourceHash, panel: guardianPanel },
       plannerCompleteness: { complete: plannerMissingFields.length === 0, missingFields: plannerMissingFields },
       decision,
       workers: {
