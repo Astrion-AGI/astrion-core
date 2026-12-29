@@ -249,33 +249,46 @@ export function selectFairActiveDmpSprintRows(rows, limit = 5) {
 
 export async function runActiveDmpSprints({
   store, workerId, handlers, capabilityRegistry, guardianAuditStore,
-  guardianReviewer, maxSprintsPerCycle = 5, maxClaims = 2, leaseMs = 120_000, now = Date.now()
+  guardianReviewer, maxSprintsPerCycle = 5, maxConcurrentSprints = 2,
+  maxClaims = 2, leaseMs = 120_000, now = Date.now()
 } = {}) {
   if (!store || typeof store.listActive !== "function") throw new Error("Persistent active-sprint listing is required for DMP recovery.");
   if (typeof guardianReviewer !== "function") throw new Error("DMP recovery requires an independent GUARDIAN review process.");
   if (!Number.isInteger(maxSprintsPerCycle) || maxSprintsPerCycle < 1 || maxSprintsPerCycle > 10) {
     throw new Error("DMP recovery batch must be between 1 and 10 sprints.");
   }
+  if (!Number.isInteger(maxConcurrentSprints) || maxConcurrentSprints < 1 || maxConcurrentSprints > 4) {
+    throw new Error("DMP concurrent sprint limit must be between 1 and 4.");
+  }
   const rows = selectFairActiveDmpSprintRows(await store.listActive(50), maxSprintsPerCycle);
-  const outcomes = [];
-  // Oldest-updated sprints are processed first; the batch is deliberately
-  // sequential so one hosted worker cannot monopolize every owner's tasks.
-  for (const row of rows) {
-    if (!row?.snapshot?.sprintId || row.requested_by !== row.snapshot.ownerId) continue;
-    const worker = createDualMissionWorker({
-      store, workerId, ownerId: row.requested_by, handlers, capabilityRegistry, guardianAuditStore,
-      guardianReviewer, maxClaims, leaseMs
-    });
-    try {
-      outcomes.push(await worker.runSprint(row.snapshot.sprintId, { now }));
-    } catch (error) {
-      outcomes.push({
-        sprintId: row.snapshot.sprintId,
-        status: "blocked",
-        reason: String(error?.message || error).slice(0, 300)
+  const outcomes = new Array(rows.length);
+  let nextIndex = 0;
+  // Preserve fair oldest-first admission while allowing a small bounded number
+  // of independent sprints to progress concurrently. Per-sprint claim limits
+  // still bound task fan-out; CAS leases and GUARDIAN receipts remain required.
+  async function runNext() {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= rows.length) return;
+      const row = rows[index];
+      if (!row?.snapshot?.sprintId || row.requested_by !== row.snapshot.ownerId) continue;
+      const worker = createDualMissionWorker({
+        store, workerId, ownerId: row.requested_by, handlers, capabilityRegistry, guardianAuditStore,
+        guardianReviewer, maxClaims, leaseMs
       });
+      try {
+        outcomes[index] = await worker.runSprint(row.snapshot.sprintId, { now });
+      } catch (error) {
+        outcomes[index] = {
+          sprintId: row.snapshot.sprintId,
+          status: "blocked",
+          reason: String(error?.message || error).slice(0, 300)
+        };
+      }
     }
   }
-  return { scanned: rows.length, processed: outcomes.length, outcomes };
+  await Promise.all(Array.from({ length: Math.min(maxConcurrentSprints, rows.length) }, () => runNext()));
+  const completedOutcomes = outcomes.filter(Boolean);
+  return { scanned: rows.length, processed: completedOutcomes.length, outcomes: completedOutcomes };
 }
 
