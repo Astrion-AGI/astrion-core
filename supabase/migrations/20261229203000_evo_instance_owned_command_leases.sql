@@ -166,6 +166,11 @@ BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING errcode = '42501';
   END IF;
+  PERFORM 1 FROM private.evo_worker_instances
+  WHERE instance_id=p_instance_id AND status IN ('online','degraded')
+    AND lease_expires_at>now()
+  FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
   UPDATE private.evo_control_commands
   SET lease_expires_at=now()+interval '2 minutes'
   WHERE id=p_id AND status='running'
@@ -203,6 +208,11 @@ BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING errcode = '42501';
   END IF;
+  PERFORM 1 FROM private.evo_worker_instances
+  WHERE instance_id=p_instance_id AND status IN ('online','degraded')
+    AND lease_expires_at>now()
+  FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
   SELECT command,attempt_count,max_attempts
     INTO command_name,attempts,attempt_limit
   FROM private.evo_control_commands
