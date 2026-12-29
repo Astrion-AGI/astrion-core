@@ -57,7 +57,7 @@ func _run_regressions() -> void:
 
 	var original_radius: float = studio.orbit_radius
 	studio._toggle_detail_zoom()
-	_assert(studio.detail_zoomed and is_equal_approx(studio.orbit_radius, 4.8), "Detail Zoom must move the camera closer.")
+	_assert(studio.detail_zoomed and is_equal_approx(studio.orbit_radius, 4.2), "Detail Zoom must move the camera closer.")
 	_assert((studio.get_node("Car_Studio_UI/DetailZoomButton") as Button).text == "FIT CAR", "The zoom control must offer a clear restore action.")
 	studio._toggle_detail_zoom()
 	_assert(not studio.detail_zoomed and is_equal_approx(studio.orbit_radius, original_radius), "Fit Car must restore the exact previous camera distance.")
@@ -94,7 +94,7 @@ func _run_regressions() -> void:
 		_assert(false, "The imported hero car must expose its named body shell for X-ray inspection.")
 
 	studio._reset_view()
-	_assert(is_equal_approx(studio.orbit_radius, 7.0) and is_equal_approx(studio.pitch, 0.18) and is_equal_approx(studio.yaw, -1.15), "Reset View must restore the default inspection framing.")
+	_assert(is_equal_approx(studio.orbit_radius, 6.5) and is_equal_approx(studio.pitch, 0.08) and is_equal_approx(studio.yaw, -1.15), "Reset View must restore the default inspection framing.")
 
 	if _failed:
 		push_error("ASTRION car studio regression checks failed")
