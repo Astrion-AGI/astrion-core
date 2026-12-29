@@ -26,8 +26,11 @@ export class YouTubeOAuth {
 
   start() {
     if (!this.configured) throw new Error("Google OAuth is not configured. Set the E.V.O. YouTube OAuth client ID, secret and exact HTTPS redirect URI.");
+    const now = this.now();
+    for (const [pendingState, expiry] of this.pending) if (expiry < now) this.pending.delete(pendingState);
+    if (this.pending.size >= 5) throw new Error("Too many pending Google consent attempts. Wait for one to expire.");
     const state = crypto.randomBytes(32).toString("hex");
-    this.pending.set(state, this.now() + 10 * 60_000);
+    this.pending.set(state, now + 10 * 60_000);
     const url = new URL(AUTH_ENDPOINT);
     url.search = new URLSearchParams({
       client_id: this.clientId,
