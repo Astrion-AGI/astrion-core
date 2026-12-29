@@ -29,14 +29,14 @@ const REMOTE_ORIGIN = createRemoteOrigin({
   port: PORT
 });
 const TOKEN = crypto.randomBytes(32).toString("hex");
-const TOKEN_FILE = "/tmp/astrion-evo-api-token";
+const TOKEN_FILE = process.env.ASTRION_BROWSER_TOKEN_FILE || path.join(os.tmpdir(), "astrion-evo-api-token");
 await writeFile(TOKEN_FILE, TOKEN, { mode: 0o600 });
 // Separate secret a person types once; only someone with Codespace access can read it.
 const ACCESS_KEY = crypto.randomBytes(16).toString("hex");
 const PAIRING_TOKEN = crypto.randomBytes(32).toString("hex");
 const PAIRING_EXPIRES_AT = Date.now() + 10 * 60_000;
 let pairingTokenUsed = false;
-const ACCESS_KEY_FILE = process.env.ASTRION_ACCESS_KEY_FILE || "/tmp/astrion-evo-access-key";
+const ACCESS_KEY_FILE = process.env.ASTRION_ACCESS_KEY_FILE || path.join(os.tmpdir(), "astrion-evo-access-key");
 await writeFile(ACCESS_KEY_FILE, ACCESS_KEY, { mode: 0o600 });
 const loginAttempts = [];
 const LOGIN_CSRF_TOKEN = crypto.randomBytes(32).toString("hex");
