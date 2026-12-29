@@ -530,7 +530,7 @@ const stopPresenceHeartbeat = startWorkerHeartbeat({
   send: async ({ workerKind, instanceId, status, runtimeName, capabilities, currentLoad, maxConcurrency, details }) => {
     const metadata = { ...details, pid: process.pid, workerSlot: process.env.ASTRION_WORKER_SLOT || "default", runId: process.env.GITHUB_RUN_ID || null, browserOnline: (await health()).online };
     try {
-      return await request("rpc/evo_record_worker_instance_heartbeat", {
+      const registered = await request("rpc/evo_record_worker_instance_heartbeat", {
         p_instance_id: instanceId,
         p_worker_kind: workerKind,
         p_runtime_name: runtimeName,
@@ -540,6 +540,12 @@ const stopPresenceHeartbeat = startWorkerHeartbeat({
         p_max_concurrency: maxConcurrency,
         p_metadata: metadata
       });
+      if (registered !== true) throw new Error("E.V.O. worker registry rejected its heartbeat.");
+      if (status === "online" && cycleReceiptStarted) {
+        const refreshed = await recordWorkerCycleReceipt("running");
+        if (refreshed !== true) throw new Error("E.V.O. worker cycle receipt lease renewal was rejected.");
+      }
+      return registered;
     } catch (error) {
       // Do not downgrade hosted identity to the legacy shared worker-kind heartbeat.
       // Registry migration must be applied before this worker can advertise itself.
