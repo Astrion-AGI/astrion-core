@@ -522,7 +522,7 @@ test("active DMP recovery admits two fair sprints concurrently and never exceeds
   });
   const rows = new Map(sprintRows.map(row => [row.snapshot.sprintId, structuredClone(row)]));
   const store = {
-    async listActive() { return [...rows.values()].map(structuredClone); },
+    async listActive() { return [...rows.values()].map(row => structuredClone(row)); },
     async get(id, ownerId) {
       const row = rows.get(id);
       if (!row || ownerId !== owner) throw new Error("not found for this owner");
