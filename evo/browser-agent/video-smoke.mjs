@@ -45,32 +45,39 @@ try {
       await route.abort("blockedbyclient");
     }
   });
-  const result = await runVideoResearchSession({
+  const common = {
     context,
-    targetUrl: validated.href,
     maxVideos: 1,
     validateUrl: parsePublicHttpsUrl,
     assertPublicResolution: async host => resolvePublicAddresses("https://" + host + "/"),
     blockWebSockets: page => page.routeWebSocket("**/*", socket => socket.close()),
     env: { ASTRION_EVO_TEST_MODE: "true" }
-  });
-  const diagnostics = [];
-  await writeFile("evo-result/video-smoke.json", JSON.stringify({ result, diagnostics }, null, 2), { mode: 0o600 });
-  const frames = result.frameEvidence.reduce((sum, item) => sum + item.frameCount, 0);
-  console.log("E.V.O. live video evidence:", JSON.stringify({
+  };
+  const result = await runVideoResearchSession({ ...common, targetUrl: validated.href });
+  const hlsTargetUrl = process.env.EVO_HLS_SMOKE_URL || "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
+  const hlsValidated = await validateRemoteUrl(hlsTargetUrl);
+  const hlsResult = await runVideoResearchSession({ ...common, targetUrl: hlsValidated.href });
+  const directFrames = result.frameEvidence.reduce((sum, item) => sum + item.frameCount, 0);
+  const hlsFrames = hlsResult.frameEvidence.reduce((sum, item) => sum + item.frameCount, 0);
+  await writeFile("evo-result/video-smoke.json", JSON.stringify({ direct: result, hls: hlsResult }, null, 2), { mode: 0o600 });
+  console.log("E.V.O. direct HTML5 video evidence:", JSON.stringify({
     targetUrl: validated.href,
-    selectedVideos: result.videos.length,
     title: result.videos[0]?.title || "",
     platform: result.videos[0]?.platform || "",
     frameEvidence: result.frameEvidence,
-    transcriptCount: result.transcripts.length,
-    frameFallbackStatus: result.videos[0]?.frameFallbackStatus || "",
-    publicProgressiveSourceCount: result.videos[0]?.publicProgressiveSourceCount || 0,
-    errors: result.errors,
-    analysisStatus: result.analysis.status,
-    diagnostics
+    fallbackStatus: result.videos[0]?.frameFallbackStatus || "",
+    errors: result.errors
   }));
-  if (frames < 1) throw new Error("The public video smoke did not produce an actual timed video frame; metadata or thumbnails are not sufficient.");
+  console.log("E.V.O. direct HLS video evidence:", JSON.stringify({
+    targetUrl: hlsValidated.href,
+    title: hlsResult.videos[0]?.title || "",
+    platform: hlsResult.videos[0]?.platform || "",
+    frameEvidence: hlsResult.frameEvidence,
+    fallbackStatus: hlsResult.videos[0]?.frameFallbackStatus || "",
+    errors: hlsResult.errors
+  }));
+  if (directFrames < 1) throw new Error("The public HTML5 smoke did not produce an actual timed video frame.");
+  if (hlsFrames < 1) throw new Error("The public HLS smoke did not produce an actual timed video frame.");
 } catch (error) {
   console.error("E.V.O. live video smoke failed:", error?.message || error);
   process.exitCode = 1;
