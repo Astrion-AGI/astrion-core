@@ -492,6 +492,7 @@ let shuttingDown = false;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingDown = true; });
 const stopPresenceHeartbeat = startWorkerHeartbeat({
   workerKind: WORKER_KIND,
+  enabled: DMP_MIGRATION_VERIFIED,
   instanceId: randomUUID(),
   send: async ({ workerKind, instanceId, status, details }) => request("rpc/evo_record_worker_heartbeat", {
     p_worker_kind: workerKind,
