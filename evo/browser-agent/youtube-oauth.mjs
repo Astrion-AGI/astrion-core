@@ -91,7 +91,7 @@ export class YouTubeOAuth {
     return this.tokens.accessToken;
   }
 
-  async disconnect() {
+  async fetchOwnChannel() {\n    const token = await this.accessToken();\n    const response = await this.fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&mine=true", {\n      headers: { authorization: "Bearer " + token },\n      signal: AbortSignal.timeout(12_000)\n    });\n    const data = await response.json().catch(() => ({}));\n    if (!response.ok) throw new Error("YouTube channel lookup failed. Check the granted scope and Google API availability.");\n    const channel = data.items?.[0];\n    if (!channel) return { found: false, message: "No YouTube channel is available for this Google account." };\n    return { found: true, channel: { id: channel.id, title: channel.snippet?.title || "", description: String(channel.snippet?.description || "").slice(0, 1000), customUrl: channel.snippet?.customUrl || null, publishedAt: channel.snippet?.publishedAt || null, country: channel.snippet?.country || null, statistics: { views: channel.statistics?.viewCount || null, subscribers: channel.statistics?.subscriberCount || null, videos: channel.statistics?.videoCount || null } } };\n  }\n\n  async disconnect() {
     const refreshToken = this.tokens?.refreshToken;
     const accessToken = this.tokens?.accessToken;
     this.tokens = null;
