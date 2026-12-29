@@ -24,7 +24,7 @@ database mutation, project restore, merge, deployment, or DMP activation.
 - Organization plan: Free.
 - PostgreSQL: 17.12.
 - Live migration ledger: 30 rows.
-- Repository migration directory on the PR #482 branch: 34 SQL files (30 exact live-ledger migrations plus four explicitly repository-only migrations).
+- Repository migration directory on the PR #482 branch: 34 SQL files (30 exact live-ledger migrations plus five explicitly repository-only migrations).
 - DMP migration `20261228140000_dmp_dual_mission_sprints.sql` is present in
   this branch and is not recorded as applied in the live ledger.
 - Hosted DMP remains disabled. No environment flags were changed.
@@ -128,16 +128,27 @@ name, SHA-256 and byte length. PR #482 restores the exact canonical SQL files.
 - The two Racing dispatch ledger entries remain separate versioned files with
   byte-identical SQL bodies. The isolated PostgreSQL fixture replays both in a
   clean restore and passes.
-- The four repository-only migrations are:
+- The five repository-only migrations are:
   `202612210001_evo_created_by_index.sql`,
   `20261228120000_evo_hosted_research_command.sql`,
   `20261228140000_dmp_dual_mission_sprints.sql`, and
   `20261228150000_dmp_hosted_command_lane.sql`.
 
-The DMP migrations remain staged and unapplied. PR #482 changes repository
-files only; it does not edit the production migration ledger, replay a
-production migration, or change production schema/data. This resolves the
-source-control migration parity gate, but production activation still requires
+A separate read-only catalog check found a live tenant-RPC permission defect:
+the `private` schema ACL grants USAGE only to postgres and service_role;
+authenticated has no schema USAGE. The invoker-rights `public.create_tenant`
+wrapper calls `private.create_tenant_internal`, so authenticated tenant
+creation fails with permission denied. The staged forward-only migration
+`20261229100000_restore_authenticated_private_schema_usage.sql` restores
+USAGE to authenticated without granting direct table privileges. A regression
+test confirms anon still has no schema USAGE and authenticated still cannot
+SELECT from private tables. This migration is not applied to production.
+
+The DMP migrations and this tenant-RPC repair remain staged and unapplied.
+PR #482 changes repository files only; it does not edit the production
+migration ledger, replay a production migration, or change production
+schema/data. This resolves the source-control migration parity gate, but
+production activation still requires
 an independent encrypted off-site backup and isolated restore, live hosted
 multi-worker/restart proof, and explicit owner approval.
 
