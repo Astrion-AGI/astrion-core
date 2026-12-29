@@ -116,7 +116,7 @@ class CaptureService:Service(){
    .setContentTitle("E.V.O. supervised capture")
    .setContentText(message)
    .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-   .setOngoing(showStart)
+   .setOngoing(true)
    .setContentIntent(openPending)
   if(showStart){
    val start=Intent(this,CaptureService::class.java).setAction(ACTION_START_CAPTURE)
