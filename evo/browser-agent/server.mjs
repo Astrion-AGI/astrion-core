@@ -557,12 +557,13 @@ const server = http.createServer(async (req, res) => {
     if (req.url === "/video-research" && req.method === "POST") {
       const input = await body(req);
       if (!input || typeof input !== "object" || Array.isArray(input) ||
-          Object.keys(input).some(key => !["query", "targetUrl", "maxVideos"].includes(key))) {
-        throw new Error("Video research accepts only query, targetUrl and maxVideos.");
+          Object.keys(input).some(key => !["query", "targetUrl", "maxVideos", "maxFramesPerVideo"].includes(key))) {
+        throw new Error("Video research accepts query, targetUrl, maxVideos and maxFramesPerVideo.");
       }
       if (typeof (input.query ?? "") !== "string" || (input.query ?? "").length > 240 ||
           typeof (input.targetUrl ?? "") !== "string" || (input.targetUrl ?? "").length > 2048 ||
-          (input.maxVideos !== undefined && (!Number.isInteger(input.maxVideos) || input.maxVideos < 1 || input.maxVideos > 2))) {
+          (input.maxVideos !== undefined && (!Number.isInteger(input.maxVideos) || input.maxVideos < 1 || input.maxVideos > 2)) ||
+          (input.maxFramesPerVideo !== undefined && (!Number.isInteger(input.maxFramesPerVideo) || input.maxFramesPerVideo < 1 || input.maxFramesPerVideo > 30))) {
         throw new Error("Video research inputs exceed their safe limits.");
       }
       const now = Date.now();
@@ -579,6 +580,7 @@ const server = http.createServer(async (req, res) => {
         query: input.query ?? "",
         targetUrl: input.targetUrl ?? "",
         maxVideos: input.maxVideos ?? 2,
+        maxFramesPerVideo: input.maxFramesPerVideo ?? 24,
         validateUrl: validatePublicUrl,
         assertPublicResolution,
         blockWebSockets: blockPageWebSockets,

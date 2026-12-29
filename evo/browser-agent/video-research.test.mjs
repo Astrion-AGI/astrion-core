@@ -68,11 +68,15 @@ test("parses WebVTT captions into timed transcript segments", () => {
   assert.match(parsed.text, /Brake before the apex/);
 });
 
-test("samples no more than three meaningful frames and rejects live/unknown durations", () => {
-  assert.deepEqual(sampleVideoFrameTimes(100, 3), [19.72, 51, 82.28]);
+test("samples the full video timeline with a hard thirty-frame ceiling", () => {
+  const samples = sampleVideoFrameTimes(100, 10);
+  assert.equal(samples.length, 10);
+  assert.ok(samples[0] > 0 && samples.at(-1) < 100);
+  assert.ok(samples.every((value, index) => index === 0 || value > samples[index - 1]));
+  assert.equal(sampleVideoFrameTimes(1000, 50).length, 30);
   assert.equal(sampleVideoFrameTimes(Infinity).length, 0);
-  assert.equal(sampleVideoFrameTimes(4).length, 0);
-  assert.equal(sampleVideoFrameTimes(100, 10).length, 3);
+  assert.equal(sampleVideoFrameTimes(1).length, 0);
+  assert.equal(sampleVideoFrameTimes(4).length, 1);
 });
 
 test("converts structured model output into bounded original engineering tasks", () => {

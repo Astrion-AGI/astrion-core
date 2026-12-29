@@ -238,7 +238,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       signal: AbortSignal.timeout(90000),
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
-      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=qiVAppv8mic", maxVideos: 1 })
+      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=B3PyUUN703A", maxVideos: 1 })
     });
     const videoResearchText = await videoResearchResponse.text();
     assert.equal(videoResearchResponse.status, 200, videoResearchText);
@@ -256,12 +256,12 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       videos: videoResearchResult.videos.map(video => ({
         platform: video.platform, kind: video.kind, title: video.title,
         channel: video.channel, accessStatus: video.accessStatus,
-        transcriptStatus: video.transcriptStatus, frameTimestamps: video.frameTimestamps
+        transcriptStatus: video.transcriptStatus, frameTimestamps: video.frameTimestamps, playerDiagnostics: video.playerDiagnostics, captureDiagnostics: video.captureDiagnostics
       })),
       transcripts: videoResearchResult.transcripts.length,
       frameEvidence: videoResearchResult.frameEvidence,
       analysisStatus: videoResearchResult.analysis.status,
-      errors: videoResearchResult.errors.length
+      errors: videoResearchResult.errors
     }));
     assert.match(researchResult.pages[0].contentSha256, /^[a-f0-9]{64}$/);
     for (const field of ["metadata", "headings", "tables", "structuredData"]) assert.ok(Array.isArray(researchResult.pages[0][field]));

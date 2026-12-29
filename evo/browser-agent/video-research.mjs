@@ -166,15 +166,16 @@ export function parseYoutubeOembed(raw) {
   };
 }
 
-export function sampleVideoFrameTimes(durationSeconds, maxFrames = 3) {
+export function sampleVideoFrameTimes(durationSeconds, maxFrames = 24) {
   const duration = Number(durationSeconds);
-  const count = Math.max(0, Math.min(3, Math.trunc(Number(maxFrames) || 0)));
-  if (!Number.isFinite(duration) || duration < 8 || count === 0) return [];
-  const start = Math.min(5, duration * 0.08);
-  const end = Math.max(start, duration - Math.min(3, duration * 0.05));
-  if (count === 1) return [Number(((start + end) / 2).toFixed(2))];
-  const positions = count === 2 ? [0.28, 0.72] : [0.16, 0.5, 0.84];
-  return positions.map(ratio => Number((start + (end - start) * ratio).toFixed(2)));
+  const requested = Math.trunc(Number(maxFrames) || 0);
+  if (!Number.isFinite(duration) || duration < 2 || requested <= 0) return [];
+  const count = Math.max(1, Math.min(30, requested, Math.ceil(duration / 4)));
+  const start = Math.min(1, duration * 0.03);
+  const end = Math.max(start, duration - Math.min(0.5, duration * 0.02));
+  return Array.from({ length: count }, (_, index) =>
+    Number((start + (end - start) * ((index + 0.5) / count)).toFixed(2))
+  );
 }
 
 export function normalizeGameplayAnalysis(raw) {

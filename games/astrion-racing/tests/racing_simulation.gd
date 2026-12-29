@@ -336,8 +336,8 @@ func _run_simulation() -> void:
 			var paint_material := paint_mesh.get_active_material(surface_index) as StandardMaterial3D
 			if paint_material != null and paint_material.resource_name == "Spectral Blue — Clearcoat":
 				spectral_paint_surfaces += 1
-				_assert(paint_material.albedo_color.r >= 0.05 and paint_material.albedo_color.g >= 0.2 and paint_material.albedo_color.b >= 0.55 and paint_material.clearcoat_enabled, "Hero blue paint must retain a readable metallic clearcoat finish under night lighting.")
-	_assert(spectral_paint_surfaces > 0, "The imported hero car must expose tuned blue paint surfaces.")
+				_assert(paint_material.albedo_color.r >= 0.7 and paint_material.albedo_color.g <= 0.08 and paint_material.albedo_color.b <= 0.12 and paint_material.clearcoat_enabled, "Hero inferno-red paint must retain a readable metallic clearcoat finish under night lighting.")
+	_assert(spectral_paint_surfaces > 0, "The imported hero car must expose tuned inferno-red paint surfaces.")
 	var smoked_glass_surfaces := 0
 	var dark_cockpit_leather_surfaces := 0
 	for glass_node in hero_vehicle.find_children("*", "MeshInstance3D", true, false):

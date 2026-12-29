@@ -45,3 +45,21 @@ These are proposals, not claims that the features have been implemented. Priorit
 - Pool and cap nitro, tire smoke, tire spray and environmental particles.
 - Use billboard/distant facade tiers for skyline depth.
 - Keep camera FOV changes restrained; preserve sharp central car/road readability.
+
+
+## 2026-12-29 — live car-showcase and garage presentation research
+
+### Public video and first-party presentation references
+- [Asphalt 9: Legends — Car Showcase Trailer](https://www.youtube.com/watch?v=YQSrGKi_hFE) — official Asphalt channel. A dedicated vehicle-reveal format, distinct from ordinary race footage.
+- [Get an exclusive look at Asphalt Legends Unite](https://apps.apple.com/us/story/id1735568051) — Apple App Store editorial describing the redesigned garage as a new-car-reveal experience and highlighting dynamic lighting and reflections.
+- [Asphalt Legends Unite — engine update notes](https://asphaltlegends.com/ja/news/alu-patch-notes) — first-party description of dynamic lighting and improved reflections on car paint and road surfaces.
+
+### Design translation for the original ASTRION INFERNO RED
+1. Treat the hero car as the subject of a reveal, not a static menu prop: introduce it with a smooth front → side → rear → front-three-quarter camera sequence, then leave the user in full manual 360° control.
+2. Preserve readable paint color under lighting. Use a neutral reflection field, controlled metallic/clearcoat response, cool edge separation and restrained warm/red fill rather than clipping the body into white specular hotspots.
+3. Give the body and aero different material identities: rich metallic red for the shell, low-glare carbon for functional aero, dark glass, and signature red brake hardware.
+4. Keep the presentation performant on the Galaxy A07: use the existing bounded lights, filmic tonemapping and local asset; do not add full-screen SSR, expensive real-time reflection capture, or a large dynamic-shadow budget.
+5. Keep the design original. These are presentation principles, not permission to copy Asphalt's cars, branding, garage UI, environments or protected assets.
+
+### Engineering status
+The cinematic showcase sequence is implemented on PR #497. It uses a deterministic camera tween, can be interrupted immediately by touch or mouse input, and falls back to the existing slow auto-rotation. Its full Godot regression, rendered preview and Android export remain subject to CI; no final device acceptance is claimed.
