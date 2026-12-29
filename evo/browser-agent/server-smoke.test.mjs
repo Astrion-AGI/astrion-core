@@ -256,7 +256,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       videos: videoResearchResult.videos.map(video => ({
         platform: video.platform, kind: video.kind, title: video.title,
         channel: video.channel, accessStatus: video.accessStatus,
-        transcriptStatus: video.transcriptStatus, frameTimestamps: video.frameTimestamps
+        transcriptStatus: video.transcriptStatus, frameTimestamps: video.frameTimestamps, playerDiagnostics: video.playerDiagnostics
       })),
       transcripts: videoResearchResult.transcripts.length,
       frameEvidence: videoResearchResult.frameEvidence,
