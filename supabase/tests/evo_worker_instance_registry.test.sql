@@ -156,8 +156,19 @@ BEGIN
   WHERE item->>'workerKind' = 'hosted_controller'
     AND item->>'status' = 'online';
 
-  IF count_hosted <> 1 THEN
-    RAISE EXCEPTION 'Stopping one instance incorrectly marked its peer offline (count %, rows %).', count_hosted, rows;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(rows) AS elements(item)
+    WHERE item->>'instanceId' = b::text
+      AND item->>'workerKind' = 'hosted_controller'
+      AND item->>'status' = 'online'
+  ) OR EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(rows) AS elements(item)
+    WHERE item->>'instanceId' = a::text
+      AND item->>'status' <> 'offline'
+  ) THEN
+    RAISE EXCEPTION 'Stopping instance A changed peer B or failed to mark A offline (rows %).', rows;
   END IF;
 
   IF public.evo_record_worker_instance_heartbeat(
