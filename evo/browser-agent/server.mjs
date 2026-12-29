@@ -632,7 +632,7 @@ const server = http.createServer(async (req, res) => {
       }
       videoResearchRequests.push(now);
       const directTarget = parseVideoTarget(input.targetUrl || "");
-      if (!input.frameEvidence && directTarget?.platform === "youtube" && directTarget.kind === "video") {
+      if (process.env.ASTRION_EVO_TEST_MODE !== "true" && !input.frameEvidence && directTarget?.platform === "youtube" && directTarget.kind === "video") {
         const gemini = await requestGeminiYoutubeAnalysis({
           targetUrl: directTarget.canonicalUrl,
           query: input.query || "",
