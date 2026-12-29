@@ -9,7 +9,7 @@ import {
 } from "./video-research.mjs";
 
 async function readPageSignals(page) {
-  const mainSignals = await page.evaluate(() => {
+  const mainSignals = await page.evaluate(async () => {
     const meta = key => document.querySelector('meta[property="' + key + '"],meta[name="' + key + '"]')?.content || "";
     let playerResponse = window.ytInitialPlayerResponse || null;
     if (!playerResponse) {
@@ -304,7 +304,10 @@ export async function runVideoResearchSession({
       const finalVideoUrl = validateUrl(page.url());
       if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) throw new Error("Video page redirected outside the supported public YouTube/Twitch URL set.");
       await assertPublicResolution(finalVideoUrl.hostname);
-      await page.waitForTimeout?.(900);
+      if (typeof page.waitForFunction === "function") {
+        await page.waitForFunction(() => Boolean(document.querySelector("video")?.readyState >= 2 || window.ytInitialPlayerResponse?.videoDetails?.lengthSeconds), null, { timeout: 8000 }).catch(() => {});
+      }
+      await page.waitForTimeout?.(1200);
       const initialSignals = await readPageSignals(page);
       const initialStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: initialSignals.bodyText || "" });
       if (initialStatus !== "accessible") {
