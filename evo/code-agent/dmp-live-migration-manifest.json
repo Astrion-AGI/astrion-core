@@ -188,6 +188,7 @@
   "repositoryOnly": [
     "202612210001_evo_created_by_index.sql",
     "20261228140000_dmp_dual_mission_sprints.sql",
-    "20261228150000_dmp_hosted_command_lane.sql"
+    "20261228150000_dmp_hosted_command_lane.sql",
+    "20261228120000_evo_hosted_research_command.sql"
   ]
 }
