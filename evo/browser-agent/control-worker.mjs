@@ -239,7 +239,7 @@ async function execute(row) {
     allowedCommands: CONTROL_COMMANDS };
   if (row.command === "browser_health") {
     const state = await health();
-    return { ...state, worker: "codespace", checkedAt: new Date().toISOString() };
+    return { ...state, worker: WORKER_KIND, checkedAt: new Date().toISOString() };
   }
   const request = createBrowserApiRequest(row.command, payload);
   if (request?.githubAction) {
