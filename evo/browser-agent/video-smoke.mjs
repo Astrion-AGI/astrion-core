@@ -54,7 +54,53 @@ try {
     blockWebSockets: page => page.routeWebSocket("**/*", socket => socket.close()),
     env: { ASTRION_EVO_TEST_MODE: "true" }
   });
-  await writeFile("evo-result/video-smoke.json", JSON.stringify(result, null, 2), { mode: 0o600 });
+  const diagnostics = [];
+  if (result.frameEvidence.reduce((sum, item) => sum + item.frameCount, 0) < 1) {
+    const probe = await context.newPage();
+    try {
+      await probe.routeWebSocket("**/*", socket => socket.close());
+      await probe.goto(validated.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+      await probe.waitForTimeout(3000);
+      for (const frame of probe.frames().slice(0, 16)) {
+        const state = await frame.evaluate(() => ({
+          frameUrl: location.href,
+          videos: [...document.querySelectorAll("video")].slice(0, 4).map(video => ({
+            duration: Number(video.duration),
+            currentTime: Number(video.currentTime),
+            readyState: Number(video.readyState),
+            networkState: Number(video.networkState),
+            paused: Boolean(video.paused),
+            videoWidth: Number(video.videoWidth),
+            videoHeight: Number(video.videoHeight),
+            sourceCount: video.querySelectorAll("source").length,
+            currentSrcHost: (() => { try { return new URL(video.currentSrc).hostname; } catch { return ""; } })()
+          }))
+        })).catch(error => ({ frameUrl: frame.url(), error: String(error?.message || error).slice(0, 160) }));
+        diagnostics.push(state);
+        const video = frame.locator("video").first();
+        if (await video.count().catch(() => 0) > 0) {
+          await video.evaluate(async element => {
+            element.muted = true;
+            try { await element.play(); } catch {}
+          }).catch(() => {});
+          await probe.waitForTimeout(1800);
+          const afterPlay = await video.evaluate(element => ({
+            readyState: element.readyState,
+            currentTime: element.currentTime,
+            videoWidth: element.videoWidth,
+            videoHeight: element.videoHeight
+          })).catch(error => ({ error: String(error?.message || error).slice(0, 120) }));
+          let screenshotBytes = 0;
+          try { screenshotBytes = (await video.screenshot({ type: "jpeg", quality: 48, timeout: 5000 })).length; } catch (error) { afterPlay.screenshotError = String(error?.message || error).slice(0, 160); }
+          diagnostics[diagnostics.length - 1].afterPlay = afterPlay;
+          diagnostics[diagnostics.length - 1].screenshotBytes = screenshotBytes;
+        }
+      }
+    } finally {
+      await probe.close().catch(() => {});
+    }
+  }
+  await writeFile("evo-result/video-smoke.json", JSON.stringify({ result, diagnostics }, null, 2), { mode: 0o600 });
   const frames = result.frameEvidence.reduce((sum, item) => sum + item.frameCount, 0);
   console.log("E.V.O. live video evidence:", JSON.stringify({
     targetUrl: validated.href,
@@ -63,9 +109,10 @@ try {
     platform: result.videos[0]?.platform || "",
     frameEvidence: result.frameEvidence,
     transcriptCount: result.transcripts.length,
-    analysisStatus: result.analysis.status
+    analysisStatus: result.analysis.status,
+    diagnostics
   }));
-  if (frames < 1) throw new Error("The public HTML5 video smoke did not produce an actual timed video frame; metadata or thumbnails are not sufficient.");
+  if (frames < 1) throw new Error("The public video smoke did not produce an actual timed video frame; metadata or thumbnails are not sufficient.");
 } catch (error) {
   console.error("E.V.O. live video smoke failed:", error?.message || error);
   process.exitCode = 1;
