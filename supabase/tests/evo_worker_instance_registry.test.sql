@@ -46,6 +46,13 @@ BEGIN
     IF SQLERRM = 'Worker load above concurrency was accepted.' THEN RAISE; END IF;
   END;
 
+  IF NOT public.evo_record_worker_instance_heartbeat(
+    'c5555555-5555-4555-8555-555555555555', 'local_agent', 'local_supervised', 'online',
+    '["browser.navigate","workspace.read"]'::jsonb, 0, 1, '{"host":"local"}'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'Local supervised worker did not register.';
+  END IF;
+
   rows := public.evo_list_worker_instances();
   SELECT count(*) INTO count_hosted
   FROM jsonb_array_elements(rows) AS elements(item)
