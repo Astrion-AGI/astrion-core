@@ -505,6 +505,7 @@ const server = http.createServer(async (req, res) => {
     if (req.url === "/csrf" && req.method === "GET") return json(res, 200, { csrfToken: createCsrfToken(TOKEN) });
     if (req.url === "/integrations/youtube/status" && req.method === "GET") return json(res, 200, youtubeOAuth.status());
     if (req.url === "/integrations/youtube/oauth/start" && req.method === "POST") return json(res, 200, youtubeOAuth.start());
+    if (req.url === "/integrations/youtube/channel" && req.method === "GET") return json(res, 200, await youtubeOAuth.fetchOwnChannel());
     if (req.url === "/integrations/youtube/disconnect" && req.method === "POST") return json(res, 200, await youtubeOAuth.disconnect());
     if (req.url === "/status" && req.method === "GET") {
       const planner = getProviderConfiguration();
