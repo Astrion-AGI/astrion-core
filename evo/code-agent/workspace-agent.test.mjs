@@ -31,12 +31,17 @@ async function initRepo() {
   await writeFile(path.join(repo, "games", "astrion-racing", "scripts", "main.gd"), "extends Node3D\nvar steering_sign := 1.0\n");
   await git(["add", "."]);
   await git(["commit", "-m", "test baseline"]);
+  await git(["remote", "add", "origin", "https://github.com/Astrion-AGI/astrion-core.git"]);
 }
 
 test.after(async () => { await rm(temp, { recursive: true, force: true }); });
 
 test("creates an isolated worktree and preserves existing dirty Codespace files", async () => {
   await initRepo();
+  const reviewedBaseSha = (await git(["rev-parse", "HEAD"])).stdout.trim();
+  await writeFile(path.join(repo, "evo", "code-agent", "base.mjs"), "export const base = false;\n");
+  await git(["add", "."]);
+  await git(["commit", "-m", "advance active Codespace branch"]);
   const dirtyFile = path.join(repo, "evo", "code-agent", "user-change.mjs");
   await writeFile(dirtyFile, "export const userChange = true;\n");
   const before = await getWorkspaceStatus();
@@ -53,7 +58,7 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   const approval = {
     taskId,
     branch: "evo/task-workspace-001",
-    baseSha: before.headSha,
+    baseSha: reviewedBaseSha,
     taskHash: createHash("sha256").update(JSON.stringify(normalized)).digest("hex"),
     approvedBy: ownerId,
     expiresAt: Date.now() + 60_000,
@@ -63,7 +68,8 @@ test("creates an isolated worktree and preserves existing dirty Codespace files"
   assert.equal(result.existingWorkspacePreserved, true);
   assert.equal(result.commitCreated, false);
   assert.equal(result.branch, approval.branch);
-  assert.equal(result.baseSha, before.headSha);
+  assert.equal(result.baseSha, reviewedBaseSha);
+  assert.notEqual(result.baseSha, before.headSha, "the reviewed Racing base may differ from the active Codespace HEAD");
   assert.equal(await readFile(dirtyFile, "utf8"), "export const userChange = true;\n");
   const created = await readWorkspaceFile({ taskId, filePath: "evo/code-agent/generated.mjs" });
   assert.match(created.content, /generated = 42/);

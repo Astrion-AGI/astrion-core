@@ -132,8 +132,19 @@ export async function createWorkspaceTask({ taskId, task, approval, requestedBy 
 
   const repoRoot = await git(ROOT, ["rev-parse", "--show-toplevel"]);
   if (path.resolve(repoRoot) !== ROOT) throw new Error("Configured workspace root is not the Git repository root.");
-  const currentHead = await git(ROOT, ["rev-parse", "HEAD"]);
-  if (currentHead !== approval.baseSha) throw new Error("Codespace HEAD changed since approval. Inspect the workspace again and approve a fresh task.");
+  // The reviewed proposal may target a Racing branch different from the active
+  // Codespace branch. Fetch only the exact reviewed commit from the verified
+  // ASTRION origin when it is not already present; never change the active branch.
+  const origin = await git(ROOT, ["remote", "get-url", "origin"]);
+  const safeOrigin = /^https:\/\/github\.com\/Astrion-AGI\/astrion-core(?:\.git)?$/i.test(origin) ||
+    /^git@github\.com:Astrion-AGI\/astrion-core\.git$/i.test(origin);
+  if (!safeOrigin) throw new Error("Workspace origin is not the allowlisted ASTRION repository.");
+  try {
+    await git(ROOT, ["cat-file", "-e", approval.baseSha + "^{commit}"]);
+  } catch {
+    await git(ROOT, ["fetch", "--no-tags", "origin", approval.baseSha], 60_000);
+    await git(ROOT, ["cat-file", "-e", approval.baseSha + "^{commit}"]);
+  }
   await git(ROOT, ["worktree", "add", "--detach", directory, approval.baseSha], 30_000);
   try {
     await git(directory, ["switch", "-c", branch], 15_000);
