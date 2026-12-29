@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildGameplayAnalysisPrompt, buildVideoResearchQuery, normalizeGameplayAnalysis,
-  parseVideoTarget, parseWebVttTranscript, parseYoutubePlayerResponse,
+  parseVideoTarget, parseWebVttTranscript, parseYoutubePlayerResponse, selectPreferredCaptionTrack,
   parseYoutubeTranscriptXml, requestFreeVisionAnalysis, sampleVideoFrameTimes
 } from "./video-research.mjs";
 
@@ -40,6 +40,18 @@ test("extracts YouTube metadata and caption tracks from player response", () => 
   assert.equal(parsed.durationSeconds, 120);
   assert.equal(parsed.captionTracks[0].languageCode, "en");
   assert.equal(parseYoutubePlayerResponse("{broken"), null);
+});
+
+test("selects English captions without mislabeling the transcript language", () => {
+  const tracks = [
+    { languageCode: "fr", baseUrl: "https://www.youtube.com/api/timedtext?lang=fr" },
+    { languageCode: "en-US", baseUrl: "https://www.youtube.com/api/timedtext?lang=en" },
+    { languageCode: "de", baseUrl: "https://www.youtube.com/api/timedtext?lang=de" }
+  ];
+  assert.equal(selectPreferredCaptionTrack(tracks), tracks[1]);
+  assert.deepEqual(selectPreferredCaptionTrack([{ languageCode: "fr", baseUrl: "https://www.youtube.com/api/timedtext?lang=fr" }]), { languageCode: "fr", baseUrl: "https://www.youtube.com/api/timedtext?lang=fr" });
+  assert.equal(selectPreferredCaptionTrack([{ languageCode: "en", baseUrl: "http://unsafe.example/captions" }]), null);
+  assert.equal(selectPreferredCaptionTrack([]), null);
 });
 
 test("parses timed YouTube XML captions with entity decoding and a hard text cap", () => {

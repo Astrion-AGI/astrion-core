@@ -2,6 +2,7 @@ import { runResearchSession } from "./research-session.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 import {
   buildGameplayAnalysisPrompt, buildVideoResearchQuery, parseVideoTarget, parseYoutubePlayerResponse,
+  selectPreferredCaptionTrack,
   parseYoutubeTranscriptXml, parseWebVttTranscript, sampleVideoFrameTimes,
   requestFreeVisionAnalysis
 } from "./video-research.mjs";
@@ -265,14 +266,16 @@ export async function runVideoResearchSession({
         captionLanguages: (youtube?.captionTracks || []).map(track => ({ languageCode: track.languageCode, name: track.name }))
       };
       let captionResult = { status: "not_available", transcript: null };
-      const captionUrl = youtube?.captionTracks?.find(track => /^en(?:-|$)/i.test(track.languageCode))?.baseUrl || youtube?.captionTracks?.[0]?.baseUrl || signals.tracks?.[0]?.src || "";
-      if (captionUrl) captionResult = await fetchTranscript(context, captionUrl, validateUrl, assertPublicResolution, blockWebSockets);
+      const selectedCaptionTrack = selectPreferredCaptionTrack(youtube?.captionTracks || []) || (
+        signals.tracks?.[0]?.src ? { baseUrl: signals.tracks[0].src, languageCode: signals.tracks[0].language || "" } : null
+      );
+      if (selectedCaptionTrack?.baseUrl) captionResult = await fetchTranscript(context, selectedCaptionTrack.baseUrl, validateUrl, assertPublicResolution, blockWebSockets);
       video.transcriptStatus = captionResult.status;
       video.accessStatus = initialStatus;
       videos.push(video);
       if (captionResult.transcript) transcripts.push({
         videoUrl: finalVideoUrl.href,
-        language: youtube?.captionTracks?.[0]?.languageCode || "unknown",
+        language: selectedCaptionTrack?.languageCode || "unknown",
         text: captionResult.transcript.text,
         segments: captionResult.transcript.segments.slice(0, 100)
       });
