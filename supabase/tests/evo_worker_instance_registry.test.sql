@@ -1,16 +1,15 @@
 -- Per-instance registry integration tests. Run after all migrations on isolated PostgreSQL.
 BEGIN;
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
+SET LOCAL ROLE service_role;
 
-DO $$
+DO $
 DECLARE
   a uuid := 'a1111111-1111-4111-8111-111111111111';
   b uuid := 'b2222222-2222-4222-8222-222222222222';
   rows jsonb;
   count_hosted integer;
 BEGIN
-  PERFORM set_config('request.jwt.claim.role', 'service_role', true);
-  SET LOCAL ROLE service_role;
-
   IF NOT public.evo_record_worker_instance_heartbeat(
     a, 'hosted_controller', 'github_actions', 'online',
     '["browser.navigate","github.read"]'::jsonb, 0, 2,
