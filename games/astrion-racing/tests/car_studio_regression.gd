@@ -98,6 +98,10 @@ func _run_regressions() -> void:
 	var body_shell := model.find_child("BODY_Shell_Hero", true, false) as MeshInstance3D
 	var body_material := body_shell.get_active_material(0) as StandardMaterial3D if body_shell != null else null
 	_assert(body_material != null and body_material.metallic <= 0.56 and body_material.roughness >= 0.26, "Inferno Red body paint must retain controlled metallic highlights rather than clipping into white hotspots.")
+	var hood_vent := model.find_child("Hood_Vent_L_1", true, false) as MeshInstance3D
+	var splitter := model.find_child("Front_Splitter", true, false) as MeshInstance3D
+	_assert(hood_vent != null and hood_vent.material_override is StandardMaterial3D and (hood_vent.material_override as StandardMaterial3D).metallic <= 0.3, "Hood vents must use a dark, low-glare carbon finish.")
+	_assert(splitter != null and splitter.material_override is StandardMaterial3D and (splitter.material_override as StandardMaterial3D).roughness >= 0.4, "Front splitter must use the same restrained carbon aero finish.")
 	_assert(studio.vehicle_height > 1.0 and is_equal_approx(studio.vehicle_ground_offset, 0.05), "The hero car must be grounded with its wheels above the display plinth.")
 	_assert(studio.camera_target.is_equal_approx(studio.default_camera_target), "The hero camera must target the model's computed center.")
 	var driver_headrest: Node3D = model.find_child("Driver_Headrest", true, false)

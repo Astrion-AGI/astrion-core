@@ -236,11 +236,11 @@ func _tune_signature_details(model: Node3D) -> void:
 	caliper_material.clearcoat_roughness = 0.16
 	var carbon_aero_material := StandardMaterial3D.new()
 	carbon_aero_material.albedo_color = Color(0.012, 0.016, 0.024)
-	carbon_aero_material.metallic = 0.38
-	carbon_aero_material.roughness = 0.28
+	carbon_aero_material.metallic = 0.24
+	carbon_aero_material.roughness = 0.46
 	carbon_aero_material.clearcoat_enabled = true
-	carbon_aero_material.clearcoat = 0.72
-	carbon_aero_material.clearcoat_roughness = 0.2
+	carbon_aero_material.clearcoat = 0.38
+	carbon_aero_material.clearcoat_roughness = 0.34
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance.mesh == null:
@@ -248,7 +248,8 @@ func _tune_signature_details(model: Node3D) -> void:
 		if "Brake_Caliper" in mesh_instance.name:
 			mesh_instance.material_override = caliper_material
 			paint_surfaces_tuned += 1
-		elif mesh_instance.name == "Active_Wing_Blade" or mesh_instance.name.begins_with("Wing_"):
+		elif (mesh_instance.name == "Active_Wing_Blade" or mesh_instance.name.begins_with("Wing_") or
+			mesh_instance.name.begins_with("Hood_Vent_") or mesh_instance.name in ["Front_Splitter", "Rear_Diffuser", "L_Side_Skirt", "R_Side_Skirt"]):
 			mesh_instance.material_override = carbon_aero_material
 			aero_surfaces_tuned += 1
 
