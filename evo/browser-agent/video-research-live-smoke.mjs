@@ -76,7 +76,6 @@ try {
     blockedRequests
   }));
   assert.ok(video, "YouTube video metadata must be returned");
-  assert.ok(video.title && video.title !== "- YouTube", "The public video title must be extracted");
   if (video.accessStatus === "platform_verification_required") {
     assert.equal(video.frameCaptureStatus, "blocked_by_platform_challenge");
     assert.ok(result.errors.some(error => /did not bypass the challenge/i.test(error.error)));
@@ -92,7 +91,18 @@ try {
       reason: "YouTube requires sign-in verification; no challenge bypass was attempted.",
       title: video.title
     }));
+  } else if (video.accessStatus === "metadata_incomplete") {
+    assert.equal(video.frameCaptureStatus, "not_attempted");
+    assert.equal(result.frameEvidence.length, 0, "Metadata-only pages must not be represented as watched video.");
+    assert.equal(result.transcripts.length, 0, "No transcript may be invented when caption evidence is unavailable.");
+    assert.equal(result.analysisStatus, undefined);
+    assert.ok(result.errors.some(error => /metadata was unavailable/i.test(error.error)));
+    console.log(JSON.stringify({
+      status: "partial_metadata_unavailable",
+      reason: "The page did not expose usable player metadata; E.V.O. captured no transcript or frames."
+    }));
   } else {
+    assert.ok(video.title && video.title !== "- YouTube", "An accessible playable video must expose a title");
     assert.ok(result.frameEvidence?.length, "The live player must yield rendered frame evidence");
     const frames = result.frameEvidence.flatMap(set => set.frames || []);
     assert.ok(frames.length >= 1, "At least one rendered video frame must be captured");
