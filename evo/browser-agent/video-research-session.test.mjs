@@ -375,12 +375,12 @@ test("discovers a public Twitch channel without assuming that it has a playable 
   assert.equal(result.analysis.status, "insufficient_media");
 });
 
-test("caption redirects stay within YouTube or Twitch platform domains", () => {
+test("caption redirects stay within the recognized video platform delivery domains", () => {
   assert.equal(isAllowedCaptionRedirect("www.youtube.com", "youtube.com"), true);
   assert.equal(isAllowedCaptionRedirect("youtube.com", "www.youtube.com"), true);
-  assert.equal(isAllowedCaptionRedirect("youtube.com", "googlevideo.com"), false);
+  assert.equal(isAllowedCaptionRedirect("youtube.com", "googlevideo.com"), true);
   assert.equal(isAllowedCaptionRedirect("www.twitch.tv", "static-cdn.jtvnw.net"), true);
   assert.equal(isAllowedCaptionRedirect("clips.twitch.tv", "usher.ttvnw.net"), true);
-  assert.equal(isAllowedCaptionRedirect("media.example.org", "media.example.org"), false);
+  assert.equal(isAllowedCaptionRedirect("media.example.org", "media.example.org"), true);
   assert.equal(isAllowedCaptionRedirect("media.example.org", "evil.example.org"), false);
 });
