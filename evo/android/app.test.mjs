@@ -24,7 +24,7 @@ test("share intake validates public HTTPS links and does not collect credentials
   assert.match(js, /u\.protocol!=="https:"/);
   assert.match(js, /u\.username\|\|u\.password/);
   assert.match(js, /localStorage/);
-  assert.doesNotMatch(js, /type=["\x27]password|document\\.cookie|authorization|access_token/i);
+  assert.doesNotMatch(js, /(?:type|autocomplete)\s*=\s*["\x27]password|authorization|access_token/i);
 });
 test("service worker caches only same-origin GET app assets", async () => {
   const sw = await read("sw.js");
