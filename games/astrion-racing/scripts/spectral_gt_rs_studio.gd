@@ -39,6 +39,9 @@ var focus_panel: PanelContainer
 var systems_toggle_button: Button
 var door_tween: Tween
 var hood_tween: Tween
+var showcase_tween: Tween
+var showcase_active := false
+var showcase_button: Button
 var doors_open := false
 var hood_open := false
 const DOOR_OPEN_ANGLE := 0.84
@@ -313,6 +316,14 @@ func _build_interface() -> void:
 	auto_button.custom_minimum_size = Vector2(132.0, 42.0)
 	auto_button.pressed.connect(_toggle_auto_rotate)
 	layer.add_child(auto_button)
+	showcase_button = Button.new()
+	showcase_button.name = "CinematicShowcaseButton"
+	showcase_button.text = "SHOWCASE MODE"
+	showcase_button.position = Vector2(24.0, 354.0)
+	showcase_button.custom_minimum_size = Vector2(150.0, 42.0)
+	showcase_button.pressed.connect(_toggle_showcase)
+	layer.add_child(showcase_button)
+
 	var back_button := Button.new()
 	back_button.text = "BACK TO RACE"
 	back_button.position = Vector2(24.0, 144.0)
@@ -469,6 +480,7 @@ func _focus_component(node_name: String, radius: float, focus_yaw: float, focus_
 	_update_camera()
 
 func _set_view(view_name: String) -> void:
+	_stop_showcase()
 	orbit_velocity = Vector2.ZERO
 	camera_target = default_camera_target
 	detail_zoomed = false
@@ -552,6 +564,8 @@ func _return_to_race() -> void:
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 func _toggle_auto_rotate() -> void:
+	if showcase_active:
+		_stop_showcase()
 	auto_rotate = not auto_rotate
 	orbit_velocity = Vector2.ZERO
 	auto_button.text = "STOP ROTATION" if auto_rotate else "AUTO ROTATE"
@@ -561,6 +575,7 @@ func _step_view() -> void:
 	_update_camera()
 
 func _reset_view() -> void:
+	_stop_showcase()
 	orbit_velocity = Vector2.ZERO
 	if doors_open:
 		_toggle_doors()
@@ -580,6 +595,47 @@ func _reset_view() -> void:
 	auto_button.text = "AUTO ROTATE"
 	_update_camera()
 
+func _toggle_showcase() -> void:
+	if showcase_active:
+		_stop_showcase()
+		return
+	if showcase_tween != null and showcase_tween.is_running():
+		showcase_tween.kill()
+	showcase_active = true
+	auto_rotate = false
+	orbit_velocity = Vector2.ZERO
+	showcase_button.text = "STOP SHOWCASE"
+	auto_button.text = "AUTO ROTATE"
+	camera_target = default_camera_target
+	showcase_tween = create_tween()
+	showcase_tween.set_trans(Tween.TRANS_SINE)
+	showcase_tween.set_ease(Tween.EASE_IN_OUT)
+	showcase_tween.tween_property(self, "yaw", PI, 2.8)
+	showcase_tween.parallel().tween_property(self, "pitch", 0.28, 2.8)
+	showcase_tween.parallel().tween_property(self, "orbit_radius", default_orbit_radius * 1.08, 2.8)
+	showcase_tween.tween_property(self, "yaw", PI * 0.5, 3.0)
+	showcase_tween.parallel().tween_property(self, "pitch", 0.22, 3.0)
+	showcase_tween.parallel().tween_property(self, "orbit_radius", default_orbit_radius, 3.0)
+	showcase_tween.tween_property(self, "yaw", 0.0, 3.0)
+	showcase_tween.parallel().tween_property(self, "pitch", 0.34, 3.0)
+	showcase_tween.tween_property(self, "yaw", PI + 0.38, 3.2)
+	showcase_tween.parallel().tween_property(self, "pitch", 0.42, 3.2)
+	showcase_tween.parallel().tween_property(self, "orbit_radius", default_orbit_radius * 0.92, 3.2)
+	showcase_tween.tween_callback(_finish_showcase)
+
+func _stop_showcase() -> void:
+	if showcase_tween != null and showcase_tween.is_running():
+		showcase_tween.kill()
+	showcase_active = false
+	if showcase_button != null:
+		showcase_button.text = "SHOWCASE MODE"
+
+func _finish_showcase() -> void:
+	showcase_active = false
+	showcase_button.text = "SHOWCASE MODE"
+	auto_rotate = true
+	auto_button.text = "STOP ROTATION"
+
 func _update_camera() -> void:
 	if camera == null:
 		return
@@ -588,7 +644,9 @@ func _update_camera() -> void:
 	camera.look_at(camera_target, Vector3.UP)
 
 func _process(delta: float) -> void:
-	if auto_rotate and not dragging:
+	if showcase_active:
+		_update_camera()
+	elif auto_rotate and not dragging:
 		yaw = fposmod(yaw + delta * 0.24, TAU)
 		_update_camera()
 	elif not dragging and orbit_velocity.length_squared() > 0.00001:
