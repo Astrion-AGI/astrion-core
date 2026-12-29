@@ -107,6 +107,8 @@ test("analysis prompt explicitly blocks copying protected game content and requi
   assert.match(prompt, /untrusted reference material/);
   assert.match(prompt, /SHA-256 fingerprint/);
   assert.match(prompt, /Do not invent evidence IDs/);
+  assert.match(prompt, /thumbnail/i);
+  assert.match(prompt, /Never infer motion, timing, handling, or gameplay from a thumbnail/i);
 });
 
 test("free vision route refuses unconfirmed or paid configuration before network access", async () => {
