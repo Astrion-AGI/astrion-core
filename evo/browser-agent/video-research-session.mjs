@@ -473,6 +473,31 @@ export async function runVideoResearchSession({
       const frameBudget = Math.min(3, 6 - capturedSoFar);
       let frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
       let frameSource = frames.length ? "watch_page" : "";
+      if (!frames.length && target.platform === "vimeo" && frameBudget > 0) {
+        const vimeoCapture = await captureVimeoProgressiveFrames({
+          context, videoId: target.id, durationSeconds: video.durationSeconds, maxFrames: frameBudget,
+          validateUrl, assertPublicResolution, blockWebSockets
+        });
+        frames = vimeoCapture.frames;
+        if (vimeoCapture.config) {
+          video.title = video.title || vimeoCapture.config.title || video.title;
+          video.durationSeconds = video.durationSeconds || vimeoCapture.config.durationSeconds || 0;
+          video.thumbnail = video.thumbnail || vimeoCapture.config.thumbnail || "";
+          if (!captionResult.transcript && vimeoCapture.config.textTracks.length) {
+            const track = vimeoCapture.config.textTracks.find(item => /^en(?:-|$)/i.test(item.language)) || vimeoCapture.config.textTracks[0];
+            captionResult = await fetchTranscript(context, track.url, validateUrl, assertPublicResolution, blockWebSockets);
+            video.transcriptStatus = captionResult.status;
+            if (captionResult.transcript) transcripts.push({
+              videoUrl: finalVideoUrl.href,
+              language: track.language || "unknown",
+              sha256: createHash("sha256").update(captionResult.transcript.text, "utf8").digest("hex"),
+              text: captionResult.transcript.text,
+              segments: captionResult.transcript.segments.slice(0, 100)
+            });
+          }
+        }
+        if (frames.length) frameSource = "vimeo_public_progressive";
+      }
       if (!frames.length && target.platform === "youtube" && frameBudget > 0) {
         frames = await captureYoutubeEmbedFrames({
           context, videoId: target.id, durationSeconds: video.durationSeconds, maxFrames: frameBudget,
