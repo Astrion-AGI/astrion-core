@@ -390,36 +390,20 @@ export async function runVideoResearchSession({
       const embedYoutube = target.platform === "youtube" ? parseYoutubePlayerResponse(initialSignals.playerResponse) : null;
       const embedHasDecodedFrame = Number(initialSignals.videoState?.readyState) >= 2;
       if (target.platform === "youtube" && platformChallengeSeen && !embedYoutube?.title && !embedHasDecodedFrame) {
-        // Public timed-text captions are an independent evidence path. This
-        // requests only YouTube's public caption listing and track; it does not
-        // replay the page, bypass verification, or fetch the video stream.
-        const captionFallback = await fetchYoutubeTranscriptViaTimedText(
-          context, target.id, validateUrl, assertPublicResolution, guardPage
-        );
-        const title = originalYoutubeTitle || String(initialSignals.title || "").slice(0, 300);
+        // Do not attempt alternate content endpoints after an anti-bot challenge.
+        // Respect the platform gate and report metadata-only partial evidence.
         videos.push({
           ...target,
           url: target.canonicalUrl,
-          title,
+          title: originalYoutubeTitle || String(initialSignals.title || "").slice(0, 300),
           accessStatus: "platform_verification_required",
-          transcriptStatus: captionFallback.status,
+          transcriptStatus: "not_available",
           frameCaptureStatus: "blocked_by_platform_challenge",
           playbackState: initialSignals.videoState || null,
           playerErrorText: initialSignals.playerErrorText || "",
           networkFailures
         });
-        if (captionFallback.transcript) transcripts.push({
-          videoUrl: target.canonicalUrl,
-          source: "youtube_public_timedtext_fallback",
-          language: captionFallback.language || "unknown",
-          sha256: createHash("sha256").update(captionFallback.transcript.text, "utf8").digest("hex"),
-          text: captionFallback.transcript.text,
-          segments: captionFallback.transcript.segments.slice(0, 100)
-        });
-        errors.push({
-          url: target.canonicalUrl,
-          error: "YouTube required sign-in verification in both the watch page and privacy-enhanced embed. E.V.O. did not bypass the challenge; public caption fallback status: " + captionFallback.status + "."
-        });
+        errors.push({ url: target.canonicalUrl, error: "YouTube required sign-in verification in both the watch page and privacy-enhanced embed. E.V.O. did not attempt alternate caption endpoints or bypass the challenge." });
         continue;
       }
       const initialStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: initialSignals.bodyText || "" });
@@ -461,16 +445,25 @@ export async function runVideoResearchSession({
         networkFailures
       };
       let captionResult = { status: "not_available", transcript: null };
-      const selectedCaptionTrack = selectPreferredCaptionTrack(youtube?.captionTracks || []) || (
+      let selectedCaptionTrack = selectPreferredCaptionTrack(youtube?.captionTracks || []) || (
         signals.tracks?.[0]?.src ? { baseUrl: signals.tracks[0].src, languageCode: signals.tracks[0].language || "" } : null
       );
-      if (selectedCaptionTrack?.baseUrl) captionResult = await fetchTranscript(context, selectedCaptionTrack.baseUrl, validateUrl, assertPublicResolution, blockWebSockets);
+      if (selectedCaptionTrack?.baseUrl) {
+        captionResult = await fetchTranscript(context, selectedCaptionTrack.baseUrl, validateUrl, assertPublicResolution, blockWebSockets);
+      } else if (target.platform === "youtube") {
+        // Best-effort public timed-text fallback is only attempted after the
+        // ordinary player page is accessible; never use it to evade a challenge.
+        captionResult = await fetchYoutubeTranscriptViaTimedText(
+          context, target.id, validateUrl, assertPublicResolution, blockWebSockets
+        );
+        if (captionResult.transcript) selectedCaptionTrack = { languageCode: captionResult.language || "" };
+      }
       video.transcriptStatus = captionResult.status;
       video.accessStatus = initialStatus;
       videos.push(video);
       if (captionResult.transcript) transcripts.push({
         videoUrl: finalVideoUrl.href,
-        source: "youtube_player_caption_track",
+        source: captionResult.language ? "youtube_public_timedtext_fallback" : "youtube_player_caption_track",
         language: selectedCaptionTrack?.languageCode || "unknown",
         sha256: createHash("sha256").update(captionResult.transcript.text, "utf8").digest("hex"),
         text: captionResult.transcript.text,
