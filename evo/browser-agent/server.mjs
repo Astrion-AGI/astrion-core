@@ -16,6 +16,7 @@ import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard
 import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
+import { runVideoResearchSession } from "./video-research-session.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
@@ -44,6 +45,7 @@ const UI_FILE = new URL("./index.html", import.meta.url);
 const approvals = new Map();
 const plannerRequests = [];
 const researchRequests = [];
+const videoResearchRequests = [];
 const coordinatorRequests = [];
 const coordinatorStore = createCoordinatorStore();
 let context;
@@ -329,7 +331,7 @@ const server = http.createServer(async (req, res) => {
     const planner = getProviderConfiguration();
     return json(res, 200, {
       service: "ASTRION E.V.O. Browser Agent",
-      version: "0.4.0",
+      version: "0.5.0",
       mode: REMOTE_MODE ? "codespaces" : "local",
       status: "online",
       authenticated: false,
@@ -549,6 +551,38 @@ const server = http.createServer(async (req, res) => {
         validateUrl: validatePublicUrl,
         assertPublicResolution,
         blockWebSockets: blockPageWebSockets
+      });
+      return json(res, 200, result);
+    }
+    if (req.url === "/video-research" && req.method === "POST") {
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          Object.keys(input).some(key => !["query", "targetUrl", "maxVideos"].includes(key))) {
+        throw new Error("Video research accepts only query, targetUrl and maxVideos.");
+      }
+      if (typeof (input.query ?? "") !== "string" || (input.query ?? "").length > 240 ||
+          typeof (input.targetUrl ?? "") !== "string" || (input.targetUrl ?? "").length > 2048 ||
+          (input.maxVideos !== undefined && (!Number.isInteger(input.maxVideos) || input.maxVideos < 1 || input.maxVideos > 2))) {
+        throw new Error("Video research inputs exceed their safe limits.");
+      }
+      const now = Date.now();
+      while (videoResearchRequests.length && videoResearchRequests[0] < now - 60_000) videoResearchRequests.shift();
+      if (videoResearchRequests.length >= 1) {
+        const error = new Error("E.V.O. video research is limited to one session per minute.");
+        error.statusCode = 429;
+        throw error;
+      }
+      videoResearchRequests.push(now);
+      await ensureBrowser();
+      const result = await runVideoResearchSession({
+        context,
+        query: input.query ?? "",
+        targetUrl: input.targetUrl ?? "",
+        maxVideos: input.maxVideos ?? 2,
+        validateUrl: validatePublicUrl,
+        assertPublicResolution,
+        blockWebSockets: blockPageWebSockets,
+        env: process.env
       });
       return json(res, 200, result);
     }
