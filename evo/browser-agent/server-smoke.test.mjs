@@ -282,6 +282,12 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.ok(Array.isArray(videoResearchResult.videos) && Array.isArray(videoResearchResult.frameEvidence));
     assert.ok(videoResearchResult.analysis.status === "disabled_in_test_mode" || videoResearchResult.analysis.status === "insufficient_media", "Automated video smoke tests must never call an external AI provider.");
     assert.ok(videoResearchResult.videos.length === 1 || videoResearchResult.errors.length > 0, "The direct YouTube target must be recorded or have a visible access error.");
+    const thumbnailEvidence = videoResearchResult.frameEvidence.find(item => item.evidenceType === "thumbnail");
+    if (thumbnailEvidence) {
+      assert.equal(thumbnailEvidence.frameCount, 0, "A thumbnail must never be counted as a sampled video frame.");
+      assert.equal(thumbnailEvidence.evidenceCount, 1);
+      assert.deepEqual(thumbnailEvidence.timestampsSeconds, []);
+    }
     console.log("[video-research-metadata-smoke]", JSON.stringify(videoResearchResult.videos[0] || null));
     if (videoResearchResult.videos[0]) assert.match(videoResearchResult.videos[0].title, /Car Showcase|YouTube video/i, "The official Asphalt car showcase should resolve through player or oEmbed metadata.");
     if (videoResearchResult.videos[0]?.accessStatus === "accessible") {
