@@ -117,6 +117,8 @@ jobs:
           SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
           GROQ_API_KEY: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_GROQ_API_KEY || '' }}
           OPENROUTER_API_KEY: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_OPENROUTER_API_KEY || '' }}
+          GEMINI_API_KEY: ${{ secrets.ASTRION_GEMINI_API_KEY }}
+          GEMINI_FREE_CONFIRMED: ${{ vars.ASTRION_GEMINI_FREE_TIER_CONFIRMED == 'true' && 'true' || 'false' }}
           CLOD_API_KEY: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_CLOD_API_KEY || '' }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && secrets.ASTRION_CLOUDFLARE_API_TOKEN || '' }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID || '' }}
@@ -144,12 +146,14 @@ jobs:
             echo "E.V.O. browser provisioning deferred: Codespace is not already running; no automatic wake was attempted."
             exit 0
           fi
-          fingerprint="$(printf '%s\0' "$SUPABASE_URL" "$SUPABASE_BACKEND_KEY" "$GROQ_API_KEY" "$OPENROUTER_API_KEY" "$CLOD_API_KEY" "$CLOUDFLARE_API_TOKEN" "$CLOUDFLARE_ACCOUNT_ID" "$PROVIDERS_FREE_CONFIRMED" "$CLOUDFLARE_FREE_CONFIRMED" "$GROQ_MODEL" "$OPENROUTER_MODEL" "$CLOD_MODEL" "$CLOUDFLARE_MODEL" | sha256sum | awk '{print $1}')"
+          fingerprint="$(printf '%s\0' "$SUPABASE_URL" "$SUPABASE_BACKEND_KEY" "$GROQ_API_KEY" "$OPENROUTER_API_KEY" "$GEMINI_API_KEY" "$GEMINI_FREE_CONFIRMED" "$CLOD_API_KEY" "$CLOUDFLARE_API_TOKEN" "$CLOUDFLARE_ACCOUNT_ID" "$PROVIDERS_FREE_CONFIRMED" "$CLOUDFLARE_FREE_CONFIRMED" "$GROQ_MODEL" "$OPENROUTER_MODEL" "$CLOD_MODEL" "$CLOUDFLARE_MODEL" | sha256sum | awk '{print $1}')"
           {
             printf 'SUPABASE_URL=%q\n' "$SUPABASE_URL"
             printf 'SUPABASE_BACKEND_KEY=%q\n' "$SUPABASE_BACKEND_KEY"
             printf 'GROQ_API_KEY=%q\n' "$GROQ_API_KEY"
             printf 'OPENROUTER_API_KEY=%q\n' "$OPENROUTER_API_KEY"
+            printf 'GEMINI_API_KEY=%q\\n' "$GEMINI_API_KEY"
+            printf 'GEMINI_FREE_CONFIRMED=%q\\n' "$GEMINI_FREE_CONFIRMED"
             printf 'CLOD_API_KEY=%q\n' "$CLOD_API_KEY"
             printf 'CLOUDFLARE_API_TOKEN=%q\n' "$CLOUDFLARE_API_TOKEN"
             printf 'CLOUDFLARE_ACCOUNT_ID=%q\n' "$CLOUDFLARE_ACCOUNT_ID"
@@ -175,6 +179,8 @@ jobs:
             printf 'export ASTRION_SUPABASE_BACKEND_KEY=%q\n' "$SUPABASE_BACKEND_KEY"
             printf 'export ASTRION_GROQ_API_KEY=%q\n' "$GROQ_API_KEY"
             printf 'export ASTRION_OPENROUTER_API_KEY=%q\n' "$OPENROUTER_API_KEY"
+            printf 'export ASTRION_GEMINI_API_KEY=%q\\n' "$GEMINI_API_KEY"
+            printf 'export ASTRION_GEMINI_FREE_TIER_CONFIRMED=%q\\n' "$GEMINI_FREE_CONFIRMED"
             printf 'export ASTRION_CLOD_API_KEY=%q\n' "$CLOD_API_KEY"
             printf 'export ASTRION_CLOUDFLARE_API_TOKEN=%q\n' "$CLOUDFLARE_API_TOKEN"
             printf 'export ASTRION_CLOUDFLARE_ACCOUNT_ID=%q\n' "$CLOUDFLARE_ACCOUNT_ID"
