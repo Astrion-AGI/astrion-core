@@ -36,6 +36,7 @@ func _run_regressions() -> void:
 	_assert(studio.paint_surfaces_tuned > 0, "The studio must find and tune Inferno Red paint or signature brake details.")
 	_assert(studio.aero_surfaces_tuned > 0, "The studio must apply a dark carbon finish to the rear aero assembly.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/DetailZoomButton") is Button, "The studio must expose the close-up inspection control.")
+	_assert(studio.get_node_or_null("Car_Studio_UI/CinematicShowcaseButton") is Button, "The studio must expose an automated cinematic showcase.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/XRayDetailButton") is Button, "The studio must expose the X-ray inspection control.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/ViewPreset_FRONT") is Button, "The studio must expose the front camera preset.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/ViewPreset_SIDE") is Button, "The studio must expose the side camera preset.")
@@ -78,6 +79,12 @@ func _run_regressions() -> void:
 	_assert(is_zero_approx(studio.yaw) and studio.camera.position.z > studio.camera_target.z, "Rear preset must expose the back of the car.")
 	studio._set_view("top")
 	_assert(studio.pitch > 1.0, "Top preset must look down onto the roof and cabin.")
+	studio._toggle_showcase()
+	_assert(studio.showcase_active and studio.showcase_tween != null and studio.showcase_tween.is_running(), "Cinematic showcase must start a timed camera sequence.")
+	studio._process(0.1)
+	_assert(studio.camera.position.distance_to(studio.camera_target) > 0.0, "Cinematic showcase must keep the inspection camera synchronized with animated framing.")
+	studio._stop_showcase()
+	_assert(not studio.showcase_active and (studio.get_node("Car_Studio_UI/CinematicShowcaseButton") as Button).text == "SHOWCASE MODE", "Showcase must stop cleanly and restore its control label.")
 
 	studio._reset_view()
 	studio.dragging = true
