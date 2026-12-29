@@ -32,20 +32,24 @@ class MainActivity : AppCompatActivity() {
  private lateinit var videoUrl:EditText
  private lateinit var videoTitle:EditText
  private lateinit var researchQuestion:EditText
+ private lateinit var start:Button
  private lateinit var analyze:Button
+ private var pendingProjectionData:Intent?=null
+ private var pendingResultCode=Activity.RESULT_CANCELED
+
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
   val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(32,42,32,32)}
   fun label(text:String)=TextView(this).apply{this.text=text;textSize=14f;setPadding(0,16,0,5)}
   fun field(hint:String,secret:Boolean=false)=EditText(this).apply{this.hint=hint;textSize=14f;setSingleLine(true);if(secret)inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD}
   val heading=TextView(this).apply{text="ASTRION / E.V.O.\nAndroid video intelligence";textSize=23f}
-  status=TextView(this).apply{text="Connect this phone to your private E.V.O. browser service. Screen capture starts only after Android asks for your approval.";textSize=14f;setPadding(0,14,0,14)}
+  status=TextView(this).apply{text="Step 1: allow screen capture. No recording starts yet. Open your video, return here, then press the start button.";textSize=14f;setPadding(0,14,0,14)}
   serverUrl=field("https://your-codespace-41739.app.github.dev")
   accessKey=field("E.V.O. access key",true)
   videoUrl=field("https://youtu.be/…")
   videoTitle=field("Video title (optional)")
   researchQuestion=field("What should E.V.O. investigate? (optional)")
-  val start=Button(this).apply{text="1 · Start supervised screen capture";setOnClickListener{requestOrStartCapture()}}
-  analyze=Button(this).apply{text="2 · Send captured frames to E.V.O. for analysis";setOnClickListener{uploadFrames()}}
+  start=Button(this).apply{text="1 · Allow screen capture";setOnClickListener{if(pendingProjectionData!=null)startCaptureNow() else requestOrStartCapture()}}
+  analyze=Button(this).apply{text="3 · Send captured frames to E.V.O. for analysis";setOnClickListener{uploadFrames()}}
   val share=Button(this).apply{text="Share frames manually";setOnClickListener{shareFrames()}}
   layout.addView(heading);layout.addView(status)
   layout.addView(label("Private E.V.O. HTTPS server URL"));layout.addView(serverUrl)
@@ -69,12 +73,22 @@ class MainActivity : AppCompatActivity() {
   val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
   @Suppress("DEPRECATION") startActivityForResult(manager.createScreenCaptureIntent(),requestCapture)
  }
+ private fun startCaptureNow(){
+  val data=pendingProjectionData?:run{status.text="Please allow screen capture first.";return}
+  val resultCode=pendingResultCode
+  pendingProjectionData=null
+  start.text="Capture starting…"
+  start.isEnabled=false
+  val service=Intent(this,CaptureService::class.java).apply{putExtra("resultCode",resultCode);putExtra("projectionData",data)}
+  ContextCompat.startForegroundService(this,service)
+  status.text="Capture started. Switch to the already-playing video now. Up to six frames will be sampled over 18 seconds."
+ }
  @Deprecated("Permission result")
  override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
   super.onRequestPermissionsResult(requestCode,permissions,grantResults)
   if(requestCode==requestNotifications)startCapturePrompt()
  }
- override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("framesReady",false)){analyze.isEnabled=true;status.text="Captured frames are ready. Review the video URL and question, then send them to E.V.O."}}
+ override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("framesReady",false)){analyze.isEnabled=true;start.isEnabled=true;start.text="Capture again";pendingProjectionData=null;status.text="Captured frames are ready. Review the video URL and question, then send them to E.V.O."}}
  private fun shareFrames(){val dir=File(cacheDir,"frames");val files=dir.listFiles()?.filter{it.extension=="jpg"}?.sortedBy{it.name}?:emptyList();analyze.isEnabled=files.isNotEmpty();if(files.isEmpty()){status.text="No captured frames are available.";return}
   val uris=ArrayList<Uri>(files.map{FileProvider.getUriForFile(this,"$packageName.files",it)})
   val share=Intent(Intent.ACTION_SEND_MULTIPLE).apply{type="image/jpeg";putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);putExtra(Intent.EXTRA_SUBJECT,"E.V.O. video evidence frames");putExtra(Intent.EXTRA_TEXT,"User-consented visual samples from this device.")}
@@ -95,9 +109,12 @@ class MainActivity : AppCompatActivity() {
  }
  @Deprecated("Android MediaProjection consent result")
  override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(requestCode!=requestCapture)return
-  if(resultCode!=Activity.RESULT_OK||data==null){status.text="Capture cancelled. No screen data was accessed.";return}
-  val service=Intent(this,CaptureService::class.java).apply{putExtra("resultCode",resultCode);putExtra("projectionData",data)}
-  ContextCompat.startForegroundService(this,service);status.text="Capture active. Return to Chrome, play the video, and keep this screen session visible. Up to six frames will be sampled over 18 seconds."
+  if(resultCode!=Activity.RESULT_OK||data==null){status.text="Capture permission cancelled. No screen data was accessed.";return}
+  pendingProjectionData=data
+  pendingResultCode=resultCode
+  start.isEnabled=true
+  start.text="2 · I'm at the video — Start capture"
+  status.text="Permission granted; recording has NOT started. Open YouTube and start playing your video. Then return here and tap the second button."
  }
  override fun onDestroy(){executor.shutdownNow();super.onDestroy()}
 }
