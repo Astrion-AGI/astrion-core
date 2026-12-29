@@ -72,7 +72,7 @@ export function validateControlCommand(row) {
               Object.keys(task).some(key => !["sprintTaskId","objective","kind","context",kind === "research_task" ? "urls" : "url"].includes(key))) {
             throw new Error("DMP " + label + " requires bounded public HTTPS URLs.");
           }
-          return;
+          return { ...task, kind, urls: [...urls] };
         }
         const domain = kind === "product_task" ? "product" : kind === "racing_task" ? "racing" : (task.domain ?? "engineering");
         const paths = task.paths;
@@ -84,21 +84,23 @@ export function validateControlCommand(row) {
             !["engineering","product","racing"].includes(domain) ||
             paths.some(p => typeof p !== "string" || !/^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(p) ||
               p.split("/").some(part => !part || part === "." || part === "..") || p.includes("\\") ||
-              (domain === "racing" && !p.startsWith("games/astrion-racing/")) ||
+              (domain === "racing" && label !== "agent improvement" && !p.startsWith("games/astrion-racing/")) ||
               (domain === "product" && !p.startsWith("product/")))) {
           throw new Error("DMP " + label + " requires bounded engineering-task validation.");
         }
+        return { ...task, kind, domain, paths: [...paths] };
       };
       if (!id(payload.sprintId) || !id(payload.founderMissionId) || !id(payload.agentImprovementMissionId) ||
           payload.founderMissionId === payload.agentImprovementMissionId ||
           !Number.isInteger(payload.maxConcurrency ?? 2) || (payload.maxConcurrency ?? 2) !== 2) {
         throw new Error("DMP start requires unique sprint/mission IDs and concurrency of exactly two.");
       }
-      validateTask(payload.founder, "founder");
-      validateTask(payload.agentImprovement, "agent improvement");
-      if (payload.agentImprovement.domain === "racing" && payload.agentImprovement.paths?.some(p => !p.startsWith("games/astrion-racing/"))) {
+      const founder = validateTask(payload.founder, "founder");
+      const agentImprovement = validateTask(payload.agentImprovement, "agent improvement");
+      if (agentImprovement.domain === "racing" && agentImprovement.paths.some(p => !p.startsWith("games/astrion-racing/"))) {
         throw new Error("Mission B must target its allowlisted ASTRION workspace.");
       }
+      return { ...payload, founder, agentImprovement };
     }
   } else if (row.command === "engineering_task_create") {
     exact("taskId", "objective", "repository", "baseRef");
