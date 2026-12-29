@@ -3,6 +3,9 @@
 -- an online registered instance and a server-defined capability match.
 
 ALTER TABLE private.evo_control_commands
+  ADD COLUMN IF NOT EXISTS result jsonb;
+
+ALTER TABLE private.evo_control_commands
   ADD COLUMN IF NOT EXISTS claimed_by_instance_id uuid
   REFERENCES private.evo_worker_instances(instance_id) ON DELETE SET NULL;
 
