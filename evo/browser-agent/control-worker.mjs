@@ -541,8 +541,14 @@ const stopPresenceHeartbeat = startWorkerHeartbeat({
   onError: error => console.error("E.V.O. worker presence heartbeat failed:", String(error?.message || error).slice(0, 200))
 });
 // Registration is a hard prerequisite: never claim work before the instance
-// exists in the server-side registry and capability router.
-await stopPresenceHeartbeat.ready;
+// exists in the server-side registry and capability router. On failure, send
+// a best-effort offline heartbeat and exit; never enter the queue poll loop.
+try {
+  await stopPresenceHeartbeat.ready;
+} catch (error) {
+  await stopPresenceHeartbeat();
+  throw error;
+}
 try {
   while (!shuttingDown && !shouldStopBeforeClaim(workerStartedAt, Date.now(), MAX_RUNTIME_MS)) {
     try {
