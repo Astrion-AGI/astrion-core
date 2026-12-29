@@ -84,3 +84,17 @@ test("publishes runtime capabilities and bounded load with every heartbeat", asy
   assert.equal(events[0].currentLoad, 1);
   assert.equal(events[0].maxConcurrency, 2);
 });
+
+test("accepts a local supervised worker instance", async () => {
+  const events = [];
+  const stop = startWorkerHeartbeat({
+    workerKind: "local_agent",
+    instanceId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    runtimeName: "local_supervised",
+    capabilities: ["browser.navigate", "workspace.read"],
+    send: async event => { events.push(event); }
+  });
+  await stop();
+  assert.equal(events[0].workerKind, "local_agent");
+  assert.equal(events[0].runtimeName, "local_supervised");
+});
