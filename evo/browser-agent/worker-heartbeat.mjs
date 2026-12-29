@@ -16,6 +16,8 @@ export function startWorkerHeartbeat({
   let stopped = false;
   let inFlight = false;
   let pending = Promise.resolve();
+  let readyResolve, readyReject, readySettled = false;
+  const ready = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
 
   const report = (status) => send({
     workerKind,
@@ -34,7 +36,9 @@ export function startWorkerHeartbeat({
     pending = (async () => {
       try {
         await report("online");
+        if (!readySettled) { readySettled = true; readyResolve(); }
       } catch (error) {
+        if (!readySettled) { readySettled = true; readyReject(error); }
         try { onError(error, workerKind); } catch {}
       } finally {
         inFlight = false;
@@ -46,7 +50,7 @@ export function startWorkerHeartbeat({
   timer.unref?.();
   tick();
 
-  return async function stopWorkerHeartbeat() {
+  const stopWorkerHeartbeat = async function stopWorkerHeartbeat() {
     if (stopped) return;
     stopped = true;
     clearInterval(timer);
@@ -57,4 +61,7 @@ export function startWorkerHeartbeat({
       try { onError(error, workerKind); } catch {}
     }
   };
+  // Callers must await initial registration before claiming any queue work.
+  stopWorkerHeartbeat.ready = ready;
+  return stopWorkerHeartbeat;
 }
