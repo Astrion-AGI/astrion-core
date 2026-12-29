@@ -16,6 +16,18 @@ The system must remain useful with one free hosted runner. Additional hosts incr
 - The current controller claim path is not yet a capability-aware multi-host scheduler.
 - Therefore, the present implementation is a two-kind presence signal, not a distributed worker pool.
 
+## Phase 1 implementation staged on the reliability branch
+
+The additive per-instance registry is now implemented in `20261229200000_evo_worker_instance_registry.sql`:
+
+- `private.evo_worker_instances` uses a UUID primary key per process, so two hosted controllers can be visible simultaneously.
+- Heartbeats record runtime identity, server-allowlisted capabilities, bounded current load/concurrency, metadata and a 90-second lease.
+- The service-role-only list RPC derives stale instances as offline.
+- The existing worker-kind heartbeat API remains available for backward compatibility; the controller falls back only when the new RPC is absent from the PostgREST schema cache.
+- An isolated PostgreSQL integration test covers two same-kind workers, independent shutdown, immutable worker identity, capability allowlisting, load bounds and service-role-only access.
+
+This phase registers workers but does not yet route commands by capability. The legacy queue claim functions remain in use until Phase 2 adds instance-owned command leases and capability-aware claim/heartbeat/complete RPCs. The new migration is staged in the PR only; it has not been applied to the live Supabase project.
+
 ## Target topology
 
     ASTRION CONTROL PLANE
