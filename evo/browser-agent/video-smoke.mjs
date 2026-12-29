@@ -4,7 +4,7 @@ import { createPinnedConnectProxy, closePinnedConnectProxy } from "./remote-prox
 import { validateRemoteUrl, parsePublicHttpsUrl, resolvePublicAddresses } from "./remote-policy.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
 
-const targetUrl = process.env.EVO_VIDEO_SMOKE_URL || "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
+const targetUrl = process.env.EVO_VIDEO_SMOKE_URL || "https://player.vimeo.com/video/76979871";
 let browser;
 let proxy;
 await mkdir("evo-result", { recursive: true });
