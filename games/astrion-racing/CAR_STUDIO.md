@@ -43,3 +43,7 @@ The bundled hero asset is already authored as separate named meshes, not one und
 - **Lighting and identity:** separate headlight housings, main lamps and LED elements, tail-light housings, bars and accents, side/rear badges and rear plate details.
 
 The X-Ray Detail control selectively hides the exterior shell, glazing and selected panels so the existing cockpit and mechanical assemblies can be inspected. The door and hood controls animate the actual named pivot nodes in the bundled GLB; they do not use a separate placeholder model. The four system-focus controls resolve named GLB nodes at runtime and move the camera target to each component's actual world position, rather than using approximate fixed camera points. Detail Zoom provides a closer camera distance while preserving the current angle. Further work will refine component-specific close-up framing, functional animation and material detail.
+
+### Multi-angle visual regression
+
+The Godot software-rendered CI capture verifies the default closed-door/closed-hood showroom pose and saves front, side, rear, and top views at both desktop and phone-sized viewports. Each angle must render a visible Inferno Red vehicle; all generated PNGs are uploaded together as the `astrion-inferno-red-car-studio` artifact. This is an automated renderer smoke test, not a substitute for physical Galaxy A07 performance and touch acceptance.
