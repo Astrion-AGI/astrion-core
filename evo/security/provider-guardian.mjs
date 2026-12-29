@@ -88,7 +88,9 @@ export function createGuardianAuditStore({ filePath = DEFAULT_AUDIT_PATH } = {})
       try { raw = await readFile(filePath, "utf8"); }
       catch (error) { if (error.code === "ENOENT") return false; throw error; }
       for (const line of raw.split("\n").filter(Boolean)) {
-        const entry = JSON.parse(line);
+        let entry;
+        try { entry = JSON.parse(line); }
+        catch { return false; }
         if (!entry || typeof entry.record !== "object" || entry.record.previousHash !== previousHash ||
             digest(JSON.stringify(entry.record)) !== entry.recordHash) return false;
         if (entry.recordHash === expectedHash) found = true;
