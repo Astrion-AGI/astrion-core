@@ -8,17 +8,18 @@ import { fileURLToPath } from "node:url";
 const manifest = JSON.parse(await readFile(new URL("./dmp-live-migration-manifest.json", import.meta.url), "utf8"));
 const migrationDirectory = fileURLToPath(new URL("../../supabase/migrations/", import.meta.url));
 
-test("repository migrations map exactly to the live ledger plus ten explicitly staged files", async () => {
+test("repository migrations map exactly to the live ledger plus eleven explicitly staged files", async () => {
   const actual = (await readdir(migrationDirectory)).filter(name => name.endsWith(".sql")).sort();
   const expectedLive = manifest.live.map(row => row.version + "_" + row.name + ".sql").sort();
   const expected = [...expectedLive, ...manifest.repositoryOnly].sort();
   assert.equal(manifest.live.length, 30);
   assert.deepEqual(actual, expected);
-  assert.equal(manifest.repositoryOnly.length, 10);
+  assert.equal(manifest.repositoryOnly.length, 11);
   assert.ok(manifest.repositoryOnly.includes("20261229100000_restore_authenticated_private_schema_usage.sql"));
   assert.ok(manifest.repositoryOnly.includes("20261229130000_evo_worker_presence_heartbeat.sql"));
   assert.ok(manifest.repositoryOnly.includes("20261229170000_add_video_research_command_queue.sql"));
   assert.ok(manifest.repositoryOnly.includes("20261228120000_evo_hosted_research_command.sql"));
+  assert.ok(manifest.repositoryOnly.includes("20261229210000_evo_worker_cycle_receipts.sql"));
 });
 
 test("every recovered live migration matches its recorded database statement SHA-256 and byte length", async () => {
