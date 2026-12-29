@@ -577,7 +577,8 @@ async function recordWorkerCycleReceipt(status) {
 }
 try {
   // A durable start receipt is required before the first queue claim.
-  await recordWorkerCycleReceipt("running");
+  const receiptStarted = await recordWorkerCycleReceipt("running");
+  if (receiptStarted !== true) throw new Error("E.V.O. worker cycle receipt registration was rejected.");
   cycleReceiptStarted = true;
   while (!shuttingDown && !shouldStopBeforeClaim(workerStartedAt, Date.now(), MAX_RUNTIME_MS)) {
     try {
@@ -676,7 +677,8 @@ try {
 } finally {
   if (cycleReceiptStarted) {
     try {
-      await recordWorkerCycleReceipt("completed");
+      const receiptSaved = await recordWorkerCycleReceipt("completed");
+      if (receiptSaved !== true) throw new Error("E.V.O. worker cycle receipt finalization was rejected.");
     } catch (error) {
       console.error("E.V.O. durable worker-cycle receipt could not be finalized:", String(error?.message || error).slice(0, 200));
     }
