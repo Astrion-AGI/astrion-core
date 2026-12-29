@@ -40,7 +40,7 @@ const PROVIDERS = Object.freeze({
   openrouter: {
     endpoint: "https://openrouter.ai/api/v1/chat/completions",
     keyEnv: "ASTRION_OPENROUTER_API_KEY",
-    defaultModel: "google/gemma-4-31b-it:free",
+    defaultModel: "openrouter/free",
     kind: "chat",
     freeOnly: true
   },
@@ -76,7 +76,7 @@ export function getProviderConfiguration({ env = process.env } = {}) {
     ? env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED === "true" && /^[a-f0-9]{32}$/i.test(env.ASTRION_CLOUDFLARE_ACCOUNT_ID || "")
     : !confirmationEnv || env[confirmationEnv] === "true";
   const model = freeProvider === "groq" ? "openai/gpt-oss-20b"
-    : freeProvider === "openrouter" ? "google/gemma-4-31b-it:free"
+    : freeProvider === "openrouter" ? "openrouter/free"
       : (config.modelEnv && env[config.modelEnv]) || env.ASTRION_EVO_MODEL || config.defaultModel;
   return { provider, supported: true, configured: Boolean(primaryKey || fallbackKey) && freeTierConfirmed, model, credentialVariable };
 }
@@ -225,12 +225,24 @@ export async function requestModelPlan({ provider = "openai", apiKey, model, ins
       // Provider error bodies are optional; never let diagnostics mask the HTTP failure.
     }
     const prefix = `${provider} provider request failed (HTTP ${status})`;
+    const retryAfterHeader = typeof response.headers?.get === "function" ? response.headers.get("retry-after") : null;
+    const retryAfterSeconds = retryAfterHeader && /^\d+(?:\.\d+)?$/.test(retryAfterHeader.trim())
+      ? Number(retryAfterHeader.trim()) : null;
+    const detailCode = providerDetail.toLowerCase();
+    const quotaExhausted = status === 429 && /quota|credit|insufficient|exhausted|daily.?limit|billing/.test(detailCode);
+    const failureClass = status !== 429 ? "provider_http_error"
+      : quotaExhausted ? "quota_exhausted"
+        : retryAfterSeconds !== null ? "temporary_rate_limit"
+          : "unknown_rate_limit";
     const error = new Error(status === 401 || status === 403
       ? `${prefix}: the configured API key was rejected.`
-      : status === 429 ? `${prefix}: rate limit or quota reached.`
+      : status === 429 ? `${prefix}: rate limit or quota reached (${failureClass}).`
       : `${prefix}.${providerDetail ? ` Provider detail: ${providerDetail}` : ""}`);
     error.statusCode = status === 429 ? 429 : 502;
     error.provider = provider;
+    error.failureClass = failureClass;
+    error.quotaExhausted = quotaExhausted;
+    error.retryAfterMs = retryAfterSeconds === null ? null : Math.min(3600, retryAfterSeconds) * 1000;
     throw error;
   }
   const data = await response.json();

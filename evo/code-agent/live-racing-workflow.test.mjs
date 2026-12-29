@@ -7,8 +7,11 @@ test("live Racing proposal workflow pins supported actions and confirms free-onl
   assert.ok(workflow.includes("actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809"));
   assert.ok(workflow.includes("astrion-racing-free-tier-usage-"));
   for (const provider of ["GROQ", "OPENROUTER", "CLOD", "CLOUDFLARE"]) {
-    assert.ok(workflow.includes("ASTRION_" + provider + "_FREE_TIER_CONFIRMED: 'true'"));
+    assert.ok(workflow.includes("ASTRION_" + provider + "_FREE_TIER_CONFIRMED: ${{"));
   }
+  assert.ok(workflow.includes("vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true'"));
+  assert.ok(workflow.includes("secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true'"));
+  assert.doesNotMatch(workflow, /ASTRION_(?:GROQ|OPENROUTER|CLOD|CLOUDFLARE)_FREE_TIER_CONFIRMED: 'true'/);
   assert.ok(workflow.includes("feat/racing-route-race-progress"));
   assert.match(workflow, /workflow_dispatch:/);
   assert.match(workflow, /schedule:/);

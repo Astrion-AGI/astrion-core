@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   reviewed-racing-proposal:
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || github.event_name == 'push' || github.event_name == 'schedule'
+    if: ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || github.event_name == 'push' || github.event_name == 'schedule') && vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -63,15 +63,15 @@ jobs:
           ASTRION_RACING_SOURCE_DIR: racing-source
           ASTRION_RACING_SOURCE_REF: ${{ github.event_name == 'push' && github.ref_name || inputs.source_ref || 'feat/racing-route-race-progress' }}
           ASTRION_RACING_OBJECTIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.objective || '' }}
-          ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY }}
-          ASTRION_GROQ_FREE_TIER_CONFIRMED: 'true'
-          ASTRION_OPENROUTER_API_KEY: ${{ secrets.ASTRION_OPENROUTER_API_KEY }}
-          ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: 'true'
-          ASTRION_CLOD_API_KEY: ${{ secrets.ASTRION_CLOD_API_KEY }}
-          ASTRION_CLOD_FREE_TIER_CONFIRMED: 'true'
-          ASTRION_CLOUDFLARE_API_TOKEN: ${{ secrets.ASTRION_CLOUDFLARE_API_TOKEN }}
-          ASTRION_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID }}
-          ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: 'true'
+          ASTRION_GROQ_API_KEY: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_GROQ_API_KEY || '' }}
+          ASTRION_GROQ_FREE_TIER_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
+          ASTRION_OPENROUTER_API_KEY: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_OPENROUTER_API_KEY || '' }}
+          ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
+          ASTRION_CLOD_API_KEY: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_CLOD_API_KEY || '' }}
+          ASTRION_CLOD_FREE_TIER_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
+          ASTRION_CLOUDFLARE_API_TOKEN: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && secrets.ASTRION_CLOUDFLARE_API_TOKEN || '' }}
+          ASTRION_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID || '' }}
+          ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && 'true' || 'false' }}
       - name: Hand unanimous reviewed proposal to owner-gated engineering queue
         if: success()
         env:

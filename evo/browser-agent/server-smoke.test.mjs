@@ -59,7 +59,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       provider: "openrouter",
       supported: true,
       configured: true,
-      model: "google/gemma-4-31b-it:free"
+      model: "openrouter/free"
     }, "public health should expose only non-sensitive provider readiness metadata");
     assert.doesNotMatch(JSON.stringify(healthInfo), /test-openrouter-secret-never-return-this/, "public health must never expose provider secrets");
     assert.equal((await fetch(base + "/diagnostics")).status, 401);
@@ -81,7 +81,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.doesNotMatch(JSON.stringify(diagnostics), /test-openrouter-secret-never-return-this/);
     assert.equal(diagnostics.plannerProvider, "openrouter");
     assert.equal(diagnostics.plannerProviderSupported, true);
-    assert.equal(diagnostics.plannerModel, "google/gemma-4-31b-it:free");
+    assert.equal(diagnostics.plannerModel, "openrouter/free");
     assert.equal(diagnostics.plannerCredentialVariable, "ASTRION_OPENROUTER_API_KEY");
     let token;
     for (let i = 0; i < 20 && !token; i++) {
@@ -147,7 +147,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(cookieStatusBody.aiPlannerConfigured, true);
     assert.equal(cookieStatusBody.aiProvider, "openrouter");
     assert.equal(cookieStatusBody.aiProviderSupported, true);
-    assert.equal(cookieStatusBody.aiModel, "google/gemma-4-31b-it:free");
+    assert.equal(cookieStatusBody.aiModel, "openrouter/free");
     assert.equal(cookieStatusBody.aiCredentialVariable, "ASTRION_OPENROUTER_API_KEY");
     assert.doesNotMatch(JSON.stringify({ diagnostics, cookieStatusBody }), /test-openrouter-secret-never-return-this/);
 
@@ -178,7 +178,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       body: JSON.stringify({ task: { domain: "research", objective: "test" } })
     });
     assert.equal(coordinatorLocked.status, 400, "coordinator must fail closed when the Groq worker is not confirmed");
-    assert.match((await coordinatorLocked.json()).error, /not explicitly confirmed/);
+    assert.match((await coordinatorLocked.json()).error, /free_tier_not_confirmed/);
     assert.equal(sessionCsrf, loginBody.csrfToken, "CSRF token must be bound to the authenticated session");
     const missingMutationCsrf = await fetch(base + "/navigate", {
       method: "POST", headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
