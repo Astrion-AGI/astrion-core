@@ -76,13 +76,27 @@ async function runCoordinator(){try{const objective=$("coordObjective").value.tr
 
 function prepareVideoTaskReview(){
   const tasks=latestVideoResearch?.tasks||[];
-  if(!tasks.length){$("videoResearchStatus").textContent="No structured Racing task drafts are available to review.";return}
+  const analysis=latestVideoResearch?.analysis?.analysis||{};
+  const hypotheses=analysis.hypotheses||[];
+  const experiments=analysis.experimentProposals||[];
+  if(!tasks.length&&!hypotheses.length&&!experiments.length){$("videoResearchStatus").textContent="No structured Racing research proposals are available to review.";return}
   $("coordDomain").value="racing";
-  $("coordObjective").value="Review and prioritize original ASTRION Racing engineering tasks derived from public gameplay video research.";
-  $("coordContext").value=tasks.map((task,index)=>"Task "+(index+1)+": "+task.title+"\nRationale: "+task.rationale+"\nOriginal implementation: "+task.originalImplementation+"\nAcceptance criteria: "+task.acceptanceCriteria.join("; ")+"\nConfidence: "+task.confidence).join("\n\n");
-  $("coordEvidence").value=(latestVideoResearch.videos||[]).map(video=>video.title+" — "+video.url+" — sampled frames: "+(video.frameTimestamps||[]).join(", ")+"s").join("\n");
+  $("coordObjective").value="Independently evaluate E.V.O. gameplay evidence, testable hypotheses, controlled experiment proposals and original ASTRION Racing engineering tasks. Reject unsupported claims; prioritize measurable Android-safe improvements.";
+  const sections=[];
+  if((analysis.visualObservations||[]).length)sections.push("OBSERVED VISUAL EVIDENCE:\n"+analysis.visualObservations.map((item,index)=>(index+1)+". "+item).join("\n"));
+  if((analysis.gameplayObservations||[]).length)sections.push("OBSERVED GAMEPLAY EVIDENCE:\n"+analysis.gameplayObservations.map((item,index)=>(index+1)+". "+item).join("\n"));
+  if(hypotheses.length)sections.push("TESTABLE HYPOTHESES (predictions, not facts):\n"+hypotheses.map((item,index)=>"H"+(index+1)+": "+item.claim+"\nReasoning: "+item.reasoning+"\nPrediction: "+item.prediction+"\nMeasurement: "+item.measurement+"\nEvidence: "+item.evidence.join("; ")+"\nConfidence: "+item.confidence).join("\n\n"));
+  if(experiments.length)sections.push("CONTROLLED EXPERIMENT PROPOSALS (not yet run):\n"+experiments.map((item,index)=>"E"+(index+1)+": "+item.title+"\nChange: "+item.change+"\nControl: "+item.control+"\nMetric: "+item.metric+"\nAcceptance criteria: "+item.acceptanceCriteria.join("; ")+"\nRisks: "+item.risks.join("; ")+"\nEvidence: "+item.evidence.join("; ")+"\nConfidence: "+item.confidence).join("\n\n"));
+  if(tasks.length)sections.push("ORIGINAL ENGINEERING TASK DRAFTS:\n"+tasks.map((task,index)=>"Task "+(index+1)+": "+task.title+"\nRationale: "+task.rationale+"\nOriginal implementation: "+task.originalImplementation+"\nAcceptance criteria: "+task.acceptanceCriteria.join("; ")+"\nEvidence: "+task.evidence.join("; ")+"\nConfidence: "+task.confidence).join("\n\n"));
+  $("coordContext").value=sections.join("\n\n").slice(0,14000);
+  const videos=latestVideoResearch?.videos||[];
+  const transcripts=latestVideoResearch?.transcripts||[];
+  $("coordEvidence").value=[
+    ...videos.map(video=>video.title+" — "+video.url+" — sampled frames: "+(video.frameTimestamps||[]).join(", ")+"s"),
+    ...transcripts.map(item=>"Transcript ("+item.language+") — "+item.videoUrl+" — "+item.text.slice(0,900))
+  ].join("\n").slice(0,5000);
   $("coordObjective").focus();
-  $("videoResearchStatus").textContent="Task drafts prepared in the Racing 4-AI coordinator. Review the objective, context and evidence, then start the coordinator yourself; nothing has been submitted automatically.";
+  $("videoResearchStatus").textContent="Observations, hypotheses, experiment proposals and task drafts prepared for independent 4-AI review. Review the evidence and proposals, then start the coordinator yourself; nothing is submitted or implemented automatically.";
 }
 
 async function runResearch(){const query=$("researchQuery").value.trim();const targetUrl=$("researchUrl").value.trim();if(!query&&!targetUrl){$("researchStatus").textContent="Enter a research question or a start URL.";return}const button=$("researchRun");button.disabled=true;$("researchStatus").textContent="E.V.O. is searching, inspecting accessible sources and preserving evidence…";try{const result=await call("/research","POST",{query,targetUrl,maxPages:12,maxTextChars:12000});$("researchResult").textContent=JSON.stringify(result,null,2);$("researchStatus").textContent="Research complete · "+result.limits.pagesVisited+" pages · "+result.limits.totalTextChars+" text characters · "+result.errors.length+" access/navigation errors."}catch(e){$("researchStatus").textContent="Research did not complete";$("researchResult").textContent=e.message||String(e)}finally{button.disabled=false}}
