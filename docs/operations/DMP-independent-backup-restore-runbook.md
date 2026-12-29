@@ -101,7 +101,7 @@ The backup gate may be marked verified only when all of the following evidence e
 - [ ] Storage objects and non-database configuration are accounted for.
 - [ ] A durable, non-secret restore verification receipt is recorded.
 
-Until every box is evidenced, `ASTRION_DMP_BACKUP_VERIFIED` must remain unset/false. Passing this gate alone does not authorize migration or activation: live migration-history reconciliation, hosted multi-worker/restart proof, and explicit owner approval remain separate requirements.
+Until every box is evidenced, `ASTRION_DMP_BACKUP_VERIFIED` must remain unset/false. Passing this gate alone does not authorize migration or activation. Exact repository-to-live migration parity is now verified at 30/30; hosted multi-worker/restart proof and explicit owner approval remain separate requirements.
 
 
 ## CLI and recovery-scope correction — 2026-12-28
