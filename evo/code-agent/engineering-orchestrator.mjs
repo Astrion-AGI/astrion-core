@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { validateCodeTask } from "./write-policy.mjs";
-import { createEvolutionaryResearchRun, assertEvolutionaryResearchIntegrity } from "./evolutionary-research-engine.mjs";
+import { createEvolutionaryResearchRun, recordResearchEvidence, assertEvolutionaryResearchIntegrity } from "./evolutionary-research-engine.mjs";
 const TASK_ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const STATES = new Set([
   "queued", "inspecting", "planning", "awaiting_approval", "executing",
@@ -42,13 +42,21 @@ export function createEngineeringTask({ taskId, objective, requestedBy, reposito
   if (!/^[A-Za-z0-9._/-]+$/.test(ref) || ref.includes("..") || ref.startsWith("-")) throw new Error("Base ref is unsafe.");
   const cleanObjective = text(objective, "Objective", 1000);
   const cleanOwner = text(requestedBy, "Requesting owner", 128);
-  const evolutionaryResearchRun = createEvolutionaryResearchRun({
+  let evolutionaryResearchRun = createEvolutionaryResearchRun({
     runId: "eirp-" + createHash("sha256").update(taskId).digest("hex").slice(0, 20),
     missionId: taskId,
     objective: cleanObjective,
     ownerId: cleanOwner,
     createdAt
   });
+  evolutionaryResearchRun = recordResearchEvidence(evolutionaryResearchRun, {
+    id: "owner-request",
+    kind: "user_input",
+    sourceRef: "owner-request:" + taskId,
+    summary: cleanObjective,
+    sha256: createHash("sha256").update(cleanObjective).digest("hex"),
+    observedAt: createdAt
+  }, { actor: cleanOwner, at: createdAt });
   return {
     schemaVersion: 1,
     taskId,

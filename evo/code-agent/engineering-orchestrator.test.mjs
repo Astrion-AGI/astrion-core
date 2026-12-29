@@ -35,6 +35,9 @@ test("creates a serializable owner-scoped task with an auditable initial event",
   assert.equal(task.evolutionaryResearchRun.stage, "learn");
   assert.equal(task.evolutionaryResearchRun.missionId, taskId);
   assert.equal(task.evolutionaryResearchRun.ownerId, owner);
+  assert.equal(task.evolutionaryResearchRun.evidence.length, 1);
+  assert.equal(task.evolutionaryResearchRun.evidence[0].kind, "user_input");
+  assert.equal(task.evolutionaryResearchRun.evidence[0].sourceRef, "owner-request:" + taskId);
 });
 
 test("attaches append-only EIRP progress to the same owner-bound engineering task", () => {
@@ -51,7 +54,7 @@ test("attaches append-only EIRP progress to the same owner-bound engineering tas
   research = advanceEvolutionaryResearchStage(research, { to: "understand", actor: "worker", at });
   task = attachEngineeringResearchRun(task, research, { actor: "worker", at });
   assert.equal(task.evolutionaryResearchRun.stage, "understand");
-  assert.equal(task.evolutionaryResearchRun.evidence.length, 1);
+  assert.equal(task.evolutionaryResearchRun.evidence.length, 2);
   assert.equal(task.revision, 1);
   assert.equal(task.events.at(-1).message.includes("EIRP research revision"), true);
 });
@@ -74,6 +77,11 @@ test("rejects cross-mission, cross-owner and rewritten EIRP research histories",
     id: "fork-evidence-001", kind: "user_input", sourceRef: "forked-request",
     summary: "A deliberately rewritten branch of the mission history.",
     sha256: "d".repeat(64), observedAt: at
+  }, { actor: owner, at });
+  fork = recordResearchEvidence(fork, {
+    id: "fork-evidence-002", kind: "user_input", sourceRef: "forked-request-amended",
+    summary: "A second event advances the rewritten history beyond the original run.",
+    sha256: "e".repeat(64), observedAt: at
   }, { actor: owner, at });
   assert.throws(() => attachEngineeringResearchRun(task, fork, { actor: "worker", at }), /history cannot be rewritten/);
   const tampered = structuredClone(task.evolutionaryResearchRun);
