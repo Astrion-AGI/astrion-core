@@ -58,24 +58,27 @@ BEGIN
   END IF;
 
   IF p_instance_id IS NULL
-     OR p_worker_kind NOT IN ('codespace', 'hosted_controller')
-     OR p_runtime_name NOT IN ('github_actions', 'codespaces', 'local_supervised')
-     OR p_status NOT IN ('online', 'degraded', 'offline')
+     OR p_worker_kind IS NULL OR p_worker_kind NOT IN ('codespace', 'hosted_controller')
+     OR p_runtime_name IS NULL OR p_runtime_name NOT IN ('github_actions', 'codespaces', 'local_supervised')
+     OR p_status IS NULL OR p_status NOT IN ('online', 'degraded', 'offline')
      OR p_capabilities IS NULL
      OR jsonb_typeof(p_capabilities) <> 'array'
      OR jsonb_array_length(p_capabilities) > 32
      OR octet_length(p_capabilities::text) > 2000
-     OR EXISTS (
-       SELECT 1 FROM jsonb_array_elements(p_capabilities) AS item
-       WHERE jsonb_typeof(item) <> 'string'
-          OR length(item #>> '{}') = 0
-          OR length(item #>> '{}') > 64
-     )
      OR p_current_load IS NULL OR p_current_load < 0 OR p_current_load > 32
      OR p_max_concurrency IS NULL OR p_max_concurrency < 1 OR p_max_concurrency > 32
      OR p_metadata IS NULL OR jsonb_typeof(p_metadata) <> 'object'
      OR octet_length(p_metadata::text) > 1500 THEN
     RAISE EXCEPTION 'invalid E.V.O. worker instance heartbeat';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(p_capabilities) AS item
+    WHERE jsonb_typeof(item) <> 'string'
+       OR length(item #>> '{}') = 0
+       OR length(item #>> '{}') > 64
+  ) THEN
+    RAISE EXCEPTION 'invalid E.V.O. worker capabilities';
   END IF;
 
   INSERT INTO private.evo_worker_instances (
