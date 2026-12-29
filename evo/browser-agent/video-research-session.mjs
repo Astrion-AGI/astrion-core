@@ -225,26 +225,37 @@ export async function captureYoutubeEmbedFrames({
   validateUrl, assertPublicResolution, blockWebSockets
 } = {}) {
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(String(videoId || ""))) return [];
-  let embedUrl;
-  try {
-    embedUrl = validateUrl("https://www.youtube-nocookie.com/embed/" + videoId + "?autoplay=0&controls=1&mute=1");
-    if (embedUrl.protocol !== "https:" || !["youtube-nocookie.com", "www.youtube-nocookie.com"].includes(embedUrl.hostname)) return [];
-    await assertPublicResolution(embedUrl.hostname);
-  } catch {
-    return [];
+  const candidates = [
+    "https://www.youtube-nocookie.com/embed/" + videoId + "?autoplay=1&controls=1&mute=1&playsinline=1",
+    "https://www.youtube.com/embed/" + videoId + "?autoplay=1&controls=1&mute=1&playsinline=1"
+  ];
+  for (const candidate of candidates) {
+    let embedUrl;
+    try {
+      embedUrl = validateUrl(candidate);
+      if (embedUrl.protocol !== "https:" || !["youtube-nocookie.com", "www.youtube-nocookie.com"].includes(embedUrl.hostname) && !["youtube.com", "www.youtube.com"].includes(embedUrl.hostname)) continue;
+      await assertPublicResolution(embedUrl.hostname);
+    } catch {
+      continue;
+    }
+    const page = await context.newPage();
+    if (typeof blockWebSockets === "function") blockWebSockets(page);
+    try {
+      const response = await page.goto(embedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+      if (!response?.ok()) continue;
+      const finalUrl = validateUrl(page.url());
+      if (!finalUrl || finalUrl.protocol !== "https:" || !isAllowedCaptionRedirect(embedUrl.hostname, finalUrl.hostname)) continue;
+      await assertPublicResolution(finalUrl.hostname);
+      await page.waitForTimeout?.(1800);
+      const frames = await captureFrames(page, durationSeconds, false, Math.min(3, maxFrames));
+      if (frames.length) return frames;
+    } catch {
+      // Try the other official public embed host; never bypass a blocked player.
+    } finally {
+      await page.close().catch(() => {});
+    }
   }
-  const page = await context.newPage();
-  if (typeof blockWebSockets === "function") blockWebSockets(page);
-  try {
-    const response = await page.goto(embedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
-    if (!response?.ok()) return [];
-    await page.waitForTimeout?.(1800);
-    return await captureFrames(page, durationSeconds, false, Math.min(3, maxFrames));
-  } catch {
-    return [];
-  } finally {
-    await page.close().catch(() => {});
-  }
+  return [];
 }
 
 export async function captureYoutubeThumbnail({
