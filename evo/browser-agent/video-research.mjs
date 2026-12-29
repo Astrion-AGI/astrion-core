@@ -64,7 +64,7 @@ export function parseVimeoPlayerConfig(source) {
   const progressive = Array.isArray(files.progressive) ? files.progressive : [];
   const media = progressive
     .filter(item => item && typeof item.url === "string" && item.url.startsWith("https://") &&
-      (!item.mime || /^video\\/mp4$/i.test(String(item.mime))))
+      (!item.mime || String(item.mime).toLowerCase() === "video/mp4"))
     .map(item => ({
       url: item.url,
       width: Number(item.width) || 0,
