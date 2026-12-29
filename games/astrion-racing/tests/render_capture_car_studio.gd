@@ -93,6 +93,18 @@ func _capture_studio() -> void:
 
 	for view_name in ["front", "side", "rear", "top"]:
 		studio.call("_set_view", view_name)
+		if view_name == "front" and studio.camera.position.z >= studio.camera_target.z:
+			push_error("ASTRION car studio render failed: FRONT preset is not looking toward the vehicle nose.")
+			quit(1)
+			return
+		if view_name == "side" and studio.camera.position.x <= studio.camera_target.x:
+			push_error("ASTRION car studio render failed: SIDE preset is not a side-on view.")
+			quit(1)
+			return
+		if view_name == "rear" and studio.camera.position.z <= studio.camera_target.z:
+			push_error("ASTRION car studio render failed: REAR preset is not looking toward the vehicle tail.")
+			quit(1)
+			return
 		await process_frame
 		await process_frame
 		var view_image: Image = root.get_viewport().get_texture().get_image()
