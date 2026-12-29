@@ -29,7 +29,7 @@ BEGIN
 
   rows := public.evo_list_worker_instances();
   SELECT count(*) INTO count_hosted
-  FROM jsonb_array_elements(rows) item
+  FROM jsonb_array_elements(rows) AS elements(item)
   WHERE item->>'workerKind' = 'hosted_controller'
     AND item->>'status' = 'online';
 
