@@ -366,7 +366,7 @@ export async function runVideoResearchSession({
         isLive: Boolean(youtube?.isLive || Number(signals.videoState?.duration) === Infinity),
         thumbnail: signals.image || signals.oembed?.thumbnail_url || "",
         captionLanguages: (youtube?.captionTracks || []).map(track => ({ languageCode: track.languageCode, name: track.name })),
-        playerDiagnostics: { videoState: signals.videoState, iframeCount: page.frames?.().length || 1, frameUrls: (page.frames?.() || []).slice(0, 12).map(frame => String(frame.url()).slice(0, 240)) }
+        playerDiagnostics: { videoState: signals.videoState, iframeCount: page.frames?.().length || 1, frameUrls: (page.frames?.() || []).slice(0, 12).map(frame => String(typeof frame.url === "function" ? frame.url() : "").slice(0, 240)) }
       };
       let captionResult = { status: "not_available", transcript: null };
       const selectedCaptionTrack = selectPreferredCaptionTrack(youtube?.captionTracks || []) || (
