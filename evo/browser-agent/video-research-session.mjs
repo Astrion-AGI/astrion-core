@@ -309,9 +309,10 @@ export async function runVideoResearchSession({
         : await readPageSignals(page);
       const botChallenge = /sign in to confirm you(?:'|’)re not a bot|confirm you(?:'|’)re not a bot/i;
       let platformChallengeSeen = target.platform === "youtube" && botChallenge.test(initialSignals.bodyText || "");
-      const originalYoutubeTitle = target.platform === "youtube"
+      const originalYoutubeTitleCandidate = target.platform === "youtube"
         ? (parseYoutubePlayerResponse(initialSignals.playerResponse)?.title || String(initialSignals.title || "").trim().slice(0, 300))
         : "";
+      const originalYoutubeTitle = /^youtube$/i.test(originalYoutubeTitleCandidate) ? "" : originalYoutubeTitleCandidate;
       if (platformChallengeSeen) {
         // Try the official privacy-enhanced embed endpoint once. This is not a
         // challenge bypass: if YouTube still requires verification, stop safely.
