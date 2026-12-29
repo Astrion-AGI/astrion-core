@@ -92,14 +92,15 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   assert.equal(result.videos[0].transcriptStatus, "available");
   assert.equal(result.transcripts[0].text, "Brake before the apex");
   assert.equal(result.transcripts[0].sha256, createHash("sha256").update("Brake before the apex", "utf8").digest("hex"));
-  assert.equal(result.frameEvidence[0].frameCount, 3);
-  assert.equal(result.frameEvidence[0].frames.length, 3);
+  assert.equal(result.frameEvidence[0].frameCount, 24);
+  assert.equal(result.frameEvidence[0].frames.length, 24);
   assert.ok(result.frameEvidence[0].frames.every(item => /^[a-f0-9]{64}$/.test(item.sha256)));
   assert.equal(result.evidenceManifest.hashAlgorithm, "sha256");
-  assert.equal(result.evidenceManifest.items.length, 5);
+  assert.equal(result.evidenceManifest.items.length, 26);
   assert.ok(result.evidenceManifest.items.every(item => /^[a-f0-9]{64}$/.test(item.sha256)));
-  assert.equal(result.evidenceManifest.items.filter(item => item.type === "video_frame").length, 3);
-  assert.equal(result.analysis.status, "not_configured");
+  assert.equal(result.evidenceManifest.items.filter(item => item.type === "video_frame").length, 24);
+  assert.equal(result.frameSampling.sessionLimit, 24);
+  assert.equal(result.frameSampling.visionBatchSize, 6);\n  assert.equal(result.analysis.status, "not_configured");
   assert.equal(result.tasks.length, 0);
 });
 
