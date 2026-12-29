@@ -1,5 +1,6 @@
 -- Per-instance registry integration tests. Run after all migrations on isolated PostgreSQL.
 BEGIN;
+INSERT INTO public.memberships(user_id,role) VALUES ('11111111-1111-4111-8111-111111111111','owner') ON CONFLICT DO NOTHING;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
 
 DO $$
