@@ -122,7 +122,7 @@ async function api(pathname, method = "GET", payload) {
   const token = (await readFile(TOKENFILE, "utf8")).trim();
   if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("E.V.O. internal API token is missing or invalid.");
   const headers = { authorization: "Bearer " + token, accept: "application/json" };
-  const timeoutMs = pathname === "/video-research" ? 150000 : 40000;
+  const timeoutMs = pathname === "/video-research" ? 210000 : 40000;
   const options = { method, headers, signal: AbortSignal.timeout(timeoutMs) };
   if (payload !== undefined) {
     headers["content-type"] = "application/json";
