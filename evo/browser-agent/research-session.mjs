@@ -161,7 +161,8 @@ export async function runResearchSession({
           contentMode: isHtml ? "html" : "text",
           discoveredFrom: next.source,
           discoveredBySearchEngine: next.searchEngine || null,
-          discoveredByLinkText: next.anchorText || null
+          discoveredByLinkText: next.anchorText || null,
+          discoveredLinks: snapshot.links.slice(0, 80).map(link => ({ text: String(link.text || "").slice(0, 160), url: String(link.url || "").slice(0, 2048) }))
         };
         pages.push(record);
         totalTextChars += snapshot.text.length;
