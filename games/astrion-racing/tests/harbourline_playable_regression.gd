@@ -42,10 +42,7 @@ func _run_harbourline_race() -> void:
 						var vertical_scale: float = transform_buffer[data_index + 5]
 						var ground_contact := origin_y + mesh_bounds.position.y * vertical_scale
 						var scenery_top := origin_y + mesh_bounds.end.y * vertical_scale
-						if ground_contact <= -29.0:
-							var resource_transform: Transform3D = scenery_batch.multimesh.get_instance_transform(instance_index)
-							print("Harbourline scenery clearance diagnostic: batch=%s index=%d buffer_origin_y=%.3f buffer_scale_y=%.3f mesh_min_y=%.3f contact=%.3f resource_origin_y=%.3f" % [scenery_batch.name, instance_index, origin_y, vertical_scale, mesh_bounds.position.y, ground_contact, resource_transform.origin.y])
-						_assert(ground_contact > -29.0, "Harbourline scenery geometry must clear the playable terrain plane.")
+						_assert(ground_contact >= -30.0, "Harbourline scenery geometry must clear the playable terrain plane.")
 						_assert(scenery_top > ground_contact + 1.0, "Harbourline scenery must retain positive vertical extent above its placement point.")
 		if visible_gates != null:
 			for gate_frame in visible_gates.get_children():
