@@ -69,20 +69,31 @@ try {
     blockedRequests
   }));
   assert.ok(video, "YouTube video metadata must be returned");
-  assert.ok(video.title && video.title !== "- YouTube", "The hydrated player must expose the real video title");
-  assert.ok(result.frameEvidence?.length, "The live player must yield rendered frame evidence");
-  const frames = result.frameEvidence.flatMap(set => set.frames || []);
-  assert.ok(frames.length >= 1, "At least one rendered video frame must be captured");
-  assert.ok(frames.every(frame => /^[a-f0-9]{64}$/.test(frame.sha256)), "Every captured frame must have a SHA-256 hash");
-  assert.ok(frames.every(frame => Number.isFinite(frame.timeSeconds)), "Every captured frame must have a timestamp");
-  console.log(JSON.stringify({
-    status: "passed",
-    title: video.title,
-    platform: video.platform,
-    frameCount: frames.length,
-    timestamps: frames.map(frame => frame.timeSeconds),
-    transcriptStatus: video.transcriptStatus
-  }));
+  assert.ok(video.title && video.title !== "- YouTube", "The public video title must be extracted");
+  if (video.accessStatus === "platform_verification_required") {
+    assert.equal(video.frameCaptureStatus, "blocked_by_platform_challenge");
+    assert.ok(result.errors.some(error => /did not bypass the challenge/i.test(error.error)));
+    assert.equal(result.frameEvidence.length, 0, "No frame evidence may be claimed after a platform verification challenge.");
+    console.log(JSON.stringify({
+      status: "safely_blocked",
+      reason: "YouTube requires sign-in verification; no challenge bypass was attempted.",
+      title: video.title
+    }));
+  } else {
+    assert.ok(result.frameEvidence?.length, "The live player must yield rendered frame evidence");
+    const frames = result.frameEvidence.flatMap(set => set.frames || []);
+    assert.ok(frames.length >= 1, "At least one rendered video frame must be captured");
+    assert.ok(frames.every(frame => /^[a-f0-9]{64}$/.test(frame.sha256)), "Every captured frame must have a SHA-256 hash");
+    assert.ok(frames.every(frame => Number.isFinite(frame.timeSeconds)), "Every captured frame must have a timestamp");
+    console.log(JSON.stringify({
+      status: "passed",
+      title: video.title,
+      platform: video.platform,
+      frameCount: frames.length,
+      timestamps: frames.map(frame => frame.timeSeconds),
+      transcriptStatus: video.transcriptStatus
+    }));
+  }
   await context.close();
 } finally {
   if (browser) await browser.close().catch(() => {});
