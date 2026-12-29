@@ -125,7 +125,7 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
   }
 }
 
-async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 3) {
+async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 3, allowShortVideos = false) {
   if (maxFrames <= 0) return [];
   let locator = null;
   for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 7)) {
@@ -165,9 +165,12 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
     })).catch(() => null);
   }
   if (!state || state.readyState < 2) return [];
+  const duration = durationSeconds || state.duration;
   const times = isLive || state.seekableCount < 1
     ? [state.currentTime]
-    : sampleVideoFrameTimes(durationSeconds || state.duration, maxFrames);
+    : allowShortVideos && Number.isFinite(duration) && duration > 0 && duration < 8
+      ? Array.from({ length: Math.max(1, Math.min(3, maxFrames)) }, (_, index, list) => Number((duration * (index + 1) / (list.length + 1)).toFixed(2)))
+      : sampleVideoFrameTimes(duration, maxFrames);
   const frames = [];
   for (const time of times) {
     try {
@@ -237,7 +240,7 @@ async function captureDirectHtml5Frames({
     if (!state || state.readyState < 2 || state.width < 1 || state.height < 1) {
       return { frames: [], durationSeconds: state?.duration || 0, reason: "direct_media_not_playable" };
     }
-    const frames = await captureFrames(page, state.duration, false, Math.min(3, maxFrames));
+    const frames = await captureFrames(page, state.duration, false, Math.min(3, maxFrames), true);
     return { frames, durationSeconds: state.duration, reason: frames.length ? "captured" : "direct_media_frame_capture_failed" };
   } catch {
     return { frames: [], durationSeconds: 0, reason: "direct_media_playback_error" };
