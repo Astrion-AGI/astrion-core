@@ -86,6 +86,7 @@ let cycleFailedCount = 0;
 let cycleLastCommandId = null;
 let cycleLastError = null;
 let cycleReceiptStarted = false;
+let cycleFinalStatus = "completed";
 const cycleRunId = String(process.env.GITHUB_RUN_ID || WORKER_INSTANCE_ID).slice(0, 128);
 const cycleWorkerSlot = String(process.env.ASTRION_WORKER_SLOT || "default").slice(0, 64);
 let healthCycleStartedAt = Date.now();
@@ -680,10 +681,14 @@ try {
     }
   }
   console.log("ASTRION E.V.O. hosted worker reached its safe stop window; no new command will be claimed.");
+} catch (error) {
+  cycleFinalStatus = "failed";
+  cycleLastError = String(error?.message || error).replace(/\\s+/g, " ").slice(0, 500);
+  throw error;
 } finally {
   if (cycleReceiptStarted) {
     try {
-      const receiptSaved = await recordWorkerCycleReceipt("completed");
+      const receiptSaved = await recordWorkerCycleReceipt(cycleFinalStatus);
       if (receiptSaved !== true) throw new Error("E.V.O. worker cycle receipt finalization was rejected.");
     } catch (error) {
       console.error("E.V.O. durable worker-cycle receipt could not be finalized:", String(error?.message || error).slice(0, 200));
