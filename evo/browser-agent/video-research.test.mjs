@@ -120,6 +120,47 @@ test("free vision route refuses unconfirmed or paid configuration before network
   assert.equal(called, false);
 });
 
+test("labels thumbnail-only visual analysis as static evidence, not a sampled frame", async () => {
+  let sentPayload = null;
+  const result = await requestFreeVisionAnalysis({
+    prompt: buildGameplayAnalysisPrompt({ query: "Review the hero car presentation", videos: [], transcripts: [] }),
+    frames: [{
+      dataUrl: "data:image/jpeg;base64,AA==",
+      videoUrl: "https://www.youtube.com/watch?v=abcDEF12345",
+      videoTitle: "Public car showcase",
+      timeSeconds: null,
+      evidenceType: "thumbnail",
+      sha256: "b".repeat(64)
+    }],
+    env: {
+      ASTRION_OPENROUTER_API_KEY: "free-test-key",
+      ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
+      ASTRION_OPENROUTER_VISION_MODEL: "google/gemma-4-31b-it:free"
+    },
+    fetchImpl: async (_url, options) => {
+      sentPayload = JSON.parse(options.body);
+      return {
+        ok: true,
+        async json() {
+          return { choices: [{ message: { content: JSON.stringify({
+            summary: "Static thumbnail appearance only",
+            visualObservations: [],
+            gameplayObservations: [],
+            originalDesignLessons: [],
+            tasks: []
+          }) } }] };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.mode, "thumbnail_evidence");
+  const content = sentPayload.messages[1].content;
+  assert.equal(content.filter(part => part.type === "image_url").length, 1);
+  assert.match(content[1].text, /Video thumbnail \(not a sampled video frame\)/);
+  assert.match(content[1].text, /SHA-256 b{64}/);
+});
+
 test("sends six labeled visual evidence frames only through a confirmed free model", async () => {
   let sentPayload = null;
   const frames = Array.from({ length: 6 }, (_, index) => ({
