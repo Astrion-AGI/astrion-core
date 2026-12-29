@@ -14,6 +14,7 @@ const manifest = {
   name: "com.astrion.evo_bridge",
   description: "ASTRION E.V.O. supervised native bridge",
   path: process.execPath,
+  args: [hostPath],
   type: "stdio",
   allowed_origins: ["chrome-extension://" + extensionId + "/"]
 };
