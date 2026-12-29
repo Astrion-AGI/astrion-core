@@ -35,6 +35,7 @@ const KEY = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPA
 const MAX_RUNTIME_MS = getWorkerRuntimeMs(process.env.ASTRION_WORKER_MAX_RUNTIME_MS);
 const WORKER_KIND = process.env.ASTRION_WORKER_KIND === "hosted_controller" ? "hosted_controller" : "codespace";
 const CLAIM_RPC = getWorkerClaimRpc(WORKER_KIND);
+const WORKER_INSTANCE_ID = randomUUID();
 const POLL_INTERVAL_MS = 2000;
 if (!BASE.startsWith("https://") || !KEY) {
   console.error("E.V.O. control bridge disabled: Supabase URL or service-role secret is missing.");
@@ -480,6 +481,17 @@ async function execute(row) {
   }
 }
 
+async function completeHostedCommand(id, result, error, retryable) {
+  try {
+    return await request("rpc/evo_complete_controller_command", {
+      p_id: id, p_instance_id: WORKER_INSTANCE_ID, p_result: result, p_error: error, p_retryable: retryable
+    });
+  } catch (failure) {
+    if (!/PGRST202|evo_complete_controller_command/.test(String(failure?.message || failure))) throw failure;
+    return request("rpc/evo_complete_command", { p_id: id, p_result: result, p_error: error, p_retryable: retryable });
+  }
+}
+
 console.log("ASTRION E.V.O. bounded hosted control worker started.");
 const workerStartedAt = Date.now();
 healthCycleStartedAt = workerStartedAt;
@@ -494,10 +506,10 @@ for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingD
 const WORKER_RUNTIME = WORKER_KIND === "hosted_controller" ? "github_actions" : "codespaces";
 const WORKER_CAPABILITIES = WORKER_KIND === "hosted_controller"
   ? ["browser.navigate", "browser.inspect", "web.research", "video.research", "github.read", "engineering.dispatch"]
-  : ["browser.navigate", "browser.inspect", "workspace.read", "workspace.test", "workspace.propose"];
+  : ["browser.navigate", "browser.inspect", "workspace.read", "workspace.test", "workspace.propose", "workspace.test"];
 const stopPresenceHeartbeat = startWorkerHeartbeat({
   workerKind: WORKER_KIND,
-  instanceId: randomUUID(),
+  instanceId: WORKER_INSTANCE_ID,
   runtimeName: WORKER_RUNTIME,
   capabilities: WORKER_CAPABILITIES,
   maxConcurrency: 1,
@@ -532,7 +544,17 @@ try {
   while (!shuttingDown && !shouldStopBeforeClaim(workerStartedAt, Date.now(), MAX_RUNTIME_MS)) {
     try {
       await writeHealthHeartbeat();
-      const claimed = await request(CLAIM_RPC, {});
+      let claimed;
+      if (WORKER_KIND === "hosted_controller") {
+        try {
+          claimed = await request("rpc/evo_claim_controller_command", { p_instance_id: WORKER_INSTANCE_ID });
+        } catch (error) {
+          if (!/PGRST202|evo_claim_controller_command/.test(String(error?.message || error))) throw error;
+          claimed = await request(CLAIM_RPC, {});
+        }
+      } else {
+        claimed = await request(CLAIM_RPC, {});
+      }
       persistentStoreVerified = true;
       const row = Array.isArray(claimed) ? claimed[0] : claimed;
       if (!row) {
@@ -553,7 +575,15 @@ try {
       }
       const stopLeaseHeartbeat = startCommandLeaseHeartbeat({
         commandId: row.id,
-        renew: async id => request("rpc/evo_heartbeat_command", { p_id: id }),
+        renew: async id => {
+          if (WORKER_KIND !== "hosted_controller") return request("rpc/evo_heartbeat_command", { p_id: id });
+          try {
+            return await request("rpc/evo_heartbeat_controller_command", { p_id: id, p_instance_id: WORKER_INSTANCE_ID });
+          } catch (error) {
+            if (!/PGRST202|evo_heartbeat_controller_command/.test(String(error?.message || error))) throw error;
+            return request("rpc/evo_heartbeat_command", { p_id: id });
+          }
+        },
         onLeaseLost: () => console.error("E.V.O. command lease was lost; completion will be accepted only if this worker still owns the running row."),
         onError: error => console.error("E.V.O. command lease heartbeat failed:", String(error?.message || error).slice(0, 200))
       });
@@ -562,7 +592,9 @@ try {
           activeLeases = 1;
           await writeHealthHeartbeat();
           const result = await execute(row);
-          const completed = await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
+          const completed = WORKER_KIND === "hosted_controller"
+            ? await completeHostedCommand(row.id, result, null, false)
+            : await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
           if (completed !== true) console.error("E.V.O. command completion was rejected; the lease may have expired or been recovered.");
           activeLeases = 0;
           persistentStoreVerified = true;
@@ -578,7 +610,9 @@ try {
           }
         } catch (error) {
           const message = String(error?.message || error).slice(0, 500);
-          const completed = await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
+          const completed = WORKER_KIND === "hosted_controller"
+            ? await completeHostedCommand(row.id, null, message, isRetryableControlFailure(row.command, error))
+            : await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
           if (completed !== true) console.error("E.V.O. command failure could not be recorded because its lease is no longer active.");
           activeLeases = 0;
           persistentStoreVerified = true;
