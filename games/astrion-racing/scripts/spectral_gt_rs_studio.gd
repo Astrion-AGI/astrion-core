@@ -385,6 +385,10 @@ func _add_focus_button(layer: CanvasLayer, label_text: String, at: Vector2, node
 
 func _focus_component(node_name: String, radius: float, focus_yaw: float, focus_pitch: float) -> void:
 	var model := inspection_root.get_node_or_null("Spectral_GT_RS_Model")
+	for headrest_name in ["Driver_Headrest", "Passenger_Headrest"]:
+		var headrest := model.find_child(headrest_name, true, false) as Node3D
+		if headrest != null:
+			headrest.position.y -= 0.28
 	if model == null:
 		return
 	var component := model.find_child(node_name, true, false) as Node3D
