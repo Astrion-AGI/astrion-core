@@ -193,7 +193,7 @@ try {
         contentType,
         contentMode: isHtml ? "html" : "text",
         discoveredFrom: next.source,
-        discoveredBySearchEngine: next.searchEngine || null,
+        discoveredBySearchEngine: searchEngine || null,
         discoveredByLinkText: next.anchorText || null
       };
       pages.push(pageRecord);
