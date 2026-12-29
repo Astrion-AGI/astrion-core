@@ -20,6 +20,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
+import java.io.ByteArrayOutputStream
 class CaptureService:Service(){
  private var projection:MediaProjection?=null
  private var display:VirtualDisplay?=null
@@ -53,8 +54,14 @@ class CaptureService:Service(){
     val plane=image.planes[0];val paddedWidth=image.width+(plane.rowStride-plane.pixelStride*image.width)/plane.pixelStride
     val padded=Bitmap.createBitmap(paddedWidth,image.height,Bitmap.Config.ARGB_8888);padded.copyPixelsFromBuffer(plane.buffer)
     val bitmap=Bitmap.createBitmap(padded,0,0,image.width,image.height);padded.recycle()
-    val dir=File(cacheDir,"frames").apply{mkdirs()};val file=File(dir,"frame_${count+1}.jpg")
-    FileOutputStream(file).use{bitmap.compress(Bitmap.CompressFormat.JPEG,60,it)};bitmap.recycle();frames.add(file);count++
+    val scale=minOf(1f,960f/bitmap.width)
+    val scaled=if(scale<1f)Bitmap.createScaledBitmap(bitmap,(bitmap.width*scale).toInt(),(bitmap.height*scale).toInt(),true) else bitmap
+    if(scaled!==bitmap)bitmap.recycle()
+    val output=ByteArrayOutputStream();var quality=48
+    do{output.reset();scaled.compress(Bitmap.CompressFormat.JPEG,quality,output);quality-=5}while(output.size()>390000&&quality>=28)
+    scaled.recycle()
+    if(output.size()<=400000){val dir=File(cacheDir,"frames").apply{mkdirs()};val file=File(dir,"frame_${count+1}.jpg")
+     FileOutputStream(file).use{it.write(output.toByteArray())};frames.add(file);count++}
     if(count>=6)finishCapture()
    }finally{image.close()}
   },handler)
