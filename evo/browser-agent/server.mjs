@@ -592,7 +592,9 @@ const server = http.createServer(async (req, res) => {
           totalFrameChars += frame.dataUrl.length;
           const encoded = frame.dataUrl.slice(frame.dataUrl.indexOf(",") + 1);
           const bytes = Buffer.from(encoded, "base64");
-          if (bytes.length > 400000 || crypto.createHash("sha256").update(bytes).digest("hex") !== frame.sha256.toLowerCase()) throw new Error("Frame evidence hash or size did not match.");
+          const jpeg = frame.dataUrl.startsWith("data:image/jpeg;") && bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+          const png = frame.dataUrl.startsWith("data:image/png;") && bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+          if (bytes.length > 400000 || (!jpeg && !png) || crypto.createHash("sha256").update(bytes).digest("hex") !== frame.sha256.toLowerCase()) throw new Error("Frame evidence image signature, hash or size did not match.");
           return { ...frame };
         });
         if (totalFrameChars > 2400000) throw new Error("Frame evidence exceeds the 2.4 MB limit.");
