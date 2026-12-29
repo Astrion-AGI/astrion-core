@@ -56,6 +56,37 @@ BEGIN
     RAISE EXCEPTION 'Two same-kind worker instances were not independently visible.';
   END IF;
 
+  -- Capability-aware routing: the video worker cannot claim a browser command.
+  INSERT INTO private.evo_control_commands (command, payload)
+  VALUES ('navigate', '{"url":"https://example.com"}'::jsonb);
+
+  IF public.evo_claim_controller_command(b) IS NOT NULL THEN
+    RAISE EXCEPTION 'Worker without browser.navigate claimed the command.';
+  END IF;
+
+  DECLARE
+    claimed_command jsonb;
+    command_id uuid;
+  BEGIN
+    claimed_command := public.evo_claim_controller_command(a);
+    IF claimed_command IS NULL THEN
+      RAISE EXCEPTION 'Eligible browser worker did not claim the command.';
+    END IF;
+    command_id := (claimed_command->>'id')::uuid;
+
+    IF public.evo_complete_controller_command(
+      command_id, b, '{"wrongWorker":true}'::jsonb, NULL, false
+    ) THEN
+      RAISE EXCEPTION 'Non-owner worker completed another worker lease.';
+    END IF;
+
+    IF NOT public.evo_complete_controller_command(
+      command_id, a, '{"ok":true}'::jsonb, NULL, false
+    ) THEN
+      RAISE EXCEPTION 'Owning worker could not complete its command.';
+    END IF;
+  END;
+
   IF NOT public.evo_record_worker_instance_heartbeat(
     a, 'hosted_controller', 'github_actions', 'offline',
     '["browser.navigate","github.read"]'::jsonb, 0, 2,
