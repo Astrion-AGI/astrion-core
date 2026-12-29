@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import os from "node:os";
+import path from "node:path";
+import { createInterface } from "node:readline/promises";
+import { stdin, stdout } from "node:process";
 import { chromium } from "playwright";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 import { validatePublicUrl, assertPublicResolution, isBrowserInternalUrl } from "./network-policy.mjs";
@@ -6,19 +10,20 @@ import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard
 import { runVideoResearchSession } from "./video-research-session.mjs";
 
 const targetUrl = process.env.ASTRION_LIVE_VIDEO_TEST_URL || "https://youtu.be/B3PyUUN703A";
+const headed = process.env.ASTRION_VIDEO_SMOKE_HEADED === "1";
+const manualRetry = headed && process.env.ASTRION_VIDEO_SMOKE_MANUAL_RETRY === "1";
+const profile = process.env.ASTRION_VIDEO_SMOKE_PROFILE || path.join(os.homedir(), ".astrion", "video-smoke-profile");
 const proxy = createPinnedConnectProxy();
 await new Promise((resolve, reject) => {
   proxy.once("error", reject);
   proxy.listen(0, "127.0.0.1", resolve);
 });
-let browser;
+let context;
 try {
-  browser = await chromium.launch({
-    headless: true,
+  context = await chromium.launchPersistentContext(profile, {
+    headless: !headed,
     args: ["--no-sandbox", "--disable-background-networking", "--disable-sync", "--no-first-run", "--disable-webrtc"],
-    proxy: { server: "http://127.0.0.1:" + proxy.address().port, bypass: "<-loopback>" }
-  });
-  const context = await browser.newContext({
+    proxy: { server: "http://127.0.0.1:" + proxy.address().port, bypass: "<-loopback>" },
     ...INTERACTIVE_CONTEXT_POLICY,
     viewport: { width: 1280, height: 800 }
   });
@@ -43,7 +48,7 @@ try {
       await route.abort("blockedbyclient");
     }
   });
-  const result = await runVideoResearchSession({
+  const runResearch = () => runVideoResearchSession({
     context,
     targetUrl,
     maxVideos: 1,
@@ -53,13 +58,23 @@ try {
       console.log("E.V.O. live browser state", JSON.stringify({
         pageClosed: page.isClosed(),
         contextPages: context.pages().length,
-        browserConnected: browser.isConnected()
+        browserConnected: context.browser()?.isConnected() ?? true
       }));
       blockPageWebSockets(page);
     },
     env: {},
     discover: async () => ({ pages: [], limits: { pagesVisited: 0 } })
   });
+  let result = await runResearch();
+  if (manualRetry && result.videos?.[0]?.accessStatus === "platform_verification_required") {
+    const rl = createInterface({ input: stdin, output: stdout });
+    try {
+      await rl.question("E.V.O. is waiting for your manual action in the visible browser. If you choose, complete YouTube's normal sign-in/verification yourself, then press Enter to retry once. E.V.O. will not solve or bypass the challenge. ");
+    } finally {
+      rl.close();
+    }
+    result = await runResearch();
+  }
   const video = result.videos?.[0];
   console.log("E.V.O. live YouTube evidence", JSON.stringify({
     video,
@@ -129,6 +144,6 @@ try {
   }
   await context.close();
 } finally {
-  if (browser) await browser.close().catch(() => {});
+  if (context) await context.close().catch(() => {});
   await new Promise(resolve => proxy.close(resolve));
 }
