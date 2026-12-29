@@ -56,7 +56,7 @@ func bank_radians_at_progress(progress: float) -> float:
 
 func side_at_progress(progress: float) -> Vector3:
 	var tangent := tangent_at_progress(progress)
-	var flat_side := Vector3(tangent.z, 0.0, -tangent.x).normalized()
+	var flat_side := Vector3(-tangent.z, 0.0, tangent.x).normalized()
 	return flat_side.rotated(tangent, bank_radians_at_progress(progress)).normalized()
 
 func average_radius() -> float:
