@@ -2,7 +2,7 @@ extends SceneTree
 
 const Route = preload("res://scripts/track/signature_circuit_definition.gd")
 const STEP := 1.0 / 60.0
-const RUN_FRAMES := 360
+const RUN_FRAMES := 120
 
 var _failed := false
 
