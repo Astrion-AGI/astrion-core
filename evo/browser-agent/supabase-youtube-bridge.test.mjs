@@ -43,11 +43,11 @@ test("verifies OTP and returns tokens without persisting them", async () => {
     fetchImpl: async (url, options) => {
       assert.equal(url, config.supabaseUrl + "/auth/v1/verify");
       assert.deepEqual(JSON.parse(options.body), { email: "owner@example.com", token: "123456", type: "email" });
-      return new Response(JSON.stringify({ access_token: "a.b.c", refresh_token: "refresh-token-123456789", expires_in: 3600 }), { status: 200 });
+      return new Response(JSON.stringify({ access_token: "eyJhbGciOiJIUzI1NiJ9.payload.signature", refresh_token: "refresh-token-123456789", expires_in: 3600 }), { status: 200 });
     }
   });
   const session = await bridge.verifyOtp("owner@example.com", "123456");
-  assert.equal(session.accessToken, "a.b.c");
+  assert.equal(session.accessToken, "eyJhbGciOiJIUzI1NiJ9.payload.signature");
   assert.equal(session.refreshToken, "refresh-token-123456789");
   assert.equal(Object.keys(bridge).includes("session"), false);
 });
@@ -58,11 +58,11 @@ test("refreshes session through Supabase Auth", async () => {
     fetchImpl: async (url, options) => {
       assert.equal(url, config.supabaseUrl + "/auth/v1/token?grant_type=refresh_token");
       assert.deepEqual(JSON.parse(options.body), { refresh_token: "refresh-token-123456789" });
-      return new Response(JSON.stringify({ access_token: "new.a.token", refresh_token: "new-refresh-token-123456789", expires_in: 3600 }), { status: 200 });
+      return new Response(JSON.stringify({ access_token: "eyJhbGciOiJIUzI1NiJ9.newpayload.signature", refresh_token: "new-refresh-token-123456789", expires_in: 3600 }), { status: 200 });
     }
   });
   const session = await bridge.refreshSession("refresh-token-123456789");
-  assert.equal(session.accessToken, "new.a.token");
+  assert.equal(session.accessToken, "eyJhbGciOiJIUzI1NiJ9.newpayload.signature");
 });
 
 test("proxies only allowlisted YouTube operations with the user's JWT", async () => {
@@ -76,8 +76,8 @@ test("proxies only allowlisted YouTube operations with the user's JWT", async ()
       return new Response(JSON.stringify({ configured: true, connected: false }), { status: 200 });
     }
   });
-  assert.deepEqual(await bridge.youtube("status", "a.b.c"), { configured: true, connected: false });
-  await assert.rejects(bridge.youtube("admin", "a.b.c"), /Unsupported YouTube operation/);
+  assert.deepEqual(await bridge.youtube("status", "eyJhbGciOiJIUzI1NiJ9.payload.signature"), { configured: true, connected: false });
+  await assert.rejects(bridge.youtube("admin", "eyJhbGciOiJIUzI1NiJ9.payload.signature"), /Unsupported YouTube operation/);
 });
 
 test("rejects insecure Supabase endpoints and invalid access tokens", async () => {
