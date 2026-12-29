@@ -63,7 +63,7 @@ export async function requestGeminiYoutubeAnalysis({
   if (!apiKey || env.ASTRION_GEMINI_FREE_TIER_CONFIRMED !== "true") {
     return { status: "not_configured", analysis: null, message: "Gemini video analysis needs a server-side API key and explicit free-tier confirmation. No provider was called." };
   }
-  const model = String(env.ASTRION_GEMINI_VIDEO_MODEL || "gemini-2.5-flash").trim();
+  const model = String(env.ASTRION_GEMINI_VIDEO_MODEL || "gemini-3.8-flash").trim();
   if (!/^[A-Za-z0-9._-]{3,100}$/.test(model)) {
     return { status: "invalid_configuration", analysis: null, message: "The configured Gemini video model name is invalid." };
   }
@@ -89,7 +89,7 @@ export async function requestGeminiYoutubeAnalysis({
         ] }],
         generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 5000 }
       }),
-      signal: AbortSignal.timeout(120000)
+      signal: AbortSignal.timeout(180000)
     });
   } catch (error) {
     const timeout = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
