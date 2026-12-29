@@ -97,6 +97,22 @@ jobs:
           fi
           grep -F "ASTRION Racing regression checks passed" /tmp/godot-regression.log
 
+      - name: Validate interactive ASTRION hero-car studio
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/car_studio_regression.gd 2>&1 | tee /tmp/godot-car-studio.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Hero-car studio regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|CAR STUDIO REGRESSION' /tmp/godot-car-studio.log; then
+            echo "::error::Godot reported an ASTRION hero-car studio regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION car studio regression checks passed" /tmp/godot-car-studio.log
+
       - name: Validate deterministic TrackDefinition contract
         shell: bash
         run: |
