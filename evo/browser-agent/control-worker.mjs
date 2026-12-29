@@ -494,7 +494,7 @@ async function completeHostedCommand(id, result, error, retryable) {
   }
 }
 
-console.log("ASTRION E.V.O. bounded hosted control worker started.");
+console.log("ASTRION E.V.O. bounded " + WORKER_KIND + " worker started.");
 const workerStartedAt = Date.now();
 healthCycleStartedAt = workerStartedAt;
 await writeHealthHeartbeat();
