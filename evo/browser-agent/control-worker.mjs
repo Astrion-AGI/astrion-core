@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
@@ -13,6 +13,7 @@ import { extractReviewExcerpts } from "../code-agent/source-excerpts.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, assertReviewedArtifactBinding, summarizeEngineeringTaskResearch } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc, startCommandLeaseHeartbeat } from "./worker-runtime.mjs";
+import { startWorkerHeartbeat } from "./worker-heartbeat.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
 import { createGitHubActionsCommandHandler } from "./github-actions-command.mjs";
@@ -32,7 +33,8 @@ const PORT = Number(process.env.ASTRION_BROWSER_PORT || 41739);
 const BASE = normalizeSupabaseRestBase(process.env.ASTRION_SUPABASE_URL);
 const KEY = process.env.ASTRION_SUPABASE_BACKEND_KEY || process.env.ASTRION_SUPABASE_SERVICE_ROLE_KEY || "";
 const MAX_RUNTIME_MS = getWorkerRuntimeMs(process.env.ASTRION_WORKER_MAX_RUNTIME_MS);
-const CLAIM_RPC = getWorkerClaimRpc(process.env.ASTRION_WORKER_KIND || "codespace");
+const WORKER_KIND = process.env.ASTRION_WORKER_KIND === "hosted_controller" ? "hosted_controller" : "codespace";
+const CLAIM_RPC = getWorkerClaimRpc(WORKER_KIND);
 const POLL_INTERVAL_MS = 2000;
 if (!BASE.startsWith("https://") || !KEY) {
   console.error("E.V.O. control bridge disabled: Supabase URL or service-role secret is missing.");
@@ -488,6 +490,17 @@ heartbeatTimer.unref?.();
 let lastDmpCycleAt = 0;
 let shuttingDown = false;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingDown = true; });
+const stopPresenceHeartbeat = startWorkerHeartbeat({
+  workerKind: WORKER_KIND,
+  instanceId: randomUUID(),
+  send: async ({ workerKind, instanceId, status, details }) => request("rpc/evo_record_worker_heartbeat", {
+    p_worker_kind: workerKind,
+    p_instance_id: instanceId,
+    p_status: status,
+    p_details: { ...details, pid: process.pid, browserOnline: (await health()).online }
+  }),
+  onError: error => console.error("E.V.O. worker presence heartbeat failed:", String(error?.message || error).slice(0, 200))
+});
 try {
   while (!shuttingDown && !shouldStopBeforeClaim(workerStartedAt, Date.now(), MAX_RUNTIME_MS)) {
     try {
@@ -556,6 +569,7 @@ try {
   }
   console.log("ASTRION E.V.O. hosted worker reached its safe stop window; no new command will be claimed.");
 } finally {
+  await stopPresenceHeartbeat();
   clearInterval(heartbeatTimer);
   await unlink(WORKER_PIDFILE).catch(() => {});
   await unlink(HEALTHFILE).catch(() => {});
