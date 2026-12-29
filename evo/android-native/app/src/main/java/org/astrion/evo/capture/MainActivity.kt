@@ -8,6 +8,8 @@ import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.net.Uri
+import android.content.ContentValues
+import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import androidx.core.content.ContextCompat
 import java.io.File
@@ -34,6 +36,7 @@ class MainActivity : AppCompatActivity() {
  private lateinit var researchQuestion:EditText
  private lateinit var start:Button
  private lateinit var analyze:Button
+ private lateinit var privateTransfer:Button
  private var pendingProjectionData:Intent?=null
  private var pendingResultCode=Activity.RESULT_CANCELED
 
@@ -50,6 +53,7 @@ class MainActivity : AppCompatActivity() {
   researchQuestion=field("What should E.V.O. investigate? (optional)")
   start=Button(this).apply{text="1 · Allow screen capture";setOnClickListener{if(pendingProjectionData!=null)startCaptureNow() else requestOrStartCapture()}}
   analyze=Button(this).apply{text="3 · Send captured frames to E.V.O. for analysis";setOnClickListener{uploadFrames()}}
+  privateTransfer=Button(this).apply{text="Open private browser transfer";setOnClickListener{openPrivateTransfer()}}
   val share=Button(this).apply{text="Share frames manually";setOnClickListener{shareFrames()}}
   layout.addView(heading);layout.addView(status)
   layout.addView(label("Private E.V.O. HTTPS server URL"));layout.addView(serverUrl)
@@ -57,11 +61,12 @@ class MainActivity : AppCompatActivity() {
   layout.addView(label("YouTube video URL"));layout.addView(videoUrl)
   layout.addView(label("Video title"));layout.addView(videoTitle)
   layout.addView(label("Research question"));layout.addView(researchQuestion)
-  layout.addView(start);layout.addView(analyze);layout.addView(share)
+  layout.addView(start);layout.addView(analyze);layout.addView(privateTransfer);layout.addView(share)
   val scroll=ScrollView(this).apply{addView(layout,ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT))}
   setContentView(scroll)
   analyze.isEnabled=File(cacheDir,"frames").listFiles()?.any{it.extension=="jpg"}==true
-  if(intent?.getBooleanExtra("framesReady",false)==true){analyze.isEnabled=true;status.text="Captured frames are ready. Review the video URL and question, then send them to E.V.O."}
+  privateTransfer.isEnabled=analyze.isEnabled
+  if(intent?.getBooleanExtra("framesReady",false)==true){analyze.isEnabled=true;privateTransfer.isEnabled=true;status.text="Captured frames are ready. Choose the private browser transfer to send them through your authenticated Codespaces session."}
  }
  private fun requestOrStartCapture(){
   if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
@@ -88,7 +93,37 @@ class MainActivity : AppCompatActivity() {
   super.onRequestPermissionsResult(requestCode,permissions,grantResults)
   if(requestCode==requestNotifications)startCapturePrompt()
  }
- override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("framesReady",false)){analyze.isEnabled=true;start.isEnabled=true;start.text="Capture again";pendingProjectionData=null;status.text="Captured frames are ready. Review the video URL and question, then send them to E.V.O."}}
+ override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("framesReady",false)){analyze.isEnabled=true;privateTransfer.isEnabled=true;start.isEnabled=true;start.text="Capture again";pendingProjectionData=null;status.text="Captured frames are ready. Use the private browser transfer to send them through the authenticated Codespaces session."}}
+ private fun openPrivateTransfer(){
+  val endpoint=serverUrl.text.toString().trim()
+  val key=accessKey.text.toString().trim()
+  val video=videoUrl.text.toString().trim()
+  if(endpoint.isBlank()||key.isBlank()||video.isBlank()){status.text="Enter the private Codespaces URL, E.V.O. access key and YouTube URL first.";return}
+  val base=try{java.net.URL(endpoint)}catch(_:Exception){status.text="Enter a valid Codespaces HTTPS URL.";return}
+  if(base.protocol!="https"||!base.host.lowercase().endsWith(".app.github.dev")||base.userInfo!=null||base.path !in listOf("","/")){status.text="Only a root HTTPS GitHub Codespaces forwarded URL is accepted.";return}
+  val files=File(cacheDir,"frames").listFiles()?.filter{it.extension=="jpg"}?.sortedBy{it.name}?:emptyList()
+  if(files.isEmpty()||files.size>6){status.text="Capture one to six frames before opening the private transfer.";return}
+  try{
+   val saved=files.mapIndexed{index,file->
+    val values=ContentValues().apply{
+     put(MediaStore.MediaColumns.DISPLAY_NAME,"ASTRION_EVO_${index+1}_${file.name}")
+     put(MediaStore.MediaColumns.MIME_TYPE,"image/jpeg")
+     put(MediaStore.MediaColumns.RELATIVE_PATH,"Download/ASTRION-EVO")
+     put(MediaStore.MediaColumns.IS_PENDING,1)
+    }
+    val uri=contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values)?:throw IllegalStateException("Android could not create a Downloads item.")
+    try{
+     contentResolver.openOutputStream(uri)?.use{out->file.inputStream().use{it.copyTo(out)}}?:throw IllegalStateException("Could not write a frame to Downloads.")
+     val ready=ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)}
+     contentResolver.update(uri,ready,null,null)
+     uri
+    }catch(error:Exception){contentResolver.delete(uri,null,null);throw error}
+   }
+   val transferUrl=endpoint.trimEnd('/')+"/ui#evo_mobile_key="+Uri.encode(key)
+   status.text="${saved.size} frames copied to Downloads/ASTRION-EVO. Opening the private E.V.O. dashboard; sign in through GitHub if prompted, then select those frames in the Private Android frame relay section."
+   startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(transferUrl)))
+  }catch(error:Exception){status.text="Could not prepare private frame transfer: "+(error.message?:"Unknown error")}
+ }
  private fun shareFrames(){val dir=File(cacheDir,"frames");val files=dir.listFiles()?.filter{it.extension=="jpg"}?.sortedBy{it.name}?:emptyList();analyze.isEnabled=files.isNotEmpty();if(files.isEmpty()){status.text="No captured frames are available.";return}
   val uris=ArrayList<Uri>(files.map{FileProvider.getUriForFile(this,"$packageName.files",it)})
   val share=Intent(Intent.ACTION_SEND_MULTIPLE).apply{type="image/jpeg";putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);putExtra(Intent.EXTRA_SUBJECT,"E.V.O. video evidence frames");putExtra(Intent.EXTRA_TEXT,"User-consented visual samples from this device.")}
