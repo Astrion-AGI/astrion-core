@@ -581,13 +581,19 @@ export function assertEvolutionaryResearchIntegrity(run) {
         stable(experimentProposalPayload(details)) === stable(experimentProposalPayload(item)))) {
       throw new Error("An experiment proposal is detached from its audit event.");
     }
-    if (item.approval && !matchingEvent("experiment_approved", details =>
-        details?.experimentId === item.id && details?.experimentHash === item.experimentHash &&
-        details?.expiresAt === item.approval.expiresAt && item.approval.approvedBy === run.ownerId)) {
-      throw new Error("An experiment approval is detached from its owner authorization event.");
-    }
-    if (item.approval && (item.approval.approvedBy !== run.ownerId || item.approval.experimentHash !== item.experimentHash)) {
-      throw new Error("An experiment approval is not bound to this owner and exact proposal.");
+    if (item.approval) {
+      const approvalEvents = run.events.filter(event => event.type === "experiment_approved" && event.details?.experimentId === item.id);
+      const latestApproval = approvalEvents[approvalEvents.length - 1];
+      if (!latestApproval || latestApproval.details?.experimentHash !== item.experimentHash ||
+          latestApproval.details?.expiresAt !== item.approval.expiresAt || item.approval.approvedBy !== run.ownerId) {
+        throw new Error("An experiment approval is detached from its latest owner authorization event.");
+      }
+      if (item.approval.approvedBy !== run.ownerId || item.approval.experimentHash !== item.experimentHash) {
+        throw new Error("An experiment approval is not bound to this owner and exact proposal.");
+      }
+      if (item.approval.consumed !== Boolean(item.result)) {
+        throw new Error("Experiment approval consumption must match its recorded result.");
+      }
     }
     if (item.result && (!item.approval?.consumed || !SHA256.test(item.result.evidence?.sha256 || "") ||
         !Number.isFinite(item.result.observedValue) || item.result.unit !== item.unit ||
