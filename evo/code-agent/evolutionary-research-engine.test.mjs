@@ -307,6 +307,9 @@ test("audit hash-chain detects tampered event history and research artifacts", (
   const tamperedProposal = structuredClone(run);
   tamperedProposal.experiments[0].change = "Unreviewed change";
   assert.throws(() => assertEvolutionaryResearchIntegrity(tamperedProposal), /immutable fingerprint/);
+  const tamperedStage = structuredClone(run);
+  tamperedStage.stage = "validate";
+  assert.throws(() => assertEvolutionaryResearchIntegrity(tamperedStage), /current stage does not match/);
 });
 
 test("only the mission owner can finalize an evolution decision", () => {
