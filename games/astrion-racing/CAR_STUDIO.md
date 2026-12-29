@@ -8,6 +8,7 @@ A dedicated, lightweight Godot inspection scene for the existing CC0 Spectral GT
 - Desktop: click and drag to orbit; mouse wheel to zoom.
 - Front / Side / Rear / Top: jump directly to a useful inspection angle.
 - X-Ray Detail: hide the exterior shell, roof, doors, hood and glass to reveal the cockpit, engine bay, suspension and brake hardware; Restore Body returns the exterior.
+- Detail Zoom / Fit Car: move into a closer inspection distance while preserving the current viewing angle, then restore the previous framing.
 - Step View 90°: jump to the next quarter-turn for deliberate angle inspection.
 - Auto Rotate: slow continuous orbit.
 - Reset View: restore the presentation angle and camera distance.
@@ -16,7 +17,7 @@ A dedicated, lightweight Godot inspection scene for the existing CC0 Spectral GT
 Open the Godot project at `games/astrion-racing/project.godot`, then run:
 `res://scenes/spectral_gt_rs_studio.tscn`
 
-The scene reconstructs the existing locally stored six-part CC0 GLB at runtime, adds an illuminated Inferno Red stage ring, tunes visible brake calipers to signature red, and reports how many paint/accent surfaces were actually changed. It does not require a network request or external model service.
+The scene reconstructs the existing locally stored six-part CC0 GLB at runtime, adds an illuminated Inferno Red stage ring, tunes visible brake calipers to signature red, and reports how many paint/accent surfaces were actually changed. Detail Zoom preserves the current camera angle and restores the prior camera distance when toggled off. It does not require a network request or external model service.
 
 ## Production focus
 1. Verify full 360° silhouette and proportion quality.
