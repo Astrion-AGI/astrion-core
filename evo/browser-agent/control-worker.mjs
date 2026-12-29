@@ -517,7 +517,7 @@ const stopPresenceHeartbeat = startWorkerHeartbeat({
   maxConcurrency: 1,
   getCurrentLoad: () => activeLeases,
   send: async ({ workerKind, instanceId, status, runtimeName, capabilities, currentLoad, maxConcurrency, details }) => {
-    const metadata = { ...details, pid: process.pid, browserOnline: (await health()).online };
+    const metadata = { ...details, pid: process.pid, workerSlot: process.env.ASTRION_WORKER_SLOT || "default", runId: process.env.GITHUB_RUN_ID || null, browserOnline: (await health()).online };
     try {
       return await request("rpc/evo_record_worker_instance_heartbeat", {
         p_instance_id: instanceId,
