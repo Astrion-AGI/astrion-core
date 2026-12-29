@@ -34,6 +34,27 @@ func _run_regressions() -> void:
 	_assert(studio.get_node_or_null("Car_Studio_UI/ViewPreset_REAR") is Button, "The studio must expose the rear camera preset.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/ViewPreset_TOP") is Button, "The studio must expose the top camera preset.")
 
+	_assert(studio.get_node_or_null("Car_Studio_UI/DoorToggleButton") is Button, "The studio must expose animated door controls.")
+	_assert(studio.get_node_or_null("Car_Studio_UI/HoodToggleButton") is Button, "The studio must expose a service-hood control.")
+	_assert(studio.left_door_ctrl != null and studio.right_door_ctrl != null, "The imported car must expose both door pivots.")
+	_assert(studio.hood_service_ctrl != null, "The imported car must expose its service-hood pivot.")
+	_assert(not studio.door_button.disabled and not studio.hood_button.disabled, "Door and hood controls must be active for the hero asset.")
+	studio._toggle_doors()
+	_assert(studio.doors_open and studio.door_button.text == "CLOSE DOORS", "The door control must enter its open state.")
+	await create_timer(0.8).timeout
+	_assert(abs(studio.left_door_ctrl.rotation.y - 0.84) < 0.02, "The left door must animate to its open hinge angle.")
+	_assert(abs(studio.right_door_ctrl.rotation.y + 0.84) < 0.02, "The right door must animate outward in the opposite direction.")
+	studio._toggle_doors()
+	await create_timer(0.8).timeout
+	_assert(not studio.doors_open and abs(studio.left_door_ctrl.rotation.y) < 0.02 and abs(studio.right_door_ctrl.rotation.y) < 0.02, "Both doors must close cleanly.")
+	studio._toggle_hood()
+	_assert(studio.hood_open and studio.hood_button.text == "CLOSE HOOD", "The service-hood control must enter its open state.")
+	await create_timer(0.8).timeout
+	_assert(abs(studio.hood_service_ctrl.rotation.z - 0.61) < 0.02, "The hood must animate upward on its service hinge.")
+	studio._toggle_hood()
+	await create_timer(0.8).timeout
+	_assert(not studio.hood_open and abs(studio.hood_service_ctrl.rotation.z) < 0.02, "The service hood must close cleanly.")
+
 	var original_radius: float = studio.orbit_radius
 	studio._toggle_detail_zoom()
 	_assert(studio.detail_zoomed and is_equal_approx(studio.orbit_radius, 5.4), "Detail Zoom must move the camera closer.")
