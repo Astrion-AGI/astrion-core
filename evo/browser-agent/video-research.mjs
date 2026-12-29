@@ -4,7 +4,7 @@ const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com"
 const TWITCH_HOSTS = new Set(["twitch.tv", "www.twitch.tv", "m.twitch.tv", "clips.twitch.tv"]);
 const MAX_TRANSCRIPT_CHARS = 12000;
 
-export function parseVideoTarget(raw) {
+export function parseVideoTarget(raw, { allowGeneric = false } = {}) {
   let url;
   try { url = new URL(raw); } catch { return null; }
   if (url.protocol !== "https:" || url.username || url.password) return null;
@@ -58,6 +58,7 @@ export function parseVideoTarget(raw) {
   if (/\.m3u8$/i.test(url.pathname)) return make("hls", "manifest", parts.at(-1) || url.pathname);
   if (/\.mpd$/i.test(url.pathname)) return make("dash", "manifest", parts.at(-1) || url.pathname);
   if ((parts[0] === "videos" && parts[1] === "watch" && parts[2]) || (parts[0] === "w" && parts[1])) return make("peertube", "video", parts.at(-1));
+  if (allowGeneric) return make("web", "page", (host + url.pathname).slice(0, 180));
   return null;
 }
 
