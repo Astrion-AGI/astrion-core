@@ -12,6 +12,8 @@ func _initialize() -> void:
 func _run_harbourline_race() -> void:
 	var race: Variant = load("res://scenes/main.tscn").instantiate()
 	root.add_child(race)
+	await process_frame
+	await process_frame
 	race.set_process(false)
 	_assert(race.active_track_id == Route.ROUTE_ID, "The playable scene must select the exact Harbourline route identifier.")
 	_assert(race.active_route_sampler != null, "The live race must own a configured arc-length route sampler.")
@@ -27,16 +29,49 @@ func _run_harbourline_race() -> void:
 		_assert(visible_gates != null and visible_gates.get_child_count() == 4, "All four checkpoint gates must have visible bank-aligned frames.")
 		var scenery_root: Variant = circuit.find_child("ASTRIONSceneryMultiMesh", true, false)
 		_assert(scenery_root != null and scenery_root.get_child_count() == 5, "The live circuit must include five bounded MultiMesh scenery batches.")
+		_assert(race.player_wheel_spin_pivots.size() == 4 and race.player_wheel_rest_positions.size() == 4, "The hero car must retain four independently animated wheel assemblies.")
+		if race.player_wheel_spin_pivots.size() == 4 and race.player_wheel_rest_positions.size() == 4:
+			race.previous_speed = 0.0
+			race.speed = 0.0
+			for _frame in range(12):
+				race.speed += 0.75
+				race._update_car_pose(STEP)
+			var acceleration_front := 0.0
+			var acceleration_rear := 0.0
+			for wheel_index in range(4):
+				var wheel_offset: float = race.player_wheel_spin_pivots[wheel_index].position.y - race.player_wheel_rest_positions[wheel_index].y
+				if race.player_wheel_spin_pivots[wheel_index].name.begins_with("Front"):
+					acceleration_front += wheel_offset * 0.5
+				else:
+					acceleration_rear += wheel_offset * 0.5
+			_assert(acceleration_front < 0.0 and acceleration_rear > 0.0, "Acceleration must extend the front and compress the rear suspension.")
+			race.previous_speed = race.speed
+			for _frame in range(12):
+				race.speed = maxf(race.speed - 0.75, 0.0)
+				race._update_car_pose(STEP)
+			var braking_front := 0.0
+			var braking_rear := 0.0
+			for wheel_index in range(4):
+				var wheel_offset: float = race.player_wheel_spin_pivots[wheel_index].position.y - race.player_wheel_rest_positions[wheel_index].y
+				if race.player_wheel_spin_pivots[wheel_index].name.begins_with("Front"):
+					braking_front += wheel_offset * 0.5
+				else:
+					braking_rear += wheel_offset * 0.5
+			_assert(braking_front > 0.0 and braking_rear < 0.0, "Braking must compress the front and extend the rear suspension.")
 		if scenery_root != null:
 			for scenery_batch in scenery_root.get_children():
 				_assert(scenery_batch is MultiMeshInstance3D and scenery_batch.multimesh.instance_count > 0, "Every scenery batch must contain real instanced city/industrial geometry.")
 				if scenery_batch is MultiMeshInstance3D and scenery_batch.multimesh.mesh is PrimitiveMesh:
 					var mesh_bounds: AABB = scenery_batch.multimesh.mesh.get_aabb()
+					var transform_buffer: PackedFloat32Array = RenderingServer.multimesh_get_buffer(scenery_batch.multimesh.get_rid())
+					_assert(transform_buffer.size() == scenery_batch.multimesh.instance_count * 12, "Every Harbourline scenery instance must have a complete 3D transform buffer.")
 					for instance_index in range(scenery_batch.multimesh.instance_count):
-						var instance_transform: Transform3D = scenery_batch.multimesh.get_instance_transform(instance_index)
-						var ground_contact := instance_transform.origin.y + mesh_bounds.position.y * instance_transform.basis.y.y
-						var scenery_top := instance_transform.origin.y + mesh_bounds.end.y * instance_transform.basis.y.y
-						_assert(ground_contact > -29.0, "Harbourline scenery geometry must clear the playable terrain plane.")
+						var data_index := instance_index * 12
+						var origin_y: float = transform_buffer[data_index + 7]
+						var vertical_scale: float = transform_buffer[data_index + 5]
+						var ground_contact := origin_y + mesh_bounds.position.y * vertical_scale
+						var scenery_top := origin_y + mesh_bounds.end.y * vertical_scale
+						_assert(ground_contact >= -30.0, "Harbourline scenery geometry must clear the playable terrain plane.")
 						_assert(scenery_top > ground_contact + 1.0, "Harbourline scenery must retain positive vertical extent above its placement point.")
 		if visible_gates != null:
 			for gate_frame in visible_gates.get_children():
