@@ -32,17 +32,22 @@ func _capture_studio() -> void:
 		return
 
 	if not requested_size.is_empty():
+		studio._toggle_focus_panel()
+		await process_frame
 		var focus_names := ["COCKPIT", "ENGINE", "BRAKES", "SUSPENSION"]
 		for focus_name in focus_names:
-			var focus_button := studio.get_node_or_null("Car_Studio_UI/Focus_" + focus_name) as Button
+			var focus_button := studio.get_node_or_null("Car_Studio_UI/SystemInspectionPanel/Focus_" + focus_name) as Button
 			if focus_button == null:
 				push_error("Phone-sized car studio is missing focus control: " + focus_name)
 				quit(1)
 				return
-			if focus_button.position.x + focus_button.custom_minimum_size.x > root.get_viewport().size.x or focus_button.position.y + focus_button.custom_minimum_size.y > root.get_viewport().size.y:
+			var focus_rect := focus_button.get_global_rect()
+			if focus_rect.position.x + focus_rect.size.x > root.get_viewport().size.x or focus_rect.position.y + focus_rect.size.y > root.get_viewport().size.y:
 				push_error("Phone-sized car studio focus control is clipped: " + focus_name)
 				quit(1)
 				return
+		studio._toggle_focus_panel()
+		await process_frame
 
 	var image: Image = root.get_viewport().get_texture().get_image()
 	if image == null or image.is_empty():
