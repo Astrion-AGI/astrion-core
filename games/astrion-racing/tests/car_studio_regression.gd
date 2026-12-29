@@ -71,11 +71,11 @@ func _run_regressions() -> void:
 	_assert(not studio.detail_zoomed and is_equal_approx(studio.orbit_radius, original_radius), "Fit Car must restore the exact previous camera distance.")
 
 	studio._set_view("front")
-	_assert(is_equal_approx(studio.yaw, -PI * 0.5), "Front preset must orient the car toward the camera.")
+	_assert(is_equal_approx(studio.yaw, PI) and studio.camera.position.z < studio.camera_target.z, "Front preset must face the modeled nose toward the camera.")
 	studio._set_view("side")
-	_assert(is_zero_approx(studio.yaw), "Side preset must produce a side-on inspection angle.")
+	_assert(is_equal_approx(studio.yaw, PI * 0.5) and studio.camera.position.x > studio.camera_target.x, "Side preset must produce a true side-on inspection angle.")
 	studio._set_view("rear")
-	_assert(is_equal_approx(studio.yaw, PI * 0.5), "Rear preset must expose the back of the car.")
+	_assert(is_zero_approx(studio.yaw) and studio.camera.position.z > studio.camera_target.z, "Rear preset must expose the back of the car.")
 	studio._set_view("top")
 	_assert(studio.pitch > 1.0, "Top preset must look down onto the roof and cabin.")
 
