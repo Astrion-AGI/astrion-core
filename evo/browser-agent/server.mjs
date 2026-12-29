@@ -582,7 +582,7 @@ const server = http.createServer(async (req, res) => {
           if (!frame || typeof frame !== "object" || Array.isArray(frame) ||
               Object.keys(frame).some(key => !["videoTitle","videoUrl","timeSeconds","sha256","dataUrl"].includes(key)) ||
               typeof frame.dataUrl !== "string" || frame.dataUrl.length > 600000 ||
-              !/^data:image\\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(frame.dataUrl) ||
+              !/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(frame.dataUrl) ||
               !Number.isFinite(frame.timeSeconds) || frame.timeSeconds < 0 || frame.timeSeconds > 86400 ||
               typeof frame.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(frame.sha256) ||
               (frame.videoTitle !== undefined && (typeof frame.videoTitle !== "string" || frame.videoTitle.length > 180)) ||
