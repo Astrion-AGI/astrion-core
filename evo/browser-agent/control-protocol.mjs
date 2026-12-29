@@ -317,7 +317,7 @@ export const CONTROL_COMMANDS = Object.freeze([...COMMANDS]);
 const RETRYABLE_READ_COMMANDS = new Set([
   "status", "inspect", "github_status", "github_repositories", "codespaces_status",
   "github_issues", "github_pulls", "github_workflows", "github_racing_proposal_status",
-  "navigate", "research", "video_research", "plan"
+  "navigate", "video_research"
 ]);
 
 export function isRetryableControlFailure(command, error) {
