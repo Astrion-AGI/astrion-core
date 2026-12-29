@@ -24,6 +24,7 @@ static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionar
 		geometry_definition["centerline"] = spline["centerline"]
 		geometry_definition["checkpoints"] = spline["checkpoints"]
 		geometry_definition["sectors"] = spline["sectors"]
+		geometry_definition["bank_angles_degrees"] = spline["bank_angles_degrees"]
 	var road_result: Dictionary = MeshGenerator.build_road(definition, subdivisions)
 	if not road_result["valid"]:
 		root.free()
@@ -101,7 +102,7 @@ static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionar
 		if not options.has("scenery_batch_result") or not options.has("scenery_mesh_catalog"):
 			root.free()
 			return {"valid": false, "errors": ["scenery_batch_result and scenery_mesh_catalog must be provided together"]}
-		var scenery_result: Dictionary = SceneryBuilder.build(options["scenery_batch_result"], options["scenery_mesh_catalog"])
+		var scenery_result: Dictionary = SceneryBuilder.build(options["scenery_batch_result"], options["scenery_mesh_catalog"], options.get("scenery_local_offsets", {}))
 		if not scenery_result["valid"]:
 			root.free()
 			return {"valid": false, "errors": scenery_result["errors"]}
@@ -113,6 +114,7 @@ static func build(definition: Dictionary, options: Dictionary = {}) -> Dictionar
 		"root": root,
 		"road_sample_count": int(road_result["sample_count"]),
 		"road_triangle_count": int(road_result["triangle_count"]),
+		"banked_sample_count": int(road_result.get("banked_sample_count", 0)),
 		"collision_face_count": int(road_result["collision_faces"].size()),
 		"kerb_surface_count": int(kerb_result["surface_count"]),
 		"runoff_surface_count": int(runoff_result["surface_count"]),

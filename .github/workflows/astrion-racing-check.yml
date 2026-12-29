@@ -97,6 +97,22 @@ jobs:
           fi
           grep -F "ASTRION Racing regression checks passed" /tmp/godot-regression.log
 
+      - name: Validate interactive ASTRION hero-car studio
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/car_studio_regression.gd 2>&1 | tee /tmp/godot-car-studio.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Hero-car studio regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|CAR STUDIO REGRESSION' /tmp/godot-car-studio.log; then
+            echo "::error::Godot reported an ASTRION hero-car studio regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION car studio regression checks passed" /tmp/godot-car-studio.log
+
       - name: Validate deterministic TrackDefinition contract
         shell: bash
         run: |
@@ -193,6 +209,103 @@ jobs:
           fi
           grep -F "ASTRION runtime track factory regression checks passed" /tmp/godot-track-factory-runtime.log
 
+      - name: Validate original Harbourline signature circuit
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/signature_circuit_regression.gd 2>&1 | tee /tmp/godot-signature-circuit.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline signature circuit regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline signature circuit regression failed' /tmp/godot-signature-circuit.log; then
+            echo "::error::Godot reported a Harbourline signature circuit regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION Harbourline signature circuit regression checks passed" /tmp/godot-signature-circuit.log
+
+      - name: Validate persistent circuit selection
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/race_settings_store_regression.gd 2>&1 | tee /tmp/godot-track-settings.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Track settings regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Track-selection settings regression failed' /tmp/godot-track-settings.log; then
+            echo "::error::Godot reported a track settings regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION racing track-selection settings regression passed" /tmp/godot-track-settings.log
+
+      - name: Validate Harbourline arc-length runtime sampler
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/signature_circuit_runtime_regression.gd 2>&1 | tee /tmp/godot-signature-runtime.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline runtime sampler regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline runtime sampler regression failed' /tmp/godot-signature-runtime.log; then
+            echo "::error::Godot reported a Harbourline runtime sampler failure"
+            exit 1
+          fi
+          grep -F "ASTRION Harbourline runtime sampler regression passed" /tmp/godot-signature-runtime.log
+
+      - name: Smoke test Harbourline in the playable race scene
+        shell: bash
+        run: |
+          set -o pipefail
+          ASTRION_TRACK_ID="astrion-harbourline-grand-prix-v1" godot --headless --path games/astrion-racing --quit-after 5 2>&1 | tee /tmp/godot-harbourline-playable.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline playable scene exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline runtime circuit generation failed' /tmp/godot-harbourline-playable.log; then
+            echo "::error::Godot reported a Harbourline playable scene failure"
+            exit 1
+          fi
+          grep -F "ASTRION active circuit: astrion-harbourline-grand-prix-v1" /tmp/godot-harbourline-playable.log
+          grep -F "ASTRION Harbourline playable runtime ready:" /tmp/godot-harbourline-playable.log
+          grep -F "ASTRION Harbourline scenery instances:" /tmp/godot-harbourline-playable.log
+
+      - name: Simulate player and AI on playable Harbourline circuit
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 30s env ASTRION_TRACK_ID="astrion-harbourline-grand-prix-v1" godot --headless --path games/astrion-racing --script res://tests/harbourline_playable_regression.gd 2>&1 | tee /tmp/godot-harbourline-race.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline playable race regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline playable regression failed' /tmp/godot-harbourline-race.log; then
+            echo "::error::Godot reported a Harbourline playable race regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION Harbourline playable race regression passed" /tmp/godot-harbourline-race.log
+
+      - name: Validate Harbourline preview scene composition
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/harbourline_preview_regression.gd 2>&1 | tee /tmp/godot-harbourline-preview.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline preview regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline preview regression failed' /tmp/godot-harbourline-preview.log; then
+            echo "::error::Godot reported a Harbourline preview regression failure"
+            exit 1
+          fi
+
       - name: Run deterministic whole-race simulation
         shell: bash
         run: |
@@ -287,6 +400,91 @@ jobs:
           fi
           grep -F "ASTRION rendered-frame visual smoke test passed" /tmp/godot-render.log
           test -s build/astrion-racing-visual-smoke.png
+
+      - name: Capture ASTRION INFERNO RED car studio with software OpenGL
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASTRION_CAR_STUDIO_CAPTURE_PATH="$GITHUB_WORKSPACE/build/astrion-inferno-red-car-studio.png" \
+            xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" \
+              env LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+              godot --verbose --audio-driver Dummy --path games/astrion-racing --rendering-method gl_compatibility \
+                --resolution 1280x720 --windowed --script res://tests/render_capture_car_studio.gd \
+                2>&1 | tee /tmp/godot-car-studio-render.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::ASTRION car studio render capture exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|car studio render failed' /tmp/godot-car-studio-render.log; then
+            echo "::error::Godot reported an ASTRION car studio render failure"
+            exit 1
+          fi
+          grep -F "ASTRION INFERNO RED car studio visual smoke test passed" /tmp/godot-car-studio-render.log
+          test -s build/astrion-inferno-red-car-studio.png
+
+      - name: Capture phone-sized ASTRION INFERNO RED car studio
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASTRION_CAR_STUDIO_VIEWPORT_SIZE="853x384" \
+          ASTRION_CAR_STUDIO_CAPTURE_PATH="$GITHUB_WORKSPACE/build/astrion-inferno-red-car-studio-mobile.png" \
+            xvfb-run -a -s "-screen 0 853x384x24 +extension GLX +render -noreset" \
+              env LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+              godot --verbose --audio-driver Dummy --path games/astrion-racing --rendering-method gl_compatibility \
+                --resolution 853x384 --windowed --script res://tests/render_capture_car_studio.gd \
+                2>&1 | tee /tmp/godot-car-studio-mobile-render.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Phone-sized ASTRION car studio capture exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|car studio render failed' /tmp/godot-car-studio-mobile-render.log; then
+            echo "::error::Godot reported a phone-sized car studio render failure"
+            exit 1
+          fi
+          grep -F "ASTRION INFERNO RED car studio visual smoke test passed" /tmp/godot-car-studio-mobile-render.log
+          test -s build/astrion-inferno-red-car-studio-mobile.png
+
+      - name: Capture Harbourline preview with software OpenGL
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASTRION_HARBOURLINE_CAPTURE_PATH="$GITHUB_WORKSPACE/build/astrion-harbourline-preview.png" \
+            xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" \
+              env LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+              godot --verbose --audio-driver Dummy --path games/astrion-racing --rendering-method gl_compatibility \
+                --resolution 1280x720 --windowed --script res://tests/render_capture_harbourline.gd \
+                2>&1 | tee /tmp/godot-harbourline-render.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline render capture exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline render capture failed' /tmp/godot-harbourline-render.log; then
+            echo "::error::Godot reported a Harbourline render capture failure"
+            exit 1
+          fi
+          grep -F "ASTRION Harbourline rendered-frame smoke test passed" /tmp/godot-harbourline-render.log
+          test -s build/astrion-harbourline-preview.png
+
+      - name: Upload ASTRION INFERNO RED car studio preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrion-inferno-red-car-studio
+          path: |
+            build/astrion-inferno-red-car-studio.png
+            build/astrion-inferno-red-car-studio-mobile.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Harbourline preview diagnostic
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrion-harbourline-preview
+          path: build/astrion-harbourline-preview.png
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload rendered-frame diagnostic
         uses: actions/upload-artifact@v4
