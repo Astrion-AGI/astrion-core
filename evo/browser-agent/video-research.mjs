@@ -264,7 +264,8 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
     const sourceUrl = String(frame.videoUrl || "").slice(0, 2048);
     const timestamp = Number.isFinite(frame.timeSeconds) ? frame.timeSeconds.toFixed(2) + "s" : "unknown time";
     const fingerprint = /^[a-f0-9]{64}$/i.test(String(frame.sha256 || "")) ? frame.sha256 : "not available";
-    content.push({ type: "text", text: "Evidence frame " + (index + 1) + " — " + sourceLabel + " — " + sourceUrl + " — " + timestamp + " — SHA-256 " + fingerprint + "." });
+    const evidenceLabel = frame.evidenceType === "thumbnail" ? "Video thumbnail (not a sampled video frame)" : "Evidence frame";
+    content.push({ type: "text", text: evidenceLabel + " " + (index + 1) + " — " + sourceLabel + " — " + sourceUrl + " — " + timestamp + " — SHA-256 " + fingerprint + "." });
     content.push({ type: "image_url", image_url: { url: frame.dataUrl } });
   }
   let response;
@@ -296,6 +297,6 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
   const raw = payload?.choices?.[0]?.message?.content;
   const analysis = normalizeGameplayAnalysis(typeof raw === "string" ? raw : Array.isArray(raw) ? raw.map(part => part?.text || "").join(" ") : "");
   return analysis
-    ? { status: "analyzed", analysis, model, mode: frames.length ? "frames_and_transcript" : "transcript_only" }
+    ? { status: "analyzed", analysis, model, mode: frames.some(frame => frame.evidenceType !== "thumbnail") ? "frames_and_transcript" : "thumbnail_evidence" }
     : { status: "invalid_model_output", analysis: null, message: "The vision provider returned no valid structured gameplay analysis." };
 }
