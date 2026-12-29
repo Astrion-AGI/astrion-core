@@ -429,6 +429,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if touch_points.size() >= 2:
 				var points: Array = touch_points.values()
 				pinch_distance = points[0].distance_to(points[1])
+				orbit_velocity = Vector2.ZERO
 				dragging = false
 		else:
 			touch_points.erase(touch.index)
