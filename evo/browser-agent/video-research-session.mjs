@@ -247,6 +247,43 @@ export async function captureYoutubeEmbedFrames({
   }
 }
 
+export async function captureYoutubeThumbnail({
+  context, thumbnailUrl = "", videoId = "", validateUrl, assertPublicResolution, blockWebSockets
+} = {}) {
+  const candidate = thumbnailUrl || ("https://i.ytimg.com/vi/" + String(videoId || "") + "/hqdefault.jpg");
+  let safeUrl;
+  try {
+    safeUrl = validateUrl(candidate);
+    if (safeUrl.protocol !== "https:" || !safeUrl.hostname.toLowerCase().endsWith(".ytimg.com")) return null;
+    await assertPublicResolution(safeUrl.hostname);
+  } catch {
+    return null;
+  }
+  const page = await context.newPage();
+  if (typeof blockWebSockets === "function") blockWebSockets(page);
+  try {
+    const response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 10000 });
+    if (!response?.ok() || !/^image\//i.test(response.headers()["content-type"] || "")) return null;
+    const finalUrl = validateUrl(page.url());
+    if (!finalUrl || finalUrl.protocol !== "https:" || !finalUrl.hostname.toLowerCase().endsWith(".ytimg.com")) return null;
+    await assertPublicResolution(finalUrl.hostname);
+    const image = page.locator("img").first();
+    if (await image.count().catch(() => 0) < 1) return null;
+    const bytes = await image.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
+    if (!bytes || bytes.length < 100 || bytes.length > 1_000_000) return null;
+    return {
+      timeSeconds: null,
+      evidenceType: "thumbnail",
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      dataUrl: "data:image/jpeg;base64," + bytes.toString("base64")
+    };
+  } catch {
+    return null;
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
 export async function runVideoResearchSession({
   context, query = "", targetUrl = "", maxVideos = 2,
   validateUrl, assertPublicResolution, blockWebSockets, env = process.env, fetchImpl = fetch, discover = runResearchSession
@@ -356,6 +393,13 @@ export async function runVideoResearchSession({
         });
         if (frames.length) frameSource = "public_embed_fallback";
       }
+      if (!frames.length && target.platform === "youtube" && oembed?.thumbnailUrl) {
+        const thumbnail = await captureYoutubeThumbnail({
+          context, thumbnailUrl: oembed.thumbnailUrl, videoId: target.id,
+          validateUrl, assertPublicResolution, blockWebSockets
+        });
+        if (thumbnail) { frames = [thumbnail]; frameSource = "oembed_thumbnail"; }
+      }
       if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames, source: frameSource });
       video.frameSource = frameSource || "unavailable";
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
@@ -391,10 +435,10 @@ export async function runVideoResearchSession({
       })),
       ...frameSets.flatMap((set, videoIndex) => set.frames.map((frame, frameIndex) => ({
         id: "frame-" + (videoIndex + 1) + "-" + (frameIndex + 1),
-        type: "video_frame",
+        type: frame.evidenceType === "thumbnail" ? "video_thumbnail" : "video_frame",
         source: set.source,
         sourceUrl: set.videoUrl,
-        timestampSeconds: frame.timeSeconds,
+        ...(Number.isFinite(frame.timeSeconds) ? { timestampSeconds: frame.timeSeconds } : {}),
         sha256: frame.sha256
       })))
     ]
@@ -406,7 +450,7 @@ export async function runVideoResearchSession({
     discovery: { pagesVisited: discovery.limits?.pagesVisited || 0, candidateVideos: candidateUrls.length, selectedVideos: videos.length },
     videos,
     transcripts,
-    frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, source: item.source, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256 })) })),
+    frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, source: item.source, evidenceType: item.source === "oembed_thumbnail" ? "thumbnail" : "video_frames", timestampsSeconds: item.frames.filter(frame => Number.isFinite(frame.timeSeconds)).map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, evidenceType: frame.evidenceType || "video_frame", sha256: frame.sha256 })) })),
     evidenceManifest,
     analysis,
     tasks: analysis.analysis?.tasks || [],
