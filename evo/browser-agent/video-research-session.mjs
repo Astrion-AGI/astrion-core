@@ -376,7 +376,7 @@ export async function runVideoResearchSession({
       const video = {
         ...target,
         url: finalVideoUrl.href,
-        title: resolvedTitle || (target.platform === "youtube" ? "YouTube video " + target.id : "Twitch video " + target.id),
+        title: resolvedTitle || (target.platform === "youtube" ? "YouTube video " + target.id : target.platform === "twitch" ? "Twitch video " + target.id : target.platform.toUpperCase() + " video " + target.id),
         metadataStatus: resolvedTitle ? "available" : "player_metadata_unavailable",
         metadataSource,
         accessStatus: resolvedTitle ? initialStatus : "metadata_incomplete",
