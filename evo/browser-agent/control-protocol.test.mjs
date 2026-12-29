@@ -331,6 +331,7 @@ test("DMP commands validate owner-scoped dual missions and reject unsafe descrip
   assert.deepEqual(validateControlCommand({ command: "dmp_status", payload: { sprintId: "dmp-protocol-sprint-001" } }), { sprintId: "dmp-protocol-sprint-001" });
   assert.throws(() => validateControlCommand({
     command: "dmp_start",
+    requested_by: "00000000-0000-4000-8000-000000000001",
     payload: {
       sprintId: "dmp-protocol-sprint-002",
       founderMissionId: "dmp-protocol-founder-002",
@@ -341,6 +342,7 @@ test("DMP commands validate owner-scoped dual missions and reject unsafe descrip
   }), /bounded engineering-task validation/);
   assert.throws(() => validateControlCommand({
     command: "dmp_start",
+    requested_by: "00000000-0000-4000-8000-000000000001",
     payload: {
       sprintId: "dmp-protocol-sprint-003",
       founderMissionId: "dmp-protocol-founder-003",
@@ -359,6 +361,7 @@ test("DMP protocol accepts bounded public research and browser tasks", () => {
   };
   const research = validateControlCommand({
     command: "dmp_start",
+    requested_by: "00000000-0000-4000-8000-000000000001",
     payload: {
       sprintId: "dmp-research-protocol-001",
       founderMissionId: "dmp-research-founder",
@@ -372,6 +375,7 @@ test("DMP protocol accepts bounded public research and browser tasks", () => {
 
   const browser = validateControlCommand({
     command: "dmp_start",
+    requested_by: "00000000-0000-4000-8000-000000000001",
     payload: {
       sprintId: "dmp-browser-protocol-001",
       founderMissionId: "dmp-browser-founder",
@@ -396,6 +400,7 @@ test("DMP protocol constrains product and racing proposals to their own workspac
   };
   const valid = validateControlCommand({
     command: "dmp_start",
+    requested_by: "00000000-0000-4000-8000-000000000001",
     payload: {
       sprintId: "dmp-product-protocol-001",
       founderMissionId: "dmp-product-founder",
@@ -407,6 +412,7 @@ test("DMP protocol constrains product and racing proposals to their own workspac
   assert.equal(valid.founder.domain, "product");
   assert.throws(() => validateControlCommand({
     command: "dmp_start",
+    requested_by: "00000000-0000-4000-8000-000000000001",
     payload: {
       sprintId: "dmp-product-protocol-002",
       founderMissionId: "dmp-product-founder2",
