@@ -28,6 +28,7 @@ test("hosted controller and Codespace agent claim separate command queues", asyn
   assert.equal(getWorkerClaimRpc(), "rpc/evo_claim_command");
   assert.equal(getWorkerClaimRpc("codespace"), "rpc/evo_claim_command");
   assert.equal(getWorkerClaimRpc("hosted_controller"), "rpc/evo_claim_controller_command");
+assert.equal(getWorkerClaimRpc("local_agent"), "rpc/evo_claim_controller_command");
   assert.equal(getWorkerClaimRpc("unknown"), "rpc/evo_claim_command");
 });
 
