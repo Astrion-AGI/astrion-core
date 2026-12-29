@@ -66,10 +66,15 @@ test("rejects cross-mission, cross-owner and rewritten EIRP research histories",
     repository: "Astrion-AGI/astrion-core", baseRef: "main", createdAt: at
   });
   assert.throws(() => attachEngineeringResearchRun(task, otherTask.evolutionaryResearchRun, { actor: "worker", at }), /exact engineering mission/);
-  const fork = createEvolutionaryResearchRun({
+  let fork = createEvolutionaryResearchRun({
     runId: task.evolutionaryResearchRun.runId, missionId: taskId,
     objective: "Rewritten mission objective.", ownerId: owner, createdAt: at
   });
+  fork = recordResearchEvidence(fork, {
+    id: "fork-evidence-001", kind: "user_input", sourceRef: "forked-request",
+    summary: "A deliberately rewritten branch of the mission history.",
+    sha256: "d".repeat(64), observedAt: at
+  }, { actor: owner, at });
   assert.throws(() => attachEngineeringResearchRun(task, fork, { actor: "worker", at }), /history cannot be rewritten/);
   const tampered = structuredClone(task.evolutionaryResearchRun);
   tampered.events[0].actor = "untrusted-editor";
