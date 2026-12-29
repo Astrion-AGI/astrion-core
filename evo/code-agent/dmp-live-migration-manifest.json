@@ -192,6 +192,7 @@
     "20261228150000_dmp_hosted_command_lane.sql",
     "20261229100000_restore_authenticated_private_schema_usage.sql",
     "20261229130000_evo_worker_presence_heartbeat.sql",
-    "20261229170000_add_video_research_command_queue.sql"
+    "20261229170000_add_video_research_command_queue.sql",
+    "20261229193000_evo_hosted_safe_read_retries.sql"
   ]
 }
