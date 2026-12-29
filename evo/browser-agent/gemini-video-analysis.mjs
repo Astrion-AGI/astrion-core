@@ -84,7 +84,7 @@ export async function requestGeminiYoutubeAnalysis({
       headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [
-          { file_data: { mime_type: "video/mp4", file_uri: target.canonicalUrl } },
+          { fileData: { mimeType: "video/mp4", fileUri: target.canonicalUrl } },
           { text: instruction }
         ] }],
         generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 5000 }
