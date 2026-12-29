@@ -168,7 +168,10 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
         video.addEventListener("loadeddata", finish, { once: true });
         video.addEventListener("canplay", finish, { once: true });
       });
-      try { await video.play(); } catch {}
+      await Promise.race([
+        video.play().catch(() => {}),
+        new Promise(resolve => setTimeout(resolve, 2500))
+      ]);
       await decoded;
       video.pause();
     }).catch(() => {});
