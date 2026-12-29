@@ -52,7 +52,7 @@ class MainActivity : AppCompatActivity() {
   videoTitle=field("Video title (optional)")
   researchQuestion=field("What should E.V.O. investigate? (optional)")
   start=Button(this).apply{text="1 · Allow screen capture";setOnClickListener{if(pendingProjectionData!=null)startCaptureNow() else requestOrStartCapture()}}
-  analyze=Button(this).apply{text="3 · Send captured frames to E.V.O. for analysis";setOnClickListener{uploadFrames()}}
+  analyze=Button(this).apply{text="Direct upload (local E.V.O. only)";setOnClickListener{uploadFrames()}}
   privateTransfer=Button(this).apply{text="Open private browser transfer";setOnClickListener{openPrivateTransfer()}}
   val share=Button(this).apply{text="Share frames manually";setOnClickListener{shareFrames()}}
   layout.addView(heading);layout.addView(status)
@@ -99,6 +99,7 @@ class MainActivity : AppCompatActivity() {
   val key=accessKey.text.toString().trim()
   val video=videoUrl.text.toString().trim()
   if(endpoint.isBlank()||key.isBlank()||video.isBlank()){status.text="Enter the private Codespaces URL, E.V.O. access key and YouTube URL first.";return}
+  if(Build.VERSION.SDK_INT<29){status.text="Private browser transfer requires Android 10 or later; use the manual share option on older Android versions.";return}
   val base=try{java.net.URL(endpoint)}catch(_:Exception){status.text="Enter a valid Codespaces HTTPS URL.";return}
   if(base.protocol!="https"||!base.host.lowercase().endsWith(".app.github.dev")||base.userInfo!=null||base.path !in listOf("","/")){status.text="Only a root HTTPS GitHub Codespaces forwarded URL is accepted.";return}
   val files=File(cacheDir,"frames").listFiles()?.filter{it.extension=="jpg"}?.sortedBy{it.name}?:emptyList()
@@ -119,7 +120,7 @@ class MainActivity : AppCompatActivity() {
      uri
     }catch(error:Exception){contentResolver.delete(uri,null,null);throw error}
    }
-   val transferUrl=endpoint.trimEnd('/')+"/ui#evo_mobile_key="+Uri.encode(key)
+   val transferUrl=endpoint.trimEnd('/')+"/ui#evo_mobile_key="+Uri.encode(key)+"&video_url="+Uri.encode(video)+"&video_title="+Uri.encode(videoTitle.text.toString())+"&question="+Uri.encode(researchQuestion.text.toString())
    status.text="${saved.size} frames copied to Downloads/ASTRION-EVO. Opening the private E.V.O. dashboard; sign in through GitHub if prompted, then select those frames in the Private Android frame relay section."
    startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(transferUrl)))
   }catch(error:Exception){status.text="Could not prepare private frame transfer: "+(error.message?:"Unknown error")}
