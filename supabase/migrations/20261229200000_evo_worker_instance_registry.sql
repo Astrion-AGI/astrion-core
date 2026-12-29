@@ -52,6 +52,11 @@ SET search_path = pg_catalog, private
 AS $function$
 DECLARE
   changed integer;
+  allowed_capabilities text[] := ARRAY[
+    'browser.navigate','browser.inspect','web.research','video.research',
+    'video.frames','video.transcript','github.read','engineering.dispatch',
+    'workspace.read','workspace.test','workspace.propose'
+  ]::text[];
 BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING errcode = '42501';
@@ -64,7 +69,8 @@ BEGIN
      OR p_capabilities IS NULL OR jsonb_typeof(p_capabilities) <> 'array'
      OR p_metadata IS NULL OR jsonb_typeof(p_metadata) <> 'object'
      OR p_current_load IS NULL OR p_current_load < 0 OR p_current_load > 32
-     OR p_max_concurrency IS NULL OR p_max_concurrency < 1 OR p_max_concurrency > 32 THEN
+     OR p_max_concurrency IS NULL OR p_max_concurrency < 1 OR p_max_concurrency > 32
+     OR p_current_load > p_max_concurrency THEN
     RAISE EXCEPTION 'invalid E.V.O. worker instance heartbeat';
   END IF;
 
@@ -79,6 +85,7 @@ BEGIN
     WHERE jsonb_typeof(value) <> 'string'
        OR length(value #>> '{}') = 0
        OR length(value #>> '{}') > 64
+       OR (value #>> '{}') <> ALL(allowed_capabilities)
   ) THEN
     RAISE EXCEPTION 'invalid E.V.O. worker capabilities';
   END IF;
