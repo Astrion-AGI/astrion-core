@@ -25,7 +25,8 @@ DECLARE
     'github_status','github_repositories','github_issues','github_pulls','github_workflows',
     'github_racing_proposal_status','engineering_task_create','engineering_task_get',
     'engineering_task_transition','engineering_task_attach','engineering_task_coordinate_proposal',
-    'engineering_task_approve','video_research','code_generate','code_repair',
+    'engineering_task_approve','engineering_task_read','dmp_start','dmp_resume',
+    'video_research','code_generate','code_repair',
     'workspace_status','workspace_read','workspace_test','workspace_apply'
   ]::text[];
   retryable_reads text[] := ARRAY[
