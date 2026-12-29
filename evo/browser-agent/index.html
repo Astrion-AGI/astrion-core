@@ -91,10 +91,16 @@ function prepareVideoTaskReview(){
   $("coordContext").value=sections.join("\n\n").slice(0,14000);
   const videos=latestVideoResearch?.videos||[];
   const transcripts=latestVideoResearch?.transcripts||[];
+  const fingerprints=(latestVideoResearch?.evidenceManifest?.items||[]).slice(0,12).map(item=>
+    item.type+" "+item.id+" — SHA-256 "+item.sha256+" — "+item.sourceUrl+
+    (Number.isFinite(item.timestampSeconds)?" — "+item.timestampSeconds+"s":"")+
+    (item.language?" — "+item.language:"")
+  );
   $("coordEvidence").value=[
     ...videos.map(video=>video.title+" — "+video.url+" — sampled frames: "+(video.frameTimestamps||[]).join(", ")+"s"),
-    ...transcripts.map(item=>"Transcript ("+item.language+") — "+item.videoUrl+" — "+item.text.slice(0,900))
-  ].join("\n").slice(0,5000);
+    ...transcripts.map(item=>"Transcript ("+item.language+") — "+item.videoUrl+" — "+item.text.slice(0,900)),
+    ...fingerprints
+  ].join("\n").slice(0,6500);
   $("coordObjective").focus();
   $("videoResearchStatus").textContent="Observations, hypotheses, experiment proposals and task drafts prepared for independent 4-AI review. Review the evidence and proposals, then start the coordinator yourself; nothing is submitted or implemented automatically.";
 }
