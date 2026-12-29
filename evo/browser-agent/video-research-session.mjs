@@ -253,6 +253,7 @@ async function readPlayerCaptureDiagnostics(page, networkFailures = []) {
       });
       return {
         title: String(document.title || "").slice(0, 140),
+        documentReferrer: String(document.referrer || "").slice(0, 180),
         videoCount: document.querySelectorAll("video").length,
         videos,
         playerError: String(document.querySelector(".ytp-error, .html5-video-player .ytp-error, .player-error")?.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 180),
@@ -453,7 +454,9 @@ export async function runVideoResearchSession({
         // age, region, private-video or embedding restrictions.
         const embedUrl = "https://www.youtube.com/embed/" + encodeURIComponent(target.id) + "?autoplay=1&mute=1&controls=0&rel=0";
         try {
-          await page.goto(embedUrl, { waitUntil: "domcontentloaded", timeout: 20000 });
+          // YouTube requires an HTTP Referer identifying the client that opened its embedded player.
+          // The immediately preceding public watch page is the truthful navigation referrer here.
+          await page.goto(embedUrl, { waitUntil: "domcontentloaded", timeout: 20000, referer: finalVideoUrl.href });
           await page.waitForTimeout?.(2500);
           const embedFinalUrl = validateUrl(page.url());
           if (embedFinalUrl.hostname === "www.youtube.com" && embedFinalUrl.pathname.startsWith("/embed/")) {
