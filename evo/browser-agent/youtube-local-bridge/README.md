@@ -13,7 +13,7 @@ This is the first, deliberately read-only browser-side component of the local Yo
 
 - Reads the active YouTube tab only after a user click.
 - Collects visible video title/channel/description, playback state and currently available caption cues.
-- Uses only `activeTab` and scripting; it does not request cookies, browsing history, account identity, passwords, or broad browser access.
+- Uses `activeTab` and scripting only when you click the extension; it does not request persistent YouTube host access, cookies, browsing history, account identity, passwords, or broad browser access.
 - Does not download media, bypass sign-in/verification/age/region restrictions, or attempt to access private videos.
 - Forwards the bounded capture to a local E.V.O. server through a Native Messaging host after an explicit click. The server keeps only the latest capture in memory; the popup has a disconnect-and-clear control.
 
