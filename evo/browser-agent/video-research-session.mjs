@@ -299,17 +299,21 @@ export async function runVideoResearchSession({
       const signals = initialSignals;
       const youtube = target.platform === "youtube" ? parseYoutubePlayerResponse(signals.playerResponse) : null;
       const pageTitle = String(signals.title || "").trim().slice(0, 300);
-      const candidateTitle = String(youtube?.title || pageTitle).trim().slice(0, 300);
-      const extractedTitle = /^youtube$/i.test(candidateTitle) ? "" : candidateTitle;
+      const playerTitle = String(youtube?.title || "").trim().slice(0, 300);
+      const candidateTitle = String(playerTitle || pageTitle).trim().slice(0, 300);
+      const genericYoutubeTitle = /^youtube(?:\\s*[-|:·].*)?$/i.test(candidateTitle) || candidateTitle === target.id;
+      const extractedTitle = genericYoutubeTitle ? "" : candidateTitle;
       const oembed = target.platform === "youtube" && !extractedTitle
         ? await fetchYoutubeOembedMetadata({ context, videoUrl: finalVideoUrl.href, validateUrl, assertPublicResolution, blockWebSockets })
         : null;
       const resolvedTitle = extractedTitle || oembed?.title || "";
+      const metadataSource = extractedTitle ? (playerTitle ? "player" : "watch_page") : oembed?.title ? "oembed" : "placeholder";
       const video = {
         ...target,
         url: finalVideoUrl.href,
         title: resolvedTitle || (target.platform === "youtube" ? "YouTube video " + target.id : "Twitch video " + target.id),
         metadataStatus: resolvedTitle ? "available" : "player_metadata_unavailable",
+        metadataSource,
         accessStatus: resolvedTitle ? initialStatus : "metadata_incomplete",
         channel: youtube?.channel || oembed?.authorName || target.channel || String(signals.siteName || "").slice(0, 160),
         description: youtube?.description || String(signals.description || "").slice(0, 1200),
