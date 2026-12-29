@@ -14,7 +14,7 @@ database mutation, project restore, merge, deployment, or DMP activation.
 - PostgreSQL: 17.12.
 - Live migration ledger: 30 rows.
 - Repository migration directory on this branch: 33 SQL files (30 exact live-ledger
-  migrations plus three explicitly repository-only migrations).
+  migrations plus four explicitly repository-only migrations).
 - DMP migration `20261228140000_dmp_dual_mission_sprints.sql` is present in
   this branch and is not recorded as applied in the live ledger.
 - Hosted DMP remains disabled. No environment flags were changed.
@@ -125,7 +125,7 @@ recovered into a file named with the exact live version and name.
   isolated PostgreSQL integration fixture to verify that this historical
   duplicate does not break a clean migration restore.
 
-Three repository-only migrations remain and are intentional:
+Four repository-only migrations remain and are intentional:
 `202612210001_evo_created_by_index.sql` plus the two staged DMP migrations
 `20261228140000_dmp_dual_mission_sprints.sql` and
 `20261228150000_dmp_hosted_command_lane.sql`. The DMP migrations are not
