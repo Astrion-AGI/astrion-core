@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createPinnedConnectProxy, closePinnedConnectProxy } from "./remote-proxy.mjs";
-import { validateRemoteUrl } from "./remote-policy.mjs";
+import { validateRemoteUrl, parsePublicHttpsUrl, resolvePublicAddresses } from "./remote-policy.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
 
 const targetUrl = process.env.EVO_VIDEO_SMOKE_URL || "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
@@ -49,8 +49,8 @@ try {
     context,
     targetUrl: validated.href,
     maxVideos: 1,
-    validateUrl: validateRemoteUrl,
-    assertPublicResolution: async host => validateRemoteUrl("https://" + host + "/"),
+    validateUrl: parsePublicHttpsUrl,
+    assertPublicResolution: async host => resolvePublicAddresses("https://" + host + "/"),
     blockWebSockets: page => page.routeWebSocket("**/*", socket => socket.close()),
     env: { ASTRION_EVO_TEST_MODE: "true" }
   });
