@@ -80,6 +80,14 @@ const dmpBackgroundBridge = DMP_ENABLED ? createDmpBridge(null, true) : null;
 let guardianAvailable = false;
 let persistentStoreVerified = false;
 let activeLeases = 0;
+let cycleClaimedCount = 0;
+let cycleCompletedCount = 0;
+let cycleFailedCount = 0;
+let cycleLastCommandId = null;
+let cycleLastError = null;
+let cycleReceiptStarted = false;
+const cycleRunId = String(process.env.GITHUB_RUN_ID || WORKER_INSTANCE_ID).slice(0, 128);
+const cycleWorkerSlot = String(process.env.ASTRION_WORKER_SLOT || "default").slice(0, 64);
 let healthCycleStartedAt = Date.now();
 async function writeHealthHeartbeat() {
   guardianAvailable = dmpGuardianProcess ? await dmpGuardianProcess.isHealthy() : false;
@@ -549,7 +557,28 @@ try {
   await stopPresenceHeartbeat();
   throw error;
 }
+async function recordWorkerCycleReceipt(status) {
+  return request("rpc/evo_record_worker_cycle_receipt", {
+    p_instance_id: WORKER_INSTANCE_ID,
+    p_run_id: cycleRunId,
+    p_worker_slot: cycleWorkerSlot,
+    p_status: status,
+    p_claimed_count: cycleClaimedCount,
+    p_completed_count: cycleCompletedCount,
+    p_failed_count: cycleFailedCount,
+    p_last_command_id: cycleLastCommandId,
+    p_error_summary: cycleLastError,
+    p_metadata: {
+      runtime: WORKER_RUNTIME,
+      workflow: process.env.GITHUB_WORKFLOW || null,
+      runAttempt: process.env.GITHUB_RUN_ATTEMPT || null
+    }
+  });
+}
 try {
+  // A durable start receipt is required before the first queue claim.
+  await recordWorkerCycleReceipt("running");
+  cycleReceiptStarted = true;
   while (!shuttingDown && !shouldStopBeforeClaim(workerStartedAt, Date.now(), MAX_RUNTIME_MS)) {
     try {
       await writeHealthHeartbeat();
@@ -583,6 +612,8 @@ try {
         if (remaining > 0) await sleep(Math.min(POLL_INTERVAL_MS, remaining));
         continue;
       }
+      cycleClaimedCount += 1;
+      cycleLastCommandId = row.id;
       const stopLeaseHeartbeat = startCommandLeaseHeartbeat({
         commandId: row.id,
         renew: async id => {
@@ -606,6 +637,7 @@ try {
             ? await completeHostedCommand(row.id, result, null, false)
             : await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
           if (completed !== true) console.error("E.V.O. command completion was rejected; the lease may have expired or been recovered.");
+          else cycleCompletedCount += 1;
           activeLeases = 0;
           persistentStoreVerified = true;
           await writeHealthHeartbeat();
@@ -619,7 +651,9 @@ try {
             }
           }
         } catch (error) {
-          const message = String(error?.message || error).slice(0, 500);
+          const message = String(error?.message || error).replace(/\\s+/g, " ").slice(0, 500);
+          cycleFailedCount += 1;
+          cycleLastError = message;
           const completed = WORKER_KIND === "hosted_controller"
             ? await completeHostedCommand(row.id, null, message, isRetryableControlFailure(row.command, error))
             : await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
@@ -640,6 +674,13 @@ try {
   }
   console.log("ASTRION E.V.O. hosted worker reached its safe stop window; no new command will be claimed.");
 } finally {
+  if (cycleReceiptStarted) {
+    try {
+      await recordWorkerCycleReceipt("completed");
+    } catch (error) {
+      console.error("E.V.O. durable worker-cycle receipt could not be finalized:", String(error?.message || error).slice(0, 200));
+    }
+  }
   await stopPresenceHeartbeat();
   clearInterval(heartbeatTimer);
   await unlink(WORKER_PIDFILE).catch(() => {});
