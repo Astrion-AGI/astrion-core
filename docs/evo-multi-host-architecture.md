@@ -42,6 +42,24 @@ The instance-owned command lease migration is now staged in `20261229203000_evo_
 
 The Codespace queue lane remains separate. The migration is staged in the PR and has not been applied to the live project. CI validation is required before considering any live migration.
 
+## Server-side capability routing
+
+The instance-aware claim RPC assigns capabilities by command family rather than accepting a worker's self-description as authority:
+
+| Command family | Required capability |
+| --- | --- |
+| `navigate` | `browser.navigate` |
+| `inspect`, `status` | `browser.inspect` |
+| `research` | `web.research` |
+| `video_research` | `video.research` |
+| `github_*` reads | `github.read` |
+| `workspace_read`, `workspace_status` | `workspace.read` |
+| `workspace_test` | `workspace.test` |
+| `workspace_apply` | `workspace.propose` |
+| Owner-authorized DMP / engineering dispatch | `engineering.dispatch` |
+
+Codespace start/stop/restart are not in the new hosted claim allowlist. They remain separately approval-gated. Command completion and lease renewal require both the command UUID and the exact claiming instance UUID.
+
 ## Local supervised host mode
 
 A third registered worker kind, `local_agent`, now uses the same instance-owned claim lane as the hosted controller. It advertises the `local_supervised` runtime and a restricted set of browser, research, video and workspace capabilities. It cannot claim engineering-dispatch or approval commands by default.
