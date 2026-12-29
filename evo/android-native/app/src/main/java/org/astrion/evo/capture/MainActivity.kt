@@ -45,7 +45,7 @@ class MainActivity : AppCompatActivity() {
   fun label(text:String)=TextView(this).apply{this.text=text;textSize=14f;setPadding(0,16,0,5)}
   fun field(hint:String,secret:Boolean=false)=EditText(this).apply{this.hint=hint;textSize=14f;setSingleLine(true);if(secret)inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD}
   val heading=TextView(this).apply{text="ASTRION / E.V.O.\nAndroid video intelligence";textSize=23f}
-  status=TextView(this).apply{text="Step 1: allow screen capture. No recording starts yet. Open your video, return here, then press the start button.";textSize=14f;setPadding(0,14,0,14)}
+  status=TextView(this).apply{text="Step 1: allow screen capture. No recording starts yet. Then open and play your video; tap Start sampling from the E.V.O. notification without leaving YouTube.";textSize=14f;setPadding(0,14,0,14)}
   serverUrl=field("https://your-codespace-41739.app.github.dev")
   accessKey=field("E.V.O. access key",true)
   videoUrl=field("https://youtu.be/…")
