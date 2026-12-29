@@ -171,10 +171,17 @@ func _build_car() -> void:
 	inspection_root.add_child(model)
 	_tune_paint(model)
 	_tune_signature_details(model)
+	var headrest_trim := StandardMaterial3D.new()
+	headrest_trim.albedo_color = Color(0.045, 0.052, 0.065)
+	headrest_trim.metallic = 0.12
+	headrest_trim.roughness = 0.84
 	for headrest_name in ["Driver_Headrest", "Passenger_Headrest"]:
 		var headrest := model.find_child(headrest_name, true, false) as Node3D
 		if headrest != null:
-			headrest.position.y -= 0.28
+			headrest.position.y -= 0.42
+			headrest.scale *= 0.68
+			if headrest is MeshInstance3D:
+				(headrest as MeshInstance3D).material_override = headrest_trim
 	left_door_ctrl = model.find_child("DOOR_L_CTRL", true, false) as Node3D
 	right_door_ctrl = model.find_child("DOOR_R_CTRL", true, false) as Node3D
 	hood_service_ctrl = model.find_child("HOOD_SERVICE_CTRL", true, false) as Node3D
