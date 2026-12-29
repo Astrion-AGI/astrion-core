@@ -82,6 +82,7 @@ test("builds focused platform discovery queries without accepting blank goals", 
   assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:kick\.com/);
   assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:archive\.org/);
   assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:reddit\.com/);
+  assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /OR \\("Asphalt 8 car handling"/);
   assert.throws(() => buildVideoResearchQuery("  "), /required/);
 });
 
