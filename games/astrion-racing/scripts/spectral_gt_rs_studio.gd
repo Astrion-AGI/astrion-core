@@ -361,8 +361,8 @@ func _set_view(view_name: String) -> void:
 		(detail_button as Button).text = "DETAIL ZOOM"
 	auto_rotate = false
 	auto_button.text = "AUTO ROTATE"
-	pitch = 0.28
-	orbit_radius = 7.2
+	pitch = 0.08
+	orbit_radius = 6.5
 	match view_name:
 		"front":
 			yaw = -PI * 0.5
@@ -445,6 +445,12 @@ func _step_view() -> void:
 
 func _reset_view() -> void:
 	orbit_velocity = Vector2.ZERO
+	if doors_open:
+		_toggle_doors()
+	if hood_open:
+		_toggle_hood()
+	if xray_button != null and xray_button.text == "RESTORE BODY":
+		_toggle_xray()
 	detail_zoomed = false
 	var detail_button := get_node_or_null("Car_Studio_UI/DetailZoomButton")
 	if detail_button is Button:
