@@ -98,8 +98,8 @@ try {
   }));
   if (directFrames < 1) throw new Error("The public HTML5 smoke did not produce an actual timed video frame.");
   if (hlsFrames < 1) throw new Error("The public HLS smoke did not produce an actual timed video frame.");
-  if (youtubeResult.frameEvidence.some(item => (item.frames || []).some(frame => frame.evidenceType === "thumbnail") && item.frameSource !== "thumbnail")) {
-    throw new Error("A YouTube thumbnail was mislabeled as a moving video frame.");
+  if (youtubeResult.frameEvidence.some(item => (item.frames || []).some(frame => frame.evidenceType === "thumbnail") && item.frameCount > 0)) {
+    throw new Error("A YouTube thumbnail was counted as a moving video frame.");
   }
 } catch (error) {
   console.error("E.V.O. live video smoke failed:", error?.message || error);
