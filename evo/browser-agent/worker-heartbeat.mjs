@@ -1,11 +1,14 @@
 // Durable process-presence heartbeat for E.V.O. workers.
 // A worker is considered online only while its short lease is being renewed.
 export function startWorkerHeartbeat({
-  workerKind, instanceId, send, intervalMs = 30_000, onError = () => {}
+  workerKind, instanceId, send, runtimeName = workerKind === "codespace" ? "codespaces" : "github_actions", capabilities = [], maxConcurrency = 1, getCurrentLoad = () => 0, intervalMs = 30_000, onError = () => {}
 }) {
   if (!["codespace", "hosted_controller"].includes(workerKind) ||
       typeof instanceId !== "string" || !/^[0-9a-f-]{36}$/i.test(instanceId) ||
-      typeof send !== "function" || !Number.isSafeInteger(intervalMs) || intervalMs < 1 ||
+      typeof send !== "function" || !["github_actions", "codespaces", "local_supervised"].includes(runtimeName) ||
+      !Array.isArray(capabilities) || capabilities.length > 32 || capabilities.some(value => typeof value !== "string" || value.length < 1 || value.length > 64) ||
+      !Number.isSafeInteger(maxConcurrency) || maxConcurrency < 1 || maxConcurrency > 32 || typeof getCurrentLoad !== "function" ||
+      !Number.isSafeInteger(intervalMs) || intervalMs < 1 ||
       typeof onError !== "function") {
     throw new Error("A valid worker identity, sender, interval and error callback are required.");
   }
@@ -18,6 +21,10 @@ export function startWorkerHeartbeat({
     workerKind,
     instanceId,
     status,
+    runtimeName,
+    capabilities,
+    currentLoad: Math.max(0, Math.min(32, Number(getCurrentLoad()) || 0)),
+    maxConcurrency,
     details: { process: "evo-control-worker" }
   });
 
