@@ -30,6 +30,7 @@ async function readPageSignals(page) {
       playerResponse: playerResponse ? { videoDetails: playerResponse.videoDetails || {}, microformat: playerResponse.microformat || {}, captions: playerResponse.captions || {} } : null,
       tracks,
       bodyText: (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 1600),
+      playerErrorText: (document.querySelector(".ytp-error, .ytp-error-content-wrap, .ytp-error-content")?.innerText || "").replace(/\s+/g, " ").slice(0, 500),
       videoState: video ? {
       duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState,
       paused: video.paused, networkState: video.networkState, videoWidth: video.videoWidth,
@@ -341,6 +342,8 @@ export async function runVideoResearchSession({
         thumbnail: signals.image || "",
         captionLanguages: (youtube?.captionTracks || []).map(track => ({ languageCode: track.languageCode, name: track.name })),
         playbackState: signals.videoState || null,
+        playerErrorText: signals.playerErrorText || "",
+        pageText: signals.bodyText || "",
         networkFailures
       };
       let captionResult = { status: "not_available", transcript: null };
