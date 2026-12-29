@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { runResearchSession } from "./research-session.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 import {
-  buildGameplayAnalysisPrompt, buildVideoResearchQuery, parseVideoTarget, parseYoutubePlayerResponse,
+  buildGameplayAnalysisPrompt, buildVideoResearchQuery, parseVideoTarget, parseYoutubePlayerResponse, parseVimeoPlayerConfig,
   selectPreferredCaptionTrack, parseYoutubeOembed,
   parseYoutubeTranscriptXml, parseWebVttTranscript, sampleVideoFrameTimes,
   requestFreeVisionAnalysis
@@ -192,6 +192,70 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
     }
   }
   return frames;
+}
+
+async function captureVimeoProgressiveFrames({
+  context, videoId, durationSeconds = 0, maxFrames = 3,
+  validateUrl, assertPublicResolution, blockWebSockets
+} = {}) {
+  if (!/^\\d{6,15}$/.test(String(videoId || "")) || maxFrames <= 0) return { frames: [], config: null };
+  let configUrl;
+  try {
+    configUrl = validateUrl("https://player.vimeo.com/video/" + videoId + "/config");
+    await assertPublicResolution(configUrl.hostname);
+  } catch {
+    return { frames: [], config: null };
+  }
+  const page = await context.newPage();
+  if (typeof blockWebSockets === "function") blockWebSockets(page);
+  if (typeof page.route === "function") {
+    await page.route("**/*", async route => {
+      try {
+        if (!["GET", "HEAD"].includes(route.request().method())) return route.abort();
+        const requestUrl = validateUrl(route.request().url());
+        await assertPublicResolution(requestUrl.hostname);
+        return route.continue();
+      } catch {
+        return route.abort();
+      }
+    });
+  }
+  try {
+    const response = await page.goto(configUrl.href, { waitUntil: "domcontentloaded", timeout: 15000 });
+    if (!response?.ok()) return { frames: [], config: null };
+    const finalConfigUrl = validateUrl(page.url());
+    if (!finalConfigUrl || !isAllowedCaptionRedirect(configUrl.hostname, finalConfigUrl.hostname)) return { frames: [], config: null };
+    await assertPublicResolution(finalConfigUrl.hostname);
+    const raw = await response.text();
+    if (Buffer.byteLength(raw, "utf8") > 2_000_000) return { frames: [], config: null };
+    const config = parseVimeoPlayerConfig(raw);
+    if (!config?.progressive?.length) return { frames: [], config };
+    for (const candidate of config.progressive.slice(0, 4)) {
+      let mediaUrl;
+      try {
+        mediaUrl = validateUrl(candidate.url);
+        await assertPublicResolution(mediaUrl.hostname);
+      } catch {
+        continue;
+      }
+      const escapedSource = mediaUrl.href.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+      await page.setContent(
+        '<!doctype html><html><head><meta name="referrer" content="origin"></head><body style="margin:0;background:#000"><video id="evo-vimeo-video" muted playsinline controls preload="auto" src="' + escapedSource + '" style="width:100%;height:100%;object-fit:contain"></video></body></html>',
+        { waitUntil: "domcontentloaded", timeout: 10000 }
+      );
+      await page.waitForFunction(() => {
+        const video = document.querySelector("video");
+        return Boolean(video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0);
+      }, null, { timeout: 12000 }).catch(() => {});
+      const frames = await captureFrames(page, durationSeconds || config.durationSeconds, false, Math.min(3, maxFrames));
+      if (frames.length) return { frames, config, mediaQuality: candidate.quality || String(candidate.width || "") + "px" };
+    }
+    return { frames: [], config };
+  } catch {
+    return { frames: [], config: null };
+  } finally {
+    await page.close().catch(() => {});
+  }
 }
 
 export function isGenericYoutubePageTitle(value, videoId = "") {
