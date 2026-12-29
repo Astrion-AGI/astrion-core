@@ -301,6 +301,11 @@ BEGIN
   SELECT command_id,browser_health_id,engineering_read_id,retry_command_id
     INTO v_command,v_browser_health,v_engineering_read,v_retry_command
     FROM pg_temp.dmp_test_state;
+  PERFORM public.evo_record_worker_instance_heartbeat(
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    'hosted_controller','github_actions','online',
+    '["engineering.dispatch","browser.inspect"]'::jsonb,0,1,'{"test":"dmp-integration"}'::jsonb
+  );
 
   v_claim := public.evo_claim_command();
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_browser_health THEN
@@ -308,24 +313,24 @@ BEGIN
   END IF;
   PERFORM public.dmp_test_complete_command(v_browser_health);
 
-  v_claim := public.evo_claim_controller_command();
+  v_claim := public.evo_claim_controller_command('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid);
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_command THEN
     RAISE EXCEPTION 'Hosted controller did not claim the owner DMP command';
   END IF;
-  PERFORM public.dmp_test_complete_command(v_command);
+  PERFORM public.evo_complete_controller_command(v_command,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,'{"test":"completed"}'::jsonb,NULL,false);
 
-  v_claim := public.evo_claim_controller_command();
+  v_claim := public.evo_claim_controller_command('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid);
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_engineering_read THEN
     RAISE EXCEPTION 'Hosted controller did not claim engineering_task_read';
   END IF;
-  PERFORM public.dmp_test_complete_command(v_engineering_read);
+  PERFORM public.evo_complete_controller_command(v_engineering_read,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,'{"test":"completed"}'::jsonb,NULL,false);
 
-  v_claim := public.evo_claim_controller_command();
+  v_claim := public.evo_claim_controller_command('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid);
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_retry_command THEN
     RAISE EXCEPTION 'Hosted controller did not claim the second DMP command';
   END IF;
   PERFORM public.dmp_test_expire_command(v_retry_command);
-  v_claim := public.evo_claim_controller_command();
+  v_claim := public.evo_claim_controller_command('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid);
   IF v_claim IS NOT NULL THEN
     RAISE EXCEPTION 'expired DMP command was automatically replayed';
   END IF;
