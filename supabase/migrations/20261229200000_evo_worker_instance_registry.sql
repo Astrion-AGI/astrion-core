@@ -73,10 +73,10 @@ BEGIN
   END IF;
 
   IF EXISTS (
-    SELECT 1 FROM jsonb_array_elements(p_capabilities) AS item
-    WHERE jsonb_typeof(item) <> 'string'
-       OR length(item #>> '{}') = 0
-       OR length(item #>> '{}') > 64
+    SELECT 1 FROM jsonb_array_elements(p_capabilities) AS elements(value)
+    WHERE jsonb_typeof(value) <> 'string'
+       OR length(value #>> '{}') = 0
+       OR length(value #>> '{}') > 64
   ) THEN
     RAISE EXCEPTION 'invalid E.V.O. worker capabilities';
   END IF;
