@@ -3,6 +3,9 @@ import android.app.Activity
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
+import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -16,6 +19,13 @@ class MainActivity : AppCompatActivity() {
   val start=Button(this).apply{text="Start supervised capture";setOnClickListener{val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
    @Suppress("DEPRECATION") startActivityForResult(manager.createScreenCaptureIntent(),requestCapture)}}
   layout.addView(status);layout.addView(start);setContentView(layout)
+  if(intent?.getBooleanExtra("shareFrames",false)==true)shareFrames()
+ }
+ override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("shareFrames",false))shareFrames()}
+ private fun shareFrames(){val dir=File(cacheDir,"frames");val files=dir.listFiles()?.filter{it.extension=="jpg"}?.sortedBy{it.name}?:emptyList();if(files.isEmpty()){status.text="No captured frames are available.";return}
+  val uris=ArrayList<Uri>(files.map{FileProvider.getUriForFile(this,"$packageName.files",it)})
+  val share=Intent(Intent.ACTION_SEND_MULTIPLE).apply{type="image/jpeg";putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);putExtra(Intent.EXTRA_SUBJECT,"E.V.O. video evidence frames");putExtra(Intent.EXTRA_TEXT,"User-consented visual samples from this device.")}
+  startActivity(Intent.createChooser(share,"Send evidence frames to E.V.O."))
  }
  @Deprecated("Android MediaProjection consent result")
  override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(requestCode!=requestCapture)return
