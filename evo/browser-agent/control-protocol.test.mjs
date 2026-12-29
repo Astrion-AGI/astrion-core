@@ -38,6 +38,12 @@ test("video research commands accept bounded YouTube/Twitch topics and URLs", ()
   assert.throws(() => validateControlCommand({ command: "video_research", payload: { targetUrl: "http://youtube.com/watch?v=abcDEF12345" } }), /YouTube or Twitch/i);
   assert.throws(() => validateControlCommand({ command: "video_research", payload: { query: "racing", maxVideos: 3 } }), /maxVideos/i);
   assert.throws(() => validateControlCommand({ command: "video_research", payload: { query: "racing", method: "POST" } }), /unsupported payload/i);
+  const frame = { timeSeconds: 3, sha256: "a".repeat(64), dataUrl: "data:image/jpeg;base64,aGVsbG8=", videoTitle: "Gameplay" };
+  assert.deepEqual(validateControlCommand({ command: "video_research", payload: { frameEvidence: [frame] } }), {
+    query: "", targetUrl: "", frameEvidence: [frame]
+  });
+  assert.throws(() => validateControlCommand({ command: "video_research", payload: { frameEvidence: [{ ...frame, sha256: "bad" }] } }), /frame evidence/i);
+  assert.throws(() => validateControlCommand({ command: "video_research", payload: { frameEvidence: Array(7).fill(frame) } }), /one to six/i);
 });
 
 test("research commands accept bounded query and public HTTPS source inputs only", () => {
