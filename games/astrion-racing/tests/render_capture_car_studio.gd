@@ -27,6 +27,19 @@ func _capture_studio() -> void:
 		quit(1)
 		return
 
+	if not requested_size.is_empty():
+		var focus_names := ["COCKPIT", "ENGINE", "BRAKES", "SUSPENSION"]
+		for focus_name in focus_names:
+			var focus_button := studio.get_node_or_null("Car_Studio_UI/Focus_" + focus_name) as Button
+			if focus_button == null:
+				push_error("Phone-sized car studio is missing focus control: " + focus_name)
+				quit(1)
+				return
+			if focus_button.position.x + focus_button.custom_minimum_size.x > root.get_viewport().size.x:
+				push_error("Phone-sized car studio focus control is clipped: " + focus_name)
+				quit(1)
+				return
+
 	var image: Image = root.get_viewport().get_texture().get_image()
 	if image == null or image.is_empty():
 		push_error("ASTRION car studio render failed: viewport returned an empty image.")
