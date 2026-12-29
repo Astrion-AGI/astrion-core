@@ -329,9 +329,9 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
   if (!key || env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED !== "true") {
     return { status: "not_configured", analysis: null, message: "No confirmed free OpenRouter vision route is configured; frames were not sent to a provider." };
   }
-  const model = String(env.ASTRION_OPENROUTER_VISION_MODEL || "google/gemma-4-31b-it:free");
-  if (model !== "google/gemma-4-31b-it:free") {
-    return { status: "blocked_paid_model", analysis: null, message: "Video analysis is restricted to explicitly free OpenRouter models." };
+  const model = String(env.ASTRION_OPENROUTER_VISION_MODEL || "openrouter/free").trim();
+  if (model !== "openrouter/free" && !model.endsWith(":free")) {
+    return { status: "blocked_paid_model", analysis: null, message: "Video analysis is restricted to OpenRouter's free-model router or explicitly free model IDs." };
   }
   if (!Array.isArray(frames) || frames.length > 6 || frames.some(frame => typeof frame?.dataUrl !== "string" || frame.dataUrl.length > 1_400_000 || !/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(frame.dataUrl)) || frames.reduce((sum, frame) => sum + (typeof frame?.dataUrl === "string" ? frame.dataUrl.length : 0), 0) > 8_400_000) {
     throw new TypeError("Vision analysis accepts at most six validated JPEG/PNG frame data URLs.");
