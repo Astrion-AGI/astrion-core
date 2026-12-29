@@ -120,7 +120,7 @@ export function selectPreferredCaptionTrack(tracks) {
 export function parseYoutubeCaptionTrackList(source) {
   const xml = String(source || "").slice(0, 200_000);
   const tracks = [];
-  for (const match of xml.matchAll(/<track\\b([^>]*)\\/?\\s*>/gi)) {
+  for (const match of xml.matchAll(/<track\b([^>]*)\/?\s*>/gi)) {
     const attributes = {};
     for (const attribute of match[1].matchAll(/([a-z_]+)="([^"]*)"/gi)) {
       attributes[attribute[1].toLowerCase()] = decodeEntities(attribute[2]);
