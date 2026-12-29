@@ -46,6 +46,7 @@ const approvals = new Map();
 const plannerRequests = [];
 const researchRequests = [];
 const videoResearchRequests = [];
+const supervisedBridgeInbox = [];
 const coordinatorRequests = [];
 const coordinatorStore = createCoordinatorStore();
 let context;
@@ -421,6 +422,37 @@ const server = http.createServer(async (req, res) => {
   }
   if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the dashboard access key." });
   try {
+    if (req.url === "/bridge/ingest" && req.method === "POST") {
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          Object.keys(input).some(key => !["title", "url", "screenshot", "capturedAt"].includes(key)) ||
+          typeof input.title !== "string" || input.title.length > 300 ||
+          typeof input.url !== "string" || input.url.length > 2048 ||
+          typeof input.screenshot !== "string" || input.screenshot.length > 1_350_000 ||
+          !/^data:image\/(?:png|jpeg);base64,/.test(input.screenshot)) {
+        return json(res, 400, { error: "Invalid supervised browser evidence payload." });
+      }
+      const target = validatePublicUrl(input.url);
+      await assertPublicResolution(target.hostname);
+      const evidence = {
+        evidenceId: crypto.randomUUID(),
+        title: input.title,
+        url: target.href,
+        screenshot: input.screenshot,
+        capturedAt: typeof input.capturedAt === "string" && !Number.isNaN(Date.parse(input.capturedAt))
+          ? new Date(input.capturedAt).toISOString() : new Date().toISOString()
+      };
+      if (supervisedBridgeInbox.length >= 10) supervisedBridgeInbox.shift();
+      supervisedBridgeInbox.push(evidence);
+      return json(res, 202, { accepted: true, evidenceId: evidence.evidenceId, inboxCount: supervisedBridgeInbox.length });
+    }
+    if (req.url === "/bridge/inbox" && req.method === "GET") {
+      return json(res, 200, { items: supervisedBridgeInbox });
+    }
+    if (req.url === "/bridge/inbox" && req.method === "DELETE") {
+      supervisedBridgeInbox.length = 0;
+      return json(res, 200, { cleared: true });
+    }
     if (req.url === "/integrations/codespaces/status" && req.method === "GET") {
       const client = getCodespacesClient();
       if (!client) return json(res, 200, { configured: false, message: "Add ASTRION_CODESPACES_TOKEN with Codespaces lifecycle permission to enable lifecycle management." });
