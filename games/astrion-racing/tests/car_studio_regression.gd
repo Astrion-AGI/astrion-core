@@ -84,6 +84,8 @@ func _run_regressions() -> void:
 	_assert(studio.orbit_velocity.length() < orbit_speed_before, "Camera orbit inertia must decay rather than continue indefinitely.")
 
 	var model: Node3D = studio.inspection_root.get_node("Spectral_GT_RS_Model")
+	_assert(studio.vehicle_height > 1.0 and model.position.y > 0.4, "The hero car must be grounded with its wheels above the display plinth.")
+	_assert(studio.camera_target.is_equal_approx(studio.default_camera_target), "The hero camera must target the model's computed center.")
 	var body: Node = model.find_child("BODY_Shell_Hero", true, false)
 	if body != null:
 		studio._toggle_xray()
@@ -115,7 +117,7 @@ func _run_regressions() -> void:
 	studio._reset_view()
 	_assert(not studio.doors_open and not studio.hood_open, "Reset View must close the doors and service hood.")
 	_assert(body.visible and studio.xray_button.text == "X-RAY DETAIL", "Reset View must restore the exterior body shell.")
-	_assert(is_equal_approx(studio.orbit_radius, 6.5) and is_equal_approx(studio.pitch, 0.22) and is_equal_approx(studio.yaw, -1.15), "Reset View must restore the default inspection framing.")
+	_assert(is_equal_approx(studio.orbit_radius, 6.5) and is_equal_approx(studio.pitch, 0.22) and is_equal_approx(studio.yaw, -1.15) and studio.camera_target.is_equal_approx(studio.default_camera_target), "Reset View must restore the default inspection framing.")
 
 	if _failed:
 		push_error("ASTRION car studio regression checks failed")
