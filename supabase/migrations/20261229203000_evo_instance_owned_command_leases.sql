@@ -51,9 +51,8 @@ BEGIN
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'worker instance is not live'; END IF;
 
-  IF worker.current_load >= worker.max_concurrency THEN RETURN NULL; END IF;
-
-  -- Recover only expired safe reads. Never replay writes or approval transitions.
+  -- Recover expired leases before applying the concurrency gate. A worker whose
+  -- own lease expired must release its stale load slot before it can claim again.
   WITH expired AS (
     UPDATE private.evo_control_commands c
     SET status = CASE
@@ -67,7 +66,6 @@ BEGIN
           ELSE c.available_at
         END,
         lease_expires_at = NULL,
-        claimed_by_instance_id = NULL,
         dead_lettered_at = CASE WHEN c.attempt_count >= c.max_attempts THEN now() ELSE NULL END,
         error = left(CASE
           WHEN c.attempt_count >= c.max_attempts THEN 'Worker lease expired; retry budget exhausted.'
@@ -81,13 +79,33 @@ BEGIN
     WHERE c.status='running'
       AND c.command = ANY(controller_commands)
       AND c.lease_expires_at < now()
-    RETURNING c.id,c.status,c.attempt_count
+    RETURNING c.id,c.status,c.attempt_count,c.claimed_by_instance_id
+  ), event_log AS (
+    INSERT INTO private.evo_control_command_events(command_id,event_type,attempt,details)
+    SELECT id, CASE WHEN status='dead_letter' THEN 'dead_lettered'
+                    WHEN status='queued' THEN 'lease_recovered' ELSE 'failed' END,
+           attempt_count, jsonb_build_object('reason','instance_lease_expired')
+    FROM expired
+    RETURNING command_id
+  ), released_load AS (
+    UPDATE private.evo_worker_instances w
+    SET current_load=greatest(0,w.current_load - expired_counts.amount),updated_at=now()
+    FROM (
+      SELECT claimed_by_instance_id,count(*)::integer AS amount
+      FROM expired
+      WHERE claimed_by_instance_id IS NOT NULL
+      GROUP BY claimed_by_instance_id
+    ) AS expired_counts
+    WHERE w.instance_id=expired_counts.claimed_by_instance_id
+    RETURNING w.instance_id
   )
-  INSERT INTO private.evo_control_command_events(command_id,event_type,attempt,details)
-  SELECT id, CASE WHEN status='dead_letter' THEN 'dead_lettered'
-                  WHEN status='queued' THEN 'lease_recovered' ELSE 'failed' END,
-         attempt_count, jsonb_build_object('reason','instance_lease_expired')
-  FROM expired;
+  SELECT count(*) INTO expired_count FROM expired;
+
+  IF worker.current_load - coalesce((SELECT count(*) FROM private.evo_control_commands
+      WHERE claimed_by_instance_id=p_instance_id AND status='failed' AND lease_expires_at IS NULL),0)
+      >= worker.max_concurrency THEN
+    RETURN NULL;
+  END IF;
 
   WITH next_command AS (
     SELECT c.id,c.command
@@ -181,6 +199,7 @@ DECLARE
   next_status text;
   changed integer;
   retry_delay integer;
+  expired_count integer;
 BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING errcode = '42501';
