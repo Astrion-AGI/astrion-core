@@ -30,6 +30,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       CODESPACE_NAME: `astrion-ci-${port}`,
       GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev",
       ASTRION_OPENROUTER_API_KEY: "test-openrouter-secret-never-return-this",
+      ASTRION_EVO_TEST_MODE: "true",
       ASTRION_EVO_FREE_PROVIDER: "openrouter",
       ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true"
     },
@@ -53,7 +54,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.ok(health?.ok, "server should start and answer its health endpoint; stderr=" + stderr.slice(-2000) + "; stdout=" + stdout.slice(-1000));
     const healthInfo = await health.json();
     assert.equal(healthInfo.service, "ASTRION E.V.O. Browser Agent");
-    assert.equal(healthInfo.version, "0.4.0");
+    assert.equal(healthInfo.version, "0.5.0");
     assert.deepEqual(healthInfo.planner, {
       provider: "openrouter",
       supported: true,
@@ -225,6 +226,43 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(researchResult.limits.pagesVisited, 1);
     assert.match(researchResult.pages[0].title, /Example Domain/);
     assert.equal(researchResult.pages[0].accessStatus, "accessible");
+
+    const videoResearchWithoutCsrf = await fetch(base + "/video-research", {
+      method: "POST",
+      headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=abcDEF12345", maxVideos: 1 })
+    });
+    assert.equal(videoResearchWithoutCsrf.status, 403, "Video research must require authenticated CSRF proof.");
+
+    const videoResearchResponse = await fetch(base + "/video-research", {
+      signal: AbortSignal.timeout(90000),
+      method: "POST",
+      headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
+      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=qiVAppv8mic", maxVideos: 1 })
+    });
+    const videoResearchText = await videoResearchResponse.text();
+    assert.equal(videoResearchResponse.status, 200, videoResearchText);
+    const videoResearchResult = JSON.parse(videoResearchText);
+    assert.equal(videoResearchResult.product, "ASTRION E.V.O. Video Gameplay Research");
+    assert.equal(videoResearchResult.discovery.candidateVideos, 1, "A direct public YouTube URL must enter the video research pipeline.");
+    assert.ok(Array.isArray(videoResearchResult.videos) && Array.isArray(videoResearchResult.frameEvidence));
+    assert.ok(videoResearchResult.analysis.status === "disabled_in_test_mode" || videoResearchResult.analysis.status === "insufficient_media", "Automated video smoke tests must never call an external AI provider.");
+    assert.ok(videoResearchResult.videos.length === 1 || videoResearchResult.errors.length > 0, "The direct YouTube target must be recorded or have a visible access error.");
+    if (videoResearchResult.videos[0]?.accessStatus === "accessible") {
+      assert.notEqual(videoResearchResult.videos[0].title, "YouTube", "An accessible YouTube video should expose its real title, not only the site shell.");
+    }
+    console.log("[video-research-live-smoke]", JSON.stringify({
+      discovery: videoResearchResult.discovery,
+      videos: videoResearchResult.videos.map(video => ({
+        platform: video.platform, kind: video.kind, title: video.title,
+        channel: video.channel, accessStatus: video.accessStatus,
+        transcriptStatus: video.transcriptStatus, frameTimestamps: video.frameTimestamps
+      })),
+      transcripts: videoResearchResult.transcripts.length,
+      frameEvidence: videoResearchResult.frameEvidence,
+      analysisStatus: videoResearchResult.analysis.status,
+      errors: videoResearchResult.errors.length
+    }));
     assert.match(researchResult.pages[0].contentSha256, /^[a-f0-9]{64}$/);
     for (const field of ["metadata", "headings", "tables", "structuredData"]) assert.ok(Array.isArray(researchResult.pages[0][field]));
 
