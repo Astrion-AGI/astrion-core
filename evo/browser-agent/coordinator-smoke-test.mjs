@@ -42,15 +42,30 @@ try {
       evidence: ["Founder phone-test observation: left/right triangle touch controls steer opposite to the expected direction.", "Target device: Samsung Galaxy A07; prefer deterministic headless regression coverage before another physical-device test."]
     }
   });
-  const workers = Object.entries(record.workers).map(([role, worker]) => ({
-    role,
-    provider: worker.provider,
-    model: worker.model,
-    responseValidated: Boolean(worker.output && typeof worker.output.summary === "string" && worker.output.summary.length > 0),
-    summary: worker.output.summary
-  }));
-  if (workers.length !== 4 || workers.some((worker) => !worker.responseValidated)) {
-    throw new Error("Four-provider smoke test returned an incomplete or invalid provider response set.");
+  const pendingByProvider = new Map((record.decision?.pendingProviders || []).map(item => [item.provider, item]));
+  const workers = Object.entries(record.workers || {}).map(([role, worker]) => {
+    const output = worker?.output;
+    const pending = pendingByProvider.get(worker?.provider);
+    return {
+      role,
+      provider: worker?.provider || "unknown",
+      model: worker?.model || "unknown",
+      status: worker?.status || (output ? "completed" : "pending"),
+      responseValidated: Boolean(output && typeof output.summary === "string" && output.summary.length > 0),
+      summary: typeof output?.summary === "string" ? output.summary : null,
+      ...(pending ? { failureClass: pending.failureClass, statusCode: pending.statusCode, quotaExhausted: pending.quotaExhausted } : {})
+    };
+  });
+  if (workers.length !== 4 || workers.some(worker => !worker.responseValidated)) {
+    const diagnostics = {
+      result: "INCOMPLETE",
+      coordinatorStatus: record.status,
+      workers,
+      pendingProviders: record.decision?.pendingProviders || [],
+      authority: record.authority
+    };
+    console.log(JSON.stringify(diagnostics, null, 2));
+    throw new Error("Four-provider smoke test returned an incomplete provider panel; see per-provider diagnostics above.");
   }
   console.log(JSON.stringify({
     result: "PASS",
