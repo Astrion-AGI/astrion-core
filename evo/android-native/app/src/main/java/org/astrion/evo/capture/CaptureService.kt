@@ -62,7 +62,7 @@ class CaptureService:Service(){
  }
  private fun finishCapture(){if(projection==null)return
   display?.release();display=null;reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null
-  projection?.stop();projection=null
+  val activeProjection=projection;projection=null;activeProjection?.stop()
   if(frames.isNotEmpty())shareFrames()
   stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
  }
