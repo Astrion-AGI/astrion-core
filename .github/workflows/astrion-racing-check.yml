@@ -97,6 +97,22 @@ jobs:
           fi
           grep -F "ASTRION Racing regression checks passed" /tmp/godot-regression.log
 
+      - name: Validate interactive ASTRION hero-car studio
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/car_studio_regression.gd 2>&1 | tee /tmp/godot-car-studio.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Hero-car studio regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|CAR STUDIO REGRESSION' /tmp/godot-car-studio.log; then
+            echo "::error::Godot reported an ASTRION hero-car studio regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION car studio regression checks passed" /tmp/godot-car-studio.log
+
       - name: Validate deterministic TrackDefinition contract
         shell: bash
         run: |
@@ -385,6 +401,51 @@ jobs:
           grep -F "ASTRION rendered-frame visual smoke test passed" /tmp/godot-render.log
           test -s build/astrion-racing-visual-smoke.png
 
+      - name: Capture ASTRION INFERNO RED car studio with software OpenGL
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASTRION_CAR_STUDIO_CAPTURE_PATH="$GITHUB_WORKSPACE/build/astrion-inferno-red-car-studio.png" \
+            xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" \
+              env LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+              godot --verbose --audio-driver Dummy --path games/astrion-racing --rendering-method gl_compatibility \
+                --resolution 1280x720 --windowed --script res://tests/render_capture_car_studio.gd \
+                2>&1 | tee /tmp/godot-car-studio-render.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::ASTRION car studio render capture exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|car studio render failed' /tmp/godot-car-studio-render.log; then
+            echo "::error::Godot reported an ASTRION car studio render failure"
+            exit 1
+          fi
+          grep -F "ASTRION INFERNO RED car studio visual smoke test passed" /tmp/godot-car-studio-render.log
+          test -s build/astrion-inferno-red-car-studio.png
+
+      - name: Capture phone-sized ASTRION INFERNO RED car studio
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASTRION_CAR_STUDIO_VIEWPORT_SIZE="853x384" \
+          ASTRION_CAR_STUDIO_CAPTURE_PATH="$GITHUB_WORKSPACE/build/astrion-inferno-red-car-studio-mobile.png" \
+            xvfb-run -a -s "-screen 0 853x384x24 +extension GLX +render -noreset" \
+              env LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+              godot --verbose --audio-driver Dummy --path games/astrion-racing --rendering-method gl_compatibility \
+                --resolution 853x384 --windowed --script res://tests/render_capture_car_studio.gd \
+                2>&1 | tee /tmp/godot-car-studio-mobile-render.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Phone-sized ASTRION car studio capture exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|car studio render failed' /tmp/godot-car-studio-mobile-render.log; then
+            echo "::error::Godot reported a phone-sized car studio render failure"
+            exit 1
+          fi
+          grep -F "ASTRION INFERNO RED car studio visual smoke test passed" /tmp/godot-car-studio-mobile-render.log
+          test -s build/astrion-inferno-red-car-studio-mobile.png
+
       - name: Capture Harbourline preview with software OpenGL
         shell: bash
         run: |
@@ -406,6 +467,16 @@ jobs:
           fi
           grep -F "ASTRION Harbourline rendered-frame smoke test passed" /tmp/godot-harbourline-render.log
           test -s build/astrion-harbourline-preview.png
+
+      - name: Upload ASTRION INFERNO RED car studio preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrion-inferno-red-car-studio
+          path: |
+            build/astrion-inferno-red-car-studio.png
+            build/astrion-inferno-red-car-studio-mobile.png
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload Harbourline preview diagnostic
         uses: actions/upload-artifact@v4
