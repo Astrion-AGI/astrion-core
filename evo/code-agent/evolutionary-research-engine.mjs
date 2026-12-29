@@ -411,7 +411,13 @@ export function assertEvolutionaryResearchIntegrity(run) {
     if (!run.inventions.some(invention => invention.id === item.inventionId)) throw new Error("An experiment is detached from its invention.");
     const expected = hash(experimentProposalPayload(item));
     if (item.experimentHash !== expected) throw new Error("An experiment proposal no longer matches its immutable fingerprint.");
-    if (item.result && (!item.approval?.consumed || !SHA256.test(item.result.evidence?.sha256 || ""))) throw new Error("An experiment result lacks consumed owner approval or evidence provenance.");
+    if (item.approval && (item.approval.approvedBy !== run.ownerId || item.approval.experimentHash !== item.experimentHash)) {
+      throw new Error("An experiment approval is not bound to this owner and exact proposal.");
+    }
+    if (item.result && (!item.approval?.consumed || !SHA256.test(item.result.evidence?.sha256 || "") ||
+        !Number.isFinite(item.result.observedValue) || item.result.unit !== item.unit)) {
+      throw new Error("An experiment result lacks consumed owner approval or valid evidence provenance.");
+    }
   }
   if (run.validation) {
     const requiredHashes = run.experiments.map(item => item.result?.evidence?.sha256).filter(Boolean);
