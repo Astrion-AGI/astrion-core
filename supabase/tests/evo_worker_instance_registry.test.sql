@@ -1,7 +1,6 @@
 -- Per-instance registry integration tests. Run after all migrations on isolated PostgreSQL.
 BEGIN;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
-SET LOCAL ROLE service_role;
 
 DO $$
 DECLARE
