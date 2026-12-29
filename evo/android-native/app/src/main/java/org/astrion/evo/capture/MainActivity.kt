@@ -75,7 +75,7 @@ class MainActivity : AppCompatActivity() {
   if(requestCode==requestNotifications)startCapturePrompt()
  }
  override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("shareFrames",false))shareFrames()}
- private fun shareFrames(){val dir=File(cacheDir,"frames");val files=dir.listFiles()?.filter{it.extension=="jpg"}?.sortedBy{it.name}?:emptyList();if(files.isEmpty()){status.text="No captured frames are available.";return}
+ private fun shareFrames(){val dir=File(cacheDir,"frames");val files=dir.listFiles()?.filter{it.extension=="jpg"}?.sortedBy{it.name}?:emptyList();analyze.isEnabled=files.isNotEmpty();if(files.isEmpty()){status.text="No captured frames are available.";return}
   val uris=ArrayList<Uri>(files.map{FileProvider.getUriForFile(this,"$packageName.files",it)})
   val share=Intent(Intent.ACTION_SEND_MULTIPLE).apply{type="image/jpeg";putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);putExtra(Intent.EXTRA_SUBJECT,"E.V.O. video evidence frames");putExtra(Intent.EXTRA_TEXT,"User-consented visual samples from this device.")}
   startActivity(Intent.createChooser(share,"Share captured evidence frames"))
