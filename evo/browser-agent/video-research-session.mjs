@@ -505,7 +505,7 @@ export async function fetchYoutubeOembedMetadata({
 
 export async function captureYoutubeEmbedFrames({
   context, videoId, durationSeconds = 0, maxFrames = 3,
-  validateUrl, assertPublicResolution, blockWebSockets
+  validateUrl, assertPublicResolution, blockWebSockets, diagnostics = []
 } = {}) {
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(String(videoId || ""))) return [];
   const candidates = [
@@ -529,8 +529,54 @@ export async function captureYoutubeEmbedFrames({
       const finalUrl = validateUrl(page.url());
       if (!finalUrl || finalUrl.protocol !== "https:" || !isAllowedCaptionRedirect(embedUrl.hostname, finalUrl.hostname)) continue;
       await assertPublicResolution(finalUrl.hostname);
-      await page.waitForTimeout?.(1800);
+      await page.waitForTimeout?.(3500);
+      const frameStates = [];
+      for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 16)) {
+        const video = frame.locator("video").first();
+        const count = await video.count().catch(() => 0);
+        if (!count) {
+          frameStates.push({ frameUrl: frame.url?.() || "", videoCount: 0 });
+          continue;
+        }
+        let state = await video.evaluate(element => ({
+          duration: Number(element.duration),
+          currentTime: Number(element.currentTime),
+          readyState: Number(element.readyState),
+          networkState: Number(element.networkState),
+          width: Number(element.videoWidth),
+          height: Number(element.videoHeight),
+          paused: Boolean(element.paused)
+        })).catch(() => null);
+        if (state && state.readyState < 2) {
+          await video.evaluate(async element => {
+            element.muted = true;
+            try {
+              await Promise.race([
+                element.play().catch(() => {}),
+                new Promise(resolve => setTimeout(resolve, 1800))
+              ]);
+            } catch {}
+          }).catch(() => {});
+          await page.waitForTimeout?.(700);
+          state = await video.evaluate(element => ({
+            duration: Number(element.duration),
+            currentTime: Number(element.currentTime),
+            readyState: Number(element.readyState),
+            networkState: Number(element.networkState),
+            width: Number(element.videoWidth),
+            height: Number(element.videoHeight),
+            paused: Boolean(element.paused)
+          })).catch(() => state);
+        }
+        frameStates.push({ frameUrl: frame.url?.() || "", videoCount: count, videoState: state });
+      }
       const frames = await captureFrames(page, durationSeconds, false, Math.min(3, maxFrames));
+      diagnostics.push({
+        host: embedUrl.hostname,
+        finalUrl: finalUrl.href,
+        title: await page.title?.().catch(() => "") || "",
+        frameStates
+      });
       if (frames.length) return frames;
     } catch {
       // Try the other official public embed host; never bypass a blocked player.
