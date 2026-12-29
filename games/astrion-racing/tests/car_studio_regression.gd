@@ -92,6 +92,13 @@ func _run_regressions() -> void:
 	studio._unhandled_input(takeover)
 	_assert(not studio.showcase_active and studio.dragging, "Direct user orbit input must immediately take over from the cinematic sequence.")
 	studio.dragging = false
+	studio._toggle_showcase()
+	var wheel_zoom := InputEventMouseButton.new()
+	wheel_zoom.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel_zoom.pressed = true
+	var radius_before_wheel := studio.orbit_radius
+	studio._unhandled_input(wheel_zoom)
+	_assert(not studio.showcase_active and studio.orbit_radius < radius_before_wheel, "Mouse-wheel zoom must interrupt the showcase and immediately apply manual zoom.")
 
 	studio._reset_view()
 	studio.dragging = true
