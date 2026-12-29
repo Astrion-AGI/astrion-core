@@ -261,7 +261,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       transcripts: videoResearchResult.transcripts.length,
       frameEvidence: videoResearchResult.frameEvidence,
       analysisStatus: videoResearchResult.analysis.status,
-      errors: videoResearchResult.errors.length
+      errors: videoResearchResult.errors
     }));
     assert.match(researchResult.pages[0].contentSha256, /^[a-f0-9]{64}$/);
     for (const field of ["metadata", "headings", "tables", "structuredData"]) assert.ok(Array.isArray(researchResult.pages[0][field]));
