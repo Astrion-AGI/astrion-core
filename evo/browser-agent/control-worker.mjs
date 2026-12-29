@@ -491,15 +491,41 @@ heartbeatTimer.unref?.();
 let lastDmpCycleAt = 0;
 let shuttingDown = false;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingDown = true; });
+const WORKER_RUNTIME = WORKER_KIND === "hosted_controller" ? "github_actions" : "codespaces";
+const WORKER_CAPABILITIES = WORKER_KIND === "hosted_controller"
+  ? ["browser.navigate", "browser.inspect", "web.research", "video.research", "github.read", "engineering.dispatch"]
+  : ["browser.navigate", "browser.inspect", "workspace.read", "workspace.test", "workspace.propose"];
 const stopPresenceHeartbeat = startWorkerHeartbeat({
   workerKind: WORKER_KIND,
   instanceId: randomUUID(),
-  send: async ({ workerKind, instanceId, status, details }) => request("rpc/evo_record_worker_heartbeat", {
-    p_worker_kind: workerKind,
-    p_instance_id: instanceId,
-    p_status: status,
-    p_details: { ...details, pid: process.pid, browserOnline: (await health()).online }
-  }),
+  runtimeName: WORKER_RUNTIME,
+  capabilities: WORKER_CAPABILITIES,
+  maxConcurrency: 1,
+  getCurrentLoad: () => activeLeases,
+  send: async ({ workerKind, instanceId, status, runtimeName, capabilities, currentLoad, maxConcurrency, details }) => {
+    const metadata = { ...details, pid: process.pid, browserOnline: (await health()).online };
+    try {
+      return await request("rpc/evo_record_worker_instance_heartbeat", {
+        p_instance_id: instanceId,
+        p_worker_kind: workerKind,
+        p_runtime_name: runtimeName,
+        p_status: status,
+        p_capabilities: capabilities,
+        p_current_load: currentLoad,
+        p_max_concurrency: maxConcurrency,
+        p_metadata: metadata
+      });
+    } catch (error) {
+      // Keep older deployments alive until the additive registry migration is approved and applied.
+      if (error?.statusCode !== 404 && !/PGRST202/.test(String(error?.message || error))) throw error;
+      return request("rpc/evo_record_worker_heartbeat", {
+        p_worker_kind: workerKind,
+        p_instance_id: instanceId,
+        p_status: status,
+        p_details: metadata
+      });
+    }
+  },
   onError: error => console.error("E.V.O. worker presence heartbeat failed:", String(error?.message || error).slice(0, 200))
 });
 try {
