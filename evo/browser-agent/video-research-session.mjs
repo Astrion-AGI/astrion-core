@@ -410,6 +410,7 @@ export async function runVideoResearchSession({
         });
         if (captionFallback.transcript) transcripts.push({
           videoUrl: target.canonicalUrl,
+          source: "youtube_public_timedtext_fallback",
           language: captionFallback.language || "unknown",
           sha256: createHash("sha256").update(captionFallback.transcript.text, "utf8").digest("hex"),
           text: captionFallback.transcript.text,
@@ -469,6 +470,7 @@ export async function runVideoResearchSession({
       videos.push(video);
       if (captionResult.transcript) transcripts.push({
         videoUrl: finalVideoUrl.href,
+        source: "youtube_player_caption_track",
         language: selectedCaptionTrack?.languageCode || "unknown",
         sha256: createHash("sha256").update(captionResult.transcript.text, "utf8").digest("hex"),
         text: captionResult.transcript.text,
