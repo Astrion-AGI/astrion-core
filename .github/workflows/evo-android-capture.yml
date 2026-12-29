@@ -33,13 +33,16 @@ jobs:
           packages: platform-tools
       - name: Install Android SDK 35
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Prepare persistent signing key
-        if: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 != '' }}
+      - name: Prepare persistent signing key when configured
         env:
           ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
         run: |
-          printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_SIGNING_STORE_FILE"
-          chmod 600 "$ANDROID_SIGNING_STORE_FILE"
+          if [ -n "$ANDROID_SIGNING_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_SIGNING_STORE_FILE"
+            chmod 600 "$ANDROID_SIGNING_STORE_FILE"
+          else
+            echo "Persistent signing secret not configured; building temporary debug-signed APK."
+          fi
       - name: Assemble APK
         working-directory: evo/android-native
         run: gradle --no-daemon :app:assembleDebug
