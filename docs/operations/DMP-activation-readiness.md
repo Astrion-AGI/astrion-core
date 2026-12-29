@@ -1,5 +1,16 @@
 # DMP activation readiness — verified blockers
 
+# DMP activation readiness — verified blockers
+
+## Current mainline correction — 2026-12-29
+
+- PR #481 merged the supervised DMP runtime, independent GUARDIAN/SENTRY workers, bridge integration, two staged DMP migrations, and deterministic/isolated-PostgreSQL tests.
+- On the merged commit, the DMP runtime suite, PostgreSQL migration/role integration, isolated encrypted-backup/restore test, E.V.O. Browser Agent tests, E.V.O. Remote Worker tests, and mainline quality checks all passed.
+- The isolated backup/restore test uses disposable CI PostgreSQL data. It is **not** an encrypted off-site backup or restore of the live Supabase project.
+- The live Supabase migration ledger still contains 30 rows. The current mainline repository migration directory retains several older repository-era filenames and does **not** yet provide a canonical version/name file for every live row. The manifest records the live SQL fingerprints, but repository-wide 30/30 file parity is still an outstanding reconciliation task. Historical 30/30 parity statements later in this document are not current evidence.
+- Both DMP migrations remain staged and unapplied. Hosted DMP remains disabled; no production flags, secrets, schema or data were changed by PR #481.
+- Production activation remains blocked by exact migration-file reconciliation, an independent encrypted off-site production backup and isolated restore, live hosted multi-worker/restart proof, and explicit owner approval.
+
 Last checked: 2026-12-28
 
 This document records read-only checks against the live Supabase project and the
