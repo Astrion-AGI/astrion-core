@@ -23,6 +23,7 @@ var touch_points: Dictionary = {}
 var pinch_distance := 0.0
 var detail_zoomed := false
 var detail_restore_radius := 8.2
+var orbit_velocity := Vector2.ZERO
 
 func _ready() -> void:
 	_build_environment()
@@ -307,6 +308,7 @@ func _add_view_button(layer: CanvasLayer, label_text: String, at: Vector2, view_
 	layer.add_child(view_button)
 
 func _set_view(view_name: String) -> void:
+	orbit_velocity = Vector2.ZERO
 	detail_zoomed = false
 	var detail_button := get_node_or_null("Car_Studio_UI/DetailZoomButton")
 	if detail_button is Button:
@@ -363,6 +365,7 @@ func _return_to_race() -> void:
 
 func _toggle_auto_rotate() -> void:
 	auto_rotate = not auto_rotate
+	orbit_velocity = Vector2.ZERO
 	auto_button.text = "STOP ROTATION" if auto_rotate else "AUTO ROTATE"
 
 func _step_view() -> void:
@@ -370,6 +373,7 @@ func _step_view() -> void:
 	_update_camera()
 
 func _reset_view() -> void:
+	orbit_velocity = Vector2.ZERO
 	detail_zoomed = false
 	var detail_button := get_node_or_null("Car_Studio_UI/DetailZoomButton")
 	if detail_button is Button:
@@ -392,6 +396,13 @@ func _process(delta: float) -> void:
 	if auto_rotate and not dragging:
 		yaw = fposmod(yaw + delta * 0.24, TAU)
 		_update_camera()
+	elif not dragging and orbit_velocity.length_squared() > 0.00001:
+		yaw = fposmod(yaw + orbit_velocity.x * delta, TAU)
+		pitch = clampf(pitch + orbit_velocity.y * delta, -0.12, 1.25)
+		orbit_velocity *= exp(-4.8 * delta)
+		if orbit_velocity.length_squared() < 0.00001:
+			orbit_velocity = Vector2.ZERO
+		_update_camera()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -408,6 +419,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var motion := event as InputEventMouseMotion
 		yaw -= motion.relative.x * 0.008
 		pitch = clampf(pitch + motion.relative.y * 0.006, -0.12, 1.25)
+		orbit_velocity = Vector2(-motion.relative.x * 0.025, motion.relative.y * 0.018)
 		_update_camera()
 	elif event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
@@ -436,4 +448,5 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif dragging:
 			yaw -= drag.relative.x * 0.008
 			pitch = clampf(pitch + drag.relative.y * 0.006, -0.12, 1.25)
+			orbit_velocity = Vector2(-drag.relative.x * 0.025, drag.relative.y * 0.018)
 			_update_camera()
