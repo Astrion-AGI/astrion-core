@@ -37,6 +37,7 @@ DECLARE
     'github_issues','github_pulls','github_workflows','github_racing_proposal_status',
     'engineering_task_get','video_research','workspace_status','workspace_read'
   ]::text[];
+  expired_count integer;
 BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING errcode = '42501';
