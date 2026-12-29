@@ -41,7 +41,7 @@ export function parseVideoTarget(raw) {
     if (id && /^[A-Za-z0-9_-]{5,40}$/.test(id)) return make("facebook", "video", id);
   }
   if (["x.com", "www.x.com", "twitter.com", "www.twitter.com"].includes(host) && parts.length >= 3 && parts[1] === "status" && /^\\d{8,25}$/.test(parts[2])) return make("x", "video", parts[2]);
-  if (["rumble.com", "www.rumble.com"].includes(host) && /^v[A-Za-z0-9]+$/.test(parts[0] || "")) return make("rumble", "video", parts[0]);
+  if (["rumble.com", "www.rumble.com"].includes(host) && /^v[A-Za-z0-9]+(?:-[A-Za-z0-9-]+)?(?:\\.html)?$/.test(parts[0] || "")) return make("rumble", "video", parts[0]);
   if (["streamable.com", "www.streamable.com"].includes(host) && /^[A-Za-z0-9]{4,20}$/.test(parts[0] || "")) return make("streamable", "video", parts[0]);
   if (/\\.(?:mp4|webm|mov|m4v|ogv)$/i.test(url.pathname)) return make("html5", "file", parts.at(-1) || url.pathname);
   if ((parts[0] === "videos" && parts[1] === "watch" && parts[2]) || (parts[0] === "w" && parts[1])) return make("peertube", "video", parts.at(-1));
