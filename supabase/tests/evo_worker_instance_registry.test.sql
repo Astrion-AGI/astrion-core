@@ -3,7 +3,7 @@ BEGIN;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
 SET LOCAL ROLE service_role;
 
-DO $
+DO $$
 DECLARE
   a uuid := 'a1111111-1111-4111-8111-111111111111';
   b uuid := 'b2222222-2222-4222-8222-222222222222';
@@ -66,7 +66,7 @@ BEGIN
 
   rows := public.evo_list_worker_instances();
   SELECT count(*) INTO count_hosted
-  FROM jsonb_array_elements(rows) item
+  FROM jsonb_array_elements(rows) AS elements(item)
   WHERE item->>'workerKind' = 'hosted_controller'
     AND item->>'status' = 'online';
 
