@@ -114,6 +114,9 @@ try {
     platform: result.videos[0]?.platform || "",
     frameEvidence: result.frameEvidence,
     transcriptCount: result.transcripts.length,
+    frameFallbackStatus: result.videos[0]?.frameFallbackStatus || "",
+    publicProgressiveSourceCount: result.videos[0]?.publicProgressiveSourceCount || 0,
+    errors: result.errors,
     analysisStatus: result.analysis.status,
     diagnostics
   }));
