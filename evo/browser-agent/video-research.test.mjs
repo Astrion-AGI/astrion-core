@@ -20,6 +20,9 @@ test("recognizes direct public HLS and DASH manifest URLs", () => {
   assert.equal(parseVideoTarget("https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8")?.platform, "hls");
   assert.equal(parseVideoTarget("https://media.example.org/race/manifest.mpd")?.platform, "dash");
   assert.equal(parseVideoTarget("http://media.example.org/race/manifest.m3u8"), null);
+  assert.equal(parseVideoTarget("https://news.example.org/watch/feature"), null);
+  assert.equal(parseVideoTarget("https://news.example.org/watch/feature", { allowGeneric: true })?.platform, "web");
+  assert.equal(parseVideoTarget("http://news.example.org/watch/feature", { allowGeneric: true }), null);
 });
 
 test("recognizes Twitch channels, VODs and clips", () => {
