@@ -282,7 +282,7 @@ export async function runVideoResearchSession({
   if (!cleanQuery && !cleanTarget) throw new Error("Enter a racing-game topic or a public YouTube/Twitch URL.");
   if (cleanTarget && !parseVideoTarget(cleanTarget)) throw new Error("The direct URL must be a supported public YouTube or Twitch video, clip or channel.");
   const limit = Math.max(1, Math.min(2, Math.trunc(Number(maxVideos) || 2)));
-  const frameLimit = Math.max(1, Math.min(30, Math.trunc(Number(maxFramesPerVideo) || 24)));
+  const requestedFrameLimit = Math.max(1, Math.min(30, Math.trunc(Number(maxFramesPerVideo) || 24)));\n  const frameLimit = env.ASTRION_EVO_TEST_MODE === "true" ? Math.min(3, requestedFrameLimit) : requestedFrameLimit;
   const searchQuery = cleanQuery ? buildVideoResearchQuery(cleanQuery) : "";
   const discovery = await discover({
     context,
