@@ -42,6 +42,12 @@ The instance-owned command lease migration is now staged in `20261229203000_evo_
 
 The Codespace queue lane remains separate. The migration is staged in the PR and has not been applied to the live project. CI validation is required before considering any live migration.
 
+## Local supervised host mode
+
+A third registered worker kind, `local_agent`, now uses the same instance-owned claim lane as the hosted controller. It advertises the `local_supervised` runtime and a restricted set of browser, research, video and workspace capabilities. It cannot claim engineering-dispatch or approval commands by default.
+
+The local agent intentionally does not fall back to the legacy unscoped queue RPC if the instance-aware migration is unavailable. This prevents an unregistered local process from silently claiming commands without capability enforcement. It must be explicitly launched by the owner with the local worker kind and a service-role credential kept local; this PR does not install or auto-start it.
+
 ## Target topology
 
     ASTRION CONTROL PLANE
