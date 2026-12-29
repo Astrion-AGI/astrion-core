@@ -197,6 +197,41 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   return frames;
 }
 
+async function captureDirectHlsFrames({
+  context, manifestUrl, durationSeconds = 0, maxFrames = 3,
+  validateUrl, assertPublicResolution, blockWebSockets
+} = {}) {
+  let safeUrl;
+  try {
+    safeUrl = validateUrl(manifestUrl);
+    await assertPublicResolution(safeUrl.hostname);
+  } catch {
+    return { frames: [], durationSeconds: 0, reason: "direct_hls_url_rejected" };
+  }
+  const page = await context.newPage();
+  if (typeof blockWebSockets === "function") blockWebSockets(page);
+  if (typeof page.route === "function") {
+    await page.route("**/*", async route => {
+      try {
+        if (!["GET", "HEAD"].includes(route.request().method())) return route.abort();
+        const requestUrl = validateUrl(route.request().url());
+        await assertPublicResolution(requestUrl.hostname);
+        return route.continue();
+      } catch {
+        return route.abort();
+      }
+    });
+  }
+  try {
+    return await captureHlsOnPage({
+      page, manifestUrl: safeUrl.href, durationSeconds, maxFrames,
+      validateUrl, assertPublicResolution
+    });
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
 async function captureDirectHtml5Frames({
   context, mediaUrl, maxFrames = 3, validateUrl, assertPublicResolution, blockWebSockets
 } = {}) {
@@ -641,6 +676,17 @@ export async function runVideoResearchSession({
       const frameBudget = Math.min(3, 6 - capturedSoFar);
       let frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
       let frameSource = frames.length ? "watch_page" : "";
+      if (!frames.length && target.platform === "hls" && frameBudget > 0) {
+        const hlsCapture = await captureDirectHlsFrames({
+          context, manifestUrl: finalVideoUrl.href, durationSeconds: video.durationSeconds, maxFrames: frameBudget,
+          validateUrl, assertPublicResolution, blockWebSockets
+        });
+        frames = hlsCapture.frames;
+        video.durationSeconds = video.durationSeconds || hlsCapture.durationSeconds;
+        video.frameFallbackStatus = hlsCapture.reason;
+        if (frames.length) frameSource = "direct_hls_manifest";
+        else errors.push({ url: finalVideoUrl.href, error: "Direct HLS frame fallback: " + hlsCapture.reason });
+      }
       if (!frames.length && target.platform === "html5" && frameBudget > 0) {
         const directCapture = await captureDirectHtml5Frames({
           context, mediaUrl: finalVideoUrl.href, maxFrames: frameBudget,
