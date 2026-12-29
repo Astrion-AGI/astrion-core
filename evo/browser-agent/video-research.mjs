@@ -62,6 +62,11 @@ export function parseVimeoPlayerConfig(source) {
   const video = config.video || {};
   const files = request.files || {};
   const progressive = Array.isArray(files.progressive) ? files.progressive : [];
+  const hls = files.hls || {};
+  const cdns = hls.cdns || {};
+  const preferredCdn = cdns[hls.default_cdn] || Object.values(cdns).find(item => item && item.default) || Object.values(cdns)[0] || {};
+  const hlsUrlCandidate = preferredCdn.url || hls.url || "";
+  const hlsUrl = typeof hlsUrlCandidate === "string" && hlsUrlCandidate.startsWith("https://") ? hlsUrlCandidate : "";
   const media = progressive
     .filter(item => item && typeof item.url === "string" && item.url.startsWith("https://") &&
       (!item.mime || String(item.mime).toLowerCase() === "video/mp4"))
@@ -87,6 +92,7 @@ export function parseVimeoPlayerConfig(source) {
     durationSeconds: Math.max(0, Number(video.duration || config.duration) || 0),
     thumbnail: String(video.thumbs?.base || video.thumbs?.["640"] || config.thumbnail_url || "").slice(0, 2048),
     progressive: media,
+    hlsUrl,
     textTracks
   };
 }
