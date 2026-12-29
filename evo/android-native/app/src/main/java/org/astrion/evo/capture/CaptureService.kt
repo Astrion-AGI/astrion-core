@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.app.PendingIntent
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
@@ -63,15 +64,16 @@ class CaptureService:Service(){
  private fun finishCapture(){if(projection==null)return
   display?.release();display=null;reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null
   val activeProjection=projection;projection=null;activeProjection?.stop()
-  if(frames.isNotEmpty())shareFrames()
+  if(frames.isNotEmpty())postShareNotification()
   stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
  }
- private fun shareFrames(){
-  val uris=ArrayList(frames.map{FileProvider.getUriForFile(this,"$packageName.files",it)})
-  val share=Intent(Intent.ACTION_SEND_MULTIPLE).apply{type="image/jpeg";putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris)
-   addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);putExtra(Intent.EXTRA_SUBJECT,"E.V.O. video evidence frames")
-   putExtra(Intent.EXTRA_TEXT,"User-consented screen frames from a video playing on this device. Visual samples only.")}
-  startActivity(Intent.createChooser(share,"Send evidence frames to E.V.O.").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+ private fun postShareNotification(){
+  val open=Intent(this,MainActivity::class.java).putExtra("shareFrames",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+  val pending=PendingIntent.getActivity(this,42,open,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  val notification=NotificationCompat.Builder(this,"evo_capture").setSmallIcon(android.R.drawable.presence_video_online)
+   .setContentTitle("E.V.O. frames ready").setContentText("Tap Share frames to send your selected evidence to E.V.O.")
+   .setAutoCancel(true).setContentIntent(pending).addAction(android.R.drawable.ic_menu_share,"Share frames",pending).build()
+  getSystemService(NotificationManager::class.java).notify(42,notification)
  }
  private fun createNotificationChannel(){if(Build.VERSION.SDK_INT>=26)getSystemService(NotificationManager::class.java).createNotificationChannel(
   NotificationChannel("evo_capture","E.V.O. Capture",NotificationManager.IMPORTANCE_LOW))}
