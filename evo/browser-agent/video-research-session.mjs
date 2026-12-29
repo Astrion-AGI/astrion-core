@@ -422,7 +422,12 @@ export async function runVideoResearchSession({
           accessStatus: "metadata_incomplete",
           metadataStatus: "player_metadata_unavailable",
           title: "",
-          transcriptStatus: "not_available"
+          transcriptStatus: "not_available",
+          frameCaptureStatus: "not_attempted"
+        });
+        errors.push({
+          url: target.canonicalUrl,
+          error: "YouTube player metadata was unavailable; E.V.O. captured no transcript or video frames."
         });
         continue;
       }
