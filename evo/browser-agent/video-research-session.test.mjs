@@ -6,6 +6,18 @@ import { parseVideoTarget, buildVideoResearchQuery } from "./video-research.mjs"
 
 
 
+test("allows caption redirects only within the recognized platform delivery family", () => {
+  assert.equal(isAllowedCaptionRedirect("www.vimeo.com", "player.vimeo.com"), true);
+  assert.equal(isAllowedCaptionRedirect("vimeo.com", "vimeocdn.com"), true);
+  assert.equal(isAllowedCaptionRedirect("www.dailymotion.com", "www.dailymotion.com"), true);
+  assert.equal(isAllowedCaptionRedirect("www.tiktok.com", "v16m.tiktokcdn.com"), true);
+  assert.equal(isAllowedCaptionRedirect("www.instagram.com", "scontent.cdninstagram.com"), true);
+  assert.equal(isAllowedCaptionRedirect("www.facebook.com", "video.xx.fbcdn.net"), true);
+  assert.equal(isAllowedCaptionRedirect("x.com", "video.twimg.com"), true);
+  assert.equal(isAllowedCaptionRedirect("peertube.example.org", "captions.attacker.example"), false);
+  assert.equal(isAllowedCaptionRedirect("vimeo.com", "attacker.example"), false);
+});
+
 test("recognizes public video URLs across major platforms and direct HTML5 media", () => {
   const cases = [
     ["https://vimeo.com/123456789", "vimeo"],
