@@ -198,7 +198,7 @@ async function captureVimeoProgressiveFrames({
   context, videoId, durationSeconds = 0, maxFrames = 3,
   validateUrl, assertPublicResolution, blockWebSockets
 } = {}) {
-  if (!/^\\d{6,15}$/.test(String(videoId || "")) || maxFrames <= 0) return { frames: [], config: null, reason: "invalid_or_unsupported_video_id" };
+  if (!/^[0-9]{6,15}$/.test(String(videoId || "")) || maxFrames <= 0) return { frames: [], config: null, reason: "invalid_or_unsupported_video_id" };
   let configUrl;
   try {
     configUrl = validateUrl("https://player.vimeo.com/video/" + videoId + "/config");
