@@ -1,0 +1,76 @@
+package org.astrion.evo.capture
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.ImageReader
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
+class CaptureService:Service(){
+ private var projection:MediaProjection?=null
+ private var display:VirtualDisplay?=null
+ private var reader:ImageReader?=null
+ private var count=0
+ private val frames=mutableListOf<File>()
+ private lateinit var thread:HandlerThread
+ private lateinit var handler:Handler
+ override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
+  createNotificationChannel()
+  startForeground(41,NotificationCompat.Builder(this,"evo_capture").setSmallIcon(android.R.drawable.presence_video_online)
+   .setContentTitle("E.V.O. supervised capture").setContentText("Sampling up to six frames.").setOngoing(true).build())
+  if(projection!=null)return START_NOT_STICKY
+  val resultCode=intent?.getIntExtra("resultCode",0)?:0
+  @Suppress("DEPRECATION")
+  val data=if(Build.VERSION.SDK_INT>=33)intent?.getParcelableExtra("projectionData",Intent::class.java) else intent?.getParcelableExtra("projectionData")
+  if(data==null){stopSelf();return START_NOT_STICKY}
+  val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+  projection=manager.getMediaProjection(resultCode,data)
+  thread=HandlerThread("evo-screen-capture").apply{start()};handler=Handler(thread.looper)
+  val metrics=resources.displayMetrics
+  reader=ImageReader.newInstance(metrics.widthPixels,metrics.heightPixels,PixelFormat.RGBA_8888,3)
+  display=projection?.createVirtualDisplay("EVO supervised video capture",metrics.widthPixels,metrics.heightPixels,metrics.densityDpi,
+   DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader?.surface,null,handler)
+  reader?.setOnImageAvailableListener({source->
+   val image=source.acquireLatestImage()?:return@setOnImageAvailableListener
+   try{if(count>=6)return@setOnImageAvailableListener
+    val plane=image.planes[0];val paddedWidth=image.width+(plane.rowStride-plane.pixelStride*image.width)/plane.pixelStride
+    val padded=Bitmap.createBitmap(paddedWidth,image.height,Bitmap.Config.ARGB_8888);padded.copyPixelsFromBuffer(plane.buffer)
+    val bitmap=Bitmap.createBitmap(padded,0,0,image.width,image.height);padded.recycle()
+    val dir=File(cacheDir,"frames").apply{mkdirs()};val file=File(dir,"frame_${count+1}.jpg")
+    FileOutputStream(file).use{bitmap.compress(Bitmap.CompressFormat.JPEG,60,it)};bitmap.recycle();frames.add(file);count++
+    if(count>=6)finishCapture()
+   }finally{image.close()}
+  },handler)
+  handler.postDelayed({finishCapture()},18000L)
+  return START_NOT_STICKY
+ }
+ private fun finishCapture(){if(projection==null)return
+  display?.release();display=null;reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null
+  projection?.stop();projection=null
+  if(frames.isNotEmpty())shareFrames()
+  stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
+ }
+ private fun shareFrames(){
+  val uris=ArrayList(frames.map{FileProvider.getUriForFile(this,"$packageName.files",it)})
+  val share=Intent(Intent.ACTION_SEND_MULTIPLE).apply{type="image/jpeg";putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris)
+   addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);putExtra(Intent.EXTRA_SUBJECT,"E.V.O. video evidence frames")
+   putExtra(Intent.EXTRA_TEXT,"User-consented screen frames from a video playing on this device. Visual samples only.")}
+  startActivity(Intent.createChooser(share,"Send evidence frames to E.V.O.").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+ }
+ private fun createNotificationChannel(){if(Build.VERSION.SDK_INT>=26)getSystemService(NotificationManager::class.java).createNotificationChannel(
+  NotificationChannel("evo_capture","E.V.O. Capture",NotificationManager.IMPORTANCE_LOW))}
+ override fun onDestroy(){display?.release();reader?.close();projection?.stop();if(::thread.isInitialized)thread.quitSafely();super.onDestroy()}
+ override fun onBind(intent:Intent?):IBinder?=null
+}
