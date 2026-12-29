@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { runVideoResearchSession, isAllowedCaptionRedirect, fetchYoutubeOembedMetadata, captureYoutubeEmbedFrames, isGenericYoutubePageTitle } from "./video-research-session.mjs";
+import { runVideoResearchSession, isAllowedCaptionRedirect, fetchYoutubeOembedMetadata, captureYoutubeEmbedFrames, isGenericYoutubePageTitle, captureYoutubeThumbnail } from "./video-research-session.mjs";
 
 
 test("rejects generic YouTube shell titles and preserves actual video titles", () => {
@@ -38,6 +38,44 @@ test("falls back to public YouTube oEmbed metadata when the watch page omits pla
   assert.equal(result.thumbnailUrl, "https://i.ytimg.com/vi/abcDEF12345/hqdefault.jpg");
   assert.equal(checkedHost, "www.youtube.com");
   assert.equal(closed, true);
+});
+
+test("captures a validated public YouTube thumbnail as distinct non-frame evidence", async () => {
+  let closed = false;
+  let guarded = false;
+  let screenshotOptions;
+  const page = {
+    async goto(url) { this.current = url; return { ok: () => true, headers: () => ({ "content-type": "image/jpeg" }) }; },
+    url() { return this.current; },
+    locator() { return { first() { return this; }, async count() { return 1; }, async screenshot(options) { screenshotOptions = options; return Buffer.from("x".repeat(400)); } }; },
+    async close() { closed = true; }
+  };
+  const evidence = await captureYoutubeThumbnail({
+    context: { async newPage() { return page; } },
+    thumbnailUrl: "https://i.ytimg.com/vi/abcDEF12345/hqdefault.jpg",
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async host => assert.equal(host, "i.ytimg.com"),
+    blockWebSockets: () => { guarded = true; }
+  });
+  assert.equal(evidence.evidenceType, "thumbnail");
+  assert.equal(evidence.timeSeconds, null);
+  assert.equal(Buffer.from(evidence.dataUrl.split(",")[1], "base64").length, 400);
+  assert.equal(screenshotOptions.quality, 48);
+  assert.equal(guarded, true);
+  assert.equal(closed, true);
+});
+
+test("rejects thumbnail URLs outside the validated YouTube image host", async () => {
+  let opened = false;
+  const evidence = await captureYoutubeThumbnail({
+    context: { async newPage() { opened = true; throw new Error("must not open"); } },
+    thumbnailUrl: "https://evil.example/thumbnail.jpg",
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {}
+  });
+  assert.equal(evidence, null);
+  assert.equal(opened, false);
 });
 
 test("samples public YouTube embed frames when the watch page has no video element", async () => {
