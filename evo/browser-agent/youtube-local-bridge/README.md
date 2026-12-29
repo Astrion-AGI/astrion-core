@@ -15,7 +15,7 @@ This is the first, deliberately read-only browser-side component of the local Yo
 - Collects visible video title/channel/description, playback state and currently available caption cues.
 - Uses only `activeTab` and scripting; it does not request cookies, browsing history, account identity, passwords, or broad browser access.
 - Does not download media, bypass sign-in/verification/age/region restrictions, or attempt to access private videos.
-- Displays results locally in the popup. **This prototype does not yet transmit data to the E.V.O. server.** The authenticated Native Messaging / local-agent handoff and server-side consent/revocation controls are the next integration stage.
+- Forwards the bounded capture to a local E.V.O. server through a Native Messaging host after an explicit click. The server keeps only the latest capture in memory; the popup has a disconnect-and-clear control.
 
 ## Security boundary
 
