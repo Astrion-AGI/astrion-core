@@ -10,6 +10,11 @@ func _initialize() -> void:
 	call_deferred("_capture_studio")
 
 func _capture_studio() -> void:
+	var requested_size := OS.get_environment("ASTRION_CAR_STUDIO_VIEWPORT_SIZE")
+	if not requested_size.is_empty():
+		var dimensions := requested_size.split("x")
+		if dimensions.size() == 2:
+			root.get_viewport().size = Vector2i(int(dimensions[0]), int(dimensions[1]))
 	var studio: Node = load("res://scenes/spectral_gt_rs_studio.tscn").instantiate()
 	root.add_child(studio)
 	await process_frame
