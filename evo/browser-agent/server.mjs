@@ -47,6 +47,7 @@ const approvals = new Map();
 const plannerRequests = [];
 const researchRequests = [];
 const videoResearchRequests = [];
+const frameAnalysisRequests = [];
 const coordinatorRequests = [];
 const coordinatorStore = createCoordinatorStore();
 let context;
@@ -596,13 +597,13 @@ const server = http.createServer(async (req, res) => {
         });
         if (totalFrameChars > 2400000) throw new Error("Frame evidence exceeds the 2.4 MB limit.");
         const now = Date.now();
-        while (videoResearchRequests.length && videoResearchRequests[0] < now - 60_000) videoResearchRequests.shift();
-        if (videoResearchRequests.length >= 1) {
-          const error = new Error("E.V.O. video research is limited to one session per minute.");
+        while (frameAnalysisRequests.length && frameAnalysisRequests[0] < now - 60_000) frameAnalysisRequests.shift();
+        if (frameAnalysisRequests.length >= 1) {
+          const error = new Error("E.V.O. captured-frame analysis is limited to one session per minute.");
           error.statusCode = 429;
           throw error;
         }
-        videoResearchRequests.push(now);
+        frameAnalysisRequests.push(now);
         const prompt = buildGameplayAnalysisPrompt({
           query: input.query || "Analyze the gameplay shown in the user-consented Android screen captures.",
           videos: [{ url: input.targetUrl || frames[0].videoUrl || "user-consented Android screen capture", title: frames[0].videoTitle || "Captured video frames" }],
