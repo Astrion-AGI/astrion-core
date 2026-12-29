@@ -9,9 +9,9 @@ const MODEL_PART_SUFFIX := ".b64"
 
 var inspection_root: Node3D
 var camera: Camera3D
-var yaw := 0.55
+var yaw := -0.48
 var pitch := 0.28
-var orbit_radius := 8.2
+var orbit_radius := 7.6
 var dragging := false
 var auto_rotate := false
 var status_label: Label
@@ -19,6 +19,7 @@ var auto_button: Button
 var xray_button: Button
 var model_loaded := false
 var paint_surfaces_tuned := 0
+var aero_surfaces_tuned := 0
 var touch_points: Dictionary = {}
 var pinch_distance := 0.0
 var detail_zoomed := false
@@ -39,8 +40,8 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color(0.012, 0.019, 0.034)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.40, 0.49, 0.66)
-	environment.ambient_light_energy = 0.72
+	environment.ambient_light_color = Color(0.68, 0.58, 0.62)
+	environment.ambient_light_energy = 0.88
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 1.05
@@ -58,7 +59,7 @@ func _build_environment() -> void:
 	add_child(key)
 
 	_add_area_light("Cool_Rim", Vector3(-4.0, 3.2, -2.8), Color(0.18, 0.48, 1.0), 3.0, 8.0)
-	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.16, 0.10), 2.15, 7.0)
+	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.20, 0.16), 3.0, 8.0)
 	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.72, 0.83, 1.0), 2.2, 9.0)
 
 func _add_area_light(light_name: String, at: Vector3, tint: Color, energy: float, radius: float) -> void:
@@ -169,12 +170,12 @@ func _tune_paint(model: Node3D) -> void:
 			var material := source as StandardMaterial3D
 			if material.resource_name == "Spectral Blue — Clearcoat":
 				var tuned := material.duplicate() as StandardMaterial3D
-				tuned.albedo_color = Color(0.48, 0.012, 0.035, material.albedo_color.a)
-				tuned.metallic = 0.82
-				tuned.roughness = 0.19
+				tuned.albedo_color = Color(0.70, 0.018, 0.045, material.albedo_color.a)
+				tuned.metallic = 0.58
+				tuned.roughness = 0.22
 				tuned.clearcoat_enabled = true
-				tuned.clearcoat = 1.0
-				tuned.clearcoat_roughness = 0.12
+				tuned.clearcoat = 0.92
+				tuned.clearcoat_roughness = 0.14
 				mesh_instance.set_surface_override_material(surface_index, tuned)
 				paint_surfaces_tuned += 1
 
@@ -186,11 +187,23 @@ func _tune_signature_details(model: Node3D) -> void:
 	caliper_material.clearcoat_enabled = true
 	caliper_material.clearcoat = 0.85
 	caliper_material.clearcoat_roughness = 0.16
+	var carbon_aero_material := StandardMaterial3D.new()
+	carbon_aero_material.albedo_color = Color(0.012, 0.016, 0.024)
+	carbon_aero_material.metallic = 0.38
+	carbon_aero_material.roughness = 0.28
+	carbon_aero_material.clearcoat_enabled = true
+	carbon_aero_material.clearcoat = 0.72
+	carbon_aero_material.clearcoat_roughness = 0.2
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := node as MeshInstance3D
-		if mesh_instance.mesh != null and "Brake_Caliper" in mesh_instance.name:
+		if mesh_instance.mesh == null:
+			continue
+		if "Brake_Caliper" in mesh_instance.name:
 			mesh_instance.material_override = caliper_material
 			paint_surfaces_tuned += 1
+		elif mesh_instance.name == "Active_Wing_Blade" or mesh_instance.name.begins_with("Wing_"):
+			mesh_instance.material_override = carbon_aero_material
+			aero_surfaces_tuned += 1
 
 func _center_model(model: Node3D) -> void:
 	var bounds := AABB()
@@ -378,9 +391,9 @@ func _reset_view() -> void:
 	var detail_button := get_node_or_null("Car_Studio_UI/DetailZoomButton")
 	if detail_button is Button:
 		(detail_button as Button).text = "DETAIL ZOOM"
-	yaw = 0.55
+	yaw = -0.48
 	pitch = 0.28
-	orbit_radius = 8.2
+	orbit_radius = 7.6
 	auto_rotate = false
 	auto_button.text = "AUTO ROTATE"
 	_update_camera()
