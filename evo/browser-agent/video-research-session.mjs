@@ -132,44 +132,47 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
   }
 }
 
-async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 3) {
+async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 24) {
   if (maxFrames <= 0) return [];
   let locator = null;
-  for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 7)) {
-    const candidate = frame.locator("video").first();
-    if (await candidate.count().catch(() => 0) > 0) {
-      locator = candidate;
-      break;
+  const deadline = Date.now() + 10000;
+  while (!locator && Date.now() < deadline) {
+    for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 12)) {
+      const candidate = frame.locator("video").first();
+      if (await candidate.count().catch(() => 0) > 0) {
+        locator = candidate;
+        break;
+      }
     }
+    if (!locator) await page.waitForTimeout?.(400);
   }
   if (!locator) return [];
-  let state = await locator.evaluate(video => ({
+  const readState = () => locator.evaluate(video => ({
     duration: Number(video.duration),
     currentTime: Number(video.currentTime),
     readyState: Number(video.readyState),
     seekableCount: Number(video.seekable.length),
     paused: Boolean(video.paused)
   })).catch(() => null);
+  let state = await readState();
   if (!state) return [];
   if (state.readyState < 2) {
     await locator.evaluate(async video => {
       video.muted = true;
-      try {
-        await Promise.race([
-          video.play().catch(() => {}),
-          new Promise(resolve => setTimeout(resolve, 1200))
-        ]);
-        await new Promise(resolve => setTimeout(resolve, 250));
-      } catch {}
+      video.playsInline = true;
+      video.setAttribute("playsinline", "");
+      const decoded = new Promise(resolve => {
+        if (video.readyState >= 2) return resolve();
+        const finish = () => { clearTimeout(timer); resolve(); };
+        const timer = setTimeout(finish, 8000);
+        video.addEventListener("loadeddata", finish, { once: true });
+        video.addEventListener("canplay", finish, { once: true });
+      });
+      try { await video.play(); } catch {}
+      await decoded;
       video.pause();
     }).catch(() => {});
-    state = await locator.evaluate(video => ({
-      duration: Number(video.duration),
-      currentTime: Number(video.currentTime),
-      readyState: Number(video.readyState),
-      seekableCount: Number(video.seekable.length),
-      paused: Boolean(video.paused)
-    })).catch(() => null);
+    state = await readState();
   }
   if (!state || state.readyState < 2) return [];
   const times = isLive || state.seekableCount < 1
@@ -192,7 +195,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
                 clearTimeout(timer);
                 resolve();
               };
-              const timer = setTimeout(finish, 3500);
+              const timer = setTimeout(finish, 5000);
               video.addEventListener("seeked", finish, { once: true });
               video.currentTime = desired;
             });
@@ -200,7 +203,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
           if (typeof video.requestVideoFrameCallback === "function") {
             await Promise.race([
               new Promise(resolve => video.requestVideoFrameCallback(() => resolve())),
-              new Promise(resolve => setTimeout(resolve, 1200))
+              new Promise(resolve => setTimeout(resolve, 1500))
             ]);
           }
         }
