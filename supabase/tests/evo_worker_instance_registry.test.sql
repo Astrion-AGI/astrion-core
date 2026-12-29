@@ -157,7 +157,7 @@ BEGIN
     AND item->>'status' = 'online';
 
   IF count_hosted <> 1 THEN
-    RAISE EXCEPTION 'Stopping one instance incorrectly marked its peer offline.';
+    RAISE EXCEPTION 'Stopping one instance incorrectly marked its peer offline (count %, rows %).', count_hosted, rows;
   END IF;
 
   IF public.evo_record_worker_instance_heartbeat(
