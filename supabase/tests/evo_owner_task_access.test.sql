@@ -11,8 +11,16 @@ BEGIN
     RAISE EXCEPTION 'Anonymous callers must not resolve the private schema.';
   END IF;
   IF has_table_privilege('authenticated', 'private.evo_engineering_tasks', 'SELECT')
-     OR has_table_privilege('authenticated', 'private.evo_control_commands', 'SELECT') THEN
+     OR has_table_privilege('authenticated', 'private.evo_engineering_task_events', 'SELECT')
+     OR has_table_privilege('authenticated', 'private.evo_control_commands', 'SELECT')
+     OR has_table_privilege('authenticated', 'private.evo_control_command_events', 'SELECT') THEN
     RAISE EXCEPTION 'Schema USAGE must not grant direct access to private tables.';
+  END IF;
+  IF has_function_privilege('anon', 'private.create_tenant_internal(text,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'private.is_tenant_member(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.create_tenant_internal(text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.is_tenant_member(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Private tenant helpers must remain explicitly scoped to authenticated users.';
   END IF;
 END
 $private_schema_privileges$;
