@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildGameplayAnalysisPrompt, buildVideoResearchQuery, normalizeGameplayAnalysis,
-  parseVideoTarget, parseWebVttTranscript, parseYoutubePlayerResponse, selectPreferredCaptionTrack,
+  parseVideoTarget, parseWebVttTranscript, parseYoutubePlayerResponse, parseYoutubeCaptionTrackList, selectPreferredCaptionTrack,
   parseYoutubeTranscriptXml, requestFreeVisionAnalysis, sampleVideoFrameTimes
 } from "./video-research.mjs";
 
@@ -28,6 +28,19 @@ test("builds focused platform discovery queries without accepting blank goals", 
   assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:youtube\.com\/watch/);
   assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:twitch\.tv/);
   assert.throws(() => buildVideoResearchQuery("  "), /required/);
+});
+
+test("parses public YouTube timed-text track listings and prefers English", () => {
+  const tracks = parseYoutubeCaptionTrackList(
+    '<transcript_list><track id="0" name="" lang_code="es" lang_original="Spanish"/>' +
+    '<track id="1" name="English" lang_code="en" lang_original="English"/>' +
+    '<track id="2" name="" lang_code="en" kind="asr"/></transcript_list>'
+  );
+  assert.equal(tracks.length, 3);
+  assert.equal(tracks[1].languageCode, "en");
+  assert.equal(tracks[1].name, "English");
+  assert.equal(tracks[2].kind, "asr");
+  assert.deepEqual(parseYoutubeCaptionTrackList("<transcript_list/>"), []);
 });
 
 test("extracts YouTube metadata and caption tracks from player response", () => {
