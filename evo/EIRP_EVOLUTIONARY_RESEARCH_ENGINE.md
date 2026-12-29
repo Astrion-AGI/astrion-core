@@ -15,7 +15,7 @@ The engine records the artifacts and gates needed to move through those stages. 
 3. **Predict** — formulate falsifiable hypotheses with a measurable metric, baseline, target, direction and confidence.
 4. **Invent** — connect an original implementation proposal to a hypothesis, with acceptance criteria, evidence and risks.
 5. **Experiment** — define the change, control condition, metric, target, sample count and acceptance criteria. An experiment is only a proposal until the owner approves its exact hash.
-6. **Validate** — record actual measured results with evidence fingerprints. Validation is computed from the recorded experiment outcomes; it cannot be asserted as successful by wording alone.
+6. **Validate** — record actual measured results with evidence fingerprints and an explicit evidence-backed pass/fail check for every acceptance criterion. Validation cannot be asserted as successful by wording alone.
 7. **Evolve** — produce a recommendation, then require the mission owner to record the final adopt / iterate / reject / hold decision.
 
 ## Integrity and safety
@@ -25,6 +25,7 @@ The engine records the artifacts and gates needed to move through those stages. 
 - Evidence and experiment payloads are fingerprinted. A hash-chained audit log detects edits to recorded events.
 - Experiment approval is owner-only, bound to the exact immutable proposal hash, one-time and expires within 15 minutes.
 - Recording an experiment result consumes the approval and requires a SHA-256 fingerprint for the measured output.
+- A performance metric passing is insufficient by itself: every declared acceptance criterion must have its own evidence-backed outcome before validation can pass.
 - A failed validation cannot be adopted. The engine recommends iteration instead.
 - Adoption is never automatic; only the mission owner can record the final decision.
 - The engine does not run experiments, write code, call paid model providers, deploy, publish or perform external side effects.
