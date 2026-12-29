@@ -3,7 +3,7 @@
 export function startWorkerHeartbeat({
   workerKind, instanceId, send, runtimeName = workerKind === "codespace" ? "codespaces" : "github_actions", capabilities = [], maxConcurrency = 1, getCurrentLoad = () => 0, intervalMs = 30_000, onError = () => {}
 }) {
-  if (!["codespace", "hosted_controller"].includes(workerKind) ||
+  if (!["codespace", "hosted_controller", "local_agent"].includes(workerKind) ||
       typeof instanceId !== "string" || !/^[0-9a-f-]{36}$/i.test(instanceId) ||
       typeof send !== "function" || !["github_actions", "codespaces", "local_supervised"].includes(runtimeName) ||
       !Array.isArray(capabilities) || capabilities.length > 32 || capabilities.some(value => typeof value !== "string" || value.length < 1 || value.length > 64) ||
