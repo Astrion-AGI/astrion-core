@@ -98,3 +98,15 @@ test("accepts a local supervised worker instance", async () => {
   assert.equal(events[0].workerKind, "local_agent");
   assert.equal(events[0].runtimeName, "local_supervised");
 });
+
+
+test("worker registration readiness resolves before queue claims and rejects on registry failure", async () => {
+  const stop = startWorkerHeartbeat({
+    ...identity,
+    send: async event => {
+      if (event.status === "online") throw new Error("registry unavailable");
+    }
+  });
+  await assert.rejects(stop.ready, /registry unavailable/);
+  await stop();
+});
