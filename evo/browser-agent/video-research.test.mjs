@@ -80,12 +80,25 @@ test("converts structured model output into bounded original engineering tasks",
     summary: "Readable racing feedback.",
     visualObservations: ["The camera widens under boost."],
     gameplayObservations: ["Rivals defend the inside line."],
+    hypotheses: [{ claim: "A restrained FOV ramp improves speed perception", reasoning: "The view expands as acceleration increases.", prediction: "Players identify boost activation faster.", measurement: "Time to identify boost in a controlled replay test.", evidence: ["video at 50s"], confidence: "medium" }],
     originalDesignLessons: ["Use controlled camera emphasis."],
+    experimentProposals: [{ title: "Compare boost camera cues", change: "Add a capped FOV easing ramp.", control: "Keep the existing fixed-FOV camera.", metric: "Median time to identify boost activation.", acceptanceCriteria: ["No frame-time regression above 5%", "Replay remains deterministic"], risks: ["Excessive FOV may cause discomfort"], evidence: ["video at 50s"], confidence: "medium" }],
     tasks: [{ title: "Add a bounded boost camera cue", rationale: "Improve speed perception", originalImplementation: "Use ASTRION's existing camera FOV function with a capped easing curve.", acceptanceCriteria: ["FOV stays within limits", "Replay remains deterministic"], evidence: ["video at 50s"], confidence: "medium" }]
   });
+  assert.equal(result.hypotheses.length, 1);
+  assert.equal(result.hypotheses[0].prediction, "Players identify boost activation faster.");
+  assert.equal(result.experimentProposals.length, 1);
+  assert.equal(result.experimentProposals[0].control, "Keep the existing fixed-FOV camera.");
   assert.equal(result.tasks.length, 1);
   assert.equal(result.tasks[0].confidence, "medium");
-  assert.equal(normalizeGameplayAnalysis({ tasks: [{ title: "No criteria" }] }).tasks.length, 0);
+  const invalid = normalizeGameplayAnalysis({
+    hypotheses: [{ claim: "Unmeasurable" }],
+    experimentProposals: [{ title: "No control or metric", change: "Change it" }],
+    tasks: [{ title: "No criteria" }]
+  });
+  assert.equal(invalid.hypotheses.length, 0);
+  assert.equal(invalid.experimentProposals.length, 0);
+  assert.equal(invalid.tasks.length, 0);
 });
 
 test("analysis prompt explicitly blocks copying protected game content", () => {
