@@ -79,11 +79,11 @@ class CaptureService:Service(){
   stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
  }
  private fun postShareNotification(){
-  val open=Intent(this,MainActivity::class.java).putExtra("shareFrames",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+  val open=Intent(this,MainActivity::class.java).putExtra("framesReady",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
   val pending=PendingIntent.getActivity(this,42,open,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   val notification=NotificationCompat.Builder(this,"evo_capture").setSmallIcon(android.R.drawable.presence_video_online)
-   .setContentTitle("E.V.O. frames ready").setContentText("Tap Share frames to send your selected evidence to E.V.O.")
-   .setAutoCancel(true).setContentIntent(pending).addAction(android.R.drawable.ic_menu_share,"Share frames",pending).build()
+   .setContentTitle("E.V.O. frames ready").setContentText("Captured frames are ready. Tap to review and send them to E.V.O.")
+   .setAutoCancel(true).setContentIntent(pending).addAction(android.R.drawable.ic_menu_view,"Review & analyze",pending).build()
   getSystemService(NotificationManager::class.java).notify(42,notification)
  }
  private fun createNotificationChannel(){if(Build.VERSION.SDK_INT>=26)getSystemService(NotificationManager::class.java).createNotificationChannel(
