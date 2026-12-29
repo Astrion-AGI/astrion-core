@@ -1,7 +1,6 @@
 -- Transactional integration tests for the E.V.O. queue reliability migration.
 -- Run after all supabase/migrations/*.sql have been applied to an isolated PostgreSQL test DB.
 begin;
-SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claim.role','service_role',true);
 
 do $$
