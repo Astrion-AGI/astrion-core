@@ -93,6 +93,22 @@ func _run_regressions() -> void:
 	else:
 		_assert(false, "The imported hero car must expose its named body shell for X-ray inspection.")
 
+	for focus_name in ["COCKPIT", "ENGINE", "BRAKES", "SUSPENSION"]:
+		_assert(studio.get_node_or_null("Car_Studio_UI/Focus_" + focus_name) is Button, "The studio must expose " + focus_name + " component inspection.")
+	var engine_component: Node3D = model.find_child("Engine_Bay_Core", true, false)
+	studio._focus_component("Engine_Bay_Core", 2.6, -1.15, 0.12)
+	_assert(studio.camera_target.is_equal_approx(engine_component.global_position), "Engine inspection must center the camera on the real engine-bay node.")
+	_assert(studio.hood_open and studio.xray_button.text == "RESTORE BODY", "Engine inspection must expose the service bay and hide the exterior shell.")
+	var cockpit_component: Node3D = model.find_child("Cockpit_Floor", true, false)
+	studio._focus_component("Cockpit_Floor", 2.8, -1.15, 0.16)
+	_assert(studio.camera_target.is_equal_approx(cockpit_component.global_position) and studio.doors_open, "Cockpit inspection must focus the real cabin and open both doors.")
+	var brake_component: Node3D = model.find_child("Front_Left_Brake_Disc", true, false)
+	studio._focus_component("Front_Left_Brake_Disc", 1.9, -1.15, 0.12)
+	_assert(studio.camera_target.is_equal_approx(brake_component.global_position), "Brake inspection must focus the modeled front brake disc.")
+	var suspension_component: Node3D = model.find_child("Front_Left_Damper", true, false)
+	studio._focus_component("Front_Left_Damper", 2.0, -1.15, 0.12)
+	_assert(studio.camera_target.is_equal_approx(suspension_component.global_position), "Suspension inspection must focus the modeled damper.")
+
 	studio._toggle_doors()
 	studio._toggle_hood()
 	studio._toggle_xray()
