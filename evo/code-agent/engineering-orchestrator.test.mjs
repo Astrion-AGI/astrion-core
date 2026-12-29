@@ -2,9 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createEngineeringTask, validateEngineeringPlan, attachEngineeringPlan, attachEngineeringProposal,
-  transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval,
+  transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval, attachEngineeringResearchRun,
   getEngineeringTaskCapabilities, ENGINEERING_ORCHESTRATOR_POLICY
 } from "./engineering-orchestrator.mjs";
+import { createEvolutionaryResearchRun, recordResearchEvidence, advanceEvolutionaryResearchStage } from "./evolutionary-research-engine.mjs";
 
 const owner = "owner-123";
 const taskId = "task-operator-0001";
@@ -31,6 +32,53 @@ test("creates a serializable owner-scoped task with an auditable initial event",
   assert.equal(task.revision, 0);
   assert.equal(JSON.parse(JSON.stringify(task)).taskId, taskId);
   assert.equal(task.events[0].actor, "owner");
+  assert.equal(task.evolutionaryResearchRun.stage, "learn");
+  assert.equal(task.evolutionaryResearchRun.missionId, taskId);
+  assert.equal(task.evolutionaryResearchRun.ownerId, owner);
+});
+
+test("attaches append-only EIRP progress to the same owner-bound engineering task", () => {
+  let task = createEngineeringTask({
+    taskId, objective: "Build supervised Codespace engineering orchestration.",
+    requestedBy: owner, repository: "Astrion-AGI/astrion-core", baseRef: "main", createdAt: at
+  });
+  let research = task.evolutionaryResearchRun;
+  research = recordResearchEvidence(research, {
+    id: "owner-brief-001", kind: "user_input", sourceRef: "owner-request:" + taskId,
+    summary: "The owner requested supervised engineering orchestration.",
+    sha256: "a".repeat(64), observedAt: at
+  }, { actor: owner, at });
+  research = advanceEvolutionaryResearchStage(research, { to: "understand", actor: "worker", at });
+  task = attachEngineeringResearchRun(task, research, { actor: "worker", at });
+  assert.equal(task.evolutionaryResearchRun.stage, "understand");
+  assert.equal(task.evolutionaryResearchRun.evidence.length, 1);
+  assert.equal(task.revision, 1);
+  assert.equal(task.events.at(-1).message.includes("EIRP research revision"), true);
+});
+
+test("rejects cross-mission, cross-owner and rewritten EIRP research histories", () => {
+  const task = createEngineeringTask({
+    taskId, objective: "Build an operator.", requestedBy: owner,
+    repository: "Astrion-AGI/astrion-core", baseRef: "main", createdAt: at
+  });
+  const otherTask = createEngineeringTask({
+    taskId: "task-other-0001", objective: "Other mission.", requestedBy: owner,
+    repository: "Astrion-AGI/astrion-core", baseRef: "main", createdAt: at
+  });
+  assert.throws(() => attachEngineeringResearchRun(task, otherTask.evolutionaryResearchRun, { actor: "worker", at }), /exact engineering mission/);
+  let fork = createEvolutionaryResearchRun({
+    runId: task.evolutionaryResearchRun.runId, missionId: taskId,
+    objective: "Rewritten mission objective.", ownerId: owner, createdAt: at
+  });
+  fork = recordResearchEvidence(fork, {
+    id: "fork-evidence-001", kind: "user_input", sourceRef: "forked-request",
+    summary: "A deliberately rewritten branch of the mission history.",
+    sha256: "d".repeat(64), observedAt: at
+  }, { actor: owner, at });
+  assert.throws(() => attachEngineeringResearchRun(task, fork, { actor: "worker", at }), /history cannot be rewritten/);
+  const tampered = structuredClone(task.evolutionaryResearchRun);
+  tampered.events[0].actor = "untrusted-editor";
+  assert.throws(() => attachEngineeringResearchRun(task, tampered, { actor: "worker", at }), /fingerprint/);
 });
 
 test("rejects unsafe identifiers, refs and malformed objectives", () => {

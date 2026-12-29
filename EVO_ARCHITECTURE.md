@@ -93,3 +93,13 @@ The improvement endpoint now retrieves workspace context before analysis:
 - The persistent Codespaces browser remains a separate mode. In hosted run 51715300819, Codespaces billing-usage visibility returned HTTP 403 and the configured Codespace was not already running, so provisioning correctly deferred and did not attempt an automatic wake. The hosted queue consumer still completed its bounded run successfully.
 - Last recorded Codespaces browser health result was online at 2026-12-25 01:54:59 UTC; this is historical, not proof of current availability. No claim of 24/7 persistent browser availability is made.
 - ASTRION Racing's ARM64 Android debug APK also passed cloud export in Actions run 51715424014; see games/astrion-racing/DEVELOPMENT_LOG.md.
+
+## EIRP task integration — 29 December 2026
+
+Every newly created E.V.O. engineering task now carries an initialized, owner-bound EIRP research run in its task snapshot. The research run uses the task ID as its mission identity and a deterministic run ID, so it remains attached to the same durable task across worker handoffs and recovery.
+
+- The task starts at **Learn**; initialization is not represented as completed research.
+- A worker can attach later EIRP progress to the task through the orchestrator. Updates must preserve the exact run identity and append-only hash-chained event history.
+- Research updates must remain bound to the task's exact mission ID and requesting owner.
+- EIRP progress is stored inside the existing task snapshot, so this integration does not require a database schema migration.
+- Mission A engineering transitions are not blocked while the EIRP run advances; the two tracks can progress in parallel. Code execution, experiment execution and adoption remain subject to their separate explicit approval gates.

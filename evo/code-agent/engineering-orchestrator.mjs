@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { validateCodeTask } from "./write-policy.mjs";
+import { createEvolutionaryResearchRun, assertEvolutionaryResearchIntegrity } from "./evolutionary-research-engine.mjs";
 const TASK_ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const STATES = new Set([
   "queued", "inspecting", "planning", "awaiting_approval", "executing",
@@ -39,11 +40,20 @@ export function createEngineeringTask({ taskId, objective, requestedBy, reposito
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error("Repository must use owner/name form.");
   const ref = text(baseRef, "Base ref", 120);
   if (!/^[A-Za-z0-9._/-]+$/.test(ref) || ref.includes("..") || ref.startsWith("-")) throw new Error("Base ref is unsafe.");
+  const cleanObjective = text(objective, "Objective", 1000);
+  const cleanOwner = text(requestedBy, "Requesting owner", 128);
+  const evolutionaryResearchRun = createEvolutionaryResearchRun({
+    runId: "eirp-" + createHash("sha256").update(taskId).digest("hex").slice(0, 20),
+    missionId: taskId,
+    objective: cleanObjective,
+    ownerId: cleanOwner,
+    createdAt
+  });
   return {
     schemaVersion: 1,
     taskId,
-    objective: text(objective, "Objective", 1000),
-    requestedBy: text(requestedBy, "Requesting owner", 128),
+    objective: cleanObjective,
+    requestedBy: cleanOwner,
     repository: repo,
     baseRef: ref,
     state: "queued",
@@ -54,8 +64,44 @@ export function createEngineeringTask({ taskId, objective, requestedBy, reposito
     approvals: [],
     result: null,
     error: null,
-    events: [{ revision: 0, from: null, to: "queued", actor: "owner", message: "Task accepted.", at: createdAt }]
+    evolutionaryResearchRun,
+    events: [{ revision: 0, from: null, to: "queued", actor: "owner", message: "Task accepted with an initialized EIRP research run.", at: createdAt }]
   };
+}
+
+export function attachEngineeringResearchRun(task, researchRun, { actor, at = new Date().toISOString() } = {}) {
+  if (!task || task.schemaVersion !== 1 || typeof task.taskId !== "string") {
+    throw new Error("A valid E.V.O. engineering task is required to attach research.");
+  }
+  assertEvolutionaryResearchIntegrity(researchRun);
+  if (researchRun.missionId !== task.taskId || researchRun.ownerId !== task.requestedBy) {
+    throw new Error("EIRP research must remain bound to the exact engineering mission and requesting owner.");
+  }
+  const previous = task.evolutionaryResearchRun;
+  if (previous) {
+    assertEvolutionaryResearchIntegrity(previous);
+    if (researchRun.runId !== previous.runId || researchRun.revision <= previous.revision) {
+      throw new Error("EIRP research updates must advance the same persistent run.");
+    }
+    if (previous.events.some((event, index) => researchRun.events[index]?.hash !== event.hash)) {
+      throw new Error("EIRP research history cannot be rewritten or forked.");
+    }
+  }
+  if (typeof at !== "string" || !Number.isFinite(Date.parse(at))) throw new Error("Research attachment time must be a valid ISO timestamp.");
+  const next = clone(task);
+  next.evolutionaryResearchRun = clone(researchRun);
+  next.revision += 1;
+  next.updatedAt = at;
+  next.events.push({
+    revision: next.revision,
+    from: next.state,
+    to: next.state,
+    actor: text(actor, "Research updater", 128),
+    message: "Attached EIRP research revision " + researchRun.revision + " at stage " + researchRun.stage + ".",
+    at
+  });
+  if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  return next;
 }
 
 export function validateEngineeringPlan(plan) {

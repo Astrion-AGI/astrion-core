@@ -118,7 +118,14 @@ function throughValidation(run, observedValue = 13.5) {
   run = advanceEvolutionaryResearchStage(run, { to: "validate", actor: "evo-validation-runner", at: AT });
   run = recordEvolutionValidation(run, {
     summary: "All five samples met the CPU target and visual comparison remained within the declared tolerance.",
-    evidenceHashes: [RESULT_HASH, VALIDATION_HASH]
+    evidenceHashes: [RESULT_HASH, VALIDATION_HASH, "d".repeat(64)],
+    criteriaResults: [{
+      experimentId: "experiment-001",
+      checks: [
+        { index: 0, passed: true, evidenceSha256: VALIDATION_HASH },
+        { index: 1, passed: true, evidenceSha256: "d".repeat(64) }
+      ]
+    }]
   }, { actor: "evo-validator", at: AT });
   run = advanceEvolutionaryResearchStage(run, { to: "evolve", actor: "evo-validator", at: AT });
   return run;
@@ -162,6 +169,39 @@ test("a failed experiment cannot be adopted and instead recommends iteration", (
     nextHypothesisId: "hypothesis-001"
   }, { actor: OWNER, at: AT });
   assert.equal(run.evolutionDecision.decision, "iterate");
+  assert.equal(assertEvolutionaryResearchIntegrity(run), true);
+});
+
+test("every experiment acceptance criterion needs its own evidence-bound validation result", () => {
+  let run = throughExperimentStage();
+  run = proposeAndApprove(run);
+  run = recordResult(run);
+  run = advanceEvolutionaryResearchStage(run, { to: "validate", actor: "evo-validator", at: AT });
+  assert.throws(() => recordEvolutionValidation(run, {
+    summary: "Incomplete validation.",
+    evidenceHashes: [RESULT_HASH, VALIDATION_HASH],
+    criteriaResults: [{
+      experimentId: "experiment-001",
+      checks: [{ index: 0, passed: true, evidenceSha256: VALIDATION_HASH }]
+    }]
+  }, { actor: "evo-validator", at: AT }), /one explicit check for each/);
+  run = recordEvolutionValidation(run, {
+    summary: "The performance target passed, but the visual equivalence criterion failed.",
+    evidenceHashes: [RESULT_HASH, VALIDATION_HASH, "d".repeat(64)],
+    criteriaResults: [{
+      experimentId: "experiment-001",
+      checks: [
+        { index: 0, passed: true, evidenceSha256: VALIDATION_HASH },
+        { index: 1, passed: false, evidenceSha256: "d".repeat(64) }
+      ]
+    }]
+  }, { actor: "evo-validator", at: AT });
+  assert.equal(run.validation.passed, false);
+  run = advanceEvolutionaryResearchStage(run, { to: "evolve", actor: "evo-validator", at: AT });
+  assert.equal(recommendEvolutionDecision(run).recommendation, "iterate");
+  assert.throws(() => recordEvolutionDecision(run, {
+    decision: "adopt", reason: "Attempt to adopt despite a failed acceptance criterion."
+  }, { actor: OWNER, at: AT }), /cannot be adopted/);
   assert.equal(assertEvolutionaryResearchIntegrity(run), true);
 });
 
@@ -267,6 +307,9 @@ test("audit hash-chain detects tampered event history and research artifacts", (
   const tamperedProposal = structuredClone(run);
   tamperedProposal.experiments[0].change = "Unreviewed change";
   assert.throws(() => assertEvolutionaryResearchIntegrity(tamperedProposal), /immutable fingerprint/);
+  const tamperedStage = structuredClone(run);
+  tamperedStage.stage = "validate";
+  assert.throws(() => assertEvolutionaryResearchIntegrity(tamperedStage), /current stage does not match/);
 });
 
 test("only the mission owner can finalize an evolution decision", () => {
