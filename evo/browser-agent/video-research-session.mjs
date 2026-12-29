@@ -249,6 +249,70 @@ async function captureDirectHtml5Frames({
   }
 }
 
+async function captureHlsOnPage({
+  page, manifestUrl, durationSeconds = 0, maxFrames = 3,
+  validateUrl, assertPublicResolution
+} = {}) {
+  let safeManifest;
+  let libraryUrl;
+  try {
+    safeManifest = validateUrl(manifestUrl);
+    await assertPublicResolution(safeManifest.hostname);
+    libraryUrl = validateUrl("https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js");
+    await assertPublicResolution(libraryUrl.hostname);
+  } catch {
+    return { frames: [], reason: "hls_manifest_or_player_library_url_rejected" };
+  }
+  try {
+    await page.setContent(
+      '<!doctype html><html><head><meta name="referrer" content="origin"></head><body style="margin:0;background:#000"><video id="evo-hls-video" muted playsinline controls preload="auto" style="width:100vw;height:100vh;object-fit:contain"></video></body></html>',
+      { waitUntil: "domcontentloaded", timeout: 10000 }
+    );
+    await page.addScriptTag({ url: libraryUrl.href, timeout: 12000 });
+    await page.evaluate(streamUrl => {
+      const video = document.querySelector("video");
+      if (!video) throw new Error("The isolated HLS video element is missing.");
+      video.muted = true;
+      if (window.Hls && window.Hls.isSupported()) {
+        const hls = new window.Hls({
+          enableWorker: false,
+          lowLatencyMode: false,
+          maxBufferLength: 18,
+          maxMaxBufferLength: 36,
+          backBufferLength: 6,
+          capLevelToPlayerSize: true
+        });
+        window.__evoHls = hls;
+        hls.on(window.Hls.Events.MEDIA_ATTACHED, () => hls.loadSource(streamUrl));
+        hls.on(window.Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+        hls.attachMedia(video);
+      } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = streamUrl;
+        video.play().catch(() => {});
+      } else {
+        throw new Error("This browser does not support HLS playback.");
+      }
+    }, safeManifest.href);
+    await page.waitForFunction(() => {
+      const video = document.querySelector("video");
+      return Boolean(video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0);
+    }, null, { timeout: 20000 }).catch(() => {});
+    const state = await page.locator("video").evaluate(video => ({
+      duration: Number(video.duration),
+      readyState: Number(video.readyState),
+      width: Number(video.videoWidth),
+      height: Number(video.videoHeight)
+    })).catch(() => null);
+    if (!state || state.readyState < 2 || state.width < 1 || state.height < 1) {
+      return { frames: [], reason: "hls_manifest_not_playable", durationSeconds: state?.duration || 0 };
+    }
+    const frames = await captureFrames(page, durationSeconds || state.duration, false, Math.min(3, maxFrames), true);
+    return { frames, durationSeconds: state.duration, reason: frames.length ? "captured_hls" : "hls_frame_capture_failed" };
+  } catch {
+    return { frames: [], reason: "hls_playback_error" };
+  }
+}
+
 async function captureVimeoProgressiveFrames({
   context, videoId, durationSeconds = 0, maxFrames = 3,
   validateUrl, assertPublicResolution, blockWebSockets
