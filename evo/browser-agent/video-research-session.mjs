@@ -387,7 +387,23 @@ export async function runVideoResearchSession({
       const remainingVideos = Math.max(1, Math.min(limit, orderedCandidates.length) - videoIndex);
       const remainingFrameBudget = Math.max(0, 24 - capturedSoFar);
       const frameBudget = Math.min(frameLimit, Math.floor(remainingFrameBudget / remainingVideos));
-      const frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
+      let frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
+      if (!frames.length && target.platform === "youtube" && target.kind === "video") {
+        // Some YouTube watch shells expose metadata but never instantiate their player.
+        // Retry through YouTube's public embed player; this does not bypass sign-in,
+        // age, region, private-video or embedding restrictions.
+        const embedUrl = "https://www.youtube.com/embed/" + encodeURIComponent(target.id) + "?autoplay=1&mute=1&controls=0&rel=0";
+        try {
+          await page.goto(embedUrl, { waitUntil: "domcontentloaded", timeout: 20000 });
+          await page.waitForTimeout?.(2500);
+          const embedFinalUrl = validateUrl(page.url());
+          if (embedFinalUrl.hostname === "www.youtube.com" && embedFinalUrl.pathname.startsWith("/embed/")) {
+            frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
+          }
+        } catch {
+          // The original metadata remains useful; report unavailable visual media.
+        }
+      }
       if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames });
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
     } catch (error) {
