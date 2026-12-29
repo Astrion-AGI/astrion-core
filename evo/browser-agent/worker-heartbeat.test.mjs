@@ -110,3 +110,26 @@ test("worker registration readiness resolves before queue claims and rejects on 
   await assert.rejects(stop.ready, /registry unavailable/);
   await stop();
 });
+
+
+test("registration readiness resolves only after the online heartbeat succeeds", async () => {
+  let release;
+  let registered = false;
+  const stop = startWorkerHeartbeat({
+    ...identity,
+    send: async event => {
+      if (event.status !== "online") return;
+      await new Promise(resolve => { release = resolve; });
+      registered = true;
+    }
+  });
+  let queueMayStart = false;
+  stop.ready.then(() => { queueMayStart = true; });
+  await wait(0);
+  assert.equal(queueMayStart, false);
+  release();
+  await stop.ready;
+  assert.equal(registered, true);
+  assert.equal(queueMayStart, true);
+  await stop();
+});
