@@ -63,10 +63,16 @@ export function parseVimeoPlayerConfig(source) {
   const files = request.files || {};
   const progressive = Array.isArray(files.progressive) ? files.progressive : [];
   const hls = files.hls || {};
-  const cdns = hls.cdns || {};
-  const preferredCdn = cdns[hls.default_cdn] || Object.values(cdns).find(item => item && item.default) || Object.values(cdns)[0] || {};
-  const hlsUrlCandidate = preferredCdn.url || hls.url || "";
+  const hlsCdns = hls.cdns || {};
+  const preferredHlsCdn = hlsCdns[hls.default_cdn] || Object.values(hlsCdns).find(item => item && item.default) || Object.values(hlsCdns)[0] || {};
+  const hlsUrlCandidate = preferredHlsCdn.url || hls.url || "";
   const hlsUrl = typeof hlsUrlCandidate === "string" && hlsUrlCandidate.startsWith("https://") ? hlsUrlCandidate : "";
+  const dash = files.dash || {};
+  const dashCdns = dash.cdns || {};
+  const preferredDashCdn = dashCdns[dash.default_cdn] || Object.values(dashCdns).find(item => item && item.default) || Object.values(dashCdns)[0] || {};
+  const dashUrlCandidate = preferredDashCdn.url || dash.url || "";
+  const dashUrl = typeof dashUrlCandidate === "string" && dashUrlCandidate.startsWith("https://") ? dashUrlCandidate : "";
+  const drmProtected = /\\/playlist\\/drm\\//i.test(hlsUrl + " " + dashUrl) || /[?&]pssh=/i.test(hlsUrl + " " + dashUrl) || Boolean(config.dynamic_drm_translation_map);
   const media = progressive
     .filter(item => item && typeof item.url === "string" && item.url.startsWith("https://") &&
       (!item.mime || String(item.mime).toLowerCase() === "video/mp4"))
@@ -93,6 +99,8 @@ export function parseVimeoPlayerConfig(source) {
     thumbnail: String(video.thumbs?.base || video.thumbs?.["640"] || config.thumbnail_url || "").slice(0, 2048),
     progressive: media,
     hlsUrl,
+    dashUrl,
+    drmProtected,
     textTracks
   };
 }
