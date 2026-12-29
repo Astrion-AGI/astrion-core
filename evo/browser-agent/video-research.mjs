@@ -32,6 +32,17 @@ export function parseVideoTarget(raw) {
 
   const parts = url.pathname.split("/").filter(Boolean);
   const make = (platform, kind, id) => ({ platform, kind, id, canonicalUrl: url.href });
+  if (["bilibili.com", "www.bilibili.com", "m.bilibili.com", "bilibili.tv", "www.bilibili.tv"].includes(host) && parts[0] === "video" && /^(?:BV[0-9A-Za-z]{8,}|av[0-9]{4,})$/i.test(parts[1] || "")) return make("bilibili", "video", parts[1]);
+  if (host === "b23.tv" && parts.length === 1 && /^[A-Za-z0-9]{5,20}$/.test(parts[0])) return make("bilibili", "short", parts[0]);
+  if (["kick.com", "www.kick.com"].includes(host)) {
+    if (parts.length >= 3 && ["video", "videos"].includes(parts[1]) && /^[A-Za-z0-9_-]{5,80}$/.test(parts[2])) return make("kick", "vod", parts[2]);
+    if (parts.length === 1 && /^[A-Za-z0-9_-]{2,30}$/.test(parts[0])) return make("kick", "channel", parts[0].toLowerCase());
+  }
+  if (["archive.org", "www.archive.org"].includes(host) && parts[0] === "details" && /^[A-Za-z0-9._-]{3,100}$/.test(parts[1] || "")) return make("archive", "item", parts[1]);
+  if (["reddit.com", "www.reddit.com", "old.reddit.com", "new.reddit.com"].includes(host)) {
+    const commentsIndex = parts.indexOf("comments");
+    if (commentsIndex >= 0 && /^[A-Za-z0-9]{4,16}$/.test(parts[commentsIndex + 1] || "")) return make("reddit", "post", parts[commentsIndex + 1]);
+  }
   if (["vimeo.com", "www.vimeo.com", "player.vimeo.com"].includes(host) && /^\d{6,15}$/.test(parts.at(-1) || "")) return make("vimeo", "video", parts.at(-1));
   if (["dailymotion.com", "www.dailymotion.com", "dai.ly"].includes(host) && ((parts[0] === "video" && /^[A-Za-z0-9]+$/.test(parts[1] || "")) || (host === "dai.ly" && /^[A-Za-z0-9]+$/.test(parts[0] || "")))) return make("dailymotion", "video", parts.at(-1));
   if (["tiktok.com", "www.tiktok.com", "vm.tiktok.com"].includes(host) && ((parts.includes("video") && /^\d{8,25}$/.test(parts.at(-1) || "")) || (host === "vm.tiktok.com" && parts.length === 1))) return make("tiktok", "video", parts.at(-1));
@@ -111,7 +122,7 @@ export function parseVimeoPlayerConfig(source) {
 export function buildVideoResearchQuery(query) {
   const clean = String(query || "").replace(/\s+/g, " ").trim().slice(0, 180);
   if (!clean) throw new TypeError("A video/gameplay research question is required.");
-  return '(site:youtube.com/watch OR site:youtu.be OR site:twitch.tv OR site:clips.twitch.tv OR site:vimeo.com OR site:dailymotion.com OR site:tiktok.com OR site:instagram.com/reel OR site:facebook.com/watch OR site:fb.watch OR site:x.com OR site:rumble.com OR site:streamable.com) ' + clean;
+  return '(site:youtube.com/watch OR site:youtu.be OR site:twitch.tv OR site:clips.twitch.tv OR site:vimeo.com OR site:dailymotion.com OR site:tiktok.com OR site:instagram.com/reel OR site:facebook.com/watch OR site:fb.watch OR site:x.com OR site:rumble.com OR site:streamable.com OR site:bilibili.com/video OR site:kick.com OR site:archive.org/details OR site:reddit.com/r) ' + clean;
 }
 
 function decodeEntities(value) {
