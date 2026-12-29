@@ -25,25 +25,25 @@ export function parseVideoTarget(raw) {
       return /^[A-Za-z0-9_-]{4,80}$/.test(slug) ? { platform: "twitch", kind: "clip", id: slug, canonicalUrl: "https://clips.twitch.tv/" + slug } : null;
     }
     const twitchParts = url.pathname.split("/").filter(Boolean);
-    if (twitchParts[0] === "videos" && /^\\d{5,20}$/.test(twitchParts[1] || "")) return { platform: "twitch", kind: "vod", id: twitchParts[1], canonicalUrl: "https://www.twitch.tv/videos/" + twitchParts[1] };
+    if (twitchParts[0] === "videos" && /^\d{5,20}$/.test(twitchParts[1] || "")) return { platform: "twitch", kind: "vod", id: twitchParts[1], canonicalUrl: "https://www.twitch.tv/videos/" + twitchParts[1] };
     if (twitchParts.length >= 3 && twitchParts[1] === "clip" && /^[A-Za-z0-9_-]{4,80}$/.test(twitchParts[2])) return { platform: "twitch", kind: "clip", id: twitchParts[2], channel: twitchParts[0], canonicalUrl: "https://www.twitch.tv/" + twitchParts[0] + "/clip/" + twitchParts[2] };
     if (twitchParts.length === 1 && /^[A-Za-z0-9_]{3,25}$/.test(twitchParts[0])) return { platform: "twitch", kind: "channel", id: twitchParts[0].toLowerCase(), channel: twitchParts[0].toLowerCase(), canonicalUrl: "https://www.twitch.tv/" + twitchParts[0].toLowerCase() };
   }
 
   const parts = url.pathname.split("/").filter(Boolean);
   const make = (platform, kind, id) => ({ platform, kind, id, canonicalUrl: url.href });
-  if (["vimeo.com", "www.vimeo.com", "player.vimeo.com"].includes(host) && /^\\d{6,15}$/.test(parts.at(-1) || "")) return make("vimeo", "video", parts.at(-1));
+  if (["vimeo.com", "www.vimeo.com", "player.vimeo.com"].includes(host) && /^\d{6,15}$/.test(parts.at(-1) || "")) return make("vimeo", "video", parts.at(-1));
   if (["dailymotion.com", "www.dailymotion.com", "dai.ly"].includes(host) && ((parts[0] === "video" && /^[A-Za-z0-9]+$/.test(parts[1] || "")) || (host === "dai.ly" && /^[A-Za-z0-9]+$/.test(parts[0] || "")))) return make("dailymotion", "video", parts.at(-1));
-  if (["tiktok.com", "www.tiktok.com", "vm.tiktok.com"].includes(host) && ((parts.includes("video") && /^\\d{8,25}$/.test(parts.at(-1) || "")) || (host === "vm.tiktok.com" && parts.length === 1))) return make("tiktok", "video", parts.at(-1));
+  if (["tiktok.com", "www.tiktok.com", "vm.tiktok.com"].includes(host) && ((parts.includes("video") && /^\d{8,25}$/.test(parts.at(-1) || "")) || (host === "vm.tiktok.com" && parts.length === 1))) return make("tiktok", "video", parts.at(-1));
   if (["instagram.com", "www.instagram.com"].includes(host) && ["reel", "reels", "p", "tv"].includes(parts[0]) && /^[A-Za-z0-9_-]{5,30}$/.test(parts[1] || "")) return make("instagram", "video", parts[1]);
   if (["facebook.com", "www.facebook.com", "m.facebook.com", "fb.watch"].includes(host)) {
-    const id = url.searchParams.get("v") || (["reel", "videos"].includes(parts[0]) ? parts.find(part => /^\\d{6,30}$/.test(part)) : "") || (host === "fb.watch" ? parts[0] : "");
+    const id = url.searchParams.get("v") || (["reel", "videos"].includes(parts[0]) ? parts.find(part => /^\d{6,30}$/.test(part)) : "") || (host === "fb.watch" ? parts[0] : "");
     if (id && /^[A-Za-z0-9_-]{5,40}$/.test(id)) return make("facebook", "video", id);
   }
-  if (["x.com", "www.x.com", "twitter.com", "www.twitter.com"].includes(host) && parts.length >= 3 && parts[1] === "status" && /^\\d{8,25}$/.test(parts[2])) return make("x", "video", parts[2]);
-  if (["rumble.com", "www.rumble.com"].includes(host) && /^v[A-Za-z0-9]+(?:-[A-Za-z0-9-]+)?(?:\\.html)?$/.test(parts[0] || "")) return make("rumble", "video", parts[0]);
+  if (["x.com", "www.x.com", "twitter.com", "www.twitter.com"].includes(host) && parts.length >= 3 && parts[1] === "status" && /^\d{8,25}$/.test(parts[2])) return make("x", "video", parts[2]);
+  if (["rumble.com", "www.rumble.com"].includes(host) && /^v[A-Za-z0-9]+(?:-[A-Za-z0-9-]+)?(?:\.html)?$/.test(parts[0] || "")) return make("rumble", "video", parts[0]);
   if (["streamable.com", "www.streamable.com"].includes(host) && /^[A-Za-z0-9]{4,20}$/.test(parts[0] || "")) return make("streamable", "video", parts[0]);
-  if (/\\.(?:mp4|webm|mov|m4v|ogv)$/i.test(url.pathname)) return make("html5", "file", parts.at(-1) || url.pathname);
+  if (/\.(?:mp4|webm|mov|m4v|ogv)$/i.test(url.pathname)) return make("html5", "file", parts.at(-1) || url.pathname);
   if ((parts[0] === "videos" && parts[1] === "watch" && parts[2]) || (parts[0] === "w" && parts[1])) return make("peertube", "video", parts.at(-1));
   return null;
 }
