@@ -507,7 +507,7 @@ let shuttingDown = false;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingDown = true; });
 const WORKER_RUNTIME = WORKER_KIND === "hosted_controller" ? "github_actions" : WORKER_KIND === "local_agent" ? "local_supervised" : "codespaces";
 const WORKER_CAPABILITIES = WORKER_KIND === "hosted_controller"
-  ? ["browser.navigate", "browser.inspect", "web.research", "video.research", "github.read", "engineering.dispatch", "workspace.read", "workspace.test", "workspace.propose"]
+  ? ["browser.navigate", "browser.inspect", "web.research", "video.research", "github.read", "engineering.dispatch"]
   : WORKER_KIND === "local_agent"
     ? ["browser.navigate", "browser.inspect", "web.research", "video.research"]
     : ["browser.navigate", "browser.inspect", "workspace.read", "workspace.test", "workspace.propose"];
