@@ -14,7 +14,11 @@ func _capture_studio() -> void:
 	if not requested_size.is_empty():
 		var dimensions := requested_size.split("x")
 		if dimensions.size() == 2:
-			root.get_viewport().size = Vector2i(int(dimensions[0]), int(dimensions[1]))
+			var target_size := Vector2i(int(dimensions[0]), int(dimensions[1]))
+			root.size = target_size
+			root.get_viewport().size = target_size
+			DisplayServer.window_set_size(target_size)
+			await process_frame
 	var studio: Node = load("res://scenes/spectral_gt_rs_studio.tscn").instantiate()
 	root.add_child(studio)
 	await process_frame
