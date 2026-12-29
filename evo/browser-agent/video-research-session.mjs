@@ -747,7 +747,7 @@ export async function runVideoResearchSession({
     if (parsed && !candidateUrls.includes(parsed.canonicalUrl)) candidateUrls.push(parsed.canonicalUrl);
   };
   if (cleanTarget) addCandidate(cleanTarget, true);
-  const videoLinkHint = /\\b(?:video|watch|play|clip|gameplay|stream|replay|vod|highlights|trailer|livestream|live stream|full match|race footage)\\b/i;
+  const videoLinkHint = /\b(?:video|watch|play|clip|gameplay|stream|replay|vod|highlights|trailer|livestream|live stream|full match|race footage)\b/i;
   for (const record of discovery.pages || []) {
     const recordHint = [record.title, record.description, record.discoveredByLinkText].filter(Boolean).join(" ");
     if (videoLinkHint.test(recordHint)) addCandidate(record.url, true);
