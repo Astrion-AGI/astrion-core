@@ -43,6 +43,21 @@ func _run_regressions() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_steering_wheel_angle(1.0), -deg_to_rad(14.0)), "Positive-left steering must rotate the cockpit wheel in the matching direction.")
 	_assert(is_equal_approx(RacingMain.calculate_steering_wheel_angle(-1.0), deg_to_rad(14.0)), "Right steering must rotate the cockpit wheel in the opposite direction.")
 	_assert(is_equal_approx(RacingMain.calculate_steering_wheel_angle(2.0), -deg_to_rad(14.0)), "Cockpit steering-wheel travel must remain clamped at full lock.")
+
+	_assert(is_zero_approx(RacingMain.calculate_active_aero_deployment(0.0, 0.0)), "The hero rear wing must remain in its low-drag position while stationary.")
+	_assert(RacingMain.calculate_active_aero_deployment(37.5, 0.0) > 0.15, "The active rear wing must progressively deploy as road speed rises.")
+	_assert(is_equal_approx(RacingMain.calculate_active_aero_deployment(75.0, 0.0), 0.62), "High-speed active aero deployment must reach its calibrated speed-load target.")
+	_assert(RacingMain.calculate_active_aero_deployment(75.0, 1.0) > RacingMain.calculate_active_aero_deployment(75.0, 0.0), "Hard braking must raise the active rear wing beyond its high-speed setting.")
+	_assert(RacingMain.calculate_active_aero_deployment(150.0, 0.0) <= 0.62, "Active aero deployment must remain bounded above the speed cap.")
+	_assert(is_zero_approx(RacingMain.calculate_active_aero_deployment(INF, 1.0)), "Non-finite vehicle speed must not destabilize the active aero controller.")
+	_assert(is_zero_approx(RacingMain.calculate_active_aero_deployment(50.0, INF)), "Non-finite brake demand must not destabilize the active aero controller.")
+
+	_assert(is_zero_approx(RacingMain.calculate_brake_rotor_heat_step(0.0, 1.0, 0.0, 1.0 / 60.0)), "Brake rotors must not heat while the vehicle is stationary.")
+	var brake_heat := RacingMain.calculate_brake_rotor_heat_step(0.0, 1.0, 75.0, 0.1)
+	_assert(brake_heat > 0.0 and brake_heat < 0.1, "Hard braking at speed must warm the brake rotors gradually.")
+	_assert(RacingMain.calculate_brake_rotor_heat_step(0.8, 0.0, 75.0, 0.1) < 0.8, "Brake rotor glow must cool after the driver releases the pedal.")
+	_assert(RacingMain.calculate_brake_rotor_heat_step(1.0, 1.0, 150.0, 1.0) <= 1.0, "Brake rotor heat must remain bounded after a frame hitch.")
+	_assert(is_zero_approx(RacingMain.calculate_brake_rotor_heat_step(INF, 1.0, 75.0, 1.0 / 60.0)), "Non-finite brake heat must fail closed.")
 	_assert(is_zero_approx(RacingMain.calculate_wheel_suspension_offset(0.0, 0.0, true, 1.0)), "Hero-car suspension must settle at its authored ride height without load.")
 	_assert(RacingMain.calculate_wheel_suspension_offset(-45.0, 0.0, true, 1.0) > 0.0, "Braking load must compress the front suspension.")
 	_assert(RacingMain.calculate_wheel_suspension_offset(-45.0, 0.0, false, 1.0) < 0.0, "Braking load must extend the rear suspension.")
@@ -229,10 +244,10 @@ func _run_regressions() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(0.0, false), 9.0), "The stationary chase camera must prioritize visible racing surface over the distant horizon.")
 	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(75.0, false), 17.0), "High-speed camera lookahead must extend progressively for corner preview.")
 	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(75.0, true), 21.0), "Nitro camera lookahead must retain an additional horizon cue.")
-	_assert(is_equal_approx(RacingMain.calculate_camera_follow_height(0.0), 4.0), "The low-speed chase camera must keep the hero car visually prominent.")
-	_assert(is_equal_approx(RacingMain.calculate_camera_follow_height(75.0), 4.25), "The chase camera height must rise only slightly with speed.")
-	_assert(is_equal_approx(RacingMain.calculate_camera_follow_distance(0.0, false), 6.6), "The low-speed chase camera must stay close to the hero car.")
-	_assert(is_equal_approx(RacingMain.calculate_camera_follow_distance(75.0, true), 7.85), "Nitro camera distance must remain close while allowing a speed cue.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_follow_height(0.0), 3.55), "The low-speed chase camera must keep the hero car visually prominent.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_follow_height(75.0), 3.85), "The chase camera height must rise only slightly with speed.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_follow_distance(0.0, false), 5.25), "The low-speed chase camera must stay close to the hero car.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_follow_distance(75.0, true), 6.3), "Nitro camera distance must remain close while allowing a speed cue.")
 
 	var speed_after_three_seconds := RacingMain.calculate_speed(0.0, 1.0, 0.0, 3.0)
 	_assert(is_equal_approx(speed_after_three_seconds, 18.0), "Acceleration must be progressive; 3 seconds should not reach top speed.")
@@ -349,6 +364,8 @@ func _run_regressions() -> void:
 	_assert(garage_bay_number_count == 8, "All eight pit garages must display a numbered bay marker.")
 
 	race_scene.queue_free()
+	await process_frame
+
 	if _failed:
 		push_error("ASTRION Racing regression checks failed.")
 		quit(1)

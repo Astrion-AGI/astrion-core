@@ -424,9 +424,12 @@ func _run_simulation() -> void:
 	_assert(reflection_probe != null and reflection_probe.update_mode == ReflectionProbe.UPDATE_ONCE and reflection_probe.mesh_lod_threshold >= 1.0 and reflection_probe.box_projection, "The metallic hero car must receive a bounded one-shot circuit reflection capture.")
 	for floodlight in track_lighting.get_children():
 		_assert(floodlight is OmniLight3D and floodlight.light_energy >= 5.0 and floodlight.omni_range >= 68.0 and not floodlight.shadow_enabled, "Mobile track floodlights must be bright and shadowless.")
-	_assert(race.camera.position.is_equal_approx(Vector3(0.0, 4.0, 6.6)) and is_equal_approx(race.camera.fov, 62.0), "The hero car must use tighter cinematic chase framing.")
+	_assert(race.camera.position.is_equal_approx(Vector3(0.0, 3.55, 5.25)) and is_equal_approx(race.camera.fov, 62.0), "The hero car must use tighter cinematic chase framing.")
 	var terrain_ground := race.find_child("ASTRIONTerrainGround", true, false) as MeshInstance3D
 	_assert(terrain_ground != null and terrain_ground.position.y < -absf(RacingMain.TRACK_ELEVATION_MAJOR) - absf(RacingMain.TRACK_ELEVATION_MINOR), "The terrain plane must remain below the circuit low points so it cannot occlude the asphalt mesh.")
+	_assert(race.world_environment.glow_enabled and race.world_environment.glow_intensity > 0.3 and race.world_environment.glow_hdr_threshold > 1.0, "The night circuit must use restrained high-threshold fixture bloom.")
+	_assert(race.world_environment.adjustment_enabled and race.world_environment.adjustment_contrast > 1.0 and race.world_environment.adjustment_saturation > 1.0, "The night circuit must retain cinematic contrast and color separation.")
+	_assert(race.world_environment.fog_enabled and race.world_environment.fog_density > 0.0 and race.world_environment.fog_density < 0.003, "The night circuit must use subtle non-volumetric atmospheric depth.")
 	var city_sky := race.world_environment.sky.sky_material as ProceduralSkyMaterial
 	_assert(city_sky != null and city_sky.sky_top_color.r < 0.02, "The production circuit must use a deep night sky.")
 	var mountains := race.find_child("DistantMountainRing", true, false) as MultiMeshInstance3D
@@ -490,7 +493,7 @@ func _run_simulation() -> void:
 		if asphalt_material is StandardMaterial3D:
 			var asphalt_pbr := asphalt_material as StandardMaterial3D
 			_assert(asphalt_pbr.albedo_texture != null and asphalt_pbr.normal_enabled and asphalt_pbr.normal_texture != null and asphalt_pbr.roughness_texture != null, "The verified CC0 asphalt PBR path must load diffuse, OpenGL normal and roughness maps together.")
-			_assert(asphalt_pbr.normal_scale <= 0.4 and asphalt_pbr.metallic <= 0.05 and asphalt_pbr.roughness >= 0.8 and asphalt_pbr.albedo_color.r < 0.95, "The asphalt PBR response must stay matte and avoid over-bright granular highlights.")
+			_assert(asphalt_pbr.normal_scale <= 0.5 and asphalt_pbr.metallic <= 0.05 and asphalt_pbr.roughness >= 0.8 and asphalt_pbr.albedo_color.r < 0.95 and asphalt_pbr.clearcoat_enabled and asphalt_pbr.clearcoat > 0.1, "The asphalt PBR response must stay matte and avoid over-bright granular highlights.")
 		else:
 			_assert(asphalt_material is ShaderMaterial, "The asphalt surface must retain its procedural fallback when optional CC0 maps are unavailable.")
 	var sky_material := race.world_environment.sky.sky_material as ProceduralSkyMaterial
@@ -564,8 +567,18 @@ func _run_simulation() -> void:
 	_assert(race.speed >= 0.0, "Braking must never reverse the vehicle.")
 	_assert(race.player_brake_lights.size() == 2, "The player car must expose both rear brake lamps.")
 	_assert(race.player_brake_light_material.emission_energy_multiplier > 3.0, "Both player brake lamps must brighten while braking.")
-	race._update_player_brake_lights(0.0)
+	race._update_player_brake_lights(0.0, STEP)
 	_assert(is_equal_approx(race.player_brake_light_material.emission_energy_multiplier, 0.8), "Brake lamps must return to tail-light intensity after releasing the pedal.")
+	var saved_brake_test_speed: float = race.speed
+	race.speed = RacingMain.MAX_SPEED
+	race.brake_rotor_heat = 0.0
+	var rotor_heat_before: float = race.brake_rotor_heat
+	race._update_player_brake_lights(1.0, 0.1)
+	_assert(race.brake_rotor_heat > rotor_heat_before, "Brake rotor glow must warm during a high-speed braking pulse.")
+	var rotor_heat_after: float = race.brake_rotor_heat
+	race._update_player_brake_lights(0.0, 0.1)
+	_assert(race.brake_rotor_heat < rotor_heat_after, "Brake rotor glow must cool after brake release.")
+	race.speed = saved_brake_test_speed
 
 	# Nitro consumes a finite charge and temporarily increases acceleration/top speed.
 	var nitro_charge_before: float = race.nitro_charge
