@@ -91,15 +91,21 @@ BEGIN
     WHERE c.status='queued'
       AND c.available_at <= now()
       AND c.command = ANY(controller_commands)
-      AND CASE
-        WHEN c.command IN ('navigate') THEN 'browser.navigate'
-        WHEN c.command IN ('inspect') THEN 'browser.inspect'
-        WHEN c.command IN ('research') THEN 'web.research'
-        WHEN c.command IN ('video_research') THEN 'video.research'
-        WHEN c.command LIKE 'github_%' THEN 'github.read'
-        WHEN c.command IN ('status') THEN 'browser.inspect'
-        ELSE 'engineering.dispatch'
-      END = ANY(SELECT jsonb_array_elements_text(worker.capabilities))
+      AND EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements_text(worker.capabilities) AS capability(value)
+        WHERE capability.value = CASE
+          WHEN c.command = 'navigate' THEN 'browser.navigate'
+          WHEN c.command IN ('inspect','status') THEN 'browser.inspect'
+          WHEN c.command = 'research' THEN 'web.research'
+          WHEN c.command = 'video_research' THEN 'video.research'
+          WHEN c.command LIKE 'github_%' THEN 'github.read'
+          WHEN c.command IN ('workspace_status','workspace_read') THEN 'workspace.read'
+          WHEN c.command = 'workspace_test' THEN 'workspace.test'
+          WHEN c.command = 'workspace_apply' THEN 'workspace.propose'
+          ELSE 'engineering.dispatch'
+        END
+      )
     ORDER BY c.available_at ASC,c.created_at ASC
     FOR UPDATE SKIP LOCKED
     LIMIT 1
