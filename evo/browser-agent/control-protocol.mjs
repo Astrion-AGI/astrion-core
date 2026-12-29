@@ -5,8 +5,9 @@ const DEFAULT_GITHUB_REPO = process.env.ASTRION_GITHUB_REPO || "astrion-core";
 const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","browser_health","github_status","github_repositories","codespaces_status","codespaces_start","codespaces_stop","codespaces_restart"]);
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
 const GITHUB_ACTION_COMMANDS = new Set(["github_dispatch_racing_proposal","github_racing_proposal_status"]);
+const DMP_COMMANDS = new Set(["dmp_start", "dmp_resume", "dmp_status"]);
 const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_approve"]);
-const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...GITHUB_ACTION_COMMANDS,...WORKSPACE_COMMANDS,"navigate","research","video_research","plan","prepare","execute"]);
+const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...GITHUB_ACTION_COMMANDS,...WORKSPACE_COMMANDS,...DMP_COMMANDS,"navigate","research","video_research","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
   if (!row || typeof row !== "object" || !COMMANDS.has(row.command)) {
@@ -44,6 +45,61 @@ export function validateControlCommand(row) {
       throw new Error("GitHub state must be open, closed, or all.");
     }
     return { ...payload, owner, repo };
+  } else if (DMP_COMMANDS.has(row.command)) {
+    if (row.command === "dmp_resume" || row.command === "dmp_status") {
+      exact("sprintId");
+      if (typeof payload.sprintId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.sprintId)) {
+        throw new Error("DMP resume/status requires a valid sprint ID.");
+      }
+    } else {
+      exact("sprintId", "founderMissionId", "agentImprovementMissionId", "founder", "agentImprovement", "maxConcurrency");
+      const owner = row.requested_by;
+      if (typeof owner !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(owner)) {
+        throw new Error("DMP start requires an authenticated owner UUID.");
+      }
+      const id = value => typeof value === "string" && /^[a-z0-9][a-z0-9-]{7,63}$/.test(value);
+      const validateTask = (task, label) => {
+        if (!task || typeof task !== "object" || Array.isArray(task) || !id(task.sprintTaskId) ||
+            typeof task.objective !== "string" || !task.objective.trim() || task.objective.length > 1000 ||
+            (task.context !== undefined && (typeof task.context !== "string" || task.context.length > 2500))) {
+          throw new Error("DMP " + label + " requires bounded engineering-task validation.");
+        }
+        const kind = task.kind ?? (task.domain === "racing" ? "racing_task" : task.domain === "product" ? "product_task" : "engineering_task");
+        if (["research_task", "browser_task"].includes(kind)) {
+          const urls = kind === "research_task" ? task.urls : [task.url];
+          if (!Array.isArray(urls) || urls.length < 1 || urls.length > (kind === "research_task" ? 5 : 1) ||
+              urls.some(url => typeof url !== "string" || url.length > 2048 || !/^https:\/\//i.test(url)) ||
+              Object.keys(task).some(key => !["sprintTaskId","objective","kind","context",kind === "research_task" ? "urls" : "url"].includes(key))) {
+            throw new Error("DMP " + label + " requires bounded public HTTPS URLs.");
+          }
+          return;
+        }
+        const domain = kind === "product_task" ? "product" : kind === "racing_task" ? "racing" : (task.domain ?? "engineering");
+        const paths = task.paths;
+        if (!["engineering_task","product_task","racing_task"].includes(kind) ||
+            !id(task.engineeringTaskId) || typeof task.repository !== "string" ||
+            !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(task.repository) ||
+            typeof task.baseRef !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(task.baseRef) || task.baseRef.includes("..") ||
+            !Array.isArray(paths) || paths.length < 1 || paths.length > 8 ||
+            !["engineering","product","racing"].includes(domain) ||
+            paths.some(p => typeof p !== "string" || !/^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(p) ||
+              p.split("/").some(part => !part || part === "." || part === "..") || p.includes("\\") ||
+              (domain === "racing" && !p.startsWith("games/astrion-racing/")) ||
+              (domain === "product" && !p.startsWith("product/")))) {
+          throw new Error("DMP " + label + " requires bounded engineering-task validation.");
+        }
+      };
+      if (!id(payload.sprintId) || !id(payload.founderMissionId) || !id(payload.agentImprovementMissionId) ||
+          payload.founderMissionId === payload.agentImprovementMissionId ||
+          !Number.isInteger(payload.maxConcurrency ?? 2) || (payload.maxConcurrency ?? 2) !== 2) {
+        throw new Error("DMP start requires unique sprint/mission IDs and concurrency of exactly two.");
+      }
+      validateTask(payload.founder, "founder");
+      validateTask(payload.agentImprovement, "agent improvement");
+      if (payload.agentImprovement.domain === "racing" && payload.agentImprovement.paths?.some(p => !p.startsWith("games/astrion-racing/"))) {
+        throw new Error("Mission B must target its allowlisted ASTRION workspace.");
+      }
+    }
   } else if (row.command === "engineering_task_create") {
     exact("taskId", "objective", "repository", "baseRef");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
