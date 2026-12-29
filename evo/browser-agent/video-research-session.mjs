@@ -285,17 +285,13 @@ export async function runVideoResearchSession({
       // privacy-enhanced embed host instead of accepting or bypassing consent.
       if (target.platform === "youtube" &&
           (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href))) {
-        const previousPage = page;
         const embedUrl = validateUrl(
           "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(target.id) +
           "?autoplay=1&mute=1&playsinline=1&controls=1&rel=0"
         );
         await assertPublicResolution(embedUrl.hostname);
-        // Keep the previous page alive until the replacement page is created
-        // and guarded; closing the last page first can tear down a transient context.
-        page = await context.newPage();
-        guardPage(page);
-        await previousPage.close().catch(() => {});
+        // Reuse the already-guarded page so the same WebSocket and request
+        // policies remain active across the privacy-enhanced embed navigation.
         response = await page.goto(embedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
         finalVideoUrl = validateUrl(page.url());
       }
