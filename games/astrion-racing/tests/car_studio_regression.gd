@@ -85,6 +85,13 @@ func _run_regressions() -> void:
 	_assert(studio.camera.position.distance_to(studio.camera_target) > 0.0, "Cinematic showcase must keep the inspection camera synchronized with animated framing.")
 	studio._stop_showcase()
 	_assert(not studio.showcase_active and (studio.get_node("Car_Studio_UI/CinematicShowcaseButton") as Button).text == "SHOWCASE MODE", "Showcase must stop cleanly and restore its control label.")
+	studio._toggle_showcase()
+	var takeover := InputEventMouseButton.new()
+	takeover.button_index = MOUSE_BUTTON_LEFT
+	takeover.pressed = true
+	studio._unhandled_input(takeover)
+	_assert(not studio.showcase_active and studio.dragging, "Direct user orbit input must immediately take over from the cinematic sequence.")
+	studio.dragging = false
 
 	studio._reset_view()
 	studio.dragging = true
