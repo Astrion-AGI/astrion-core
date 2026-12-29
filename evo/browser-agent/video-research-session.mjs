@@ -194,6 +194,58 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   return frames;
 }
 
+async function captureDirectHtml5Frames({
+  context, mediaUrl, maxFrames = 3, validateUrl, assertPublicResolution, blockWebSockets
+} = {}) {
+  let safeUrl;
+  try {
+    safeUrl = validateUrl(mediaUrl);
+    await assertPublicResolution(safeUrl.hostname);
+  } catch {
+    return { frames: [], durationSeconds: 0, reason: "direct_media_url_rejected" };
+  }
+  const page = await context.newPage();
+  if (typeof blockWebSockets === "function") blockWebSockets(page);
+  if (typeof page.route === "function") {
+    await page.route("**/*", async route => {
+      try {
+        if (!["GET", "HEAD"].includes(route.request().method())) return route.abort();
+        const requestUrl = validateUrl(route.request().url());
+        await assertPublicResolution(requestUrl.hostname);
+        return route.continue();
+      } catch {
+        return route.abort();
+      }
+    });
+  }
+  try {
+    const escapedSource = safeUrl.href.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+    await page.setContent(
+      '<!doctype html><html><head><meta name="referrer" content="no-referrer"></head><body style="margin:0;background:#000"><video id="evo-direct-video" muted playsinline controls preload="auto" src="' + escapedSource + '" style="width:100%;height:100%;object-fit:contain"></video></body></html>',
+      { waitUntil: "domcontentloaded", timeout: 10000 }
+    );
+    await page.waitForFunction(() => {
+      const video = document.querySelector("video");
+      return Boolean(video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0);
+    }, null, { timeout: 15000 }).catch(() => {});
+    const state = await page.locator("video").evaluate(video => ({
+      duration: Number(video.duration),
+      readyState: Number(video.readyState),
+      width: Number(video.videoWidth),
+      height: Number(video.videoHeight)
+    })).catch(() => null);
+    if (!state || state.readyState < 2 || state.width < 1 || state.height < 1) {
+      return { frames: [], durationSeconds: state?.duration || 0, reason: "direct_media_not_playable" };
+    }
+    const frames = await captureFrames(page, state.duration, false, Math.min(3, maxFrames));
+    return { frames, durationSeconds: state.duration, reason: frames.length ? "captured" : "direct_media_frame_capture_failed" };
+  } catch {
+    return { frames: [], durationSeconds: 0, reason: "direct_media_playback_error" };
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
 async function captureVimeoProgressiveFrames({
   context, videoId, durationSeconds = 0, maxFrames = 3,
   validateUrl, assertPublicResolution, blockWebSockets
@@ -522,6 +574,17 @@ export async function runVideoResearchSession({
       const frameBudget = Math.min(3, 6 - capturedSoFar);
       let frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
       let frameSource = frames.length ? "watch_page" : "";
+      if (!frames.length && target.platform === "html5" && frameBudget > 0) {
+        const directCapture = await captureDirectHtml5Frames({
+          context, mediaUrl: finalVideoUrl.href, maxFrames: frameBudget,
+          validateUrl, assertPublicResolution, blockWebSockets
+        });
+        frames = directCapture.frames;
+        video.durationSeconds = video.durationSeconds || directCapture.durationSeconds;
+        video.frameFallbackStatus = directCapture.reason;
+        if (frames.length) frameSource = "direct_html5_video";
+        else errors.push({ url: finalVideoUrl.href, error: "Direct HTML5 frame fallback: " + directCapture.reason });
+      }
       if (!frames.length && target.platform === "vimeo" && frameBudget > 0) {
         const vimeoCapture = await captureVimeoProgressiveFrames({
           context, videoId: target.id, durationSeconds: video.durationSeconds, maxFrames: frameBudget,
