@@ -763,7 +763,7 @@ export async function runVideoResearchSession({
   const errors = [];
   const orderedCandidates = cleanTarget ? candidateUrls : candidateUrls.sort((left, right) => Number(parseVideoTarget(left)?.kind === "channel") - Number(parseVideoTarget(right)?.kind === "channel"));
   for (const videoUrl of orderedCandidates.slice(0, limit)) {
-    let target = parseVideoTarget(videoUrl) || (directTarget?.canonicalUrl === videoUrl ? directTarget : null);
+    let target = parseVideoTarget(videoUrl, { allowGeneric: true }) || (directTarget?.canonicalUrl === videoUrl ? directTarget : null);
     if (!target) continue;
     const safeUrl = validateUrl(videoUrl);
     await assertPublicResolution(safeUrl.hostname);
