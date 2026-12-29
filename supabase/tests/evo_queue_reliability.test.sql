@@ -1,7 +1,19 @@
 -- Transactional integration tests for the E.V.O. queue reliability migration.
 -- Run after all supabase/migrations/*.sql have been applied to an isolated PostgreSQL test DB.
 begin;
-INSERT INTO public.memberships(user_id,role) VALUES ('11111111-1111-4111-8111-111111111111','owner') ON CONFLICT DO NOTHING;
+INSERT INTO auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) VALUES (
+  '11111111-1111-4111-8111-111111111111','authenticated','authenticated',
+  'queue-owner@example.invalid','',now(),'{}'::jsonb,'{}'::jsonb,now(),now()
+) ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.tenants(id,name,default_language)
+VALUES ('33333333-3333-4333-8333-333333333333','ASTRION Queue Reliability','en')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.memberships(tenant_id,user_id,role)
+VALUES ('33333333-3333-4333-8333-333333333333','11111111-1111-4111-8111-111111111111','owner')
+ON CONFLICT DO NOTHING;
 SELECT set_config('request.jwt.claim.role','service_role',true);
 
 do $$
