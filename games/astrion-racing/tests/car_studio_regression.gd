@@ -8,7 +8,7 @@ func _initialize() -> void:
 	call_deferred("_run_regressions")
 
 func _run_regressions() -> void:
-	var studio := StudioScene.instantiate()
+	var studio = StudioScene.instantiate()
 	root.add_child(studio)
 	await process_frame
 	await process_frame
