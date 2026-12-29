@@ -71,7 +71,11 @@ export function isAllowedCaptionRedirect(initialHost, finalHost) {
     ["facebook.com", "fbcdn.net", "fbsbx.com"],
     ["x.com", "twitter.com", "twimg.com"],
     ["rumble.com", "rumble.cloud"],
-    ["streamable.com", "streamableusercontent.com"]
+    ["streamable.com", "streamableusercontent.com"],
+    ["bilibili.com", "bilivideo.com", "bilivideo.cn", "hdslb.com"],
+    ["kick.com", "kickcdn.com"],
+    ["archive.org"],
+    ["reddit.com", "redd.it"]
   ];
   const matches = (host, root) => host === root || host.endsWith("." + root);
   const family = families.find(roots => roots.some(root => matches(initial, root)));
