@@ -428,7 +428,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			dragging = touch_points.size() == 1
 			if touch_points.size() >= 2:
 				var points: Array = touch_points.values()
-				pinch_distance = points[0].distance_to(points[1])
+				var first_point := Vector2(points[0])
+				var second_point := Vector2(points[1])
+				pinch_distance = first_point.distance_to(second_point)
 				orbit_velocity = Vector2.ZERO
 				dragging = false
 		else:
@@ -441,7 +443,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			touch_points[drag.index] = drag.position
 		if touch_points.size() >= 2:
 			var points: Array = touch_points.values()
-			var next_distance := points[0].distance_to(points[1])
+			var first_point := Vector2(points[0])
+			var second_point := Vector2(points[1])
+			var next_distance: float = first_point.distance_to(second_point)
 			if pinch_distance > 0.0:
 				orbit_radius = clampf(orbit_radius - (next_distance - pinch_distance) * 0.012, 5.0, 13.0)
 				_update_camera()
