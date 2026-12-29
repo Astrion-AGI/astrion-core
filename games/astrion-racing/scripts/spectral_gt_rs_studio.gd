@@ -401,7 +401,7 @@ func _toggle_detail_zoom() -> void:
 		detail_button.text = "DETAIL ZOOM"
 	else:
 		detail_restore_radius = orbit_radius
-		orbit_radius = 5.4
+		orbit_radius = 4.8
 		detail_button.text = "FIT CAR"
 	detail_zoomed = not detail_zoomed
 	_update_camera()
