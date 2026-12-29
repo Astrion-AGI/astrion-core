@@ -190,7 +190,8 @@ test("exposes an integrity-checked EIRP dossier bound to the exact engineering t
   assert.equal(summary.missionId, taskId);
   assert.equal(summary.ownerId, owner);
   assert.equal(summary.stage, "learn");
-  assert.equal(summary.nextAction, "record_evidence");
+  assert.equal(summary.nextAction, "advance_to_understand");
+  assert.equal(summary.counts.evidence, 1);
   const tampered = structuredClone(task);
   tampered.evolutionaryResearchRun.ownerId = "another-owner";
   assert.throws(() => summarizeEngineeringTaskResearch(tampered), /bound to the exact engineering mission/);
