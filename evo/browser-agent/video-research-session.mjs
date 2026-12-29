@@ -659,9 +659,14 @@ export async function runVideoResearchSession({
     if (parsed && !candidateUrls.includes(parsed.canonicalUrl)) candidateUrls.push(parsed.canonicalUrl);
   };
   if (cleanTarget) addCandidate(cleanTarget, true);
+  const videoLinkHint = /\\b(?:video|watch|play|clip|gameplay|stream|replay|vod|highlights|trailer|livestream|live stream|full match|race footage)\\b/i;
   for (const record of discovery.pages || []) {
-    addCandidate(record.url);
-    for (const link of record.discoveredLinks || []) addCandidate(link.url || link.href);
+    const recordHint = [record.title, record.description, record.discoveredByLinkText].filter(Boolean).join(" ");
+    if (videoLinkHint.test(recordHint)) addCandidate(record.url, true);
+    for (const link of record.discoveredLinks || []) {
+      const label = String(link.text || link.title || "");
+      addCandidate(link.url || link.href, videoLinkHint.test(label));
+    }
   }
 
   const videos = [];
