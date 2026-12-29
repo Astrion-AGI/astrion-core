@@ -301,7 +301,7 @@ export async function runVideoResearchSession({
       const pageTitle = String(signals.title || "").trim().slice(0, 300);
       const playerTitle = String(youtube?.title || "").trim().slice(0, 300);
       const candidateTitle = String(playerTitle || pageTitle).trim().slice(0, 300);
-      const genericYoutubeTitle = /^youtube(?:\\s*[-|:·].*)?$/i.test(candidateTitle) || candidateTitle === target.id;
+      const genericYoutubeTitle = /^youtube(?:\s*[-|:·].*)?$/i.test(candidateTitle) || candidateTitle === target.id;
       const extractedTitle = genericYoutubeTitle ? "" : candidateTitle;
       const oembed = target.platform === "youtube" && !extractedTitle
         ? await fetchYoutubeOembedMetadata({ context, videoUrl: finalVideoUrl.href, validateUrl, assertPublicResolution, blockWebSockets })
