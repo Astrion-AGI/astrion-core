@@ -67,11 +67,18 @@ try {
   });
   let result = await runResearch();
   if (manualRetry && result.videos?.[0]?.accessStatus === "platform_verification_required") {
-    const rl = createInterface({ input: stdin, output: stdout });
+    const manualPage = await context.newPage();
+    blockPageWebSockets(manualPage);
     try {
-      await rl.question("E.V.O. is waiting for your manual action in the visible browser. If you choose, complete YouTube's normal sign-in/verification yourself, then press Enter to retry once. E.V.O. will not solve or bypass the challenge. ");
+      await manualPage.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: 45_000 }).catch(() => {});
+      const rl = createInterface({ input: stdin, output: stdout });
+      try {
+        await rl.question("The visible YouTube tab is ready for your manual action. If you choose, complete YouTube's normal sign-in/verification yourself in that tab, then press Enter to retry once. E.V.O. will not solve or bypass the challenge. ");
+      } finally {
+        rl.close();
+      }
     } finally {
-      rl.close();
+      await manualPage.close().catch(() => {});
     }
     result = await runResearch();
   }
