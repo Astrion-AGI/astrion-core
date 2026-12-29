@@ -90,7 +90,7 @@ GRANT EXECUTE ON FUNCTION public.dmp_test_expire_command(uuid) TO service_role;
 
 GRANT EXECUTE ON FUNCTION public.dmp_test_command_status(uuid) TO service_role;
 
-CREATE TEMP TABLE dmp_test_state(command_id uuid, browser_health_id uuid, engineering_read_id uuid, retry_command_id uuid);
+CREATE TEMP TABLE dmp_test_state(command_id uuid, browser_health_id uuid, engineering_read_id uuid, retry_command_id uuid, recovery_probe_id uuid);
 GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 
 -- The live ledger records two byte-identical Racing-dispatch applications.
@@ -228,6 +228,7 @@ DECLARE
   v_browser_health uuid;
   v_engineering_read uuid;
   v_retry_command uuid;
+  v_recovery_probe uuid;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
@@ -239,8 +240,10 @@ BEGIN
     'engineering_task_read',jsonb_build_object('taskId','integration-task-0001')
   );
   v_retry_command := public.evo_enqueue_workspace_command('dmp_resume','{}'::jsonb);
+  v_recovery_probe := public.evo_enqueue_workspace_command('dmp_status','{}'::jsonb);
   IF NOT public.evo_authorize_hosted_worker_wake(v_command)
-     OR NOT public.evo_authorize_hosted_worker_wake(v_engineering_read) THEN
+     OR NOT public.evo_authorize_hosted_worker_wake(v_engineering_read)
+     OR NOT public.evo_authorize_hosted_worker_wake(v_recovery_probe) THEN
     RAISE EXCEPTION 'owner-authorized hosted DMP/engineering wake was rejected';
   END IF;
   IF public.evo_authorize_hosted_worker_wake(v_browser_health) THEN
@@ -264,8 +267,8 @@ BEGIN
     RAISE EXCEPTION 'retired workspace_test command was accepted';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
-  INSERT INTO pg_temp.dmp_test_state(command_id,browser_health_id,engineering_read_id,retry_command_id)
-  VALUES (v_command,v_browser_health,v_engineering_read,v_retry_command);
+  INSERT INTO pg_temp.dmp_test_state(command_id,browser_health_id,engineering_read_id,retry_command_id,recovery_probe_id)
+  VALUES (v_command,v_browser_health,v_engineering_read,v_retry_command,v_recovery_probe);
 
   -- A different authenticated user without owner membership cannot wake or enqueue DMP work.
   PERFORM set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
@@ -299,8 +302,8 @@ BEGIN
   IF public.dmp_test_has_command('codespaces_start') THEN
     RAISE EXCEPTION 'ordinary/DMP enqueue implicitly inserted a Codespace start';
   END IF;
-  SELECT command_id,browser_health_id,engineering_read_id,retry_command_id
-    INTO v_command,v_browser_health,v_engineering_read,v_retry_command
+  SELECT command_id,browser_health_id,engineering_read_id,retry_command_id,recovery_probe_id
+    INTO v_command,v_browser_health,v_engineering_read,v_retry_command,v_recovery_probe
     FROM pg_temp.dmp_test_state;
   PERFORM public.evo_record_worker_instance_heartbeat(
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
@@ -340,9 +343,6 @@ BEGIN
     RAISE EXCEPTION 'expired DMP command did not fail closed (status=%)',v_status;
   END IF;
 
-  INSERT INTO private.evo_control_commands(command,payload,requested_by)
-  VALUES ('dmp_status','{}'::jsonb,'11111111-1111-4111-8111-111111111111')
-  RETURNING id INTO v_recovery_probe;
   v_claim := public.evo_claim_controller_command('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid);
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_recovery_probe THEN
     RAISE EXCEPTION 'expired command did not release the worker concurrency slot';
