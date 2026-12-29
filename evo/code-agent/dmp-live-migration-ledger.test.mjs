@@ -48,10 +48,9 @@ test("live migration fingerprints remain recorded independently from repository 
 });
 
 test("the current Racing dispatch migration is replay-safe and restricts execution privileges", async () => {
-  const body = await readFile(path.join(migrationDirectory, "20261227131000_evo_racing_dispatch_queue_constraint.sql")).catch(async () =>
-    readFile(path.join(migrationDirectory, "20261227132000_evo_hosted_browser_command_lane.sql"))
-  );
+  const body = await readFile(path.join(migrationDirectory, "20261226195000_evo_hosted_racing_dispatch.sql"));
   const sql = body.toString("utf8").toLowerCase();
-  assert.ok(sql.includes("create") || sql.includes("alter table"));
-  assert.ok(sql.includes("revoke") || sql.includes("constraint"));
+  assert.ok(sql.includes("create or replace function"));
+  assert.ok(sql.includes("revoke all on function"));
+  assert.ok(sql.includes("grant execute on function"));
 });
