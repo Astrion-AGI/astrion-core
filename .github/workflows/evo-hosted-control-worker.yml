@@ -44,6 +44,21 @@ jobs:
             echo "Hosted control worker disabled by default or missing required credentials; no queue is claimed."
           fi
 
+      - name: Report Gemini ERA readiness without exposing credentials
+        if: steps.guard.outputs.ready == 'true'
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.ASTRION_GEMINI_API_KEY }}
+          GEMINI_FREE_CONFIRMED: ${{ vars.ASTRION_GEMINI_FREE_TIER_CONFIRMED }}
+        run: |
+          if [[ -n "${GEMINI_API_KEY:-}" && "${GEMINI_FREE_CONFIRMED:-}" == "true" ]]; then
+            echo "Gemini ERA readiness: API key present and free-tier confirmation enabled."
+          elif [[ -n "${GEMINI_API_KEY:-}" ]]; then
+            echo "Gemini ERA readiness: API key present; free-tier confirmation is not enabled."
+          else
+            echo "Gemini ERA readiness: API key is not configured; direct YouTube analysis remains disabled."
+          fi
+
       - name: Probe existing GitHub Codespaces usage visibility (fail closed)
         if: steps.guard.outputs.ready == 'true'
         shell: bash
