@@ -100,7 +100,8 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   assert.ok(result.evidenceManifest.items.every(item => /^[a-f0-9]{64}$/.test(item.sha256)));
   assert.equal(result.evidenceManifest.items.filter(item => item.type === "video_frame").length, 24);
   assert.equal(result.frameSampling.sessionLimit, 24);
-  assert.equal(result.frameSampling.visionBatchSize, 6);\n  assert.equal(result.analysis.status, "not_configured");
+  assert.equal(result.frameSampling.visionBatchSize, 6);
+  assert.equal(result.analysis.status, "not_configured");
   assert.equal(result.tasks.length, 0);
 });
 
