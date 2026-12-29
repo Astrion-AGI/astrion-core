@@ -9,10 +9,10 @@
     const activeTrack = tracks.find(track => track.track?.mode === "showing" || track.track?.mode === "hidden");
     const cues = activeTrack?.track?.activeCues;
     if (!cues) return [];
-    return [...cues].slice(0, 80).map(cue => ({
+    return [...cues].slice(0, 40).map(cue => ({
       start: Number(cue.startTime.toFixed(2)),
       end: Number(cue.endTime.toFixed(2)),
-      text: clean(cue.text)
+      text: clean(cue.text).slice(0, 180)
     })).filter(cue => cue.text);
   };
 
@@ -24,7 +24,7 @@
     const channel = clean(document.querySelector("#channel-name a")?.textContent ||
       document.querySelector("ytd-channel-name a")?.textContent);
     const description = clean(document.querySelector("#description-inline-expander")?.innerText ||
-      document.querySelector("#description")?.innerText);
+      document.querySelector("#description")?.innerText).slice(0, 2500);
     sendResponse({
       ok: true,
       source: "active-youtube-tab",
