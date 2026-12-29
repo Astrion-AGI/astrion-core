@@ -51,6 +51,12 @@ try {
     discover: async () => ({ pages: [], limits: { pagesVisited: 0 } })
   });
   const video = result.videos?.[0];
+  console.log("E.V.O. live YouTube evidence", JSON.stringify({
+    video,
+    analysisStatus: result.analysis?.status,
+    frameEvidence: result.frameEvidence,
+    errors: result.errors
+  }));
   assert.ok(video, "YouTube video metadata must be returned");
   assert.ok(video.title && video.title !== "- YouTube", "The hydrated player must expose the real video title");
   assert.ok(result.frameEvidence?.length, "The live player must yield rendered frame evidence");
