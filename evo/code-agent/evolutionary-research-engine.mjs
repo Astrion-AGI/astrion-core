@@ -425,6 +425,83 @@ export function recommendEvolutionDecision(run) {
     : { recommendation: "iterate", rationale: "At least one recorded experiment missed its acceptance target; revise the hypothesis or experiment." };
 }
 
+/**
+ * Produces a deterministic, read-only mission dossier for dashboards and workers.
+ * The complete source snapshot is integrity-checked before any summary is exposed.
+ */
+export function summarizeEvolutionaryResearchRun(run) {
+  assertEvolutionaryResearchIntegrity(run);
+  const stageIndex = EIRP_STAGES.indexOf(run.stage);
+  const experiments = run.experiments;
+  const counts = {
+    evidence: run.evidence.length,
+    observations: run.observations.length,
+    hypotheses: run.hypotheses.length,
+    inventions: run.inventions.length,
+    experiments: experiments.length,
+    approvedExperiments: experiments.filter(item => Boolean(item.approval)).length,
+    executableApprovals: experiments.filter(item => Boolean(item.approval && !item.approval.consumed && !item.result)).length,
+    recordedResults: experiments.filter(item => Boolean(item.result)).length,
+    passedExperiments: experiments.filter(item => Boolean(item.result?.passed)).length,
+    failedExperiments: experiments.filter(item => Boolean(item.result && !item.result.passed)).length
+  };
+  let nextAction = null;
+  switch (run.stage) {
+    case "learn":
+      nextAction = counts.evidence ? "advance_to_understand" : "record_evidence";
+      break;
+    case "understand":
+      nextAction = counts.observations ? "advance_to_predict" : "record_observations";
+      break;
+    case "predict":
+      nextAction = counts.hypotheses ? "advance_to_invent" : "record_hypotheses";
+      break;
+    case "invent":
+      nextAction = counts.inventions ? "advance_to_experiment" : "record_inventions";
+      break;
+    case "experiment":
+      if (!counts.experiments) nextAction = "propose_experiments";
+      else if (counts.recordedResults < counts.experiments) nextAction = counts.executableApprovals ? "record_approved_experiment_results" : "obtain_owner_experiment_approval";
+      else nextAction = "advance_to_validate";
+      break;
+    case "validate":
+      nextAction = run.validation ? "advance_to_evolve" : "record_validation";
+      break;
+    case "evolve":
+      nextAction = run.evolutionDecision ? "completed" : "obtain_owner_evolution_decision";
+      break;
+  }
+  return {
+    schemaVersion: 1,
+    runId: run.runId,
+    missionId: run.missionId,
+    ownerId: run.ownerId,
+    objective: run.objective,
+    stage: run.stage,
+    completed: run.completed,
+    progress: {
+      completedStages: run.completed ? EIRP_STAGES.length : stageIndex,
+      totalStages: EIRP_STAGES.length,
+      percent: run.completed ? 100 : Math.round(stageIndex / EIRP_STAGES.length * 100),
+      nextStage: EIRP_STAGES[stageIndex + 1] || null
+    },
+    counts,
+    validation: run.validation ? {
+      passed: run.validation.passed,
+      experimentCount: run.experiments.length,
+      evidenceHashCount: run.validation.evidenceHashes.length
+    } : null,
+    evolutionDecision: run.evolutionDecision ? {
+      decision: run.evolutionDecision.decision,
+      reason: run.evolutionDecision.reason,
+      nextHypothesisId: run.evolutionDecision.nextHypothesisId
+    } : null,
+    nextAction,
+    revision: run.revision,
+    auditHeadHash: run.auditHeadHash
+  };
+}
+
 export function assertEvolutionaryResearchIntegrity(run) {
   if (!run || run.schemaVersion !== 1 || !Array.isArray(run.events) || !Array.isArray(run.evidence)) {
     throw new Error("Invalid EIRP research run snapshot.");
