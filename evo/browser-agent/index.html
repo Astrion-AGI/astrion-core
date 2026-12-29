@@ -34,12 +34,12 @@
 <div class="status" id="researchStatus">Uses the persistent E.V.O. browser profile and eight public search providers. Existing site sessions may work; access challenges are never bypassed.</div>
 <pre id="researchResult">Enter a research question or a public HTTPS source, then run a bounded read-only research session.</pre>
 </section>
-<section class="panel wide"><h2>04 / Video gameplay research · YouTube + Twitch</h2>
-<label for="videoQuery">Racing-game topic</label><textarea id="videoQuery" rows="2" maxlength="190" placeholder="e.g. Asphalt 8 hypercar gameplay, camera work, track design and handling"></textarea>
-<label for="videoUrl">Optional direct YouTube / Twitch video, clip or channel URL</label><input id="videoUrl" type="url" maxlength="2048" placeholder="https://www.youtube.com/watch?v=...">
-<div class="actions"><button class="primary" id="videoResearchRun" disabled>Discover videos and analyze gameplay</button></div>
-<div class="status" id="videoResearchStatus">Searches public YouTube and Twitch references, retrieves preferred safe English captions when available, samples up to three frames per selected video, and separates observations, testable hypotheses, controlled experiment proposals and original Racing task drafts. Experiments are proposals—not reported results. Free vision analysis is used only when explicitly configured; no paid fallback.</div>
-<pre id="videoResearchResult">Enter a racing-game topic or a public YouTube/Twitch URL.</pre>
+<section class="panel wide"><h2>04 / Public video research · Multi-platform</h2>
+<label for="videoQuery">Research topic or video subject</label><textarea id="videoQuery" rows="2" maxlength="190" placeholder="e.g. racing gameplay, car handling, cinematic camera work and track design"></textarea>
+<label for="videoUrl">Optional direct public HTTPS video or webpage URL</label><input id="videoUrl" type="url" maxlength="2048" placeholder="Paste a YouTube, Twitch, Vimeo, Bilibili, Kick, or other public video/page URL">
+<div class="actions"><button class="primary" id="videoResearchRun" disabled>Discover and watch public videos</button></div>
+<div class="status" id="videoResearchStatus">Searches known public video sources and can inspect a directly supplied public HTTPS page when it exposes accessible captions or an HTML5 video player. It extracts real timed frames where playback permits, and keeps frame evidence separate from static thumbnails. Login walls, access challenges, DRM and blocked streams are not bypassed. Up to three frames per selected video; no paid vision fallback.</div>
+<pre id="videoResearchResult">Enter a topic or paste a public HTTPS video/page URL.</pre>
 <div class="actions"><button id="videoTasksToCoordinator" type="button" disabled>Prepare task drafts for 4-AI review</button></div>
 </section>
 <section class="panel wide"><h2>04 / Live page inspection</h2><div class="status" id="pageStatus">No browser page inspected yet.</div><pre id="snapshot">Connect E.V.O., then navigate to a public HTTPS website.</pre></section>
