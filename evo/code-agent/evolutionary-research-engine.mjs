@@ -122,6 +122,7 @@ export function recordResearchEvidence(run, {
   const evidenceId = validId(id, "Evidence ID");
   if (!EVIDENCE_KINDS.has(kind)) throw new Error("Unsupported evidence kind.");
   if (!SHA256.test(sha256 || "")) throw new Error("Evidence must include a SHA-256 content fingerprint.");
+  if (run.evidence.length >= 12) throw new Error("A research run is limited to 12 evidence records.");
   if (run.evidence.some(item => item.id === evidenceId)) throw new Error("Evidence IDs must be unique within a research run.");
   const item = {
     id: evidenceId,
@@ -139,6 +140,7 @@ export function recordResearchObservation(run, {
 } = {}, { actor, at = new Date().toISOString() } = {}) {
   assertStage(run, "understand");
   const observationId = validId(id, "Observation ID");
+  if (run.observations.length >= 20) throw new Error("A research run is limited to 20 observations.");
   if (run.observations.some(item => item.id === observationId)) throw new Error("Observation IDs must be unique.");
   if (!["low", "medium", "high"].includes(confidence)) throw new Error("Observation confidence must be low, medium or high.");
   const item = {
@@ -156,6 +158,7 @@ export function recordResearchHypothesis(run, {
 } = {}, { actor, at = new Date().toISOString() } = {}) {
   assertStage(run, "predict");
   const hypothesisId = validId(id, "Hypothesis ID");
+  if (run.hypotheses.length >= 20) throw new Error("A research run is limited to 20 hypotheses.");
   if (run.hypotheses.some(item => item.id === hypothesisId)) throw new Error("Hypothesis IDs must be unique.");
   if (!DIRECTIONS.has(direction)) throw new Error("Hypothesis direction must be increase, decrease or maintain.");
   if (!["low", "medium", "high"].includes(confidence)) throw new Error("Hypothesis confidence must be low, medium or high.");
@@ -180,17 +183,20 @@ export function recordResearchHypothesis(run, {
 }
 
 export function recordResearchInvention(run, {
-  id, title, principle, implementation, acceptanceCriteria, risks, evidenceIds
+  id, hypothesisId, title, principle, implementation, acceptanceCriteria, risks, evidenceIds
 } = {}, { actor, at = new Date().toISOString() } = {}) {
   assertStage(run, "invent");
   const inventionId = validId(id, "Invention ID");
+  if (run.inventions.length >= 20) throw new Error("A research run is limited to 20 inventions.");
   if (run.inventions.some(item => item.id === inventionId)) throw new Error("Invention IDs must be unique.");
+  if (!run.hypotheses.some(item => item.id === hypothesisId)) throw new Error("An invention must be linked to a hypothesis in this run.");
   if (!Array.isArray(acceptanceCriteria) || acceptanceCriteria.length < 1 || acceptanceCriteria.length > 8) {
     throw new Error("An invention needs 1–8 measurable acceptance criteria.");
   }
   if (!Array.isArray(risks) || risks.length > 8) throw new Error("Invention risks must contain at most eight items.");
   const item = {
     id: inventionId,
+    hypothesisId,
     title: requiredText(title, "Invention title", 180),
     principle: requiredText(principle, "Original design principle", 500),
     implementation: requiredText(implementation, "Implementation proposal", 1200),
@@ -207,6 +213,7 @@ export function proposeResearchExperiment(run, {
 } = {}, { actor, at = new Date().toISOString() } = {}) {
   assertStage(run, "experiment");
   const experimentId = validId(id, "Experiment ID");
+  if (run.experiments.length >= 20) throw new Error("A research run is limited to 20 experiments.");
   if (run.experiments.some(item => item.id === experimentId)) throw new Error("Experiment IDs must be unique.");
   if (!run.inventions.some(item => item.id === inventionId)) throw new Error("Experiment must be linked to an invention in this run.");
   if (!DIRECTIONS.has(direction)) throw new Error("Experiment direction must be increase, decrease or maintain.");
@@ -315,18 +322,22 @@ export function advanceEvolutionaryResearchStage(run, {
 }
 
 export function recordEvolutionValidation(run, {
-  summary, evidenceSha256
+  summary, evidenceHashes
 } = {}, { actor, at = new Date().toISOString() } = {}) {
   assertStage(run, "validate");
   if (!run.experiments.length || run.experiments.some(item => !item.result)) {
     throw new Error("Validation requires a recorded result for every proposed experiment.");
   }
-  if (!SHA256.test(evidenceSha256 || "")) throw new Error("Validation requires a SHA-256 evidence fingerprint.");
+  if (!Array.isArray(evidenceHashes) || evidenceHashes.length < 1 || evidenceHashes.length > 24 || evidenceHashes.some(value => !SHA256.test(value || ""))) {
+    throw new Error("Validation requires 1–24 SHA-256 evidence fingerprints.");
+  }
+  const requiredHashes = run.experiments.map(item => item.result.evidence.sha256);
+  if (requiredHashes.some(value => !evidenceHashes.includes(value))) throw new Error("Validation must include the evidence fingerprint for every experiment result.");
   const passed = run.experiments.every(item => item.result.passed);
   const validation = {
     summary: requiredText(summary, "Validation summary", 1000),
     passed,
-    evidenceSha256,
+    evidenceHashes: [...new Set(evidenceHashes)],
     experimentHashes: run.experiments.map(item => item.experimentHash)
   };
   const next = clone(run);
@@ -378,10 +389,27 @@ export function assertEvolutionaryResearchIntegrity(run) {
     previousHash = eventHash;
   }
   if (run.revision !== revision || run.auditHeadHash !== previousHash) throw new Error("EIRP audit head does not match its event history.");
+  const evidenceIds = new Set(run.evidence.map(item => item.id));
+  for (const collection of [run.observations, run.hypotheses, run.inventions, run.experiments]) {
+    for (const item of collection) {
+      if (!Array.isArray(item.evidenceIds) || item.evidenceIds.some(id => !evidenceIds.has(id))) throw new Error("A research artifact references missing evidence.");
+    }
+  }
+  for (const invention of run.inventions) {
+    if (!run.hypotheses.some(item => item.id === invention.hypothesisId)) throw new Error("An invention is detached from its supporting hypothesis.");
+  }
   for (const item of run.experiments) {
+    if (!run.inventions.some(invention => invention.id === item.inventionId)) throw new Error("An experiment is detached from its invention.");
     const expected = hash({ ...item, experimentHash: undefined });
     if (item.experimentHash !== expected) throw new Error("An experiment proposal no longer matches its immutable fingerprint.");
+    if (item.result && (!item.approval?.consumed || !SHA256.test(item.result.evidence?.sha256 || ""))) throw new Error("An experiment result lacks consumed owner approval or evidence provenance.");
   }
+  if (run.validation) {
+    const requiredHashes = run.experiments.map(item => item.result?.evidence?.sha256).filter(Boolean);
+    if (requiredHashes.some(value => !run.validation.evidenceHashes?.includes(value))) throw new Error("Validation is missing experiment evidence.");
+    if (run.validation.experimentHashes?.some(value => !run.experiments.some(item => item.experimentHash === value))) throw new Error("Validation references an unknown experiment proposal.");
+  }
+  if (run.evolutionDecision && run.evolutionDecision.basedOnValidationHash !== hash(run.validation)) throw new Error("Evolution decision is detached from the validated outcome.");
   for (const item of run.evidence) {
     if (!SHA256.test(item.sha256 || "")) throw new Error("An evidence record has an invalid content fingerprint.");
   }
