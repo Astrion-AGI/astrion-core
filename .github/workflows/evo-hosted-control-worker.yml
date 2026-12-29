@@ -109,7 +109,7 @@ jobs:
       # keep the hosted queue consumer alive instead of aborting this run.
       - name: Provision protected E.V.O. browser runtime in the Codespace
         continue-on-error: true
-        if: steps.guard.outputs.ready == 'true' && vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true'
+        if: steps.guard.outputs.ready == 'true' && (vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' || vars.ASTRION_GEMINI_FREE_TIER_CONFIRMED == 'true')
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
           CODESPACE: probable-space-goggles-r7v5gv79wpq5c55qw
