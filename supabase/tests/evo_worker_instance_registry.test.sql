@@ -26,6 +26,26 @@ BEGIN
     RAISE EXCEPTION 'Second hosted worker instance did not register.';
   END IF;
 
+  BEGIN
+    PERFORM public.evo_record_worker_instance_heartbeat(
+      'c3333333-3333-4333-8333-333333333333', 'hosted_controller', 'github_actions',
+      'online', '["admin.execute_anything"]'::jsonb, 0, 1, '{}'::jsonb
+    );
+    RAISE EXCEPTION 'Unknown worker capability was accepted.';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM = 'Unknown worker capability was accepted.' THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    PERFORM public.evo_record_worker_instance_heartbeat(
+      'd4444444-4444-4444-8444-444444444444', 'hosted_controller', 'github_actions',
+      'online', '["github.read"]'::jsonb, 2, 1, '{}'::jsonb
+    );
+    RAISE EXCEPTION 'Worker load above concurrency was accepted.';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM = 'Worker load above concurrency was accepted.' THEN RAISE; END IF;
+  END;
+
   rows := public.evo_list_worker_instances();
   SELECT count(*) INTO count_hosted
   FROM jsonb_array_elements(rows) AS elements(item)
