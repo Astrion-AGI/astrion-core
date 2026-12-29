@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.app.PendingIntent
+import android.content.pm.ServiceInfo
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
@@ -32,8 +33,9 @@ class CaptureService:Service(){
  private lateinit var handler:Handler
  override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
   createNotificationChannel()
-  startForeground(41,NotificationCompat.Builder(this,"evo_capture").setSmallIcon(android.R.drawable.presence_video_online)
-   .setContentTitle("E.V.O. supervised capture").setContentText("Sampling up to six frames.").setOngoing(true).build())
+  val foreground=NotificationCompat.Builder(this,"evo_capture").setSmallIcon(android.R.drawable.presence_video_online)
+   .setContentTitle("E.V.O. supervised capture").setContentText("Sampling up to six frames.").setOngoing(true).build()
+  if(Build.VERSION.SDK_INT>=29)startForeground(41,foreground,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION) else startForeground(41,foreground)
   if(projection!=null)return START_NOT_STICKY
   val resultCode=intent?.getIntExtra("resultCode",0)?:0
   @Suppress("DEPRECATION")
