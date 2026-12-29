@@ -2310,8 +2310,8 @@ func _load_spectral_vehicle() -> Node3D:
 
 func _tune_spectral_paint_materials(model: Node3D) -> void:
 	# The source car uses near-black blue PBR factors. Refinish both paint families
-	# in ASTRION INFERNO RED while preserving glass,
-	# carbon, rubber, brake and emissive materials unchanged.
+	# in ASTRION INFERNO RED while preserving glass, carbon, rubber, brake
+	# and emissive materials unchanged.
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance.mesh == null:
