@@ -7,7 +7,7 @@
 - PR #481 merged the supervised DMP runtime, independent GUARDIAN/SENTRY workers, bridge integration, two staged DMP migrations, and deterministic/isolated-PostgreSQL tests.
 - On the merged commit, the DMP runtime suite, PostgreSQL migration/role integration, isolated encrypted-backup/restore test, E.V.O. Browser Agent tests, E.V.O. Remote Worker tests, and mainline quality checks all passed.
 - The isolated backup/restore test uses disposable CI PostgreSQL data. It is **not** an encrypted off-site backup or restore of the live Supabase project.
-- PR #482 restores all 30 live migrations under their exact version/name filenames and SQL bodies. Its dedicated DMP workflow passed the strict 30/30 SHA-256 and byte-length regression, exact 34-file inventory, duplicate Racing migration replay, PostgreSQL role-boundary integration, and isolated encrypted-backup/restore checks. The PR is not yet merged at this document revision.
+- PR #482 restores all 30 live migrations under their exact version/name filenames and SQL bodies. Its dedicated DMP workflow passed the strict 30/30 SHA-256 and byte-length regression, exact 35-file inventory, duplicate Racing migration replay, PostgreSQL role-boundary integration, and isolated encrypted-backup/restore checks. The PR is not yet merged at this document revision.
 - Both DMP migrations remain staged and unapplied. Hosted DMP remains disabled; no production flags, secrets, schema or data were changed by PR #481.
 - Production activation remains blocked by exact migration-file reconciliation, an independent encrypted off-site production backup and isolated restore, live hosted multi-worker/restart proof, and explicit owner approval.
 
@@ -24,7 +24,7 @@ database mutation, project restore, merge, deployment, or DMP activation.
 - Organization plan: Free.
 - PostgreSQL: 17.12.
 - Live migration ledger: 30 rows.
-- Repository migration directory on the PR #482 branch: 34 SQL files (30 exact live-ledger migrations plus five explicitly repository-only migrations).
+- Repository migration directory on the PR #482 branch: 35 SQL files (30 exact live-ledger migrations plus five explicitly repository-only migrations).
 - DMP migration `20261228140000_dmp_dual_mission_sprints.sql` is present in
   this branch and is not recorded as applied in the live ledger.
 - Hosted DMP remains disabled. No environment flags were changed.
@@ -123,8 +123,8 @@ name, SHA-256 and byte length. PR #482 restores the exact canonical SQL files.
 
 - All **30/30** live version/name pairs have a matching repository file.
 - All **30/30** SQL bodies pass SHA-256 and byte-length comparison.
-- The migration directory contains exactly **34 SQL files**: 30 live ledger
-  migrations and four repository-only migrations.
+- The migration directory contains exactly **35 SQL files**: 30 live ledger
+  migrations and five repository-only migrations.
 - The two Racing dispatch ledger entries remain separate versioned files with
   byte-identical SQL bodies. The isolated PostgreSQL fixture replays both in a
   clean restore and passes.
