@@ -53,9 +53,7 @@ The instance-aware claim RPC assigns capabilities by command family rather than 
 | `research` | `web.research` |
 | `video_research` | `video.research` |
 | `github_*` reads | `github.read` |
-| `workspace_read`, `workspace_status` | `workspace.read` |
-| `workspace_test` | `workspace.test` |
-| `workspace_apply` | `workspace.propose` |
+| Workspace filesystem commands | Codespace queue only; excluded from hosted/local controller claims |
 | Owner-authorized DMP / engineering dispatch | `engineering.dispatch` |
 
 Codespace start/stop/restart are not in the new hosted claim allowlist. They remain separately approval-gated. Command completion and lease renewal require both the command UUID and the exact claiming instance UUID.
@@ -70,7 +68,7 @@ The second slot is opt-in because it consumes additional GitHub Actions minutes.
 
 ## Local supervised host mode
 
-A third registered worker kind, `local_agent`, now uses the same instance-owned claim lane as the hosted controller. It advertises the `local_supervised` runtime and a restricted set of browser, research, video and workspace capabilities. It cannot claim engineering-dispatch or approval commands by default.
+A third registered worker kind, `local_agent`, now uses the same instance-owned claim lane as the hosted controller. It advertises the `local_supervised` runtime and a restricted set of browser, web-research and video capabilities. It cannot claim workspace filesystem, engineering-dispatch or approval commands by default.
 
 The local agent intentionally does not fall back to the legacy unscoped queue RPC if the instance-aware migration is unavailable. This prevents an unregistered local process from silently claiming commands without capability enforcement. It must be explicitly launched by the owner with the local worker kind and a service-role credential kept local; this PR does not install or auto-start it.
 
