@@ -39,6 +39,7 @@ class CaptureService:Service(){
   @Suppress("DEPRECATION")
   val data=if(Build.VERSION.SDK_INT>=33)intent?.getParcelableExtra("projectionData",Intent::class.java) else intent?.getParcelableExtra("projectionData")
   if(data==null){stopSelf();return START_NOT_STICKY}
+  File(cacheDir,"frames").deleteRecursively()
   val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
   projection=manager.getMediaProjection(resultCode,data)
   projection?.registerCallback(object:MediaProjection.Callback(){override fun onStop(){finishCapture()}},Handler(mainLooper))
