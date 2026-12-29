@@ -108,10 +108,15 @@ func _run_regressions() -> void:
 	else:
 		_assert(false, "The imported hero car must expose its named body shell for X-ray inspection.")
 
+	_assert(studio.get_node_or_null("Car_Studio_UI/SystemsToggleButton") is Button, "The studio must expose a compact systems menu.")
+	_assert(studio.focus_panel != null and not studio.focus_panel.visible, "The component menu must stay collapsed until requested.")
+	studio._toggle_focus_panel()
+	_assert(studio.focus_panel.visible, "The systems menu must open on demand.")
 	for focus_name in ["COCKPIT", "ENGINE", "BRAKES", "SUSPENSION"]:
-		_assert(studio.get_node_or_null("Car_Studio_UI/Focus_" + focus_name) is Button, "The studio must expose " + focus_name + " component inspection.")
+		_assert(studio.get_node_or_null("Car_Studio_UI/SystemInspectionPanel/Focus_" + focus_name) is Button, "The studio must expose " + focus_name + " component inspection.")
 	var engine_component: Node3D = model.find_child("Engine_Bay_Core", true, false)
 	studio._focus_component("Engine_Bay_Core", 2.6, -1.15, 0.12)
+	_assert(not studio.focus_panel.visible, "Choosing a system must collapse the inspection menu.")
 	_assert(studio.camera_target.is_equal_approx(engine_component.global_position), "Engine inspection must center the camera on the real engine-bay node.")
 	_assert(studio.hood_open and studio.xray_button.text == "RESTORE BODY", "Engine inspection must expose the service bay and hide the exterior shell.")
 	var cockpit_component: Node3D = model.find_child("Cockpit_Floor", true, false)
