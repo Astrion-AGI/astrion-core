@@ -182,12 +182,27 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
         video.muted = true;
         video.pause();
         if (Number.isFinite(target) && Number.isFinite(video.duration) && video.seekable.length > 0) {
-          video.currentTime = Math.min(Math.max(target, 0), Math.max(0, video.duration - 0.25));
-          await new Promise(resolve => {
-            const finish = () => resolve();
-            video.addEventListener("seeked", finish, { once: true });
-            setTimeout(finish, 900);
-          });
+          const desired = Math.min(Math.max(target, 0), Math.max(0, video.duration - 0.25));
+          if (Math.abs(Number(video.currentTime) - desired) > 0.35) {
+            await new Promise(resolve => {
+              let finished = false;
+              const finish = () => {
+                if (finished) return;
+                finished = true;
+                clearTimeout(timer);
+                resolve();
+              };
+              const timer = setTimeout(finish, 3500);
+              video.addEventListener("seeked", finish, { once: true });
+              video.currentTime = desired;
+            });
+          }
+          if (typeof video.requestVideoFrameCallback === "function") {
+            await Promise.race([
+              new Promise(resolve => video.requestVideoFrameCallback(() => resolve())),
+              new Promise(resolve => setTimeout(resolve, 1200))
+            ]);
+          }
         }
         return Number(video.currentTime) || 0;
       }, time);
