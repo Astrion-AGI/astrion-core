@@ -463,7 +463,22 @@ export async function runVideoResearchSession({
             frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
           }
         } catch {
-          // The original metadata remains useful; report unavailable visual media.
+          // Continue to the standard public mobile watch page below.
+        }
+      }
+      if (!frames.length && target.platform === "youtube" && target.kind === "video") {
+        // If embedding is disabled or rejected, try YouTube's ordinary mobile watch page.
+        // This is normal public playback, not an alternate extractor or restriction bypass.
+        try {
+          const mobileWatchUrl = "https://m.youtube.com/watch?v=" + encodeURIComponent(target.id);
+          await page.goto(mobileWatchUrl, { waitUntil: "domcontentloaded", timeout: 20000, referer: finalVideoUrl.href });
+          await page.waitForTimeout?.(2500);
+          const mobileFinalUrl = validateUrl(page.url());
+          if (mobileFinalUrl.hostname === "m.youtube.com" && mobileFinalUrl.pathname === "/watch") {
+            frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
+          }
+        } catch {
+          // Keep the original metadata and explicit unavailable-media diagnostics.
         }
       }
       video.captureDiagnostics = await readPlayerCaptureDiagnostics(page, videoNetworkFailures);
