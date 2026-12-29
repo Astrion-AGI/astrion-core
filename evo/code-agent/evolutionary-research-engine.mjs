@@ -279,7 +279,9 @@ export function approveResearchExperiment(run, {
   if (!experiment) throw new Error("The requested experiment does not exist.");
   if (approvedBy !== run.ownerId || actor !== run.ownerId) throw new Error("Only the mission owner may authorize an experiment.");
   if (experimentHash !== experiment.experimentHash) throw new Error("Approval must bind to the exact experiment proposal hash.");
-  if (experiment.approval || experiment.result) throw new Error("An experiment approval is one-time and cannot be replaced or reused.");
+  if (experiment.result || (experiment.approval && (experiment.approval.consumed || experiment.approval.expiresAt > nowMs))) {
+    throw new Error("An active or consumed experiment approval cannot be replaced or reused; only an expired, unused approval may be renewed.");
+  }
   if (!Number.isFinite(expiresAt) || expiresAt <= nowMs || expiresAt > nowMs + 15 * 60_000) {
     throw new Error("Experiment approval must expire within 15 minutes.");
   }
@@ -425,6 +427,83 @@ export function recommendEvolutionDecision(run) {
     : { recommendation: "iterate", rationale: "At least one recorded experiment missed its acceptance target; revise the hypothesis or experiment." };
 }
 
+/**
+ * Produces a deterministic, read-only mission dossier for dashboards and workers.
+ * The complete source snapshot is integrity-checked before any summary is exposed.
+ */
+export function summarizeEvolutionaryResearchRun(run) {
+  assertEvolutionaryResearchIntegrity(run);
+  const stageIndex = EIRP_STAGES.indexOf(run.stage);
+  const experiments = run.experiments;
+  const counts = {
+    evidence: run.evidence.length,
+    observations: run.observations.length,
+    hypotheses: run.hypotheses.length,
+    inventions: run.inventions.length,
+    experiments: experiments.length,
+    approvedExperiments: experiments.filter(item => Boolean(item.approval)).length,
+    executableApprovals: experiments.filter(item => Boolean(item.approval && !item.approval.consumed && !item.result)).length,
+    recordedResults: experiments.filter(item => Boolean(item.result)).length,
+    passedExperiments: experiments.filter(item => Boolean(item.result?.passed)).length,
+    failedExperiments: experiments.filter(item => Boolean(item.result && !item.result.passed)).length
+  };
+  let nextAction = null;
+  switch (run.stage) {
+    case "learn":
+      nextAction = counts.evidence ? "advance_to_understand" : "record_evidence";
+      break;
+    case "understand":
+      nextAction = counts.observations ? "advance_to_predict" : "record_observations";
+      break;
+    case "predict":
+      nextAction = counts.hypotheses ? "advance_to_invent" : "record_hypotheses";
+      break;
+    case "invent":
+      nextAction = counts.inventions ? "advance_to_experiment" : "record_inventions";
+      break;
+    case "experiment":
+      if (!counts.experiments) nextAction = "propose_experiments";
+      else if (counts.recordedResults < counts.experiments) nextAction = counts.executableApprovals ? "record_approved_experiment_results" : "obtain_owner_experiment_approval";
+      else nextAction = "advance_to_validate";
+      break;
+    case "validate":
+      nextAction = run.validation ? "advance_to_evolve" : "record_validation";
+      break;
+    case "evolve":
+      nextAction = run.evolutionDecision ? "completed" : "obtain_owner_evolution_decision";
+      break;
+  }
+  return {
+    schemaVersion: 1,
+    runId: run.runId,
+    missionId: run.missionId,
+    ownerId: run.ownerId,
+    objective: run.objective,
+    stage: run.stage,
+    completed: run.completed,
+    progress: {
+      completedStages: run.completed ? EIRP_STAGES.length : stageIndex,
+      totalStages: EIRP_STAGES.length,
+      percent: run.completed ? 100 : Math.round(stageIndex / EIRP_STAGES.length * 100),
+      nextStage: EIRP_STAGES[stageIndex + 1] || null
+    },
+    counts,
+    validation: run.validation ? {
+      passed: run.validation.passed,
+      experimentCount: run.experiments.length,
+      evidenceHashCount: run.validation.evidenceHashes.length
+    } : null,
+    evolutionDecision: run.evolutionDecision ? {
+      decision: run.evolutionDecision.decision,
+      reason: run.evolutionDecision.reason,
+      nextHypothesisId: run.evolutionDecision.nextHypothesisId
+    } : null,
+    nextAction,
+    revision: run.revision,
+    auditHeadHash: run.auditHeadHash
+  };
+}
+
 export function assertEvolutionaryResearchIntegrity(run) {
   if (!run || run.schemaVersion !== 1 || !Array.isArray(run.events) || !Array.isArray(run.evidence)) {
     throw new Error("Invalid EIRP research run snapshot.");
@@ -502,13 +581,19 @@ export function assertEvolutionaryResearchIntegrity(run) {
         stable(experimentProposalPayload(details)) === stable(experimentProposalPayload(item)))) {
       throw new Error("An experiment proposal is detached from its audit event.");
     }
-    if (item.approval && !matchingEvent("experiment_approved", details =>
-        details?.experimentId === item.id && details?.experimentHash === item.experimentHash &&
-        details?.expiresAt === item.approval.expiresAt && item.approval.approvedBy === run.ownerId)) {
-      throw new Error("An experiment approval is detached from its owner authorization event.");
-    }
-    if (item.approval && (item.approval.approvedBy !== run.ownerId || item.approval.experimentHash !== item.experimentHash)) {
-      throw new Error("An experiment approval is not bound to this owner and exact proposal.");
+    if (item.approval) {
+      const approvalEvents = run.events.filter(event => event.type === "experiment_approved" && event.details?.experimentId === item.id);
+      const latestApproval = approvalEvents[approvalEvents.length - 1];
+      if (!latestApproval || latestApproval.details?.experimentHash !== item.experimentHash ||
+          latestApproval.details?.expiresAt !== item.approval.expiresAt || item.approval.approvedBy !== run.ownerId) {
+        throw new Error("An experiment approval is detached from its latest owner authorization event.");
+      }
+      if (item.approval.approvedBy !== run.ownerId || item.approval.experimentHash !== item.experimentHash) {
+        throw new Error("An experiment approval is not bound to this owner and exact proposal.");
+      }
+      if (item.approval.consumed !== Boolean(item.result)) {
+        throw new Error("Experiment approval consumption must match its recorded result.");
+      }
     }
     if (item.result && (!item.approval?.consumed || !SHA256.test(item.result.evidence?.sha256 || "") ||
         !Number.isFinite(item.result.observedValue) || item.result.unit !== item.unit ||
