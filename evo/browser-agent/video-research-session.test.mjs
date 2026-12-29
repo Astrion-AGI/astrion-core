@@ -16,6 +16,10 @@ test("allows caption redirects only within the recognized platform delivery fami
   assert.equal(isAllowedCaptionRedirect("x.com", "video.twimg.com"), true);
   assert.equal(isAllowedCaptionRedirect("peertube.example.org", "captions.attacker.example"), false);
   assert.equal(isAllowedCaptionRedirect("vimeo.com", "attacker.example"), false);
+  assert.equal(isAllowedCaptionRedirect("www.bilibili.com", "i0.hdslb.com"), true);
+  assert.equal(isAllowedCaptionRedirect("kick.com", "files.kickcdn.com"), true);
+  assert.equal(isAllowedCaptionRedirect("archive.org", "ia800.archive.org"), true);
+  assert.equal(isAllowedCaptionRedirect("reddit.com", "v.redd.it"), true);
 });
 
 test("recognizes public video URLs across major platforms and direct HTML5 media", () => {
@@ -28,6 +32,10 @@ test("recognizes public video URLs across major platforms and direct HTML5 media
     ["https://x.com/creator/status/1234567890123456789", "x"],
     ["https://rumble.com/v123abc-race.html", "rumble"],
     ["https://streamable.com/abcd12", "streamable"],
+    ["https://www.bilibili.com/video/BV1xx411c7mD", "bilibili"],
+    ["https://www.kick.com/streamer/videos/abc12345", "kick"],
+    ["https://archive.org/details/BigBuckBunny_328", "archive"],
+    ["https://www.reddit.com/r/videos/comments/abc1234/short_clip/", "reddit"],
     ["https://video.example.org/media/race.mp4", "html5"],
     ["https://peertube.example.org/videos/watch/abcdef12", "peertube"]
   ];
