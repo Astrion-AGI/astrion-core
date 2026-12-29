@@ -17,6 +17,7 @@ import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
+import { buildGameplayAnalysisPrompt, requestFreeVisionAnalysis } from "./video-research.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
@@ -82,13 +83,16 @@ const json = (res, status, data) => {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(JSON.stringify(data));
 };
-async function body(req) {
-  let raw = "";
+async function body(req, maxBytes = 16_384) {
+  const chunks = [];
+  let total = 0;
   for await (const chunk of req) {
-    raw += chunk;
-    if (raw.length > 16_384) throw new Error("Request too large.");
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buffer.length;
+    if (total > maxBytes) throw new Error("Request too large.");
+    chunks.push(buffer);
   }
-  return raw ? JSON.parse(raw) : {};
+  return total ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {};
 }
 function hasBearerAuth(req) {
   const supplied = Buffer.from(req.headers.authorization || "");
@@ -560,15 +564,60 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, result);
     }
     if (req.url === "/video-research" && req.method === "POST") {
-      const input = await body(req);
+      const input = await body(req, 2_800_000);
       if (!input || typeof input !== "object" || Array.isArray(input) ||
-          Object.keys(input).some(key => !["query", "targetUrl", "maxVideos"].includes(key))) {
-        throw new Error("Video research accepts only query, targetUrl and maxVideos.");
+          Object.keys(input).some(key => !["query", "targetUrl", "maxVideos", "frameEvidence"].includes(key))) {
+        throw new Error("Video research accepts only query, targetUrl, maxVideos and bounded frameEvidence.");
       }
       if (typeof (input.query ?? "") !== "string" || (input.query ?? "").length > 240 ||
           typeof (input.targetUrl ?? "") !== "string" || (input.targetUrl ?? "").length > 2048 ||
           (input.maxVideos !== undefined && (!Number.isInteger(input.maxVideos) || input.maxVideos < 1 || input.maxVideos > 2))) {
         throw new Error("Video research inputs exceed their safe limits.");
+      }
+      if (input.frameEvidence !== undefined) {
+        if (!Array.isArray(input.frameEvidence) || input.frameEvidence.length < 1 || input.frameEvidence.length > 6) throw new Error("Frame evidence must contain one to six images.");
+        let totalFrameChars = 0;
+        const frames = input.frameEvidence.map(frame => {
+          if (!frame || typeof frame !== "object" || Array.isArray(frame) ||
+              Object.keys(frame).some(key => !["videoTitle","videoUrl","timeSeconds","sha256","dataUrl"].includes(key)) ||
+              typeof frame.dataUrl !== "string" || frame.dataUrl.length > 600000 ||
+              !/^data:image\\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(frame.dataUrl) ||
+              !Number.isFinite(frame.timeSeconds) || frame.timeSeconds < 0 || frame.timeSeconds > 86400 ||
+              typeof frame.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(frame.sha256) ||
+              (frame.videoTitle !== undefined && (typeof frame.videoTitle !== "string" || frame.videoTitle.length > 180)) ||
+              (frame.videoUrl !== undefined && (typeof frame.videoUrl !== "string" || frame.videoUrl.length > 2048))) {
+            throw new Error("Frame evidence failed validation.");
+          }
+          totalFrameChars += frame.dataUrl.length;
+          const encoded = frame.dataUrl.slice(frame.dataUrl.indexOf(",") + 1);
+          const bytes = Buffer.from(encoded, "base64");
+          if (bytes.length > 400000 || crypto.createHash("sha256").update(bytes).digest("hex") !== frame.sha256.toLowerCase()) throw new Error("Frame evidence hash or size did not match.");
+          return { ...frame };
+        });
+        if (totalFrameChars > 2400000) throw new Error("Frame evidence exceeds the 2.4 MB limit.");
+        const now = Date.now();
+        while (videoResearchRequests.length && videoResearchRequests[0] < now - 60_000) videoResearchRequests.shift();
+        if (videoResearchRequests.length >= 1) {
+          const error = new Error("E.V.O. video research is limited to one session per minute.");
+          error.statusCode = 429;
+          throw error;
+        }
+        videoResearchRequests.push(now);
+        const prompt = buildGameplayAnalysisPrompt({
+          query: input.query || "Analyze the gameplay shown in the user-consented Android screen captures.",
+          videos: [{ url: input.targetUrl || frames[0].videoUrl || "user-consented Android screen capture", title: frames[0].videoTitle || "Captured video frames" }],
+          transcripts: []
+        });
+        const analysis = await requestFreeVisionAnalysis({ prompt, frames, env: process.env });
+        return json(res, 200, {
+          source: "android_screen_capture",
+          accessStatus: "user_captured_frames",
+          frameCaptureStatus: "captured",
+          frameEvidence: frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256, videoTitle: frame.videoTitle || "", videoUrl: frame.videoUrl || "" })),
+          analysisStatus: analysis.status,
+          analysis: analysis.analysis,
+          message: analysis.message || "Captured frames were processed."
+        });
       }
       const now = Date.now();
       while (videoResearchRequests.length && videoResearchRequests[0] < now - 60_000) videoResearchRequests.shift();
