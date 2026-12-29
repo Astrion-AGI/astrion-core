@@ -58,6 +58,14 @@ function validEvidenceRefs(run, refs, label = "Evidence") {
   return unique;
 }
 
+function validObservationRefs(run, refs) {
+  if (!Array.isArray(refs) || refs.length < 1 || refs.length > 12) throw new Error("A hypothesis must cite 1–12 observations.");
+  const known = new Set(run.observations.map(item => item.id));
+  const unique = [...new Set(refs)];
+  if (unique.length !== refs.length || unique.some(ref => !known.has(ref))) throw new Error("A hypothesis contains a duplicate or unknown observation reference.");
+  return unique;
+}
+
 function assertStage(run, expected) {
   if (!run || run.schemaVersion !== 1 || run.stage !== expected || run.completed) {
     throw new Error("EIRP operation requires an active run in the " + expected + " stage.");
@@ -163,7 +171,7 @@ export function recordResearchObservation(run, {
 
 export function recordResearchHypothesis(run, {
   id, claim, rationale, prediction, metric, unit, baseline, target,
-  direction, evidenceIds, confidence = "low"
+  direction, observationIds, evidenceIds, confidence = "low"
 } = {}, { actor, at = new Date().toISOString() } = {}) {
   assertStage(run, "predict");
   const hypothesisId = validId(id, "Hypothesis ID");
@@ -185,6 +193,7 @@ export function recordResearchHypothesis(run, {
     baseline,
     target,
     direction,
+    observationIds: validObservationRefs(run, observationIds),
     evidenceIds: validEvidenceRefs(run, evidenceIds, "Hypothesis"),
     confidence
   };
@@ -224,9 +233,15 @@ export function proposeResearchExperiment(run, {
   const experimentId = validId(id, "Experiment ID");
   if (run.experiments.length >= 20) throw new Error("A research run is limited to 20 experiments.");
   if (run.experiments.some(item => item.id === experimentId)) throw new Error("Experiment IDs must be unique.");
-  if (!run.inventions.some(item => item.id === inventionId)) throw new Error("Experiment must be linked to an invention in this run.");
+  const invention = run.inventions.find(item => item.id === inventionId);
+  if (!invention) throw new Error("Experiment must be linked to an invention in this run.");
+  const hypothesis = run.hypotheses.find(item => item.id === invention.hypothesisId);
+  if (!hypothesis) throw new Error("Experiment must be linked to the invention\u2019s supporting hypothesis.");
   if (!DIRECTIONS.has(direction)) throw new Error("Experiment direction must be increase, decrease or maintain.");
   if (![baseline, target, tolerance].every(Number.isFinite) || tolerance < 0) throw new Error("Experiment metric values and tolerance must be finite and non-negative where applicable.");
+  if (metric !== hypothesis.metric || unit !== hypothesis.unit || direction !== hypothesis.direction || baseline !== hypothesis.baseline || target !== hypothesis.target) {
+    throw new Error("Experiment metric, unit, direction, baseline and target must match the supporting hypothesis.");
+  }
   if (direction === "increase" && target <= baseline) throw new Error("An increase experiment must target a value above baseline.");
   if (direction === "decrease" && target >= baseline) throw new Error("A decrease experiment must target a value below baseline.");
   if (direction === "maintain" && Math.abs(target - baseline) > tolerance) throw new Error("A maintain experiment target must remain within its tolerance of baseline.");
@@ -404,8 +419,21 @@ export function assertEvolutionaryResearchIntegrity(run) {
       if (!Array.isArray(item.evidenceIds) || item.evidenceIds.some(id => !evidenceIds.has(id))) throw new Error("A research artifact references missing evidence.");
     }
   }
+  for (const hypothesis of run.hypotheses) {
+    if (!Array.isArray(hypothesis.observationIds) || hypothesis.observationIds.some(id => !run.observations.some(item => item.id === id))) {
+      throw new Error("A hypothesis is detached from its supporting observations.");
+    }
+  }
   for (const invention of run.inventions) {
     if (!run.hypotheses.some(item => item.id === invention.hypothesisId)) throw new Error("An invention is detached from its supporting hypothesis.");
+  }
+  for (const experiment of run.experiments) {
+    const invention = run.inventions.find(item => item.id === experiment.inventionId);
+    const hypothesis = run.hypotheses.find(item => item.id === invention?.hypothesisId);
+    if (!hypothesis || experiment.metric !== hypothesis.metric || experiment.unit !== hypothesis.unit ||
+        experiment.direction !== hypothesis.direction || experiment.baseline !== hypothesis.baseline || experiment.target !== hypothesis.target) {
+      throw new Error("An experiment no longer matches its supporting hypothesis.");
+    }
   }
   for (const item of run.experiments) {
     if (!run.inventions.some(invention => invention.id === item.inventionId)) throw new Error("An experiment is detached from its invention.");
