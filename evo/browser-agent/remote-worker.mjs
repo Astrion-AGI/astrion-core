@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
-import { createPinnedConnectProxy } from "./remote-proxy.mjs";
+import { closePinnedConnectProxy, createPinnedConnectProxy } from "./remote-proxy.mjs";
 import { validateRemoteUrl } from "./remote-policy.mjs";
 import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
 
@@ -161,6 +161,10 @@ try {
 
       const searchEngine = next.searchEngine || (next.source.endsWith("_search") ? next.source : null);
       const accessStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: snapshot.text });
+      if (accessStatus !== "accessible") {
+        errors.push({ url: finalUrl.href, source: next.source, error: `Skipped page with ${accessStatus} access status.` });
+        continue;
+      }
       const canonicalUrl = normalizeResearchUrl(snapshot.canonical, finalUrl.href) || finalUrl.href;
       const safeCanonical = await validateRemoteUrl(canonicalUrl);
       const pageRecord = {
@@ -237,5 +241,5 @@ try {
   process.exitCode = 1;
 } finally {
   if (browser) await browser.close();
-  if (proxy) await new Promise(resolve => proxy.close(resolve));
+  if (proxy) await closePinnedConnectProxy(proxy);
 }
