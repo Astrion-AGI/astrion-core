@@ -55,6 +55,19 @@ test("browser tab manager blocks unsafe destinations before creating a tab", asy
   assert.equal(pages.length, 1);
 });
 
+test("browser tab manager enforces a bounded workspace size", async () => {
+  const pages = [makePage("https://example.com/")];
+  const context = { pages: () => pages.filter(page => !page.closed), async newPage() { const page = makePage(); pages.push(page); return page; } };
+  let active = pages[0];
+  const manager = createBrowserTabManager({
+    getContext: () => context, getActivePage: () => active, setActivePage: page => { active = page; },
+    validateUrl: value => new URL(value), assertPublicResolution: async () => {}, maxTabs: 2
+  });
+  await manager.open("https://example.org/");
+  await assert.rejects(manager.open("https://example.net/"), /tab limit reached/);
+  assert.equal(pages.length, 2);
+});
+
 test("browser tab manager never closes the final remaining tab", async () => {
   const { manager } = harness();
   const [tab] = await manager.list();
