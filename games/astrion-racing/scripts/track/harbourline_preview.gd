@@ -10,7 +10,7 @@ const SceneryBuilder = preload("res://scripts/track/scenery_multimesh_builder.gd
 func _ready() -> void:
 	_build_environment()
 	var definition: Dictionary = Route.build_definition()
-	var anchors: Dictionary = SceneryAnchors.build(definition, 38.0, 34.0, -28.0)
+	var anchors: Dictionary = SceneryAnchors.build(definition, 38.0, 34.0, -22.0)
 	if not anchors.get("valid", false):
 		_fail_preview("Scenery anchor generation failed: " + str(anchors.get("errors", [])))
 		return
@@ -50,9 +50,9 @@ func _ready() -> void:
 	_build_finish_line(circuit_root, definition)
 	await get_tree().process_frame
 	if scenery_root != null:
-		var scenery_apply_result: Dictionary = SceneryBuilder.apply_pending_transforms(scenery_root)
-		if not scenery_apply_result.get("valid", false):
-			_fail_preview("Scenery transform materialization failed: " + str(scenery_apply_result.get("errors", [])))
+		var scenery_result: Dictionary = SceneryBuilder.apply_pending_transforms(scenery_root)
+		if not scenery_result.get("valid", false):
+			_fail_preview("Scenery transform materialization failed: " + str(scenery_result.get("errors", [])))
 			return
 		scenery_root.visible = true
 	set_meta("preview_valid", true)
@@ -139,21 +139,38 @@ func _build_barriers(circuit_root: Node3D, paths: Dictionary) -> void:
 	var barrier_mesh := BoxMesh.new()
 	barrier_mesh.size = Vector3(0.55, 1.8, 4.2)
 	barrier_mesh.material = _material(Color(0.38, 0.43, 0.5), 0.84)
+	var barrier_transforms: Array[Transform3D] = []
+	for index in range(left_points.size()):
+		barrier_transforms.append(Transform3D(Basis.looking_at(left_tangents[index], Vector3.UP), left_points[index]))
+	for index in range(right_points.size()):
+		barrier_transforms.append(Transform3D(Basis.looking_at(right_tangents[index], Vector3.UP), right_points[index]))
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = barrier_mesh
-	multimesh.instance_count = left_points.size() + right_points.size()
-	var instance_index := 0
-	for index in range(left_points.size()):
-		multimesh.set_instance_transform(instance_index, Transform3D(Basis.looking_at(left_tangents[index], Vector3.UP), left_points[index]))
-		instance_index += 1
-	for index in range(right_points.size()):
-		multimesh.set_instance_transform(instance_index, Transform3D(Basis.looking_at(right_tangents[index], Vector3.UP), right_points[index]))
-		instance_index += 1
+	multimesh.instance_count = barrier_transforms.size()
 	var barriers := MultiMeshInstance3D.new()
 	barriers.name = "HarbourlineBarriers"
+	barriers.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	barriers.multimesh = multimesh
 	circuit_root.add_child(barriers)
+	var buffer := PackedFloat32Array()
+	buffer.resize(barrier_transforms.size() * 12)
+	for index in range(barrier_transforms.size()):
+		var transform := barrier_transforms[index]
+		var data_index := index * 12
+		buffer[data_index] = transform.basis.x.x
+		buffer[data_index + 1] = transform.basis.y.x
+		buffer[data_index + 2] = transform.basis.z.x
+		buffer[data_index + 3] = transform.origin.x
+		buffer[data_index + 4] = transform.basis.x.y
+		buffer[data_index + 5] = transform.basis.y.y
+		buffer[data_index + 6] = transform.basis.z.y
+		buffer[data_index + 7] = transform.origin.y
+		buffer[data_index + 8] = transform.basis.x.z
+		buffer[data_index + 9] = transform.basis.y.z
+		buffer[data_index + 10] = transform.basis.z.z
+		buffer[data_index + 11] = transform.origin.z
+	RenderingServer.multimesh_set_buffer(multimesh.get_rid(), buffer)
 
 func _build_checkpoint_visuals(circuit_root: Node3D) -> void:
 	var gates := circuit_root.get_node_or_null("GeneratedCheckpointGates") as Node3D

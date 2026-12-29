@@ -126,6 +126,9 @@ var opponent_near_miss_lap_rewards: Array[int] = []
 var nitro_flames: Array[MeshInstance3D] = []
 var player_brake_lights: Array[MeshInstance3D] = []
 var player_brake_light_material: StandardMaterial3D
+var hero_active_aero_pivot: Node3D
+var player_brake_rotor_materials: Array[StandardMaterial3D] = []
+var brake_rotor_heat := 0.0
 var player_chassis_visual: Node3D
 var tire_smoke_emitters: Array[GPUParticles3D] = []
 var tire_spray_emitters: Array[GPUParticles3D] = []
@@ -137,7 +140,11 @@ var chassis_pitch := 0.0
 var chassis_roll := 0.0
 var player_wheel_meshes: Array[MeshInstance3D] = []
 var player_wheel_spin_pivots: Array[Node3D] = []
+var player_wheel_rest_positions: Array[Vector3] = []
+var player_wheel_suspension_velocities: Array[float] = []
 var player_front_wheel_pivots: Array[Node3D] = []
+var player_steering_wheel_control: Node3D
+var player_steering_wheel_rest_rotation := Vector3.ZERO
 var opponent_wheel_meshes: Array[Array] = []
 var opponent_front_wheel_meshes: Array[Array] = []
 var opponent_brake_light_materials: Array[StandardMaterial3D] = []
@@ -210,10 +217,12 @@ static func calculate_camera_lateral_offset(steer_input: float, lateral_velocity
 	return clampf(clampf(steer_input, -1.0, 1.0) * 0.28 + lateral_velocity_input * 0.018, -0.48, 0.48)
 
 static func calculate_camera_follow_height(vehicle_speed: float) -> float:
-	return 5.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.42
+	# Lower the chase camera to keep the hero body, cockpit and wheel stance readable.
+	return 3.55 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.3
 
 static func calculate_camera_follow_distance(vehicle_speed: float, nitro_active: bool) -> float:
-	return 8.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 1.15 + (0.45 if nitro_active else 0.0)
+	# A closer chase framing gives the hero car more screen presence without hiding the road.
+	return 5.25 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.75 + (0.3 if nitro_active else 0.0)
 
 static func calculate_player_nitro_charge(current_charge: float, nitro_active: bool, drift_active: bool, vehicle_speed: float, steering_input: float, lateral_velocity_input: float, delta: float) -> float:
 	var charge := clampf(current_charge, 0.0, 100.0)
@@ -269,6 +278,29 @@ static func calculate_collision_speed_loss(relative_speed: float) -> float:
 static func calculate_collision_lateral_impulse(relative_speed: float) -> float:
 	return lerpf(1.2, 3.4, calculate_collision_severity(relative_speed))
 
+
+static func calculate_steering_wheel_angle(steer_input: float) -> float:
+	# The imported Spectral GT RS cockpit controller is authored around its local forward axis.
+	# Mirror the steering-wheel response to the game's positive-left steering convention.
+	return -clampf(steer_input, -1.0, 1.0) * deg_to_rad(14.0)
+
+static func calculate_active_aero_deployment(vehicle_speed: float, brake_input: float) -> float:
+	# Speed progressively loads the rear wing; hard braking raises it as an airbrake.
+	if not is_finite(vehicle_speed) or not is_finite(brake_input):
+		return 0.0
+	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
+	var speed_deployment := speed_ratio * speed_ratio * 0.62
+	var braking_deployment := clampf(brake_input, 0.0, 1.0) * 0.92
+	return clampf(maxf(speed_deployment, braking_deployment), 0.0, 1.0)
+
+static func calculate_brake_rotor_heat_step(current_heat: float, brake_input: float, vehicle_speed: float, delta: float) -> float:
+	if not is_finite(current_heat) or not is_finite(brake_input) or not is_finite(vehicle_speed) or not is_finite(delta) or delta <= 0.0:
+		return 0.0
+	var heat := clampf(current_heat, 0.0, 1.0)
+	var speed_ratio := clampf(absf(vehicle_speed) / MAX_SPEED, 0.0, 1.0)
+	var heat_gain := clampf(brake_input, 0.0, 1.0) * speed_ratio * 0.75
+	var cooling_rate := 0.08 + speed_ratio * 0.28
+	return clampf(heat + (heat_gain - cooling_rate * heat) * minf(delta, 0.1), 0.0, 1.0)
 
 static func calculate_speed(current_speed: float, throttle: float, brake_input: float, delta: float) -> float:
 	# Brake takes priority if both pedals are held.
@@ -587,6 +619,41 @@ static func calculate_chassis_roll(steer_input: float, lateral_speed_input: floa
 	# Roll follows steering load and lateral slip, with a strict visual envelope.
 	return clampf(-steer_input * 0.055 - lateral_speed_input * 0.006, -0.075, 0.075)
 
+static func calculate_wheel_suspension_offset(longitudinal_acceleration: float, chassis_roll_value: float, is_front: bool, wheel_side: float) -> float:
+	if not is_finite(longitudinal_acceleration) or not is_finite(chassis_roll_value) or not is_finite(wheel_side) or is_zero_approx(wheel_side):
+		return 0.0
+	# Load transfer compresses the front axle under braking and the rear under acceleration.
+	var axle_direction := -1.0 if is_front else 1.0
+	var longitudinal_load := clampf(longitudinal_acceleration / 45.0, -1.0, 1.0) * axle_direction * 0.095
+	# Positive roll loads the positive-Z (left) side; negative roll loads the opposite side.
+	var lateral_load := clampf(chassis_roll_value / 0.075, -1.0, 1.0) * signf(wheel_side) * 0.055
+	return clampf(longitudinal_load + lateral_load, -0.11, 0.11)
+
+static func calculate_suspension_spring_step(current_offset: float, current_velocity: float, target_offset: float, delta: float, frequency: float = 7.0, damping_ratio: float = 0.9) -> Vector2:
+	if not is_finite(current_offset) or not is_finite(current_velocity) or not is_finite(target_offset):
+		return Vector2(clampf(target_offset if is_finite(target_offset) else 0.0, -0.11, 0.11), 0.0)
+	if not is_finite(delta) or not is_finite(frequency) or not is_finite(damping_ratio):
+		return Vector2(clampf(current_offset, -0.11, 0.11), 0.0)
+	if delta <= 0.0:
+		return Vector2(clampf(current_offset, -0.11, 0.11), current_velocity)
+	var step_delta := minf(delta, 0.1)
+	var omega := TAU * clampf(frequency, 1.0, 12.0)
+	var damping := clampf(damping_ratio, 0.65, 0.98)
+	var damped_frequency := omega * sqrt(maxf(1.0 - damping * damping, 0.0001))
+	var displacement := current_offset - target_offset
+	var coefficient := (current_velocity + damping * omega * displacement) / damped_frequency
+	var phase := damped_frequency * step_delta
+	var cosine := cos(phase)
+	var sine := sin(phase)
+	var decay := exp(-damping * omega * step_delta)
+	var response := displacement * cosine + coefficient * sine
+	var next_displacement := decay * response
+	var next_velocity := decay * (-damping * omega * response - displacement * damped_frequency * sine + coefficient * damped_frequency * cosine)
+	var next_offset := target_offset + next_displacement
+	if next_offset < -0.11 or next_offset > 0.11:
+		return Vector2(clampf(next_offset, -0.11, 0.11), 0.0)
+	return Vector2(next_offset, next_velocity)
+
 static func calculate_ai_chassis_roll(lane_change_rate: float) -> float:
 	# Rival bodies lean subtly into deterministic lane transitions; clamp abrupt corrections.
 	return clampf(lane_change_rate * 0.008, -0.055, 0.055)
@@ -848,7 +915,7 @@ func _build_camera() -> void:
 	camera.name = "PlayerChaseCamera"
 	# A tighter chase framing gives the original hero car more screen presence
 	# while retaining enough road visibility for high-speed corner entry.
-	camera.position = Vector3(0.0, 5.0, 8.0)
+	camera.position = Vector3(0.0, 3.55, 5.25)
 	camera.fov = CAMERA_BASE_FOV
 	car.add_child(camera)
 	camera.look_at(car.global_position + (-car.global_transform.basis.z.normalized()) * calculate_camera_lookahead(0.0, false) + Vector3.UP * 0.25, Vector3.UP)
@@ -879,6 +946,19 @@ func _build_world() -> void:
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world_environment.ambient_light_color = Color(0.52, 0.61, 0.78)
 	world_environment.ambient_light_energy = 0.92
+	# Restrained glow and non-volumetric haze deepen the night scene without heavy mobile effects.
+	world_environment.glow_enabled = true
+	world_environment.glow_intensity = 0.42
+	world_environment.glow_strength = 0.72
+	world_environment.glow_bloom = 0.08
+	world_environment.glow_hdr_threshold = 1.35
+	world_environment.adjustment_enabled = true
+	world_environment.adjustment_contrast = 1.08
+	world_environment.adjustment_saturation = 1.16
+	world_environment.fog_enabled = true
+	world_environment.fog_light_color = Color(0.16, 0.23, 0.34)
+	world_environment.fog_density = 0.0011
+	world_environment.fog_sky_affect = 0.24
 	world.environment = world_environment
 	add_child(world)
 
@@ -1023,12 +1103,6 @@ func _build_signature_track() -> void:
 	if scenery_multimesh_root != null:
 		scenery_multimesh_root.visible = false
 	_build_harbourline_checkpoint_visuals(circuit_root)
-	print("ASTRION Harbourline playable runtime ready: %.1f m, %d road samples, %d checkpoints" % [
-		float(active_route_sampler.get("total_length")),
-		int(generated["road_sample_count"]),
-		int(generated["checkpoint_count"])
-	])
-	print("ASTRION Harbourline scenery instances: %d" % int(generated.get("scenery_instance_count", 0)))
 
 	var barriers := MeshInstance3D.new()
 	barriers.name = "HarbourlineSafetyBarriers"
@@ -1063,6 +1137,12 @@ func _build_signature_track() -> void:
 			circuit_root.queue_free()
 			return
 		scenery_multimesh_root.visible = true
+	print("ASTRION Harbourline playable runtime ready: %.1f m, %d road samples, %d checkpoints" % [
+		float(active_route_sampler.get("total_length")),
+		int(generated["road_sample_count"]),
+		int(generated["checkpoint_count"])
+	])
+	print("ASTRION Harbourline scenery instances: %d" % int(generated.get("scenery_instance_count", 0)))
 
 func _build_harbourline_scenery_catalog() -> Dictionary:
 	var tower_material := _material(Color(0.32, 0.38, 0.5), 0.8)
@@ -1151,11 +1231,14 @@ func _build_asphalt_material() -> Material:
 		pbr.albedo_color = Color(0.88, 0.88, 0.88)
 		pbr.normal_enabled = true
 		pbr.normal_texture = load(normal_path) as Texture2D
-		pbr.normal_scale = 0.38
+		pbr.normal_scale = 0.46
 		pbr.roughness_texture = load(roughness_path) as Texture2D
 		pbr.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-		pbr.roughness = 0.88
+		pbr.roughness = 0.82
 		pbr.metallic = 0.0
+		pbr.clearcoat_enabled = true
+		pbr.clearcoat = 0.16
+		pbr.clearcoat_roughness = 0.42
 		pbr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		pbr.cull_mode = BaseMaterial3D.CULL_DISABLED
 		return pbr
@@ -2276,6 +2359,25 @@ func _configure_spectral_vehicle_wheels(model: Node3D) -> void:
 	_group_spectral_wheel(model, "RearLeftWheelPivot", "Rear_Left_", false)
 	_group_spectral_wheel(model, "RearRightWheelPivot", "Rear_Right_", false)
 
+func _configure_spectral_brake_rotors(model: Node3D) -> void:
+	player_brake_rotor_materials.clear()
+	for prefix in ["Front_Left_", "Front_Right_", "Rear_Left_", "Rear_Right_"]:
+		var rotor := model.find_child(prefix + "Brake_Disc", true, false) as MeshInstance3D
+		if rotor == null:
+			continue
+		var source := rotor.get_active_material(0) as StandardMaterial3D
+		var tuned: StandardMaterial3D
+		if source != null:
+			tuned = source.duplicate() as StandardMaterial3D
+		else:
+			tuned = _material(Color(0.16, 0.17, 0.19), 0.38)
+		tuned.emission_enabled = true
+		tuned.emission = Color(1.0, 0.12, 0.018)
+		tuned.emission_energy_multiplier = 0.0
+		rotor.material_override = tuned
+		player_brake_rotor_materials.append(tuned)
+
+
 func _group_spectral_wheel(model: Node3D, pivot_name: String, prefix: String, is_front: bool) -> void:
 	var tire := model.find_child(prefix + "Tire", true, false) as Node3D
 	if tire == null:
@@ -2295,6 +2397,8 @@ func _group_spectral_wheel(model: Node3D, pivot_name: String, prefix: String, is
 		if component != null:
 			component.reparent(pivot, true)
 	player_wheel_spin_pivots.append(pivot)
+	player_wheel_rest_positions.append(pivot.position)
+	player_wheel_suspension_velocities.append(0.0)
 	if is_front:
 		player_front_wheel_pivots.append(pivot)
 
@@ -2600,8 +2704,15 @@ func _build_car() -> void:
 		_build_drift_smoke()
 		_build_wet_tire_spray()
 		_configure_spectral_vehicle_wheels(spectral_model)
+		_configure_spectral_brake_rotors(spectral_model)
+		player_steering_wheel_control = spectral_model.find_child("STEERING_INPUT_CTRL", true, false) as Node3D
+		if player_steering_wheel_control == null:
+			push_error("ASTRION Spectral GT RS is missing its animated cockpit steering controller.")
+		else:
+			player_steering_wheel_rest_rotation = player_steering_wheel_control.rotation
 		_build_spectral_nitro_flames()
 		_build_vehicle_headlights()
+		_build_spectral_active_aero()
 		# A dedicated clear-coated metallic hood blade keeps the hero livery consistent
 		# across GLTF importer/material variants while adding a readable specular accent.
 		var hood_livery := _add_ellipsoid_part(car, "ASTRIONMetallicHoodLivery", Vector3(0.72, 0.045, 1.05), Vector3(0.0, 0.49, -1.12), Color(0.025, 0.19, 0.68), 0.2, 0.78)
@@ -2831,6 +2942,59 @@ func _build_car() -> void:
 		car.add_child(flame)
 		nitro_flames.append(flame)
 
+
+func _build_spectral_active_aero() -> void:
+	# ASTRION's own two-position rear aero: speed load for stability, raised flap under braking.
+	var aero_parent: Node3D = player_chassis_visual if player_chassis_visual != null else car
+	var support_material := _material(Color(0.018, 0.028, 0.05), 0.34)
+	support_material.metallic = 0.82
+	var wing_material := _material(Color(0.025, 0.16, 0.48), 0.2)
+	wing_material.metallic = 0.78
+	wing_material.clearcoat_enabled = true
+	wing_material.clearcoat = 0.9
+	wing_material.clearcoat_roughness = 0.1
+	var accent_material := _material(Color(0.02, 0.48, 0.92), 0.24)
+	accent_material.emission_enabled = true
+	accent_material.emission = Color(0.015, 0.22, 0.72)
+	accent_material.emission_energy_multiplier = 0.72
+	for x in [-0.62, 0.62]:
+		var support := MeshInstance3D.new()
+		support.name = "ASTRIONActiveAeroSupport"
+		var support_mesh := BoxMesh.new()
+		support_mesh.size = Vector3(0.075, 0.34, 0.11)
+		support.mesh = support_mesh
+		support.position = Vector3(x, 0.72, 1.76)
+		support.material_override = support_material
+		aero_parent.add_child(support)
+	hero_active_aero_pivot = Node3D.new()
+	hero_active_aero_pivot.name = "ASTRIONActiveAeroFlap"
+	hero_active_aero_pivot.position = Vector3(0.0, 0.91, 1.76)
+	aero_parent.add_child(hero_active_aero_pivot)
+	var blade := MeshInstance3D.new()
+	blade.name = "ASTRIONActiveAeroBlade"
+	var blade_mesh := BoxMesh.new()
+	blade_mesh.size = Vector3(1.86, 0.065, 0.31)
+	blade.mesh = blade_mesh
+	blade.position = Vector3(0.0, 0.015, 0.0)
+	blade.material_override = wing_material
+	hero_active_aero_pivot.add_child(blade)
+	var trailing_edge := MeshInstance3D.new()
+	trailing_edge.name = "ASTRIONActiveAeroCyanTrailingEdge"
+	var edge_mesh := BoxMesh.new()
+	edge_mesh.size = Vector3(1.72, 0.018, 0.035)
+	trailing_edge.mesh = edge_mesh
+	trailing_edge.position = Vector3(0.0, 0.055, 0.125)
+	trailing_edge.material_override = accent_material
+	hero_active_aero_pivot.add_child(trailing_edge)
+	for x in [-0.91, 0.91]:
+		var endplate := MeshInstance3D.new()
+		endplate.name = "ASTRIONActiveAeroEndplate"
+		var endplate_mesh := BoxMesh.new()
+		endplate_mesh.size = Vector3(0.045, 0.22, 0.34)
+		endplate.mesh = endplate_mesh
+		endplate.position = Vector3(x, 0.075, 0.0)
+		endplate.material_override = support_material
+		hero_active_aero_pivot.add_child(endplate)
 
 func _build_vehicle_headlights() -> void:
 	# Twin forward-facing, shadowless spotlights illuminate nearby road geometry
@@ -3283,6 +3447,13 @@ func _build_hud() -> void:
 	track_selector.item_selected.connect(_on_track_selected)
 	_style_hud_button(track_selector, Color(0.08, 0.72, 1.0))
 	info_column.add_child(track_selector)
+	var car_studio_button := Button.new()
+	car_studio_button.name = "InspectSpectralGTRS"
+	car_studio_button.text = "INSPECT HERO CAR  •  360°"
+	car_studio_button.custom_minimum_size = Vector2(224.0, 36.0)
+	car_studio_button.pressed.connect(_open_spectral_car_studio)
+	_style_hud_button(car_studio_button, Color(0.24, 0.72, 1.0))
+	info_column.add_child(car_studio_button)
 	speed_label = Label.new()
 	speed_label.text = "ASTRION RACING  |  0 km/h  |  LAP 01"
 	speed_label.add_theme_font_size_override("font_size", 24)
@@ -3491,6 +3662,13 @@ func _build_hud() -> void:
 	finish_label.add_theme_font_size_override("font_size", 26)
 	finish_label.custom_minimum_size = Vector2(420.0, 220.0)
 	finish_panel.add_child(finish_label)
+
+func _open_spectral_car_studio() -> void:
+	const STUDIO_SCENE_PATH := "res://scenes/spectral_gt_rs_studio.tscn"
+	if not ResourceLoader.exists(STUDIO_SCENE_PATH):
+		push_error("ASTRION hero car studio scene is missing.")
+		return
+	get_tree().change_scene_to_file(STUDIO_SCENE_PATH)
 
 func _make_hud_panel_style(accent: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -3784,7 +3962,7 @@ func _resolve_vehicle_collisions(delta: float) -> void:
 		collision_cooldown = 0.65
 		return
 
-func _update_car_pose(delta: float) -> void:
+func _update_car_pose(delta: float, brake_input: float = 0.0) -> void:
 	var angle := track_angle - PI * 0.5
 	var tangent := _oval_tangent(angle)
 	var longitudinal_acceleration := 0.0
@@ -3797,9 +3975,21 @@ func _update_car_pose(delta: float) -> void:
 	var response := clampf(delta * 5.5, 0.0, 1.0)
 	chassis_pitch = lerpf(chassis_pitch, target_pitch, response)
 	chassis_roll = lerpf(chassis_roll, target_roll, response)
+	for wheel_index in range(mini(player_wheel_spin_pivots.size(), mini(player_wheel_rest_positions.size(), player_wheel_suspension_velocities.size()))):
+		var wheel_pivot := player_wheel_spin_pivots[wheel_index]
+		var rest_position := player_wheel_rest_positions[wheel_index]
+		var wheel_side := signf(rest_position.z)
+		var suspension_target := calculate_wheel_suspension_offset(longitudinal_acceleration, chassis_roll, wheel_pivot.name.begins_with("Front"), wheel_side)
+		var spring_state := calculate_suspension_spring_step(wheel_pivot.position.y - rest_position.y, player_wheel_suspension_velocities[wheel_index], suspension_target, delta)
+		wheel_pivot.position.y = rest_position.y + spring_state.x
+		player_wheel_suspension_velocities[wheel_index] = spring_state.y
 	if player_chassis_visual != null:
 		player_chassis_visual.rotation.x = chassis_pitch
 		player_chassis_visual.rotation.z = chassis_roll
+	if hero_active_aero_pivot != null:
+		var aero_deployment := calculate_active_aero_deployment(speed, brake_input)
+		var aero_angle := lerpf(deg_to_rad(2.0), deg_to_rad(29.0), aero_deployment)
+		hero_active_aero_pivot.rotation.x = lerpf(hero_active_aero_pivot.rotation.x, aero_angle, clampf(delta * 8.0, 0.0, 1.0))
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
 	car.position = center + side * lateral_offset + Vector3.UP * 0.65
@@ -3807,11 +3997,13 @@ func _update_car_pose(delta: float) -> void:
 	# Invert the visual yaw and wheel angle so steering, lateral motion and wheel direction agree.
 	car.rotation.y = atan2(-tangent.x, -tangent.z) + steering * 0.12 + lateral_velocity * 0.01
 
-func _update_player_brake_lights(brake_input: float) -> void:
-	if player_brake_light_material == null:
-		return
-	# Brake lamps respond continuously to pedal pressure instead of snapping on/off.
-	player_brake_light_material.emission_energy_multiplier = calculate_brake_light_energy(brake_input)
+func _update_player_brake_lights(brake_input: float, delta: float) -> void:
+	if player_brake_light_material != null:
+		# Brake lamps respond continuously to pedal pressure instead of snapping on/off.
+		player_brake_light_material.emission_energy_multiplier = calculate_brake_light_energy(brake_input)
+	brake_rotor_heat = calculate_brake_rotor_heat_step(brake_rotor_heat, brake_input, speed, delta)
+	for rotor_material in player_brake_rotor_materials:
+		rotor_material.emission_energy_multiplier = lerpf(0.0, 1.7, brake_rotor_heat)
 
 func _toggle_performance_overlay() -> void:
 	if performance_overlay == null:
@@ -3900,6 +4092,9 @@ func _process(delta: float) -> void:
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
 	for wheel_pivot in player_front_wheel_pivots:
 		wheel_pivot.rotation.y = steering * 0.42
+	if player_steering_wheel_control != null:
+		player_steering_wheel_control.rotation = player_steering_wheel_rest_rotation
+		player_steering_wheel_control.rotation.z += calculate_steering_wheel_angle(steering)
 	_step_player_physics(throttle, brake_input, steering, drift_active, nitro_active, delta)
 	if racing_audio != null:
 		racing_audio.set_vehicle_state(speed, nitro_active, drift_active, brake_input, throttle, lateral_velocity, current_wet_grip)
@@ -3914,8 +4109,8 @@ func _process(delta: float) -> void:
 	for spray in tire_spray_emitters:
 		spray.amount_ratio = wet_spray_intensity
 		spray.emitting = wet_spray_intensity > 0.08
-	_update_player_brake_lights(brake_input)
-	_update_car_pose(delta)
+	_update_player_brake_lights(brake_input, delta)
+	_update_car_pose(delta, brake_input)
 	# A restrained speed FOV ramp adds velocity feedback without expensive post effects.
 	var target_fov := calculate_camera_fov(speed, nitro_active)
 	camera.fov = lerpf(camera.fov, target_fov, minf(delta * 4.0, 1.0))

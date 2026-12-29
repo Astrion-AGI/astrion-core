@@ -39,6 +39,50 @@ func _run_regressions() -> void:
 	_assert(is_equal_approx(RacingAudio.calculate_shift_crackle_mix(1.0, 0.0), 0.0), "Exhaust shift transient must not trigger on closed throttle.")
 	_assert(RacingAudio.calculate_shift_crackle_mix(1.0, 1.0) > RacingAudio.calculate_shift_crackle_mix(0.5, 0.5), "Loaded upshifts must produce a stronger transient.")
 	_assert(RacingAudio.calculate_shift_crackle_mix(2.0, 2.0) <= 0.035, "Exhaust transient must remain subtle and bounded.")
+	_assert(is_equal_approx(RacingMain.calculate_steering_wheel_angle(0.0), 0.0), "Cockpit steering wheel must remain centered without steering input.")
+	_assert(is_equal_approx(RacingMain.calculate_steering_wheel_angle(1.0), -deg_to_rad(14.0)), "Positive-left steering must rotate the cockpit wheel in the matching direction.")
+	_assert(is_equal_approx(RacingMain.calculate_steering_wheel_angle(-1.0), deg_to_rad(14.0)), "Right steering must rotate the cockpit wheel in the opposite direction.")
+	_assert(is_equal_approx(RacingMain.calculate_steering_wheel_angle(2.0), -deg_to_rad(14.0)), "Cockpit steering-wheel travel must remain clamped at full lock.")
+
+	_assert(is_zero_approx(RacingMain.calculate_active_aero_deployment(0.0, 0.0)), "The hero rear wing must remain in its low-drag position while stationary.")
+	_assert(RacingMain.calculate_active_aero_deployment(37.5, 0.0) > 0.15, "The active rear wing must progressively deploy as road speed rises.")
+	_assert(is_equal_approx(RacingMain.calculate_active_aero_deployment(75.0, 0.0), 0.62), "High-speed active aero deployment must reach its calibrated speed-load target.")
+	_assert(RacingMain.calculate_active_aero_deployment(75.0, 1.0) > RacingMain.calculate_active_aero_deployment(75.0, 0.0), "Hard braking must raise the active rear wing beyond its high-speed setting.")
+	_assert(RacingMain.calculate_active_aero_deployment(150.0, 0.0) <= 0.62, "Active aero deployment must remain bounded above the speed cap.")
+	_assert(is_zero_approx(RacingMain.calculate_active_aero_deployment(INF, 1.0)), "Non-finite vehicle speed must not destabilize the active aero controller.")
+	_assert(is_zero_approx(RacingMain.calculate_active_aero_deployment(50.0, INF)), "Non-finite brake demand must not destabilize the active aero controller.")
+
+	_assert(is_zero_approx(RacingMain.calculate_brake_rotor_heat_step(0.0, 1.0, 0.0, 1.0 / 60.0)), "Brake rotors must not heat while the vehicle is stationary.")
+	var brake_heat := RacingMain.calculate_brake_rotor_heat_step(0.0, 1.0, 75.0, 0.1)
+	_assert(brake_heat > 0.0 and brake_heat < 0.1, "Hard braking at speed must warm the brake rotors gradually.")
+	_assert(RacingMain.calculate_brake_rotor_heat_step(0.8, 0.0, 75.0, 0.1) < 0.8, "Brake rotor glow must cool after the driver releases the pedal.")
+	_assert(RacingMain.calculate_brake_rotor_heat_step(1.0, 1.0, 150.0, 1.0) <= 1.0, "Brake rotor heat must remain bounded after a frame hitch.")
+	_assert(is_zero_approx(RacingMain.calculate_brake_rotor_heat_step(INF, 1.0, 75.0, 1.0 / 60.0)), "Non-finite brake heat must fail closed.")
+	_assert(is_zero_approx(RacingMain.calculate_wheel_suspension_offset(0.0, 0.0, true, 1.0)), "Hero-car suspension must settle at its authored ride height without load.")
+	_assert(RacingMain.calculate_wheel_suspension_offset(-45.0, 0.0, true, 1.0) > 0.0, "Braking load must compress the front suspension.")
+	_assert(RacingMain.calculate_wheel_suspension_offset(-45.0, 0.0, false, 1.0) < 0.0, "Braking load must extend the rear suspension.")
+	_assert(RacingMain.calculate_wheel_suspension_offset(45.0, 0.0, false, 1.0) > 0.0, "Acceleration load must compress the rear suspension.")
+	_assert(RacingMain.calculate_wheel_suspension_offset(45.0, 0.0, true, 1.0) < 0.0, "Acceleration load must extend the front suspension.")
+	_assert(RacingMain.calculate_wheel_suspension_offset(0.0, 0.075, true, 1.0) > 0.0, "Cornering roll must compress the loaded left-side suspension.")
+	_assert(RacingMain.calculate_wheel_suspension_offset(0.0, 0.075, true, -1.0) < 0.0, "Cornering roll must extend the unloaded right-side suspension.")
+	_assert(absf(RacingMain.calculate_wheel_suspension_offset(1000.0, 1000.0, true, 1.0)) <= 0.11, "Suspension travel must remain within its visual safety envelope.")
+	_assert(is_zero_approx(RacingMain.calculate_wheel_suspension_offset(INF, 0.0, true, 1.0)), "Non-finite load inputs must not destabilize the hero-car suspension.")
+	var suspension_step := RacingMain.calculate_suspension_spring_step(0.0, 0.0, 0.08, 1.0 / 60.0)
+	_assert(suspension_step.x > 0.0 and suspension_step.x < 0.08, "The wheel spring must move smoothly toward compression without snapping.")
+	var suspension_replay := Vector2.ZERO
+	for _frame in range(180):
+		suspension_replay = RacingMain.calculate_suspension_spring_step(suspension_replay.x, suspension_replay.y, 0.08, 1.0 / 60.0)
+	_assert(absf(suspension_replay.x - 0.08) < 0.001 and absf(suspension_replay.y) < 0.01, "The damped wheel spring must settle at its target without sustained oscillation.")
+	var suspension_replay_b := Vector2.ZERO
+	for _frame in range(180):
+		suspension_replay_b = RacingMain.calculate_suspension_spring_step(suspension_replay_b.x, suspension_replay_b.y, 0.08, 1.0 / 60.0)
+	_assert(suspension_replay == suspension_replay_b, "Identical suspension inputs must replay deterministically.")
+	var suspension_rebound := RacingMain.calculate_suspension_spring_step(0.08, 0.0, -0.08, 1.0 / 60.0)
+	_assert(suspension_rebound.x < 0.08 and suspension_rebound.x > -0.08, "The wheel spring must rebound smoothly when load transfers to the opposite axle.")
+	var suspension_clamped := RacingMain.calculate_suspension_spring_step(0.1, 20.0, 0.11, 0.1)
+	_assert(absf(suspension_clamped.x) <= 0.11 and is_finite(suspension_clamped.y), "The wheel spring must remain finite and inside its travel envelope after a frame hitch.")
+	var suspension_invalid := RacingMain.calculate_suspension_spring_step(INF, 0.0, 0.08, 1.0 / 60.0)
+	_assert(is_finite(suspension_invalid.x) and is_finite(suspension_invalid.y), "Non-finite wheel spring inputs must not propagate into the rendered car.")
 	_assert(is_equal_approx(RacingMain.calculate_sector_delta(10.0, 9.5), 0.5), "A slower live sector must report a positive delta against the personal best.")
 	_assert(is_equal_approx(RacingMain.calculate_sector_delta(8.8, 9.5), -0.7), "A faster live sector must report a negative delta against the personal best.")
 	_assert(is_equal_approx(RacingMain.calculate_sector_delta(8.8, -1.0), -1.0), "Sector delta must mark an unavailable personal best explicitly.")
@@ -200,6 +244,10 @@ func _run_regressions() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(0.0, false), 9.0), "The stationary chase camera must prioritize visible racing surface over the distant horizon.")
 	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(75.0, false), 17.0), "High-speed camera lookahead must extend progressively for corner preview.")
 	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(75.0, true), 21.0), "Nitro camera lookahead must retain an additional horizon cue.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_follow_height(0.0), 3.55), "The low-speed chase camera must keep the hero car visually prominent.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_follow_height(75.0), 3.85), "The chase camera height must rise only slightly with speed.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_follow_distance(0.0, false), 5.25), "The low-speed chase camera must stay close to the hero car.")
+	_assert(is_equal_approx(RacingMain.calculate_camera_follow_distance(75.0, true), 6.3), "Nitro camera distance must remain close while allowing a speed cue.")
 
 	var speed_after_three_seconds := RacingMain.calculate_speed(0.0, 1.0, 0.0, 3.0)
 	_assert(is_equal_approx(speed_after_three_seconds, 18.0), "Acceleration must be progressive; 3 seconds should not reach top speed.")
@@ -316,11 +364,13 @@ func _run_regressions() -> void:
 	_assert(garage_bay_number_count == 8, "All eight pit garages must display a numbered bay marker.")
 
 	race_scene.queue_free()
+	await process_frame
+
 	if _failed:
 		push_error("ASTRION Racing regression checks failed.")
 		quit(1)
 		return
-	print("ASTRION Racing regression checks passed: steering, acceleration, braking, coasting, speed cap, speed-reactive camera framing and active camera.")
+	print("ASTRION Racing regression checks passed: steering, progressive independent wheel suspension, acceleration, braking, coasting, speed cap, speed-reactive camera framing and active camera.")
 	quit(0)
 
 func _assert(condition: bool, message: String) -> void:

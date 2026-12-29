@@ -36,12 +36,32 @@ func _run_regressions() -> void:
 		var right_anchor: Dictionary = banked_result["anchors"][1]
 		_assert(right_anchor["position"].y > left_anchor["position"].y, "Positive bank must raise the right-side shoulder anchor.")
 		_assert(left_anchor["transform"].basis.y.dot(Vector3.UP) > 0.99 and right_anchor["transform"].basis.y.dot(Vector3.UP) > 0.99, "Building placement transforms must remain world-upright on banked roads.")
+	var elevated := definition.duplicate(true)
+	for index in range(COUNT):
+		var angle := TAU * float(index) / float(COUNT)
+		var point: Vector3 = elevated["centerline"][index]
+		point.y = 14.0 * sin(angle + 0.4) + 6.0 * sin(angle * 3.0 - 0.6)
+		elevated["centerline"][index] = point
+	elevated["bank_angles_degrees"] = banked["bank_angles_degrees"].duplicate()
+	var elevated_result: Dictionary = Scenery.build(elevated, 24.0, 18.0)
+	_assert(elevated_result["valid"], "Scenery anchors must generate on a banked and elevated route.")
+	var floored_result: Dictionary = Scenery.build(elevated, 24.0, 18.0, -29.0)
+	_assert(floored_result["valid"], "Scenery anchors must accept an explicit terrain-height floor.")
+	if floored_result["valid"]:
+		for anchor in floored_result["anchors"]:
+			_assert(float(anchor["position"].y) >= -29.0, "An explicit terrain-height floor must keep roadside props above the ground plane.")
+		_assert(floored_result["placement_fingerprint"] != elevated_result["placement_fingerprint"], "The placement fingerprint must include the terrain-height floor.")
+	if elevated_result["valid"]:
+		for anchor in elevated_result["anchors"]:
+			var up_alignment: float = anchor["transform"].basis.y.dot(Vector3.UP)
+			_assert(up_alignment > 0.999, "Roadside buildings and props must remain world-upright along elevation changes.")
 	var repeat: Dictionary = Scenery.build(definition, 24.0, 18.0)
 	if result["valid"] and repeat["valid"]:
 		_assert(result["placement_fingerprint"] == repeat["placement_fingerprint"], "Identical inputs must produce an identical placement fingerprint.")
 		_assert(result["anchors"][0]["position"].is_equal_approx(repeat["anchors"][0]["position"]), "Identical inputs must reproduce exact anchor positions.")
 	_assert(not Scenery.build(definition, 2.0, 18.0)["valid"], "Generator must reject excessively dense placements.")
 	_assert(not Scenery.build(definition, 24.0, 0.0)["valid"], "Generator must reject unsafe shoulder offsets.")
+	_assert(not Scenery.build(definition, 24.0, 18.0, INF)["valid"], "Generator must reject a non-finite terrain-height floor.")
 	if _failed:
 		quit(1)
 		return

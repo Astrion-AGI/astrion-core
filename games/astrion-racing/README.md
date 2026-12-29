@@ -16,7 +16,7 @@ An original 3D arcade racing game for Android and PC. Its visual ambition is pre
 
 The active development branch has moved beyond the original primitive-car prototype:
 
-- Original unbranded Spectral GT RS hero vehicle integrated from a pinned CC0 source asset. The detailed model retains separate paint, glass, cockpit, aero, wheels, brakes, lights and mechanical parts.
+- Original Spectral GT RS hero vehicle integrated from a pinned CC0 source asset and finished with ASTRION's own metallic-blue hood livery and signature active rear aero. The detailed model retains separate paint, glass, cockpit, aero, wheels, brakes, lights and mechanical parts.
 - Procedurally assembled night-city circuit with high-rise skyline, batched warm/cyan windows, track lighting, pit complex, grandstand, landscape, foliage, start arch, barriers, racing kerbs and a rubberized racing line.
 - Original **Harbourline Grand Prix** signature circuit: approximately 1.89 km, 256 authored centerline points, banked/elevated spline, generated road/runoff/collision, four visible checkpoint gates, safety barriers and five bounded MultiMesh batches for waterfront/industrial scenery (towers, silos, lamps, container forms and dock pylons).
 - Persistent in-game circuit selector for Night City and Harbourline. The selected circuit is stored in `user://astrion_racing_settings.cfg`; players can switch before the race or while paused. Night City remains the default for existing installations.
@@ -24,7 +24,7 @@ The active development branch has moved beyond the original primitive-car protot
 - Filmic world lighting, bounded one-shot reflection probe, and distinct desktop/mobile rendering choices.
 - Physics-backed acceleration, braking, lateral response, drift, nitro, damage and collision feedback.
 - Three AI opponents with deterministic lane selection, racing-line variation, drafting/overtake logic and Easy/Normal/Hard difficulty.
-- Animated player and opponent wheels, steerable front wheels, headlights, brake lights, exhaust/nitro effects and speed-reactive chase camera.
+- Animated player and opponent wheels, steerable front wheels and a live cockpit steering wheel that mirrors player input; speed-deploying active rear wing/airbrake, speed-aware brake-rotor thermal glow, headlights, brake lights, exhaust/nitro effects and speed-reactive chase camera.
 - Lap/best-lap timing, race position, finish state, pause/restart, touch controls and graphics-quality selection.
 - Automated regression coverage for scene construction, vehicle assets, AI behaviour, steering direction, wheel animation, braking, nitro, collisions and whole-race completion.
 
