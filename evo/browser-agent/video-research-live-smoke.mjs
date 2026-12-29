@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
+import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs";
+import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
+import { runVideoResearchSession } from "./video-research-session.mjs";
+
+const targetUrl = process.env.ASTRION_LIVE_VIDEO_TEST_URL || "https://youtu.be/B3PyUUN703A";
+const proxy = createPinnedConnectProxy();
+await new Promise((resolve, reject) => {
+  proxy.once("error", reject);
+  proxy.listen(0, "127.0.0.1", resolve);
+});
+let browser;
+try {
+  browser = await chromium.launch({
+    headless: true,
+    args: ["--no-sandbox", "--disable-background-networking", "--disable-sync", "--no-first-run", "--disable-webrtc"],
+    proxy: { server: "http://127.0.0.1:" + proxy.address().port, bypass: "<-loopback>" }
+  });
+  const context = await browser.newContext({
+    ...INTERACTIVE_CONTEXT_POLICY,
+    viewport: { width: 1280, height: 800 }
+  });
+  await context.route("**/*", async route => {
+    try {
+      const url = validatePublicUrl(route.request().url());
+      await assertPublicResolution(url.hostname);
+      await route.continue();
+    } catch {
+      await route.abort("blockedbyclient");
+    }
+  });
+  const result = await runVideoResearchSession({
+    context,
+    targetUrl,
+    maxVideos: 1,
+    validateUrl: validatePublicUrl,
+    assertPublicResolution,
+    blockWebSockets: blockPageWebSockets,
+    env: {},
+    discover: async () => ({ pages: [], limits: { pagesVisited: 0 } })
+  });
+  const video = result.videos?.[0];
+  assert.ok(video, "YouTube video metadata must be returned");
+  assert.ok(video.title && video.title !== "- YouTube", "The hydrated player must expose the real video title");
+  assert.ok(result.frameEvidence?.length, "The live player must yield rendered frame evidence");
+  const frames = result.frameEvidence.flatMap(set => set.frames || []);
+  assert.ok(frames.length >= 1, "At least one rendered video frame must be captured");
+  assert.ok(frames.every(frame => /^[a-f0-9]{64}$/.test(frame.sha256)), "Every captured frame must have a SHA-256 hash");
+  assert.ok(frames.every(frame => Number.isFinite(frame.timeSeconds)), "Every captured frame must have a timestamp");
+  console.log(JSON.stringify({
+    status: "passed",
+    title: video.title,
+    platform: video.platform,
+    frameCount: frames.length,
+    timestamps: frames.map(frame => frame.timeSeconds),
+    transcriptStatus: video.transcriptStatus
+  }));
+  await context.close();
+} finally {
+  if (browser) await browser.close().catch(() => {});
+  await new Promise(resolve => proxy.close(resolve));
+}
