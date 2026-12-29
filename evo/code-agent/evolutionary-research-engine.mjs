@@ -26,6 +26,15 @@ function hash(value) {
   return createHash("sha256").update(typeof value === "string" ? value : stable(value), "utf8").digest("hex");
 }
 
+function experimentProposalPayload(item) {
+  return {
+    id: item.id, inventionId: item.inventionId, change: item.change, control: item.control,
+    metric: item.metric, unit: item.unit, baseline: item.baseline, target: item.target,
+    direction: item.direction, tolerance: item.tolerance, sampleCount: item.sampleCount,
+    acceptanceCriteria: item.acceptanceCriteria, evidenceIds: item.evidenceIds
+  };
+}
+
 function requiredText(value, label, max = 1000) {
   if (typeof value !== "string" || !value.trim() || value.length > max) throw new Error(label + " is missing or invalid.");
   return value.trim();
@@ -241,7 +250,7 @@ export function proposeResearchExperiment(run, {
     approval: null,
     result: null
   };
-  item.experimentHash = hash({ ...item, experimentHash: undefined });
+  item.experimentHash = hash(experimentProposalPayload(item));
   return withItem(run, "experiments", item, "experiment_proposed", actor, at);
 }
 
@@ -400,7 +409,7 @@ export function assertEvolutionaryResearchIntegrity(run) {
   }
   for (const item of run.experiments) {
     if (!run.inventions.some(invention => invention.id === item.inventionId)) throw new Error("An experiment is detached from its invention.");
-    const expected = hash({ ...item, experimentHash: undefined });
+    const expected = hash(experimentProposalPayload(item));
     if (item.experimentHash !== expected) throw new Error("An experiment proposal no longer matches its immutable fingerprint.");
     if (item.result && (!item.approval?.consumed || !SHA256.test(item.result.evidence?.sha256 || ""))) throw new Error("An experiment result lacks consumed owner approval or evidence provenance.");
   }
