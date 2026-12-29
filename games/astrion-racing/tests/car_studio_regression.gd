@@ -35,6 +35,12 @@ func _run_regressions() -> void:
 	_assert(studio.model_loaded, "The hero-car studio must load the actual GLB model.")
 	_assert(studio.paint_surfaces_tuned > 0, "The studio must find and tune Inferno Red paint or signature brake details.")
 	_assert(studio.aero_surfaces_tuned > 0, "The studio must apply a dark carbon finish to the rear aero assembly.")
+	var world_environment := studio.get_node_or_null("Premium_Reflection_Environment") as WorldEnvironment
+	_assert(world_environment != null and world_environment.environment != null, "The hero studio must provide its dedicated reflection environment.")
+	_assert(world_environment.environment.background_mode == Environment.BG_SKY and world_environment.environment.sky != null, "Metallic body paint must receive a continuous studio-sky reflection field.")
+	var body_shell := model.find_child("BODY_Shell_Hero", true, false) as MeshInstance3D
+	var body_material := body_shell.get_active_material(0) as StandardMaterial3D if body_shell != null else null
+	_assert(body_material != null and body_material.metallic <= 0.56 and body_material.roughness >= 0.26, "Inferno Red body paint must retain controlled metallic highlights rather than clipping into white hotspots.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/DetailZoomButton") is Button, "The studio must expose the close-up inspection control.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/XRayDetailButton") is Button, "The studio must expose the X-ray inspection control.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/ViewPreset_FRONT") is Button, "The studio must expose the front camera preset.")
