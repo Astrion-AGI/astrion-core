@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "ASTRION E.V.O. Supervised Bridge",
+  "version": "0.1.0",
+  "description": "Explicitly capture the active public page into the local E.V.O. evidence inbox.",
+  "permissions": ["activeTab", "nativeMessaging", "notifications"],
+  "host_permissions": ["http://127.0.0.1:41739/*"],
+  "background": { "service_worker": "service-worker.js" },
+  "action": { "default_title": "Capture page for E.V.O." }
+}
