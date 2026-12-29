@@ -14,6 +14,7 @@ A dedicated, lightweight Godot inspection scene for the existing CC0 Spectral GT
 - System Inspection: a collapsed SYSTEMS menu reveals focused cockpit, engine bay, front brake disc and suspension-damper inspection on demand; it anchors to the viewport edge and is bounds-tested at phone landscape resolution. cockpit/engine modes also open the corresponding panels and enable X-Ray Detail.
 - Step View 90°: jump to the next quarter-turn for deliberate angle inspection.
 - Auto Rotate: slow continuous orbit.
+- Cinematic Showcase: a timed, smooth front → side → rear → front three-quarter reveal, followed by slow automatic rotation; touch or mouse input immediately takes control and stops the sequence.
 - Reset View: restore the presentation angle and camera distance.
 
 ## Open the scene
