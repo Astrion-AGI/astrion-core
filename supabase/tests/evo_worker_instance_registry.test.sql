@@ -94,6 +94,29 @@ BEGIN
     END IF;
   END;
 
+  INSERT INTO private.evo_control_commands (command, payload)
+  VALUES ('video_research', '{"query":"sample"}'::jsonb);
+
+  IF public.evo_claim_controller_command(
+    'c5555555-5555-4555-8555-555555555555'
+  ) IS NOT NULL THEN
+    RAISE EXCEPTION 'Local worker without video.research claimed a video command.';
+  END IF;
+
+  DECLARE
+    video_command jsonb;
+  BEGIN
+    video_command := public.evo_claim_controller_command(b);
+    IF video_command IS NULL OR video_command->>'command' <> 'video_research' THEN
+      RAISE EXCEPTION 'Video-capable hosted worker did not claim video research.';
+    END IF;
+    IF NOT public.evo_complete_controller_command(
+      (video_command->>'id')::uuid, b, '{"ok":true}'::jsonb, NULL, false
+    ) THEN
+      RAISE EXCEPTION 'Video worker could not complete its own command.';
+    END IF;
+  END;
+
   IF NOT public.evo_record_worker_instance_heartbeat(
     a, 'hosted_controller', 'github_actions', 'offline',
     '["browser.navigate","github.read"]'::jsonb, 0, 2,
