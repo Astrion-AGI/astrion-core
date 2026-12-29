@@ -47,3 +47,5 @@ The X-Ray Detail control selectively hides the exterior shell, glazing and selec
 ### Multi-angle visual regression
 
 The Godot software-rendered CI capture verifies the default closed-door/closed-hood showroom pose and saves front, side, rear, and top views at both desktop and phone-sized viewports. Each angle must render a visible Inferno Red vehicle; all generated PNGs are uploaded together as the `astrion-inferno-red-car-studio` artifact. This is an automated renderer smoke test, not a substitute for physical Galaxy A07 performance and touch acceptance.
+
+The default showroom framing is a front three-quarter view; FRONT, SIDE, REAR and TOP presets are aligned to the modeled vehicle nose and tail.
