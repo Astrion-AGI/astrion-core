@@ -14,8 +14,9 @@ var camera_target := Vector3(0.0, 0.25, 0.0)
 var vehicle_height := 0.0
 var vehicle_ground_offset := 0.0
 var yaw := -1.15
-var pitch := 0.22
-var orbit_radius := 6.5
+var pitch := 0.34
+var orbit_radius := 7.7
+var default_orbit_radius := 7.7
 var dragging := false
 var auto_rotate := false
 var status_label: Label
@@ -27,7 +28,7 @@ var aero_surfaces_tuned := 0
 var touch_points: Dictionary = {}
 var pinch_distance := 0.0
 var detail_zoomed := false
-var detail_restore_radius := 6.5
+var detail_restore_radius := 7.7
 var orbit_velocity := Vector2.ZERO
 var left_door_ctrl: Node3D
 var right_door_ctrl: Node3D
@@ -56,7 +57,7 @@ func _build_environment() -> void:
 	environment.background_color = Color(0.012, 0.019, 0.034)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.68, 0.58, 0.62)
-	environment.ambient_light_energy = 0.88
+	environment.ambient_light_energy = 1.02
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 1.05
@@ -68,7 +69,7 @@ func _build_environment() -> void:
 	key.name = "Softbox_Key"
 	key.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	key.light_color = Color(0.78, 0.87, 1.0)
-	key.light_energy = 1.65
+	key.light_energy = 1.8
 	key.shadow_enabled = true
 	key.directional_shadow_max_distance = 22.0
 	add_child(key)
@@ -202,9 +203,9 @@ func _tune_paint(model: Node3D) -> void:
 			var material := source as StandardMaterial3D
 			if material.resource_name == "Spectral Blue — Clearcoat":
 				var tuned := material.duplicate() as StandardMaterial3D
-				tuned.albedo_color = Color(0.70, 0.018, 0.045, material.albedo_color.a)
-				tuned.metallic = 0.58
-				tuned.roughness = 0.22
+				tuned.albedo_color = Color(0.60, 0.012, 0.032, material.albedo_color.a)
+				tuned.metallic = 0.62
+				tuned.roughness = 0.24
 				tuned.clearcoat_enabled = true
 				tuned.clearcoat = 0.92
 				tuned.clearcoat_roughness = 0.14
@@ -260,6 +261,9 @@ func _center_model(model: Node3D) -> void:
 		model.position -= Vector3(center.x, bounds.position.y - 0.05, center.z)
 		vehicle_ground_offset = model.position.y + bounds.position.y
 		default_camera_target = Vector3(0.0, vehicle_height * 0.5 + 0.05, 0.0)
+		default_orbit_radius = maxf(bounds.size.x, bounds.size.z) * 1.55
+		orbit_radius = default_orbit_radius
+		detail_restore_radius = default_orbit_radius
 		camera_target = default_camera_target
 
 func _build_camera() -> void:
@@ -432,8 +436,8 @@ func _set_view(view_name: String) -> void:
 		(detail_button as Button).text = "DETAIL ZOOM"
 	auto_rotate = false
 	auto_button.text = "AUTO ROTATE"
-	pitch = 0.22
-	orbit_radius = 6.5
+	pitch = 0.34
+	orbit_radius = default_orbit_radius
 	match view_name:
 		"front":
 			yaw = -PI * 0.5
@@ -527,8 +531,8 @@ func _reset_view() -> void:
 	if detail_button is Button:
 		(detail_button as Button).text = "DETAIL ZOOM"
 	yaw = -1.15
-	pitch = 0.22
-	orbit_radius = 6.5
+	pitch = 0.34
+	orbit_radius = default_orbit_radius
 	camera_target = default_camera_target
 	auto_rotate = false
 	auto_button.text = "AUTO ROTATE"
