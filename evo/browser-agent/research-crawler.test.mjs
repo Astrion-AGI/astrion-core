@@ -88,6 +88,7 @@ test("classifies access challenges and unavailable sources without disguising th
   assert.equal(classifyResearchAccess({ status: 429, text: "Too many requests" }), "challenge");
   assert.equal(classifyResearchAccess({ status: 200, text: "If this persists, please email us." }), "challenge");
   assert.equal(classifyResearchAccess({ status: 200, text: "Verify you're not a bot" }), "challenge");
+  assert.equal(classifyResearchAccess({ status: 200, text: "Sign in to confirm you're not a bot" }), "challenge");
   assert.equal(classifyResearchAccess({ status: 503, text: "Service unavailable" }), "unavailable");
   assert.equal(classifyResearchAccess({ status: 200, text: "A useful article with normal content." }), "accessible");
 });
