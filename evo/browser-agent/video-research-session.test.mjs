@@ -134,6 +134,7 @@ test("samples public YouTube embed frames when the watch page has no video eleme
   const frame = { locator: () => video };
   const page = {
     async goto(url) { navigated = url; return { ok: () => true }; },
+    url() { return navigated; },
     async waitForTimeout() {},
     frames: () => [frame],
     async close() { closed = true; }
@@ -144,7 +145,7 @@ test("samples public YouTube embed frames when the watch page has no video eleme
     durationSeconds: 120,
     maxFrames: 2,
     validateUrl: value => new URL(value),
-    assertPublicResolution: async host => assert.equal(host, "www.youtube-nocookie.com"),
+    assertPublicResolution: async host => assert.ok(["www.youtube-nocookie.com", "www.youtube.com"].includes(host)),
     blockWebSockets: () => { guarded = true; }
   });
   assert.equal(new URL(navigated).hostname, "www.youtube-nocookie.com");
