@@ -133,10 +133,12 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
 async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 3) {
   if (maxFrames <= 0) return [];
   let locator = null;
+  let playerFrame = null;
   for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 7)) {
     const candidate = frame.locator("video").first();
     if (await candidate.count().catch(() => 0) > 0) {
       locator = candidate;
+      playerFrame = frame;
       break;
     }
   }
@@ -149,7 +151,18 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
     paused: Boolean(video.paused)
   })).catch(() => null);
   if (!state) return [];
-  if (state.readyState < 2) {
+  if (state.readyState < 2 || state.networkState === 0 || state.videoWidth === 0) {
+    // A YouTube page can expose player metadata before its media element has
+    // a source. A real click on YouTube's own play control starts the public
+    // player without bypassing any access control or downloading the stream.
+    try {
+      const playButton = playerFrame.locator("button.ytp-large-play-button").first();
+      if (await playButton.count().catch(() => 0) > 0 &&
+          await playButton.isVisible().catch(() => false)) {
+        await playButton.click({ timeout: 2500 });
+        await page.waitForTimeout?.(2500);
+      }
+    } catch {}
     await locator.evaluate(async video => {
       video.muted = true;
       try {
