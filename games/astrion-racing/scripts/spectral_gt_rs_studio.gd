@@ -9,7 +9,9 @@ const MODEL_PART_SUFFIX := ".b64"
 
 var inspection_root: Node3D
 var camera: Camera3D
+var default_camera_target := Vector3(0.0, 0.25, 0.0)
 var camera_target := Vector3(0.0, 0.25, 0.0)
+var vehicle_height := 0.0
 var yaw := -1.15
 var pitch := 0.22
 var orbit_radius := 6.5
@@ -239,7 +241,11 @@ func _center_model(model: Node3D) -> void:
 					else:
 						bounds = bounds.expand(point)
 	if has_bounds:
-		model.position -= bounds.get_center()
+		var center := bounds.get_center()
+		vehicle_height = bounds.size.y
+		model.position -= Vector3(center.x, bounds.position.y - 0.05, center.z)
+		default_camera_target = Vector3(0.0, vehicle_height * 0.5 + 0.05, 0.0)
+		camera_target = default_camera_target
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
@@ -404,7 +410,7 @@ func _focus_component(node_name: String, radius: float, focus_yaw: float, focus_
 
 func _set_view(view_name: String) -> void:
 	orbit_velocity = Vector2.ZERO
-	camera_target = Vector3(0.0, 0.25, 0.0)
+	camera_target = default_camera_target
 	detail_zoomed = false
 	var detail_button := get_node_or_null("Car_Studio_UI/DetailZoomButton")
 	if detail_button is Button:
