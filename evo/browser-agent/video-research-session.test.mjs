@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { runVideoResearchSession, isAllowedCaptionRedirect } from "./video-research-session.mjs";
+import { runVideoResearchSession, isAllowedCaptionRedirect, fetchYoutubeOembedMetadata, captureYoutubeEmbedFrames } from "./video-research-session.mjs";
 
 
 test("falls back to public YouTube oEmbed metadata when the watch page omits player metadata", async () => {
