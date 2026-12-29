@@ -14,12 +14,13 @@ test("repository migrations map exactly to the live ledger plus eleven explicitl
   const expected = [...expectedLive, ...manifest.repositoryOnly].sort();
   assert.equal(manifest.live.length, 33);
   assert.deepEqual(actual, expected);
-  assert.equal(manifest.repositoryOnly.length, 11);
+  assert.equal(manifest.repositoryOnly.length, 12);
   assert.ok(manifest.repositoryOnly.includes("20261229100000_restore_authenticated_private_schema_usage.sql"));
   assert.ok(manifest.repositoryOnly.includes("20261229130000_evo_worker_presence_heartbeat.sql"));
   assert.ok(manifest.repositoryOnly.includes("20261229170000_add_video_research_command_queue.sql"));
   assert.ok(manifest.repositoryOnly.includes("20261228120000_evo_hosted_research_command.sql"));
   assert.ok(manifest.repositoryOnly.includes("20261229210000_evo_worker_cycle_receipts.sql"));
+  assert.ok(manifest.repositoryOnly.includes("20261229211000_restore_hosted_research_command_constraint.sql"));
   assert.ok(manifest.live.some(row => row.version === "20261229142336" && row.name === "astrion_youtube_oauth_storage"));
   assert.ok(manifest.live.some(row => row.version === "20261229164255" && row.name === "allow_video_research_control_command"));
   assert.ok(manifest.live.some(row => row.version === "20261229164632" && row.name === "20261229130000_evo_worker_presence_heartbeat"));
