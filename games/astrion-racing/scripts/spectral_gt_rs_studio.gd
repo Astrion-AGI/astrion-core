@@ -376,6 +376,7 @@ func _build_interface() -> void:
 	focus_panel.visible = false
 	layer.add_child(focus_panel)
 	var focus_column := VBoxContainer.new()
+	focus_column.name = "SystemInspectionButtons"
 	focus_column.add_theme_constant_override("separation", 5)
 	focus_panel.add_child(focus_column)
 	var systems_label := Label.new()
