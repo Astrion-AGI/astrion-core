@@ -22,14 +22,24 @@ try {
     ...INTERACTIVE_CONTEXT_POLICY,
     viewport: { width: 1280, height: 800 }
   });
+  const blockedRequests = [];
   await context.route("**/*", async route => {
+    const rawUrl = route.request().url();
     try {
-      const rawUrl = route.request().url();
       if (isBrowserInternalUrl(rawUrl)) return route.continue();
       const url = validatePublicUrl(rawUrl);
       await assertPublicResolution(url.hostname);
       await route.continue();
-    } catch {
+    } catch (error) {
+      try {
+        const failedUrl = new URL(rawUrl);
+        blockedRequests.push({
+          host: failedUrl.hostname,
+          path: failedUrl.pathname.slice(0, 100),
+          reason: String(error?.message || error).slice(0, 180)
+        });
+        if (blockedRequests.length > 40) blockedRequests.shift();
+      } catch {}
       await route.abort("blockedbyclient");
     }
   });
@@ -55,7 +65,8 @@ try {
     video,
     analysisStatus: result.analysis?.status,
     frameEvidence: result.frameEvidence,
-    errors: result.errors
+    errors: result.errors,
+    blockedRequests
   }));
   assert.ok(video, "YouTube video metadata must be returned");
   assert.ok(video.title && video.title !== "- YouTube", "The hydrated player must expose the real video title");
