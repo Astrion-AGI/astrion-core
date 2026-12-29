@@ -8,13 +8,13 @@ import { fileURLToPath } from "node:url";
 const manifest = JSON.parse(await readFile(new URL("./dmp-live-migration-manifest.json", import.meta.url), "utf8"));
 const migrationDirectory = fileURLToPath(new URL("../../supabase/migrations/", import.meta.url));
 
-test("repository migrations map exactly to the live ledger plus three explicitly staged files", async () => {
+test("repository migrations map exactly to the live ledger plus four explicitly staged files", async () => {
   const actual = (await readdir(migrationDirectory)).filter(name => name.endsWith(".sql")).sort();
   const expectedLive = manifest.live.map(row => row.version + "_" + row.name + ".sql").sort();
   const expected = [...expectedLive, ...manifest.repositoryOnly].sort();
   assert.equal(manifest.live.length, 30);
   assert.deepEqual(actual, expected);
-  assert.equal(manifest.repositoryOnly.length, 3);
+  assert.equal(manifest.repositoryOnly.length, 4);
 });
 
 test("every recovered live migration matches its recorded database statement SHA-256 and byte length", async () => {
