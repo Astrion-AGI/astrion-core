@@ -175,6 +175,33 @@ test("free vision route refuses unconfirmed or paid configuration before network
   assert.equal(called, false);
 });
 
+test("uses OpenRouter's free-only multimodal router when no vision model is pinned", async () => {
+  let sentPayload = null;
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Analyze these public racing video frames.",
+    frames: [{ dataUrl: "data:image/jpeg;base64,AA==", videoUrl: "https://media.example.org/race.mp4", videoTitle: "Public race", timeSeconds: 1.25, sha256: "a".repeat(64) }],
+    env: { ASTRION_OPENROUTER_API_KEY: "free-test-key", ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true" },
+    fetchImpl: async (_url, options) => {
+      sentPayload = JSON.parse(options.body);
+      return {
+        ok: true,
+        async json() {
+          return { choices: [{ message: { content: JSON.stringify({
+            summary: "Observed public racing frames",
+            visualObservations: [],
+            gameplayObservations: [],
+            originalDesignLessons: [],
+            tasks: []
+          }) } }] };
+        }
+      };
+    }
+  });
+  assert.equal(sentPayload.model, "openrouter/free");
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.model, "openrouter/free");
+});
+
 test("labels thumbnail-only visual analysis as static evidence, not a sampled frame", async () => {
   let sentPayload = null;
   const result = await requestFreeVisionAnalysis({
