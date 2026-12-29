@@ -21,7 +21,7 @@ func _initialize() -> void:
 		var tangent: Vector3 = runtime.tangent_at_progress(progress)
 		var side: Vector3 = runtime.side_at_progress(progress)
 		var bank := runtime.bank_radians_at_progress(progress)
-		var expected_driver_left := tangent.cross(Vector3.UP).normalized().rotated(tangent, bank).normalized()
+		var expected_driver_left := Vector3.UP.cross(tangent).normalized().rotated(tangent, bank).normalized()
 		var radius := runtime.curvature_radius_at_progress(progress)
 		_assert(point.is_finite(), "Every sampled route point must remain finite.")
 		_assert(absf(tangent.length() - 1.0) < 0.001, "Every route tangent must be normalized.")
