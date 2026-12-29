@@ -6,7 +6,7 @@ class_name SceneryAnchorGenerator
 ## creates one scene node per decoration.
 const MAX_ANCHORS := 10000
 
-static func build(definition: Dictionary, spacing: float = 24.0, shoulder_offset: float = 18.0) -> Dictionary:
+static func build(definition: Dictionary, spacing: float = 24.0, shoulder_offset: float = 18.0, minimum_height: Variant = null) -> Dictionary:
 	var validation: Dictionary = TrackDefinition.validate(definition)
 	if not validation["valid"]:
 		return {"valid": false, "errors": validation["errors"]}
@@ -14,6 +14,8 @@ static func build(definition: Dictionary, spacing: float = 24.0, shoulder_offset
 		return {"valid": false, "errors": ["spacing must be between 4 and 100 metres"]}
 	if not is_finite(shoulder_offset) or shoulder_offset < 1.0 or shoulder_offset > 100.0:
 		return {"valid": false, "errors": ["shoulder_offset must be between 1 and 100 metres"]}
+	if minimum_height != null and (not (typeof(minimum_height) in [TYPE_FLOAT, TYPE_INT]) or not is_finite(float(minimum_height))):
+		return {"valid": false, "errors": ["minimum_height must be a finite number when supplied"]}
 	var points: Array = definition["centerline"]
 	var bank_angles: Array = definition.get("bank_angles_degrees", [])
 	var total_length := 0.0
@@ -48,8 +50,15 @@ static func build(definition: Dictionary, spacing: float = 24.0, shoulder_offset
 			var banked_side := side.rotated(tangent, deg_to_rad(bank_degrees)).normalized()
 			for side_sign in [-1.0, 1.0]:
 				var position: Vector3 = center + banked_side * side_sign * road_offset
+				if minimum_height != null:
+					position.y = maxf(position.y, float(minimum_height))
 				var facing: Vector3 = tangent * -side_sign
-				var basis: Basis = Basis.looking_at(facing, Vector3.UP)
+				# City/industrial props stand vertically even when the circuit climbs or banks.
+				# Only their yaw follows the route; their placement point still follows the banked shoulder.
+				var horizontal_facing := Vector3(facing.x, 0.0, facing.z)
+				if horizontal_facing.length_squared() < 0.0001:
+					return {"valid": false, "errors": ["scenery heading is vertical at segment %d" % index]}
+				var basis: Basis = Basis.looking_at(horizontal_facing.normalized(), Vector3.UP)
 				anchors.append({
 					"position": position,
 					"transform": Transform3D(basis, position),
@@ -66,5 +75,5 @@ static func build(definition: Dictionary, spacing: float = 24.0, shoulder_offset
 		"anchor_count": anchors.size(),
 		"route_length": total_length,
 		"route_fingerprint": TrackDefinition.fingerprint(definition),
-		"placement_fingerprint": ("%s|spacing=%.3f|offset=%.3f" % [TrackDefinition.fingerprint(definition), spacing, shoulder_offset]).sha256_text()
+		"placement_fingerprint": ("%s|spacing=%.3f|offset=%.3f|floor=%s" % [TrackDefinition.fingerprint(definition), spacing, shoulder_offset, "none" if minimum_height == null else "%.3f" % float(minimum_height)]).sha256_text()
 	}
