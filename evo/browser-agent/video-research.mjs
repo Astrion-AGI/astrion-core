@@ -48,6 +48,49 @@ export function parseVideoTarget(raw) {
   return null;
 }
 
+export function parseVimeoPlayerConfig(source) {
+  let config;
+  try {
+    const raw = typeof source === "string" ? source : JSON.stringify(source || {});
+    if (raw.length > 2_000_000) return null;
+    config = typeof source === "string" ? JSON.parse(raw) : source;
+  } catch {
+    return null;
+  }
+  if (!config || typeof config !== "object" || Array.isArray(config)) return null;
+  const request = config.request || {};
+  const video = config.video || {};
+  const files = request.files || {};
+  const progressive = Array.isArray(files.progressive) ? files.progressive : [];
+  const media = progressive
+    .filter(item => item && typeof item.url === "string" && item.url.startsWith("https://") &&
+      (!item.mime || /^video\\/mp4$/i.test(String(item.mime))))
+    .map(item => ({
+      url: item.url,
+      width: Number(item.width) || 0,
+      height: Number(item.height) || 0,
+      quality: String(item.quality || "").slice(0, 24),
+      mime: String(item.mime || "video/mp4").slice(0, 48)
+    }))
+    .slice(0, 12)
+    .sort((a, b) => Math.abs((a.width || 720) - 720) - Math.abs((b.width || 720) - 720));
+  const textTracks = Array.isArray(request.text_tracks) ? request.text_tracks
+    .filter(item => item && typeof (item.url || item.base_url) === "string" && String(item.url || item.base_url).startsWith("https://"))
+    .slice(0, 8)
+    .map(item => ({
+      url: String(item.url || item.base_url),
+      language: String(item.lang || item.lang_code || "").slice(0, 24),
+      label: String(item.label || "").slice(0, 80)
+    })) : [];
+  return {
+    title: String(video.title || config.title || "").slice(0, 300),
+    durationSeconds: Math.max(0, Number(video.duration || config.duration) || 0),
+    thumbnail: String(video.thumbs?.base || video.thumbs?.["640"] || config.thumbnail_url || "").slice(0, 2048),
+    progressive: media,
+    textTracks
+  };
+}
+
 export function buildVideoResearchQuery(query) {
   const clean = String(query || "").replace(/\s+/g, " ").trim().slice(0, 180);
   if (!clean) throw new TypeError("A video/gameplay research question is required.");
