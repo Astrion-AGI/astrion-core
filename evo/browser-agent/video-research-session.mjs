@@ -788,11 +788,15 @@ export async function runVideoResearchSession({
         if (frames.length) frameSource = "vimeo_public_progressive";
       }
       if (!frames.length && target.platform === "youtube" && frameBudget > 0) {
+        const youtubeEmbedDiagnostics = [];
         frames = await captureYoutubeEmbedFrames({
           context, videoId: target.id, durationSeconds: video.durationSeconds, maxFrames: frameBudget,
-          validateUrl, assertPublicResolution, blockWebSockets
+          validateUrl, assertPublicResolution, blockWebSockets, diagnostics: youtubeEmbedDiagnostics
         });
+        video.youtubeEmbedDiagnostics = youtubeEmbedDiagnostics;
+        video.frameFallbackStatus = frames.length ? "captured_from_official_embed" : "official_embed_unavailable";
         if (frames.length) frameSource = "public_embed_fallback";
+        else errors.push({ url: finalVideoUrl.href, error: "Official YouTube embeds did not expose a playable moving frame." });
       }
       if (!frames.length && target.platform === "youtube") {
         const thumbnail = await captureYoutubeThumbnail({
