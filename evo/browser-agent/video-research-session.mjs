@@ -520,9 +520,16 @@ export async function runVideoResearchSession({
 
   const prompt = buildGameplayAnalysisPrompt({ query: cleanQuery || "Analyze this selected racing-game reference", videos, transcripts });
   const frames = frameSets.flatMap(item => item.frames.map(frame => ({ ...frame, videoUrl: item.videoUrl, videoTitle: videos.find(video => video.url === item.videoUrl)?.title || "" }))).slice(0, 24);
+  const verificationRequired = videos.some(video => video.platform === "youtube" && video.accessStatus === "challenge");
   const analysis = videos.length && (transcripts.length || frames.length)
     ? await analyzeFrameBatches(prompt, frames, env, fetchImpl)
-    : { status: "insufficient_media", analysis: null, message: "No accessible transcript or playable video frames were found." };
+    : {
+      status: "insufficient_media",
+      analysis: null,
+      message: verificationRequired
+        ? "YouTube presented an access or verification challenge. Complete any required verification in the authorized browser session and retry; E.V.O. will not bypass it."
+        : "No accessible transcript or playable video frames were found."
+    };
   const evidenceManifest = {
     version: 1,
     hashAlgorithm: "sha256",
