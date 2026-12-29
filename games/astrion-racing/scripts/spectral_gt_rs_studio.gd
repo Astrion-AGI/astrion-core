@@ -23,8 +23,19 @@ var aero_surfaces_tuned := 0
 var touch_points: Dictionary = {}
 var pinch_distance := 0.0
 var detail_zoomed := false
-var detail_restore_radius := 8.2
+var detail_restore_radius := 7.6
 var orbit_velocity := Vector2.ZERO
+var left_door_ctrl: Node3D
+var right_door_ctrl: Node3D
+var hood_service_ctrl: Node3D
+var door_button: Button
+var hood_button: Button
+var door_tween: Tween
+var hood_tween: Tween
+var doors_open := false
+var hood_open := false
+const DOOR_OPEN_ANGLE := 0.84
+const HOOD_OPEN_ANGLE := 0.61
 
 func _ready() -> void:
 	_build_environment()
@@ -155,6 +166,9 @@ func _build_car() -> void:
 	inspection_root.add_child(model)
 	_tune_paint(model)
 	_tune_signature_details(model)
+	left_door_ctrl = model.find_child("DOOR_L_CTRL", true, false) as Node3D
+	right_door_ctrl = model.find_child("DOOR_R_CTRL", true, false) as Node3D
+	hood_service_ctrl = model.find_child("HOOD_SERVICE_CTRL", true, false) as Node3D
 	_center_model(model)
 	model_loaded = true
 
