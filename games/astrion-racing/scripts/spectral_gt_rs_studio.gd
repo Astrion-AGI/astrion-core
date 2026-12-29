@@ -182,6 +182,8 @@ func _build_car() -> void:
 			headrest.scale *= 0.68
 			if headrest is MeshInstance3D:
 				(headrest as MeshInstance3D).material_override = headrest_trim
+			for headrest_mesh in headrest.find_children("*", "MeshInstance3D", true, false):
+				(headrest_mesh as MeshInstance3D).material_override = headrest_trim
 	left_door_ctrl = model.find_child("DOOR_L_CTRL", true, false) as Node3D
 	right_door_ctrl = model.find_child("DOOR_R_CTRL", true, false) as Node3D
 	hood_service_ctrl = model.find_child("HOOD_SERVICE_CTRL", true, false) as Node3D
