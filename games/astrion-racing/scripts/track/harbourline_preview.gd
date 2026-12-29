@@ -5,11 +5,12 @@ const Route = preload("res://scripts/track/signature_circuit_definition.gd")
 const Factory = preload("res://scripts/track/track_factory_runtime.gd")
 const SceneryAnchors = preload("res://scripts/track/scenery_anchor_generator.gd")
 const SceneryPlanner = preload("res://scripts/track/scenery_batch_planner.gd")
+const SceneryBuilder = preload("res://scripts/track/scenery_multimesh_builder.gd")
 
 func _ready() -> void:
 	_build_environment()
 	var definition: Dictionary = Route.build_definition()
-	var anchors: Dictionary = SceneryAnchors.build(definition, 38.0, 34.0)
+	var anchors: Dictionary = SceneryAnchors.build(definition, 38.0, 34.0, -28.0)
 	if not anchors.get("valid", false):
 		_fail_preview("Scenery anchor generation failed: " + str(anchors.get("errors", [])))
 		return
@@ -41,9 +42,19 @@ func _ready() -> void:
 	var circuit_root: Node3D = factory_result["root"]
 	circuit_root.name = "HarbourlineCircuit"
 	add_child(circuit_root)
+	var scenery_root := circuit_root.get_node_or_null("ASTRIONSceneryMultiMesh") as Node3D
+	if scenery_root != null:
+		scenery_root.visible = false
 	_build_barriers(circuit_root, factory_result["barrier_paths"])
 	_build_checkpoint_visuals(circuit_root)
 	_build_finish_line(circuit_root, definition)
+	await get_tree().process_frame
+	if scenery_root != null:
+		var scenery_apply_result: Dictionary = SceneryBuilder.apply_pending_transforms(scenery_root)
+		if not scenery_apply_result.get("valid", false):
+			_fail_preview("Scenery transform materialization failed: " + str(scenery_apply_result.get("errors", [])))
+			return
+		scenery_root.visible = true
 	set_meta("preview_valid", true)
 	set_meta("route_id", definition["route_id"])
 	set_meta("route_length_metres", anchors["route_length"])
