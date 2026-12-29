@@ -1,5 +1,10 @@
 # E.V.O. hosted worker reliability and recovery
 
+
+### Fail-closed registration and queue startup
+
+A worker must complete its instance-registry heartbeat before it may claim any command. The control process awaits the heartbeat sender's initial readiness promise; a missing RPC, schema-cache mismatch, authorization failure or registry outage therefore prevents queue startup. Hosted controllers never fall back to legacy unscoped claim, lease-renewal or completion RPCs. This is intentional: deploying the worker code before the instance-owned migrations is a safe outage, not a reason to weaken per-instance capability routing or lease ownership. Apply and verify the registry and instance-owned lease migrations before enabling the updated hosted worker against production queue traffic.
+
 ## Current execution model (verified against main)
 
 The hosted controller is a bounded GitHub Actions worker, not a persistent daemon:
