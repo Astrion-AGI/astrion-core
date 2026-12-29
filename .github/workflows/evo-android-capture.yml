@@ -15,7 +15,7 @@ jobs:
   android-debug-build:
     runs-on: ubuntu-latest
     env:
-      ANDROID_SIGNING_STORE_FILE: ${{ runner.temp }}/astrion-evo-release.p12
+      ANDROID_SIGNING_STORE_FILE: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 != '' && format('{0}/astrion-evo-release.p12', runner.temp) || '' }}
       ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
       ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
       ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
