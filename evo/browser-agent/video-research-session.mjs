@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { runResearchSession } from "./research-session.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 import {
@@ -173,7 +174,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       }, time);
       const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
       if (!bytes || bytes.length < 100 || bytes.length > 1_000_000) continue;
-      frames.push({ timeSeconds: Number(actualTime.toFixed(2)), dataUrl: "data:image/jpeg;base64," + bytes.toString("base64") });
+      frames.push({ timeSeconds: Number(actualTime.toFixed(2)), sha256: createHash("sha256").update(bytes).digest("hex"), dataUrl: "data:image/jpeg;base64," + bytes.toString("base64") });
     } catch {
       // A protected, unavailable or non-seekable player is not bypassed.
     }
@@ -276,6 +277,7 @@ export async function runVideoResearchSession({
       if (captionResult.transcript) transcripts.push({
         videoUrl: finalVideoUrl.href,
         language: selectedCaptionTrack?.languageCode || "unknown",
+        sha256: createHash("sha256").update(captionResult.transcript.text, "utf8").digest("hex"),
         text: captionResult.transcript.text,
         segments: captionResult.transcript.segments.slice(0, 100)
       });
@@ -296,6 +298,33 @@ export async function runVideoResearchSession({
   const analysis = videos.length && (transcripts.length || frames.length)
     ? await requestFreeVisionAnalysis({ prompt, frames, env, fetchImpl })
     : { status: "insufficient_media", analysis: null, message: "No accessible transcript or playable video frames were found." };
+  const evidenceManifest = {
+    version: 1,
+    hashAlgorithm: "sha256",
+    items: [
+      ...videos.map((video, index) => ({
+        id: "video-metadata-" + (index + 1),
+        type: "video_metadata",
+        sourceUrl: video.url,
+        sha256: createHash("sha256").update(JSON.stringify(video), "utf8").digest("hex")
+      })),
+      ...transcripts.map((transcript, index) => ({
+        id: "transcript-" + (index + 1),
+        type: "transcript",
+        sourceUrl: transcript.videoUrl,
+        language: transcript.language,
+        sha256: transcript.sha256,
+        segmentCount: transcript.segments.length
+      })),
+      ...frameSets.flatMap((set, videoIndex) => set.frames.map((frame, frameIndex) => ({
+        id: "frame-" + (videoIndex + 1) + "-" + (frameIndex + 1),
+        type: "video_frame",
+        sourceUrl: set.videoUrl,
+        timestampSeconds: frame.timeSeconds,
+        sha256: frame.sha256
+      })))
+    ]
+  };
   return {
     product: "ASTRION E.V.O. Video Gameplay Research",
     completedAt: new Date().toISOString(),
@@ -303,7 +332,8 @@ export async function runVideoResearchSession({
     discovery: { pagesVisited: discovery.limits?.pagesVisited || 0, candidateVideos: candidateUrls.length, selectedVideos: videos.length },
     videos,
     transcripts,
-    frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length })),
+    frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256 })) })),
+    evidenceManifest,
     analysis,
     tasks: analysis.analysis?.tasks || [],
     errors,
