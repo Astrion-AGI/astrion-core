@@ -377,3 +377,11 @@
 - Wet patches reduce the available braking limit, causing earlier/stronger predictive deceleration rather than applying dry-road stopping assumptions.
 - Reuse the same local grip sample for the rival's corner/tire calculations to avoid redundant surface sampling.
 - Added a deterministic regression comparing dry and low-grip traffic braking.
+
+
+## 2026-12-28 — AI reaction-aware traffic braking
+- Extended AI traffic stopping-distance planning with a bounded 0.65-second perception/reaction window before physical deceleration.
+- Preserved the existing safety buffer and braking-limit model; callers can set reaction time to zero for the pure physical stopping-distance baseline.
+- Added deterministic regressions for the zero-reaction baseline, positive reaction distance and speed scaling.
+- This is a conservative AI-only safety improvement; player vehicle handling is unchanged.
+- Validation is pending the Racing CI workflow on the stacked feature branch.

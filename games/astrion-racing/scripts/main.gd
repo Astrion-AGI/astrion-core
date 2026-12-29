@@ -624,10 +624,14 @@ static func calculate_ai_overtake_bonus(gap_ahead: float, lane_gap: float, pass_
 	var commitment := 1.0 / clampf(pass_patience, 0.75, 1.25)
 	return clampf((10.0 - gap_ahead) / 10.0 * 1.8 * commitment, 0.0, 2.2)
 
-static func calculate_ai_traffic_braking_distance(closing_speed: float, braking_limit: float, safety_buffer: float = 2.5) -> float:
+static func calculate_ai_traffic_braking_distance(closing_speed: float, braking_limit: float, safety_buffer: float = 2.5, reaction_time: float = 0.65) -> float:
+	# Include the distance travelled during the driver's perception/reaction window,
+	# then add physical stopping distance and a fixed body-clearance buffer.
 	if closing_speed <= 0.0 or braking_limit <= 0.0:
 		return 0.0
-	return closing_speed * closing_speed / (2.0 * braking_limit) + maxf(safety_buffer, 0.0)
+	var reaction_distance := closing_speed * clampf(reaction_time, 0.0, 1.5)
+	var stopping_distance := closing_speed * closing_speed / (2.0 * braking_limit)
+	return reaction_distance + stopping_distance + maxf(safety_buffer, 0.0)
 
 static func calculate_ai_traffic_brake(gap_ahead: float, lane_gap: float, closing_speed: float, braking_limit: float = 9.0, safety_buffer: float = 2.5) -> float:
 	# Scale the look-ahead to relative stopping distance so fast approaches are detected early.
@@ -2914,7 +2918,7 @@ func _get_race_gap_text() -> String:
 	if not race_started or race_finished or speed < 2.0:
 		return "GAP --"
 	var local_radius := maxf(Vector3(-TRACK_RADIUS_X * sin(track_angle - PI * 0.5), 0.0, TRACK_RADIUS_Z * cos(track_angle - PI * 0.5)).length(), 1.0)
-	return format_nearest_race_gap(track_angle, opponent_angles, speed, local_radius)
+	return format_nearest_race_gap(track_angle, opponent_angles, speed, local_radius, opponent_actual_speeds)
 
 func _add_ellipsoid_part(parent: Node3D, part_name: String, size: Vector3, position: Vector3, color: Color, roughness: float, metallic: float = 0.0) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
@@ -3686,18 +3690,23 @@ static func format_sector_delta(live_time: float, best_time: float) -> String:
 	var sign := "+" if delta >= 0.0 else "-"
 	return sign + ("%.2f" % absf(delta))
 
-static func format_nearest_race_gap(player_angle: float, rival_angles: Array[float], reference_speed: float, local_radius: float) -> String:
+static func format_nearest_race_gap(player_angle: float, rival_angles: Array[float], reference_speed: float, local_radius: float, rival_speeds: Array[float] = []) -> String:
 	var nearest_ahead_gap := INF
+	var nearest_ahead_speed := reference_speed
 	var nearest_behind_gap := INF
 	var safe_radius := maxf(local_radius, 1.0)
-	for rival_angle in rival_angles:
-		var signed_gap := (rival_angle - player_angle) * safe_radius
-		if signed_gap > 0.0:
-			nearest_ahead_gap = minf(nearest_ahead_gap, signed_gap)
+	for rival_index in range(rival_angles.size()):
+		var signed_gap := (rival_angles[rival_index] - player_angle) * safe_radius
+		if signed_gap > 0.0 and signed_gap < nearest_ahead_gap:
+			nearest_ahead_gap = signed_gap
+			if rival_index < rival_speeds.size():
+				nearest_ahead_speed = rival_speeds[rival_index]
 		elif signed_gap < 0.0:
 			nearest_behind_gap = minf(nearest_behind_gap, absf(signed_gap))
 	if nearest_ahead_gap < INF:
-		return "GAP " + format_race_gap(nearest_ahead_gap, reference_speed)
+		# A time gap to the car ahead uses that car's speed; a leader's gap to a
+		# trailing rival uses the player's own speed as the reference.
+		return "GAP " + format_race_gap(nearest_ahead_gap, nearest_ahead_speed)
 	if nearest_behind_gap < INF:
 		return "LEAD " + format_race_gap(nearest_behind_gap, reference_speed)
 	return "GAP LEAD"
