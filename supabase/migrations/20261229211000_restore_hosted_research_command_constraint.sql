@@ -16,7 +16,8 @@ ALTER TABLE private.evo_control_commands
       'browser_health',
       'engineering_task_create','engineering_task_get','engineering_task_read',
       'engineering_task_transition','engineering_task_attach','engineering_task_approve',
-      'github_dispatch_racing_proposal','github_racing_proposal_status'
+      'github_dispatch_racing_proposal','github_racing_proposal_status',
+      'dmp_start','dmp_resume','dmp_status'
     ]::text[])
     OR (
       command = ANY (ARRAY['workspace_apply','workspace_test']::text[])
@@ -26,4 +27,4 @@ ALTER TABLE private.evo_control_commands
 
 COMMENT ON CONSTRAINT evo_control_commands_command_check
   ON private.evo_control_commands IS
-  'Finite E.V.O. command allowlist. Includes bounded hosted research and video research; workspace apply/test rows may persist only in terminal states.';
+  'Finite E.V.O. command allowlist. Includes bounded hosted research, video research and owner-authorized DMP commands; workspace apply/test rows may persist only in terminal states.';
