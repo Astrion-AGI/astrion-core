@@ -279,7 +279,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          ASTRION_TRACK_ID="astrion-harbourline-grand-prix-v1" godot --headless --path games/astrion-racing --script res://tests/harbourline_playable_regression.gd 2>&1 | tee /tmp/godot-harbourline-race.log
+          timeout 30s env ASTRION_TRACK_ID="astrion-harbourline-grand-prix-v1" godot --headless --path games/astrion-racing --script res://tests/harbourline_playable_regression.gd 2>&1 | tee /tmp/godot-harbourline-race.log
           godot_status=${PIPESTATUS[0]}
           if [ "$godot_status" -ne 0 ]; then
             echo "::error::Harbourline playable race regression exited with status $godot_status"
