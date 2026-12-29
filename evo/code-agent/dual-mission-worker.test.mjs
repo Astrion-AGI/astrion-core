@@ -505,3 +505,67 @@ test("DMP recovery rotates across owners before taking a second sprint from one 
   ], 5).length, 1);
   assert.throws(() => selectFairActiveDmpSprintRows([], 0), /between 1 and 10/);
 });
+
+test("active DMP recovery admits two fair sprints concurrently and never exceeds its configured bound", async () => {
+  const sprintRows = ["parallel-1", "parallel-2", "parallel-3"].map((id, index) => {
+    const snapshot = createDualMissionSprint({
+      sprintId: id, ownerId: owner, maxConcurrency: 2,
+      createdAt: new Date(now + index).toISOString(),
+      founderMission: { missionId: id + "-founder", tasks: [
+        { taskId: id + "-founder-task", kind: "founder_task", objective: "Founder task." }
+      ] },
+      agentImprovementMission: { missionId: id + "-agent", tasks: [
+        { taskId: id + "-agent-task", kind: "agent_task", objective: "Agent task.", agentRole: "EVO" }
+      ] }
+    });
+    return { requested_by: owner, revision: 0, snapshot };
+  });
+  const rows = new Map(sprintRows.map(row => [row.snapshot.sprintId, structuredClone(row)]));
+  const store = {
+    async listActive() { return [...rows.values()].map(row => structuredClone(row)); },
+    async get(id, ownerId) {
+      const row = rows.get(id);
+      if (!row || ownerId !== owner) throw new Error("not found for this owner");
+      return structuredClone(row);
+    },
+    async save(next, expectedRevision, ownerId) {
+      const row = rows.get(next.sprintId);
+      if (!row || ownerId !== owner || row.revision !== expectedRevision) throw new Error("DMP sprint revision conflict");
+      const saved = { requested_by: owner, revision: next.revision, snapshot: structuredClone(next) };
+      rows.set(next.sprintId, saved);
+      return structuredClone(saved);
+    }
+  };
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let signalStarted;
+  const started = new Promise(resolve => { signalStarted = resolve; });
+  const startedSprints = new Set();
+  const handler = async (_task, context) => {
+    startedSprints.add(context.sprintId);
+    if (startedSprints.size >= 2) signalStarted();
+    await gate;
+    return { status: "blocked", message: "Bounded concurrency test." };
+  };
+  const run = runActiveDmpSprints({
+    guardianReviewer: testGuardianReviewer, store, workerId: "dmp-parallel-recovery",
+    capabilityRegistry, guardianAuditStore: { async verify(){ return { valid: true, count: 0 }; } },
+    handlers: { founder_task: handler, agent_task: handler },
+    maxSprintsPerCycle: 3, maxConcurrentSprints: 2, maxClaims: 2, now
+  });
+  const admitted = await Promise.race([started.then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 1500))]);
+  assert.equal(admitted, true, "two separate sprints should start before either is released");
+  assert.equal(startedSprints.size, 2, "third sprint must wait for a concurrency slot");
+  release();
+  const result = await run;
+  assert.equal(result.scanned, 3);
+  assert.equal(result.processed, 3);
+  assert.deepEqual(result.outcomes.map(item => item.sprintId), ["parallel-1", "parallel-2", "parallel-3"]);
+});
+
+test("active DMP recovery validates the bounded concurrent-sprint limit", async () => {
+  await assert.rejects(() => runActiveDmpSprints({
+    guardianReviewer: testGuardianReviewer, store: { listActive: async () => [] },
+    workerId: "worker", handlers: {}, maxConcurrentSprints: 5
+  }), /concurrent sprint limit/);
+});
