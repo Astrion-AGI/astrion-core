@@ -9,6 +9,8 @@ A dedicated, lightweight Godot inspection scene for the existing CC0 Spectral GT
 - Front / Side / Rear / Top: jump directly to a useful inspection angle.
 - X-Ray Detail: hide the exterior shell, roof, doors, hood and glass to reveal the cockpit, engine bay, suspension and brake hardware; Restore Body returns the exterior.
 - Detail Zoom / Fit Car: move into a closer inspection distance while preserving the current viewing angle, then restore the previous framing.
+- Open / Close Doors: animate both door pivots outward together to expose the cockpit, then return them to their closed position.
+- Open / Close Hood: animate the service hood on its hinge to expose the front service area, then close it.
 - Step View 90°: jump to the next quarter-turn for deliberate angle inspection.
 - Auto Rotate: slow continuous orbit.
 - Reset View: restore the presentation angle and camera distance.
@@ -39,4 +41,4 @@ The bundled hero asset is already authored as separate named meshes, not one und
 - **Mechanical systems:** front/rear subframes, upper/lower control arms, toe links, dampers and caps, coil springs, brake lines, engine-bay core and cover, intake runners, twin turbo components, radiator core and fins.
 - **Lighting and identity:** separate headlight housings, main lamps and LED elements, tail-light housings, bars and accents, side/rear badges and rear plate details.
 
-The X-Ray Detail control selectively hides the exterior shell, glazing and selected panels so the existing cockpit and mechanical assemblies can be inspected. Detail Zoom provides a closer camera distance while preserving the current angle. Further work will refine component-specific close-up framing, functional animation and material detail.
+The X-Ray Detail control selectively hides the exterior shell, glazing and selected panels so the existing cockpit and mechanical assemblies can be inspected. The door and hood controls animate the actual named pivot nodes in the bundled GLB; they do not use a separate placeholder model. Detail Zoom provides a closer camera distance while preserving the current angle. Further work will refine component-specific close-up framing, functional animation and material detail.
