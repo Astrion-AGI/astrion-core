@@ -31,6 +31,11 @@ func _capture_studio() -> void:
 		quit(1)
 		return
 
+	if studio.doors_open or studio.hood_open or studio.detail_zoomed:
+		push_error("ASTRION car studio render failed: default showroom pose must be closed and fitted.")
+		quit(1)
+		return
+
 	if not requested_size.is_empty():
 		studio._toggle_focus_panel()
 		await process_frame
@@ -85,6 +90,43 @@ func _capture_studio() -> void:
 		push_error("ASTRION car studio render failed: the frame is dark or the red hero finish is not visibly rendered.")
 		quit(1)
 		return
+
+	for view_name in ["front", "side", "rear", "top"]:
+		studio.call("_set_view", view_name)
+		if view_name == "front" and studio.camera.position.z >= studio.camera_target.z:
+			push_error("ASTRION car studio render failed: FRONT preset is not looking toward the vehicle nose.")
+			quit(1)
+			return
+		if view_name == "side" and studio.camera.position.x <= studio.camera_target.x:
+			push_error("ASTRION car studio render failed: SIDE preset is not a side-on view.")
+			quit(1)
+			return
+		if view_name == "rear" and studio.camera.position.z <= studio.camera_target.z:
+			push_error("ASTRION car studio render failed: REAR preset is not looking toward the vehicle tail.")
+			quit(1)
+			return
+		await process_frame
+		await process_frame
+		var view_image: Image = root.get_viewport().get_texture().get_image()
+		if view_image == null or view_image.is_empty():
+			push_error("ASTRION car studio render failed: empty " + view_name + " view.")
+			quit(1)
+			return
+		var view_red_samples := 0
+		for y in range(0, view_image.get_height(), SAMPLE_STEP):
+			for x in range(0, view_image.get_width(), SAMPLE_STEP):
+				var pixel := view_image.get_pixel(x, y)
+				if pixel.r > 0.16 and pixel.r > pixel.g * 1.25 and pixel.r > pixel.b * 1.15:
+					view_red_samples += 1
+		if view_red_samples < 10:
+			push_error("ASTRION car studio render failed: " + view_name + " view lost the Inferno Red hero car.")
+			quit(1)
+			return
+		var view_path: String = capture_path.get_basename() + "-" + view_name + ".png"
+		if view_image.save_png(view_path) != OK:
+			push_error("ASTRION car studio render failed to save " + view_name + " view.")
+			quit(1)
+			return
 
 	print("ASTRION INFERNO RED car studio visual smoke test passed.")
 	studio.queue_free()

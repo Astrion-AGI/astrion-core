@@ -473,8 +473,7 @@ jobs:
         with:
           name: astrion-inferno-red-car-studio
           path: |
-            build/astrion-inferno-red-car-studio.png
-            build/astrion-inferno-red-car-studio-mobile.png
+            build/astrion-inferno-red-car-studio*.png
           if-no-files-found: error
           retention-days: 7
 
