@@ -201,11 +201,15 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
     duration: Number(video.duration),
     currentTime: Number(video.currentTime),
     readyState: Number(video.readyState),
+    networkState: Number(video.networkState),
+    videoWidth: Number(video.videoWidth),
+    videoHeight: Number(video.videoHeight),
+    currentSrcHost: (() => { try { return new URL(video.currentSrc).hostname; } catch { return ""; } })(),
     seekableCount: Number(video.seekable.length),
     paused: Boolean(video.paused)
   })).catch(() => null);
   if (!state) return [];
-  if (state.readyState < 2 || state.networkState === 0 || state.videoWidth === 0) {
+  if (state.readyState < 2 || state.networkState === 0 || state.videoWidth === 0 || state.videoHeight === 0) {
     // A YouTube page can expose player metadata before its media element has
     // a source. A real click on YouTube's own play control starts the public
     // player without bypassing any access control or downloading the stream.
@@ -232,11 +236,15 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       duration: Number(video.duration),
       currentTime: Number(video.currentTime),
       readyState: Number(video.readyState),
+      networkState: Number(video.networkState),
+      videoWidth: Number(video.videoWidth),
+      videoHeight: Number(video.videoHeight),
+      currentSrcHost: (() => { try { return new URL(video.currentSrc).hostname; } catch { return ""; } })(),
       seekableCount: Number(video.seekable.length),
       paused: Boolean(video.paused)
     })).catch(() => null);
   }
-  if (!state || state.readyState < 2) return [];
+  if (!state || state.readyState < 2 || state.networkState === 0 || state.videoWidth === 0 || state.videoHeight === 0) return [];
   const times = isLive || state.seekableCount < 1
     ? [state.currentTime]
     : sampleVideoFrameTimes(durationSeconds || state.duration, maxFrames);
@@ -264,7 +272,13 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       }, time);
       const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
       if (!bytes || bytes.length < 100 || bytes.length > 1_000_000) continue;
-      frames.push({ timeSeconds: Number(actualTime.toFixed(2)), sha256: createHash("sha256").update(bytes).digest("hex"), dataUrl: "data:image/jpeg;base64," + bytes.toString("base64") });
+      const decoded = await locator.evaluate(video => ({
+        width: Number(video.videoWidth), height: Number(video.videoHeight),
+        readyState: Number(video.readyState), networkState: Number(video.networkState),
+        currentSrcHost: (() => { try { return new URL(video.currentSrc).hostname; } catch { return ""; } })()
+      })).catch(() => null);
+      if (!decoded || decoded.readyState < 2 || decoded.networkState === 0 || decoded.width < 2 || decoded.height < 2) continue;
+      frames.push({ timeSeconds: Number(actualTime.toFixed(2)), width: decoded.width, height: decoded.height, sourceHost: decoded.currentSrcHost, sha256: createHash("sha256").update(bytes).digest("hex"), dataUrl: "data:image/jpeg;base64," + bytes.toString("base64") });
     } catch {
       // A protected, unavailable or non-seekable player is not bypassed.
     }
