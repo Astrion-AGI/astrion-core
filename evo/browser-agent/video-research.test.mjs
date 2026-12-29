@@ -16,6 +16,12 @@ test("recognizes supported YouTube video URL forms and rejects non-public URLs",
   assert.equal(parseVideoTarget("https://youtube.com/watch?v=bad"), null);
 });
 
+test("recognizes direct public HLS and DASH manifest URLs", () => {
+  assert.equal(parseVideoTarget("https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8")?.platform, "hls");
+  assert.equal(parseVideoTarget("https://media.example.org/race/manifest.mpd")?.platform, "dash");
+  assert.equal(parseVideoTarget("http://media.example.org/race/manifest.m3u8"), null);
+});
+
 test("recognizes Twitch channels, VODs and clips", () => {
   assert.deepEqual(parseVideoTarget("https://www.twitch.tv/videos/123456789"), {
     platform: "twitch", kind: "vod", id: "123456789", canonicalUrl: "https://www.twitch.tv/videos/123456789"
