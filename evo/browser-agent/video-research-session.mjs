@@ -302,8 +302,8 @@ export async function runVideoResearchSession({
   if (!context || typeof context.newPage !== "function") throw new Error("A live E.V.O. browser context is required.");
   const cleanQuery = String(query || "").trim().slice(0, 180);
   const cleanTarget = String(targetUrl || "").trim().slice(0, 2048);
-  if (!cleanQuery && !cleanTarget) throw new Error("Enter a racing-game topic or a public YouTube/Twitch URL.");
-  if (cleanTarget && !parseVideoTarget(cleanTarget)) throw new Error("The direct URL must be a supported public YouTube or Twitch video, clip or channel.");
+  if (!cleanQuery && !cleanTarget) throw new Error("Enter a research topic or a supported public video URL.");
+  if (cleanTarget && !parseVideoTarget(cleanTarget)) throw new Error("The direct URL must be a supported public video page or direct HTML5 video file.");
   const limit = Math.max(1, Math.min(2, Math.trunc(Number(maxVideos) || 2)));
   const searchQuery = cleanQuery ? buildVideoResearchQuery(cleanQuery) : "";
   const discovery = await discover({
@@ -341,7 +341,7 @@ export async function runVideoResearchSession({
     try {
       const response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
       const finalVideoUrl = validateUrl(page.url());
-      if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) throw new Error("Video page redirected outside the supported public YouTube/Twitch URL set.");
+      if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) throw new Error("Video page redirected outside the supported public video URL set.");
       await assertPublicResolution(finalVideoUrl.hostname);
       await page.waitForTimeout?.(900);
       const initialSignals = await readPageSignals(page);
@@ -466,6 +466,6 @@ export async function runVideoResearchSession({
     analysis,
     tasks: analysis.analysis?.tasks || [],
     errors,
-    warning: "Public video metadata, captions and selected frames are research evidence only. If watch-page player metadata is unavailable, E.V.O. may use YouTube oEmbed metadata and the official privacy-enhanced embed as a bounded frame fallback. If frames remain unavailable, an official thumbnail may be analyzed as a separately labeled thumbnail, never as a sampled video frame. Blocked players are not bypassed. No login, CAPTCHA bypass, downloads, chat interaction, stream recording, copying of protected assets, or automatic code changes occur. Vision analysis uses only an explicitly confirmed free OpenRouter model; no paid fallback is attempted."
+    warning: "Public video metadata, captions and selected frames are research evidence only. E.V.O. recognizes public YouTube, Twitch, Vimeo, Dailymotion, TikTok, Instagram, Facebook, X, Rumble, Streamable, PeerTube-style pages and direct HTML5 video files. Native HTML5 video and embedded player frames are sampled only when the public page exposes a playable video element. If watch-page player metadata is unavailable, E.V.O. may use YouTube oEmbed metadata and the official privacy-enhanced embed as a bounded frame fallback. If frames remain unavailable, an official thumbnail may be analyzed as a separately labeled thumbnail, never as a sampled video frame. Blocked players are not bypassed. No login, CAPTCHA bypass, downloads, chat interaction, stream recording, copying of protected assets, or automatic code changes occur. Vision analysis uses only an explicitly confirmed free OpenRouter model; no paid fallback is attempted."
   };
 }
