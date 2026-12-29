@@ -15,12 +15,14 @@ on:
       - ".github/workflows/evo-browser-agent.yml"
       - ".github/workflows/evo-remote-browser-worker.yml"
       - ".devcontainer/**"
+      - "evo/code-agent/live-racing-workflow.test.mjs"
   pull_request:
     paths:
       - "evo/browser-agent/**"
       - ".github/workflows/evo-browser-agent.yml"
       - ".github/workflows/evo-remote-browser-worker.yml"
       - ".devcontainer/**"
+      - "evo/code-agent/live-racing-workflow.test.mjs"
 
 permissions:
   contents: read

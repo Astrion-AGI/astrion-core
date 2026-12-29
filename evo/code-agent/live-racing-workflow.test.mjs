@@ -11,6 +11,8 @@ test("live Racing proposal workflow pins supported actions and confirms free-onl
   }
   assert.ok(workflow.includes("feat/racing-route-race-progress"));
   assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /schedule:/);
+  assert.ok(workflow.includes("cron: \"0 */6 * * *\""));
   assert.match(workflow, /objective:/);
   assert.match(workflow, /ASTRION_RACING_OBJECTIVE:/);
   assert.match(workflow, /contents: read/);

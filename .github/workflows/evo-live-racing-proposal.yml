@@ -9,6 +9,9 @@ on:
       - feat/racing-route-race-progress
     paths:
       - "games/astrion-racing/**"
+  # Four bounded free-tier review cycles per day; local provider caps remain enforced.
+  schedule:
+    - cron: "0 */6 * * *"
   workflow_dispatch:
     inputs:
       source_ref:
