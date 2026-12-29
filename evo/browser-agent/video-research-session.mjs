@@ -53,7 +53,7 @@ async function readPageSignals(page) {
     };
   });
   const childSignals = [];
-  for (const frame of (page.frames?.() || []).slice(1, 7)) {
+  for (const frame of (page.frames?.() || []).slice(1, 12)) {
     const child = await frame.evaluate(() => {
       const video = document.querySelector("video");
       const tracks = video ? [...video.querySelectorAll("track")].map(track => ({
@@ -365,7 +365,8 @@ export async function runVideoResearchSession({
         publishedAt: youtube?.publishedAt || "",
         isLive: Boolean(youtube?.isLive || Number(signals.videoState?.duration) === Infinity),
         thumbnail: signals.image || signals.oembed?.thumbnail_url || "",
-        captionLanguages: (youtube?.captionTracks || []).map(track => ({ languageCode: track.languageCode, name: track.name }))
+        captionLanguages: (youtube?.captionTracks || []).map(track => ({ languageCode: track.languageCode, name: track.name })),
+        playerDiagnostics: { videoState: signals.videoState, iframeCount: page.frames?.().length || 1, frameUrls: (page.frames?.() || []).slice(0, 12).map(frame => String(frame.url()).slice(0, 240)) }
       };
       let captionResult = { status: "not_available", transcript: null };
       const selectedCaptionTrack = selectPreferredCaptionTrack(youtube?.captionTracks || []) || (
