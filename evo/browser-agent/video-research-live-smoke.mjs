@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
-import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs";
+import { validatePublicUrl, assertPublicResolution, isBrowserInternalUrl } from "./network-policy.mjs";
 import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
 
@@ -24,7 +24,9 @@ try {
   });
   await context.route("**/*", async route => {
     try {
-      const url = validatePublicUrl(route.request().url());
+      const rawUrl = route.request().url();
+      if (isBrowserInternalUrl(rawUrl)) return route.continue();
+      const url = validatePublicUrl(rawUrl);
       await assertPublicResolution(url.hostname);
       await route.continue();
     } catch {
