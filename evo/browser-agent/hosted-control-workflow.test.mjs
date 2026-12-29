@@ -12,9 +12,13 @@ test("production hosted control worker requires explicit owner activation before
 
 test("production Groq credentials and Codespace provisioning require separate free-provider confirmation", async () => {
   const workflow = await readFile(new URL("../../.github/workflows/evo-hosted-control-worker.yml", import.meta.url), "utf8");
-  assert.ok(workflow.includes("if: steps.guard.outputs.ready == 'true' && vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true'"));
+  assert.ok(workflow.includes("if: steps.guard.outputs.ready == 'true'"));
+  assert.ok(workflow.includes('no explicitly confirmed free provider is configured.'));
+  assert.ok(workflow.includes("GEMINI_FREE_CONFIRMED: ${{ secrets.ASTRION_GEMINI_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_GEMINI_FREE_TIER_CONFIRMED }}"));
   assert.ok(workflow.includes("vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_GROQ_API_KEY || ''"));
   assert.ok(workflow.includes("ASTRION_EVO_FREE_PROVIDER_CONFIRMED:"));
+  assert.ok(workflow.includes("ASTRION_GEMINI_API_KEY: ${{ secrets.ASTRION_GEMINI_API_KEY }}"));
+  assert.ok(workflow.includes("ASTRION_GEMINI_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_GEMINI_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_GEMINI_FREE_TIER_CONFIRMED == 'true' && 'true' || 'false' }}"));
 });
 
 

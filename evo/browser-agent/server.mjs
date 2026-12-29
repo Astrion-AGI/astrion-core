@@ -17,7 +17,8 @@ import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
-import { buildGameplayAnalysisPrompt, requestFreeVisionAnalysis } from "./video-research.mjs";
+import { buildGameplayAnalysisPrompt, requestFreeVisionAnalysis, parseVideoTarget } from "./video-research.mjs";
+import { requestGeminiYoutubeAnalysis } from "./gemini-video-analysis.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
@@ -630,6 +631,25 @@ const server = http.createServer(async (req, res) => {
         throw error;
       }
       videoResearchRequests.push(now);
+      const directTarget = parseVideoTarget(input.targetUrl || "");
+      if (process.env.ASTRION_EVO_TEST_MODE !== "true" && !input.frameEvidence && directTarget?.platform === "youtube" && directTarget.kind === "video") {
+        const gemini = await requestGeminiYoutubeAnalysis({
+          targetUrl: directTarget.canonicalUrl,
+          query: input.query || "",
+          env: process.env
+        });
+        if (gemini.status !== "not_configured") {
+          return json(res, 200, {
+            product: "ASTRION E.V.O. ERA — YouTube Video Intelligence",
+            source: "gemini_youtube_url",
+            query: input.query || "",
+            video: { platform: "youtube", url: directTarget.canonicalUrl, title: gemini.analysis?.title || "", accessStatus: gemini.status },
+            analysis: gemini,
+            evidencePolicy: "Gemini observations and timestamps are model-attested, not independently verified frame-level evidence.",
+            completedAt: new Date().toISOString()
+          });
+        }
+      }
       await ensureBrowser();
       const result = await runVideoResearchSession({
         context,

@@ -44,6 +44,21 @@ jobs:
             echo "Hosted control worker disabled by default or missing required credentials; no queue is claimed."
           fi
 
+      - name: Report Gemini ERA readiness without exposing credentials
+        if: steps.guard.outputs.ready == 'true'
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.ASTRION_GEMINI_API_KEY }}
+          GEMINI_FREE_CONFIRMED: ${{ secrets.ASTRION_GEMINI_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_GEMINI_FREE_TIER_CONFIRMED }}
+        run: |
+          if [[ -n "${GEMINI_API_KEY:-}" && "${GEMINI_FREE_CONFIRMED:-}" == "true" ]]; then
+            echo "Gemini ERA readiness: API key present and free-tier confirmation enabled."
+          elif [[ -n "${GEMINI_API_KEY:-}" ]]; then
+            echo "Gemini ERA readiness: API key present; free-tier confirmation is not enabled."
+          else
+            echo "Gemini ERA readiness: API key is not configured; direct YouTube analysis remains disabled."
+          fi
+
       - name: Probe existing GitHub Codespaces usage visibility (fail closed)
         if: steps.guard.outputs.ready == 'true'
         shell: bash
@@ -109,7 +124,7 @@ jobs:
       # keep the hosted queue consumer alive instead of aborting this run.
       - name: Provision protected E.V.O. browser runtime in the Codespace
         continue-on-error: true
-        if: steps.guard.outputs.ready == 'true' && vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true'
+        if: steps.guard.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
           CODESPACE: probable-space-goggles-r7v5gv79wpq5c55qw
@@ -117,6 +132,8 @@ jobs:
           SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
           GROQ_API_KEY: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_GROQ_API_KEY || '' }}
           OPENROUTER_API_KEY: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_OPENROUTER_API_KEY || '' }}
+          GEMINI_API_KEY: ${{ secrets.ASTRION_GEMINI_API_KEY }}
+          GEMINI_FREE_CONFIRMED: ${{ secrets.ASTRION_GEMINI_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_GEMINI_FREE_TIER_CONFIRMED == 'true' && 'true' || 'false' }}
           CLOD_API_KEY: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_CLOD_API_KEY || '' }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && secrets.ASTRION_CLOUDFLARE_API_TOKEN || '' }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID || '' }}
@@ -129,8 +146,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "${GH_TOKEN:-}" || -z "${SUPABASE_URL:-}" || -z "${SUPABASE_BACKEND_KEY:-}" || -z "${GROQ_API_KEY:-}" ]]; then
+          if [[ -z "${GH_TOKEN:-}" || -z "${SUPABASE_URL:-}" || -z "${SUPABASE_BACKEND_KEY:-}" ]]; then
             echo "E.V.O. browser provisioning skipped: a required protected credential is unavailable."
+            exit 0
+          fi
+          if ! { [[ -n "${GROQ_API_KEY:-}" && "${PROVIDERS_FREE_CONFIRMED:-}" == "true" ]] || [[ -n "${GEMINI_API_KEY:-}" && "${GEMINI_FREE_CONFIRMED:-}" == "true" ]]; }; then
+            echo "E.V.O. browser provisioning skipped: no explicitly confirmed free provider is configured."
             exit 0
           fi
           metadata="$(gh api "/user/codespaces/$CODESPACE")"
@@ -144,12 +165,14 @@ jobs:
             echo "E.V.O. browser provisioning deferred: Codespace is not already running; no automatic wake was attempted."
             exit 0
           fi
-          fingerprint="$(printf '%s\0' "$SUPABASE_URL" "$SUPABASE_BACKEND_KEY" "$GROQ_API_KEY" "$OPENROUTER_API_KEY" "$CLOD_API_KEY" "$CLOUDFLARE_API_TOKEN" "$CLOUDFLARE_ACCOUNT_ID" "$PROVIDERS_FREE_CONFIRMED" "$CLOUDFLARE_FREE_CONFIRMED" "$GROQ_MODEL" "$OPENROUTER_MODEL" "$CLOD_MODEL" "$CLOUDFLARE_MODEL" | sha256sum | awk '{print $1}')"
+          fingerprint="$(printf '%s\0' "$SUPABASE_URL" "$SUPABASE_BACKEND_KEY" "$GROQ_API_KEY" "$OPENROUTER_API_KEY" "$GEMINI_API_KEY" "$GEMINI_FREE_CONFIRMED" "$CLOD_API_KEY" "$CLOUDFLARE_API_TOKEN" "$CLOUDFLARE_ACCOUNT_ID" "$PROVIDERS_FREE_CONFIRMED" "$CLOUDFLARE_FREE_CONFIRMED" "$GROQ_MODEL" "$OPENROUTER_MODEL" "$CLOD_MODEL" "$CLOUDFLARE_MODEL" | sha256sum | awk '{print $1}')"
           {
             printf 'SUPABASE_URL=%q\n' "$SUPABASE_URL"
             printf 'SUPABASE_BACKEND_KEY=%q\n' "$SUPABASE_BACKEND_KEY"
             printf 'GROQ_API_KEY=%q\n' "$GROQ_API_KEY"
             printf 'OPENROUTER_API_KEY=%q\n' "$OPENROUTER_API_KEY"
+            printf 'GEMINI_API_KEY=%q\n' "$GEMINI_API_KEY"
+            printf 'GEMINI_FREE_CONFIRMED=%q\n' "$GEMINI_FREE_CONFIRMED"
             printf 'CLOD_API_KEY=%q\n' "$CLOD_API_KEY"
             printf 'CLOUDFLARE_API_TOKEN=%q\n' "$CLOUDFLARE_API_TOKEN"
             printf 'CLOUDFLARE_ACCOUNT_ID=%q\n' "$CLOUDFLARE_ACCOUNT_ID"
@@ -175,6 +198,8 @@ jobs:
             printf 'export ASTRION_SUPABASE_BACKEND_KEY=%q\n' "$SUPABASE_BACKEND_KEY"
             printf 'export ASTRION_GROQ_API_KEY=%q\n' "$GROQ_API_KEY"
             printf 'export ASTRION_OPENROUTER_API_KEY=%q\n' "$OPENROUTER_API_KEY"
+            printf 'export ASTRION_GEMINI_API_KEY=%q\n' "$GEMINI_API_KEY"
+            printf 'export ASTRION_GEMINI_FREE_TIER_CONFIRMED=%q\n' "$GEMINI_FREE_CONFIRMED"
             printf 'export ASTRION_CLOD_API_KEY=%q\n' "$CLOD_API_KEY"
             printf 'export ASTRION_CLOUDFLARE_API_TOKEN=%q\n' "$CLOUDFLARE_API_TOKEN"
             printf 'export ASTRION_CLOUDFLARE_ACCOUNT_ID=%q\n' "$CLOUDFLARE_ACCOUNT_ID"
@@ -224,6 +249,8 @@ jobs:
           ASTRION_EVO_PROVIDER: groq
           ASTRION_EVO_FREE_PROVIDER_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
           ASTRION_GROQ_FREE_TIER_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
+          ASTRION_GEMINI_API_KEY: ${{ secrets.ASTRION_GEMINI_API_KEY }}
+          ASTRION_GEMINI_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_GEMINI_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_GEMINI_FREE_TIER_CONFIRMED == 'true' && 'true' || 'false' }}
           ASTRION_GROQ_API_KEY: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_GROQ_API_KEY || '' }}
           ASTRION_GROQ_MODEL: openai/gpt-oss-20b
           ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
