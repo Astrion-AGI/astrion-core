@@ -68,5 +68,5 @@ jobs:
 
       - name: Exercise live public HTML5 video frame capture
         env:
-          EVO_VIDEO_SMOKE_URL: https://player.vimeo.com/video/76979871
+          EVO_VIDEO_SMOKE_URL: https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4
         run: node video-smoke.mjs
