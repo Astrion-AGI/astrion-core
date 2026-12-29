@@ -231,6 +231,7 @@ async function captureVimeoProgressiveFrames({
     const config = parseVimeoPlayerConfig(raw);
     if (!config) return { frames: [], config: null, reason: "public_config_unreadable" };
     if (!config.progressive.length && !config.hlsUrl) return { frames: [], config, reason: "no_public_playable_stream", progressiveCount: 0 };
+    if (config.drmProtected) return { frames: [], config, reason: "drm_protected_stream", progressiveCount: config.progressive.length, hasHls: Boolean(config.hlsUrl), hasDash: Boolean(config.dashUrl) };
     for (const candidate of config.progressive.slice(0, 4)) {
       let mediaUrl;
       try {
@@ -257,7 +258,7 @@ async function captureVimeoProgressiveFrames({
       try {
         hlsUrl = validateUrl(config.hlsUrl);
         await assertPublicResolution(hlsUrl.hostname);
-        hlsLibraryUrl = validateUrl("https://cdn.jsdelivr.net/npm/hls.js@1.6.15/dist/hls.min.js");
+        hlsLibraryUrl = validateUrl("https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js");
         await assertPublicResolution(hlsLibraryUrl.hostname);
         await page.setContent(
           '<!doctype html><html><head><meta name="referrer" content="origin"></head><body style="margin:0;background:#000"><video id="evo-vimeo-video" muted playsinline controls preload="auto" style="width:100%;height:100%;object-fit:contain"></video></body></html>',
