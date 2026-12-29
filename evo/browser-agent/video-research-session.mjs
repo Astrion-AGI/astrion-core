@@ -261,6 +261,18 @@ export async function runVideoResearchSession({
     await assertPublicResolution(safeUrl.hostname);
     const page = await context.newPage();
     if (typeof blockWebSockets === "function") blockWebSockets(page);
+    const networkFailures = [];
+    page.on?.("requestfailed", request => {
+      try {
+        const failedUrl = new URL(request.url());
+        networkFailures.push({
+          host: failedUrl.hostname,
+          path: failedUrl.pathname.slice(0, 120),
+          reason: String(request.failure()?.errorText || "request_failed").slice(0, 160)
+        });
+        if (networkFailures.length > 30) networkFailures.shift();
+      } catch {}
+    });
     try {
       const response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
       const finalVideoUrl = validateUrl(page.url());
@@ -306,7 +318,8 @@ export async function runVideoResearchSession({
         isLive: Boolean(youtube?.isLive || Number(signals.videoState?.duration) === Infinity),
         thumbnail: signals.image || "",
         captionLanguages: (youtube?.captionTracks || []).map(track => ({ languageCode: track.languageCode, name: track.name })),
-        playbackState: signals.videoState || null
+        playbackState: signals.videoState || null,
+        networkFailures
       };
       let captionResult = { status: "not_available", transcript: null };
       const selectedCaptionTrack = selectPreferredCaptionTrack(youtube?.captionTracks || []) || (
