@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import java.io.File
@@ -23,6 +24,7 @@ class CaptureService:Service(){
  private var display:VirtualDisplay?=null
  private var reader:ImageReader?=null
  private var count=0
+ private var lastCaptureAt=0L
  private val frames=mutableListOf<File>()
  private lateinit var thread:HandlerThread
  private lateinit var handler:Handler
@@ -37,6 +39,7 @@ class CaptureService:Service(){
   if(data==null){stopSelf();return START_NOT_STICKY}
   val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
   projection=manager.getMediaProjection(resultCode,data)
+  projection?.registerCallback(object:MediaProjection.Callback(){override fun onStop(){finishCapture()}},Handler(mainLooper))
   thread=HandlerThread("evo-screen-capture").apply{start()};handler=Handler(thread.looper)
   val metrics=resources.displayMetrics
   reader=ImageReader.newInstance(metrics.widthPixels,metrics.heightPixels,PixelFormat.RGBA_8888,3)
@@ -44,7 +47,8 @@ class CaptureService:Service(){
    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader?.surface,null,handler)
   reader?.setOnImageAvailableListener({source->
    val image=source.acquireLatestImage()?:return@setOnImageAvailableListener
-   try{if(count>=6)return@setOnImageAvailableListener
+   try{val now=SystemClock.elapsedRealtime();if(count>=6||now-lastCaptureAt<2500L)return@setOnImageAvailableListener
+    lastCaptureAt=now
     val plane=image.planes[0];val paddedWidth=image.width+(plane.rowStride-plane.pixelStride*image.width)/plane.pixelStride
     val padded=Bitmap.createBitmap(paddedWidth,image.height,Bitmap.Config.ARGB_8888);padded.copyPixelsFromBuffer(plane.buffer)
     val bitmap=Bitmap.createBitmap(padded,0,0,image.width,image.height);padded.recycle()
