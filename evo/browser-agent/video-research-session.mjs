@@ -236,6 +236,41 @@ async function captureDirectHlsFrames({
   }
 }
 
+async function captureDirectDashFrames({
+  context, manifestUrl, durationSeconds = 0, maxFrames = 3,
+  validateUrl, assertPublicResolution, blockWebSockets
+} = {}) {
+  let safeUrl;
+  try {
+    safeUrl = validateUrl(manifestUrl);
+    await assertPublicResolution(safeUrl.hostname);
+  } catch {
+    return { frames: [], durationSeconds: 0, reason: "direct_dash_url_rejected" };
+  }
+  const page = await context.newPage();
+  if (typeof blockWebSockets === "function") blockWebSockets(page);
+  if (typeof page.route === "function") {
+    await page.route("**/*", async route => {
+      try {
+        if (!["GET", "HEAD"].includes(route.request().method())) return route.abort();
+        const requestUrl = validateUrl(route.request().url());
+        await assertPublicResolution(requestUrl.hostname);
+        return route.continue();
+      } catch {
+        return route.abort();
+      }
+    });
+  }
+  try {
+    return await captureDashOnPage({
+      page, manifestUrl: safeUrl.href, durationSeconds, maxFrames,
+      validateUrl, assertPublicResolution
+    });
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
 async function captureDirectHtml5Frames({
   context, mediaUrl, maxFrames = 3, validateUrl, assertPublicResolution, blockWebSockets
 } = {}) {
@@ -349,6 +384,59 @@ async function captureHlsOnPage({
     return { frames, durationSeconds: state.duration, reason: frames.length ? "captured_hls" : "hls_frame_capture_failed" };
   } catch {
     return { frames: [], reason: "hls_playback_error" };
+  }
+}
+
+async function captureDashOnPage({
+  page, manifestUrl, durationSeconds = 0, maxFrames = 3,
+  validateUrl, assertPublicResolution
+} = {}) {
+  let safeManifest;
+  let libraryUrl;
+  try {
+    safeManifest = validateUrl(manifestUrl);
+    await assertPublicResolution(safeManifest.hostname);
+    libraryUrl = validateUrl("https://cdn.dashjs.org/latest/dash.all.min.js");
+    await assertPublicResolution(libraryUrl.hostname);
+  } catch {
+    return { frames: [], reason: "dash_manifest_or_player_library_url_rejected" };
+  }
+  try {
+    await page.setContent(
+      '<!doctype html><html><head><meta name="referrer" content="origin"></head><body style="margin:0;background:#000"><video id="evo-dash-video" muted playsinline controls preload="auto" style="width:100vw;height:100vh;object-fit:contain"></video></body></html>',
+      { waitUntil: "domcontentloaded", timeout: 10000 }
+    );
+    await page.addScriptTag({ url: libraryUrl.href, timeout: 12000 });
+    await page.evaluate(streamUrl => {
+      const video = document.querySelector("video");
+      if (!video || !window.dashjs?.MediaPlayer) throw new Error("The isolated DASH player is unavailable.");
+      const player = window.dashjs.MediaPlayer().create();
+      window.__evoDash = player;
+      player.updateSettings({
+        streaming: {
+          lowLatencyEnabled: false,
+          buffer: { stableBufferTime: 8, bufferTimeAtTopQuality: 12, bufferToKeep: 4 }
+        }
+      });
+      player.initialize(video, streamUrl, true);
+    }, safeManifest.href);
+    await page.waitForFunction(() => {
+      const video = document.querySelector("video");
+      return Boolean(video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0);
+    }, null, { timeout: 20000 }).catch(() => {});
+    const state = await page.locator("video").evaluate(video => ({
+      duration: Number(video.duration),
+      readyState: Number(video.readyState),
+      width: Number(video.videoWidth),
+      height: Number(video.videoHeight)
+    })).catch(() => null);
+    if (!state || state.readyState < 2 || state.width < 1 || state.height < 1) {
+      return { frames: [], reason: "dash_manifest_not_playable", durationSeconds: state?.duration || 0 };
+    }
+    const frames = await captureFrames(page, durationSeconds || state.duration, false, Math.min(3, maxFrames), true);
+    return { frames, durationSeconds: state.duration, reason: frames.length ? "captured_dash" : "dash_frame_capture_failed" };
+  } catch {
+    return { frames: [], reason: "dash_playback_error" };
   }
 }
 
@@ -756,6 +844,17 @@ export async function runVideoResearchSession({
         video.frameFallbackStatus = hlsCapture.reason;
         if (frames.length) frameSource = "direct_hls_manifest";
         else errors.push({ url: finalVideoUrl.href, error: "Direct HLS frame fallback: " + hlsCapture.reason });
+      }
+      if (!frames.length && target.platform === "dash" && frameBudget > 0) {
+        const dashCapture = await captureDirectDashFrames({
+          context, manifestUrl: finalVideoUrl.href, durationSeconds: video.durationSeconds, maxFrames: frameBudget,
+          validateUrl, assertPublicResolution, blockWebSockets
+        });
+        frames = dashCapture.frames;
+        video.durationSeconds = video.durationSeconds || dashCapture.durationSeconds;
+        video.frameFallbackStatus = dashCapture.reason;
+        if (frames.length) frameSource = "direct_dash_manifest";
+        else errors.push({ url: finalVideoUrl.href, error: "Direct DASH frame fallback: " + dashCapture.reason });
       }
       if (!frames.length && target.platform === "html5" && frameBudget > 0) {
         const directCapture = await captureDirectHtml5Frames({
