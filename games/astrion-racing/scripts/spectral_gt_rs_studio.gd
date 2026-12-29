@@ -658,7 +658,10 @@ func _process(delta: float) -> void:
 		_update_camera()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if showcase_active and ((event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed)):
+	var mouse_button := event as InputEventMouseButton if event is InputEventMouseButton else null
+	var direct_mouse_control := mouse_button != null and mouse_button.pressed and mouse_button.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
+	var direct_touch_control := event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed
+	if showcase_active and (direct_mouse_control or direct_touch_control):
 		_stop_showcase()
 	if event is InputEventMouseButton:
 		var mouse_button := event as InputEventMouseButton
