@@ -282,6 +282,57 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   assert.equal(result.tasks.length, 0);
 });
 
+
+test("samples actual HTML5 video frames from a supported non-YouTube platform", async () => {
+  const targetUrl = "https://vimeo.com/123456789";
+  const signals = {
+    title: "Public racing test clip",
+    description: "A public HTML5 video test",
+    image: "",
+    siteName: "Vimeo",
+    playerResponse: null,
+    tracks: [],
+    bodyText: "Public video player",
+    videoState: { duration: 45, currentTime: 0, readyState: 4, paused: true }
+  };
+  const video = {
+    first() { return this; },
+    async count() { return 1; },
+    async evaluate(_fn, target) {
+      return target === undefined
+        ? { duration: 45, currentTime: 0, readyState: 4, seekableCount: 1, paused: true }
+        : target;
+    },
+    async screenshot() { return Buffer.from("real-frame-evidence".repeat(40)); }
+  };
+  const frame = { locator: () => video };
+  const page = {
+    async goto() { return { status: () => 200 }; },
+    url() { return targetUrl; },
+    async waitForTimeout() {},
+    async evaluate() { return signals; },
+    frames() { return [frame]; },
+    async close() {}
+  };
+  const result = await runVideoResearchSession({
+    context: { async newPage() { return page; } },
+    targetUrl,
+    maxVideos: 1,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {},
+    env: {},
+    discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
+  });
+  assert.equal(result.videos.length, 1);
+  assert.equal(result.videos[0].platform, "vimeo");
+  assert.equal(result.videos[0].title, "Public racing test clip");
+  assert.equal(result.videos[0].frameSource, "watch_page");
+  assert.equal(result.frameEvidence[0].frameCount, 3);
+  assert.ok(result.frameEvidence[0].frames.every(frame => /^[a-f0-9]{64}$/.test(frame.sha256)));
+  assert.equal(result.analysis.status, "not_configured");
+});
+
 test("discovers a public Twitch channel without assuming that it has a playable VOD", async () => {
   const targetUrl = "https://www.twitch.tv/trackmania";
   const frame = { locator() { return { first() { return this; }, async count() { return 0; } }; } };
