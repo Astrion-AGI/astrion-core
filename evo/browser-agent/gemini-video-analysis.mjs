@@ -4,14 +4,14 @@ const MAX_RESPONSE_CHARS = 24_000;
 
 function clean(value, max = 800) {
   return typeof value === "string"
-    ? value.replace(/[\\u0000-\\u001f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, max)
+    ? value.replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max)
     : "";
 }
 
 export function normalizeGeminiVideoReport(raw) {
   let value = raw;
   if (typeof raw === "string") {
-    const text = raw.trim().replace(/^\u0060\u0060\u0060(?:json)?\\s*/i, "").replace(/\\s*\u0060\u0060\u0060$/, "");
+    const text = raw.trim().replace(/^\u0060\u0060\u0060(?:json)?\s*/i, "").replace(/\s*\u0060\u0060\u0060$/, "");
     try { value = JSON.parse(text); } catch { return null; }
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -75,7 +75,7 @@ export async function requestGeminiYoutubeAnalysis({
     "Use timestamps in HH:MM:SS or MM:SS format and never invent precise timing. If a timestamp is approximate, say so in the observation. Do not claim every frame was inspected; describe sampling/coverage limitations.",
     "Separate what is visibly/audio-observed from inference. Include uncertainty and any inaccessible or unclear portions in limitations.",
     "Research question: " + clean(query, 700)
-  ].join("\\n");
+  ].join("\n");
   const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
   let response;
   try {
@@ -108,7 +108,7 @@ export async function requestGeminiYoutubeAnalysis({
   }
   const candidates = Array.isArray(payload?.candidates) ? payload.candidates : [];
   const parts = Array.isArray(candidates[0]?.content?.parts) ? candidates[0].content.parts : [];
-  const raw = parts.filter(part => typeof part?.text === "string").map(part => part.text).join("\\n");
+  const raw = parts.filter(part => typeof part?.text === "string").map(part => part.text).join("\n");
   if (!raw || raw.length > MAX_RESPONSE_CHARS) {
     return { status: "invalid_model_output", analysis: null, message: "Gemini returned no usable structured video report." };
   }
