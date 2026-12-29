@@ -227,6 +227,13 @@ async function readPlayerCaptureDiagnostics(page, networkFailures = []) {
   const frames = [];
   for (const frame of (page.frames?.() || []).slice(0, 16)) {
     const url = String(typeof frame.url === "function" ? frame.url() : "");
+    if (typeof frame.evaluate !== "function") {
+      let host = "";
+      let pathname = "";
+      try { const parsed = new URL(url); host = parsed.hostname; pathname = parsed.pathname.slice(0, 100); } catch {}
+      frames.push({ host, pathname, inspectionUnavailable: true });
+      continue;
+    }
     const state = await frame.evaluate(() => {
       const videos = [...document.querySelectorAll("video")].slice(0, 4).map(video => {
         let sourceHost = "";
