@@ -1,0 +1,158 @@
+name: ASTRION DMP runtime tests
+
+on:
+  pull_request:
+    branches: [main, feat/dmp-runtime-foundation]
+    paths:
+      - "evo/code-agent/dual-mission-runtime.mjs"
+      - "evo/code-agent/dual-mission-runtime.test.mjs"
+      - "evo/code-agent/dual-mission-store.mjs"
+      - "evo/code-agent/dual-mission-store.test.mjs"
+      - "evo/code-agent/dual-mission-migration-contract.test.mjs"
+      - "evo/code-agent/dmp-migration-postgres.integration.sql"
+      - "evo/code-agent/dmp-encrypted-backup-restore.integration.sh"
+      - "evo/code-agent/dual-mission-worker.mjs"
+      - "evo/code-agent/dual-mission-worker.test.mjs"
+      - "evo/code-agent/astrion-agent-registry.mjs"
+      - "evo/code-agent/astrion-agent-registry.test.mjs"
+      - "evo/security/dmp-guardian.mjs"
+      - "evo/security/dmp-guardian.test.mjs"
+      - "evo/security/dmp-guardian-process.mjs"
+      - "evo/security/dmp-guardian-process.test.mjs"
+      - "evo/security/dmp-guardian-worker.mjs"
+      - "evo/security/dmp-guardian-test-worker.mjs"
+      - "evo/security/dmp-guardian-audit-store.mjs"
+      - "evo/security/dmp-guardian-audit-store.test.mjs"
+      - "evo/security/agent-sentry.mjs"
+      - "evo/security/agent-sentry.test.mjs"
+      - "evo/security/sentry-worker-health.mjs"
+      - "evo/security/sentry-worker-health.test.mjs"
+      - "evo/browser-agent/dmp-control-bridge.mjs"
+      - "evo/browser-agent/dmp-control-bridge.test.mjs"
+      - "evo/browser-agent/control-protocol.mjs"
+      - "evo/browser-agent/control-protocol.test.mjs"
+      - "evo/browser-agent/control-worker.mjs"
+      - "evo/browser-agent/multi-ai-coordinator.mjs"
+      - "evo/browser-agent/multi-ai-coordinator.test.mjs"
+      - "evo/skills/**"
+      - "evo/browser-agent/worker-supervisor.mjs"
+      - "supabase/migrations/*dmp*"
+      - "supabase/migrations/*.sql"
+      - "evo/code-agent/dmp-live-migration-ledger.test.mjs"
+      - "evo/code-agent/dmp-live-migration-manifest.json"
+      - ".github/workflows/dmp-runtime-tests.yml"
+  push:
+    branches: [feat/dmp-runtime-foundation]
+    paths:
+      - "evo/code-agent/dual-mission-runtime.mjs"
+      - "evo/code-agent/dual-mission-runtime.test.mjs"
+      - "evo/code-agent/dual-mission-store.mjs"
+      - "evo/code-agent/dual-mission-store.test.mjs"
+      - "evo/code-agent/dual-mission-migration-contract.test.mjs"
+      - "evo/code-agent/dmp-migration-postgres.integration.sql"
+      - "evo/code-agent/dmp-encrypted-backup-restore.integration.sh"
+      - "evo/code-agent/dual-mission-worker.mjs"
+      - "evo/code-agent/dual-mission-worker.test.mjs"
+      - "evo/code-agent/astrion-agent-registry.mjs"
+      - "evo/code-agent/astrion-agent-registry.test.mjs"
+      - "evo/security/dmp-guardian.mjs"
+      - "evo/security/dmp-guardian.test.mjs"
+      - "evo/security/dmp-guardian-audit-store.mjs"
+      - "evo/security/dmp-guardian-audit-store.test.mjs"
+      - "evo/security/agent-sentry.mjs"
+      - "evo/security/agent-sentry.test.mjs"
+      - "evo/security/sentry-worker-health.mjs"
+      - "evo/security/sentry-worker-health.test.mjs"
+      - "evo/browser-agent/worker-supervisor.mjs"
+      - "evo/browser-agent/dmp-control-bridge.mjs"
+      - "evo/browser-agent/dmp-control-bridge.test.mjs"
+      - "evo/browser-agent/control-protocol.mjs"
+      - "evo/browser-agent/control-protocol.test.mjs"
+      - "evo/browser-agent/control-worker.mjs"
+      - "evo/browser-agent/multi-ai-coordinator.mjs"
+      - "evo/browser-agent/multi-ai-coordinator.test.mjs"
+      - "evo/skills/**"
+      - "supabase/migrations/*dmp*"
+      - "supabase/migrations/*.sql"
+      - "evo/code-agent/dmp-live-migration-ledger.test.mjs"
+      - "evo/code-agent/dmp-live-migration-manifest.json"
+      - ".github/workflows/dmp-runtime-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  dmp-postgres-integration:
+    name: DMP migrations and real PostgreSQL role integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: dmp-ci-password
+          POSTGRES_USER: postgres
+          POSTGRES_DB: astrion_dmp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d astrion_dmp_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client age
+      - name: Apply staged DMP migrations and verify real role boundaries
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: dmp-ci-password
+          PGDATABASE: astrion_dmp_test
+        run: psql -v ON_ERROR_STOP=1 -f evo/code-agent/dmp-migration-postgres.integration.sql
+      - name: Verify encrypted database backup and isolated restore
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: dmp-ci-password
+          PGDATABASE: astrion_dmp_test
+        run: bash evo/code-agent/dmp-encrypted-backup-restore.integration.sh
+
+  dmp-runtime:
+    name: DMP deterministic runtime and recovery tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Install the pinned E.V.O. browser-policy dependency
+        run: npm install --prefix evo/browser-agent --ignore-scripts --no-audit --no-fund
+      - name: Syntax-check hosted E.V.O. worker integration
+        run: |
+          node --check evo/browser-agent/control-worker.mjs
+          node --check evo/browser-agent/worker-supervisor.mjs
+      - name: Syntax-check durable Guardian receipt recovery
+        run: |
+          node --check evo/security/dmp-guardian.mjs
+          node --check evo/security/dmp-guardian-audit-store.mjs
+          node --check evo/security/dmp-guardian-process.mjs
+          node --check evo/security/dmp-guardian-worker.mjs
+          node --check evo/security/dmp-guardian-test-worker.mjs
+          node --check evo/security/agent-sentry.mjs
+          node --check evo/security/sentry-worker-health.mjs
+          node --check evo/code-agent/dual-mission-runtime.mjs
+          node --check evo/code-agent/dual-mission-worker.mjs
+      - name: Run DMP runtime and recovery tests
+        run: node --test evo/code-agent/dmp-live-migration-ledger.test.mjs evo/code-agent/dual-mission-runtime.test.mjs evo/code-agent/dual-mission-store.test.mjs evo/code-agent/dual-mission-migration-contract.test.mjs evo/code-agent/dual-mission-worker.test.mjs evo/code-agent/astrion-agent-registry.test.mjs evo/security/dmp-guardian.test.mjs evo/security/dmp-guardian-process.test.mjs evo/security/dmp-guardian-audit-store.test.mjs evo/security/agent-sentry.test.mjs evo/security/sentry-worker-health.test.mjs evo/browser-agent/dmp-control-bridge.test.mjs evo/browser-agent/control-protocol.test.mjs evo/browser-agent/multi-ai-coordinator.test.mjs

@@ -1,0 +1,194 @@
+{
+  "source": "Supabase live supabase_migrations.schema_migrations statements[1]",
+  "projectRef": "jrkcehrkgqxueveklpsw",
+  "observedAt": "2026-12-28",
+  "statementCountPerMigration": 1,
+  "live": [
+    {
+      "version": "20261216170945",
+      "name": "initial_tenant_core",
+      "sha256": "cb3f5489a6ee646c6cd46e30bf6dae82483ec14d229bb649392a0167100c7e62",
+      "bytes": 4527
+    },
+    {
+      "version": "20261216171021",
+      "name": "security_hardening",
+      "sha256": "2c86a0bc56ab1cd5089283856ea6826151bd4dfa4e6a09c946086cebb8fb7ba7",
+      "bytes": 3680
+    },
+    {
+      "version": "20261216171712",
+      "name": "index_foreign_key_lookup_paths",
+      "sha256": "e704255ffe285d9310ae5a160e1220e133765e646ab8bb5de397c5bb353c7aeb",
+      "bytes": 169
+    },
+    {
+      "version": "20261219212637",
+      "name": "evo_shared_core",
+      "sha256": "65d724fc719ed83d82a0c764cd30c726536ca9f6bfef60971641f9185f3458eb",
+      "bytes": 1983
+    },
+    {
+      "version": "20261220134423",
+      "name": "synthetic_enquiry_classification",
+      "sha256": "d063cc82437c3c0f9b21903182f729d4f1f22775824d15fdbd51c7bbfa4ecd75",
+      "bytes": 336
+    },
+    {
+      "version": "20261221182718",
+      "name": "evo_remote_control_queue",
+      "sha256": "a93bc29adebfe998180da676db1b999e51c203f83cdecd88bbd1e91032b35a4e",
+      "bytes": 3090
+    },
+    {
+      "version": "20261221205612",
+      "name": "evo_supervised_browser_commands",
+      "sha256": "3717ba8cc5c6a27b26bcf2cde77011fbd206990d47577d9be7dd5c61290b2d5f",
+      "bytes": 966
+    },
+    {
+      "version": "20261222170659",
+      "name": "evo_github_readonly_commands",
+      "sha256": "a4921a8878197325d5ad471edb7ba7220d2678e92a82d7dfb7b6093dd3f8a8c8",
+      "bytes": 598
+    },
+    {
+      "version": "20261222193959",
+      "name": "evo_queue_retries_and_audit",
+      "sha256": "c443fe784db07f24142aad772e629e3e217a3174d85c22eb1ffce26bafd5a913",
+      "bytes": 9281
+    },
+    {
+      "version": "20261223115759",
+      "name": "evo_codespace_workspace_agent",
+      "sha256": "c2cc14b35fdef572d40e8657346fa8d2e5a5f2b2080c0e5cd8c0c4891ae87220",
+      "bytes": 3738
+    },
+    {
+      "version": "20261223202708",
+      "name": "evo_autonomous_code_proposals",
+      "sha256": "e836f7ac0ffcf216c0f0ff1dd3b03783778b73e10712c85cc0b85cc72d76073b",
+      "bytes": 484
+    },
+    {
+      "version": "20261223203454",
+      "name": "evo_authenticated_code_proposals",
+      "sha256": "b0f04540069178f35757cb778c47499935c300216cd716f104f6112884ba688f",
+      "bytes": 2126
+    },
+    {
+      "version": "20261223224328",
+      "name": "evo_engineering_task_store",
+      "sha256": "7c29580278114ee654058445c7e8caf572d24b60d686ebaab526899e60c817d3",
+      "bytes": 9536
+    },
+    {
+      "version": "20261224012815",
+      "name": "evo_hosted_codespace_controller",
+      "sha256": "a5bbbbfe39f49b4ed8b912c3cabb2951b86bcc789d1deb2b130ed08c2abf983b",
+      "bytes": 11596
+    },
+    {
+      "version": "20261224120810",
+      "name": "evo_hosted_agent_command_lane",
+      "sha256": "b88b57b6ab2de33ac832c83372e4104272659a8922614515837e4df01014cddc",
+      "bytes": 10353
+    },
+    {
+      "version": "20261224123652",
+      "name": "evo_persistent_browser_command_lane",
+      "sha256": "bf04d7b459a6b4ce55ccca02ee164df1659fb699dc1a06d96f142a1b34a06b20",
+      "bytes": 8127
+    },
+    {
+      "version": "20261225001230",
+      "name": "evo_owner_task_result_access",
+      "sha256": "5ae357999eb7c99dfd03e845cb89890b7a094c20100e3e4e3c14354d322e6f76",
+      "bytes": 2884
+    },
+    {
+      "version": "20261225001713",
+      "name": "evo_browser_health_command",
+      "sha256": "f8a9714178ccd4ea688bf764544637e2bd5742794b0ac4edb77124faefd6a366",
+      "bytes": 4239
+    },
+    {
+      "version": "20261225001756",
+      "name": "evo_browser_health_queue_constraint",
+      "sha256": "88601baafc18a50f042ad74d3e3697c2dc00ee4ad5ce1235c6b96fa18b7c18be",
+      "bytes": 903
+    },
+    {
+      "version": "20261225150308",
+      "name": "evo_command_lease_heartbeat",
+      "sha256": "a678a4d53cc68e4644a402e056ad104f95ce99459341c420eb1f7b418b567b34",
+      "bytes": 1707
+    },
+    {
+      "version": "20261225150310",
+      "name": "evo_engineering_task_leases",
+      "sha256": "b77532d159b4eaf310551cdba7dad75b7d854d5a56f38798ba84447bf9c74ac0",
+      "bytes": 5043
+    },
+    {
+      "version": "20261225150313",
+      "name": "evo_hosted_engineering_task_read",
+      "sha256": "7aba7d142a9314caf81ea3dcc236cc013f100693dc8a3eec418a2f2a2a72e97f",
+      "bytes": 12729
+    },
+    {
+      "version": "20261225150314",
+      "name": "evo_hosted_engineering_task_read_constraint",
+      "sha256": "01f09002bab6b87b0da5d8f6fcf8bd8099361b0c60056392d9108c9bb6f4a3a4",
+      "bytes": 873
+    },
+    {
+      "version": "20261225150508",
+      "name": "evo_retire_legacy_codespace_write_commands",
+      "sha256": "280ea179a6c921613fef1bfcbf784170b59873baba9247750f6d219128c840b2",
+      "bytes": 4443
+    },
+    {
+      "version": "20261225150509",
+      "name": "evo_authorized_event_worker_wake",
+      "sha256": "227dbc8b2fd85e8cd4ef3d69c451e0990898c94f765faac0d3256ea329a998d6",
+      "bytes": 1879
+    },
+    {
+      "version": "20261225150511",
+      "name": "evo_disable_implicit_codespace_start",
+      "sha256": "b9cebdd93fe9822726249ed64526a717a524d4dbd4a5733aa3b91d2ac857756d",
+      "bytes": 2254
+    },
+    {
+      "version": "20261226195737",
+      "name": "evo_hosted_racing_dispatch",
+      "sha256": "deb86de3ff2c9077c92b46eaf17fff66bdeb92e26773d2f558151a4ab3883b41",
+      "bytes": 6704
+    },
+    {
+      "version": "20261227130913",
+      "name": "evo_hosted_racing_dispatch",
+      "sha256": "deb86de3ff2c9077c92b46eaf17fff66bdeb92e26773d2f558151a4ab3883b41",
+      "bytes": 6704
+    },
+    {
+      "version": "20261227130917",
+      "name": "evo_racing_dispatch_queue_constraint",
+      "sha256": "993e33e2974fc7f04deff5309c2bf24389c7b4b5a4f55e076646f4b48a97873e",
+      "bytes": 1418
+    },
+    {
+      "version": "20261227131445",
+      "name": "evo_hosted_browser_command_lane",
+      "sha256": "48690450a0c4cde00adb73a50f27644d9214f56d0cc862c3b802a5a892d13b87",
+      "bytes": 6936
+    }
+  ],
+  "repositoryOnly": [
+    "202612210001_evo_created_by_index.sql",
+    "20261228140000_dmp_dual_mission_sprints.sql",
+    "20261228150000_dmp_hosted_command_lane.sql",
+    "20261228120000_evo_hosted_research_command.sql"
+  ]
+}
