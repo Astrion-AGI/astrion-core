@@ -4,7 +4,7 @@ This native Android companion requests Android MediaProjection permission before
 
 ## Build
 
-Open this directory in Android Studio or run `gradle :app:assembleDebug` with Android SDK 35 installed. The GitHub Actions workflow builds the debug APK and stores it as an artifact.
+Open this directory in Android Studio or run `gradle :app:assembleDebug` with Android SDK 35 installed. GitHub Actions builds an APK artifact. For repeatable updates, configure the four repository Actions secrets `ANDROID_SIGNING_KEYSTORE_BASE64`, `ANDROID_SIGNING_STORE_PASSWORD`, `ANDROID_SIGNING_KEY_ALIAS`, and `ANDROID_SIGNING_KEY_PASSWORD` using the owner-held signing bundle. With those secrets configured, CI signs each APK with the same persistent key; without them, CI labels the artifact as temporary-debug-key and it is not suitable for in-place updates. Never commit the keystore or its passwords.
 
 ## Capture and analyze
 
