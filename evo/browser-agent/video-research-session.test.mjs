@@ -49,11 +49,16 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
       };
     }
   };
+  let pageReads = 0;
   const videoPage = {
     url() { return targetUrl; },
     async goto() { return { status: () => 200 }; },
     async waitForTimeout() {},
-    async evaluate() { return signals; },
+    async evaluate() {
+      pageReads++;
+      // Simulate YouTube's delayed client-side player hydration after DOMContentLoaded.
+      return pageReads < 3 ? { ...signals, title: "YouTube", playerResponse: null, videoState: null } : signals;
+    },
     frames() { return [frame]; },
     async close() {}
   };
@@ -88,6 +93,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
     discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
   });
   assert.equal(result.videos.length, 1);
+  assert.ok(pageReads >= 3, "the session waits for delayed YouTube player hydration");
   assert.equal(result.videos[0].title, "Asphalt hypercar race");
   assert.equal(result.videos[0].transcriptStatus, "available");
   assert.equal(result.transcripts[0].text, "Brake before the apex");
