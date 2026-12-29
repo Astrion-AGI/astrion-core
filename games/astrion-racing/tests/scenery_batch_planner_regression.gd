@@ -3,6 +3,7 @@ extends SceneTree
 const Route = preload("res://scripts/track/track_definition.gd")
 const Scenery = preload("res://scripts/track/scenery_anchor_generator.gd")
 const Planner = preload("res://scripts/track/scenery_batch_planner.gd")
+const Builder = preload("res://scripts/track/scenery_multimesh_builder.gd")
 const COUNT := 128
 
 func _initialize() -> void:
@@ -39,6 +40,30 @@ func _run_regressions() -> void:
 	_assert(not Planner.build(anchors, [], 64)["valid"], "Empty asset catalogs must be rejected.")
 	_assert(not Planner.build(anchors, assets, 8)["valid"], "Undersized batches must be rejected.")
 	_assert(not Planner.build(anchors, ["duplicate", "duplicate"])["valid"], "Duplicate asset IDs must be rejected.")
+	var mesh_catalog := {
+		"lamp_modular": BoxMesh.new(),
+		"tree_cypress": SphereMesh.new(),
+		"barrier_sign": CylinderMesh.new()
+	}
+	var built: Dictionary = Builder.build(result, mesh_catalog)
+	_assert(built["valid"], "Valid batch plans and mesh catalogs must materialize into MultiMesh nodes.")
+	if built["valid"]:
+		var root: Node3D = built["root"]
+		_assert(root.get_child_count() == result["batch_count"], "One MultiMeshInstance3D must be created for each bounded batch.")
+		_assert(built["instance_count"] == anchors["anchor_count"], "Runtime materialization must preserve every planned instance.")
+		var materialized_count := 0
+		for child in root.get_children():
+			_assert(child is MultiMeshInstance3D, "Every runtime batch must be a MultiMeshInstance3D.")
+			if child is MultiMeshInstance3D:
+				var multi: MultiMesh = child.multimesh
+				_assert(multi.transform_format == MultiMesh.TRANSFORM_3D, "Scenery batches must use full 3D transforms.")
+				_assert(multi.instance_count <= 64, "Runtime batches must preserve the configured planner cap.")
+				materialized_count += multi.instance_count
+		_assert(materialized_count == anchors["anchor_count"], "Runtime MultiMesh counts must equal source anchor count.")
+		root.free()
+	_assert(not Builder.build(result, {})["valid"], "Missing mesh resources must be rejected.")
+	var malformed_plan := {"valid": true, "batches": [{"asset_id": "lamp_modular", "transforms": [Transform3D(Basis.IDENTITY, Vector3(NAN, 0.0, 0.0))]}]}
+	_assert(not Builder.build(malformed_plan, mesh_catalog)["valid"], "Non-finite runtime transforms must be rejected.")
 	if _failed:
 		quit(1)
 		return
