@@ -109,18 +109,50 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   assert.equal(result.tasks.length, 0);
 });
 
-test("recovers public timestamped captions without bypassing a YouTube player verification challenge", async () => {
+test("does not try alternate caption endpoints after a YouTube verification challenge", async () => {
   const targetUrl = "https://www.youtube.com/watch?v=abcDEF12345";
   const challengeSignals = {
-    title: "YouTube",
-    description: "",
-    image: "",
-    siteName: "YouTube",
-    playerResponse: null,
-    tracks: [],
-    bodyText: "Sign in to confirm you're not a bot",
-    playerErrorText: "",
-    videoState: null
+    title: "YouTube", description: "", image: "", siteName: "YouTube",
+    playerResponse: null, tracks: [], bodyText: "Sign in to confirm you're not a bot",
+    playerErrorText: "", videoState: null
+  };
+  const makePage = pageUrl => ({
+    url() { return pageUrl; },
+    on() {},
+    async goto() { return { status: () => 200 }; },
+    async waitForTimeout() {},
+    async evaluate() { return challengeSignals; },
+    frames() { return []; },
+    async close() {}
+  });
+  const pages = [
+    makePage(targetUrl),
+    makePage("https://www.youtube-nocookie.com/embed/abcDEF12345")
+  ];
+  const result = await runVideoResearchSession({
+    context: { async newPage() { return pages.shift(); } },
+    targetUrl,
+    maxVideos: 1,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {},
+    env: {},
+    discover: async () => ({ pages: [], limits: { pagesVisited: 0 } })
+  });
+  assert.equal(pages.length, 0);
+  assert.equal(result.videos[0].accessStatus, "platform_verification_required");
+  assert.equal(result.videos[0].frameCaptureStatus, "blocked_by_platform_challenge");
+  assert.equal(result.videos[0].transcriptStatus, "not_available");
+  assert.equal(result.transcripts.length, 0);
+  assert.equal(result.frameEvidence.length, 0);
+});
+
+test("uses the best-effort public timed-text fallback only when the YouTube page is accessible", async () => {
+  const targetUrl = "https://www.youtube.com/watch?v=abcDEF12345";
+  const publicSignals = {
+    title: "Public racing video", description: "", image: "", siteName: "YouTube",
+    playerResponse: null, tracks: [], bodyText: "Public video page",
+    playerErrorText: "", videoState: null
   };
   const makePage = ({ pageUrl, signals, response }) => ({
     url() { return pageUrl; },
@@ -132,23 +164,22 @@ test("recovers public timestamped captions without bypassing a YouTube player ve
     async route() {},
     async close() {}
   });
-  const listXml = '<transcript_list><track id="0" name="English" lang_code="en"/></transcript_list>';
-  const transcriptXml = '<transcript><text start="1.5" dur="2.0">Brake before the apex</text></transcript>';
   const listUrl = "https://www.youtube.com/api/timedtext?v=abcDEF12345&type=list";
   const captionUrl = "https://www.youtube.com/api/timedtext?v=abcDEF12345&lang=en&fmt=srv3&name=English";
   const pages = [
-    makePage({ pageUrl: targetUrl, signals: challengeSignals }),
-    makePage({ pageUrl: "https://www.youtube-nocookie.com/embed/abcDEF12345", signals: challengeSignals }),
+    makePage({ pageUrl: targetUrl, signals: publicSignals }),
     makePage({
       pageUrl: listUrl,
-      response: { ok: () => true, async text() { return listXml; } }
+      response: { ok: () => true, async text() {
+        return '<transcript_list><track id="0" name="English" lang_code="en"/></transcript_list>';
+      } }
     }),
     makePage({
       pageUrl: captionUrl,
       response: {
         ok: () => true,
         headers: () => ({ "content-type": "text/xml" }),
-        async text() { return transcriptXml; }
+        async text() { return '<transcript><text start="1.5" dur="2.0">Brake before the apex</text></transcript>'; }
       }
     })
   ];
@@ -162,14 +193,13 @@ test("recovers public timestamped captions without bypassing a YouTube player ve
     env: {},
     discover: async () => ({ pages: [], limits: { pagesVisited: 0 } })
   });
-  assert.equal(result.videos[0].accessStatus, "platform_verification_required");
-  assert.equal(result.videos[0].frameCaptureStatus, "blocked_by_platform_challenge");
+  assert.equal(result.videos[0].accessStatus, "accessible");
   assert.equal(result.videos[0].transcriptStatus, "available");
-  assert.equal(result.frameEvidence.length, 0);
   assert.equal(result.transcripts[0].language, "en");
   assert.equal(result.transcripts[0].source, "youtube_public_timedtext_fallback");
   assert.equal(result.transcripts[0].text, "Brake before the apex");
   assert.equal(result.transcripts[0].segments[0].startSeconds, 1.5);
+  assert.equal(result.frameEvidence.length, 0);
   assert.equal(result.analysis.status, "not_configured");
 });
 
