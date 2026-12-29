@@ -3,7 +3,7 @@ import { runResearchSession } from "./research-session.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 import {
   buildGameplayAnalysisPrompt, buildVideoResearchQuery, parseVideoTarget, parseYoutubePlayerResponse,
-  selectPreferredCaptionTrack,
+  selectPreferredCaptionTrack, parseYoutubeCaptionTrackList,
   parseYoutubeTranscriptXml, parseWebVttTranscript, sampleVideoFrameTimes,
   requestFreeVisionAnalysis
 } from "./video-research.mjs";
@@ -126,6 +126,59 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
       : { status: "empty", transcript: null };
   } catch {
     return { status: "unavailable", transcript: null };
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
+async function fetchYoutubeTranscriptViaTimedText(context, videoId, validateUrl, assertPublicResolution, blockWebSockets) {
+  const listUrl = new URL("https://www.youtube.com/api/timedtext");
+  listUrl.searchParams.set("v", videoId);
+  listUrl.searchParams.set("type", "list");
+  let parsed;
+  try {
+    parsed = validateUrl(listUrl.href);
+    await assertPublicResolution(parsed.hostname);
+  } catch {
+    return { status: "blocked_or_unsafe_caption_url", transcript: null, language: "" };
+  }
+  const page = await context.newPage();
+  if (typeof blockWebSockets === "function") blockWebSockets(page);
+  if (typeof page.route === "function") {
+    await page.route("**/*", async route => {
+      try {
+        const requestUrl = validateUrl(route.request().url());
+        if (!isAllowedCaptionRedirect(parsed.hostname, requestUrl.hostname)) return route.abort();
+        await assertPublicResolution(requestUrl.hostname);
+        return route.continue();
+      } catch {
+        return route.abort();
+      }
+    });
+  }
+  try {
+    const response = await page.goto(parsed.href, { waitUntil: "domcontentloaded", timeout: 12000 });
+    if (!response || !response.ok()) return { status: "unavailable", transcript: null, language: "" };
+    const finalUrl = validateUrl(page.url());
+    if (!finalUrl || finalUrl.protocol !== "https:" || !isAllowedCaptionRedirect(parsed.hostname, finalUrl.hostname)) {
+      return { status: "blocked_or_unsafe_caption_redirect", transcript: null, language: "" };
+    }
+    await assertPublicResolution(finalUrl.hostname);
+    const source = await response.text();
+    if (Buffer.byteLength(source, "utf8") > 200_000) return { status: "caption_track_list_too_large", transcript: null, language: "" };
+    const tracks = parseYoutubeCaptionTrackList(source);
+    const selected = tracks.find(track => /^en(?:-|$)/i.test(track.languageCode)) || tracks[0];
+    if (!selected) return { status: "no_public_caption_tracks", transcript: null, language: "" };
+    const captionUrl = new URL("https://www.youtube.com/api/timedtext");
+    captionUrl.searchParams.set("v", videoId);
+    captionUrl.searchParams.set("lang", selected.languageCode);
+    captionUrl.searchParams.set("fmt", "srv3");
+    if (selected.name) captionUrl.searchParams.set("name", selected.name);
+    if (selected.kind) captionUrl.searchParams.set("kind", selected.kind);
+    const result = await fetchTranscript(context, captionUrl.href, validateUrl, assertPublicResolution, blockWebSockets);
+    return { ...result, language: selected.languageCode };
+  } catch {
+    return { status: "unavailable", transcript: null, language: "" };
   } finally {
     await page.close().catch(() => {});
   }
@@ -337,18 +390,35 @@ export async function runVideoResearchSession({
       const embedYoutube = target.platform === "youtube" ? parseYoutubePlayerResponse(initialSignals.playerResponse) : null;
       const embedHasDecodedFrame = Number(initialSignals.videoState?.readyState) >= 2;
       if (target.platform === "youtube" && platformChallengeSeen && !embedYoutube?.title && !embedHasDecodedFrame) {
+        // Public timed-text captions are an independent evidence path. This
+        // requests only YouTube's public caption listing and track; it does not
+        // replay the page, bypass verification, or fetch the video stream.
+        const captionFallback = await fetchYoutubeTranscriptViaTimedText(
+          context, target.id, validateUrl, assertPublicResolution, guardPage
+        );
+        const title = originalYoutubeTitle || String(initialSignals.title || "").slice(0, 300);
         videos.push({
           ...target,
           url: target.canonicalUrl,
-          title: originalYoutubeTitle || String(initialSignals.title || "").slice(0, 300),
+          title,
           accessStatus: "platform_verification_required",
-          transcriptStatus: "not_available",
+          transcriptStatus: captionFallback.status,
           frameCaptureStatus: "blocked_by_platform_challenge",
           playbackState: initialSignals.videoState || null,
           playerErrorText: initialSignals.playerErrorText || "",
           networkFailures
         });
-        errors.push({ url: target.canonicalUrl, error: "YouTube required sign-in verification in both the watch page and privacy-enhanced embed. E.V.O. did not bypass the challenge." });
+        if (captionFallback.transcript) transcripts.push({
+          videoUrl: target.canonicalUrl,
+          language: captionFallback.language || "unknown",
+          sha256: createHash("sha256").update(captionFallback.transcript.text, "utf8").digest("hex"),
+          text: captionFallback.transcript.text,
+          segments: captionFallback.transcript.segments.slice(0, 100)
+        });
+        errors.push({
+          url: target.canonicalUrl,
+          error: "YouTube required sign-in verification in both the watch page and privacy-enhanced embed. E.V.O. did not bypass the challenge; public caption fallback status: " + captionFallback.status + "."
+        });
         continue;
       }
       const initialStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: initialSignals.bodyText || "" });
