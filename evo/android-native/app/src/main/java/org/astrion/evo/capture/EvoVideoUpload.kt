@@ -27,8 +27,8 @@ object EvoVideoUpload {
 
     fun analyze(baseUrl: String, accessKey: String, videoUrl: String, question: String, title: String, framesDir: File): String {
         val base = URL(baseUrl.trim().trimEnd('/') + "/")
-        require(base.protocol == "https" && base.host.isNotBlank()) { "E.V.O. server must be a valid HTTPS URL." }
-        val bootstrap = request(URL(base, "mobile-bootstrap"), "GET")
+        require(base.protocol == "https" && base.host.lowercase().endsWith(".app.github.dev") && base.userInfo == null) { "E.V.O. server must be an HTTPS GitHub Codespaces forwarded URL. Other hosts are blocked to protect your access key." }
+        val target = URL(videoUrl)\n        require(target.protocol == "https" && target.host.lowercase() in setOf("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be")) { "Only public YouTube HTTPS video URLs are supported." }\n        val bootstrap = request(URL(base, "mobile-bootstrap"), "GET")
         require(bootstrap.first == 200) { "E.V.O. server bootstrap failed (HTTP ${bootstrap.first})." }
         val loginCsrf = JSONObject(bootstrap.second.second).optString("loginCsrfToken")
         require(loginCsrf.matches(Regex("[a-fA-F0-9]{64}"))) { "E.V.O. server did not provide a valid login challenge." }
