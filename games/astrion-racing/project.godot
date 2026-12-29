@@ -1,0 +1,50 @@
+; Engine configuration file.
+; ASTRION Racing — cross-tier renderer configuration.
+config_version=5
+
+[application]
+config/name="ASTRION Racing"
+config/icon="res://icon.svg"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.5", "Forward Plus", "Mobile")
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+
+[rendering]
+; Desktop uses Forward+; Vulkan-capable Android devices use Mobile with automatic Compatibility fallback.
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+rendering_device/fallback_to_opengl3=true
+textures/vram_compression/import_etc2_astc=true
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.035, 0.055, 0.085, 1)
+
+[input]
+accelerate={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":87), Object(InputEventKey,"physical_keycode":4194320)]
+}
+brake={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":83), Object(InputEventKey,"physical_keycode":4194322)]
+}
+steer_left={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":65), Object(InputEventKey,"physical_keycode":4194311)]
+}
+steer_right={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":68), Object(InputEventKey,"physical_keycode":4194313)]
+}
+
+
+[sentry/options]
+dsn="https://cd56e5ff9d2e1847d8397fdeff9241ff@o4512672865517568.ingest.us.sentry.io/4512676273913856"
+send_default_pii=false
+attach_log=false
+attach_screenshot=false
+attach_scene_tree=false
+traces_sample_rate=0.0

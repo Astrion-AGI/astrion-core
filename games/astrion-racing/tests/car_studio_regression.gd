@@ -1,0 +1,150 @@
+extends SceneTree
+
+const StudioScene = preload("res://scenes/spectral_gt_rs_studio.tscn")
+
+var _failed := false
+
+func _initialize() -> void:
+	call_deferred("_run_regressions")
+
+func _run_regressions() -> void:
+	print("Studio regression: instantiate scene")
+	var studio = StudioScene.instantiate()
+	if studio == null:
+		push_error("CAR STUDIO REGRESSION: scene instantiation failed.")
+		quit(1)
+		return
+	print("Studio regression: add scene to tree")
+	root.add_child(studio)
+	var watchdog := create_timer(120.0)
+	watchdog.timeout.connect(func():
+		push_error("CAR STUDIO REGRESSION: scene readiness exceeded the 120-second watchdog.")
+		quit(1)
+	)
+	await process_frame
+	await process_frame
+
+	if not studio.has_method("_build_car"):
+		push_error("ASTRION car studio regression: studio script did not load or parse.")
+		quit(1)
+		return
+	if not studio.model_loaded:
+		push_error("ASTRION car studio regression: hero model did not load.")
+		quit(1)
+		return
+	_assert(studio.model_loaded, "The hero-car studio must load the actual GLB model.")
+	_assert(studio.paint_surfaces_tuned > 0, "The studio must find and tune Inferno Red paint or signature brake details.")
+	_assert(studio.aero_surfaces_tuned > 0, "The studio must apply a dark carbon finish to the rear aero assembly.")
+	_assert(studio.get_node_or_null("Car_Studio_UI/DetailZoomButton") is Button, "The studio must expose the close-up inspection control.")
+	_assert(studio.get_node_or_null("Car_Studio_UI/XRayDetailButton") is Button, "The studio must expose the X-ray inspection control.")
+	_assert(studio.get_node_or_null("Car_Studio_UI/ViewPreset_FRONT") is Button, "The studio must expose the front camera preset.")
+	_assert(studio.get_node_or_null("Car_Studio_UI/ViewPreset_SIDE") is Button, "The studio must expose the side camera preset.")
+	_assert(studio.get_node_or_null("Car_Studio_UI/ViewPreset_REAR") is Button, "The studio must expose the rear camera preset.")
+	_assert(studio.get_node_or_null("Car_Studio_UI/ViewPreset_TOP") is Button, "The studio must expose the top camera preset.")
+
+	_assert(studio.get_node_or_null("Car_Studio_UI/DoorToggleButton") is Button, "The studio must expose animated door controls.")
+	_assert(studio.get_node_or_null("Car_Studio_UI/HoodToggleButton") is Button, "The studio must expose a service-hood control.")
+	_assert(studio.left_door_ctrl != null and studio.right_door_ctrl != null, "The imported car must expose both door pivots.")
+	_assert(studio.hood_service_ctrl != null, "The imported car must expose its service-hood pivot.")
+	_assert(not studio.door_button.disabled and not studio.hood_button.disabled, "Door and hood controls must be active for the hero asset.")
+	studio._toggle_doors()
+	_assert(studio.doors_open and studio.door_button.text == "CLOSE DOORS", "The door control must enter its open state.")
+	await create_timer(0.8).timeout
+	_assert(abs(studio.left_door_ctrl.rotation.y - 0.84) < 0.02, "The left door must animate to its open hinge angle.")
+	_assert(abs(studio.right_door_ctrl.rotation.y + 0.84) < 0.02, "The right door must animate outward in the opposite direction.")
+	studio._toggle_doors()
+	await create_timer(0.8).timeout
+	_assert(not studio.doors_open and abs(studio.left_door_ctrl.rotation.y) < 0.02 and abs(studio.right_door_ctrl.rotation.y) < 0.02, "Both doors must close cleanly.")
+	studio._toggle_hood()
+	_assert(studio.hood_open and studio.hood_button.text == "CLOSE HOOD", "The service-hood control must enter its open state.")
+	await create_timer(0.8).timeout
+	_assert(abs(studio.hood_service_ctrl.rotation.z - 0.61) < 0.02, "The hood must animate upward on its service hinge.")
+	studio._toggle_hood()
+	await create_timer(0.8).timeout
+	_assert(not studio.hood_open and abs(studio.hood_service_ctrl.rotation.z) < 0.02, "The service hood must close cleanly.")
+
+	var original_radius: float = studio.orbit_radius
+	studio._toggle_detail_zoom()
+	_assert(studio.detail_zoomed and is_equal_approx(studio.orbit_radius, 4.2), "Detail Zoom must move the camera closer.")
+	_assert((studio.get_node("Car_Studio_UI/DetailZoomButton") as Button).text == "FIT CAR", "The zoom control must offer a clear restore action.")
+	studio._toggle_detail_zoom()
+	_assert(not studio.detail_zoomed and is_equal_approx(studio.orbit_radius, original_radius), "Fit Car must restore the exact previous camera distance.")
+
+	studio._set_view("front")
+	_assert(is_equal_approx(studio.yaw, PI) and studio.camera.position.z < studio.camera_target.z, "Front preset must face the modeled nose toward the camera.")
+	studio._set_view("side")
+	_assert(is_equal_approx(studio.yaw, PI * 0.5) and studio.camera.position.x > studio.camera_target.x, "Side preset must produce a true side-on inspection angle.")
+	studio._set_view("rear")
+	_assert(is_zero_approx(studio.yaw) and studio.camera.position.z > studio.camera_target.z, "Rear preset must expose the back of the car.")
+	studio._set_view("top")
+	_assert(studio.pitch > 1.0, "Top preset must look down onto the roof and cabin.")
+
+	studio._reset_view()
+	studio.dragging = true
+	var drag_event := InputEventMouseMotion.new()
+	drag_event.relative = Vector2(30.0, 0.0)
+	studio._unhandled_input(drag_event)
+	studio.dragging = false
+	var yaw_after_drag: float = studio.yaw
+	var orbit_speed_before: float = studio.orbit_velocity.length()
+	studio._process(0.1)
+	_assert(not is_equal_approx(studio.yaw, yaw_after_drag), "A released orbit drag must carry a short, smooth camera glide.")
+	_assert(studio.orbit_velocity.length() < orbit_speed_before, "Camera orbit inertia must decay rather than continue indefinitely.")
+
+	var model: Node3D = studio.inspection_root.get_node("Spectral_GT_RS_Model")
+	_assert(studio.vehicle_height > 1.0 and is_equal_approx(studio.vehicle_ground_offset, 0.05), "The hero car must be grounded with its wheels above the display plinth.")
+	_assert(studio.camera_target.is_equal_approx(studio.default_camera_target), "The hero camera must target the model's computed center.")
+	var driver_headrest: Node3D = model.find_child("Driver_Headrest", true, false)
+	var passenger_headrest: Node3D = model.find_child("Passenger_Headrest", true, false)
+	var roof_glass: Node3D = model.find_child("Panoramic_Roof_Glass", true, false)
+	_assert(driver_headrest != null and passenger_headrest != null and roof_glass != null, "The cockpit must retain both modeled headrests and panoramic roof.")
+	_assert(driver_headrest.position.y < roof_glass.position.y - 0.25 and passenger_headrest.position.y < roof_glass.position.y - 0.25 and is_equal_approx(driver_headrest.scale.x, 0.68) and is_equal_approx(passenger_headrest.scale.x, 0.68), "Both headrests must sit inside the cockpit below the roofline.")
+	var body: Node = model.find_child("BODY_Shell_Hero", true, false)
+	if body != null:
+		studio._toggle_xray()
+		_assert(not body.visible, "X-ray inspection must hide the exterior shell.")
+		studio._toggle_xray()
+		_assert(body.visible, "Restore Body must reveal the exterior shell again.")
+	else:
+		_assert(false, "The imported hero car must expose its named body shell for X-ray inspection.")
+
+	_assert(studio.get_node_or_null("Car_Studio_UI/SystemsToggleButton") is Button, "The studio must expose a compact systems menu.")
+	_assert(studio.focus_panel != null and not studio.focus_panel.visible, "The component menu must stay collapsed until requested.")
+	studio._toggle_focus_panel()
+	_assert(studio.focus_panel.visible, "The systems menu must open on demand.")
+	for focus_name in ["COCKPIT", "ENGINE", "BRAKES", "SUSPENSION"]:
+		_assert(studio.get_node_or_null("Car_Studio_UI/SystemInspectionPanel/SystemInspectionButtons/Focus_" + focus_name) is Button, "The studio must expose " + focus_name + " component inspection.")
+	var engine_component: Node3D = model.find_child("Engine_Bay_Core", true, false)
+	studio._focus_component("Engine_Bay_Core", 2.6, -1.15, 0.12)
+	_assert(not studio.focus_panel.visible, "Choosing a system must collapse the inspection menu.")
+	_assert(studio.camera_target.is_equal_approx(engine_component.global_position), "Engine inspection must center the camera on the real engine-bay node.")
+	_assert(studio.hood_open and studio.xray_button.text == "RESTORE BODY", "Engine inspection must expose the service bay and hide the exterior shell.")
+	var cockpit_component: Node3D = model.find_child("Cockpit_Floor", true, false)
+	studio._focus_component("Cockpit_Floor", 2.8, -1.15, 0.16)
+	_assert(studio.camera_target.is_equal_approx(cockpit_component.global_position) and studio.doors_open, "Cockpit inspection must focus the real cabin and open both doors.")
+	var brake_component: Node3D = model.find_child("Front_Left_Brake_Disc", true, false)
+	studio._focus_component("Front_Left_Brake_Disc", 1.9, -1.15, 0.12)
+	_assert(studio.camera_target.is_equal_approx(brake_component.global_position), "Brake inspection must focus the modeled front brake disc.")
+	var suspension_component: Node3D = model.find_child("Front_Left_Damper", true, false)
+	studio._focus_component("Front_Left_Damper", 2.0, -1.15, 0.12)
+	_assert(studio.camera_target.is_equal_approx(suspension_component.global_position), "Suspension inspection must focus the modeled damper.")
+
+	studio._toggle_doors()
+	studio._toggle_hood()
+	studio._toggle_xray()
+	studio._reset_view()
+	_assert(not studio.doors_open and not studio.hood_open, "Reset View must close the doors and service hood.")
+	_assert(body.visible and studio.xray_button.text == "X-RAY DETAIL", "Reset View must restore the exterior body shell.")
+	_assert(is_equal_approx(studio.orbit_radius, studio.default_orbit_radius) and is_equal_approx(studio.pitch, 0.34) and is_equal_approx(studio.yaw, 2.25) and studio.camera_target.is_equal_approx(studio.default_camera_target), "Reset View must restore the default inspection framing.")
+
+	if _failed:
+		push_error("ASTRION car studio regression checks failed")
+		quit(1)
+	else:
+		print("ASTRION car studio regression checks passed")
+		quit(0)
+
+func _assert(condition: bool, message: String) -> void:
+	if not condition:
+		_failed = true
+		push_error("CAR STUDIO REGRESSION: " + message)
