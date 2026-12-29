@@ -353,6 +353,53 @@ test("samples actual HTML5 video frames from a supported non-YouTube platform", 
   assert.equal(result.analysis.status, "not_configured");
 });
 
+test("watches an arbitrary public HTTPS page when it exposes an accessible HTML5 video element", async () => {
+  const targetUrl = "https://news.example.org/watch/feature";
+  const signals = {
+    title: "News report with embedded video",
+    description: "A public report",
+    image: "",
+    siteName: "Example News",
+    playerResponse: null,
+    tracks: [],
+    bodyText: "Watch the report",
+    videoState: { duration: 45, currentTime: 0, readyState: 4, paused: true }
+  };
+  const video = {
+    first() { return this; },
+    async count() { return 1; },
+    async evaluate(_fn, target) {
+      return target === undefined
+        ? { duration: 45, currentTime: 0, readyState: 4, seekableCount: 1, paused: true }
+        : target;
+    },
+    async screenshot() { return Buffer.from("public-page-video-frame".repeat(40)); }
+  };
+  const frame = { locator: () => video };
+  const page = {
+    async goto() { return { status: () => 200 }; },
+    url() { return targetUrl; },
+    async waitForTimeout() {},
+    async evaluate() { return signals; },
+    frames() { return [frame]; },
+    async close() {}
+  };
+  const result = await runVideoResearchSession({
+    context: { async newPage() { return page; } },
+    targetUrl,
+    maxVideos: 1,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {},
+    env: {},
+    discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
+  });
+  assert.equal(result.videos.length, 1);
+  assert.equal(result.videos[0].platform, "web");
+  assert.equal(result.videos[0].title, "News report with embedded video");
+  assert.equal(result.frameEvidence[0].frameCount, 3);
+});
+
 test("discovers a public Twitch channel without assuming that it has a playable VOD", async () => {
   const targetUrl = "https://www.twitch.tv/trackmania";
   const frame = { locator() { return { first() { return this; }, async count() { return 0; } }; } };
