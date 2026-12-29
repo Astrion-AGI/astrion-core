@@ -55,6 +55,7 @@ test("heartbeat errors are reported and later ticks continue", async () => {
     },
     onError: error => errors.push(error.message)
   });
+  await assert.rejects(stop.ready, /temporary outage/);
   await wait(30);
   await stop();
   assert.ok(attempts >= 2);
