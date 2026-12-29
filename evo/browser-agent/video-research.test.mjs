@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildGameplayAnalysisPrompt, buildVideoResearchQuery, normalizeGameplayAnalysis,
   parseVideoTarget, parseWebVttTranscript, parseYoutubePlayerResponse, selectPreferredCaptionTrack,
-  parseYoutubeTranscriptXml, requestFreeVisionAnalysis, sampleVideoFrameTimes
+  parseYoutubeTranscriptXml, parseVimeoPlayerConfig, requestFreeVisionAnalysis, sampleVideoFrameTimes
 } from "./video-research.mjs";
 
 test("recognizes supported YouTube video URL forms and rejects non-public URLs", () => {
@@ -22,6 +22,32 @@ test("recognizes Twitch channels, VODs and clips", () => {
   });
   assert.equal(parseVideoTarget("https://www.twitch.tv/Trackmania")?.kind, "channel");
   assert.equal(parseVideoTarget("https://clips.twitch.tv/AbCdEfGh")?.kind, "clip");
+});
+
+test("parses only public Vimeo progressive MP4 sources and bounded caption tracks", () => {
+  const parsed = parseVimeoPlayerConfig({
+    video: { title: "Public sample film", duration: 61.85, thumbs: { base: "https://i.vimeocdn.com/video/123_640.jpg" } },
+    request: {
+      files: { progressive: [
+        { url: "https://cdn.vimeo.example/video-1080.mp4?token=abc", width: 1920, height: 1080, quality: "1080p", mime: "video/mp4" },
+        { url: "https://cdn.vimeo.example/video-720.mp4?token=abc", width: 1280, height: 720, quality: "720p", mime: "video/mp4" },
+        { url: "http://cdn.vimeo.example/insecure.mp4", width: 640, mime: "video/mp4" },
+        { url: "https://cdn.vimeo.example/manifest.m3u8", width: 640, mime: "application/x-mpegURL" }
+      ] },
+      text_tracks: [
+        { url: "https://captions.vimeocdn.com/en.vtt", lang: "en", label: "English" },
+        { url: "http://captions.vimeocdn.com/fr.vtt", lang: "fr" }
+      ]
+    }
+  });
+  assert.equal(parsed.title, "Public sample film");
+  assert.equal(parsed.durationSeconds, 61.85);
+  assert.equal(parsed.thumbnail, "https://i.vimeocdn.com/video/123_640.jpg");
+  assert.equal(parsed.progressive.length, 2);
+  assert.equal(parsed.progressive[0].quality, "720p");
+  assert.equal(parsed.textTracks.length, 1);
+  assert.equal(parsed.textTracks[0].language, "en");
+  assert.equal(parseVimeoPlayerConfig("{broken"), null);
 });
 
 test("builds focused platform discovery queries without accepting blank goals", () => {
