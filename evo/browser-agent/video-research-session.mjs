@@ -3,7 +3,7 @@ import { runResearchSession } from "./research-session.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 import {
   buildGameplayAnalysisPrompt, buildVideoResearchQuery, parseVideoTarget, parseYoutubePlayerResponse,
-  selectPreferredCaptionTrack,
+  selectPreferredCaptionTrack, parseYoutubeOembed,
   parseYoutubeTranscriptXml, parseWebVttTranscript, sampleVideoFrameTimes,
   requestFreeVisionAnalysis
 } from "./video-research.mjs";
@@ -182,6 +182,65 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   return frames;
 }
 
+export async function fetchYoutubeOembedMetadata({
+  context, videoUrl, validateUrl, assertPublicResolution, blockWebSockets
+} = {}) {
+  const target = parseVideoTarget(videoUrl);
+  if (!target || target.platform !== "youtube") return null;
+  const endpoint = new URL("https://www.youtube.com/oembed");
+  endpoint.searchParams.set("url", target.canonicalUrl);
+  endpoint.searchParams.set("format", "json");
+  let safeUrl;
+  try {
+    safeUrl = validateUrl(endpoint.href);
+    await assertPublicResolution(safeUrl.hostname);
+  } catch {
+    return null;
+  }
+  const page = await context.newPage();
+  if (typeof blockWebSockets === "function") blockWebSockets(page);
+  try {
+    const response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 10000 });
+    if (!response?.ok()) return null;
+    const finalUrl = validateUrl(page.url());
+    if (!finalUrl || finalUrl.protocol !== "https:" || !isAllowedCaptionRedirect(safeUrl.hostname, finalUrl.hostname)) return null;
+    await assertPublicResolution(finalUrl.hostname);
+    const raw = await page.locator("body").innerText({ timeout: 3000 }).catch(() => "");
+    return parseYoutubeOembed(raw);
+  } catch {
+    return null;
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
+export async function captureYoutubeEmbedFrames({
+  context, videoId, durationSeconds = 0, maxFrames = 3,
+  validateUrl, assertPublicResolution, blockWebSockets
+} = {}) {
+  if (!/^[A-Za-z0-9_-]{6,20}$/.test(String(videoId || ""))) return [];
+  let embedUrl;
+  try {
+    embedUrl = validateUrl("https://www.youtube-nocookie.com/embed/" + videoId + "?autoplay=0&controls=1&mute=1");
+    if (embedUrl.protocol !== "https:" || !["youtube-nocookie.com", "www.youtube-nocookie.com"].includes(embedUrl.hostname)) return [];
+    await assertPublicResolution(embedUrl.hostname);
+  } catch {
+    return [];
+  }
+  const page = await context.newPage();
+  if (typeof blockWebSockets === "function") blockWebSockets(page);
+  try {
+    const response = await page.goto(embedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+    if (!response?.ok()) return [];
+    await page.waitForTimeout?.(1800);
+    return await captureFrames(page, durationSeconds, false, Math.min(3, maxFrames));
+  } catch {
+    return [];
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
 export async function runVideoResearchSession({
   context, query = "", targetUrl = "", maxVideos = 2,
   validateUrl, assertPublicResolution, blockWebSockets, env = process.env, fetchImpl = fetch, discover = runResearchSession
@@ -241,29 +300,24 @@ export async function runVideoResearchSession({
       const youtube = target.platform === "youtube" ? parseYoutubePlayerResponse(signals.playerResponse) : null;
       const pageTitle = String(signals.title || "").trim().slice(0, 300);
       const extractedTitle = youtube?.title || (target.platform === "youtube" && /^youtube$/i.test(pageTitle) ? "" : pageTitle);
-      if (target.platform === "youtube" && !extractedTitle) {
-        videos.push({
-          ...target,
-          url: finalVideoUrl.href,
-          accessStatus: "metadata_incomplete",
-          metadataStatus: "player_metadata_unavailable",
-          title: "",
-          transcriptStatus: "not_available"
-        });
-        continue;
-      }
+      const oembed = target.platform === "youtube" && !extractedTitle
+        ? await fetchYoutubeOembedMetadata({ context, videoUrl: finalVideoUrl.href, validateUrl, assertPublicResolution, blockWebSockets })
+        : null;
+      const resolvedTitle = extractedTitle || oembed?.title || "";
       const video = {
         ...target,
         url: finalVideoUrl.href,
-        title: extractedTitle,
-        channel: youtube?.channel || target.channel || String(signals.siteName || "").slice(0, 160),
+        title: resolvedTitle || (target.platform === "youtube" ? "YouTube video " + target.id : "Twitch video " + target.id),
+        metadataStatus: resolvedTitle ? "available" : "player_metadata_unavailable",
+        accessStatus: resolvedTitle ? initialStatus : "metadata_incomplete",
+        channel: youtube?.channel || oembed?.authorName || target.channel || String(signals.siteName || "").slice(0, 160),
         description: youtube?.description || String(signals.description || "").slice(0, 1200),
         durationSeconds: youtube?.durationSeconds || (Number.isFinite(Number(signals.videoState?.duration)) ? Number(signals.videoState.duration) : 0),
         viewCount: youtube?.viewCount || 0,
         category: youtube?.category || "",
         publishedAt: youtube?.publishedAt || "",
         isLive: Boolean(youtube?.isLive || Number(signals.videoState?.duration) === Infinity),
-        thumbnail: signals.image || "",
+        thumbnail: signals.image || oembed?.thumbnailUrl || "",
         captionLanguages: (youtube?.captionTracks || []).map(track => ({ languageCode: track.languageCode, name: track.name }))
       };
       let captionResult = { status: "not_available", transcript: null };
@@ -283,8 +337,17 @@ export async function runVideoResearchSession({
       });
       const capturedSoFar = frameSets.reduce((sum, item) => sum + item.frames.length, 0);
       const frameBudget = Math.min(3, 6 - capturedSoFar);
-      const frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
-      if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames });
+      let frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
+      let frameSource = frames.length ? "watch_page" : "";
+      if (!frames.length && target.platform === "youtube" && frameBudget > 0) {
+        frames = await captureYoutubeEmbedFrames({
+          context, videoId: target.id, durationSeconds: video.durationSeconds, maxFrames: frameBudget,
+          validateUrl, assertPublicResolution, blockWebSockets
+        });
+        if (frames.length) frameSource = "public_embed_fallback";
+      }
+      if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames, source: frameSource });
+      video.frameSource = frameSource || "unavailable";
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
     } catch (error) {
       errors.push({ url: safeUrl.href, error: String(error?.message || error).slice(0, 240) });
@@ -319,6 +382,7 @@ export async function runVideoResearchSession({
       ...frameSets.flatMap((set, videoIndex) => set.frames.map((frame, frameIndex) => ({
         id: "frame-" + (videoIndex + 1) + "-" + (frameIndex + 1),
         type: "video_frame",
+        source: set.source,
         sourceUrl: set.videoUrl,
         timestampSeconds: frame.timeSeconds,
         sha256: frame.sha256
@@ -332,11 +396,11 @@ export async function runVideoResearchSession({
     discovery: { pagesVisited: discovery.limits?.pagesVisited || 0, candidateVideos: candidateUrls.length, selectedVideos: videos.length },
     videos,
     transcripts,
-    frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256 })) })),
+    frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, source: item.source, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256 })) })),
     evidenceManifest,
     analysis,
     tasks: analysis.analysis?.tasks || [],
     errors,
-    warning: "Public video metadata, captions and selected frames are research evidence only. No login, CAPTCHA bypass, downloads, chat interaction, stream recording, copying of protected assets, or automatic code changes occur. Vision analysis uses only an explicitly confirmed free OpenRouter model; no paid fallback is attempted."
+    warning: "Public video metadata, captions and selected frames are research evidence only. If watch-page player metadata is unavailable, E.V.O. may use YouTube oEmbed metadata and the official privacy-enhanced embed as a bounded frame fallback; blocked players are not bypassed. No login, CAPTCHA bypass, downloads, chat interaction, stream recording, copying of protected assets, or automatic code changes occur. Vision analysis uses only an explicitly confirmed free OpenRouter model; no paid fallback is attempted."
   };
 }
