@@ -193,7 +193,7 @@ BEGIN
   IF NOT FOUND THEN RETURN false; END IF;
 
   safe_retry := command_name = ANY(ARRAY[
-    'navigate','inspect','research','status','github_status','github_repositories',
+    'navigate','inspect','research','status','codespaces_status','dmp_status','github_status','github_repositories',
     'github_issues','github_pulls','github_workflows','github_racing_proposal_status',
     'engineering_task_get','video_research','workspace_status','workspace_read'
   ]::text[]);
