@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { validateCodeTask } from "./write-policy.mjs";
-import { createEvolutionaryResearchRun, recordResearchEvidence, assertEvolutionaryResearchIntegrity } from "./evolutionary-research-engine.mjs";
+import { createEvolutionaryResearchRun, recordResearchEvidence, assertEvolutionaryResearchIntegrity, summarizeEvolutionaryResearchRun } from "./evolutionary-research-engine.mjs";
 const TASK_ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const STATES = new Set([
   "queued", "inspecting", "planning", "awaiting_approval", "executing",
@@ -75,6 +75,18 @@ export function createEngineeringTask({ taskId, objective, requestedBy, reposito
     evolutionaryResearchRun,
     events: [{ revision: 0, from: null, to: "queued", actor: "owner", message: "Task accepted with an initialized EIRP research run.", at: createdAt }]
   };
+}
+
+export function summarizeEngineeringTaskResearch(task) {
+  if (!task || task.schemaVersion !== 1 || typeof task.taskId !== "string") {
+    throw new Error("A valid E.V.O. engineering task is required to summarize research.");
+  }
+  const run = task.evolutionaryResearchRun;
+  if (!run) return null;
+  if (run.missionId !== task.taskId || run.ownerId !== task.requestedBy) {
+    throw new Error("EIRP research summary must remain bound to the exact engineering mission and requesting owner.");
+  }
+  return summarizeEvolutionaryResearchRun(run);
 }
 
 export function attachEngineeringResearchRun(task, researchRun, { actor, at = new Date().toISOString() } = {}) {

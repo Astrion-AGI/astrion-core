@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   createEngineeringTask, validateEngineeringPlan, attachEngineeringPlan, attachEngineeringProposal,
   transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval, attachEngineeringResearchRun,
-  getEngineeringTaskCapabilities, ENGINEERING_ORCHESTRATOR_POLICY
+  getEngineeringTaskCapabilities, summarizeEngineeringTaskResearch, ENGINEERING_ORCHESTRATOR_POLICY
 } from "./engineering-orchestrator.mjs";
 import { createEvolutionaryResearchRun, recordResearchEvidence, advanceEvolutionaryResearchStage } from "./evolutionary-research-engine.mjs";
 
@@ -175,4 +175,24 @@ test("stores bounded repair attempts with the exact proposal and rejects attempt
   assert.equal(task.result.repairAttempt, 2);
   assert.match(task.proposalHash, /^[a-f0-9]{64}$/);
   assert.throws(() => attachEngineeringProposal(task, proposal, { actor: "worker", at, repairAttempt: 3 }), /between zero and two/);
+});
+
+test("exposes an integrity-checked EIRP dossier bound to the exact engineering task and owner", () => {
+  const task = createEngineeringTask({
+    taskId,
+    objective: "Build supervised Codespace engineering orchestration.",
+    requestedBy: owner,
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "main",
+    createdAt: at
+  });
+  const summary = summarizeEngineeringTaskResearch(task);
+  assert.equal(summary.missionId, taskId);
+  assert.equal(summary.ownerId, owner);
+  assert.equal(summary.stage, "learn");
+  assert.equal(summary.nextAction, "advance_to_understand");
+  assert.equal(summary.counts.evidence, 1);
+  const tampered = structuredClone(task);
+  tampered.evolutionaryResearchRun.ownerId = "another-owner";
+  assert.throws(() => summarizeEngineeringTaskResearch(tampered), /bound to the exact engineering mission/);
 });
