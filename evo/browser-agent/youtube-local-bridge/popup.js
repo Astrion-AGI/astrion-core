@@ -6,6 +6,7 @@ readButton.addEventListener("click", async () => {
   try {
     const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
     if (!tab?.id || !/^https:\/\/(www\.|m\.)?youtube\.com\//.test(tab.url || "")) throw new Error("Open a YouTube video tab first.");
+    await chrome.scripting.executeScript({target:{tabId:tab.id},files:["content.js"]});
     const capture = await chrome.tabs.sendMessage(tab.id,{type:"ASTRION_YT_READ_CURRENT_TAB"});
     if (!capture?.ok) throw new Error("The YouTube tab did not return video information.");
     const result = await chrome.runtime.sendMessage({type:"ASTRION_YT_FORWARD_CAPTURE",capture});
