@@ -60,7 +60,24 @@ jobs:
       - name: Probe live YouTube playback; require evidence or explicit access block
         env:
           ASTRION_LIVE_VIDEO_TEST_URL: https://youtu.be/B3PyUUN703A
-        run: node video-research-live-smoke.mjs
+        run: |
+          set -o pipefail
+          node video-research-live-smoke.mjs | tee /tmp/evo-video-smoke.log
+          if grep -q '"status":"passed"' /tmp/evo-video-smoke.log; then
+            {
+              echo "### YouTube media probe"
+              echo "Decoded frame evidence was captured. This validates browser playback only; it does not claim semantic video analysis."
+            } >> "$GITHUB_STEP_SUMMARY"
+          elif grep -Eq '"status":"(safely_blocked|partial_metadata_unavailable)"' /tmp/evo-video-smoke.log; then
+            {
+              echo "### YouTube media probe: blocked / partial"
+              echo "The public video did not yield decoded frames or timestamped captions. E.V.O. stopped without bypassing access controls; this is a safe failure, not a successful watch."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::YouTube media evidence unavailable; no video analysis can be claimed."
+          else
+            echo "The YouTube media probe returned no recognized evidence outcome." >&2
+            exit 1
+          fi
       - name: Exercise search-query browser entry
         env:
           EVO_RESEARCH_QUERY: Example Domain
