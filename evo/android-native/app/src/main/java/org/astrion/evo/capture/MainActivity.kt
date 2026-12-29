@@ -36,7 +36,7 @@ class MainActivity : AppCompatActivity() {
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
   val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(32,42,32,32)}
   fun label(text:String)=TextView(this).apply{this.text=text;textSize=14f;setPadding(0,16,0,5)}
-  fun field(hint:String,secret:Boolean=false)=EditText(this).apply{this.hint=hint;textSize=14f;singleLine=true;if(secret)inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD}
+  fun field(hint:String,secret:Boolean=false)=EditText(this).apply{this.hint=hint;textSize=14f;setSingleLine(true);if(secret)inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD}
   val heading=TextView(this).apply{text="ASTRION / E.V.O.\nAndroid video intelligence";textSize=23f}
   status=TextView(this).apply{text="Connect this phone to your private E.V.O. browser service. Screen capture starts only after Android asks for your approval.";textSize=14f;setPadding(0,14,0,14)}
   serverUrl=field("https://your-codespace-41739.app.github.dev")
