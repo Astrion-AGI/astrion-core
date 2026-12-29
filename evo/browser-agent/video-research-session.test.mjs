@@ -2,7 +2,35 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { runVideoResearchSession, isAllowedCaptionRedirect, fetchYoutubeOembedMetadata, captureYoutubeEmbedFrames, isGenericYoutubePageTitle, captureYoutubeThumbnail } from "./video-research-session.mjs";
+import { parseVideoTarget, buildVideoResearchQuery } from "./video-research.mjs";
 
+
+
+test("recognizes public video URLs across major platforms and direct HTML5 media", () => {
+  const cases = [
+    ["https://vimeo.com/123456789", "vimeo"],
+    ["https://www.dailymotion.com/video/x8abcde", "dailymotion"],
+    ["https://www.tiktok.com/@creator/video/1234567890123456789", "tiktok"],
+    ["https://www.instagram.com/reel/ABCdef_1234/", "instagram"],
+    ["https://www.facebook.com/watch/?v=1234567890123", "facebook"],
+    ["https://x.com/creator/status/1234567890123456789", "x"],
+    ["https://rumble.com/v123abc-race.html", "rumble"],
+    ["https://streamable.com/abcd12", "streamable"],
+    ["https://video.example.org/media/race.mp4", "html5"],
+    ["https://peertube.example.org/videos/watch/abcdef12", "peertube"]
+  ];
+  for (const [url, platform] of cases) assert.equal(parseVideoTarget(url)?.platform, platform, url);
+  assert.equal(parseVideoTarget("https://example.org/article/about-racing"), null);
+  assert.equal(parseVideoTarget("http://vimeo.com/123456789"), null);
+  assert.equal(parseVideoTarget("https://user:pass@vimeo.com/123456789"), null);
+});
+
+test("video discovery query covers multiple public platforms, not YouTube alone", () => {
+  const query = buildVideoResearchQuery("mobile racing gameplay");
+  for (const domain of ["youtube.com", "twitch.tv", "vimeo.com", "dailymotion.com", "tiktok.com", "instagram.com", "facebook.com", "x.com", "rumble.com", "streamable.com"]) {
+    assert.ok(query.includes(domain), "Missing discovery domain: " + domain);
+  }
+});
 
 test("rejects generic YouTube shell titles and preserves actual video titles", () => {
   for (const title of ["YouTube", "- YouTube", "YouTube - Home", "YQSrGKi_hFE"]) {
