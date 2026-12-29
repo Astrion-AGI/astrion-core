@@ -284,7 +284,7 @@ export async function runVideoResearchSession({
       // privacy-enhanced embed host instead of accepting or bypassing consent.
       if (target.platform === "youtube" &&
           (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) &&
-          /^(?:consent\\.)?youtube\\.com$/i.test(finalVideoUrl?.hostname || "")) {
+          /^(?:consent\.)?youtube\.com$/i.test(finalVideoUrl?.hostname || "")) {
         await page.close().catch(() => {});
         const embedUrl = validateUrl(
           "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(target.id) +
