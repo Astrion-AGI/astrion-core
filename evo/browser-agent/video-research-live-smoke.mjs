@@ -64,6 +64,13 @@ try {
   console.log("E.V.O. live YouTube evidence", JSON.stringify({
     video,
     analysisStatus: result.analysis?.status,
+    transcripts: (result.transcripts || []).map(item => ({
+      source: item.source,
+      language: item.language,
+      characters: item.text?.length || 0,
+      timestampedSegments: item.segments?.length || 0,
+      sha256: item.sha256
+    })),
     frameEvidence: result.frameEvidence,
     errors: result.errors,
     blockedRequests
