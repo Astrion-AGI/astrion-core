@@ -53,15 +53,16 @@ begin
     raise exception 'Successful retry did not complete the command.';
   end if;
 
-  -- Browser commands, including one-use prepare/execute, stay in the
-  -- hosted lane so their ephemeral browser and approval state share one run.
+  -- Browser navigation, bounded research and one-use prepare/execute stay in the
+  -- hosted lane so their browser profile and approval state share one run.
   for v_command in
-    select unnest(array['navigate','inspect','plan','prepare','execute']::text[])
+    select unnest(array['navigate','inspect','research','plan','prepare','execute']::text[])
   loop
     insert into private.evo_control_commands(command, payload)
     values (v_command,
       case v_command
         when 'navigate' then '{"url":"https://example.com"}'::jsonb
+        when 'research' then '{"query":"Compare public Godot vehicle physics research","maxPages":4,"maxTextChars":4000}'::jsonb
         when 'plan' then '{"goal":"Inspect this public example page."}'::jsonb
         when 'prepare' then '{"action":{"type":"inspect"}}'::jsonb
         when 'execute' then '{"approvalId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'::jsonb

@@ -6,7 +6,7 @@ const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","browser_healt
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
 const GITHUB_ACTION_COMMANDS = new Set(["github_dispatch_racing_proposal","github_racing_proposal_status"]);
 const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_approve"]);
-const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...GITHUB_ACTION_COMMANDS,...WORKSPACE_COMMANDS,"navigate","plan","prepare","execute"]);
+const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...GITHUB_ACTION_COMMANDS,...WORKSPACE_COMMANDS,"navigate","research","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
   if (!row || typeof row !== "object" || !COMMANDS.has(row.command)) {
@@ -134,6 +134,27 @@ export function validateControlCommand(row) {
     exact("taskId", "suite");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
         !["code-agent", "browser-agent"].includes(payload.suite)) throw new Error("workspace_test requires a valid task ID and approved test suite.");
+  } else if (row.command === "research") {
+    exact("query", "targetUrl", "maxPages", "maxTextChars");
+    const query = payload.query ?? "";
+    const targetUrl = payload.targetUrl ?? "";
+    if (typeof query !== "string" || query.length > 300 ||
+        typeof targetUrl !== "string" || targetUrl.length > 2048 ||
+        (!query.trim() && !targetUrl.trim())) {
+      throw new Error("research requires a question up to 300 characters or a public HTTPS start URL.");
+    }
+    if (targetUrl.trim()) {
+      let url;
+      try { url = new URL(targetUrl); } catch { throw new Error("research start URL must be valid HTTPS."); }
+      if (url.protocol !== "https:" || url.username || url.password) throw new Error("research start URL must be public HTTPS without embedded credentials.");
+    }
+    if (payload.maxPages !== undefined && (!Number.isInteger(payload.maxPages) || payload.maxPages < 1 || payload.maxPages > 12)) {
+      throw new Error("research maxPages must be an integer from 1 to 12.");
+    }
+    if (payload.maxTextChars !== undefined && (!Number.isInteger(payload.maxTextChars) || payload.maxTextChars < 1000 || payload.maxTextChars > 12000)) {
+      throw new Error("research maxTextChars must be an integer from 1000 to 12000.");
+    }
+    return { query: query.trim(), targetUrl: targetUrl.trim(), ...(payload.maxPages === undefined ? {} : { maxPages: payload.maxPages }), ...(payload.maxTextChars === undefined ? {} : { maxTextChars: payload.maxTextChars }) };
   } else if (row.command === "navigate") {
     exact("url");
     if (typeof payload.url !== "string" || !payload.url.trim() || payload.url.length > 2048) {
@@ -183,6 +204,7 @@ export function createBrowserApiRequest(command, payload) {
   if (command === "github_pulls") return { path: "/integrations/github/repos/" + encodeURIComponent(payload.owner) + "/" + encodeURIComponent(payload.repo) + "/pulls" + (payload.state ? "?state=" + encodeURIComponent(payload.state) : ""), method: "GET" };
   if (command === "github_workflows") return { path: "/integrations/github/repos/" + encodeURIComponent(payload.owner) + "/" + encodeURIComponent(payload.repo) + "/workflows", method: "GET" };
   if (command === "navigate") return { path: "/navigate", method: "POST", body: { url: payload.url } };
+  if (command === "research") return { path: "/research", method: "POST", body: payload };
   if (command === "inspect") return { path: "/inspect", method: "GET" };
   if (command === "plan") return { path: "/plan", method: "POST", body: { goal: payload.goal } };
   if (command === "prepare") return { path: "/prepare", method: "POST", body: payload.action };

@@ -57,3 +57,45 @@ test("dials the exact public IP returned by the validating resolver", async () =
     await new Promise(resolve => upstream.close(resolve));
   }
 });
+
+test("retries the next validated public IP when the first address is unreachable", async () => {
+  const upstream = createServer(socket => socket.write("FALLBACK_OK"));
+  await new Promise(resolve => upstream.listen(0, "127.0.0.1", resolve));
+  const upstreamPort = upstream.address().port;
+  const dialedHosts = [];
+  const proxy = createPinnedConnectProxy({
+    lookupAddresses: async () => ["2001:db8::1", "1.1.1.1"],
+    dial: options => {
+      dialedHosts.push(options.host);
+      if (options.host === "2001:db8::1") {
+        return connect({ host: "127.0.0.1", port: 1, timeout: options.timeout });
+      }
+      return connect({ host: "127.0.0.1", port: upstreamPort, timeout: options.timeout });
+    }
+  });
+  await new Promise(resolve => proxy.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await new Promise((resolve, reject) => {
+      const client = connect(proxy.address().port, "127.0.0.1");
+      let data = "";
+      client.setTimeout(3000, () => reject(new Error("Proxy fallback test timed out.")));
+      client.once("connect", () => client.write(
+        "CONNECT example.com:443 HTTP/1.1" + String.fromCharCode(13, 10) +
+        "Host: example.com:443" + String.fromCharCode(13, 10, 13, 10)
+      ));
+      client.on("data", chunk => {
+        data += chunk.toString();
+        if (data.includes("FALLBACK_OK")) {
+          client.destroy();
+          resolve(data);
+        }
+      });
+      client.once("error", reject);
+    });
+    assert.ok(response.includes("HTTP/1.1 200 Connection Established"));
+    assert.deepEqual(dialedHosts, ["2001:db8::1", "1.1.1.1"]);
+  } finally {
+    await new Promise(resolve => proxy.close(resolve));
+    await new Promise(resolve => upstream.close(resolve));
+  }
+});
