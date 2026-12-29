@@ -8,7 +8,8 @@ func _initialize() -> void:
 	call_deferred("_run_regressions")
 
 func _run_regressions() -> void:
-	print("Studio regression: instantiate scene")
+	root.size = Vector2i(853, 384)
+	print("Studio regression: instantiate scene at phone landscape resolution")
 	var studio = StudioScene.instantiate()
 	if studio == null:
 		push_error("CAR STUDIO REGRESSION: scene instantiation failed.")
@@ -37,6 +38,10 @@ func _run_regressions() -> void:
 	_assert(studio.aero_surfaces_tuned > 0, "The studio must apply a dark carbon finish to the rear aero assembly.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/DetailZoomButton") is Button, "The studio must expose the close-up inspection control.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/CinematicShowcaseButton") is Button, "The studio must expose an automated cinematic showcase.")
+	var showcase_control := studio.get_node("Car_Studio_UI/CinematicShowcaseButton") as Button
+	var systems_control := studio.get_node("Car_Studio_UI/SystemsToggleButton") as Button
+	_assert(showcase_control.position.x >= 0.0 and showcase_control.position.y >= 0.0 and showcase_control.position.x + showcase_control.size.x <= 853.0 and showcase_control.position.y + showcase_control.size.y <= 384.0, "Cinematic showcase control must remain reachable within the phone landscape viewport.")
+	_assert(systems_control.position.x + systems_control.size.x <= 853.0 and systems_control.position.y + systems_control.size.y <= 384.0, "Systems control must remain reachable within the phone landscape viewport.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/XRayDetailButton") is Button, "The studio must expose the X-ray inspection control.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/ViewPreset_FRONT") is Button, "The studio must expose the front camera preset.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/ViewPreset_SIDE") is Button, "The studio must expose the side camera preset.")
