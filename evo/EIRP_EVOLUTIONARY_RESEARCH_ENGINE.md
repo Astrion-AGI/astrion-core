@@ -23,7 +23,7 @@ The engine records the artifacts and gates needed to move through those stages. 
 - Stage transitions are sequential. A stage cannot be skipped or marked complete without its required artifacts.
 - Every observation, hypothesis, invention and experiment cites known evidence IDs.
 - Evidence and experiment payloads are fingerprinted. A hash-chained audit log detects edits to recorded events.
-- Experiment approval is owner-only, bound to the exact immutable proposal hash, one-time and expires within 15 minutes.
+- Experiment approval is owner-only, bound to the exact immutable proposal hash and expires within 15 minutes. An expired, unused approval may be renewed by the owner; an active or consumed approval cannot be replaced or reused.
 - Recording an experiment result consumes the approval and requires a SHA-256 fingerprint for the measured output.
 - A performance metric passing is insufficient by itself: every declared acceptance criterion must have its own evidence-backed outcome before validation can pass.
 - A failed validation cannot be adopted. The engine recommends iteration instead.
