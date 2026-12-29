@@ -28,6 +28,20 @@ The additive per-instance registry is now implemented in `20261229200000_evo_wor
 
 This phase registers workers but does not yet route commands by capability. The legacy queue claim functions remain in use until Phase 2 adds instance-owned command leases and capability-aware claim/heartbeat/complete RPCs. The new migration is staged in the PR only; it has not been applied to the live Supabase project.
 
+## Phase 2 implementation staged on the reliability branch
+
+The instance-owned command lease migration is now staged in `20261229203000_evo_instance_owned_command_leases.sql`:
+
+- Each hosted command lease records `claimed_by_instance_id`.
+- A hosted worker must present a registered, unexpired instance ID to claim work.
+- The database maps command names to capabilities; worker-provided capability claims are not trusted as the routing policy.
+- A worker cannot claim above its registered concurrency or complete/heartbeat a command owned by another instance.
+- Expired read-only commands may be recovered; writes and approval transitions are not automatically replayed.
+- The hosted controller uses instance-aware claim, heartbeat and completion RPCs, with a compatibility fallback only while the new RPCs are absent.
+- The PostgreSQL integration test exercises capability mismatch, eligible claim, non-owner completion rejection and owner completion.
+
+The Codespace queue lane remains separate. The migration is staged in the PR and has not been applied to the live project. CI validation is required before considering any live migration.
+
 ## Target topology
 
     ASTRION CONTROL PLANE
