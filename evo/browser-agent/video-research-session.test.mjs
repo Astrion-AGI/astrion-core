@@ -168,6 +168,57 @@ test("retries the YouTube embed with the original watch-page referrer when the w
   assert.equal(result.frameEvidence[0].frameCount, 3);
 });
 
+test("falls back to the ordinary public mobile watch page when YouTube embedding is unavailable", async () => {
+  const targetUrl = "https://www.youtube.com/watch?v=abcDEF12345";
+  const mobileUrl = "https://m.youtube.com/watch?v=abcDEF12345";
+  const navigation = [];
+  let currentUrl = targetUrl;
+  const locator = {
+    first() { return this; },
+    async count() { return currentUrl.startsWith("https://m.youtube.com/watch") ? 1 : 0; },
+    async evaluate(_fn, target) {
+      if (typeof target === "number") return target;
+      return { duration: 12, currentTime: 0, readyState: 4, seekableCount: 1, paused: true };
+    },
+    async screenshot() { return Buffer.from("x".repeat(500)); }
+  };
+  const frame = {
+    url() { return currentUrl; },
+    locator() { return locator; },
+    async evaluate() {
+      return { title: "YouTube mobile", documentReferrer: targetUrl, videoCount: 1, videos: [{ duration: 12, currentTime: 0, readyState: 4, networkState: 1, paused: true, seekableCount: 1, sourceHost: "googlevideo.com", mediaErrorCode: 0, mediaErrorMessage: "" }], playerError: "", bodyHint: "" };
+    }
+  };
+  const page = {
+    url() { return currentUrl; },
+    async goto(url, options) { currentUrl = url; navigation.push({ url, options }); return { status: () => 200 }; },
+    async waitForFunction() {},
+    async waitForTimeout() {},
+    async evaluate() {
+      return { title: "Asphalt hypercar race", description: "Public gameplay footage", image: "", siteName: "YouTube", playerResponse: { videoDetails: { title: "Asphalt hypercar race", author: "Racing channel", lengthSeconds: "12" } }, tracks: [], bodyText: "Public racing gameplay video", videoState: null };
+    },
+    frames() { return [frame]; },
+    async close() {}
+  };
+  const result = await runVideoResearchSession({
+    context: { async newPage() { return page; } },
+    targetUrl,
+    maxVideos: 1,
+    maxFramesPerVideo: 3,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {},
+    env: { ASTRION_EVO_TEST_MODE: "true" },
+    discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
+  });
+  assert.equal(navigation.length, 2);
+  assert.match(navigation[1].url, /^https:\/\/m\.youtube\.com\/watch\?/);
+  assert.equal(navigation[1].options.referer, targetUrl);
+  assert.equal(result.videos[0].captureDiagnostics.pageUrl, "m.youtube.com/watch");
+  assert.equal(result.videos[0].frameTimestamps.length, 3);
+  assert.equal(result.frameEvidence[0].frameCount, 3);
+});
+
 test("discovers a public Twitch channel without assuming that it has a playable VOD", async () => {
   const targetUrl = "https://www.twitch.tv/trackmania";
   const frame = { locator() { return { first() { return this; }, async count() { return 0; } }; } };
