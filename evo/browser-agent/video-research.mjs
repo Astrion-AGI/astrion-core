@@ -186,6 +186,24 @@ export function normalizeGameplayAnalysis(raw) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const clean = (input, max = 500) => typeof input === "string" ? input.replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
   const list = (input, maxItems = 8) => Array.isArray(input) ? input.slice(0, maxItems).map(item => clean(item)).filter(Boolean) : [];
+  const hypotheses = Array.isArray(value.hypotheses) ? value.hypotheses.slice(0, 6).map(item => ({
+    claim: clean(item?.claim, 300),
+    reasoning: clean(item?.reasoning, 400),
+    prediction: clean(item?.prediction, 300),
+    measurement: clean(item?.measurement, 220),
+    evidence: list(item?.evidence, 4),
+    confidence: ["low", "medium", "high"].includes(item?.confidence) ? item.confidence : "low"
+  })).filter(item => item.claim && item.prediction && item.measurement && item.evidence.length) : [];
+  const experimentProposals = Array.isArray(value.experimentProposals) ? value.experimentProposals.slice(0, 4).map(item => ({
+    title: clean(item?.title, 140),
+    change: clean(item?.change, 500),
+    control: clean(item?.control, 300),
+    metric: clean(item?.metric, 220),
+    acceptanceCriteria: list(item?.acceptanceCriteria, 5),
+    risks: list(item?.risks, 4),
+    evidence: list(item?.evidence, 4),
+    confidence: ["low", "medium", "high"].includes(item?.confidence) ? item.confidence : "low"
+  })).filter(item => item.title && item.change && item.control && item.metric && item.acceptanceCriteria.length) : [];
   const tasks = Array.isArray(value.tasks) ? value.tasks.slice(0, 5).map(task => ({
     title: clean(task?.title, 140),
     rationale: clean(task?.rationale, 400),
@@ -198,7 +216,9 @@ export function normalizeGameplayAnalysis(raw) {
     summary: clean(value.summary, 800),
     visualObservations: list(value.visualObservations, 8),
     gameplayObservations: list(value.gameplayObservations, 8),
+    hypotheses,
     originalDesignLessons: list(value.originalDesignLessons, 8),
+    experimentProposals,
     tasks
   };
 }
@@ -209,8 +229,9 @@ export function buildGameplayAnalysisPrompt({ query, videos, transcripts }) {
     "Identify visual presentation, vehicle silhouette/material cues, camera language, track readability, HUD hierarchy, effects timing, handling feedback and gameplay loops.",
     "Do not reproduce protected cars, logos, tracks, UI layouts, audio, maps, or assets. Convert only general design principles into original ASTRION ideas.",
     "Separate visible observations from interpretation. Never invent mechanics that are not visible or supported by transcript/context.",
-    "Return one JSON object with keys summary, visualObservations, gameplayObservations, originalDesignLessons, tasks.",
-    "Each task must contain title, rationale, originalImplementation, acceptanceCriteria, evidence, confidence (low|medium|high).",
+    "Return one JSON object with keys summary, visualObservations, gameplayObservations, hypotheses, originalDesignLessons, experimentProposals, tasks.",
+    "Each hypothesis must contain claim, reasoning, prediction, measurement, evidence, confidence (low|medium|high). Each experimentProposals item must contain title, change, control, metric, acceptanceCriteria, risks, evidence, confidence (low|medium|high). Each task must contain title, rationale, originalImplementation, acceptanceCriteria, evidence, confidence (low|medium|high).",
+    "Predictions and experiments are proposals, not results. Keep observations, interpretations, predictions and actual validation outcomes distinct. Never fabricate an experiment result. Prefer deterministic A/B comparisons, explicit control conditions, measurable metrics and bounded Android-safe changes.",
     "Tasks must be implementable in Godot, measurable, bounded, and compatible with Android-first performance. Do not authorize code changes or claim implementation.",
     "Research question: " + String(query || "").slice(0, 240),
     "Video metadata: " + JSON.stringify(videos).slice(0, 6000),
