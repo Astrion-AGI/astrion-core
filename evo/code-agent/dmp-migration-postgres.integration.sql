@@ -292,6 +292,7 @@ DECLARE
   v_browser_health uuid;
   v_engineering_read uuid;
   v_retry_command uuid;
+  v_recovery_probe uuid;
   v_status text;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','service_role',true);
@@ -338,6 +339,18 @@ BEGIN
   IF v_status <> 'failed' THEN
     RAISE EXCEPTION 'expired DMP command did not fail closed (status=%)',v_status;
   END IF;
+
+  INSERT INTO private.evo_control_commands(command,payload,requested_by)
+  VALUES ('dmp_status','{}'::jsonb,'11111111-1111-4111-8111-111111111111')
+  RETURNING id INTO v_recovery_probe;
+  v_claim := public.evo_claim_controller_command('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid);
+  IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_recovery_probe THEN
+    RAISE EXCEPTION 'expired command did not release the worker concurrency slot';
+  END IF;
+  PERFORM public.evo_complete_controller_command(
+    v_recovery_probe,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
+    '{"test":"recovered-capacity"}'::jsonb,NULL,false
+  );
 END
 $controller$;
 RESET ROLE;
