@@ -30,7 +30,14 @@ async function readPageSignals(page) {
       playerResponse: playerResponse ? { videoDetails: playerResponse.videoDetails || {}, microformat: playerResponse.microformat || {}, captions: playerResponse.captions || {} } : null,
       tracks,
       bodyText: (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 1600),
-      videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
+      playerErrorText: (document.querySelector(".ytp-error, .ytp-error-content-wrap, .ytp-error-content")?.innerText || "").replace(/\s+/g, " ").slice(0, 500),
+      videoState: video ? {
+      duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState,
+      paused: video.paused, networkState: video.networkState, videoWidth: video.videoWidth,
+      videoHeight: video.videoHeight, seekableCount: Number(video.seekable.length),
+      bufferedCount: Number(video.buffered.length), errorCode: video.error?.code || 0,
+      currentSrcHost: (() => { try { return new URL(video.currentSrc).hostname; } catch { return ""; } })()
+    } : null
     };
   });
   const childSignals = [];
@@ -67,6 +74,17 @@ export function isAllowedCaptionRedirect(initialHost, finalHost) {
   return false;
 }
 
+async function waitForYouTubePlayerSignals(page, { attempts = 16, intervalMs = 750 } = {}) {
+  let latest = null;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    latest = await readPageSignals(page);
+    const hasPlayerMetadata = Boolean(latest.playerResponse?.videoDetails?.title || latest.playerResponse?.microformat?.playerMicroformatRenderer?.title?.simpleText);
+    const hasDecodedFrame = Number(latest.videoState?.readyState) >= 2;
+    if (hasPlayerMetadata && hasDecodedFrame) return latest;
+    if (attempt < attempts - 1) await page.waitForTimeout?.(intervalMs);
+  }
+  return latest || readPageSignals(page);
+}
 async function fetchTranscript(context, url, validateUrl, assertPublicResolution, blockWebSockets) {
   let parsed;
   try { parsed = validateUrl(url); }
@@ -116,10 +134,12 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
 async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 3) {
   if (maxFrames <= 0) return [];
   let locator = null;
+  let playerFrame = null;
   for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 7)) {
     const candidate = frame.locator("video").first();
     if (await candidate.count().catch(() => 0) > 0) {
       locator = candidate;
+      playerFrame = frame;
       break;
     }
   }
@@ -132,15 +152,26 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
     paused: Boolean(video.paused)
   })).catch(() => null);
   if (!state) return [];
-  if (state.readyState < 2) {
+  if (state.readyState < 2 || state.networkState === 0 || state.videoWidth === 0) {
+    // A YouTube page can expose player metadata before its media element has
+    // a source. A real click on YouTube's own play control starts the public
+    // player without bypassing any access control or downloading the stream.
+    try {
+      const playButton = playerFrame.locator("button.ytp-large-play-button").first();
+      if (await playButton.count().catch(() => 0) > 0 &&
+          await playButton.isVisible().catch(() => false)) {
+        await playButton.click({ timeout: 2500 });
+        await page.waitForTimeout?.(2500);
+      }
+    } catch {}
     await locator.evaluate(async video => {
       video.muted = true;
       try {
         await Promise.race([
           video.play().catch(() => {}),
-          new Promise(resolve => setTimeout(resolve, 1200))
+          new Promise(resolve => setTimeout(resolve, 4000))
         ]);
-        await new Promise(resolve => setTimeout(resolve, 250));
+        await new Promise(resolve => setTimeout(resolve, 500));
       } catch {}
       video.pause();
     }).catch(() => {});
@@ -163,12 +194,18 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
         video.muted = true;
         video.pause();
         if (Number.isFinite(target) && Number.isFinite(video.duration) && video.seekable.length > 0) {
-          video.currentTime = Math.min(Math.max(target, 0), Math.max(0, video.duration - 0.25));
           await new Promise(resolve => {
             const finish = () => resolve();
             video.addEventListener("seeked", finish, { once: true });
-            setTimeout(finish, 900);
+            video.currentTime = Math.min(Math.max(target, 0), Math.max(0, video.duration - 0.25));
+            setTimeout(finish, 1800);
           });
+        }
+        if (typeof video.requestVideoFrameCallback === "function") {
+          await Promise.race([
+            new Promise(resolve => video.requestVideoFrameCallback(() => resolve())),
+            new Promise(resolve => setTimeout(resolve, 1200))
+          ]);
         }
         return Number(video.currentTime) || 0;
       }, time);
@@ -223,15 +260,97 @@ export async function runVideoResearchSession({
     const target = parseVideoTarget(videoUrl);
     const safeUrl = validateUrl(videoUrl);
     await assertPublicResolution(safeUrl.hostname);
-    const page = await context.newPage();
-    if (typeof blockWebSockets === "function") blockWebSockets(page);
+    let page = await context.newPage();
+    const networkFailures = [];
+    const guardPage = activePage => {
+      if (typeof blockWebSockets === "function") blockWebSockets(activePage);
+      activePage.on?.("requestfailed", request => {
+        try {
+          const failedUrl = new URL(request.url());
+          networkFailures.push({
+            host: failedUrl.hostname,
+            path: failedUrl.pathname.slice(0, 120),
+            reason: String(request.failure()?.errorText || "request_failed").slice(0, 160)
+          });
+          if (networkFailures.length > 30) networkFailures.shift();
+        } catch {}
+      });
+    };
+    guardPage(page);
     try {
-      const response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
-      const finalVideoUrl = validateUrl(page.url());
-      if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) throw new Error("Video page redirected outside the supported public YouTube/Twitch URL set.");
+      let response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+      let finalVideoUrl = validateUrl(page.url());
+      // Fresh headless sessions can be redirected to YouTube's cookie-consent
+      // interstitial before the player is initialized. Use YouTube's official
+      // privacy-enhanced embed host instead of accepting or bypassing consent.
+      if (target.platform === "youtube" &&
+          (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href))) {
+        const embedUrl = validateUrl(
+          "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(target.id) +
+          "?autoplay=1&mute=1&playsinline=1&controls=1&rel=0"
+        );
+        await assertPublicResolution(embedUrl.hostname);
+        // Reuse the already-guarded page so the same WebSocket and request
+        // policies remain active across the privacy-enhanced embed navigation.
+        response = await page.goto(embedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+        finalVideoUrl = validateUrl(page.url());
+      }
+      if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) {
+        const finalHost = finalVideoUrl?.hostname || "unavailable";
+        throw new Error("Video page redirected outside supported public YouTube/Twitch hosts: " + finalHost);
+      }
       await assertPublicResolution(finalVideoUrl.hostname);
       await page.waitForTimeout?.(900);
-      const initialSignals = await readPageSignals(page);
+      // YouTube hydrates its player after DOMContentLoaded. Poll for actual
+      // player metadata and a decoded frame instead of trusting the generic shell.
+      // This remains a bounded, browser-rendered capture; no stream is downloaded.
+      let initialSignals = target.platform === "youtube"
+        ? await waitForYouTubePlayerSignals(page)
+        : await readPageSignals(page);
+      const botChallenge = /sign in to confirm you(?:'|’)re not a bot|confirm you(?:'|’)re not a bot/i;
+      let platformChallengeSeen = target.platform === "youtube" && botChallenge.test(initialSignals.bodyText || "");
+      const originalYoutubeTitleCandidate = target.platform === "youtube"
+        ? (parseYoutubePlayerResponse(initialSignals.playerResponse)?.title || String(initialSignals.title || "").trim().slice(0, 300))
+        : "";
+      const originalYoutubeTitle = /^youtube$/i.test(originalYoutubeTitleCandidate) ? "" : originalYoutubeTitleCandidate;
+      if (platformChallengeSeen) {
+        // Try the official privacy-enhanced embed endpoint once. This is not a
+        // challenge bypass: if YouTube still requires verification, stop safely.
+        await page.close().catch(() => {});
+        const embedUrl = validateUrl(
+          "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(target.id) +
+          "?autoplay=1&mute=1&playsinline=1&controls=1&rel=0"
+        );
+        await assertPublicResolution(embedUrl.hostname);
+        page = await context.newPage();
+        guardPage(page);
+        response = await page.goto(embedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+        finalVideoUrl = validateUrl(page.url());
+        if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) {
+          throw new Error("Privacy-enhanced YouTube embed redirected outside supported public video hosts.");
+        }
+        await assertPublicResolution(finalVideoUrl.hostname);
+        await page.waitForTimeout?.(900);
+        initialSignals = await waitForYouTubePlayerSignals(page);
+        platformChallengeSeen = platformChallengeSeen || botChallenge.test(initialSignals.bodyText || "");
+      }
+      const embedYoutube = target.platform === "youtube" ? parseYoutubePlayerResponse(initialSignals.playerResponse) : null;
+      const embedHasDecodedFrame = Number(initialSignals.videoState?.readyState) >= 2;
+      if (target.platform === "youtube" && platformChallengeSeen && !embedYoutube?.title && !embedHasDecodedFrame) {
+        videos.push({
+          ...target,
+          url: target.canonicalUrl,
+          title: originalYoutubeTitle || String(initialSignals.title || "").slice(0, 300),
+          accessStatus: "platform_verification_required",
+          transcriptStatus: "not_available",
+          frameCaptureStatus: "blocked_by_platform_challenge",
+          playbackState: initialSignals.videoState || null,
+          playerErrorText: initialSignals.playerErrorText || "",
+          networkFailures
+        });
+        errors.push({ url: target.canonicalUrl, error: "YouTube required sign-in verification in both the watch page and privacy-enhanced embed. E.V.O. did not bypass the challenge." });
+        continue;
+      }
       const initialStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: initialSignals.bodyText || "" });
       if (initialStatus !== "accessible") {
         videos.push({ ...target, url: finalVideoUrl.href, accessStatus: initialStatus, title: "", transcriptStatus: "blocked" });
@@ -240,7 +359,7 @@ export async function runVideoResearchSession({
       const signals = initialSignals;
       const youtube = target.platform === "youtube" ? parseYoutubePlayerResponse(signals.playerResponse) : null;
       const pageTitle = String(signals.title || "").trim().slice(0, 300);
-      const extractedTitle = youtube?.title || (target.platform === "youtube" && /^youtube$/i.test(pageTitle) ? "" : pageTitle);
+      const extractedTitle = youtube?.title || originalYoutubeTitle || (target.platform === "youtube" && /^youtube$/i.test(pageTitle) ? "" : pageTitle);
       if (target.platform === "youtube" && !extractedTitle) {
         videos.push({
           ...target,
@@ -264,7 +383,11 @@ export async function runVideoResearchSession({
         publishedAt: youtube?.publishedAt || "",
         isLive: Boolean(youtube?.isLive || Number(signals.videoState?.duration) === Infinity),
         thumbnail: signals.image || "",
-        captionLanguages: (youtube?.captionTracks || []).map(track => ({ languageCode: track.languageCode, name: track.name }))
+        captionLanguages: (youtube?.captionTracks || []).map(track => ({ languageCode: track.languageCode, name: track.name })),
+        playbackState: signals.videoState || null,
+        playerErrorText: signals.playerErrorText || "",
+        pageText: signals.bodyText || "",
+        networkFailures
       };
       let captionResult = { status: "not_available", transcript: null };
       const selectedCaptionTrack = selectPreferredCaptionTrack(youtube?.captionTracks || []) || (
@@ -286,6 +409,7 @@ export async function runVideoResearchSession({
       const frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
       if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames });
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
+      video.frameCaptureStatus = frames.length ? "captured" : "no_decoded_frames";
     } catch (error) {
       errors.push({ url: safeUrl.href, error: String(error?.message || error).slice(0, 240) });
     } finally {

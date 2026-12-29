@@ -5,6 +5,10 @@ const BLOCKED_SUFFIXES = [".localhost", ".local", ".internal", ".test"];
 export function isPublicAddress(address) {
   try { return ipaddr.process(address).range() === "unicast"; } catch { return false; }
 }
+export function isBrowserInternalUrl(raw) {
+  const value = String(raw || "").trim().toLowerCase();
+  return value === "about:blank" || value === "about:srcdoc" || value.startsWith("data:") || value.startsWith("blob:");
+}
 export function validatePublicUrl(raw) {
   let url;
   try { url = new URL(raw); } catch { throw new Error("Enter a valid website URL."); }
