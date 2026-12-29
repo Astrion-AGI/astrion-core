@@ -60,6 +60,14 @@ The instance-aware claim RPC assigns capabilities by command family rather than 
 
 Codespace start/stop/restart are not in the new hosted claim allowlist. They remain separately approval-gated. Command completion and lease renewal require both the command UUID and the exact claiming instance UUID.
 
+## Opt-in parallel hosted worker
+
+The hosted workflow now has a manual-dispatch-only second slot. The default scheduled, push and manual behavior starts one worker. An owner can explicitly enable `enable_second_worker` when dispatching the workflow to run two independent hosted controller instances in parallel.
+
+Both workers use separate UUIDs and DMP worker identities and compete for the same queue through `FOR UPDATE SKIP LOCKED`, server-side capability checks and instance-owned leases. Only the primary slot may configure the optional existing Codespace; the secondary slot stays on its own hosted runner. This avoids two jobs racing to reconfigure one Codespace.
+
+The second slot is opt-in because it consumes additional GitHub Actions minutes. It is not an always-on or guaranteed-free host, and the workflow does not enable it automatically.
+
 ## Local supervised host mode
 
 A third registered worker kind, `local_agent`, now uses the same instance-owned claim lane as the hosted controller. It advertises the `local_supervised` runtime and a restricted set of browser, research, video and workspace capabilities. It cannot claim engineering-dispatch or approval commands by default.
