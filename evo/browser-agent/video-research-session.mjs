@@ -182,6 +182,62 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   return frames;
 }
 
+
+function mergeFrameBatchAnalyses(results) {
+  const analyses = results.map(item => item.analysis).filter(Boolean);
+  const collect = (key, cap) => {
+    const seen = new Set();
+    const values = [];
+    for (const analysis of analyses) for (const item of analysis[key] || []) {
+      const fingerprint = JSON.stringify(item);
+      if (!seen.has(fingerprint)) { seen.add(fingerprint); values.push(item); }
+      if (values.length >= cap) return values;
+    }
+    return values;
+  };
+  return {
+    summary: analyses.map(item => item.summary).filter(Boolean).join(" ").slice(0, 800),
+    visualObservations: collect("visualObservations", 8),
+    gameplayObservations: collect("gameplayObservations", 8),
+    hypotheses: collect("hypotheses", 6),
+    originalDesignLessons: collect("originalDesignLessons", 8),
+    experimentProposals: collect("experimentProposals", 4),
+    tasks: collect("tasks", 5)
+  };
+}
+
+async function analyzeFrameBatches(prompt, frames, env, fetchImpl) {
+  if (!frames.length) return requestFreeVisionAnalysis({ prompt, frames: [], env, fetchImpl });
+  const batches = [];
+  for (let offset = 0; offset < frames.length; offset += 6) {
+    const batchNumber = Math.floor(offset / 6) + 1;
+    const batch = frames.slice(offset, offset + 6);
+    const result = await requestFreeVisionAnalysis({
+      prompt: prompt + "\\nAnalyze frame batch " + batchNumber + " of " + Math.ceil(frames.length / 6) +
+        ". Focus only on supplied frames; preserve timestamps and source fingerprints exactly.",
+      frames: batch, env, fetchImpl
+    });
+    if (result.status !== "analyzed") {
+      if (!batches.length) return { ...result, batchesCompleted: 0, batchesAttempted: batchNumber };
+      return {
+        status: "partially_analyzed",
+        analysis: mergeFrameBatchAnalyses(batches),
+        batchesCompleted: batches.length,
+        batchesAttempted: batchNumber,
+        message: "Some frame batches were analysed; later batches stopped: " + result.status + ". " + (result.message || "")
+      };
+    }
+    batches.push(result);
+  }
+  return {
+    status: "analyzed",
+    analysis: mergeFrameBatchAnalyses(batches),
+    batchesCompleted: batches.length,
+    batchesAttempted: batches.length,
+    mode: "full_video_frame_batches"
+  };
+}
+
 export async function runVideoResearchSession({
   context, query = "", targetUrl = "", maxVideos = 2,
   validateUrl, assertPublicResolution, blockWebSockets, env = process.env, fetchImpl = fetch, discover = runResearchSession
@@ -332,6 +388,7 @@ export async function runVideoResearchSession({
     discovery: { pagesVisited: discovery.limits?.pagesVisited || 0, candidateVideos: candidateUrls.length, selectedVideos: videos.length },
     videos,
     transcripts,
+    frameSampling: { strategy: "uniform full-duration sampling", perVideoLimit: frameLimit, sessionLimit: 24, visionBatchSize: 6 },
     frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256 })) })),
     evidenceManifest,
     analysis,
