@@ -87,7 +87,7 @@ export function normalizeTextResearchContent(raw, contentType, limit) {
 export function classifyResearchAccess({ status = 200, text = "" } = {}) {
   const code = Number(status);
   if ([401, 403, 407, 429].includes(code) ||
-      /unusual traffic|verif(?:y|ying) (that )?you(?:'| a)re (?:human|not a bot)|confirm (that )?you(?:'| a)re not a robot|sign in to confirm you(?:'| a)re not a bot|captcha|automated requests|automated queries|robot check|bot detection|security challenge|access denied|access temporarily suspended|if this persists,? please email us|too many requests|rate limit|403\s*-\s*forbidden/i.test(String(text).slice(0, 2400))) {
+      /unusual traffic|verif(?:y|ying) (that )?you(?:['’]| a)re (?:human|not a bot)|confirm (that )?you(?:['’]| a)re not a robot|sign in to confirm you(?:['’]| a)re not a bot|captcha|automated requests|automated queries|robot check|bot detection|security challenge|access denied|access temporarily suspended|if this persists,? please email us|too many requests|rate limit|403\s*-\s*forbidden/i.test(String(text).slice(0, 2400))) {
     return "challenge";
   }
   if (Number.isFinite(code) && code >= 500) return "unavailable";
