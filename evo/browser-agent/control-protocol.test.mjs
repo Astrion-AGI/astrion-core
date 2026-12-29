@@ -1,9 +1,10 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 
 test("exposes only the finite supervised command allowlist", () => {
-  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","engineering_task_approve","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_create","engineering_task_get","engineering_task_transition","execute","github_dispatch_racing_proposal","github_issues","github_pulls","github_racing_proposal_status","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","research","start","status","stop","video_research","workspace_apply","workspace_read","workspace_status","workspace_test"]);
+  assert.deepEqual([...CONTROL_COMMANDS].sort(), ["browser_health","code_generate","code_repair","codespaces_restart","codespaces_start","codespaces_status","codespaces_stop","dmp_resume","dmp_start","dmp_status","engineering_task_approve","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_create","engineering_task_get","engineering_task_transition","execute","github_dispatch_racing_proposal","github_issues","github_pulls","github_racing_proposal_status","github_repositories","github_status","github_workflows","inspect","navigate","plan","prepare","research","start","status","stop","video_research","workspace_apply","workspace_read","workspace_status","workspace_test"]);
   for (const command of ["shell","eval","script","upload","download","arbitrary","workspace_shell","workspace_exec"]) {
     assert.throws(() => validateControlCommand({ command, payload: {} }), /Unsupported/);
   }
@@ -296,4 +297,209 @@ test("Racing workflow status is a read-only hosted command with no payload", () 
     githubAction: "github_racing_proposal_status", payload: {}
   });
   assert.throws(() => validateControlCommand({ command: "github_racing_proposal_status", payload: { ref: "main" } }), /unsupported/i);
+});
+
+const dmpDescriptor = (prefix, domain = "engineering") => ({
+  sprintTaskId: prefix + "-sprint-task",
+  engineeringTaskId: prefix + "-engineering",
+  objective: "Complete a bounded DMP engineering task.",
+  repository: "Astrion-AGI/astrion-core",
+  baseRef: "main",
+  domain,
+  paths: ["evo/code-agent/engineering-orchestrator.mjs"],
+  context: "DMP protocol test.",
+  evidence: ["Source path is allowlisted."],
+  suite: "code-agent"
+});
+
+test("DMP commands validate owner-scoped dual missions and reject unsafe descriptors", () => {
+  const valid = validateControlCommand({
+    command: "dmp_start",
+    requested_by: "00000000-0000-4000-8000-000000000001",
+    payload: {
+      sprintId: "dmp-protocol-sprint-001",
+      founderMissionId: "dmp-protocol-founder-001",
+      agentImprovementMissionId: "dmp-protocol-agent-001",
+      founder: dmpDescriptor("founder-protocol"),
+      agentImprovement: dmpDescriptor("agent-protocol"),
+      maxConcurrency: 2
+    }
+  });
+  assert.equal(valid.maxConcurrency, 2);
+  assert.equal(valid.agentImprovement.domain, "engineering");
+  assert.deepEqual(validateControlCommand({ command: "dmp_resume", payload: { sprintId: "dmp-protocol-sprint-001" } }), { sprintId: "dmp-protocol-sprint-001" });
+  assert.deepEqual(validateControlCommand({ command: "dmp_status", payload: { sprintId: "dmp-protocol-sprint-001" } }), { sprintId: "dmp-protocol-sprint-001" });
+  assert.throws(() => validateControlCommand({
+    command: "dmp_start",
+    payload: {
+      sprintId: "dmp-protocol-sprint-002",
+      founderMissionId: "dmp-protocol-founder-002",
+      agentImprovementMissionId: "dmp-protocol-agent-002",
+      founder: dmpDescriptor("founder-protocol2"),
+      agentImprovement: { ...dmpDescriptor("agent-protocol2"), paths: ["../.env"] }
+    }
+  }), /bounded engineering-task validation/);
+  assert.throws(() => validateControlCommand({
+    command: "dmp_start",
+    payload: {
+      sprintId: "dmp-protocol-sprint-003",
+      founderMissionId: "dmp-protocol-founder-003",
+      agentImprovementMissionId: "dmp-protocol-agent-003",
+      founder: dmpDescriptor("founder-protocol3"),
+      agentImprovement: { ...dmpDescriptor("agent-protocol3", "racing"), paths: ["games/astrion-racing/README.md"] }
+    }
+  }), /Mission B must target/);
+});
+
+test("DMP protocol accepts bounded public research and browser tasks", () => {
+  const base = {
+    sprintTaskId: "founder-research-sprint",
+    objective: "Compare public research sources.",
+    context: "Read-only public research."
+  };
+  const research = validateControlCommand({
+    command: "dmp_start",
+    payload: {
+      sprintId: "dmp-research-protocol-001",
+      founderMissionId: "dmp-research-founder",
+      agentImprovementMissionId: "dmp-research-agent",
+      founder: { ...base, kind: "research_task", urls: ["https://example.com/", "https://www.iana.org/domains/reserved"] },
+      agentImprovement: dmpDescriptor("agent-research")
+    }
+  });
+  assert.equal(research.founder.kind, "research_task");
+  assert.equal(research.founder.urls.length, 2);
+
+  const browser = validateControlCommand({
+    command: "dmp_start",
+    payload: {
+      sprintId: "dmp-browser-protocol-001",
+      founderMissionId: "dmp-browser-founder",
+      agentImprovementMissionId: "dmp-browser-agent",
+      founder: { ...base, sprintTaskId: "founder-browser-sprint", kind: "browser_task", url: "https://example.com/" },
+      agentImprovement: dmpDescriptor("agent-browser")
+    }
+  });
+  assert.equal(browser.founder.kind, "browser_task");
+  assert.deepEqual(browser.founder.urls, ["https://example.com/"]);
+});
+
+test("DMP protocol constrains product and racing proposals to their own workspaces", () => {
+  const common = {
+    sprintTaskId: "founder-product-sprint",
+    engineeringTaskId: "founder-product-engineering",
+    objective: "Improve product experience.",
+    repository: "Astrion-AGI/astrion-core",
+    baseRef: "main",
+    paths: ["product/README.md"],
+    suite: "code-agent"
+  };
+  const valid = validateControlCommand({
+    command: "dmp_start",
+    payload: {
+      sprintId: "dmp-product-protocol-001",
+      founderMissionId: "dmp-product-founder",
+      agentImprovementMissionId: "dmp-product-agent",
+      founder: { ...common, kind: "product_task", domain: "product" },
+      agentImprovement: dmpDescriptor("agent-product")
+    }
+  });
+  assert.equal(valid.founder.domain, "product");
+  assert.throws(() => validateControlCommand({
+    command: "dmp_start",
+    payload: {
+      sprintId: "dmp-product-protocol-002",
+      founderMissionId: "dmp-product-founder2",
+      agentImprovementMissionId: "dmp-product-agent2",
+      founder: { ...common, kind: "product_task", domain: "product", paths: ["evo/README.md"] },
+      agentImprovement: dmpDescriptor("agent-product2")
+    }
+  }), /bounded engineering-task validation/);
+});
+
+
+test("DMP commands are routed exclusively through the authenticated hosted-controller SQL lane", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/20261228150000_dmp_hosted_command_lane.sql", import.meta.url), "utf8");
+  const commands = ["dmp_start", "dmp_resume", "dmp_status", "engineering_task_read"];
+  const retireStart = sql.indexOf("UPDATE private.evo_control_commands");
+  assert.notEqual(retireStart, -1, "legacy command retirement update must exist");
+  const retireEnd = sql.indexOf("\n\nALTER TABLE private.evo_control_commands", retireStart);
+  assert.notEqual(retireEnd, -1, "legacy command retirement update must terminate");
+  const retireBlock = sql.slice(retireStart, retireEnd);
+  assert.ok(retireBlock.includes("SET status = 'failed'"));
+  assert.ok(retireBlock.includes("WHERE command IN ('workspace_apply','workspace_test')"));
+  assert.ok(retireBlock.includes("AND status IN ('queued','running')"),
+    "legacy queued/running Codespace write/test commands must be retired before the new constraint is installed");
+  const body = (name) => {
+    const start = sql.indexOf("CREATE OR REPLACE FUNCTION public." + name);
+    assert.notEqual(start, -1, name + " migration definition is required");
+    const end = sql.indexOf("$function$;", start);
+    assert.notEqual(end, -1, name + " function terminator is required");
+    return sql.slice(start, end);
+  };
+
+  const codespaceClaim = body("evo_claim_command");
+  const hostedClaim = body("evo_claim_controller_command");
+  const enqueue = body("evo_enqueue_workspace_command");
+  const wake = body("evo_authorize_hosted_worker_wake");
+  const enqueueAllowlistStart = enqueue.indexOf("IF p_command <> ALL(ARRAY[");
+  assert.notEqual(enqueueAllowlistStart, -1, "owner enqueue allowlist must be present");
+  const enqueueAllowlistEnd = enqueue.indexOf("]::text[]) THEN", enqueueAllowlistStart);
+  assert.notEqual(enqueueAllowlistEnd, -1, "owner enqueue allowlist must terminate");
+  const enqueueAllowlist = enqueue.slice(enqueueAllowlistStart, enqueueAllowlistEnd);
+  const hostedCommandsStart = enqueue.indexOf("hosted_commands text[] := ARRAY[");
+  assert.notEqual(hostedCommandsStart, -1, "hosted command lane allowlist must be present");
+  const hostedCommandsEnd = enqueue.indexOf("]::text[];", hostedCommandsStart);
+  assert.notEqual(hostedCommandsEnd, -1, "hosted command lane allowlist must terminate");
+  const hostedCommands = enqueue.slice(hostedCommandsStart, hostedCommandsEnd);
+  const queueConstraintStart = sql.indexOf("ADD CONSTRAINT evo_control_commands_command_check");
+  assert.notEqual(queueConstraintStart, -1, "queue command constraint must be updated");
+  const queueConstraintEnd = sql.indexOf(");", queueConstraintStart);
+  assert.notEqual(queueConstraintEnd, -1, "queue command constraint must terminate");
+  const queueConstraint = sql.slice(queueConstraintStart, queueConstraintEnd);
+  const baseConstraintStart = queueConstraint.indexOf("ARRAY[");
+  const baseConstraintEnd = queueConstraint.indexOf("]::text[]", baseConstraintStart);
+  assert.notEqual(baseConstraintStart, -1, "base command constraint array must exist");
+  assert.notEqual(baseConstraintEnd, -1, "base command constraint array must terminate");
+  const baseConstraint = queueConstraint.slice(baseConstraintStart, baseConstraintEnd);
+
+  for (const command of commands) {
+    assert.match(queueConstraint, new RegExp("'" + command + "'"));
+    assert.match(codespaceClaim, new RegExp("'" + command + "'"));
+    assert.match(hostedClaim, new RegExp("'" + command + "'"));
+    assert.match(enqueueAllowlist, new RegExp("'" + command + "'"));
+    assert.match(hostedCommands, new RegExp("'" + command + "'"));
+    assert.match(wake, new RegExp("'" + command + "'"));
+  }
+
+  assert.match(codespaceClaim, /command <> ALL\(lifecycle_commands \|\| controller_commands\)/);
+  assert.match(hostedClaim, /command = ANY\(controller_commands\)/);
+  assert.match(enqueue, /role = 'owner'/);
+  assert.doesNotMatch(enqueueAllowlist, /workspace_apply|workspace_test/,
+    "new Codespace write/test commands must not be enqueueable");
+  assert.doesNotMatch(baseConstraint, /workspace_apply|workspace_test/,
+    "new Codespace write/test commands must not pass the active queue allowlist");
+  assert.ok(queueConstraint.includes("command = ANY (ARRAY['workspace_apply','workspace_test']::text[])"));
+  assert.ok(queueConstraint.includes("status = ANY (ARRAY['completed','failed','dead_letter']::text[])"),
+    "retired commands may remain only as terminal audit rows");
+  assert.match(enqueueAllowlist, /'browser_health'/,
+    "passive browser health probes must remain owner-enqueueable");
+  assert.ok(
+    enqueue.includes("IF p_command IN ('codespaces_status','codespaces_start','codespaces_stop','codespaces_restart','browser_health')") &&
+    enqueue.includes("AND p_payload <> '{}'::jsonb"),
+    "browser health probes must accept no caller-supplied payload"
+  );
+  assert.doesNotMatch(codespaceClaim, /'browser_health'/,
+    "browser health belongs to the Codespace worker lane, not the hosted-controller exclusion list");
+  assert.doesNotMatch(hostedClaim, /'browser_health'/,
+    "browser health must not be claimed by the hosted controller");
+  assert.doesNotMatch(wake, /'browser_health'/,
+    "browser health must not wake the hosted controller");
+  assert.equal(enqueue.includes("VALUES ('codespaces_start'"), false,
+    "DMP enqueue must never implicitly start a Codespace.");
+  assert.match(wake, /requested_by = caller/);
+  assert.match(wake, /status = 'queued'/);
+  const retryableReads = hostedClaim.split("retryable_reads text[]")[1]?.split("]::text[]")[0] ?? "";
+  assert.doesNotMatch(retryableReads, /dmp_(?:start|resume|status)/,
+    "DMP commands must not be replayed automatically after an ambiguous worker failure.");
 });
