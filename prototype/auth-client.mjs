@@ -222,6 +222,18 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
         body: { tenant_id: tenantId, command, feedback_text: feedbackText },
       });
     },
+    async getYoutubeStatus() {
+      if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
+      return request("/functions/v1/evo-youtube-oauth/status", { authenticated: true });
+    },
+    async startYoutubeConnection() {
+      if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
+      return request("/functions/v1/evo-youtube-oauth/start", { method: "POST", authenticated: true, body: {} });
+    },
+    async getYoutubeChannel() {
+      if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
+      return request("/functions/v1/evo-youtube-oauth/channel", { authenticated: true });
+    },
     async analyzeDriveDocument(fileName, documentText) {
       if (!session?.access_token) throw new Error("Sign in to ASTRION first.");
       return request("/functions/v1/api/drive/analyze", {
