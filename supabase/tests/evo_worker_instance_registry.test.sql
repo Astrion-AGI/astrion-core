@@ -63,8 +63,8 @@ BEGIN
   END IF;
 
   -- Capability-aware routing: the video worker cannot claim a browser command.
-  INSERT INTO private.evo_control_commands (command, payload)
-  VALUES ('navigate', '{"url":"https://example.com"}'::jsonb);
+  INSERT INTO private.evo_control_commands (command, payload, requested_by)
+  VALUES ('navigate', '{"url":"https://example.com"}'::jsonb, '11111111-1111-4111-8111-111111111111');
 
   IF public.evo_claim_controller_command(b) IS NOT NULL THEN
     RAISE EXCEPTION 'Worker without browser.navigate claimed the command.';
@@ -93,8 +93,8 @@ BEGIN
     END IF;
   END;
 
-  INSERT INTO private.evo_control_commands (command, payload)
-  VALUES ('video_research', '{"query":"sample"}'::jsonb);
+  INSERT INTO private.evo_control_commands (command, payload, requested_by)
+  VALUES ('video_research', '{"query":"sample"}'::jsonb, '11111111-1111-4111-8111-111111111111');
 
   IF public.evo_claim_controller_command(
     'c5555555-5555-4555-8555-555555555555'
