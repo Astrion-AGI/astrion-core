@@ -212,10 +212,12 @@ test("falls back to the ordinary public mobile watch page when YouTube embedding
     env: { ASTRION_EVO_TEST_MODE: "true" },
     discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
   });
-  assert.equal(navigation.length, 3);
+  assert.equal(navigation.length, 4);
   assert.equal(navigation[1].url, "https://www.youtube.com/embed/abcDEF12345?autoplay=1&mute=1&controls=0&rel=0");
-  assert.match(navigation[2].url, /^https:\/\/m\.youtube\.com\/watch\?/);
-  assert.equal(navigation[2].options.referer, targetUrl);
+  assert.match(navigation[2].url, /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
+  assert.equal(new URL(navigation[2].url).searchParams.get("origin"), "https://www.youtube-nocookie.com");
+  assert.match(navigation[3].url, /^https:\/\/m\.youtube\.com\/watch\?/);
+  assert.equal(navigation[3].options.referer, targetUrl);
   assert.equal(result.videos[0].captureDiagnostics.pageUrl, "m.youtube.com/watch");
   assert.equal(result.videos[0].frameTimestamps.length, 3);
   assert.equal(result.frameEvidence[0].frameCount, 3);
