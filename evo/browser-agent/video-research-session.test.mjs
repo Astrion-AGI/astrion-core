@@ -1,8 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { runVideoResearchSession, isAllowedCaptionRedirect, fetchYoutubeOembedMetadata, captureYoutubeEmbedFrames } from "./video-research-session.mjs";
+import { runVideoResearchSession, isAllowedCaptionRedirect, fetchYoutubeOembedMetadata, captureYoutubeEmbedFrames, isGenericYoutubePageTitle } from "./video-research-session.mjs";
 
+
+test("rejects generic YouTube shell titles and preserves actual video titles", () => {
+  for (const title of ["YouTube", "- YouTube", "YouTube - Home", "YQSrGKi_hFE"]) {
+    assert.equal(isGenericYoutubePageTitle(title, "YQSrGKi_hFE"), true, title);
+  }
+  assert.equal(isGenericYoutubePageTitle("Asphalt 9: Legends — Car Showcase Trailer", "YQSrGKi_hFE"), false);
+});
 
 test("falls back to public YouTube oEmbed metadata when the watch page omits player metadata", async () => {
   const raw = JSON.stringify({
