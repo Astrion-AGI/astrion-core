@@ -28,7 +28,7 @@ test("parses only public Vimeo progressive MP4 sources and bounded caption track
   const parsed = parseVimeoPlayerConfig({
     video: { title: "Public sample film", duration: 61.85, thumbs: { base: "https://i.vimeocdn.com/video/123_640.jpg" } },
     request: {
-      files: { progressive: [
+      files: { hls: { default_cdn: "fastly", cdns: { fastly: { url: "https://stream.vimeocdn.com/master.m3u8", default: true } } }, progressive: [
         { url: "https://cdn.vimeo.example/video-1080.mp4?token=abc", width: 1920, height: 1080, quality: "1080p", mime: "video/mp4" },
         { url: "https://cdn.vimeo.example/video-720.mp4?token=abc", width: 1280, height: 720, quality: "720p", mime: "video/mp4" },
         { url: "http://cdn.vimeo.example/insecure.mp4", width: 640, mime: "video/mp4" },
@@ -45,6 +45,7 @@ test("parses only public Vimeo progressive MP4 sources and bounded caption track
   assert.equal(parsed.thumbnail, "https://i.vimeocdn.com/video/123_640.jpg");
   assert.equal(parsed.progressive.length, 2);
   assert.equal(parsed.progressive[0].quality, "720p");
+  assert.equal(parsed.hlsUrl, "https://stream.vimeocdn.com/master.m3u8");
   assert.equal(parsed.textTracks.length, 1);
   assert.equal(parsed.textTracks[0].language, "en");
   assert.equal(parseVimeoPlayerConfig("{broken"), null);
