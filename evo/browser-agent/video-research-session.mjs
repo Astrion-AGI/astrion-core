@@ -45,7 +45,8 @@ async function readPageSignals(page) {
       description: meta("og:description") || meta("description"),
       image: meta("og:image"),
       siteName: meta("og:site_name"),
-      playerResponse: playerResponse ? { videoDetails: playerResponse.videoDetails || {}, microformat: playerResponse.microformat || {}, captions: playerResponse.captions || {} } : null,\n      oembed,
+      playerResponse: playerResponse ? { videoDetails: playerResponse.videoDetails || {}, microformat: playerResponse.microformat || {}, captions: playerResponse.captions || {} } : null,
+      oembed,
       tracks,
       bodyText: (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 1600),
       videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
