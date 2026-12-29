@@ -121,8 +121,12 @@ async function connect(){try{const c=await call("/csrf");csrfToken=c.csrfToken;a
 $("signin").onclick=async()=>{try{const pairingToken=$("signin").dataset.pairingToken;const credentials=pairingToken?{pairingToken}:{key:$("key").value};const result=await call("/login","POST",credentials);delete $("signin").dataset.pairingToken;csrfToken=result.csrfToken;$("key").value="";$("login").hidden=true;await connect()}catch(e){delete $("signin").dataset.pairingToken;err(e,"connection")}};
 $("researchRun").onclick=runResearch;$("videoResearchRun").onclick=runVideoResearch;
 $("videoTasksToCoordinator").onclick=prepareVideoTaskReview;
-const mobileKey=new URLSearchParams(location.hash.slice(1)).get("evo_mobile_key");
-const pairingToken=new URLSearchParams(location.hash.slice(1)).get("evo_pair");
+const mobileParams=new URLSearchParams(location.hash.slice(1));
+const mobileKey=mobileParams.get("evo_mobile_key");
+if(mobileParams.has("video_url"))$("mobileVideoUrl").value=mobileParams.get("video_url");
+if(mobileParams.has("video_title"))$("mobileVideoTitle").value=mobileParams.get("video_title");
+if(mobileParams.has("question"))$("mobileQuestion").value=mobileParams.get("question");
+const pairingToken=mobileParams.get("evo_pair");
 if(mobileKey){history.replaceState(null,"",location.pathname+location.search);$("login").hidden=false;$("key").value=mobileKey;$("signin").click()}
 else if(pairingToken){history.replaceState(null,"",location.pathname+location.search);$("login").hidden=false;$("signin").dataset.pairingToken=pairingToken;$("signin").click()}else{connect()}
 async function uploadMobileFrames(){
