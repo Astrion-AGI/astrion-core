@@ -4091,7 +4091,7 @@ func _process(delta: float) -> void:
 	race_elapsed += delta
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
 	for wheel_pivot in player_front_wheel_pivots:
-		wheel_pivot.rotation.y = -steering * 0.42
+		wheel_pivot.rotation.y = steering * 0.42
 	if player_steering_wheel_control != null:
 		player_steering_wheel_control.rotation = player_steering_wheel_rest_rotation
 		player_steering_wheel_control.rotation.z += calculate_steering_wheel_angle(steering)
