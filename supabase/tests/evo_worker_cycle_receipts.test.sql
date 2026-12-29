@@ -5,6 +5,7 @@ DO $$
 DECLARE
   worker_id uuid := 'f1111111-1111-4111-8111-111111111111';
   listed jsonb;
+  lease_expiry timestamptz;
 BEGIN
   PERFORM public.evo_record_worker_instance_heartbeat(
     worker_id,'hosted_controller','github_actions','online',
@@ -17,6 +18,11 @@ BEGIN
     worker_id,'run-123','default','running',2,1,0,
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',NULL,'{"workflow":"test"}'::jsonb
   ) THEN RAISE EXCEPTION 'worker cycle progress was not persisted'; END IF;
+  SELECT lease_expires_at INTO lease_expiry
+  FROM private.evo_worker_cycle_receipts WHERE instance_id=worker_id;
+  IF lease_expiry <= now()+interval '9 minutes' THEN
+    RAISE EXCEPTION 'worker-cycle heartbeat did not renew its lease';
+  END IF;
   IF NOT public.evo_record_worker_cycle_receipt(
     worker_id,'run-123','default','completed',2,2,0,
     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',NULL,'{"workflow":"test"}'::jsonb
