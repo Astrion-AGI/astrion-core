@@ -12,6 +12,7 @@ var camera: Camera3D
 var default_camera_target := Vector3(0.0, 0.25, 0.0)
 var camera_target := Vector3(0.0, 0.25, 0.0)
 var vehicle_height := 0.0
+var vehicle_ground_offset := 0.0
 var yaw := -1.15
 var pitch := 0.22
 var orbit_radius := 6.5
@@ -244,6 +245,7 @@ func _center_model(model: Node3D) -> void:
 		var center := bounds.get_center()
 		vehicle_height = bounds.size.y
 		model.position -= Vector3(center.x, bounds.position.y - 0.05, center.z)
+		vehicle_ground_offset = model.position.y + bounds.position.y
 		default_camera_target = Vector3(0.0, vehicle_height * 0.5 + 0.05, 0.0)
 		camera_target = default_camera_target
 
