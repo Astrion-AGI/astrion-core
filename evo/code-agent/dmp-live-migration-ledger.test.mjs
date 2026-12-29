@@ -8,48 +8,30 @@ import { fileURLToPath } from "node:url";
 const manifest = JSON.parse(await readFile(new URL("./dmp-live-migration-manifest.json", import.meta.url), "utf8"));
 const migrationDirectory = fileURLToPath(new URL("../../supabase/migrations/", import.meta.url));
 
-test("live ledger manifest is complete and only the declared new migrations are repository-only", async () => {
+test("repository migrations map exactly to the live ledger plus four explicitly staged files", async () => {
   const actual = (await readdir(migrationDirectory)).filter(name => name.endsWith(".sql")).sort();
+  const expectedLive = manifest.live.map(row => row.version + "_" + row.name + ".sql").sort();
+  const expected = [...expectedLive, ...manifest.repositoryOnly].sort();
   assert.equal(manifest.live.length, 30);
-  assert.equal(new Set(manifest.live.map(row => row.version)).size, 30);
-  for (const row of manifest.live) {
-    assert.ok(typeof row.version === "string" && row.version.length === 14 && [...row.version].every(char => char >= "0" && char <= "9"));
-    assert.match(row.sha256, /^[a-f0-9]{64}$/);
-    assert.ok(Number.isInteger(row.bytes) && row.bytes > 0);
-  }
-  const expectedStaged = [
-    "202612210001_evo_created_by_index.sql",
-    "20261228120000_evo_hosted_research_command.sql",
-    "20261228140000_dmp_dual_mission_sprints.sql",
-    "20261228150000_dmp_hosted_command_lane.sql"
-  ].sort();
-  assert.deepEqual([...manifest.repositoryOnly].sort(), expectedStaged);
-  for (const filename of expectedStaged) assert.ok(actual.includes(filename), filename + " must remain staged in source control");
-  assert.ok(actual.every(filename => expectedStaged.includes(filename) || manifest.live.some(row =>
-    filename.startsWith(row.version + "_") || filename.startsWith(row.version.slice(0, 8))
-  ) || filename.startsWith("20261216") || filename.startsWith("20261219") || filename.startsWith("20261221") ||
-     filename.startsWith("20261222") || filename.startsWith("20261223") || filename.startsWith("20261224") ||
-     filename.startsWith("20261225") || filename.startsWith("20261226") || filename.startsWith("20261227")),
-    "no unexpected migration file should be introduced");
+  assert.deepEqual(actual, expected);
+  assert.equal(manifest.repositoryOnly.length, 4);
+  assert.ok(manifest.repositoryOnly.includes("20261228120000_evo_hosted_research_command.sql"));
 });
 
-test("live migration fingerprints remain recorded independently from repository formatting", async () => {
-  const actual = new Set(await readdir(migrationDirectory));
+test("every recovered live migration matches its recorded database statement SHA-256 and byte length", async () => {
   for (const row of manifest.live) {
     const filename = row.version + "_" + row.name + ".sql";
-    if (!actual.has(filename)) continue; // Some applied migrations retain their earlier repository-era filename.
     const body = await readFile(path.join(migrationDirectory, filename));
-    // The ledger fingerprint hashes the exact SQL statement stored by Supabase. Repository files may include comments or
-    // formatting added outside that executed statement; do not rewrite an applied migration just to normalize presentation.
-    if (body.length === row.bytes) {
-      assert.equal(createHash("sha256").update(body).digest("hex"), row.sha256, filename + " differs from live SQL");
-    }
+    assert.equal(body.length, row.bytes, filename + " byte length differs from the live ledger");
+    assert.equal(createHash("sha256").update(body).digest("hex"), row.sha256, filename + " differs from live SQL");
   }
 });
 
-test("the current Racing dispatch migration is replay-safe and restricts execution privileges", async () => {
-  const body = await readFile(path.join(migrationDirectory, "20261226195000_evo_hosted_racing_dispatch.sql"));
-  const sql = body.toString("utf8").toLowerCase();
+test("the duplicate Racing dispatch ledger entries are byte-identical and replay-safe by source identity", async () => {
+  const first = await readFile(path.join(migrationDirectory, "20261226195737_evo_hosted_racing_dispatch.sql"));
+  const second = await readFile(path.join(migrationDirectory, "20261227130913_evo_hosted_racing_dispatch.sql"));
+  assert.deepEqual(second, first);
+  const sql = first.toString("utf8").toLowerCase();
   assert.ok(sql.includes("create or replace function"));
   assert.ok(sql.includes("revoke all on function"));
   assert.ok(sql.includes("grant execute on function"));
