@@ -57,6 +57,9 @@ try {
   const hlsTargetUrl = process.env.EVO_HLS_SMOKE_URL || "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
   const hlsValidated = await validateRemoteUrl(hlsTargetUrl);
   const hlsResult = await runVideoResearchSession({ ...common, targetUrl: hlsValidated.href });
+  const dashTargetUrl = process.env.EVO_DASH_SMOKE_URL || "https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd";
+  const dashValidated = await validateRemoteUrl(dashTargetUrl);
+  const dashResult = await runVideoResearchSession({ ...common, targetUrl: dashValidated.href });
   const youtubeTargetUrl = process.env.EVO_YOUTUBE_SMOKE_URL || "https://www.youtube.com/watch?v=B3PyUUN703A";
   const youtubeValidated = await validateRemoteUrl(youtubeTargetUrl);
   let youtubeResult = { videos: [], transcripts: [], frameEvidence: [], errors: [] };
@@ -67,9 +70,10 @@ try {
   }
   const directFrames = result.frameEvidence.reduce((sum, item) => sum + item.frameCount, 0);
   const hlsFrames = hlsResult.frameEvidence.reduce((sum, item) => sum + item.frameCount, 0);
+  const dashFrames = dashResult.frameEvidence.reduce((sum, item) => sum + item.frameCount, 0);
   const youtubeMovingFrames = youtubeResult.frameEvidence.reduce((sum, item) => sum + (item.frames || []).filter(frame => frame.evidenceType !== "thumbnail").length, 0);
   const youtubeThumbnails = youtubeResult.frameEvidence.reduce((sum, item) => sum + (item.frames || []).filter(frame => frame.evidenceType === "thumbnail").length, 0);
-  await writeFile("evo-result/video-smoke.json", JSON.stringify({ direct: result, hls: hlsResult, youtube: youtubeResult }, null, 2), { mode: 0o600 });
+  await writeFile("evo-result/video-smoke.json", JSON.stringify({ direct: result, hls: hlsResult, dash: dashResult, youtube: youtubeResult }, null, 2), { mode: 0o600 });
   console.log("E.V.O. direct HTML5 video evidence:", JSON.stringify({
     targetUrl: validated.href,
     title: result.videos[0]?.title || "",
@@ -86,6 +90,14 @@ try {
     fallbackStatus: hlsResult.videos[0]?.frameFallbackStatus || "",
     errors: hlsResult.errors
   }));
+  console.log("E.V.O. direct DASH video evidence:", JSON.stringify({
+    targetUrl: dashValidated.href,
+    title: dashResult.videos[0]?.title || "",
+    platform: dashResult.videos[0]?.platform || "",
+    frameEvidence: dashResult.frameEvidence,
+    fallbackStatus: dashResult.videos[0]?.frameFallbackStatus || "",
+    errors: dashResult.errors
+  }));
   console.log("E.V.O. YouTube public player evidence:", JSON.stringify({
     targetUrl: youtubeValidated.href,
     title: youtubeResult.videos[0]?.title || "",
@@ -100,6 +112,7 @@ try {
   }));
   if (directFrames < 1) throw new Error("The public HTML5 smoke did not produce an actual timed video frame.");
   if (hlsFrames < 1) throw new Error("The public HLS smoke did not produce an actual timed video frame.");
+  if (dashFrames < 1) throw new Error("The public DASH smoke did not produce an actual timed video frame.");
   if (youtubeResult.frameEvidence.some(item => (item.frames || []).some(frame => frame.evidenceType === "thumbnail") && item.frameCount > 0)) {
     throw new Error("A YouTube thumbnail was counted as a moving video frame.");
   }
