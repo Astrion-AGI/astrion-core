@@ -25,6 +25,7 @@ const SignatureCircuitRuntimeScript = preload("res://scripts/track/signature_cir
 const TrackFactoryRuntimeScript = preload("res://scripts/track/track_factory_runtime.gd")
 const SceneryAnchorGeneratorScript = preload("res://scripts/track/scenery_anchor_generator.gd")
 const SceneryBatchPlannerScript = preload("res://scripts/track/scenery_batch_planner.gd")
+const SceneryMultiMeshBuilderScript = preload("res://scripts/track/scenery_multimesh_builder.gd")
 const RaceRecordStore = preload("res://scripts/race_record_store.gd")
 const RaceSettingsStore = preload("res://scripts/race_settings_store.gd")
 const RacingAudio = preload("res://scripts/audio/procedural_racing_audio.gd")
