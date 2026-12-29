@@ -1,6 +1,31 @@
 -- Per-instance registry integration tests. Run after all migrations on isolated PostgreSQL.
 BEGIN;
-INSERT INTO public.memberships(user_id,role) VALUES ('11111111-1111-4111-8111-111111111111','owner') ON CONFLICT DO NOTHING;
+DO $owner_seed$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='memberships' AND column_name='tenant_id'
+  ) THEN
+    INSERT INTO auth.users (
+      id,aud,role,email,encrypted_password,email_confirmed_at,
+      raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+    ) VALUES (
+      '11111111-1111-4111-8111-111111111111','authenticated','authenticated',
+      'worker-registry-owner@example.invalid','',now(),'{}'::jsonb,'{}'::jsonb,now(),now()
+    ) ON CONFLICT (id) DO NOTHING;
+    INSERT INTO public.tenants(id,name,default_language)
+    VALUES ('33333333-3333-4333-8333-333333333333','ASTRION Worker Registry','en')
+    ON CONFLICT (id) DO NOTHING;
+    INSERT INTO public.memberships(tenant_id,user_id,role)
+    VALUES ('33333333-3333-4333-8333-333333333333','11111111-1111-4111-8111-111111111111','owner')
+    ON CONFLICT DO NOTHING;
+  ELSE
+    INSERT INTO public.memberships(user_id,role)
+    VALUES ('11111111-1111-4111-8111-111111111111','owner')
+    ON CONFLICT DO NOTHING;
+  END IF;
+END;
+$owner_seed$;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
 
 DO $$
