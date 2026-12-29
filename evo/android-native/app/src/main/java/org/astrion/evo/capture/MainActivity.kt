@@ -57,7 +57,7 @@ class MainActivity : AppCompatActivity() {
   val scroll=ScrollView(this).apply{addView(layout,ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT))}
   setContentView(scroll)
   analyze.isEnabled=File(cacheDir,"frames").listFiles()?.any{it.extension=="jpg"}==true
-  if(intent?.getBooleanExtra("shareFrames",false)==true)shareFrames()
+  if(intent?.getBooleanExtra("framesReady",false)==true){analyze.isEnabled=true;status.text="Captured frames are ready. Review the video URL and question, then send them to E.V.O."}
  }
  private fun requestOrStartCapture(){
   if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
@@ -74,7 +74,7 @@ class MainActivity : AppCompatActivity() {
   super.onRequestPermissionsResult(requestCode,permissions,grantResults)
   if(requestCode==requestNotifications)startCapturePrompt()
  }
- override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("shareFrames",false))shareFrames()}
+ override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("framesReady",false)){analyze.isEnabled=true;status.text="Captured frames are ready. Review the video URL and question, then send them to E.V.O."}}
  private fun shareFrames(){val dir=File(cacheDir,"frames");val files=dir.listFiles()?.filter{it.extension=="jpg"}?.sortedBy{it.name}?:emptyList();analyze.isEnabled=files.isNotEmpty();if(files.isEmpty()){status.text="No captured frames are available.";return}
   val uris=ArrayList<Uri>(files.map{FileProvider.getUriForFile(this,"$packageName.files",it)})
   val share=Intent(Intent.ACTION_SEND_MULTIPLE).apply{type="image/jpeg";putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);putExtra(Intent.EXTRA_SUBJECT,"E.V.O. video evidence frames");putExtra(Intent.EXTRA_TEXT,"User-consented visual samples from this device.")}
