@@ -405,6 +405,31 @@ func _toggle_detail_zoom() -> void:
 	detail_zoomed = not detail_zoomed
 	_update_camera()
 
+func _toggle_doors() -> void:
+	if left_door_ctrl == null or right_door_ctrl == null:
+		return
+	doors_open = not doors_open
+	if door_tween != null and door_tween.is_running():
+		door_tween.kill()
+	var left_angle := DOOR_OPEN_ANGLE if doors_open else 0.0
+	var right_angle := -DOOR_OPEN_ANGLE if doors_open else 0.0
+	door_tween = create_tween()
+	door_tween.set_parallel(true)
+	door_tween.tween_property(left_door_ctrl, "rotation", Vector3(0.0, left_angle, 0.0), 0.72).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	door_tween.tween_property(right_door_ctrl, "rotation", Vector3(0.0, right_angle, 0.0), 0.72).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	door_button.text = "CLOSE DOORS" if doors_open else "OPEN DOORS"
+
+func _toggle_hood() -> void:
+	if hood_service_ctrl == null:
+		return
+	hood_open = not hood_open
+	if hood_tween != null and hood_tween.is_running():
+		hood_tween.kill()
+	var hood_angle := HOOD_OPEN_ANGLE if hood_open else 0.0
+	hood_tween = create_tween()
+	hood_tween.tween_property(hood_service_ctrl, "rotation", Vector3(0.0, 0.0, hood_angle), 0.72).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	hood_button.text = "CLOSE HOOD" if hood_open else "OPEN HOOD"
+
 func _return_to_race() -> void:
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
