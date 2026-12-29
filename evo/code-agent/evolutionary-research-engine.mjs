@@ -79,6 +79,7 @@ function appendEvent(run, type, actor, at, details) {
     type,
     actor: requiredText(actor, "Event actor", 128),
     at: validTime(at, "Event time"),
+    details: clone(details),
     detailsHash: hash(details),
     previousHash: next.auditHeadHash || ZERO_HASH
   };
@@ -128,7 +129,7 @@ export function createEvolutionaryResearchRun({
     auditHeadHash: ZERO_HASH
   };
   return appendEvent(run, "run_created", owner, at, {
-    runId: id, missionId: mission, objective: run.objective, constraints: cleanConstraints
+    runId: id, missionId: mission, objective: run.objective, constraints: cleanConstraints, stage: "learn"
   });
 }
 
@@ -346,7 +347,7 @@ export function advanceEvolutionaryResearchStage(run, {
 }
 
 export function recordEvolutionValidation(run, {
-  summary, evidenceHashes
+  summary, evidenceHashes, criteriaResults
 } = {}, { actor, at = new Date().toISOString() } = {}) {
   assertStage(run, "validate");
   if (!run.experiments.length || run.experiments.some(item => !item.result)) {
@@ -355,13 +356,38 @@ export function recordEvolutionValidation(run, {
   if (!Array.isArray(evidenceHashes) || evidenceHashes.length < 1 || evidenceHashes.length > 24 || evidenceHashes.some(value => !SHA256.test(value || ""))) {
     throw new Error("Validation requires 1–24 SHA-256 evidence fingerprints.");
   }
-  const requiredHashes = run.experiments.map(item => item.result.evidence.sha256);
-  if (requiredHashes.some(value => !evidenceHashes.includes(value))) throw new Error("Validation must include the evidence fingerprint for every experiment result.");
-  const passed = run.experiments.every(item => item.result.passed);
+  if (!Array.isArray(criteriaResults) || criteriaResults.length !== run.experiments.length) {
+    throw new Error("Validation must report every experiment acceptance criterion.");
+  }
+  const criteriaEvidenceHashes = [];
+  for (const experiment of run.experiments) {
+    const result = criteriaResults.find(item => item?.experimentId === experiment.id);
+    if (!result || !Array.isArray(result.checks) || result.checks.length !== experiment.acceptanceCriteria.length) {
+      throw new Error("Validation must include one explicit check for each experiment acceptance criterion.");
+    }
+    const indices = new Set();
+    for (const check of result.checks) {
+      if (!Number.isInteger(check.index) || check.index < 0 || check.index >= experiment.acceptanceCriteria.length ||
+          indices.has(check.index) || typeof check.passed !== "boolean" || !SHA256.test(check.evidenceSha256 || "")) {
+        throw new Error("Each acceptance-criterion check needs a unique index, boolean outcome and evidence fingerprint.");
+      }
+      indices.add(check.index);
+      criteriaEvidenceHashes.push(check.evidenceSha256);
+    }
+    if (indices.size !== experiment.acceptanceCriteria.length) throw new Error("Validation is missing an acceptance-criterion check.");
+  }
+  const requiredHashes = [
+    ...run.experiments.map(item => item.result.evidence.sha256),
+    ...criteriaEvidenceHashes
+  ];
+  if (requiredHashes.some(value => !evidenceHashes.includes(value))) throw new Error("Validation must include every experiment-result and acceptance-criterion evidence fingerprint.");
+  const passed = run.experiments.every(item => item.result.passed) &&
+    criteriaResults.every(item => item.checks.every(check => check.passed));
   const validation = {
     summary: requiredText(summary, "Validation summary", 1000),
     passed,
     evidenceHashes: [...new Set(evidenceHashes)],
+    criteriaResults: clone(criteriaResults),
     experimentHashes: run.experiments.map(item => item.experimentHash)
   };
   const next = clone(run);
@@ -403,15 +429,24 @@ export function assertEvolutionaryResearchIntegrity(run) {
   if (!run || run.schemaVersion !== 1 || !Array.isArray(run.events) || !Array.isArray(run.evidence)) {
     throw new Error("Invalid EIRP research run snapshot.");
   }
+  if (!EIRP_STAGES.includes(run.stage)) throw new Error("EIRP research stage is invalid.");
   let previousHash = ZERO_HASH;
   let revision = 0;
+  let expectedStage = "learn";
   for (const event of run.events) {
     revision += 1;
     if (event.revision !== revision || event.previousHash !== previousHash) throw new Error("EIRP audit history is discontinuous.");
+    if (hash(event.details) !== event.detailsHash) throw new Error("EIRP audit event details no longer match their fingerprint.");
+    if (event.type === "stage_advanced") {
+      const nextStage = EIRP_STAGES[EIRP_STAGES.indexOf(expectedStage) + 1];
+      if (event.details?.from !== expectedStage || event.details?.to !== nextStage) throw new Error("EIRP stage history is out of order.");
+      expectedStage = nextStage;
+    }
     const { hash: eventHash, ...core } = event;
     if (!SHA256.test(eventHash || "") || hash(core) !== eventHash) throw new Error("EIRP audit event fingerprint is invalid.");
     previousHash = eventHash;
   }
+  if (run.stage !== expectedStage) throw new Error("EIRP current stage does not match its append-only stage history.");
   if (run.revision !== revision || run.auditHeadHash !== previousHash) throw new Error("EIRP audit head does not match its event history.");
   const evidenceIds = new Set(run.evidence.map(item => item.id));
   for (const collection of [run.observations, run.hypotheses, run.inventions, run.experiments]) {
@@ -449,7 +484,19 @@ export function assertEvolutionaryResearchIntegrity(run) {
   }
   if (run.validation) {
     const requiredHashes = run.experiments.map(item => item.result?.evidence?.sha256).filter(Boolean);
+    const checks = run.validation.criteriaResults || [];
+    for (const experiment of run.experiments) {
+      const result = checks.find(item => item.experimentId === experiment.id);
+      if (!result || !Array.isArray(result.checks) || result.checks.length !== experiment.acceptanceCriteria.length ||
+          result.checks.some((check, index) => check.index !== index || typeof check.passed !== "boolean" || !SHA256.test(check.evidenceSha256 || ""))) {
+        throw new Error("Validation does not contain a complete, evidence-bound result for every acceptance criterion.");
+      }
+      requiredHashes.push(...result.checks.map(check => check.evidenceSha256));
+    }
     if (requiredHashes.some(value => !run.validation.evidenceHashes?.includes(value))) throw new Error("Validation is missing experiment evidence.");
+    if (run.validation.passed !== (run.experiments.every(item => item.result?.passed) && checks.every(item => item.checks.every(check => check.passed)))) {
+      throw new Error("Validation outcome does not match the recorded metric and acceptance-criterion results.");
+    }
     if (run.validation.experimentHashes?.some(value => !run.experiments.some(item => item.experimentHash === value))) throw new Error("Validation references an unknown experiment proposal.");
   }
   if (run.evolutionDecision && run.evolutionDecision.basedOnValidationHash !== hash(run.validation)) throw new Error("Evolution decision is detached from the validated outcome.");
