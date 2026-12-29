@@ -87,6 +87,35 @@ BEGIN
     AND private.evo_worker_cycle_receipts.worker_kind=EXCLUDED.worker_kind
     AND private.evo_worker_cycle_receipts.status='running';
   GET DIAGNOSTICS changed=ROW_COUNT;
+
+  -- Bound database growth for the five-minute hosted schedule. Preserve active
+  -- runs; retain at most 1,000 terminal receipts and no terminal receipt older
+  -- than 30 days. Remove old registry identities only after their receipts and
+  -- any active command lease are gone.
+  DELETE FROM private.evo_worker_cycle_receipts
+  WHERE started_at < now()-interval '30 days'
+     OR (
+       status <> 'running'
+       AND instance_id IN (
+         SELECT instance_id
+         FROM private.evo_worker_cycle_receipts
+         WHERE status <> 'running'
+         ORDER BY started_at DESC
+         OFFSET 1000
+       )
+     );
+
+  DELETE FROM private.evo_worker_instances w
+  WHERE w.last_seen_at < now()-interval '30 days'
+    AND NOT EXISTS (
+      SELECT 1 FROM private.evo_worker_cycle_receipts r
+      WHERE r.instance_id=w.instance_id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM private.evo_control_commands c
+      WHERE c.claimed_by_instance_id=w.instance_id AND c.status='running'
+    );
+
   RETURN changed=1;
 END;
 $function$;
