@@ -61,6 +61,19 @@ test("heartbeat errors are reported and later ticks continue", async () => {
   assert.deepEqual(errors, ["temporary outage"]);
 });
 
+
+test("disabled presence heartbeat makes no RPC calls before its migration is verified", async () => {
+  const events = [];
+  const stop = startWorkerHeartbeat({
+    ...identity,
+    enabled: false,
+    send: async event => { events.push(event); }
+  });
+  await wait(25);
+  await stop();
+  assert.deepEqual(events, []);
+});
+
 test("rejects invalid worker identities", () => {
   assert.throws(() => startWorkerHeartbeat({
     ...identity, workerKind: "unknown", send: async () => {}
