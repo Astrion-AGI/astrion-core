@@ -206,7 +206,7 @@ function mergeFrameBatchAnalyses(results) {
   };
 }
 
-async function analyzeFrameBatches(prompt, frames, env, fetchImpl) {
+export async function analyzeFrameBatches(prompt, frames, env, fetchImpl) {
   if (!frames.length) return requestFreeVisionAnalysis({ prompt, frames: [], env, fetchImpl });
   const batches = [];
   for (let offset = 0; offset < frames.length; offset += 6) {
