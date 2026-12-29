@@ -220,12 +220,15 @@ func _tune_paint(model: Node3D) -> void:
 			var material := source as StandardMaterial3D
 			if material.resource_name == "Spectral Blue — Clearcoat":
 				var tuned := material.duplicate() as StandardMaterial3D
-				tuned.albedo_color = Color(0.60, 0.012, 0.032, material.albedo_color.a)
-				tuned.metallic = 0.52
-				tuned.roughness = 0.29
+				# The renderer smoke capture showed the old finish reading almost black
+				# at phone scale. Raise red pigment and reduce metallic absorption so
+				# the signature finish remains unmistakably red without clipped glints.
+				tuned.albedo_color = Color(0.82, 0.018, 0.038, material.albedo_color.a)
+				tuned.metallic = 0.38
+				tuned.roughness = 0.24
 				tuned.clearcoat_enabled = true
-				tuned.clearcoat = 0.78
-				tuned.clearcoat_roughness = 0.22
+				tuned.clearcoat = 0.66
+				tuned.clearcoat_roughness = 0.2
 				mesh_instance.set_surface_override_material(surface_index, tuned)
 				paint_surfaces_tuned += 1
 
