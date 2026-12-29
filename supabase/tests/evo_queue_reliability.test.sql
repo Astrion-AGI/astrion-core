@@ -15,7 +15,7 @@ INSERT INTO public.memberships(tenant_id,user_id,role)
 VALUES ('33333333-3333-4333-8333-333333333333','11111111-1111-4111-8111-111111111111','owner')
 ON CONFLICT DO NOTHING;
 CREATE OR REPLACE FUNCTION auth.role() RETURNS text
-LANGUAGE sql STABLE AS $ SELECT nullif(current_setting('request.jwt.claim.role', true), '') $;
+LANGUAGE sql STABLE AS $auth_role$ SELECT nullif(current_setting('request.jwt.claim.role', true), '') $auth_role$;
 SELECT set_config('request.jwt.claim.role','service_role',true);
 
 do $$
