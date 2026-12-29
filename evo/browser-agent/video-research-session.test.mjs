@@ -183,8 +183,8 @@ test("samples public YouTube embed frames when the watch page has no video eleme
 });
 
 test("requires a research topic or a supported direct video URL", async () => {
-  await assert.rejects(runVideoResearchSession({ context: { newPage() {} } }), /Enter a racing-game topic/);
-  await assert.rejects(runVideoResearchSession({ context: { newPage() {} }, targetUrl: "https://example.com" }), /supported public YouTube or Twitch/);
+  await assert.rejects(runVideoResearchSession({ context: { newPage() {} } }), /Enter a research topic/);
+  await assert.rejects(runVideoResearchSession({ context: { newPage() {} }, targetUrl: "https://example.com" }), /supported public video page/);
 });
 
 test("checks the public network policy before opening a direct video page", async () => {
