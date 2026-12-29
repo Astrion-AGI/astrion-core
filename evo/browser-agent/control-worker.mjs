@@ -553,7 +553,12 @@ const stopPresenceHeartbeat = startWorkerHeartbeat({
       throw error;
     }
   },
-  onError: error => console.error("E.V.O. worker presence heartbeat failed:", String(error?.message || error).slice(0, 200))
+  onError: error => {
+    cycleFinalStatus = "failed";
+    cycleLastError = String(error?.message || error).replace(/\\s+/g, " ").slice(0, 500);
+    shuttingDown = true;
+    console.error("E.V.O. worker presence heartbeat failed; no further commands will be claimed:", cycleLastError.slice(0, 200));
+  }
 });
 // Registration is a hard prerequisite: never claim work before the instance
 // exists in the server-side registry and capability router. On failure, send
