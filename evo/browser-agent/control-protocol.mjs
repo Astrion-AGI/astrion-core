@@ -6,7 +6,7 @@ const EMPTY_COMMANDS = new Set(["start","status","stop","inspect","browser_healt
 const GITHUB_REPO_COMMANDS = new Set(["github_issues","github_pulls","github_workflows"]);
 const GITHUB_ACTION_COMMANDS = new Set(["github_dispatch_racing_proposal","github_racing_proposal_status"]);
 const WORKSPACE_COMMANDS = new Set(["workspace_status","workspace_read","workspace_apply","workspace_test","code_generate","code_repair" ,"engineering_task_create","engineering_task_get","engineering_task_transition","engineering_task_attach","engineering_task_coordinate_proposal","engineering_task_approve"]);
-const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...GITHUB_ACTION_COMMANDS,...WORKSPACE_COMMANDS,"navigate","research","plan","prepare","execute"]);
+const COMMANDS = new Set([...EMPTY_COMMANDS,...GITHUB_REPO_COMMANDS,...GITHUB_ACTION_COMMANDS,...WORKSPACE_COMMANDS,"navigate","research","video_research","plan","prepare","execute"]);
 
 export function validateControlCommand(row) {
   if (!row || typeof row !== "object" || !COMMANDS.has(row.command)) {
@@ -134,6 +134,26 @@ export function validateControlCommand(row) {
     exact("taskId", "suite");
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
         !["code-agent", "browser-agent"].includes(payload.suite)) throw new Error("workspace_test requires a valid task ID and approved test suite.");
+  } else if (row.command === "video_research") {
+    exact("query", "targetUrl", "maxVideos");
+    const query = payload.query ?? "";
+    const targetUrl = payload.targetUrl ?? "";
+    if (typeof query !== "string" || query.length > 180 ||
+        typeof targetUrl !== "string" || targetUrl.length > 2048 ||
+        (!query.trim() && !targetUrl.trim())) {
+      throw new Error("video_research requires a topic up to 180 characters or a supported public video URL.");
+    }
+    if (targetUrl.trim()) {
+      let url;
+      try { url = new URL(targetUrl); } catch { throw new Error("video_research target URL must be valid HTTPS."); }
+      const host = url.hostname.toLowerCase();
+      const supported = ["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtu.be","youtube-nocookie.com","www.youtube-nocookie.com","twitch.tv","www.twitch.tv","m.twitch.tv","clips.twitch.tv"].includes(host);
+      if (url.protocol !== "https:" || url.username || url.password || !supported) throw new Error("video_research target must be a public YouTube or Twitch URL.");
+    }
+    if (payload.maxVideos !== undefined && (!Number.isInteger(payload.maxVideos) || payload.maxVideos < 1 || payload.maxVideos > 2)) {
+      throw new Error("video_research maxVideos must be 1 or 2.");
+    }
+    return { query: query.trim(), targetUrl: targetUrl.trim(), ...(payload.maxVideos === undefined ? {} : { maxVideos: payload.maxVideos }) };
   } else if (row.command === "research") {
     exact("query", "targetUrl", "maxPages", "maxTextChars");
     const query = payload.query ?? "";
@@ -205,6 +225,7 @@ export function createBrowserApiRequest(command, payload) {
   if (command === "github_workflows") return { path: "/integrations/github/repos/" + encodeURIComponent(payload.owner) + "/" + encodeURIComponent(payload.repo) + "/workflows", method: "GET" };
   if (command === "navigate") return { path: "/navigate", method: "POST", body: { url: payload.url } };
   if (command === "research") return { path: "/research", method: "POST", body: payload };
+  if (command === "video_research") return { path: "/video-research", method: "POST", body: payload };
   if (command === "inspect") return { path: "/inspect", method: "GET" };
   if (command === "plan") return { path: "/plan", method: "POST", body: { goal: payload.goal } };
   if (command === "prepare") return { path: "/prepare", method: "POST", body: payload.action };
