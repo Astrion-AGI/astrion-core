@@ -34,7 +34,7 @@ async function readPageSignals(page) {
     };
   });
   const childSignals = [];
-  for (const frame of (page.frames?.() || []).slice(1, 7)) {
+  for (const frame of (page.frames?.() || []).slice(1, 16)) {
     const child = await frame.evaluate(() => {
       const video = document.querySelector("video");
       const tracks = video ? [...video.querySelectorAll("track")].map(track => ({
@@ -132,7 +132,7 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
 async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 3, allowShortVideos = false) {
   if (maxFrames <= 0) return [];
   let locator = null;
-  for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 7)) {
+  for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 16)) {
     const candidate = frame.locator("video").first();
     if (await candidate.count().catch(() => 0) > 0) {
       locator = candidate;
@@ -585,8 +585,9 @@ export async function runVideoResearchSession({
   if (!context || typeof context.newPage !== "function") throw new Error("A live E.V.O. browser context is required.");
   const cleanQuery = String(query || "").trim().slice(0, 180);
   const cleanTarget = String(targetUrl || "").trim().slice(0, 2048);
-  if (!cleanQuery && !cleanTarget) throw new Error("Enter a research topic or a supported public video URL.");
-  if (cleanTarget && !parseVideoTarget(cleanTarget)) throw new Error("The direct URL must be a supported public video page or direct HTML5 video file.");
+  if (!cleanQuery && !cleanTarget) throw new Error("Enter a research topic or a public HTTPS video URL.");
+  const directTarget = cleanTarget ? parseVideoTarget(cleanTarget, { allowGeneric: true }) : null;
+  if (cleanTarget && !directTarget) throw new Error("The direct URL must be a public HTTPS video page or media URL without embedded credentials.");
   const limit = Math.max(1, Math.min(2, Math.trunc(Number(maxVideos) || 2)));
   const searchQuery = cleanQuery ? buildVideoResearchQuery(cleanQuery) : "";
   const discovery = await discover({
@@ -600,11 +601,11 @@ export async function runVideoResearchSession({
     blockWebSockets
   });
   const candidateUrls = [];
-  const addCandidate = value => {
-    const parsed = parseVideoTarget(value || "");
+  const addCandidate = (value, allowGeneric = false) => {
+    const parsed = parseVideoTarget(value || "", { allowGeneric });
     if (parsed && !candidateUrls.includes(parsed.canonicalUrl)) candidateUrls.push(parsed.canonicalUrl);
   };
-  if (cleanTarget) addCandidate(cleanTarget);
+  if (cleanTarget) addCandidate(cleanTarget, true);
   for (const record of discovery.pages || []) {
     addCandidate(record.url);
     for (const link of record.discoveredLinks || []) addCandidate(link.url || link.href);
@@ -616,7 +617,8 @@ export async function runVideoResearchSession({
   const errors = [];
   const orderedCandidates = cleanTarget ? candidateUrls : candidateUrls.sort((left, right) => Number(parseVideoTarget(left)?.kind === "channel") - Number(parseVideoTarget(right)?.kind === "channel"));
   for (const videoUrl of orderedCandidates.slice(0, limit)) {
-    const target = parseVideoTarget(videoUrl);
+    let target = parseVideoTarget(videoUrl) || (directTarget?.canonicalUrl === videoUrl ? directTarget : null);
+    if (!target) continue;
     const safeUrl = validateUrl(videoUrl);
     await assertPublicResolution(safeUrl.hostname);
     const page = await context.newPage();
@@ -624,7 +626,9 @@ export async function runVideoResearchSession({
     try {
       const response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
       const finalVideoUrl = validateUrl(page.url());
-      if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) throw new Error("Video page redirected outside the supported public video URL set.");
+      const finalTarget = finalVideoUrl ? parseVideoTarget(finalVideoUrl.href, { allowGeneric: target.platform === "web" }) : null;
+      if (!finalVideoUrl || !finalTarget) throw new Error("Video page redirected outside the supported public HTTPS video URL set.");
+      target = finalTarget;
       await assertPublicResolution(finalVideoUrl.hostname);
       await page.waitForTimeout?.(900);
       const initialSignals = await readPageSignals(page);
@@ -634,6 +638,10 @@ export async function runVideoResearchSession({
         continue;
       }
       const signals = initialSignals;
+      if (target.platform === "web" && !signals.videoState && !(signals.tracks || []).length) {
+        errors.push({ url: finalVideoUrl.href, error: "The public page did not expose an accessible HTML5 video element or caption track." });
+        continue;
+      }
       const youtube = target.platform === "youtube" ? parseYoutubePlayerResponse(signals.playerResponse) : null;
       const pageTitle = String(signals.title || "").trim().slice(0, 300);
       const playerTitle = String(youtube?.title || "").trim().slice(0, 300);
