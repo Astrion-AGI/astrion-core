@@ -169,7 +169,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   const times = isLive || state.seekableCount < 1
     ? [state.currentTime]
     : allowShortVideos && Number.isFinite(duration) && duration > 0 && duration < 8
-      ? Array.from({ length: Math.max(1, Math.min(3, maxFrames)) }, (_, index, list) => Number((duration * (index + 1) / (list.length + 1)).toFixed(2)))
+      ? Array.from({ length: Math.max(1, Math.min(3, maxFrames)) }, (_, index) => Number((duration * (index + 1) / (Math.max(1, Math.min(3, maxFrames)) + 1)).toFixed(2)))
       : sampleVideoFrameTimes(duration, maxFrames);
   const frames = [];
   for (const time of times) {
