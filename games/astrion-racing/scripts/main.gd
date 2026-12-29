@@ -984,7 +984,7 @@ func _build_signature_track() -> void:
 	white_kerb.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var runoff_material := _material(Color(0.19, 0.23, 0.27), 0.94)
 	runoff_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var scenery_anchors: Dictionary = SceneryAnchorGeneratorScript.build(active_track_definition, 38.0, 34.0)
+	var scenery_anchors: Dictionary = SceneryAnchorGeneratorScript.build(active_track_definition, 38.0, 34.0, -28.0)
 	if not scenery_anchors.get("valid", false):
 		push_error("Harbourline scenery anchor generation failed: %s" % str(scenery_anchors.get("errors", [])))
 		return
@@ -1018,6 +1018,9 @@ func _build_signature_track() -> void:
 	var circuit_root: Node3D = generated["root"]
 	circuit_root.name = "ASTRIONHarbourlinePlayableCircuit"
 	add_child(circuit_root)
+	var scenery_multimesh_root := circuit_root.get_node_or_null("ASTRIONSceneryMultiMesh") as Node3D
+	if scenery_multimesh_root != null:
+		scenery_multimesh_root.visible = false
 	_build_harbourline_checkpoint_visuals(circuit_root)
 	print("ASTRION Harbourline playable runtime ready: %.1f m, %d road samples, %d checkpoints" % [
 		float(active_route_sampler.get("total_length")),
@@ -1051,6 +1054,14 @@ func _build_signature_track() -> void:
 	finish_line.mesh = _make_finish_line_mesh()
 	finish_line.material_override = _material(Color(0.98, 0.98, 0.94), 0.5)
 	add_child(finish_line)
+	await get_tree().process_frame
+	if scenery_multimesh_root != null:
+		var scenery_apply_result: Dictionary = SceneryMultiMeshBuilderScript.apply_pending_transforms(scenery_multimesh_root)
+		if not scenery_apply_result.get("valid", false):
+			push_error("Harbourline scenery transform materialization failed: %s" % str(scenery_apply_result.get("errors", [])))
+			circuit_root.queue_free()
+			return
+		scenery_multimesh_root.visible = true
 
 func _build_harbourline_scenery_catalog() -> Dictionary:
 	var tower_material := _material(Color(0.32, 0.38, 0.5), 0.8)
