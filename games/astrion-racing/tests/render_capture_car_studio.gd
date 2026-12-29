@@ -36,7 +36,7 @@ func _capture_studio() -> void:
 		await process_frame
 		var focus_names := ["COCKPIT", "ENGINE", "BRAKES", "SUSPENSION"]
 		for focus_name in focus_names:
-			var focus_button := studio.get_node_or_null("Car_Studio_UI/SystemInspectionPanel/Focus_" + focus_name) as Button
+			var focus_button := studio.get_node_or_null("Car_Studio_UI/SystemInspectionPanel/SystemInspectionButtons/Focus_" + focus_name) as Button
 			if focus_button == null:
 				push_error("Phone-sized car studio is missing focus control: " + focus_name)
 				quit(1)
