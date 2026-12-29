@@ -284,7 +284,7 @@ async function execute(row) {
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
     next = transitionEngineeringTask(saved?.snapshot || next, { to: "awaiting_approval", actor: "evo-worker", message: "Validated plan and exact code proposal are ready for owner approval." });
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
-    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
+    return engineeringTaskResponse(saved?.snapshot || next, saved?.revision ?? next.revision);
   }
   if (request?.workspace === "engineering-task-coordinate-proposal") {
     if (!row.requested_by) throw new Error("An authenticated owner is required to request a coordinated code proposal.");
@@ -391,7 +391,7 @@ async function execute(row) {
     next = consumeEngineeringApproval(saved?.snapshot || next, { approvedBy: row.requested_by, taskHash: payload.taskHash });
     next = transitionEngineeringTask(next, { to: "executing", actor: row.requested_by, message: "Owner approved the exact code proposal for isolated execution." });
     saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
-    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
+    return engineeringTaskResponse(saved?.snapshot || next, saved?.revision ?? next.revision);
   }
   if (request?.workspace === "engineering-task-get") {
     const stored = await engineeringTaskStore.get(payload.taskId);
