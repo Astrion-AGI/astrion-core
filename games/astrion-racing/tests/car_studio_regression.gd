@@ -90,7 +90,7 @@ func _run_regressions() -> void:
 	var passenger_headrest: Node3D = model.find_child("Passenger_Headrest", true, false)
 	var roof_glass: Node3D = model.find_child("Panoramic_Roof_Glass", true, false)
 	_assert(driver_headrest != null and passenger_headrest != null and roof_glass != null, "The cockpit must retain both modeled headrests and panoramic roof.")
-	_assert(driver_headrest.position.y < roof_glass.position.y - 0.15 and passenger_headrest.position.y < roof_glass.position.y - 0.15, "Both headrests must sit inside the cockpit below the roofline.")
+	_assert(driver_headrest.position.y < roof_glass.position.y - 0.25 and passenger_headrest.position.y < roof_glass.position.y - 0.25 and is_equal_approx(driver_headrest.scale.x, 0.68) and is_equal_approx(passenger_headrest.scale.x, 0.68), "Both headrests must sit inside the cockpit below the roofline.")
 	var body: Node = model.find_child("BODY_Shell_Hero", true, false)
 	if body != null:
 		studio._toggle_xray()
