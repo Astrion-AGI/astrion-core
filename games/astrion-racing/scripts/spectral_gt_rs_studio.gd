@@ -35,6 +35,8 @@ var right_door_ctrl: Node3D
 var hood_service_ctrl: Node3D
 var door_button: Button
 var hood_button: Button
+var focus_panel: PanelContainer
+var systems_toggle_button: Button
 var door_tween: Tween
 var hood_tween: Tween
 var doors_open := false
@@ -359,16 +361,32 @@ func _build_interface() -> void:
 	layer.add_child(reset_button)
 
 	var focus_x: float = float(get_viewport().size.x) - 170.0
+	systems_toggle_button = Button.new()
+	systems_toggle_button.name = "SystemsToggleButton"
+	systems_toggle_button.text = "SYSTEMS"
+	systems_toggle_button.position = Vector2(focus_x, 92.0)
+	systems_toggle_button.custom_minimum_size = Vector2(148.0, 38.0)
+	systems_toggle_button.pressed.connect(_toggle_focus_panel)
+	layer.add_child(systems_toggle_button)
+
+	focus_panel = PanelContainer.new()
+	focus_panel.name = "SystemInspectionPanel"
+	focus_panel.position = Vector2(focus_x, 136.0)
+	focus_panel.custom_minimum_size = Vector2(148.0, 188.0)
+	focus_panel.visible = false
+	layer.add_child(focus_panel)
+	var focus_column := VBoxContainer.new()
+	focus_column.add_theme_constant_override("separation", 5)
+	focus_panel.add_child(focus_column)
 	var systems_label := Label.new()
 	systems_label.text = "SYSTEM INSPECTION"
-	systems_label.position = Vector2(focus_x, 112.0)
-	systems_label.add_theme_font_size_override("font_size", 12)
+	systems_label.add_theme_font_size_override("font_size", 11)
 	systems_label.add_theme_color_override("font_color", Color(1.0, 0.42, 0.46))
-	layer.add_child(systems_label)
-	_add_focus_button(layer, "COCKPIT", Vector2(focus_x, 144.0), "Cockpit_Floor", 2.8, -1.15, 0.16)
-	_add_focus_button(layer, "ENGINE", Vector2(focus_x, 190.0), "Engine_Bay_Core", 2.6, -1.15, 0.12)
-	_add_focus_button(layer, "BRAKES", Vector2(focus_x, 236.0), "Front_Left_Brake_Disc", 1.9, -1.15, 0.12)
-	_add_focus_button(layer, "SUSPENSION", Vector2(focus_x, 282.0), "Front_Left_Damper", 2.0, -1.15, 0.12)
+	focus_column.add_child(systems_label)
+	_add_focus_button(focus_column, "COCKPIT", "Cockpit_Floor", 2.8, -1.15, 0.16)
+	_add_focus_button(focus_column, "ENGINE", "Engine_Bay_Core", 2.6, -1.15, 0.12)
+	_add_focus_button(focus_column, "BRAKES", "Front_Left_Brake_Disc", 1.9, -1.15, 0.12)
+	_add_focus_button(focus_column, "SUSPENSION", "Front_Left_Damper", 2.0, -1.15, 0.12)
 
 	var footer := Label.new()
 	footer.text = "ONE CAR. EVERY ANGLE. BUILT FOR ASTRION."
@@ -391,14 +409,19 @@ func _add_view_button(layer: CanvasLayer, label_text: String, at: Vector2, view_
 	view_button.pressed.connect(_set_view.bind(view_name))
 	layer.add_child(view_button)
 
-func _add_focus_button(layer: CanvasLayer, label_text: String, at: Vector2, node_name: String, radius: float, focus_yaw: float, focus_pitch: float) -> void:
+func _add_focus_button(parent: Node, label_text: String, node_name: String, radius: float, focus_yaw: float, focus_pitch: float) -> void:
 	var focus_button := Button.new()
 	focus_button.name = "Focus_" + label_text
 	focus_button.text = label_text
-	focus_button.position = at
-	focus_button.custom_minimum_size = Vector2(148.0, 38.0)
+	focus_button.custom_minimum_size = Vector2(136.0, 32.0)
 	focus_button.pressed.connect(_focus_component.bind(node_name, radius, focus_yaw, focus_pitch))
-	layer.add_child(focus_button)
+	parent.add_child(focus_button)
+
+func _toggle_focus_panel() -> void:
+	if focus_panel == null:
+		return
+	focus_panel.visible = not focus_panel.visible
+	systems_toggle_button.text = "CLOSE SYSTEMS" if focus_panel.visible else "SYSTEMS"
 
 func _focus_component(node_name: String, radius: float, focus_yaw: float, focus_pitch: float) -> void:
 	var model := inspection_root.get_node_or_null("Spectral_GT_RS_Model")
@@ -413,6 +436,10 @@ func _focus_component(node_name: String, radius: float, focus_yaw: float, focus_
 	pitch = focus_pitch
 	orbit_radius = radius
 	detail_zoomed = false
+	if focus_panel != null:
+		focus_panel.visible = false
+	if systems_toggle_button != null:
+		systems_toggle_button.text = "SYSTEMS"
 	var detail_button := get_node_or_null("Car_Studio_UI/DetailZoomButton") as Button
 	if detail_button != null:
 		detail_button.text = "DETAIL ZOOM"
