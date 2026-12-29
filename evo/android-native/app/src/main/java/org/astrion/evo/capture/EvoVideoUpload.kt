@@ -72,13 +72,16 @@ object EvoVideoUpload {
         return buildString {
             append("E.V.O. analyzed ${files.size} captured frames.\n\n")
             append(analysis.optString("summary", "Analysis returned without a summary."))
-            val observations = analysis.optJSONArray("observations")
-            if (observations != null) for (i in 0 until observations.length()) append("\n• ").append(observations.optString(i))
-            val moments = analysis.optJSONArray("keyMoments")
-            if (moments != null) for (i in 0 until moments.length()) {
-                val item = moments.optJSONObject(i) ?: continue
-                append("\n• ").append(item.optString("timestamp")).append(": ").append(item.optString("observation"))
-            }
+            append("\\n\\nVisual observations:")
+            val visual = analysis.optJSONArray("visualObservations")
+            if (visual != null) for (i in 0 until visual.length()) append("\\n• ").append(visual.optString(i))
+            append("\\n\\nGameplay observations:")
+            val gameplay = analysis.optJSONArray("gameplayObservations")
+            if (gameplay != null) for (i in 0 until gameplay.length()) append("\\n• ").append(gameplay.optString(i))
+            append("\\n\\nOriginal design lessons:")
+            val lessons = analysis.optJSONArray("originalDesignLessons")
+            if (lessons != null) for (i in 0 until lessons.length()) append("\\n• ").append(lessons.optString(i))
+            append("\\n\\nNote: frame times are approximate capture-session offsets, not verified YouTube timestamps.")
         }
     }
 }
