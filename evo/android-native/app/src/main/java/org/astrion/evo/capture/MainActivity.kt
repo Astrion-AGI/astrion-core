@@ -82,16 +82,16 @@ class MainActivity : AppCompatActivity() {
   val data=pendingProjectionData?:run{status.text="Please allow screen capture first.";return}
   val resultCode=pendingResultCode
   pendingProjectionData=null
-  start.text="Capture starting…"
+  start.text="Permission ready — use notification"
   start.isEnabled=false
   val service=Intent(this,CaptureService::class.java).apply{putExtra("resultCode",resultCode);putExtra("projectionData",data)}
   ContextCompat.startForegroundService(this,service)
-  status.text="Capture started. Switch to the already-playing video now. Up to six frames will be sampled over 18 seconds."
+  status.text="No recording has started. Open YouTube and start the video. Pull down the notification shade and tap E.V.O. · Start sampling; a 5-second countdown begins while YouTube stays on screen."
  }
  @Deprecated("Permission result")
  override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
   super.onRequestPermissionsResult(requestCode,permissions,grantResults)
-  if(requestCode==requestNotifications)startCapturePrompt()
+  if(requestCode==requestNotifications){if(grantResults.firstOrNull()==PackageManager.PERMISSION_GRANTED)startCapturePrompt() else status.text="Notification permission is required so you can start sampling without leaving the video."}
  }
  override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("framesReady",false)){analyze.isEnabled=true;privateTransfer.isEnabled=true;start.isEnabled=true;start.text="Capture again";pendingProjectionData=null;status.text="Captured frames are ready. Use the private browser transfer to send them through the authenticated Codespaces session."}}
  private fun openPrivateTransfer(){
@@ -148,9 +148,7 @@ class MainActivity : AppCompatActivity() {
   if(resultCode!=Activity.RESULT_OK||data==null){status.text="Capture permission cancelled. No screen data was accessed.";return}
   pendingProjectionData=data
   pendingResultCode=resultCode
-  start.isEnabled=true
-  start.text="2 · I'm at the video — Start capture"
-  status.text="Permission granted; recording has NOT started. Open YouTube and start playing your video. Then return here and tap the second button."
+  startCaptureNow()
  }
  override fun onDestroy(){executor.shutdownNow();super.onDestroy()}
 }
