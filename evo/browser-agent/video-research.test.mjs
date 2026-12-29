@@ -51,6 +51,21 @@ test("parses only public Vimeo progressive MP4 sources and bounded caption track
   assert.equal(parseVimeoPlayerConfig("{broken"), null);
 });
 
+test("identifies DRM-protected Vimeo streams instead of attempting playback bypasses", () => {
+  const parsed = parseVimeoPlayerConfig({
+    video: { title: "Protected public video", duration: 30 },
+    request: { files: {
+      hls: { default_cdn: "edge", cdns: { edge: { url: "https://media.vimeocdn.com/playlist/drm/cenc/master.m3u8?pssh=abc" } } },
+      dash: { default_cdn: "edge", cdns: { edge: { url: "https://media.vimeocdn.com/playlist/drm/cenc/master.mpd" } } }
+    } },
+    dynamic_drm_translation_map: { emeunsupported: {} }
+  });
+  assert.equal(parsed.drmProtected, true);
+  assert.equal(parsed.progressive.length, 0);
+  assert.equal(parsed.hlsUrl.includes("/playlist/drm/"), true);
+  assert.equal(parsed.dashUrl.endsWith(".mpd"), true);
+});
+
 test("builds focused platform discovery queries without accepting blank goals", () => {
   assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:youtube\.com\/watch/);
   assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:twitch\.tv/);
