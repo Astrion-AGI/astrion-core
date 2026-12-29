@@ -9,6 +9,7 @@ const MODEL_PART_SUFFIX := ".b64"
 
 var inspection_root: Node3D
 var camera: Camera3D
+var camera_target := Vector3(0.0, 0.15, 0.0)
 var yaw := -1.15
 var pitch := 0.08
 var orbit_radius := 6.5
@@ -332,6 +333,17 @@ func _build_interface() -> void:
 	reset_button.pressed.connect(_reset_view)
 	layer.add_child(reset_button)
 
+	var systems_label := Label.new()
+	systems_label.text = "SYSTEM INSPECTION"
+	systems_label.position = Vector2(680.0, 112.0)
+	systems_label.add_theme_font_size_override("font_size", 12)
+	systems_label.add_theme_color_override("font_color", Color(1.0, 0.42, 0.46))
+	layer.add_child(systems_label)
+	_add_focus_button(layer, "COCKPIT", Vector2(680.0, 144.0), "Cockpit_Floor", 2.8, -1.15, 0.16)
+	_add_focus_button(layer, "ENGINE", Vector2(680.0, 190.0), "Engine_Bay_Core", 2.6, -1.15, 0.12)
+	_add_focus_button(layer, "BRAKES", Vector2(680.0, 236.0), "Front_Left_Brake_Disc", 1.9, -1.15, 0.12)
+	_add_focus_button(layer, "SUSPENSION", Vector2(680.0, 282.0), "Front_Left_Damper", 2.0, -1.15, 0.12)
+
 	var footer := Label.new()
 	footer.text = "ONE CAR. EVERY ANGLE. BUILT FOR ASTRION."
 	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -353,8 +365,45 @@ func _add_view_button(layer: CanvasLayer, label_text: String, at: Vector2, view_
 	view_button.pressed.connect(_set_view.bind(view_name))
 	layer.add_child(view_button)
 
+func _add_focus_button(layer: CanvasLayer, label_text: String, at: Vector2, node_name: String, radius: float, focus_yaw: float, focus_pitch: float) -> void:
+	var focus_button := Button.new()
+	focus_button.name = "Focus_" + label_text
+	focus_button.text = label_text
+	focus_button.position = at
+	focus_button.custom_minimum_size = Vector2(148.0, 38.0)
+	focus_button.pressed.connect(_focus_component.bind(node_name, radius, focus_yaw, focus_pitch))
+	layer.add_child(focus_button)
+
+func _focus_component(node_name: String, radius: float, focus_yaw: float, focus_pitch: float) -> void:
+	var model := inspection_root.get_node_or_null("Spectral_GT_RS_Model")
+	if model == null:
+		return
+	var component := model.find_child(node_name, true, false) as Node3D
+	if component == null:
+		push_warning("ASTRION inspection component not found: " + node_name)
+		return
+	camera_target = component.global_position
+	yaw = focus_yaw
+	pitch = focus_pitch
+	orbit_radius = radius
+	detail_zoomed = false
+	var detail_button := get_node_or_null("Car_Studio_UI/DetailZoomButton") as Button
+	if detail_button != null:
+		detail_button.text = "DETAIL ZOOM"
+	if xray_button != null and xray_button.text == "X-RAY DETAIL":
+		_toggle_xray()
+	if node_name == "Engine_Bay_Core" and not hood_open:
+		_toggle_hood()
+	elif node_name == "Cockpit_Floor" and not doors_open:
+		_toggle_doors()
+	auto_rotate = false
+	auto_button.text = "AUTO ROTATE"
+	orbit_velocity = Vector2.ZERO
+	_update_camera()
+
 func _set_view(view_name: String) -> void:
 	orbit_velocity = Vector2.ZERO
+	camera_target = Vector3(0.0, 0.15, 0.0)
 	detail_zoomed = false
 	var detail_button := get_node_or_null("Car_Studio_UI/DetailZoomButton")
 	if detail_button is Button:
@@ -458,6 +507,7 @@ func _reset_view() -> void:
 	yaw = -1.15
 	pitch = 0.08
 	orbit_radius = 6.5
+	camera_target = Vector3(0.0, 0.15, 0.0)
 	auto_rotate = false
 	auto_button.text = "AUTO ROTATE"
 	_update_camera()
@@ -466,8 +516,8 @@ func _update_camera() -> void:
 	if camera == null:
 		return
 	var horizontal := cos(pitch) * orbit_radius
-	camera.position = Vector3(sin(yaw) * horizontal, 0.55 + sin(pitch) * orbit_radius, cos(yaw) * horizontal)
-	camera.look_at(Vector3(0.0, 0.15, 0.0), Vector3.UP)
+	camera.position = camera_target + Vector3(sin(yaw) * horizontal, sin(pitch) * orbit_radius, cos(yaw) * horizontal)
+	camera.look_at(camera_target, Vector3.UP)
 
 func _process(delta: float) -> void:
 	if auto_rotate and not dragging:
