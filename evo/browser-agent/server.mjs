@@ -9,6 +9,7 @@ import { validateAction, isBlockedButton, isBlockedLink, isSensitiveInput, asser
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 import { generateNextAction } from "./planner.mjs";
 import { getProviderConfiguration } from "./model-providers.mjs";
+import { getFreeTierPlannerReadiness } from "./planner-readiness.mjs";
 import { coordinateTask, createCoordinatorStore } from "./multi-ai-coordinator.mjs";
 import { createRemoteOrigin, isAllowedOrigin } from "./origin-policy.mjs";
 import { createCsrfToken, isJsonContentType, isValidCsrfToken } from "./csrf-policy.mjs";
@@ -368,23 +369,8 @@ const server = http.createServer(async (req, res) => {
     uptimeSeconds: Math.floor(process.uptime()),
     browserOpen: !!(page && !page.isClosed()),
     currentUrl: page && !page.isClosed() ? page.url() : null,
-    plannerConfigured: planner.configured || (
-      process.env.ASTRION_EVO_FREE_PROVIDER === "openrouter" &&
-      process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" &&
-      Boolean(process.env.ASTRION_OPENROUTER_API_KEY?.trim())?.trim()
-    ) || (
-      process.env.ASTRION_EVO_FREE_PROVIDER === "groq" &&
-      process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" &&
-      Boolean(process.env.ASTRION_GROQ_API_KEY?.trim())?.trim()
-    ),
-    freeTierPlanner: {
-      provider: ["groq", "openrouter"].includes(process.env.ASTRION_EVO_FREE_PROVIDER) ? process.env.ASTRION_EVO_FREE_PROVIDER : null,
-      ready: process.env.ASTRION_EVO_FREE_PROVIDER === "openrouter"
-        ? process.env.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_OPENROUTER_API_KEY?.trim())
-        : process.env.ASTRION_EVO_FREE_PROVIDER === "groq"
-          ? process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_GROQ_API_KEY?.trim())
-          : false
-    },
+    plannerConfigured: planner.configured || getFreeTierPlannerReadiness().ready,
+    freeTierPlanner: getFreeTierPlannerReadiness(),
     plannerProvider: planner.provider,
     plannerProviderSupported: planner.supported,
     plannerModel: planner.model,
