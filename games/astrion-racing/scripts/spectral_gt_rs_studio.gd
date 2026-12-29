@@ -468,11 +468,12 @@ func _set_view(view_name: String) -> void:
 	orbit_radius = default_orbit_radius
 	match view_name:
 		"front":
-			yaw = -PI * 0.5
+			# The model's local +X nose is rotated to world -Z in the showroom.
+			yaw = PI
 		"side":
-			yaw = 0.0
-		"rear":
 			yaw = PI * 0.5
+		"rear":
+			yaw = 0.0
 		"top":
 			yaw = 0.0
 			pitch = 1.16
