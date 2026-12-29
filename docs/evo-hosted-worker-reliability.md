@@ -19,16 +19,16 @@ The hosted controller is a bounded GitHub Actions worker, not a persistent daemo
 
 1. Keep the scheduled worker as the zero-additional-host-cost baseline. Do not add an always-on paid host.
 2. Make the hosted worker's identity truthful in all status responses. Distinguish `hosted_controller` from `codespace`; do not label hosted browser execution as Codespace execution.
-3. Expose a durable last-cycle receipt: run ID, started/finished timestamps, claimed command ID, outcome, retryability, and sanitized failure class. Never include credentials, full authorization headers, or private payloads.
+3. Expose a durable per-process cycle receipt: run ID, worker slot/kind, started/last-seen/finished timestamps, bounded claimed/completed/failed counters, last command ID, terminal outcome, and sanitized failure summary. Receipts are capped at 1,000 terminal rows and 30 days; active runs are retained. Never include credentials, full authorization headers, or private payloads.
 4. Verify claim/lease/complete RPCs are deployed and executable by the backend key used by Actions. Surface HTTP status and sanitized PostgREST error code/message when they fail.
 5. Ensure expired running commands are recoverable, completion is accepted only from the active lease owner, duplicate delivery is idempotent, and retries are bounded with a terminal failed/dead-letter state.
 6. Keep the browser server on the Actions runner for ordinary browser tasks. Only use the Codespace when a command explicitly requires its persistent workspace; require owner approval before any lifecycle start that could incur usage.
 7. Keep workflow concurrency non-cancelling, use a bounded runtime with shutdown margin, and let the next scheduled cycle recover work after runner termination.
-8. Add deterministic tests for empty queue, successful claim/execute/complete, worker termination during execution, expired lease recovery, duplicate delivery, provider outage, missing RPC permission, and Codespace stopped/running states.
+8. Add deterministic tests for empty queue, successful claim/execute/complete, worker termination during execution, expired lease recovery, duplicate delivery, provider outage, missing RPC permission, bounded receipt retention, owner-only enqueue, and Codespace stopped/running states.
 
 ## Queue creation and permission boundary
 
-Owner-requested work must enter through the authenticated owner command path. Do not grant broad anonymous/authenticated INSERT access to the control queue and do not bypass owner binding to make task creation appear to work. If a queue RPC is unavailable to the backend worker, fix its explicit EXECUTE grants and function security model in a reviewed migration, then verify with the same credential class used by the hosted worker. Preserve `requested_by` binding and validate command payloads again at claim/execute time.
+Owner-requested work must enter through `evo_enqueue_workspace_command`, which requires an authenticated ASTRION workspace owner, validates a finite command allowlist and payload bounds, and binds `requested_by` to `auth.uid()`. Do not grant direct anonymous/authenticated INSERT access to the control queue and do not bypass owner binding to make task creation appear to work. Integration tests cover owner success, non-owner rejection, anonymous EXECUTE denial, and the absence of direct client INSERT privileges. If a queue RPC is unavailable to the backend worker, fix its explicit EXECUTE grants and function security model in a reviewed migration, then verify with the same credential class used by the hosted worker. Preserve `requested_by` binding and validate command payloads again at claim/execute time.
 
 ## Task B: YouTube acceptance pipeline
 
