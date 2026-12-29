@@ -97,6 +97,7 @@ func _run_harbourline_race() -> void:
 	for frame in range(RUN_FRAMES):
 		race._process(STEP)
 		if frame % 60 == 0:
+			print("Harbourline simulation checkpoint: frame=%d speed=%.3f angle=%.4f" % [frame, float(race.speed), float(race.track_angle)])
 			_assert(race.car.position.is_finite(), "The player car must remain finite while following the banked route.")
 			for opponent in race.opponent_cars:
 				_assert(opponent.position.is_finite(), "Every AI rival must remain finite while following the banked route.")
