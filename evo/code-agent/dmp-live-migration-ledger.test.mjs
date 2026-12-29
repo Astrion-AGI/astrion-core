@@ -13,7 +13,7 @@ test("live ledger manifest is complete and only the declared new migrations are 
   assert.equal(manifest.live.length, 30);
   assert.equal(new Set(manifest.live.map(row => row.version)).size, 30);
   for (const row of manifest.live) {
-    assert.match(row.version, /^\\d{14}$/);
+    assert.ok(typeof row.version === "string" && row.version.length === 14 && [...row.version].every(char => char >= "0" && char <= "9"));
     assert.match(row.sha256, /^[a-f0-9]{64}$/);
     assert.ok(Number.isInteger(row.bytes) && row.bytes > 0);
   }
