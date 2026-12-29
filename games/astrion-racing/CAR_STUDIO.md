@@ -11,7 +11,7 @@ A dedicated, lightweight Godot inspection scene for the existing CC0 Spectral GT
 - Detail Zoom / Fit Car: move into a closer inspection distance while preserving the current viewing angle, then restore the previous framing.
 - Open / Close Doors: animate both door pivots outward together to expose the cockpit, then return them to their closed position.
 - Open / Close Hood: animate the service hood on its hinge to expose the front service area, then close it.
-- System Inspection: focus the real GLB cockpit, engine bay, front brake disc or suspension damper; its control panel anchors to the viewport edge so it does not cover the car. cockpit/engine modes also open the corresponding panels and enable X-Ray Detail.
+- System Inspection: a collapsed SYSTEMS menu reveals focused cockpit, engine bay, front brake disc and suspension-damper inspection on demand; it anchors to the viewport edge and is bounds-tested at phone landscape resolution. cockpit/engine modes also open the corresponding panels and enable X-Ray Detail.
 - Step View 90°: jump to the next quarter-turn for deliberate angle inspection.
 - Auto Rotate: slow continuous orbit.
 - Reset View: restore the presentation angle and camera distance.
