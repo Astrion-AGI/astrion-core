@@ -171,6 +171,10 @@ func _build_car() -> void:
 	inspection_root.add_child(model)
 	_tune_paint(model)
 	_tune_signature_details(model)
+	for headrest_name in ["Driver_Headrest", "Passenger_Headrest"]:
+		var headrest := model.find_child(headrest_name, true, false) as Node3D
+		if headrest != null:
+			headrest.position.y -= 0.28
 	left_door_ctrl = model.find_child("DOOR_L_CTRL", true, false) as Node3D
 	right_door_ctrl = model.find_child("DOOR_R_CTRL", true, false) as Node3D
 	hood_service_ctrl = model.find_child("HOOD_SERVICE_CTRL", true, false) as Node3D
@@ -385,10 +389,6 @@ func _add_focus_button(layer: CanvasLayer, label_text: String, at: Vector2, node
 
 func _focus_component(node_name: String, radius: float, focus_yaw: float, focus_pitch: float) -> void:
 	var model := inspection_root.get_node_or_null("Spectral_GT_RS_Model")
-	for headrest_name in ["Driver_Headrest", "Passenger_Headrest"]:
-		var headrest := model.find_child(headrest_name, true, false) as Node3D
-		if headrest != null:
-			headrest.position.y -= 0.28
 	if model == null:
 		return
 	var component := model.find_child(node_name, true, false) as Node3D
