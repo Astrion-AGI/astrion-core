@@ -1,7 +1,7 @@
 // Durable process-presence heartbeat for E.V.O. workers.
 // A worker is considered online only while its short lease is being renewed.
 export function startWorkerHeartbeat({
-  workerKind, instanceId, send, runtimeName = workerKind === "codespace" ? "codespaces" : "github_actions", capabilities = [], maxConcurrency = 1, getCurrentLoad = () => 0, intervalMs = 30_000, onError = () => {}
+  workerKind, instanceId, send, runtimeName = workerKind === "codespace" ? "codespaces" : workerKind === "local_agent" ? "local_supervised" : "github_actions", capabilities = [], maxConcurrency = 1, getCurrentLoad = () => 0, intervalMs = 30_000, onError = () => {}
 }) {
   if (!["codespace", "hosted_controller", "local_agent"].includes(workerKind) ||
       typeof instanceId !== "string" || !/^[0-9a-f-]{36}$/i.test(instanceId) ||
