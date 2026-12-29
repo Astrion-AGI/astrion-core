@@ -298,6 +298,7 @@ func _build_interface() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "Car_Studio_UI"
 	add_child(layer)
+	var focus_x: float = maxf(24.0, float(get_viewport().size.x) - 170.0)
 
 	var title := Label.new()
 	title.text = "ASTRION  /  SPECTRAL GT RS"
@@ -322,7 +323,7 @@ func _build_interface() -> void:
 	showcase_button = Button.new()
 	showcase_button.name = "CinematicShowcaseButton"
 	showcase_button.text = "SHOWCASE MODE"
-	showcase_button.position = Vector2(24.0, 354.0)
+	showcase_button.position = Vector2(focus_x, 20.0)
 	showcase_button.custom_minimum_size = Vector2(150.0, 42.0)
 	showcase_button.pressed.connect(_toggle_showcase)
 	layer.add_child(showcase_button)
@@ -387,18 +388,17 @@ func _build_interface() -> void:
 	reset_button.pressed.connect(_reset_view)
 	layer.add_child(reset_button)
 
-	var focus_x: float = float(get_viewport().size.x) - 170.0
 	systems_toggle_button = Button.new()
 	systems_toggle_button.name = "SystemsToggleButton"
 	systems_toggle_button.text = "SYSTEMS"
-	systems_toggle_button.position = Vector2(focus_x, 92.0)
+	systems_toggle_button.position = Vector2(focus_x, 72.0)
 	systems_toggle_button.custom_minimum_size = Vector2(148.0, 38.0)
 	systems_toggle_button.pressed.connect(_toggle_focus_panel)
 	layer.add_child(systems_toggle_button)
 
 	focus_panel = PanelContainer.new()
 	focus_panel.name = "SystemInspectionPanel"
-	focus_panel.position = Vector2(focus_x, 136.0)
+	focus_panel.position = Vector2(focus_x, 116.0)
 	focus_panel.custom_minimum_size = Vector2(148.0, 188.0)
 	focus_panel.visible = false
 	layer.add_child(focus_panel)
