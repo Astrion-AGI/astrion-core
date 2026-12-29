@@ -13,8 +13,26 @@ async function readPageSignals(page) {
     const meta = key => document.querySelector('meta[property="' + key + '"],meta[name="' + key + '"]')?.content || "";
     let playerResponse = window.ytInitialPlayerResponse || null;
     if (!playerResponse) {
-      const player = document.querySelector("ytd-player");
+      const player = document.querySelector("#movie_player") || document.querySelector("ytd-player");
       try { playerResponse = player?.getPlayerResponse?.() || null; } catch {}
+    }
+    if (!playerResponse) {
+      try { playerResponse = window.ytplayer?.config?.args?.player_response || null; } catch {}
+    }
+    if (typeof playerResponse === "string") {
+      try { playerResponse = JSON.parse(playerResponse); } catch { playerResponse = null; }
+    }
+    let oembed = null;
+    if (location.hostname === "www.youtube.com" || location.hostname === "youtube.com" || location.hostname === "youtu.be") {
+      try {
+        const current = new URL(location.href);
+        const videoId = current.searchParams.get("v") || current.pathname.match(/\/(?:shorts|embed)\/([A-Za-z0-9_-]{11})/)?.[1];
+        if (videoId) {
+          const endpoint = "https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + videoId);
+          const response = await fetch(endpoint, { credentials: "omit" });
+          if (response.ok) oembed = await response.json();
+        }
+      } catch {}
     }
     const video = document.querySelector("video");
     const tracks = video ? [...video.querySelectorAll('track[kind="captions"],track[kind="subtitles"],track')].map(track => ({
@@ -27,7 +45,7 @@ async function readPageSignals(page) {
       description: meta("og:description") || meta("description"),
       image: meta("og:image"),
       siteName: meta("og:site_name"),
-      playerResponse: playerResponse ? { videoDetails: playerResponse.videoDetails || {}, microformat: playerResponse.microformat || {}, captions: playerResponse.captions || {} } : null,
+      playerResponse: playerResponse ? { videoDetails: playerResponse.videoDetails || {}, microformat: playerResponse.microformat || {}, captions: playerResponse.captions || {} } : null,\n      oembed,
       tracks,
       bodyText: (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 1600),
       videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
@@ -296,7 +314,7 @@ export async function runVideoResearchSession({
       const signals = initialSignals;
       const youtube = target.platform === "youtube" ? parseYoutubePlayerResponse(signals.playerResponse) : null;
       const pageTitle = String(signals.title || "").trim().slice(0, 300);
-      const extractedTitle = youtube?.title || (target.platform === "youtube" && /^youtube$/i.test(pageTitle) ? "" : pageTitle);
+      const extractedTitle = youtube?.title || signals.oembed?.title || (target.platform === "youtube" && /^youtube$/i.test(pageTitle) ? "" : pageTitle);
       if (target.platform === "youtube" && !extractedTitle) {
         videos.push({
           ...target,
@@ -312,14 +330,14 @@ export async function runVideoResearchSession({
         ...target,
         url: finalVideoUrl.href,
         title: extractedTitle,
-        channel: youtube?.channel || target.channel || String(signals.siteName || "").slice(0, 160),
+        channel: youtube?.channel || signals.oembed?.author_name || target.channel || String(signals.siteName || "").slice(0, 160),
         description: youtube?.description || String(signals.description || "").slice(0, 1200),
         durationSeconds: youtube?.durationSeconds || (Number.isFinite(Number(signals.videoState?.duration)) ? Number(signals.videoState.duration) : 0),
         viewCount: youtube?.viewCount || 0,
         category: youtube?.category || "",
         publishedAt: youtube?.publishedAt || "",
         isLive: Boolean(youtube?.isLive || Number(signals.videoState?.duration) === Infinity),
-        thumbnail: signals.image || "",
+        thumbnail: signals.image || signals.oembed?.thumbnail_url || "",
         captionLanguages: (youtube?.captionTracks || []).map(track => ({ languageCode: track.languageCode, name: track.name }))
       };
       let captionResult = { status: "not_available", transcript: null };
