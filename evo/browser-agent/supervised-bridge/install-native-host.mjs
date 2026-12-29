@@ -1,0 +1,30 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const extensionId = process.argv[2] || "";
+if (!/^[a-p]{32}$/.test(extensionId)) {
+  console.error("Usage: node install-native-host.mjs <Chrome-extension-id>");
+  process.exit(2);
+}
+const root = path.dirname(fileURLToPath(import.meta.url));
+const hostPath = path.join(root, "native-host.mjs");
+const manifest = {
+  name: "com.astrion.evo_bridge",
+  description: "ASTRION E.V.O. supervised native bridge",
+  path: process.execPath,
+  type: "stdio",
+  allowed_origins: ["chrome-extension://" + extensionId + "/"]
+};
+const home = os.homedir();
+const target = process.platform === "win32"
+  ? path.join(process.env.LOCALAPPDATA || home, "Google", "Chrome", "User Data", "NativeMessagingHosts", "com.astrion.evo_bridge.json")
+  : process.platform === "darwin"
+    ? path.join(home, "Library", "Application Support", "Google", "Chrome", "NativeMessagingHosts", "com.astrion.evo_bridge.json")
+    : path.join(home, ".config", "google-chrome", "NativeMessagingHosts", "com.astrion.evo_bridge.json");
+await mkdir(path.dirname(target), { recursive: true });
+await writeFile(target, JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
+console.log("Installed E.V.O. native host manifest:", target);
+console.log("Host script:", hostPath);
+console.log("If required by your OS, allow Node.js to run this local host.");
