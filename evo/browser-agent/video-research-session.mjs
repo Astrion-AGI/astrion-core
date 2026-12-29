@@ -30,7 +30,13 @@ async function readPageSignals(page) {
       playerResponse: playerResponse ? { videoDetails: playerResponse.videoDetails || {}, microformat: playerResponse.microformat || {}, captions: playerResponse.captions || {} } : null,
       tracks,
       bodyText: (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 1600),
-      videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
+      videoState: video ? {
+      duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState,
+      paused: video.paused, networkState: video.networkState, videoWidth: video.videoWidth,
+      videoHeight: video.videoHeight, seekableCount: Number(video.seekable.length),
+      bufferedCount: Number(video.buffered.length), errorCode: video.error?.code || 0,
+      currentSrcHost: (() => { try { return new URL(video.currentSrc).hostname; } catch { return ""; } })()
+    } : null
     };
   });
   const childSignals = [];
@@ -149,9 +155,9 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       try {
         await Promise.race([
           video.play().catch(() => {}),
-          new Promise(resolve => setTimeout(resolve, 1200))
+          new Promise(resolve => setTimeout(resolve, 4000))
         ]);
-        await new Promise(resolve => setTimeout(resolve, 250));
+        await new Promise(resolve => setTimeout(resolve, 500));
       } catch {}
       video.pause();
     }).catch(() => {});
@@ -174,12 +180,18 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
         video.muted = true;
         video.pause();
         if (Number.isFinite(target) && Number.isFinite(video.duration) && video.seekable.length > 0) {
-          video.currentTime = Math.min(Math.max(target, 0), Math.max(0, video.duration - 0.25));
           await new Promise(resolve => {
             const finish = () => resolve();
             video.addEventListener("seeked", finish, { once: true });
-            setTimeout(finish, 900);
+            video.currentTime = Math.min(Math.max(target, 0), Math.max(0, video.duration - 0.25));
+            setTimeout(finish, 1800);
           });
+        }
+        if (typeof video.requestVideoFrameCallback === "function") {
+          await Promise.race([
+            new Promise(resolve => video.requestVideoFrameCallback(() => resolve())),
+            new Promise(resolve => setTimeout(resolve, 1200))
+          ]);
         }
         return Number(video.currentTime) || 0;
       }, time);
