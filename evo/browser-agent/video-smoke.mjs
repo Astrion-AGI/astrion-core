@@ -81,7 +81,12 @@ try {
         if (await video.count().catch(() => 0) > 0) {
           await video.evaluate(async element => {
             element.muted = true;
-            try { await element.play(); } catch {}
+            try {
+              await Promise.race([
+                element.play().catch(() => {}),
+                new Promise(resolve => setTimeout(resolve, 1500))
+              ]);
+            } catch {}
           }).catch(() => {});
           await probe.waitForTimeout(1800);
           const afterPlay = await video.evaluate(element => ({
