@@ -1,6 +1,7 @@
 -- Transactional integration tests for the E.V.O. queue reliability migration.
 -- Run after all supabase/migrations/*.sql have been applied to an isolated PostgreSQL test DB.
 begin;
+INSERT INTO public.memberships(user_id,role) VALUES ('11111111-1111-4111-8111-111111111111','owner') ON CONFLICT DO NOTHING;
 SELECT set_config('request.jwt.claim.role','service_role',true);
 
 do $$
@@ -19,8 +20,8 @@ begin
     0,1,'{"test":"queue-reliability"}'::jsonb
   );
   -- Hosted read-only commands are isolated from the Codespace workspace lane.
-  insert into private.evo_control_commands(command, payload)
-  values ('github_issues', '{}'::jsonb)
+  insert into private.evo_control_commands(command, payload, requested_by)
+  values ('github_issues', '{}'::jsonb, '11111111-1111-4111-8111-111111111111')
   returning id into v_id;
 
   v_claim := public.evo_claim_command();
@@ -65,7 +66,7 @@ begin
   for v_command in
     select unnest(array['navigate','inspect','research','video_research','plan','prepare','execute']::text[])
   loop
-    insert into private.evo_control_commands(command, payload)
+    insert into private.evo_control_commands(command, payload, requested_by)
     values (v_command,
       case v_command
         when 'navigate' then '{"url":"https://example.com"}'::jsonb
@@ -75,7 +76,7 @@ begin
         when 'prepare' then '{"action":{"type":"inspect"}}'::jsonb
         when 'execute' then '{"approvalId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'::jsonb
         else '{}'::jsonb
-      end)
+      end, '11111111-1111-4111-8111-111111111111')
     returning id into v_id;
 
     v_claim := public.evo_claim_command();
@@ -92,8 +93,8 @@ begin
   end loop;
 
   -- Even a transient error must never automatically replay an execute command.
-  insert into private.evo_control_commands(command, payload)
-  values ('execute', '{"approvalId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}'::jsonb)
+  insert into private.evo_control_commands(command, payload, requested_by)
+  values ('execute', '{"approvalId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}'::jsonb, '11111111-1111-4111-8111-111111111111')
   returning id into v_id;
 
   v_claim := public.evo_claim_command();
@@ -112,8 +113,8 @@ begin
   end if;
 
   -- Expired read-only leases are recovered with a delay and an audit event.
-  insert into private.evo_control_commands(command, payload)
-  values ('github_status', '{}'::jsonb)
+  insert into private.evo_control_commands(command, payload, requested_by)
+  values ('github_status', '{}'::jsonb, '11111111-1111-4111-8111-111111111111')
   returning id into v_id;
 
   v_claim := public.evo_claim_controller_command(v_worker);
@@ -146,8 +147,8 @@ begin
   where id = v_id;
 
   -- An expired hosted execute lease fails closed; it is never replayed.
-  insert into private.evo_control_commands(command, payload)
-  values ('execute', '{"approvalId":"cccccccccccccccccccccccccccccccccccc"}'::jsonb)
+  insert into private.evo_control_commands(command, payload, requested_by)
+  values ('execute', '{"approvalId":"cccccccccccccccccccccccccccccccccccc"}'::jsonb, '11111111-1111-4111-8111-111111111111')
   returning id into v_id;
 
   v_claim := public.evo_claim_controller_command(v_worker);
@@ -167,8 +168,8 @@ begin
   end if;
 
   -- Exhausting the bounded attempt budget dead-letters an expired hosted read command.
-  insert into private.evo_control_commands(command, payload, attempt_count)
-  values ('github_repositories', '{}'::jsonb, 2)
+  insert into private.evo_control_commands(command, payload, attempt_count, requested_by)
+  values ('github_repositories', '{}'::jsonb, 2, '11111111-1111-4111-8111-111111111111')
   returning id into v_id;
 
   v_claim := public.evo_claim_controller_command(v_worker);
@@ -188,8 +189,8 @@ begin
   end if;
 
   -- Workspace filesystem commands remain exclusive to the Codespace worker.
-  insert into private.evo_control_commands(command, payload)
-  values ('workspace_status', '{}'::jsonb)
+  insert into private.evo_control_commands(command, payload, requested_by)
+  values ('workspace_status', '{}'::jsonb, '11111111-1111-4111-8111-111111111111')
   returning id into v_id;
 
   v_claim := public.evo_claim_controller_command(v_worker);
