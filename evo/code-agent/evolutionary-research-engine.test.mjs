@@ -53,6 +53,7 @@ function throughExperimentStage(run = createRun()) {
     baseline: 16,
     target: 14,
     direction: "decrease",
+    observationIds: ["observation-001"],
     evidenceIds: ["source-001"],
     confidence: "medium"
   }, { actor: "evo-researcher", at: AT });
