@@ -95,7 +95,7 @@ try {
     assert.equal(video.frameCaptureStatus, "not_attempted");
     assert.equal(result.frameEvidence.length, 0, "Metadata-only pages must not be represented as watched video.");
     assert.equal(result.transcripts.length, 0, "No transcript may be invented when caption evidence is unavailable.");
-    assert.equal(result.analysisStatus, undefined);
+    assert.equal(result.analysis.status, "insufficient_media");
     assert.ok(result.errors.some(error => /metadata was unavailable/i.test(error.error)));
     console.log(JSON.stringify({
       status: "partial_metadata_unavailable",
