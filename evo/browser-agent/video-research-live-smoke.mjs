@@ -117,6 +117,7 @@ try {
     assert.ok(frames.length >= 1, "At least one rendered video frame must be captured");
     assert.ok(frames.every(frame => /^[a-f0-9]{64}$/.test(frame.sha256)), "Every captured frame must have a SHA-256 hash");
     assert.ok(frames.every(frame => Number.isFinite(frame.timeSeconds)), "Every captured frame must have a timestamp");
+    assert.ok(frames.every(frame => Number.isInteger(frame.width) && frame.width >= 2 && Number.isInteger(frame.height) && frame.height >= 2), "Every captured frame must come from a decoded video surface with real dimensions");
     console.log(JSON.stringify({
       status: "passed",
       title: video.title,
