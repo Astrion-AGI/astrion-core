@@ -306,6 +306,24 @@ func _build_interface() -> void:
 	detail_button.pressed.connect(_toggle_detail_zoom)
 	layer.add_child(detail_button)
 
+	door_button = Button.new()
+	door_button.name = "DoorToggleButton"
+	door_button.text = "OPEN DOORS"
+	door_button.position = Vector2(182.0, 250.0)
+	door_button.custom_minimum_size = Vector2(122.0, 42.0)
+	door_button.disabled = left_door_ctrl == null or right_door_ctrl == null
+	door_button.pressed.connect(_toggle_doors)
+	layer.add_child(door_button)
+
+	hood_button = Button.new()
+	hood_button.name = "HoodToggleButton"
+	hood_button.text = "OPEN HOOD"
+	hood_button.position = Vector2(182.0, 302.0)
+	hood_button.custom_minimum_size = Vector2(122.0, 42.0)
+	hood_button.disabled = hood_service_ctrl == null
+	hood_button.pressed.connect(_toggle_hood)
+	layer.add_child(hood_button)
+
 	var reset_button := Button.new()
 	reset_button.text = "RESET VIEW"
 	reset_button.position = Vector2(166.0, 92.0)
