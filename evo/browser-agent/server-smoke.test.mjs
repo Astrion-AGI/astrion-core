@@ -238,7 +238,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       signal: AbortSignal.timeout(90000),
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
-      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=qiVAppv8mic", maxVideos: 1 })
+      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=B3PyUUN703A", maxVideos: 1 })
     });
     const videoResearchText = await videoResearchResponse.text();
     assert.equal(videoResearchResponse.status, 200, videoResearchText);
