@@ -180,6 +180,33 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(coordinatorLocked.status, 400, "coordinator must fail closed when the Groq worker is not confirmed");
     assert.match((await coordinatorLocked.json()).error, /free_tier_not_confirmed/);
     assert.equal(sessionCsrf, loginBody.csrfToken, "CSRF token must be bound to the authenticated session");
+    const bridgeCapture = await fetch(base + "/bridge/ingest", {
+      method: "POST",
+      headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Bridge smoke test", url: "https://example.com/", screenshot: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==", capturedAt: new Date().toISOString() })
+    });
+    const bridgeCaptureBody = await bridgeCapture.json();
+    assert.equal(bridgeCapture.status, 202, "local native bridge should accept authenticated bounded evidence");
+    assert.equal(bridgeCaptureBody.accepted, true);
+    const bridgeInbox = await fetch(base + "/bridge/inbox", { headers: { authorization: "Bearer " + internal } });
+    const bridgeInboxBody = await bridgeInbox.json();
+    assert.equal(bridgeInbox.status, 200);
+    assert.equal(bridgeInboxBody.items.length, 1);
+    assert.equal(bridgeInboxBody.items[0].title, "Bridge smoke test");
+    const clearWithoutCsrf = await fetch(base + "/bridge/inbox", {
+      method: "DELETE",
+      headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
+      body: "{}"
+    });
+    assert.equal(clearWithoutCsrf.status, 403, "clearing local evidence must require CSRF proof");
+    const clearWithCsrf = await fetch(base + "/bridge/inbox", {
+      method: "DELETE",
+      headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
+      body: "{}"
+    });
+    assert.equal(clearWithCsrf.status, 200);
+    assert.deepEqual((await (await fetch(base + "/bridge/inbox", { headers: { authorization: "Bearer " + internal } })).json()).items, []);
+
     const missingMutationCsrf = await fetch(base + "/navigate", {
       method: "POST", headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
       body: JSON.stringify({ url: "https://example.com/" })
