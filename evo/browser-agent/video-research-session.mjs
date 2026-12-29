@@ -770,12 +770,22 @@ export async function runVideoResearchSession({
     const page = await context.newPage();
     if (typeof blockWebSockets === "function") blockWebSockets(page);
     try {
-      const response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
-      const finalVideoUrl = validateUrl(page.url());
-      const finalTarget = finalVideoUrl ? parseVideoTarget(finalVideoUrl.href, { allowGeneric: target.platform === "web" }) : null;
-      if (!finalVideoUrl || !finalTarget) throw new Error("Video page redirected outside the supported public HTTPS video URL set.");
-      target = finalTarget;
-      await assertPublicResolution(finalVideoUrl.hostname);
+      let response;
+      let finalVideoUrl;
+      let finalTarget;
+      if (target.platform === "dash") {
+        await page.setContent('<!doctype html><html><body></body></html>', { waitUntil: "domcontentloaded", timeout: 10000 });
+        response = { status: () => 200 };
+        finalVideoUrl = safeUrl;
+        finalTarget = target;
+      } else {
+        response = await page.goto(safeUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+        finalVideoUrl = validateUrl(page.url());
+        finalTarget = finalVideoUrl ? parseVideoTarget(finalVideoUrl.href, { allowGeneric: target.platform === "web" }) : null;
+        if (!finalVideoUrl || !finalTarget) throw new Error("Video page redirected outside the supported public HTTPS video URL set.");
+        target = finalTarget;
+        await assertPublicResolution(finalVideoUrl.hostname);
+      }
       await page.waitForTimeout?.(900);
       const initialSignals = await readPageSignals(page);
       const initialStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: initialSignals.bodyText || "" });
