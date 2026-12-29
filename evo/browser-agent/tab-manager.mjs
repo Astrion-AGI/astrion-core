@@ -4,11 +4,13 @@ export function createBrowserTabManager({
   setActivePage,
   validateUrl,
   assertPublicResolution,
-  guardPage = () => {}
+  guardPage = () => {},
+  maxTabs = 8
 } = {}) {
   if ([getContext, getActivePage, setActivePage, validateUrl, assertPublicResolution].some(fn => typeof fn !== "function")) {
     throw new TypeError("Browser tab manager requires context, active-page, URL and network-policy adapters.");
   }
+  const tabLimit = Math.max(1, Math.min(12, Math.trunc(Number(maxTabs) || 8)));
   const pageIds = new WeakMap();
   let nextId = 1;
   const idFor = page => {
@@ -34,6 +36,7 @@ export function createBrowserTabManager({
     await assertPublicResolution(target.hostname);
     const browserContext = getContext();
     if (!browserContext) throw new Error("The persistent browser context is not ready.");
+    if (browserContext.pages().filter(candidate => !candidate.isClosed()).length >= tabLimit) throw new Error("E.V.O. browser tab limit reached. Close a tab before opening another.");
     const page = await browserContext.newPage();
     guardPage(page);
     try {
