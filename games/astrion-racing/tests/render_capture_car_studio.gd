@@ -110,7 +110,7 @@ func _capture_studio() -> void:
 			push_error("ASTRION car studio render failed: " + view_name + " view lost the Inferno Red hero car.")
 			quit(1)
 			return
-		var view_path := capture_path.get_basename() + "-" + view_name + ".png"
+		var view_path: String = capture_path.get_basename() + "-" + view_name + ".png"
 		if view_image.save_png(view_path) != OK:
 			push_error("ASTRION car studio render failed to save " + view_name + " view.")
 			quit(1)
