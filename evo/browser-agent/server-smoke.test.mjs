@@ -272,7 +272,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       signal: AbortSignal.timeout(90000),
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
-      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=qiVAppv8mic", maxVideos: 1 })
+      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=YQSrGKi_hFE", maxVideos: 1 })
     });
     const videoResearchText = await videoResearchResponse.text();
     assert.equal(videoResearchResponse.status, 200, videoResearchText);
@@ -282,6 +282,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.ok(Array.isArray(videoResearchResult.videos) && Array.isArray(videoResearchResult.frameEvidence));
     assert.ok(videoResearchResult.analysis.status === "disabled_in_test_mode" || videoResearchResult.analysis.status === "insufficient_media", "Automated video smoke tests must never call an external AI provider.");
     assert.ok(videoResearchResult.videos.length === 1 || videoResearchResult.errors.length > 0, "The direct YouTube target must be recorded or have a visible access error.");
+    if (videoResearchResult.videos[0]) assert.match(videoResearchResult.videos[0].title, /Car Showcase|YouTube video/i, "The official Asphalt car showcase should resolve through player or oEmbed metadata.");
     if (videoResearchResult.videos[0]?.accessStatus === "accessible") {
       assert.notEqual(videoResearchResult.videos[0].title, "YouTube", "An accessible YouTube video should expose its real title, not only the site shell.");
     }
@@ -289,8 +290,8 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       discovery: videoResearchResult.discovery,
       videos: videoResearchResult.videos.map(video => ({
         platform: video.platform, kind: video.kind, title: video.title,
-        channel: video.channel, accessStatus: video.accessStatus,
-        transcriptStatus: video.transcriptStatus, frameTimestamps: video.frameTimestamps
+        channel: video.channel, accessStatus: video.accessStatus, metadataStatus: video.metadataStatus,
+        transcriptStatus: video.transcriptStatus, frameSource: video.frameSource, frameTimestamps: video.frameTimestamps
       })),
       transcripts: videoResearchResult.transcripts.length,
       frameEvidence: videoResearchResult.frameEvidence,
