@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createServer } from "node:net";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
@@ -263,6 +264,23 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       analysisStatus: videoResearchResult.analysis.status,
       errors: videoResearchResult.errors.length
     }));
+    const frameBytes = Buffer.from("ASTRION mobile frame evidence smoke test");
+    const frameSha = createHash("sha256").update(frameBytes).digest("hex");
+    const frameResponse = await fetch(base + "/video-research", {
+      method: "POST",
+      headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
+      body: JSON.stringify({ query: "Analyze this captured gameplay frame", frameEvidence: [{
+        videoTitle: "Mobile capture smoke test", timeSeconds: 3, sha256: frameSha,
+        dataUrl: "data:image/jpeg;base64," + frameBytes.toString("base64")
+      }] })
+    });
+    const frameResult = await frameResponse.json();
+    assert.equal(frameResponse.status, 200, JSON.stringify(frameResult));
+    assert.equal(frameResult.source, "android_screen_capture");
+    assert.equal(frameResult.frameCaptureStatus, "captured");
+    assert.equal(frameResult.frameEvidence[0].sha256, frameSha);
+    assert.equal(frameResult.analysisStatus, "disabled_in_test_mode", "Mobile frame tests must never call an external AI provider.");
+
     assert.match(researchResult.pages[0].contentSha256, /^[a-f0-9]{64}$/);
     for (const field of ["metadata", "headings", "tables", "structuredData"]) assert.ok(Array.isArray(researchResult.pages[0][field]));
 
