@@ -175,10 +175,11 @@ test("falls back to the ordinary public mobile watch page when YouTube embedding
   let currentUrl = targetUrl;
   const locator = {
     first() { return this; },
-    async count() { return currentUrl.startsWith("https://m.youtube.com/watch") ? 1 : 0; },
+    async count() { return 1; },
     async evaluate(_fn, target) {
       if (typeof target === "number") return target;
-      return { duration: 12, currentTime: 0, readyState: 4, seekableCount: 1, paused: true };
+      const ready = currentUrl.startsWith("https://m.youtube.com/watch");
+      return { duration: 12, currentTime: 0, readyState: ready ? 4 : 0, seekableCount: ready ? 1 : 0, paused: true };
     },
     async screenshot() { return Buffer.from("x".repeat(500)); }
   };
