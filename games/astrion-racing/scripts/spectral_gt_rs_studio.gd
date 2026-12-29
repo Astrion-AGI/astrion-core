@@ -516,7 +516,7 @@ func _reset_view() -> void:
 	yaw = -1.15
 	pitch = 0.22
 	orbit_radius = 6.5
-	camera_target = Vector3(0.0, 0.25, 0.0)
+	camera_target = default_camera_target
 	auto_rotate = false
 	auto_button.text = "AUTO ROTATE"
 	_update_camera()
