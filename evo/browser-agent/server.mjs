@@ -563,12 +563,12 @@ const server = http.createServer(async (req, res) => {
           typeof input.url !== "string" || !/^https:\\/\\/(www\\.|m\\.)?youtube\\.com\\/(watch|shorts|live)/.test(input.url) ||
           typeof input.title !== "string" || input.title.length > 500 ||
           typeof input.channel !== "string" || input.channel.length > 300 ||
-          typeof input.description !== "string" || input.description.length > 12000 ||
-          !Array.isArray(input.captions) || input.captions.length > 80) {
+          typeof input.description !== "string" || input.description.length > 2500 ||
+          !Array.isArray(input.captions) || input.captions.length > 40) {
         throw new Error("Invalid or out-of-bounds local YouTube capture.");
       }
       const captions = input.captions.map(cue => {
-        if (!cue || typeof cue.text !== "string" || cue.text.length > 1000 ||
+        if (!cue || typeof cue.text !== "string" || cue.text.length > 180 ||
             !Number.isFinite(cue.start) || !Number.isFinite(cue.end) || cue.start < 0 || cue.end < cue.start) {
           throw new Error("Invalid caption cue.");
         }
