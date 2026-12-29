@@ -1,0 +1,29 @@
+name: E.V.O. Android Companion Checks
+on:
+  pull_request:
+    paths:
+      - "evo/android/**"
+      - ".github/workflows/evo-android-companion.yml"
+  push:
+    branches: [main]
+    paths:
+      - "evo/android/**"
+      - ".github/workflows/evo-android-companion.yml"
+permissions:
+  contents: read
+jobs:
+  pwa-checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Syntax checks
+        run: |
+          node --check evo/android/app.js
+          node --check evo/android/sw.js
+          node --check evo/android/app.test.mjs
+      - name: PWA manifest and safety tests
+        working-directory: evo/android
+        run: node --test app.test.mjs
