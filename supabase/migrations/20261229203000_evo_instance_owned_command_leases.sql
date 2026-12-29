@@ -24,16 +24,16 @@ DECLARE
   worker private.evo_worker_instances%ROWTYPE;
   command_capability text;
   controller_commands text[] := ARRAY[
-    'navigate','inspect','research','status',
+    'navigate','inspect','research','status','codespaces_status','plan','prepare','execute',
     'github_status','github_repositories','github_issues','github_pulls','github_workflows',
-    'github_racing_proposal_status','engineering_task_create','engineering_task_get',
+    'github_racing_proposal_status','github_dispatch_racing_proposal','engineering_task_create','engineering_task_get',
     'engineering_task_transition','engineering_task_attach','engineering_task_coordinate_proposal',
-    'engineering_task_approve','engineering_task_read','dmp_start','dmp_resume',
+    'engineering_task_approve','engineering_task_read','dmp_start','dmp_resume','dmp_status',
     'video_research','code_generate','code_repair',
     'workspace_status','workspace_read','workspace_test','workspace_apply'
   ]::text[];
   retryable_reads text[] := ARRAY[
-    'navigate','inspect','research','status','github_status','github_repositories',
+    'navigate','inspect','research','status','codespaces_status','dmp_status','github_status','github_repositories',
     'github_issues','github_pulls','github_workflows','github_racing_proposal_status',
     'engineering_task_get','video_research','workspace_status','workspace_read'
   ]::text[];
@@ -103,7 +103,8 @@ BEGIN
           WHEN c.command IN ('inspect','status') THEN 'browser.inspect'
           WHEN c.command = 'research' THEN 'web.research'
           WHEN c.command = 'video_research' THEN 'video.research'
-          WHEN c.command LIKE 'github_%' THEN 'github.read'
+          WHEN c.command = 'github_dispatch_racing_proposal' THEN 'engineering.dispatch'
+          WHEN c.command LIKE 'github_%' OR c.command = 'codespaces_status' THEN 'github.read'
           WHEN c.command IN ('workspace_status','workspace_read') THEN 'workspace.read'
           WHEN c.command = 'workspace_test' THEN 'workspace.test'
           WHEN c.command = 'workspace_apply' THEN 'workspace.propose'
