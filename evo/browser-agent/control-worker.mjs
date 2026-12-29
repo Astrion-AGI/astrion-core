@@ -59,7 +59,9 @@ const DMP_GUARDIAN_HEALTHFILE = "/tmp/astrion-evo-dmp-guardian-health.json";
 const dmpGuardianProcess = DMP_ENABLED ? await startDmpGuardianProcess({ healthFile: DMP_GUARDIAN_HEALTHFILE }) : null;
 const dmpSprintStore = DMP_ENABLED ? new DualMissionSprintStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
 const dmpGuardianAuditStore = DMP_ENABLED ? new SupabaseDmpGuardianAuditStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
-const dmpWorkerId = process.env.GITHUB_RUN_ID || process.env.CODESPACE_NAME || "astrion-evo-control";
+const dmpWorkerId = process.env.GITHUB_RUN_ID
+  ? `${process.env.GITHUB_RUN_ID}:${process.env.ASTRION_WORKER_SLOT || WORKER_INSTANCE_ID}`
+  : process.env.CODESPACE_NAME || WORKER_INSTANCE_ID;
 function createDmpBridge(ownerId = null, backgroundOnly = false) {
   if (!DMP_ENABLED) throw new Error("ASTRION DMP hosted runtime is disabled. Enable only after migration and backup gates are verified.");
   return createDmpControlBridge({
