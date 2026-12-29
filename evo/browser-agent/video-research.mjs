@@ -24,24 +24,34 @@ export function parseVideoTarget(raw) {
       const slug = url.pathname.split("/").filter(Boolean)[0] || "";
       return /^[A-Za-z0-9_-]{4,80}$/.test(slug) ? { platform: "twitch", kind: "clip", id: slug, canonicalUrl: "https://clips.twitch.tv/" + slug } : null;
     }
-    const parts = url.pathname.split("/").filter(Boolean);
-    if (parts[0] === "videos" && /^\d{5,20}$/.test(parts[1] || "")) {
-      return { platform: "twitch", kind: "vod", id: parts[1], canonicalUrl: "https://www.twitch.tv/videos/" + parts[1] };
-    }
-    if (parts.length >= 3 && parts[1] === "clip" && /^[A-Za-z0-9_-]{4,80}$/.test(parts[2])) {
-      return { platform: "twitch", kind: "clip", id: parts[2], channel: parts[0], canonicalUrl: "https://www.twitch.tv/" + parts[0] + "/clip/" + parts[2] };
-    }
-    if (parts.length === 1 && /^[A-Za-z0-9_]{3,25}$/.test(parts[0])) {
-      return { platform: "twitch", kind: "channel", id: parts[0].toLowerCase(), channel: parts[0].toLowerCase(), canonicalUrl: "https://www.twitch.tv/" + parts[0].toLowerCase() };
-    }
+    const twitchParts = url.pathname.split("/").filter(Boolean);
+    if (twitchParts[0] === "videos" && /^\\d{5,20}$/.test(twitchParts[1] || "")) return { platform: "twitch", kind: "vod", id: twitchParts[1], canonicalUrl: "https://www.twitch.tv/videos/" + twitchParts[1] };
+    if (twitchParts.length >= 3 && twitchParts[1] === "clip" && /^[A-Za-z0-9_-]{4,80}$/.test(twitchParts[2])) return { platform: "twitch", kind: "clip", id: twitchParts[2], channel: twitchParts[0], canonicalUrl: "https://www.twitch.tv/" + twitchParts[0] + "/clip/" + twitchParts[2] };
+    if (twitchParts.length === 1 && /^[A-Za-z0-9_]{3,25}$/.test(twitchParts[0])) return { platform: "twitch", kind: "channel", id: twitchParts[0].toLowerCase(), channel: twitchParts[0].toLowerCase(), canonicalUrl: "https://www.twitch.tv/" + twitchParts[0].toLowerCase() };
   }
+
+  const parts = url.pathname.split("/").filter(Boolean);
+  const make = (platform, kind, id) => ({ platform, kind, id, canonicalUrl: url.href });
+  if (["vimeo.com", "www.vimeo.com", "player.vimeo.com"].includes(host) && /^\\d{6,15}$/.test(parts.at(-1) || "")) return make("vimeo", "video", parts.at(-1));
+  if (["dailymotion.com", "www.dailymotion.com", "dai.ly"].includes(host) && ((parts[0] === "video" && /^[A-Za-z0-9]+$/.test(parts[1] || "")) || (host === "dai.ly" && /^[A-Za-z0-9]+$/.test(parts[0] || "")))) return make("dailymotion", "video", parts.at(-1));
+  if (["tiktok.com", "www.tiktok.com", "vm.tiktok.com"].includes(host) && ((parts.includes("video") && /^\\d{8,25}$/.test(parts.at(-1) || "")) || (host === "vm.tiktok.com" && parts.length === 1))) return make("tiktok", "video", parts.at(-1));
+  if (["instagram.com", "www.instagram.com"].includes(host) && ["reel", "reels", "p", "tv"].includes(parts[0]) && /^[A-Za-z0-9_-]{5,30}$/.test(parts[1] || "")) return make("instagram", "video", parts[1]);
+  if (["facebook.com", "www.facebook.com", "m.facebook.com", "fb.watch"].includes(host)) {
+    const id = url.searchParams.get("v") || (["reel", "videos"].includes(parts[0]) ? parts.find(part => /^\\d{6,30}$/.test(part)) : "") || (host === "fb.watch" ? parts[0] : "");
+    if (id && /^[A-Za-z0-9_-]{5,40}$/.test(id)) return make("facebook", "video", id);
+  }
+  if (["x.com", "www.x.com", "twitter.com", "www.twitter.com"].includes(host) && parts.length >= 3 && parts[1] === "status" && /^\\d{8,25}$/.test(parts[2])) return make("x", "video", parts[2]);
+  if (["rumble.com", "www.rumble.com"].includes(host) && /^v[A-Za-z0-9]+$/.test(parts[0] || "")) return make("rumble", "video", parts[0]);
+  if (["streamable.com", "www.streamable.com"].includes(host) && /^[A-Za-z0-9]{4,20}$/.test(parts[0] || "")) return make("streamable", "video", parts[0]);
+  if (/\\.(?:mp4|webm|mov|m4v|ogv)$/i.test(url.pathname)) return make("html5", "file", parts.at(-1) || url.pathname);
+  if ((parts[0] === "videos" && parts[1] === "watch" && parts[2]) || (parts[0] === "w" && parts[1])) return make("peertube", "video", parts.at(-1));
   return null;
 }
 
 export function buildVideoResearchQuery(query) {
   const clean = String(query || "").replace(/\s+/g, " ").trim().slice(0, 180);
   if (!clean) throw new TypeError("A video/gameplay research question is required.");
-  return '(site:youtube.com/watch OR site:youtu.be OR site:twitch.tv OR site:clips.twitch.tv) ' + clean;
+  return '(site:youtube.com/watch OR site:youtu.be OR site:twitch.tv OR site:clips.twitch.tv OR site:vimeo.com OR site:dailymotion.com OR site:tiktok.com OR site:instagram.com/reel OR site:facebook.com/watch OR site:fb.watch OR site:x.com OR site:rumble.com OR site:streamable.com) ' + clean;
 }
 
 function decodeEntities(value) {
