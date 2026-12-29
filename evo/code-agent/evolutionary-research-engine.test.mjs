@@ -187,6 +187,36 @@ test("observations and hypotheses cannot cite unknown evidence", () => {
   }, { actor: OWNER, at: AT }), /unknown evidence/);
 });
 
+test("hypotheses must be grounded in observations from the understanding stage", () => {
+  let run = createRun();
+  run = recordResearchEvidence(run, {
+    id: "source-001", kind: "external_source", sourceRef: "https://example.org/reference",
+    summary: "Reference material.", sha256: SOURCE_HASH, observedAt: AT
+  }, { actor: OWNER, at: AT });
+  run = advanceEvolutionaryResearchStage(run, { to: "understand", actor: OWNER, at: AT });
+  run = recordResearchObservation(run, {
+    id: "observation-001", statement: "A measurable baseline exists.", evidenceIds: ["source-001"]
+  }, { actor: OWNER, at: AT });
+  run = advanceEvolutionaryResearchStage(run, { to: "predict", actor: OWNER, at: AT });
+  assert.throws(() => recordResearchHypothesis(run, {
+    id: "hypothesis-001", claim: "Unsupported", rationale: "No observed basis.",
+    prediction: "A measurable change occurs.", metric: "fps", unit: "fps",
+    baseline: 60, target: 65, direction: "increase",
+    observationIds: ["unknown-observation"], evidenceIds: ["source-001"]
+  }, { actor: OWNER, at: AT }), /unknown observation reference/);
+});
+
+test("experiments must test the metric and target of their supporting hypothesis", () => {
+  const run = throughExperimentStage();
+  assert.throws(() => proposeResearchExperiment(run, {
+    id: "experiment-wrong-metric", inventionId: "invention-001",
+    change: "Change a setting.", control: "Keep the existing setting.",
+    metric: "gpu_temperature", unit: "C", baseline: 16, target: 14,
+    direction: "decrease", sampleCount: 3,
+    acceptanceCriteria: ["Temperature remains below target."], evidenceIds: ["source-001"]
+  }, { actor: OWNER, at: AT }), /must match the supporting hypothesis/);
+});
+
 test("experiment authorization is owner-only, hash-bound, short-lived and one-time", () => {
   let run = throughExperimentStage();
   run = proposeAndApprove(run);
