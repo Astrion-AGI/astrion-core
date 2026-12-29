@@ -5,7 +5,7 @@ import {
   recordResearchObservation, recordResearchHypothesis, recordResearchInvention,
   proposeResearchExperiment, approveResearchExperiment, recordResearchExperimentResult,
   advanceEvolutionaryResearchStage, recordEvolutionValidation, recordEvolutionDecision,
-  recommendEvolutionDecision, assertEvolutionaryResearchIntegrity
+  recommendEvolutionDecision, summarizeEvolutionaryResearchRun, assertEvolutionaryResearchIntegrity
 } from "./evolutionary-research-engine.mjs";
 
 const NOW = Date.parse("2026-12-29T00:00:00.000Z");
@@ -319,4 +319,65 @@ test("only the mission owner can finalize an evolution decision", () => {
   assert.throws(() => recordEvolutionDecision(run, {
     decision: "adopt", reason: "Not owner approved."
   }, { actor: "agent", at: AT }), /Only the mission owner/);
+});
+
+test("research dossier is deterministic, read-only and reports the next required action", () => {
+  const run = createRun();
+  const before = JSON.stringify(run);
+  const summary = summarizeEvolutionaryResearchRun(run);
+  assert.equal(summary.stage, "learn");
+  assert.equal(summary.progress.percent, 0);
+  assert.equal(summary.progress.nextStage, "understand");
+  assert.equal(summary.nextAction, "record_evidence");
+  assert.equal(summary.counts.evidence, 0);
+  assert.equal(JSON.stringify(run), before);
+  assert.deepEqual(summarizeEvolutionaryResearchRun(run), summary);
+});
+
+test("research dossier distinguishes owner approval, measured results and final evolution decision", () => {
+  let run = throughExperimentStage();
+  run = proposeResearchExperiment(run, {
+    id: "experiment-001",
+    inventionId: "invention-001",
+    change: "Enable the shared material cache for the benchmark scene.",
+    control: "Run the same scene and workload without the cache.",
+    metric: "median_cpu_frame_time",
+    unit: "ms",
+    baseline: 16,
+    target: 14,
+    direction: "decrease",
+    sampleCount: 5,
+    acceptanceCriteria: ["Median CPU frame time is at most 14 ms", "Visual capture remains equivalent"],
+    evidenceIds: ["source-001"]
+  }, { actor: "evo-engineer", at: AT });
+  let summary = summarizeEvolutionaryResearchRun(run);
+  assert.equal(summary.nextAction, "obtain_owner_experiment_approval");
+  assert.equal(summary.counts.experiments, 1);
+  assert.equal(summary.counts.recordedResults, 0);
+  run = proposeAndApprove(throughExperimentStage());
+  summary = summarizeEvolutionaryResearchRun(run);
+  assert.equal(summary.nextAction, "record_approved_experiment_results");
+  assert.equal(summary.counts.executableApprovals, 1);
+  run = throughValidation(run);
+  summary = summarizeEvolutionaryResearchRun(run);
+  assert.equal(summary.stage, "evolve");
+  assert.equal(summary.progress.percent, 86);
+  assert.equal(summary.validation.passed, true);
+  assert.equal(summary.nextAction, "obtain_owner_evolution_decision");
+  run = recordEvolutionDecision(run, {
+    decision: "adopt",
+    reason: "The evidence-backed experiment passed all acceptance criteria."
+  }, { actor: OWNER, at: AT });
+  summary = summarizeEvolutionaryResearchRun(run);
+  assert.equal(summary.completed, true);
+  assert.equal(summary.progress.percent, 100);
+  assert.equal(summary.nextAction, "completed");
+  assert.equal(summary.evolutionDecision.decision, "adopt");
+});
+
+test("research dossier refuses to summarize a tampered or detached run", () => {
+  const run = createRun();
+  const tampered = structuredClone(run);
+  tampered.objective = "Changed after the owner request.";
+  assert.throws(() => summarizeEvolutionaryResearchRun(tampered), /fingerprint|creation event/);
 });
