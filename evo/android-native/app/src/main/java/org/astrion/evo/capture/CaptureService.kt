@@ -44,6 +44,7 @@ class CaptureService:Service(){
   projection=manager.getMediaProjection(resultCode,data)
   projection?.registerCallback(object:MediaProjection.Callback(){override fun onStop(){finishCapture()}},Handler(mainLooper))
   thread=HandlerThread("evo-screen-capture").apply{start()};handler=Handler(thread.looper)
+  lastCaptureAt=SystemClock.elapsedRealtime()+1500L
   val metrics=resources.displayMetrics
   reader=ImageReader.newInstance(metrics.widthPixels,metrics.heightPixels,PixelFormat.RGBA_8888,3)
   display=projection?.createVirtualDisplay("EVO supervised video capture",metrics.widthPixels,metrics.heightPixels,metrics.densityDpi,
