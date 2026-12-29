@@ -71,7 +71,7 @@ test("proxies only allowlisted YouTube operations with the user's JWT", async ()
     fetchImpl: async (url, options) => {
       assert.equal(url, config.supabaseUrl + "/functions/v1/evo-youtube-oauth/status");
       assert.equal(options.method, "GET");
-      assert.equal(options.headers.authorization, "Bearer a.b.c");
+      assert.equal(options.headers.authorization, "Bearer eyJhbGciOiJIUzI1NiJ9.payload.signature");
       assert.equal(options.headers.apikey, config.publishableKey);
       return new Response(JSON.stringify({ configured: true, connected: false }), { status: 200 });
     }
