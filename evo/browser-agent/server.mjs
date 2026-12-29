@@ -425,7 +425,10 @@ const server = http.createServer(async (req, res) => {
     res.setHeader("set-cookie", `evo_session=${TOKEN}; Path=/; HttpOnly; SameSite=Strict${REMOTE_MODE ? "; Secure" : ""}`);
     return json(res, 200, { ok: true, csrfToken: createCsrfToken(TOKEN) });
   }
-  if (req.url === "/mobile-bootstrap" && req.method === "GET") {\n    return json(res, 200, { product: "ASTRION E.V.O. Android bridge", loginCsrfToken: LOGIN_CSRF_TOKEN, uploadPath: "/video-research", maxFrames: 6, maxFrameBytes: 150000 });\n  }\n  if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the dashboard access key." });
+  if (req.url === "/mobile-bootstrap" && req.method === "GET") {
+    return json(res, 200, { product: "ASTRION E.V.O. Android bridge", loginCsrfToken: LOGIN_CSRF_TOKEN, uploadPath: "/video-research", maxFrames: 6, maxFrameBytes: 150000 });
+  }
+  if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the dashboard access key." });
   try {
     if (req.url === "/integrations/codespaces/status" && req.method === "GET") {
       const client = getCodespacesClient();
