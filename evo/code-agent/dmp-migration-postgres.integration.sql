@@ -335,22 +335,17 @@ BEGIN
   END IF;
   PERFORM public.dmp_test_expire_command(v_retry_command);
   v_claim := public.evo_claim_controller_command('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid);
-  IF v_claim IS NOT NULL THEN
-    RAISE EXCEPTION 'expired DMP command was automatically replayed';
-  END IF;
-  SELECT public.dmp_test_command_status(v_retry_command) INTO v_status;
-  IF v_status <> 'failed' THEN
-    RAISE EXCEPTION 'expired DMP command did not fail closed (status=%)',v_status;
-  END IF;
-
-  v_claim := public.evo_claim_controller_command('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid);
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_recovery_probe THEN
-    RAISE EXCEPTION 'expired command did not release the worker concurrency slot';
+    RAISE EXCEPTION 'expired DMP command was replayed or its concurrency slot was not released';
   END IF;
   PERFORM public.evo_complete_controller_command(
     v_recovery_probe,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
     '{"test":"recovered-capacity"}'::jsonb,NULL,false
   );
+  SELECT public.dmp_test_command_status(v_retry_command) INTO v_status;
+  IF v_status <> 'failed' THEN
+    RAISE EXCEPTION 'expired DMP command did not fail closed (status=%)',v_status;
+  END IF;
 END
 $controller$;
 RESET ROLE;
