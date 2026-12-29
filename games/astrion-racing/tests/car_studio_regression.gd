@@ -26,6 +26,7 @@ func _run_regressions() -> void:
 
 	_assert(studio.model_loaded, "The hero-car studio must load the actual GLB model.")
 	_assert(studio.paint_surfaces_tuned > 0, "The studio must find and tune Inferno Red paint or signature brake details.")
+	_assert(studio.aero_surfaces_tuned > 0, "The studio must apply a dark carbon finish to the rear aero assembly.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/DetailZoomButton") is Button, "The studio must expose the close-up inspection control.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/XRayDetailButton") is Button, "The studio must expose the X-ray inspection control.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/ViewPreset_FRONT") is Button, "The studio must expose the front camera preset.")
@@ -72,7 +73,7 @@ func _run_regressions() -> void:
 		_assert(false, "The imported hero car must expose its named body shell for X-ray inspection.")
 
 	studio._reset_view()
-	_assert(is_equal_approx(studio.orbit_radius, 8.2) and is_equal_approx(studio.pitch, 0.28), "Reset View must restore the default inspection framing.")
+	_assert(is_equal_approx(studio.orbit_radius, 7.6) and is_equal_approx(studio.pitch, 0.28), "Reset View must restore the default inspection framing.")
 
 	if _failed:
 		push_error("ASTRION car studio regression checks failed")
