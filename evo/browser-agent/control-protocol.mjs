@@ -97,8 +97,9 @@ export function validateControlCommand(row) {
       }
       const founder = validateTask(payload.founder, "founder");
       const agentImprovement = validateTask(payload.agentImprovement, "agent improvement");
-      if (agentImprovement.domain === "racing" && agentImprovement.paths.some(p => !p.startsWith("games/astrion-racing/"))) {
-        throw new Error("Mission B must target its allowlisted ASTRION workspace.");
+      if (agentImprovement.domain !== "engineering" ||
+          agentImprovement.paths.some(p => !(p.startsWith("evo/") || p.startsWith("agents/")))) {
+        throw new Error("Mission B must target its allowlisted ASTRION E.V.O. agent workspace.");
       }
       return { ...payload, founder, agentImprovement };
     }
