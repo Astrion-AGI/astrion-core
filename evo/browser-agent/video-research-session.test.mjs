@@ -105,6 +105,69 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   assert.equal(result.tasks.length, 0);
 });
 
+test("retries the YouTube embed with the original watch-page referrer when the watch shell has no decoded frames", async () => {
+  const targetUrl = "https://www.youtube.com/watch?v=abcDEF12345";
+  const embedUrl = "https://www.youtube.com/embed/abcDEF12345?autoplay=1&mute=1&controls=0&rel=0";
+  const signals = {
+    title: "Asphalt hypercar race",
+    description: "Public gameplay footage",
+    image: "",
+    siteName: "YouTube",
+    playerResponse: { videoDetails: { title: "Asphalt hypercar race", author: "Racing channel", lengthSeconds: "20" } },
+    tracks: [],
+    bodyText: "Public racing gameplay video",
+    videoState: null
+  };
+  let embedLoaded = false;
+  let embedNavigationOptions = null;
+  const locator = {
+    first() { return this; },
+    async count() { return 1; },
+    async evaluate(_fn, target) {
+      if (typeof target === "number") return target;
+      return { duration: 20, currentTime: 0, readyState: embedLoaded ? 4 : 0, seekableCount: 1, paused: true };
+    },
+    async screenshot() { return Buffer.from("x".repeat(500)); }
+  };
+  const frame = {
+    url() { return embedLoaded ? embedUrl : targetUrl; },
+    locator() { return locator; },
+    async evaluate() {
+      return { title: "YouTube", documentReferrer: targetUrl, videoCount: 1, videos: [], playerError: "", bodyHint: "" };
+    }
+  };
+  const page = {
+    url() { return embedLoaded ? embedUrl : targetUrl; },
+    async goto(url, options) {
+      if (url.includes("/embed/")) {
+        embedLoaded = true;
+        embedNavigationOptions = options;
+      }
+      return { status: () => 200 };
+    },
+    async waitForFunction() {},
+    async waitForTimeout() {},
+    async evaluate() { return signals; },
+    frames() { return [frame]; },
+    async close() {}
+  };
+  const result = await runVideoResearchSession({
+    context: { async newPage() { return page; } },
+    targetUrl,
+    maxVideos: 1,
+    maxFramesPerVideo: 3,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {},
+    env: { ASTRION_EVO_TEST_MODE: "true" },
+    discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
+  });
+  assert.equal(embedNavigationOptions.referer, targetUrl);
+  assert.equal(result.videos[0].captureDiagnostics.frames[0].documentReferrer, targetUrl);
+  assert.equal(result.videos[0].frameTimestamps.length, 3);
+  assert.equal(result.frameEvidence[0].frameCount, 3);
+});
+
 test("discovers a public Twitch channel without assuming that it has a playable VOD", async () => {
   const targetUrl = "https://www.twitch.tv/trackmania";
   const frame = { locator() { return { first() { return this; }, async count() { return 0; } }; } };
