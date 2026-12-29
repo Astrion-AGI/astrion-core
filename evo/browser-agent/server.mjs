@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
-import { validatePublicUrl, assertPublicResolution } from "./network-policy.mjs";
+import { validatePublicUrl, assertPublicResolution, isBrowserInternalUrl } from "./network-policy.mjs";
 import { validateAction, isBlockedButton, isBlockedLink, isSensitiveInput, assertApprovalPage } from "./policy.mjs";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 import { generateNextAction } from "./planner.mjs";
@@ -145,7 +145,12 @@ async function ensureBrowser() {
       context.setDefaultTimeout(8000);
       await context.route("**/*", async route => {
         try {
-          const u = validatePublicUrl(route.request().url());
+          const rawUrl = route.request().url();
+          // New Playwright pages begin at about:blank; blob/data documents are
+          // browser-local and do not create network destinations. Let them load,
+          // while continuing to pin and validate every external HTTPS request.
+          if (isBrowserInternalUrl(rawUrl)) return route.continue();
+          const u = validatePublicUrl(rawUrl);
           await assertPublicResolution(u.hostname);
           await route.continue();
         } catch {
