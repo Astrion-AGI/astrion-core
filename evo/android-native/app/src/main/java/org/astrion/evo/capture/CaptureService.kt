@@ -35,7 +35,7 @@ class CaptureService:Service(){
  override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
   createNotificationChannel()
   val foreground=NotificationCompat.Builder(this,"evo_capture").setSmallIcon(android.R.drawable.presence_video_online)
-   .setContentTitle("E.V.O. supervised capture").setContentText("Sampling up to six frames.").setOngoing(true).build()
+   .setContentTitle("E.V.O. supervised capture").setContentText("Switch to your already-playing video; first sample begins after a short delay.").setOngoing(true).build()
   if(Build.VERSION.SDK_INT>=29)startForeground(41,foreground,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION) else startForeground(41,foreground)
   if(projection!=null)return START_NOT_STICKY
   val resultCode=intent?.getIntExtra("resultCode",0)?:0
