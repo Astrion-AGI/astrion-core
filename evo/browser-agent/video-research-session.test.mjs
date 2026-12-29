@@ -40,6 +40,45 @@ test("falls back to public YouTube oEmbed metadata when the watch page omits pla
   assert.equal(closed, true);
 });
 
+test("tries the standard public YouTube embed when the privacy-enhanced player has no frames", async () => {
+  const navigations = [];
+  let closed = 0;
+  let pageIndex = 0;
+  const makePage = playable => {
+    const video = {
+      first() { return this; },
+      async count() { return playable ? 1 : 0; },
+      async evaluate(_fn, target) {
+        return target === undefined
+          ? { duration: 90, currentTime: 0, readyState: 4, seekableCount: 1, paused: true }
+          : target;
+      },
+      async screenshot() { return Buffer.from("x".repeat(500)); }
+    };
+    return {
+      async goto(url) { this.current = url; navigations.push(url); return { ok: () => true }; },
+      url() { return this.current; },
+      async waitForTimeout() {},
+      frames: () => [{ locator: () => video }],
+      async close() { closed++; }
+    };
+  };
+  const frames = await captureYoutubeEmbedFrames({
+    context: { async newPage() { return makePage(pageIndex++ === 1); } },
+    videoId: "abcDEF12345",
+    durationSeconds: 90,
+    maxFrames: 1,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async host => assert.ok(["www.youtube-nocookie.com", "www.youtube.com"].includes(host)),
+    blockWebSockets: () => {}
+  });
+  assert.equal(navigations.length, 2);
+  assert.equal(new URL(navigations[0]).hostname, "www.youtube-nocookie.com");
+  assert.equal(new URL(navigations[1]).hostname, "www.youtube.com");
+  assert.equal(frames.length, 1);
+  assert.equal(closed, 2);
+});
+
 test("captures a validated public YouTube thumbnail as distinct non-frame evidence", async () => {
   let closed = false;
   let guarded = false;
