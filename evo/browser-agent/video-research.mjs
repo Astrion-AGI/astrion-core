@@ -229,6 +229,7 @@ export function buildGameplayAnalysisPrompt({ query, videos, transcripts }) {
     "Identify visual presentation, vehicle silhouette/material cues, camera language, track readability, HUD hierarchy, effects timing, handling feedback and gameplay loops.",
     "Do not reproduce protected cars, logos, tracks, UI layouts, audio, maps, or assets. Convert only general design principles into original ASTRION ideas.",
     "Separate visible observations from interpretation. Never invent mechanics that are not visible or supported by transcript/context.",
+    "Ground every evidence reference in the supplied source URL, transcript language/segment timestamps or sampled frame timestamp and SHA-256 fingerprint. Do not invent evidence IDs or cite a frame that was not supplied.",
     "Return one JSON object with keys summary, visualObservations, gameplayObservations, hypotheses, originalDesignLessons, experimentProposals, tasks.",
     "Each hypothesis must contain claim, reasoning, prediction, measurement, evidence, confidence (low|medium|high). Each experimentProposals item must contain title, change, control, metric, acceptanceCriteria, risks, evidence, confidence (low|medium|high). Each task must contain title, rationale, originalImplementation, acceptanceCriteria, evidence, confidence (low|medium|high).",
     "Predictions and experiments are proposals, not results. Keep observations, interpretations, predictions and actual validation outcomes distinct. Never fabricate an experiment result. Prefer deterministic A/B comparisons, explicit control conditions, measurable metrics and bounded Android-safe changes.",
@@ -262,7 +263,8 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
     const sourceLabel = String(frame.videoTitle || "Selected gameplay video").slice(0, 160);
     const sourceUrl = String(frame.videoUrl || "").slice(0, 2048);
     const timestamp = Number.isFinite(frame.timeSeconds) ? frame.timeSeconds.toFixed(2) + "s" : "unknown time";
-    content.push({ type: "text", text: "Evidence frame " + (index + 1) + " — " + sourceLabel + " — " + sourceUrl + " — " + timestamp + "." });
+    const fingerprint = /^[a-f0-9]{64}$/i.test(String(frame.sha256 || "")) ? frame.sha256 : "not available";
+    content.push({ type: "text", text: "Evidence frame " + (index + 1) + " — " + sourceLabel + " — " + sourceUrl + " — " + timestamp + " — SHA-256 " + fingerprint + "." });
     content.push({ type: "image_url", image_url: { url: frame.dataUrl } });
   }
   let response;
