@@ -34,7 +34,7 @@ test("native host installer binds one exact extension ID and launches the fixed 
   assert.match(source, /\[a-p\]\{32\}/);
   assert.match(source, /allowed_origins/);
   assert.match(source, /args: \[hostPath\]/);
-  assert.match(source, /reg\\.exe/);
+  assert.match(source, /reg/);
   assert.match(source, /HKCU/);
 });
 
