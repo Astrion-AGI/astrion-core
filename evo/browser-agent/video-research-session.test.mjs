@@ -167,6 +167,7 @@ test("recovers public timestamped captions without bypassing a YouTube player ve
   assert.equal(result.videos[0].transcriptStatus, "available");
   assert.equal(result.frameEvidence.length, 0);
   assert.equal(result.transcripts[0].language, "en");
+  assert.equal(result.transcripts[0].source, "youtube_public_timedtext_fallback");
   assert.equal(result.transcripts[0].text, "Brake before the apex");
   assert.equal(result.transcripts[0].segments[0].startSeconds, 1.5);
   assert.equal(result.analysis.status, "not_configured");
