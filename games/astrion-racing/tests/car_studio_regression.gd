@@ -8,13 +8,13 @@ func _initialize() -> void:
 	call_deferred("_run_regressions")
 
 func _run_regressions() -> void:
-	print("CAR STUDIO REGRESSION: instantiate scene")
+	print("Studio regression: instantiate scene")
 	var studio = StudioScene.instantiate()
 	if studio == null:
 		push_error("CAR STUDIO REGRESSION: scene instantiation failed.")
 		quit(1)
 		return
-	print("CAR STUDIO REGRESSION: add scene to tree")
+	print("Studio regression: add scene to tree")
 	root.add_child(studio)
 	var watchdog := create_timer(120.0)
 	watchdog.timeout.connect(func():
