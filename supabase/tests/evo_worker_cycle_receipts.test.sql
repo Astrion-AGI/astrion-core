@@ -54,9 +54,31 @@ BEGIN
   WHERE run_id='run-abandoned';
   listed := public.evo_list_worker_cycle_receipts(10);
   IF NOT EXISTS (
-    SELECT 1 FROM jsonb_array_elements(listed) item
+    SELECT 1 FROM jsonb_array_elements(listed) AS elements(item)
     WHERE item->>'runId'='run-abandoned' AND item->>'status'='abandoned'
   ) THEN RAISE EXCEPTION 'expired worker cycle was not reported abandoned'; END IF;
+
+  -- Terminal receipts and stale worker identities are pruned to bound storage.
+  UPDATE private.evo_worker_cycle_receipts
+  SET started_at=now()-interval '31 days',last_seen_at=now()-interval '31 days',
+      lease_expires_at=now()-interval '31 days'
+  WHERE instance_id=worker_id;
+  UPDATE private.evo_worker_instances
+  SET last_seen_at=now()-interval '31 days',lease_expires_at=now()-interval '31 days'
+  WHERE instance_id=worker_id;
+  PERFORM public.evo_record_worker_cycle_receipt(
+    'f2222222-2222-4222-8222-222222222222','run-abandoned','default','running',1,0,0,
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',NULL,'{}'::jsonb
+  );
+  IF EXISTS (SELECT 1 FROM private.evo_worker_cycle_receipts WHERE instance_id=worker_id)
+     OR EXISTS (SELECT 1 FROM private.evo_worker_instances WHERE instance_id=worker_id) THEN
+    RAISE EXCEPTION 'expired terminal receipt or stale worker registry row was not pruned';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM private.evo_worker_cycle_receipts
+                 WHERE instance_id='f2222222-2222-4222-8222-222222222222'
+                   AND status='running') THEN
+    RAISE EXCEPTION 'active worker receipt was pruned';
+  END IF;
 
   BEGIN
     PERFORM public.evo_record_worker_cycle_receipt(
