@@ -207,6 +207,7 @@ BEGIN
     INTO command_name,attempts,attempt_limit
   FROM private.evo_control_commands
   WHERE id=p_id AND status='running' AND claimed_by_instance_id=p_instance_id
+    AND lease_expires_at > now()
   FOR UPDATE;
   IF NOT FOUND THEN RETURN false; END IF;
 
