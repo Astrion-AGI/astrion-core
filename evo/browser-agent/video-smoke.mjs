@@ -94,6 +94,8 @@ try {
     movingFrameCount: youtubeMovingFrames,
     thumbnailCount: youtubeThumbnails,
     frameEvidence: youtubeResult.frameEvidence,
+    embedDiagnostics: youtubeResult.videos[0]?.youtubeEmbedDiagnostics || [],
+    frameFallbackStatus: youtubeResult.videos[0]?.frameFallbackStatus || "",
     errors: youtubeResult.errors
   }));
   if (directFrames < 1) throw new Error("The public HTML5 smoke did not produce an actual timed video frame.");
