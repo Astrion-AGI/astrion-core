@@ -505,8 +505,8 @@ let shuttingDown = false;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingDown = true; });
 const WORKER_RUNTIME = WORKER_KIND === "hosted_controller" ? "github_actions" : "codespaces";
 const WORKER_CAPABILITIES = WORKER_KIND === "hosted_controller"
-  ? ["browser.navigate", "browser.inspect", "web.research", "video.research", "github.read", "engineering.dispatch"]
-  : ["browser.navigate", "browser.inspect", "workspace.read", "workspace.test", "workspace.propose", "workspace.test"];
+  ? ["browser.navigate", "browser.inspect", "web.research", "video.research", "github.read", "engineering.dispatch", "workspace.read", "workspace.test", "workspace.propose"]
+  : ["browser.navigate", "browser.inspect", "workspace.read", "workspace.test", "workspace.propose"];
 const stopPresenceHeartbeat = startWorkerHeartbeat({
   workerKind: WORKER_KIND,
   instanceId: WORKER_INSTANCE_ID,
