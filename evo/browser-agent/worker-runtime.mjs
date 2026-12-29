@@ -18,3 +18,42 @@ export function shouldStopBeforeClaim(startedAt, now, maxRuntimeMs, reserveMs = 
 export function getWorkerClaimRpc(kind = "codespace") {
   return kind === "hosted_controller" ? "rpc/evo_claim_controller_command" : "rpc/evo_claim_command";
 }
+
+
+// Keep the two-minute database lease alive during bounded long-running work.
+// A false renewal means the lease expired or another worker recovered it.
+export function startCommandLeaseHeartbeat({
+  commandId, renew, intervalMs = 30_000, onLeaseLost = () => {}, onError = () => {}
+}) {
+  if (typeof commandId !== "string" || !/^[0-9a-f-]{36}$/i.test(commandId) ||
+      typeof renew !== "function" || !Number.isSafeInteger(intervalMs) || intervalMs < 1 ||
+      typeof onLeaseLost !== "function" || typeof onError !== "function") {
+    throw new Error("A valid command ID, renewal function, interval and callbacks are required.");
+  }
+  let stopped = false;
+  let inFlight = false;
+  let pending = Promise.resolve();
+  const tick = () => {
+    if (stopped || inFlight) return;
+    inFlight = true;
+    pending = (async () => {
+      try {
+        const renewed = await renew(commandId);
+        if (renewed !== true) {
+          stopped = true;
+          clearInterval(timer);
+          try { onLeaseLost(commandId); } catch {}
+        }
+      } catch (error) {
+        try { onError(error, commandId); } catch {}
+      } finally { inFlight = false; }
+    })();
+  };
+  const timer = setInterval(tick, intervalMs);
+  timer.unref?.();
+  return async function stopCommandLeaseHeartbeat() {
+    stopped = true;
+    clearInterval(timer);
+    await pending;
+  };
+}
