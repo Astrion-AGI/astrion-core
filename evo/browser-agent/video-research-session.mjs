@@ -198,13 +198,13 @@ async function captureVimeoProgressiveFrames({
   context, videoId, durationSeconds = 0, maxFrames = 3,
   validateUrl, assertPublicResolution, blockWebSockets
 } = {}) {
-  if (!/^\\d{6,15}$/.test(String(videoId || "")) || maxFrames <= 0) return { frames: [], config: null };
+  if (!/^\\d{6,15}$/.test(String(videoId || "")) || maxFrames <= 0) return { frames: [], config: null, reason: "invalid_or_unsupported_video_id" };
   let configUrl;
   try {
     configUrl = validateUrl("https://player.vimeo.com/video/" + videoId + "/config");
     await assertPublicResolution(configUrl.hostname);
   } catch {
-    return { frames: [], config: null };
+    return { frames: [], config: null, reason: "public_config_url_rejected" };
   }
   const page = await context.newPage();
   if (typeof blockWebSockets === "function") blockWebSockets(page);
@@ -222,14 +222,15 @@ async function captureVimeoProgressiveFrames({
   }
   try {
     const response = await page.goto(configUrl.href, { waitUntil: "domcontentloaded", timeout: 15000 });
-    if (!response?.ok()) return { frames: [], config: null };
+    if (!response?.ok()) return { frames: [], config: null, reason: "public_config_http_" + (response?.status?.() || "unavailable") };
     const finalConfigUrl = validateUrl(page.url());
-    if (!finalConfigUrl || !isAllowedCaptionRedirect(configUrl.hostname, finalConfigUrl.hostname)) return { frames: [], config: null };
+    if (!finalConfigUrl || !isAllowedCaptionRedirect(configUrl.hostname, finalConfigUrl.hostname)) return { frames: [], config: null, reason: "public_config_redirect_rejected" };
     await assertPublicResolution(finalConfigUrl.hostname);
     const raw = await response.text();
-    if (Buffer.byteLength(raw, "utf8") > 2_000_000) return { frames: [], config: null };
+    if (Buffer.byteLength(raw, "utf8") > 2_000_000) return { frames: [], config: null, reason: "public_config_too_large" };
     const config = parseVimeoPlayerConfig(raw);
-    if (!config?.progressive?.length) return { frames: [], config };
+    if (!config) return { frames: [], config: null, reason: "public_config_unreadable" };
+    if (!config.progressive.length) return { frames: [], config, reason: "no_public_progressive_mp4_source", progressiveCount: 0 };
     for (const candidate of config.progressive.slice(0, 4)) {
       let mediaUrl;
       try {
@@ -248,11 +249,11 @@ async function captureVimeoProgressiveFrames({
         return Boolean(video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0);
       }, null, { timeout: 12000 }).catch(() => {});
       const frames = await captureFrames(page, durationSeconds || config.durationSeconds, false, Math.min(3, maxFrames));
-      if (frames.length) return { frames, config, mediaQuality: candidate.quality || String(candidate.width || "") + "px" };
+      if (frames.length) return { frames, config, mediaQuality: candidate.quality || String(candidate.width || "") + "px", reason: "captured" };
     }
-    return { frames: [], config };
+    return { frames: [], config, reason: "progressive_sources_unplayable", progressiveCount: config.progressive.length };
   } catch {
-    return { frames: [], config: null };
+    return { frames: [], config: null, reason: "public_progressive_playback_error" };
   } finally {
     await page.close().catch(() => {});
   }
@@ -479,6 +480,12 @@ export async function runVideoResearchSession({
           validateUrl, assertPublicResolution, blockWebSockets
         });
         frames = vimeoCapture.frames;
+        video.frameFallbackStatus = vimeoCapture.reason || "unknown";
+        video.publicProgressiveSourceCount = vimeoCapture.config?.progressive?.length || 0;
+        if (!frames.length) errors.push({
+          url: finalVideoUrl.href,
+          error: "Vimeo public frame fallback: " + String(vimeoCapture.reason || "unavailable")
+        });
         if (vimeoCapture.config) {
           if (vimeoCapture.config.title) { video.title = vimeoCapture.config.title; video.metadataStatus = "available"; video.metadataSource = "player_config"; }
           video.durationSeconds = video.durationSeconds || vimeoCapture.config.durationSeconds || 0;
