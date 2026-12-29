@@ -101,6 +101,15 @@ try {
       status: "partial_metadata_unavailable",
       reason: "The page did not expose usable player metadata; E.V.O. captured no transcript or frames."
     }));
+  } else if (video.accessStatus !== "accessible") {
+    assert.equal(result.frameEvidence.length, 0, "Blocked pages must not be represented as watched video.");
+    assert.equal(result.transcripts.length, 0, "Blocked pages must not produce unverified transcript evidence.");
+    assert.equal(result.analysis.status, "insufficient_media");
+    console.log(JSON.stringify({
+      status: "safely_blocked",
+      accessStatus: video.accessStatus,
+      reason: "The source was not accessible; E.V.O. returned no transcript or frame claims."
+    }));
   } else {
     assert.ok(video.title && video.title !== "- YouTube", "An accessible playable video must expose a title");
     assert.ok(result.frameEvidence?.length, "The live player must yield rendered frame evidence");
