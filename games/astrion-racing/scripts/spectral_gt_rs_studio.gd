@@ -248,8 +248,8 @@ func _tune_signature_details(model: Node3D) -> void:
 		if "Brake_Caliper" in mesh_instance.name:
 			mesh_instance.material_override = caliper_material
 			paint_surfaces_tuned += 1
-		elif mesh_instance.name == "Active_Wing_Blade" or mesh_instance.name.begins_with("Wing_") or \
-			mesh_instance.name.begins_with("Hood_Vent_") or mesh_instance.name in ["Front_Splitter", "Rear_Diffuser", "L_Side_Skirt", "R_Side_Skirt"]:
+		elif (mesh_instance.name == "Active_Wing_Blade" or mesh_instance.name.begins_with("Wing_") or
+			mesh_instance.name.begins_with("Hood_Vent_") or mesh_instance.name in ["Front_Splitter", "Rear_Diffuser", "L_Side_Skirt", "R_Side_Skirt"]):
 			mesh_instance.material_override = carbon_aero_material
 			aero_surfaces_tuned += 1
 
