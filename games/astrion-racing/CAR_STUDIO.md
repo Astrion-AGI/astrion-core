@@ -55,3 +55,12 @@ The default showroom framing is a front three-quarter view; FRONT, SIDE, REAR an
 ## Premium reflection and paint pass
 
 The studio uses a restrained procedural sky as the metallic reflection field, with balanced cool rim and warm fill lighting. Inferno Red body paint uses a controlled metallic/clearcoat response to preserve red body colour and avoid clipped white hotspots. The deterministic studio regression verifies the sky-reflection environment and body-paint roughness/metallic bounds. This improves the studio presentation only; it is not a claim of physically accurate ray-traced reflections or device profiling.
+
+### Mobile-readable Inferno Red calibration
+
+The rendered desktop and phone-sized captures exposed that the earlier paint read too dark at reduced viewport scale. The current calibrated body response is:
+- Base pigment: `(0.82, 0.018, 0.038)` — saturated premium red rather than near-black crimson.
+- Metallic: `0.38` — retains a metallic character without depending on strong environment reflections to show the red pigment.
+- Roughness: `0.24`; clearcoat: `0.66`; clearcoat roughness: `0.20` — controlled studio highlights without deliberately chasing clipped white hotspots.
+
+The car-studio regression now checks these material bounds, and the multi-angle capture saves desktop and phone-sized front/side/rear/top evidence. These are software-renderer visual checks only; Galaxy A07 frame-time, thermal and physical-display acceptance remain unmeasured and are deferred to the agreed milestone.
