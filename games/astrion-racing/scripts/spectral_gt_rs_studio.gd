@@ -9,9 +9,9 @@ const MODEL_PART_SUFFIX := ".b64"
 
 var inspection_root: Node3D
 var camera: Camera3D
-var camera_target := Vector3(0.0, 0.15, 0.0)
+var camera_target := Vector3(0.0, 0.25, 0.0)
 var yaw := -1.15
-var pitch := 0.08
+var pitch := 0.22
 var orbit_radius := 6.5
 var dragging := false
 var auto_rotate := false
@@ -333,16 +333,17 @@ func _build_interface() -> void:
 	reset_button.pressed.connect(_reset_view)
 	layer.add_child(reset_button)
 
+	var focus_x := get_viewport().get_visible_rect().size.x - 170.0
 	var systems_label := Label.new()
 	systems_label.text = "SYSTEM INSPECTION"
-	systems_label.position = Vector2(680.0, 112.0)
+	systems_label.position = Vector2(focus_x, 112.0)
 	systems_label.add_theme_font_size_override("font_size", 12)
 	systems_label.add_theme_color_override("font_color", Color(1.0, 0.42, 0.46))
 	layer.add_child(systems_label)
-	_add_focus_button(layer, "COCKPIT", Vector2(680.0, 144.0), "Cockpit_Floor", 2.8, -1.15, 0.16)
-	_add_focus_button(layer, "ENGINE", Vector2(680.0, 190.0), "Engine_Bay_Core", 2.6, -1.15, 0.12)
-	_add_focus_button(layer, "BRAKES", Vector2(680.0, 236.0), "Front_Left_Brake_Disc", 1.9, -1.15, 0.12)
-	_add_focus_button(layer, "SUSPENSION", Vector2(680.0, 282.0), "Front_Left_Damper", 2.0, -1.15, 0.12)
+	_add_focus_button(layer, "COCKPIT", Vector2(focus_x, 144.0), "Cockpit_Floor", 2.8, -1.15, 0.16)
+	_add_focus_button(layer, "ENGINE", Vector2(focus_x, 190.0), "Engine_Bay_Core", 2.6, -1.15, 0.12)
+	_add_focus_button(layer, "BRAKES", Vector2(focus_x, 236.0), "Front_Left_Brake_Disc", 1.9, -1.15, 0.12)
+	_add_focus_button(layer, "SUSPENSION", Vector2(focus_x, 282.0), "Front_Left_Damper", 2.0, -1.15, 0.12)
 
 	var footer := Label.new()
 	footer.text = "ONE CAR. EVERY ANGLE. BUILT FOR ASTRION."
@@ -403,14 +404,14 @@ func _focus_component(node_name: String, radius: float, focus_yaw: float, focus_
 
 func _set_view(view_name: String) -> void:
 	orbit_velocity = Vector2.ZERO
-	camera_target = Vector3(0.0, 0.15, 0.0)
+	camera_target = Vector3(0.0, 0.25, 0.0)
 	detail_zoomed = false
 	var detail_button := get_node_or_null("Car_Studio_UI/DetailZoomButton")
 	if detail_button is Button:
 		(detail_button as Button).text = "DETAIL ZOOM"
 	auto_rotate = false
 	auto_button.text = "AUTO ROTATE"
-	pitch = 0.08
+	pitch = 0.22
 	orbit_radius = 6.5
 	match view_name:
 		"front":
