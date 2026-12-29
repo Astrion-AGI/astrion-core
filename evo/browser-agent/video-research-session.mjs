@@ -305,9 +305,46 @@ export async function runVideoResearchSession({
       // YouTube hydrates its player after DOMContentLoaded. Poll for actual
       // player metadata and a decoded frame instead of trusting the generic shell.
       // This remains a bounded, browser-rendered capture; no stream is downloaded.
-      const initialSignals = target.platform === "youtube"
+      let initialSignals = target.platform === "youtube"
         ? await waitForYouTubePlayerSignals(page)
         : await readPageSignals(page);
+      const botChallenge = /sign in to confirm you(?:'|’)re not a bot|confirm you(?:'|’)re not a bot/i;
+      if (target.platform === "youtube" && botChallenge.test(initialSignals.bodyText || "")) {
+        // Try the official privacy-enhanced embed endpoint once. This is not a
+        // challenge bypass: if YouTube still requires verification, stop safely.
+        await page.close().catch(() => {});
+        const embedUrl = validateUrl(
+          "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(target.id) +
+          "?autoplay=1&mute=1&playsinline=1&controls=1&rel=0"
+        );
+        await assertPublicResolution(embedUrl.hostname);
+        page = await context.newPage();
+        guardPage(page);
+        response = await page.goto(embedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+        finalVideoUrl = validateUrl(page.url());
+        if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) {
+          throw new Error("Privacy-enhanced YouTube embed redirected outside supported public video hosts.");
+        }
+        await assertPublicResolution(finalVideoUrl.hostname);
+        await page.waitForTimeout?.(900);
+        initialSignals = await waitForYouTubePlayerSignals(page);
+      }
+      if (target.platform === "youtube" && botChallenge.test(initialSignals.bodyText || "")) {
+        const youtube = parseYoutubePlayerResponse(initialSignals.playerResponse);
+        videos.push({
+          ...target,
+          url: target.canonicalUrl,
+          title: youtube?.title || String(initialSignals.title || "").slice(0, 300),
+          accessStatus: "platform_verification_required",
+          transcriptStatus: "not_available",
+          frameCaptureStatus: "blocked_by_platform_challenge",
+          playbackState: initialSignals.videoState || null,
+          playerErrorText: initialSignals.playerErrorText || "",
+          networkFailures
+        });
+        errors.push({ url: target.canonicalUrl, error: "YouTube required sign-in verification in both the watch page and privacy-enhanced embed. E.V.O. did not bypass the challenge." });
+        continue;
+      }
       const initialStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: initialSignals.bodyText || "" });
       if (initialStatus !== "accessible") {
         videos.push({ ...target, url: finalVideoUrl.href, accessStatus: initialStatus, title: "", transcriptStatus: "blocked" });
