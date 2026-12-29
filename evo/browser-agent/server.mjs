@@ -46,6 +46,7 @@ const approvals = new Map();
 const plannerRequests = [];
 const researchRequests = [];
 const videoResearchRequests = [];
+const supervisedBridgeInbox = [];
 const coordinatorRequests = [];
 const coordinatorStore = createCoordinatorStore();
 let context;
@@ -82,11 +83,11 @@ const json = (res, status, data) => {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(JSON.stringify(data));
 };
-async function body(req) {
+async function body(req, maxBytes = 16_384) {
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 16_384) throw new Error("Request too large.");
+    if (raw.length > maxBytes) throw new Error("Request too large.");
   }
   return raw ? JSON.parse(raw) : {};
 }
@@ -296,7 +297,7 @@ const server = http.createServer(async (req, res) => {
     res.setHeader("access-control-allow-origin", origin);
     res.setHeader("vary", "Origin");
     res.setHeader("access-control-allow-headers", "authorization,content-type,x-evo-csrf");
-    res.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");
+    res.setHeader("access-control-allow-methods", "GET,POST,DELETE,OPTIONS");
   }
   // Cross-origin preflights are denied. Same-origin browser requests do not preflight.
   if (req.method === "OPTIONS") {
@@ -306,7 +307,7 @@ const server = http.createServer(async (req, res) => {
   // Every state-changing request, including login, requires a non-simple JSON request
   // and a secret CSRF header. This safely handles Codespaces rewriting Origin to localhost
   // without trusting X-Forwarded-Host or other proxy-supplied headers.
-  if (req.method === "POST") {
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
     if (!isJsonContentType(req.headers["content-type"])) {
       return json(res, 403, { error: "JSON content type required for state-changing requests." });
     }
@@ -319,9 +320,9 @@ const server = http.createServer(async (req, res) => {
       }
     }
   }
-  // GET requests remain protected by strict Origin validation. POST requests are
-  // protected by the secret CSRF token above, not by untrusted forwarded headers.
-  if (origin && !originAllowed && req.method !== "POST") return json(res, 403, {
+  // Read requests remain protected by strict Origin validation. State-changing requests
+  // are protected by the secret CSRF token above, not by untrusted forwarded headers.
+  if (origin && !originAllowed && !["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return json(res, 403, {
     error: "Origin not allowed.",
     receivedOrigin: origin,
     expectedOrigin: REMOTE_ORIGIN,
@@ -421,6 +422,37 @@ const server = http.createServer(async (req, res) => {
   }
   if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the dashboard access key." });
   try {
+    if (req.url === "/bridge/ingest" && req.method === "POST") {
+      const input = await body(req, 1_400_000);
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          Object.keys(input).some(key => !["title", "url", "screenshot", "capturedAt"].includes(key)) ||
+          typeof input.title !== "string" || input.title.length > 300 ||
+          typeof input.url !== "string" || input.url.length > 2048 ||
+          typeof input.screenshot !== "string" || input.screenshot.length > 1_350_000 ||
+          !/^data:image\/(?:png|jpeg);base64,/.test(input.screenshot)) {
+        return json(res, 400, { error: "Invalid supervised browser evidence payload." });
+      }
+      const target = validatePublicUrl(input.url);
+      await assertPublicResolution(target.hostname);
+      const evidence = {
+        evidenceId: crypto.randomUUID(),
+        title: input.title,
+        url: target.href,
+        screenshot: input.screenshot,
+        capturedAt: typeof input.capturedAt === "string" && !Number.isNaN(Date.parse(input.capturedAt))
+          ? new Date(input.capturedAt).toISOString() : new Date().toISOString()
+      };
+      if (supervisedBridgeInbox.length >= 10) supervisedBridgeInbox.shift();
+      supervisedBridgeInbox.push(evidence);
+      return json(res, 202, { accepted: true, evidenceId: evidence.evidenceId, inboxCount: supervisedBridgeInbox.length });
+    }
+    if (req.url === "/bridge/inbox" && req.method === "GET") {
+      return json(res, 200, { items: supervisedBridgeInbox });
+    }
+    if (req.url === "/bridge/inbox" && req.method === "DELETE") {
+      supervisedBridgeInbox.length = 0;
+      return json(res, 200, { cleared: true });
+    }
     if (req.url === "/integrations/codespaces/status" && req.method === "GET") {
       const client = getCodespacesClient();
       if (!client) return json(res, 200, { configured: false, message: "Add ASTRION_CODESPACES_TOKEN with Codespaces lifecycle permission to enable lifecycle management." });
