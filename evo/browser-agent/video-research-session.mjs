@@ -67,6 +67,17 @@ export function isAllowedCaptionRedirect(initialHost, finalHost) {
   return false;
 }
 
+async function waitForYouTubePlayerSignals(page, { attempts = 16, intervalMs = 750 } = {}) {
+  let latest = null;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    latest = await readPageSignals(page);
+    const hasPlayerMetadata = Boolean(latest.playerResponse?.videoDetails?.title || latest.playerResponse?.microformat?.playerMicroformatRenderer?.title?.simpleText);
+    const hasDecodedFrame = Number(latest.videoState?.readyState) >= 2;
+    if (hasPlayerMetadata && hasDecodedFrame) return latest;
+    if (attempt < attempts - 1) await page.waitForTimeout?.(intervalMs);
+  }
+  return latest || readPageSignals(page);
+}
 async function fetchTranscript(context, url, validateUrl, assertPublicResolution, blockWebSockets) {
   let parsed;
   try { parsed = validateUrl(url); }
@@ -231,7 +242,12 @@ export async function runVideoResearchSession({
       if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) throw new Error("Video page redirected outside the supported public YouTube/Twitch URL set.");
       await assertPublicResolution(finalVideoUrl.hostname);
       await page.waitForTimeout?.(900);
-      const initialSignals = await readPageSignals(page);
+      // YouTube hydrates its player after DOMContentLoaded. Poll for actual
+      // player metadata and a decoded frame instead of trusting the generic shell.
+      // This remains a bounded, browser-rendered capture; no stream is downloaded.
+      const initialSignals = target.platform === "youtube"
+        ? await waitForYouTubePlayerSignals(page)
+        : await readPageSignals(page);
       const initialStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: initialSignals.bodyText || "" });
       if (initialStatus !== "accessible") {
         videos.push({ ...target, url: finalVideoUrl.href, accessStatus: initialStatus, title: "", transcriptStatus: "blocked" });
