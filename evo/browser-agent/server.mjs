@@ -18,6 +18,7 @@ import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
 import { createBrowserTabManager } from "./tab-manager.mjs";
+import { captureBrowserPreview } from "./browser-preview.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
@@ -539,6 +540,11 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { page: await inspect() });
     }
     if (req.url === "/inspect" && req.method === "GET") { await ensureBrowser(); return json(res, 200, { page: await inspect() }); }
+    if (req.url === "/screenshot" && req.method === "GET") {
+      await ensureBrowser();
+      const preview = await captureBrowserPreview(page, { maxBytes: 1_000_000, quality: 58 });
+      return json(res, 200, { ...preview, url: page.url() });
+    }
     if (req.url === "/tabs" && req.method === "GET") { await ensureBrowser(); return json(res, 200, { tabs: await browserTabs.list() }); }
     if (req.url === "/tabs/open" && req.method === "POST") {
       const input = await body(req);
