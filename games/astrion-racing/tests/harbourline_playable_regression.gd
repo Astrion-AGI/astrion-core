@@ -34,10 +34,17 @@ func _run_harbourline_race() -> void:
 				_assert(scenery_batch is MultiMeshInstance3D and scenery_batch.multimesh.instance_count > 0, "Every scenery batch must contain real instanced city/industrial geometry.")
 				if scenery_batch is MultiMeshInstance3D and scenery_batch.multimesh.mesh is PrimitiveMesh:
 					var mesh_bounds: AABB = scenery_batch.multimesh.mesh.get_aabb()
+					var transform_buffer: PackedFloat32Array = RenderingServer.multimesh_get_buffer(scenery_batch.multimesh.get_rid())
+					_assert(transform_buffer.size() == scenery_batch.multimesh.instance_count * 12, "Every Harbourline scenery instance must expose its complete server-side transform buffer.")
 					for instance_index in range(scenery_batch.multimesh.instance_count):
-						var instance_transform: Transform3D = scenery_batch.multimesh.get_instance_transform(instance_index)
-						var ground_contact := instance_transform.origin.y + mesh_bounds.position.y * instance_transform.basis.y.y
-						var scenery_top := instance_transform.origin.y + mesh_bounds.end.y * instance_transform.basis.y.y
+						var data_index := instance_index * 12
+						var origin_y: float = transform_buffer[data_index + 7]
+						var vertical_scale: float = transform_buffer[data_index + 5]
+						var ground_contact := origin_y + mesh_bounds.position.y * vertical_scale
+						var scenery_top := origin_y + mesh_bounds.end.y * vertical_scale
+						if ground_contact <= -29.0:
+							var resource_transform: Transform3D = scenery_batch.multimesh.get_instance_transform(instance_index)
+							print("Harbourline scenery clearance diagnostic: batch=%s index=%d buffer_origin_y=%.3f buffer_scale_y=%.3f mesh_min_y=%.3f contact=%.3f resource_origin_y=%.3f" % [scenery_batch.name, instance_index, origin_y, vertical_scale, mesh_bounds.position.y, ground_contact, resource_transform.origin.y])
 						_assert(ground_contact > -29.0, "Harbourline scenery geometry must clear the playable terrain plane.")
 						_assert(scenery_top > ground_contact + 1.0, "Harbourline scenery must retain positive vertical extent above its placement point.")
 		if visible_gates != null:
