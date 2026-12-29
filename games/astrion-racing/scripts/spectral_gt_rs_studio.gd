@@ -13,7 +13,7 @@ var default_camera_target := Vector3(0.0, 0.25, 0.0)
 var camera_target := Vector3(0.0, 0.25, 0.0)
 var vehicle_height := 0.0
 var vehicle_ground_offset := 0.0
-var yaw := -1.15
+var yaw := 2.25
 var pitch := 0.34
 var orbit_radius := 7.7
 var default_orbit_radius := 7.7
@@ -559,7 +559,7 @@ func _reset_view() -> void:
 	var detail_button := get_node_or_null("Car_Studio_UI/DetailZoomButton")
 	if detail_button is Button:
 		(detail_button as Button).text = "DETAIL ZOOM"
-	yaw = -1.15
+	yaw = 2.25
 	pitch = 0.34
 	orbit_radius = default_orbit_radius
 	camera_target = default_camera_target
