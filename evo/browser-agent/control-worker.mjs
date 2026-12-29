@@ -10,7 +10,7 @@ import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent
 import { generateReviewedCodeProposal, attachReviewedProposal } from "../code-agent/coordinated-code-agent.mjs";
 import { validateCodeTask } from "../code-agent/write-policy.mjs";
 import { extractReviewExcerpts } from "../code-agent/source-excerpts.mjs";
-import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, assertReviewedArtifactBinding } from "../code-agent/engineering-orchestrator.mjs";
+import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, assertReviewedArtifactBinding, summarizeEngineeringTaskResearch } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc } from "./worker-runtime.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
@@ -40,6 +40,14 @@ if (!BASE.startsWith("https://") || !KEY) {
 }
 
 const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
+
+function engineeringTaskResponse(task, revision) {
+  return {
+    task,
+    revision,
+    researchSummary: summarizeEngineeringTaskResearch(task)
+  };
+}
 const DMP_REQUESTED = process.env.ASTRION_EVO_DMP_ENABLED === "true";
 const DMP_MIGRATION_VERIFIED = process.env.ASTRION_DMP_MIGRATION_VERIFIED === "true";
 const DMP_BACKUP_VERIFIED = process.env.ASTRION_DMP_BACKUP_VERIFIED === "true";
@@ -258,14 +266,14 @@ async function execute(row) {
     if (payload.repository !== allowedRepository) throw new Error("Engineering tasks are restricted to the configured ASTRION repository.");
     const task = createEngineeringTask({ ...payload, requestedBy: row.requested_by });
     const stored = await engineeringTaskStore.create(task);
-    return { task: stored?.snapshot || task, revision: stored?.revision ?? task.revision };
+    return engineeringTaskResponse(stored?.snapshot || task, stored?.revision ?? task.revision);
   }
   if (request?.workspace === "engineering-task-transition") {
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
     const next = transitionEngineeringTask(stored.snapshot, { to: payload.to, actor: "evo-worker", message: payload.message, evidence: payload.evidence ?? null });
     const saved = await engineeringTaskStore.save(next, stored.revision);
-    return { task: saved?.snapshot || next, revision: saved?.revision ?? next.revision };
+    return engineeringTaskResponse(saved?.snapshot || next, saved?.revision ?? next.revision);
   }
   if (request?.workspace === "engineering-task-attach") {
     const stored = await engineeringTaskStore.get(payload.taskId);
@@ -351,8 +359,7 @@ async function execute(row) {
       return {
         attached: false,
         requiresOwnerApproval: true,
-        task: stored.snapshot,
-        revision: stored.revision,
+        ...engineeringTaskResponse(stored.snapshot, stored.revision),
         review,
         message: "At least one reviewer raised a blocking issue. No proposal was attached and no code was written."
       };
@@ -368,8 +375,7 @@ async function execute(row) {
     return {
       attached: true,
       requiresOwnerApproval: true,
-      task: saved?.snapshot || next,
-      revision: saved?.revision ?? next.revision,
+      ...engineeringTaskResponse(saved?.snapshot || next, saved?.revision ?? next.revision),
       review,
       message: "The exact proposal and source snapshot are attached. No files were written; the owner must approve the proposal hash."
     };
@@ -390,7 +396,7 @@ async function execute(row) {
   if (request?.workspace === "engineering-task-get") {
     const stored = await engineeringTaskStore.get(payload.taskId);
     if (!stored || stored.requested_by !== row.requested_by) throw new Error("Engineering task was not found for this owner.");
-    return { task: stored.snapshot, revision: stored.revision };
+    return engineeringTaskResponse(stored.snapshot, stored.revision);
   }
 
   if (request?.workspace === "code-generate") return { proposal: await generateCodeTask(payload), requiresOwnerApproval: true, message: "Generated proposal only. Review it and approve the exact task before any files are written." };
