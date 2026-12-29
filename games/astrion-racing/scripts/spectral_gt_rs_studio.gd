@@ -10,8 +10,8 @@ const MODEL_PART_SUFFIX := ".b64"
 var inspection_root: Node3D
 var camera: Camera3D
 var yaw := -1.15
-var pitch := 0.18
-var orbit_radius := 7.0
+var pitch := 0.08
+var orbit_radius := 6.5
 var dragging := false
 var auto_rotate := false
 var status_label: Label
@@ -23,7 +23,7 @@ var aero_surfaces_tuned := 0
 var touch_points: Dictionary = {}
 var pinch_distance := 0.0
 var detail_zoomed := false
-var detail_restore_radius := 7.0
+var detail_restore_radius := 6.5
 var orbit_velocity := Vector2.ZERO
 var left_door_ctrl: Node3D
 var right_door_ctrl: Node3D
@@ -244,7 +244,7 @@ func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.name = "Inspection_Camera"
 	camera.current = true
-	camera.fov = 40.0
+	camera.fov = 38.0
 	add_child(camera)
 
 func _build_interface() -> void:
@@ -401,7 +401,7 @@ func _toggle_detail_zoom() -> void:
 		detail_button.text = "DETAIL ZOOM"
 	else:
 		detail_restore_radius = orbit_radius
-		orbit_radius = 4.8
+		orbit_radius = 4.2
 		detail_button.text = "FIT CAR"
 	detail_zoomed = not detail_zoomed
 	_update_camera()
@@ -450,8 +450,8 @@ func _reset_view() -> void:
 	if detail_button is Button:
 		(detail_button as Button).text = "DETAIL ZOOM"
 	yaw = -1.15
-	pitch = 0.18
-	orbit_radius = 7.0
+	pitch = 0.08
+	orbit_radius = 6.5
 	auto_rotate = false
 	auto_button.text = "AUTO ROTATE"
 	_update_camera()
