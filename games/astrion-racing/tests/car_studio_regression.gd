@@ -23,7 +23,6 @@ func _run_regressions() -> void:
 	)
 	await process_frame
 	await process_frame
-	watchdog.timeout.disconnect(watchdog.timeout.get_connections()[0].callable) if watchdog.timeout.get_connections().size() > 0 else null
 
 	_assert(studio.model_loaded, "The hero-car studio must load the actual GLB model.")
 	_assert(studio.paint_surfaces_tuned > 0, "The studio must find and tune Inferno Red paint or signature brake details.")
