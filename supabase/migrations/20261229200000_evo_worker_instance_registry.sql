@@ -5,7 +5,7 @@
 CREATE TABLE IF NOT EXISTS private.evo_worker_instances (
   instance_id uuid PRIMARY KEY,
   worker_kind text NOT NULL
-    CHECK (worker_kind IN ('codespace', 'hosted_controller')),
+    CHECK (worker_kind IN ('codespace', 'hosted_controller', 'local_agent')),
   runtime_name text NOT NULL
     CHECK (runtime_name IN ('github_actions', 'codespaces', 'local_supervised')),
   status text NOT NULL
@@ -63,7 +63,7 @@ BEGIN
   END IF;
 
   IF p_instance_id IS NULL
-     OR p_worker_kind IS NULL OR p_worker_kind NOT IN ('codespace', 'hosted_controller')
+     OR p_worker_kind IS NULL OR p_worker_kind NOT IN ('codespace', 'hosted_controller', 'local_agent')
      OR p_runtime_name IS NULL OR p_runtime_name NOT IN ('github_actions', 'codespaces', 'local_supervised')
      OR p_status IS NULL OR p_status NOT IN ('online', 'degraded', 'offline')
      OR p_capabilities IS NULL OR jsonb_typeof(p_capabilities) <> 'array'
