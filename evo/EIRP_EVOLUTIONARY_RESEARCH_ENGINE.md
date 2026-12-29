@@ -42,3 +42,7 @@ A supervised agent or task workflow may supply evidence and measurements from it
 ## Current scope and honest limits
 
 This is the deterministic lifecycle and integrity kernel, not a self-training model. It does not infer truth from evidence, discover sources on its own, choose model providers, or prove that supplied measurements are genuine. Those remain responsibilities of the supervised research, source-reading and validation tools. The kernel makes those boundaries explicit and prevents the workflow from representing proposals as completed experiments or owner decisions.
+
+## Mission dossier projection
+
+`summarizeEvolutionaryResearchRun(run)` produces a deterministic, read-only dashboard projection after validating the complete audit chain. It exposes stage progress, evidence/observation/hypothesis/invention counts, experiment approval and result counts, validation outcome, final owner decision, audit revision and the next required action. It distinguishes a proposal awaiting owner approval from an approved experiment awaiting measured evidence; it never treats either as an executed experiment. The projection cannot summarize a tampered or detached research snapshot.
