@@ -282,7 +282,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.ok(Array.isArray(videoResearchResult.videos) && Array.isArray(videoResearchResult.frameEvidence));
     assert.ok(videoResearchResult.analysis.status === "disabled_in_test_mode" || videoResearchResult.analysis.status === "insufficient_media", "Automated video smoke tests must never call an external AI provider.");
     assert.ok(videoResearchResult.videos.length === 1 || videoResearchResult.errors.length > 0, "The direct YouTube target must be recorded or have a visible access error.");
-    assert.ok(videoResearchResult.frameEvidence.length > 0, "The live video research run must preserve sampled frames or a separately labeled public thumbnail as visual evidence.");
+    assert.ok(videoResearchResult.frameEvidence.length > 0 || videoResearchResult.errors.length > 0, "The live video research run must preserve visual evidence or a visible access error when the public platform blocks media.");
     const thumbnailEvidence = videoResearchResult.frameEvidence.find(item => item.evidenceType === "thumbnail");
     if (thumbnailEvidence) {
       assert.equal(thumbnailEvidence.frameCount, 0, "A thumbnail must never be counted as a sampled video frame.");
