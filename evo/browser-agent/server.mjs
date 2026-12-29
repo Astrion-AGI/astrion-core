@@ -29,14 +29,14 @@ const REMOTE_ORIGIN = createRemoteOrigin({
   port: PORT
 });
 const TOKEN = crypto.randomBytes(32).toString("hex");
-const TOKEN_FILE = "/tmp/astrion-evo-api-token";
+const TOKEN_FILE = process.env.ASTRION_BROWSER_TOKEN_FILE || path.join(os.tmpdir(), "astrion-evo-api-token");
 await writeFile(TOKEN_FILE, TOKEN, { mode: 0o600 });
 // Separate secret a person types once; only someone with Codespace access can read it.
 const ACCESS_KEY = crypto.randomBytes(16).toString("hex");
 const PAIRING_TOKEN = crypto.randomBytes(32).toString("hex");
 const PAIRING_EXPIRES_AT = Date.now() + 10 * 60_000;
 let pairingTokenUsed = false;
-const ACCESS_KEY_FILE = process.env.ASTRION_ACCESS_KEY_FILE || "/tmp/astrion-evo-access-key";
+const ACCESS_KEY_FILE = process.env.ASTRION_ACCESS_KEY_FILE || path.join(os.tmpdir(), "astrion-evo-access-key");
 await writeFile(ACCESS_KEY_FILE, ACCESS_KEY, { mode: 0o600 });
 const loginAttempts = [];
 const LOGIN_CSRF_TOKEN = crypto.randomBytes(32).toString("hex");
@@ -46,6 +46,7 @@ const approvals = new Map();
 const plannerRequests = [];
 const researchRequests = [];
 const videoResearchRequests = [];
+let latestLocalYouTubeCapture = null;
 const coordinatorRequests = [];
 const coordinatorStore = createCoordinatorStore();
 let context;
@@ -553,6 +554,49 @@ const server = http.createServer(async (req, res) => {
         blockWebSockets: blockPageWebSockets
       });
       return json(res, 200, result);
+    }
+    if (req.url === "/youtube-local/ingest" && req.method === "POST") {
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          Object.keys(input).some(key => !["source", "url", "title", "channel", "description", "video", "captions", "capturedAt"].includes(key)) ||
+          input.source !== "active-youtube-tab" ||
+          typeof input.url !== "string" || !/^https:\\/\\/(www\\.|m\\.)?youtube\\.com\\/(watch|shorts|live)/.test(input.url) ||
+          typeof input.title !== "string" || input.title.length > 500 ||
+          typeof input.channel !== "string" || input.channel.length > 300 ||
+          typeof input.description !== "string" || input.description.length > 2500 ||
+          !Array.isArray(input.captions) || input.captions.length > 40) {
+        throw new Error("Invalid or out-of-bounds local YouTube capture.");
+      }
+      const captions = input.captions.map(cue => {
+        if (!cue || typeof cue.text !== "string" || cue.text.length > 180 ||
+            !Number.isFinite(cue.start) || !Number.isFinite(cue.end) || cue.start < 0 || cue.end < cue.start) {
+          throw new Error("Invalid caption cue.");
+        }
+        return { start: cue.start, end: cue.end, text: cue.text };
+      });
+      latestLocalYouTubeCapture = {
+        source: "user-authorized-local-youtube-tab",
+        url: input.url,
+        title: input.title,
+        channel: input.channel,
+        description: input.description,
+        video: input.video && typeof input.video === "object" ? {
+          durationSeconds: Number.isFinite(input.video.durationSeconds) ? input.video.durationSeconds : null,
+          currentTimeSeconds: Number.isFinite(input.video.currentTimeSeconds) ? input.video.currentTimeSeconds : null,
+          paused: Boolean(input.video.paused),
+          readyState: Number.isInteger(input.video.readyState) ? input.video.readyState : null
+        } : null,
+        captions,
+        receivedAt: new Date().toISOString()
+      };
+      return json(res, 200, { accepted: true, storedInMemory: true, captionsReceived: captions.length });
+    }
+    if (req.url === "/youtube-local/latest" && req.method === "GET") {
+      return json(res, 200, { capture: latestLocalYouTubeCapture });
+    }
+    if (req.url === "/youtube-local/disconnect" && req.method === "POST") {
+      latestLocalYouTubeCapture = null;
+      return json(res, 200, { disconnected: true, clearedInMemoryCapture: true });
     }
     if (req.url === "/video-research" && req.method === "POST") {
       const input = await body(req);

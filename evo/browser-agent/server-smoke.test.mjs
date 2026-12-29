@@ -90,6 +90,41 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     }
     assert.match(token || "", /^[a-f0-9]{64}$/, "server should create a private worker API token file");
 
+    const localCapture = {
+      source: "active-youtube-tab",
+      url: "https://www.youtube.com/watch?v=abcdefghijk",
+      title: "Bridge smoke test",
+      channel: "ASTRION QA",
+      description: "Local test capture",
+      video: { durationSeconds: 60, currentTimeSeconds: 12, paused: true, readyState: 4 },
+      captions: [{ start: 1, end: 2, text: "Hello from captions." }],
+      capturedAt: new Date().toISOString()
+    };
+    const captureResponse = await fetch(base + "/youtube-local/ingest", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify(localCapture)
+    });
+    assert.equal(captureResponse.status, 200, "authorized local capture should be accepted");
+    assert.deepEqual(await captureResponse.json(), { accepted: true, storedInMemory: true, captionsReceived: 1 });
+    const latestCapture = await fetch(base + "/youtube-local/latest", { headers: { authorization: "Bearer " + token } });
+    assert.equal(latestCapture.status, 200);
+    assert.equal((await latestCapture.json()).capture.title, "Bridge smoke test");
+    const invalidCapture = await fetch(base + "/youtube-local/ingest", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify({ ...localCapture, url: "https://evil.example/video" })
+    });
+    assert.equal(invalidCapture.status, 400, "non-YouTube URLs must be rejected");
+    const disconnectResponse = await fetch(base + "/youtube-local/disconnect", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: "{}"
+    });
+    assert.equal(disconnectResponse.status, 200);
+    assert.equal((await (await fetch(base + "/youtube-local/latest", { headers: { authorization: "Bearer " + token } })).json()).capture, null);
+
+
     let pairingMatch;
     for (let i = 0; i < 30 && !pairingMatch; i++) {
       pairingMatch = stdout.match(/Phone pairing link \(one use, expires in 10 minutes; do not share\): (https:\/\/[^\s#]+\/ui#evo_pair=([a-f0-9]{64}))/);
