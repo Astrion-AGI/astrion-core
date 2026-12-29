@@ -208,6 +208,40 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(navigationUrl.origin, "https://example.com");
     assert.equal(navigationUrl.pathname, "/");
     assert.match(navigationResult.page.title, /Example Domain/);
+    const previewResponse = await fetch(base + "/screenshot", { headers: { authorization: "Bearer " + internal } });
+    const previewText = await previewResponse.text();
+    assert.equal(previewResponse.status, 200, previewText);
+    const preview = JSON.parse(previewText);
+    assert.equal(preview.mimeType, "image/jpeg");
+    assert.equal(preview.encoding, "base64");
+    assert.ok(Buffer.from(preview.data, "base64").length > 100 && preview.bytes <= 1_000_000, "The authenticated browser preview must be a bounded viewport image.");
+    assert.equal(preview.url, "https://example.com/");
+
+    const tabsBefore = await fetch(base + "/tabs", { headers: { authorization: "Bearer " + internal } });
+    const initialTabs = await tabsBefore.json();
+    assert.equal(initialTabs.tabs.length, 1);
+    const openTab = await fetch(base + "/tabs/open", {
+      method: "POST", headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://example.org/" })
+    });
+    const openedTabText = await openTab.text();
+    assert.equal(openTab.status, 200, openedTabText);
+    const openedTab = JSON.parse(openedTabText);
+    assert.equal(openedTab.tabs.length, 2);
+    assert.equal(openedTab.tab.active, true);
+    const activateOriginal = await fetch(base + "/tabs/activate", {
+      method: "POST", headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
+      body: JSON.stringify({ tabId: initialTabs.tabs[0].id })
+    });
+    assert.equal(activateOriginal.status, 200);
+    const closeSecond = await fetch(base + "/tabs/close", {
+      method: "POST", headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
+      body: JSON.stringify({ tabId: openedTab.tab.id })
+    });
+    const closedTabs = await closeSecond.json();
+    assert.equal(closeSecond.status, 200);
+    assert.equal(closedTabs.tabs.length, 1);
+    assert.equal(closedTabs.tabs[0].id, initialTabs.tabs[0].id, "Closing a background tab must preserve the active browser page.");
     const researchWithoutCsrf = await fetch(base + "/research", {
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
