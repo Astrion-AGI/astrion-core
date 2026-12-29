@@ -1,0 +1,16 @@
+*** Begin Patch
+*** Update File: supabase/functions/evo-youtube-oauth/index.ts
+@@
+-const URL = Deno.env.get("SUPABASE_URL")!;
++// Do not shadow the platform's global URL constructor.
++const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+@@
+-const admin = createClient(URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
++const admin = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
+@@
+-  try { const u=new URL(REDIRECT); return u.protocol==="https:" && u.pathname.endsWith("/callback"); } catch { return false; }
++  try { const u=new URL(REDIRECT); return u.protocol==="https:" && u.pathname.endsWith("/callback"); } catch { return false; }
+@@
+-  const client = createClient(URL, ANON, { global:{ headers:{ Authorization:auth } }, auth:{ persistSession:false, autoRefreshToken:false } });
++  const client = createClient(SUPABASE_URL, ANON, { global:{ headers:{ Authorization:auth } }, auth:{ persistSession:false, autoRefreshToken:false } });
+*** End Patch
