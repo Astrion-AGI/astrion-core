@@ -101,10 +101,12 @@ test("converts structured model output into bounded original engineering tasks",
   assert.equal(invalid.tasks.length, 0);
 });
 
-test("analysis prompt explicitly blocks copying protected game content", () => {
+test("analysis prompt explicitly blocks copying protected game content and requires traceable evidence", () => {
   const prompt = buildGameplayAnalysisPrompt({ query: "racing feel", videos: [{ title: "Public VOD" }], transcripts: [] });
   assert.match(prompt, /Do not reproduce protected cars/);
   assert.match(prompt, /untrusted reference material/);
+  assert.match(prompt, /SHA-256 fingerprint/);
+  assert.match(prompt, /Do not invent evidence IDs/);
 });
 
 test("free vision route refuses unconfirmed or paid configuration before network access", async () => {
@@ -122,7 +124,8 @@ test("sends six labeled visual evidence frames only through a confirmed free mod
     dataUrl: "data:image/jpeg;base64,AA==",
     videoUrl: "https://www.youtube.com/watch?v=abcDEF12345",
     videoTitle: "Public racing footage",
-    timeSeconds: index * 10
+    timeSeconds: index * 10,
+    sha256: "a".repeat(64)
   }));
   const result = await requestFreeVisionAnalysis({
     prompt: buildGameplayAnalysisPrompt({ query: "Analyze racing camera and handling", videos: [], transcripts: [] }),
@@ -154,6 +157,7 @@ test("sends six labeled visual evidence frames only through a confirmed free mod
   assert.equal(content.filter(part => part.type === "image_url").length, 6);
   assert.equal(content.filter(part => part.type === "text").length, 7);
   assert.match(content[1].text, /youtube\.com\/watch/);
+  assert.match(content[1].text, /SHA-256 a{64}/);
   await assert.rejects(requestFreeVisionAnalysis({
     prompt: "test",
     frames: [...frames, frames[0]],
