@@ -1,0 +1,602 @@
+name: ASTRION Racing — Godot validation
+
+on:
+  push:
+    branches:
+      - feat/astrion-racing-foundation
+      - feat/astrion-racing-autonomous-lab
+      - feat/racing-ai-driver-racecraft-personalities
+      - feat/racing-cinematic-chase-camera-dynamics
+      - feat/racing-drift-nitro-economy
+      - feat/racing-gear-aware-engine-audio
+    paths:
+      - "games/astrion-racing/**"
+      - ".github/workflows/astrion-racing-check.yml"
+  pull_request:
+    paths:
+      - "games/astrion-racing/**"
+      - ".github/workflows/astrion-racing-check.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: astrion-racing-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Import and headless scene smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Install Godot 4
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.5.2
+          use-dotnet: false
+
+      - name: Prepare pinned Sentry Godot SDK 2.6.1
+        shell: bash
+        run: bash games/astrion-racing/scripts/prepare_sentry_sdk.sh
+
+      - name: Prepare verified CC0 asphalt PBR maps
+        shell: bash
+        run: bash games/astrion-racing/scripts/prepare_cc0_assets.sh
+
+      - name: Show engine version
+        run: godot --version
+
+      - name: Import project and parse scripts
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --editor --path games/astrion-racing --quit 2>&1 | tee /tmp/godot-import.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Godot import exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:' /tmp/godot-import.log; then
+            echo "::error::Godot reported a script or engine error during import"
+            exit 1
+          fi
+
+      - name: Run main scene smoke test
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --quit-after 5 2>&1 | tee /tmp/godot-smoke.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Godot smoke test exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:' /tmp/godot-smoke.log; then
+            echo "::error::Godot reported a script or engine error during the smoke test"
+            exit 1
+          fi
+
+      - name: Run deterministic racing control regressions
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/racing_regression.gd 2>&1 | tee /tmp/godot-regression.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Racing regression checks exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Assertion failed' /tmp/godot-regression.log; then
+            echo "::error::Godot reported a racing regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION Racing regression checks passed" /tmp/godot-regression.log
+
+      - name: Validate interactive ASTRION hero-car studio
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/car_studio_regression.gd 2>&1 | tee /tmp/godot-car-studio.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Hero-car studio regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|CAR STUDIO REGRESSION' /tmp/godot-car-studio.log; then
+            echo "::error::Godot reported an ASTRION hero-car studio regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION car studio regression checks passed" /tmp/godot-car-studio.log
+
+      - name: Validate deterministic TrackDefinition contract
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/track_definition_regression.gd 2>&1 | tee /tmp/godot-track-definition.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::TrackDefinition regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|TrackDefinition regression failed' /tmp/godot-track-definition.log; then
+            echo "::error::Godot reported a TrackDefinition contract failure"
+            exit 1
+          fi
+          grep -F "ASTRION TrackDefinition contract checks passed" /tmp/godot-track-definition.log
+
+      - name: Validate generated road mesh and collision geometry
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/track_mesh_generator_regression.gd 2>&1 | tee /tmp/godot-track-mesh-generator.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::TrackMeshGenerator regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|TrackMeshGenerator regression failed' /tmp/godot-track-mesh-generator.log; then
+            echo "::error::Godot reported a TrackMeshGenerator failure"
+            exit 1
+          fi
+          grep -F "ASTRION TrackMeshGenerator regression checks passed" /tmp/godot-track-mesh-generator.log
+
+      - name: Validate deterministic closed-track spline sampling
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/track_spline_sampler_regression.gd 2>&1 | tee /tmp/godot-track-spline.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Track spline sampler regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|TrackSplineSampler regression failed' /tmp/godot-track-spline.log; then
+            echo "::error::Godot reported a track spline sampler failure"
+            exit 1
+          fi
+          grep -F "ASTRION closed-track spline sampler regression checks passed" /tmp/godot-track-spline.log
+
+      - name: Validate deterministic scenery anchor placement
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/scenery_anchor_generator_regression.gd 2>&1 | tee /tmp/godot-scenery-anchors.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Scenery anchor regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|SceneryAnchorGenerator regression failed' /tmp/godot-scenery-anchors.log; then
+            echo "::error::Godot reported a scenery anchor regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION scenery anchor regression checks passed" /tmp/godot-scenery-anchors.log
+
+      - name: Validate scenery batch planning and MultiMesh runtime materialization
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/scenery_batch_planner_regression.gd 2>&1 | tee /tmp/godot-scenery-batches.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Scenery batch planner regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|SceneryBatchPlanner regression failed' /tmp/godot-scenery-batches.log; then
+            echo "::error::Godot reported a scenery batch planner failure"
+            exit 1
+          fi
+          grep -F "ASTRION scenery batch planner regression checks passed" /tmp/godot-scenery-batches.log
+
+      - name: Validate runtime circuit scene composition
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/track_factory_runtime_regression.gd 2>&1 | tee /tmp/godot-track-factory-runtime.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Runtime track factory regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|TrackFactoryRuntime regression failed' /tmp/godot-track-factory-runtime.log; then
+            echo "::error::Godot reported a runtime track factory failure"
+            exit 1
+          fi
+          grep -F "ASTRION runtime track factory regression checks passed" /tmp/godot-track-factory-runtime.log
+
+      - name: Validate original Harbourline signature circuit
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 1 --path games/astrion-racing --script res://tests/signature_circuit_regression.gd 2>&1 | tee /tmp/godot-signature-circuit.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline signature circuit regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline signature circuit regression failed' /tmp/godot-signature-circuit.log; then
+            echo "::error::Godot reported a Harbourline signature circuit regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION Harbourline signature circuit regression checks passed" /tmp/godot-signature-circuit.log
+
+      - name: Validate persistent circuit selection
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/race_settings_store_regression.gd 2>&1 | tee /tmp/godot-track-settings.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Track settings regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Track-selection settings regression failed' /tmp/godot-track-settings.log; then
+            echo "::error::Godot reported a track settings regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION racing track-selection settings regression passed" /tmp/godot-track-settings.log
+
+      - name: Validate Harbourline arc-length runtime sampler
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/signature_circuit_runtime_regression.gd 2>&1 | tee /tmp/godot-signature-runtime.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline runtime sampler regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline runtime sampler regression failed' /tmp/godot-signature-runtime.log; then
+            echo "::error::Godot reported a Harbourline runtime sampler failure"
+            exit 1
+          fi
+          grep -F "ASTRION Harbourline runtime sampler regression passed" /tmp/godot-signature-runtime.log
+
+      - name: Smoke test Harbourline in the playable race scene
+        shell: bash
+        run: |
+          set -o pipefail
+          ASTRION_TRACK_ID="astrion-harbourline-grand-prix-v1" godot --headless --path games/astrion-racing --quit-after 5 2>&1 | tee /tmp/godot-harbourline-playable.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline playable scene exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline runtime circuit generation failed' /tmp/godot-harbourline-playable.log; then
+            echo "::error::Godot reported a Harbourline playable scene failure"
+            exit 1
+          fi
+          grep -F "ASTRION active circuit: astrion-harbourline-grand-prix-v1" /tmp/godot-harbourline-playable.log
+          grep -F "ASTRION Harbourline playable runtime ready:" /tmp/godot-harbourline-playable.log
+          grep -F "ASTRION Harbourline scenery instances:" /tmp/godot-harbourline-playable.log
+
+      - name: Simulate player and AI on playable Harbourline circuit
+        shell: bash
+        run: |
+          set -o pipefail
+          ASTRION_TRACK_ID="astrion-harbourline-grand-prix-v1" godot --headless --path games/astrion-racing --script res://tests/harbourline_playable_regression.gd 2>&1 | tee /tmp/godot-harbourline-race.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline playable race regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline playable regression failed' /tmp/godot-harbourline-race.log; then
+            echo "::error::Godot reported a Harbourline playable race regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION Harbourline playable race regression passed" /tmp/godot-harbourline-race.log
+
+      - name: Validate Harbourline preview scene composition
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/harbourline_preview_regression.gd 2>&1 | tee /tmp/godot-harbourline-preview.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline preview regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline preview regression failed' /tmp/godot-harbourline-preview.log; then
+            echo "::error::Godot reported a Harbourline preview regression failure"
+            exit 1
+          fi
+
+      - name: Run deterministic whole-race simulation
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout --signal=TERM --kill-after=15s 600s godot --headless --path games/astrion-racing --script res://tests/racing_simulation.gd 2>&1 | tee /tmp/godot-simulation.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Whole-race simulation exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|simulation failed' /tmp/godot-simulation.log; then
+            echo "::error::Godot reported a whole-race simulation failure"
+            exit 1
+          fi
+          grep -F "ASTRION Racing simulation passed" /tmp/godot-simulation.log
+
+      - name: Run isolated bicycle dynamics benchmark
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/bicycle_dynamics_regression.gd 2>&1 | tee /tmp/godot-bicycle-lab.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Bicycle dynamics lab exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|physics lab failed' /tmp/godot-bicycle-lab.log; then
+            echo "::error::Godot reported a bicycle dynamics regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION bicycle physics lab passed" /tmp/godot-bicycle-lab.log
+
+      - name: Run isolated Godot VehicleBody3D benchmark
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path games/astrion-racing --quit-after 800 res://tests/vehiclebody_benchmark.tscn 2>&1 | tee /tmp/godot-vehiclebody.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::VehicleBody3D benchmark exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|shared A/B benchmark failed' /tmp/godot-vehiclebody.log; then
+            echo "::error::Godot reported a VehicleBody3D benchmark failure"
+            exit 1
+          fi
+          grep -F "ASTRION shared physics A/B benchmark passed" /tmp/godot-vehiclebody.log
+
+      - name: Run one-lap pure-pursuit track AI regression
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/pure_pursuit_track_regression.gd 2>&1 | tee /tmp/godot-track-ai.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Pure-pursuit track AI benchmark exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|track AI benchmark failed' /tmp/godot-track-ai.log; then
+            echo "::error::Godot reported a pure-pursuit track AI failure"
+            exit 1
+          fi
+          grep -F "ASTRION pure-pursuit track AI benchmark passed" /tmp/godot-track-ai.log
+
+      - name: Capture a real rendered frame with software OpenGL
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri mesa-utils
+          command -v xvfb-run
+          command -v godot
+          mkdir -p build
+          xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" \
+            env LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+            glxinfo -B
+          set -o pipefail
+          ASTRION_CAPTURE_PATH="$GITHUB_WORKSPACE/build/astrion-racing-visual-smoke.png" \
+            xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" \
+              env LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+              godot --verbose --audio-driver Dummy --path games/astrion-racing --rendering-method gl_compatibility \
+                --resolution 1280x720 --windowed --script res://tests/render_capture.gd \
+                2>&1 | tee /tmp/godot-render.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Rendered-frame capture exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|render capture failed' /tmp/godot-render.log; then
+            echo "::error::Godot reported a rendered-frame capture failure"
+            exit 1
+          fi
+          grep -F "ASTRION rendered-frame visual smoke test passed" /tmp/godot-render.log
+          test -s build/astrion-racing-visual-smoke.png
+
+      - name: Capture ASTRION INFERNO RED car studio with software OpenGL
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASTRION_CAR_STUDIO_CAPTURE_PATH="$GITHUB_WORKSPACE/build/astrion-inferno-red-car-studio.png" \
+            xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" \
+              env LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+              godot --verbose --audio-driver Dummy --path games/astrion-racing --rendering-method gl_compatibility \
+                --resolution 1280x720 --windowed --script res://tests/render_capture_car_studio.gd \
+                2>&1 | tee /tmp/godot-car-studio-render.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::ASTRION car studio render capture exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|car studio render failed' /tmp/godot-car-studio-render.log; then
+            echo "::error::Godot reported an ASTRION car studio render failure"
+            exit 1
+          fi
+          grep -F "ASTRION INFERNO RED car studio visual smoke test passed" /tmp/godot-car-studio-render.log
+          test -s build/astrion-inferno-red-car-studio.png
+
+      - name: Capture phone-sized ASTRION INFERNO RED car studio
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASTRION_CAR_STUDIO_VIEWPORT_SIZE="853x384" \
+          ASTRION_CAR_STUDIO_CAPTURE_PATH="$GITHUB_WORKSPACE/build/astrion-inferno-red-car-studio-mobile.png" \
+            xvfb-run -a -s "-screen 0 853x384x24 +extension GLX +render -noreset" \
+              env LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+              godot --verbose --audio-driver Dummy --path games/astrion-racing --rendering-method gl_compatibility \
+                --resolution 853x384 --windowed --script res://tests/render_capture_car_studio.gd \
+                2>&1 | tee /tmp/godot-car-studio-mobile-render.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Phone-sized ASTRION car studio capture exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|car studio render failed' /tmp/godot-car-studio-mobile-render.log; then
+            echo "::error::Godot reported a phone-sized car studio render failure"
+            exit 1
+          fi
+          grep -F "ASTRION INFERNO RED car studio visual smoke test passed" /tmp/godot-car-studio-mobile-render.log
+          test -s build/astrion-inferno-red-car-studio-mobile.png
+
+      - name: Capture Harbourline preview with software OpenGL
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASTRION_HARBOURLINE_CAPTURE_PATH="$GITHUB_WORKSPACE/build/astrion-harbourline-preview.png" \
+            xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" \
+              env LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+              godot --verbose --audio-driver Dummy --path games/astrion-racing --rendering-method gl_compatibility \
+                --resolution 1280x720 --windowed --script res://tests/render_capture_harbourline.gd \
+                2>&1 | tee /tmp/godot-harbourline-render.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Harbourline render capture exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|Harbourline render capture failed' /tmp/godot-harbourline-render.log; then
+            echo "::error::Godot reported a Harbourline render capture failure"
+            exit 1
+          fi
+          grep -F "ASTRION Harbourline rendered-frame smoke test passed" /tmp/godot-harbourline-render.log
+          test -s build/astrion-harbourline-preview.png
+
+      - name: Upload ASTRION INFERNO RED car studio preview
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: astrion-inferno-red-car-studio
+          path: |
+            build/astrion-inferno-red-car-studio*.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Harbourline preview diagnostic
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: astrion-harbourline-preview
+          path: build/astrion-harbourline-preview.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload rendered-frame diagnostic
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: astrion-racing-visual-smoke
+          path: build/astrion-racing-visual-smoke.png
+          if-no-files-found: error
+          retention-days: 7
+
+  export-android-debug:
+    name: Build Android debug APK
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/.android/astrion-debug.keystore
+      GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+      GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Prepare pinned Sentry Godot SDK 2.6.1
+        shell: bash
+        run: bash games/astrion-racing/scripts/prepare_sentry_sdk.sh
+
+      - name: Prepare verified CC0 asphalt PBR maps
+        shell: bash
+        run: bash games/astrion-racing/scripts/prepare_cc0_assets.sh
+
+      - name: Set up Java 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "platforms;android-35" "build-tools;35.0.0" "cmdline-tools;latest"
+
+      - name: Restore cached development signing identity
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ env.GODOT_ANDROID_KEYSTORE_DEBUG_PATH }}
+          key: astrion-racing-debug-signing-v1
+
+      - name: Create signing identity only on first build
+        run: |
+          mkdir -p "$(dirname "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH")"
+          if [[ ! -s "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" ]]; then
+            echo "No cached development key found; creating the first debug-only signing identity."
+            keytool -genkeypair -v \
+              -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" \
+              -storepass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
+              -alias "$GODOT_ANDROID_KEYSTORE_DEBUG_USER" \
+              -keypass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=ASTRION Racing Debug,O=ASTRION,C=TN"
+          fi
+          chmod 600 "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
+          keytool -list -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" \
+            -storepass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
+            -alias "$GODOT_ANDROID_KEYSTORE_DEBUG_USER" >/dev/null
+
+      - name: Set up Godot 4.5.2 and Android export templates
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.5.2
+          use-dotnet: false
+          include-templates: true
+
+      - name: Configure Godot Android SDK paths
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.5.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          EOF
+
+      - name: Export ARM64 Android debug APK
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p build
+          APK_PATH="${{ github.workspace }}/build/astrion-racing-debug.apk"
+          godot --headless --verbose --path games/astrion-racing --install-android-build-template --export-debug "Android" "$APK_PATH" 2>&1 | tee /tmp/godot-android-export.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::Godot Android export exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:' /tmp/godot-android-export.log; then
+            echo "::error::Godot reported an error during Android export"
+            exit 1
+          fi
+          test -s "$APK_PATH"
+          unzip -t "$APK_PATH"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK_PATH" | grep -F "package: name='com.astrion.racing'"
+          sha256sum "$APK_PATH"
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: astrion-racing-android-debug
+          path: build/astrion-racing-debug.apk
+          if-no-files-found: error
+          retention-days: 7
