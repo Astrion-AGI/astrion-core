@@ -3995,7 +3995,7 @@ func _update_car_pose(delta: float, brake_input: float = 0.0) -> void:
 	car.position = center + side * lateral_offset + Vector3.UP * 0.65
 	# Godot's +Y yaw turns the car's -Z nose toward local -X; driver-left is local +X.
 	# Invert the visual yaw and wheel angle so steering, lateral motion and wheel direction agree.
-	car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.12 - lateral_velocity * 0.01
+	car.rotation.y = atan2(-tangent.x, -tangent.z) + steering * 0.12 + lateral_velocity * 0.01
 
 func _update_player_brake_lights(brake_input: float, delta: float) -> void:
 	if player_brake_light_material != null:
