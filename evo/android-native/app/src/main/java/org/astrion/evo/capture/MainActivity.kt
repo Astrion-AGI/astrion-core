@@ -1,5 +1,8 @@
 package org.astrion.evo.capture
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
@@ -12,14 +15,32 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 class MainActivity : AppCompatActivity() {
  private val requestCapture=4107
+ private val requestNotifications=4108
  private lateinit var status:TextView
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
   val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(36,56,36,36)}
   status=TextView(this).apply{text="E.V.O. supervised video capture\n\nOpen a public YouTube video first. Start capture, approve Android's screen-sharing prompt, then return to YouTube and play. Up to six frames are sampled over 18 seconds. Nothing is uploaded automatically.";textSize=17f}
-  val start=Button(this).apply{text="Start supervised capture";setOnClickListener{val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-   @Suppress("DEPRECATION") startActivityForResult(manager.createScreenCaptureIntent(),requestCapture)}}
+  val start=Button(this).apply{text="Start supervised capture";setOnClickListener{requestOrStartCapture()}}
   layout.addView(status);layout.addView(start);setContentView(layout)
   if(intent?.getBooleanExtra("shareFrames",false)==true)shareFrames()
+ }
+ private fun requestOrStartCapture(){
+  if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+   requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),requestNotifications);return
+  }
+  startCapturePrompt()
+ }
+ private fun startCapturePrompt(){
+  val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+  @Suppress("DEPRECATION") startActivityForResult(manager.createScreenCaptureIntent(),requestCapture)
+ }
+ @Deprecated("Permission result")
+ override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
+  super.onRequestPermissionsResult(requestCode,permissions,grantResults)
+  if(requestCode==requestNotifications){
+   if(grantResults.firstOrNull()==PackageManager.PERMISSION_GRANTED)startCapturePrompt()
+   else status.text="Notification permission is required so you can explicitly share captured frames. Enable it in Android Settings and retry."
+  }
  }
  override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("shareFrames",false))shareFrames()}
  private fun shareFrames(){val dir=File(cacheDir,"frames");val files=dir.listFiles()?.filter{it.extension=="jpg"}?.sortedBy{it.name}?:emptyList();if(files.isEmpty()){status.text="No captured frames are available.";return}
