@@ -97,6 +97,7 @@ GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 -- Replay both exact versioned files in a clean restore to verify idempotency.
 \i supabase/migrations/20261226195737_evo_hosted_racing_dispatch.sql
 \i supabase/migrations/20261227130913_evo_hosted_racing_dispatch.sql
+\i supabase/migrations/20261229100000_restore_authenticated_private_schema_usage.sql
 
 \i supabase/migrations/20261228140000_dmp_dual_mission_sprints.sql
 \i supabase/migrations/20261228150000_dmp_hosted_command_lane.sql
