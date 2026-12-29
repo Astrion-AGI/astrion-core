@@ -277,6 +277,36 @@ test("experiment authorization is owner-only, hash-bound, short-lived and one-ti
     experimentId: "experiment-001", observedValue: 13, unit: "ms",
     evidence: { sourceRef: "ci://run", summary: "Result", sha256: RESULT_HASH, observedAt: AT }
   }, { actor: "runner", at: AT, nowMs: NOW + 11 * 60_000 }), /current, unused owner approval/);
+  assert.throws(() => approveResearchExperiment(run, {
+    experimentId: "experiment-001", approvedBy: OWNER,
+    experimentHash, expiresAt: NOW + 12 * 60_000, nowMs: NOW + 30_000
+  }, { actor: OWNER, at: AT }), /active or consumed/);
+});
+
+test("an expired unused experiment approval can be renewed, but prior approval snapshots cannot be restored", () => {
+  let run = throughExperimentStage();
+  run = proposeAndApprove(run, NOW + 60_000);
+  const experimentHash = run.experiments[0].experimentHash;
+  run = approveResearchExperiment(run, {
+    experimentId: "experiment-001",
+    approvedBy: OWNER,
+    experimentHash,
+    expiresAt: NOW + 10 * 60_000,
+    nowMs: NOW + 61_000
+  }, { actor: OWNER, at: AT });
+  assert.equal(run.experiments[0].approval.expiresAt, NOW + 10 * 60_000);
+  assert.equal(assertEvolutionaryResearchIntegrity(run), true);
+  const tampered = structuredClone(run);
+  tampered.experiments[0].approval.expiresAt = NOW + 60_000;
+  assert.throws(() => assertEvolutionaryResearchIntegrity(tampered), /latest owner authorization event/);
+  run = recordResearchExperimentResult(run, {
+    experimentId: "experiment-001",
+    observedValue: 13.5,
+    unit: "ms",
+    evidence: { sourceRef: "ci://renewed-approval", summary: "Result recorded under renewed owner approval.", sha256: RESULT_HASH, observedAt: AT }
+  }, { actor: "runner", at: AT, nowMs: NOW + 62_000 });
+  assert.equal(run.experiments[0].approval.consumed, true);
+  assert.equal(assertEvolutionaryResearchIntegrity(run), true);
 });
 
 test("result recording requires provenance and consumes its exact approval", () => {
