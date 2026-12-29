@@ -75,6 +75,10 @@ func _run_regressions() -> void:
 	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(2.0), 4.2), "Brake-lamp intensity must clamp over-range pedal input.")
 	assert(is_equal_approx(RacingMain.calculate_brake_light_energy(-1.0), 0.8), "Brake-lamp intensity must clamp negative pedal input.")
 
+	assert(RacingMain.calculate_camera_vibration(0.0, 0.0, false, 1.0).length() < 0.000001, "Camera must remain steady at rest.")
+	assert(RacingMain.calculate_camera_vibration(75.0, 0.0, false, 1.0).length() > 0.0, "High speed must add subtle camera movement.")
+	assert(RacingMain.calculate_camera_vibration(75.0, 18.0, true, 1.0).length() <= 0.06, "Combined slip and nitro camera movement must remain restrained.")
+	assert(RacingMain.calculate_camera_vibration(75.0, 18.0, true, 1.0).length() > RacingMain.calculate_camera_vibration(75.0, 0.0, false, 1.0).length(), "Drift load and nitro must strengthen the camera feedback.")
 	assert(is_equal_approx(RacingMain.calculate_camera_fov(0.0, false), 62.0), "Chase camera must frame the hero car closely at low speed.")
 	assert(is_equal_approx(RacingMain.calculate_camera_fov(75.0, false), 70.0), "Camera FOV must widen progressively with speed.")
 	assert(is_equal_approx(RacingMain.calculate_camera_fov(20.0, true), 76.0), "Nitro must trigger a distinct speed-camera cue.")

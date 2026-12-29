@@ -138,6 +138,16 @@ static func calculate_camera_lookahead(vehicle_speed: float, nitro_active: bool)
 	# Extend the road preview as speed rises, with an extra horizon during nitro.
 	return 9.0 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 8.0 + (4.0 if nitro_active else 0.0)
 
+static func calculate_camera_vibration(vehicle_speed: float, lateral_speed_input: float, nitro_active: bool, elapsed: float) -> Vector2:
+	# A tiny speed- and surface-load camera tremor adds velocity without obscuring mobile play.
+	var speed_ratio := clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0)
+	var slip_ratio := clampf(absf(lateral_speed_input) / 18.0, 0.0, 1.0)
+	var amplitude := speed_ratio * 0.026 + slip_ratio * 0.009 + (0.008 if nitro_active else 0.0)
+	var x_offset := sin(elapsed * 17.0) * amplitude
+	var y_offset := sin(elapsed * 23.0 + 0.7) * amplitude * 0.62
+	return Vector2(x_offset, y_offset)
+
+
 static func calculate_camera_roll(steer_input: float, lateral_velocity_input: float, nitro_active: bool) -> float:
 	# Subtle banking sells cornering forces without obscuring the road on mobile.
 	var steering_bank := -clampf(steer_input, -1.0, 1.0) * 0.032
@@ -3019,8 +3029,9 @@ func _process(delta: float) -> void:
 	var camera_target := car.global_position + camera_forward * calculate_camera_lookahead(speed, nitro_active) + Vector3.UP * 0.25
 	camera.look_at(camera_target, Vector3.UP)
 	var camera_follow_weight := minf(delta * 3.5, 1.0)
-	camera.position.x = lerpf(camera.position.x, calculate_camera_lateral_offset(steering, lateral_velocity), camera_follow_weight)
-	camera.position.y = lerpf(camera.position.y, calculate_camera_follow_height(speed), camera_follow_weight)
+	var camera_vibration := calculate_camera_vibration(speed, lateral_velocity, nitro_active, race_elapsed)
+	camera.position.x = lerpf(camera.position.x, calculate_camera_lateral_offset(steering, lateral_velocity) + camera_vibration.x, camera_follow_weight)
+	camera.position.y = lerpf(camera.position.y, calculate_camera_follow_height(speed) + camera_vibration.y, camera_follow_weight)
 	camera.position.z = lerpf(camera.position.z, calculate_camera_follow_distance(speed, nitro_active), camera_follow_weight)
 	camera.rotation.z = lerpf(camera.rotation.z, calculate_camera_roll(steering, lateral_velocity, nitro_active), minf(delta * 4.5, 1.0))
 	for flame in nitro_flames:
