@@ -402,7 +402,7 @@ export async function runVideoResearchSession({
       }
       if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames, source: frameSource });
       video.frameSource = frameSource || "unavailable";
-      video.frameTimestamps = frames.map(frame => frame.timeSeconds);
+      video.frameTimestamps = frames.filter(frame => Number.isFinite(frame.timeSeconds)).map(frame => frame.timeSeconds);
     } catch (error) {
       errors.push({ url: safeUrl.href, error: String(error?.message || error).slice(0, 240) });
     } finally {
@@ -450,11 +450,11 @@ export async function runVideoResearchSession({
     discovery: { pagesVisited: discovery.limits?.pagesVisited || 0, candidateVideos: candidateUrls.length, selectedVideos: videos.length },
     videos,
     transcripts,
-    frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, source: item.source, evidenceType: item.source === "oembed_thumbnail" ? "thumbnail" : "video_frames", timestampsSeconds: item.frames.filter(frame => Number.isFinite(frame.timeSeconds)).map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, evidenceType: frame.evidenceType || "video_frame", sha256: frame.sha256 })) })),
+    frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, source: item.source, evidenceType: item.source === "oembed_thumbnail" ? "thumbnail" : "video_frames", timestampsSeconds: item.frames.filter(frame => Number.isFinite(frame.timeSeconds)).map(frame => frame.timeSeconds), frameCount: item.frames.filter(frame => frame.evidenceType !== "thumbnail").length, evidenceCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, evidenceType: frame.evidenceType || "video_frame", sha256: frame.sha256 })) })),
     evidenceManifest,
     analysis,
     tasks: analysis.analysis?.tasks || [],
     errors,
-    warning: "Public video metadata, captions and selected frames are research evidence only. If watch-page player metadata is unavailable, E.V.O. may use YouTube oEmbed metadata and the official privacy-enhanced embed as a bounded frame fallback; blocked players are not bypassed. No login, CAPTCHA bypass, downloads, chat interaction, stream recording, copying of protected assets, or automatic code changes occur. Vision analysis uses only an explicitly confirmed free OpenRouter model; no paid fallback is attempted."
+    warning: "Public video metadata, captions and selected frames are research evidence only. If watch-page player metadata is unavailable, E.V.O. may use YouTube oEmbed metadata and the official privacy-enhanced embed as a bounded frame fallback. If frames remain unavailable, an official thumbnail may be analyzed as a separately labeled thumbnail, never as a sampled video frame. Blocked players are not bypassed. No login, CAPTCHA bypass, downloads, chat interaction, stream recording, copying of protected assets, or automatic code changes occur. Vision analysis uses only an explicitly confirmed free OpenRouter model; no paid fallback is attempted."
   };
 }
