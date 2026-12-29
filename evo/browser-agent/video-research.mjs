@@ -72,7 +72,8 @@ export function parseVimeoPlayerConfig(source) {
   const preferredDashCdn = dashCdns[dash.default_cdn] || Object.values(dashCdns).find(item => item && item.default) || Object.values(dashCdns)[0] || {};
   const dashUrlCandidate = preferredDashCdn.url || dash.url || "";
   const dashUrl = typeof dashUrlCandidate === "string" && dashUrlCandidate.startsWith("https://") ? dashUrlCandidate : "";
-  const drmProtected = /\\/playlist\\/drm\\//i.test(hlsUrl + " " + dashUrl) || /[?&]pssh=/i.test(hlsUrl + " " + dashUrl) || Boolean(config.dynamic_drm_translation_map);
+  const streamUrls = hlsUrl + " " + dashUrl;
+  const drmProtected = streamUrls.includes("/playlist/drm/") || streamUrls.includes("pssh=") || Boolean(config.dynamic_drm_translation_map);
   const media = progressive
     .filter(item => item && typeof item.url === "string" && item.url.startsWith("https://") &&
       (!item.mime || String(item.mime).toLowerCase() === "video/mp4"))
