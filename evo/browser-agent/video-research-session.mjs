@@ -403,7 +403,7 @@ export async function runVideoResearchSession({
           playerErrorText: initialSignals.playerErrorText || "",
           networkFailures
         });
-        errors.push({ url: target.canonicalUrl, error: "YouTube required sign-in verification in both the watch page and privacy-enhanced embed. E.V.O. did not attempt alternate caption endpoints or bypass the challenge." });
+        errors.push({ url: target.canonicalUrl, error: "YouTube required sign-in verification in both the watch page and privacy-enhanced embed. E.V.O. did not bypass the challenge and did not attempt alternate caption endpoints." });
         continue;
       }
       const initialStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: initialSignals.bodyText || "" });
