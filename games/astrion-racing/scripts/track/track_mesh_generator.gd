@@ -7,6 +7,7 @@ static func build_road(definition: Dictionary, subdivisions_per_segment: int = 1
 	if not validation["valid"]:
 		return {"valid": false, "errors": validation["errors"]}
 	var points: Array = definition["centerline"]
+	var bank_angles: Array = definition.get("bank_angles_degrees", [])
 	if subdivisions_per_segment < 1 or subdivisions_per_segment > TrackSplineSampler.MAX_SUBDIVISIONS:
 		return {"valid": false, "errors": ["subdivisions_per_segment must be between 1 and %d" % TrackSplineSampler.MAX_SUBDIVISIONS]}
 	if subdivisions_per_segment > 1:
@@ -14,6 +15,7 @@ static func build_road(definition: Dictionary, subdivisions_per_segment: int = 1
 		if not spline["valid"]:
 			return spline
 		points = spline["centerline"]
+		bank_angles = spline["bank_angles_degrees"]
 	var half_width := float(definition["road_width"]) * 0.5
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -23,15 +25,23 @@ static func build_road(definition: Dictionary, subdivisions_per_segment: int = 1
 	var accumulated_distance := 0.0
 	var side_vectors: Array[Vector3] = []
 	var normal_vectors: Array[Vector3] = []
+	var banked_sample_count := 0
 	for index in range(points.size()):
 		var previous: Vector3 = points[(index - 1 + points.size()) % points.size()]
 		var following: Vector3 = points[(index + 1) % points.size()]
 		var tangent := (following - previous).normalized()
-		var side := Vector3.UP.cross(tangent).normalized()
-		if side.length_squared() < 0.0001:
-			return {"valid": false, "errors": ["centerline tangent is vertical at sample %d" % index]}
+		var flat_side := Vector3.UP.cross(tangent).normalized()
+		if tangent.length_squared() < 0.0001 or flat_side.length_squared() < 0.0001:
+			return {"valid": false, "errors": ["centerline tangent is degenerate or vertical at sample %d" % index]}
+		var bank_degrees := float(bank_angles[index]) if not bank_angles.is_empty() else 0.0
+		var side := flat_side.rotated(tangent, deg_to_rad(bank_degrees)).normalized()
+		var road_normal := tangent.cross(side).normalized()
+		if road_normal.length_squared() < 0.0001:
+			return {"valid": false, "errors": ["road surface frame is degenerate at sample %d" % index]}
+		if absf(bank_degrees) > 0.001:
+			banked_sample_count += 1
 		side_vectors.append(side)
-		normal_vectors.append(tangent.cross(side).normalized())
+		normal_vectors.append(road_normal)
 	for index in range(points.size()):
 		var center: Vector3 = points[index]
 		var side: Vector3 = side_vectors[index]
@@ -70,6 +80,7 @@ static func build_road(definition: Dictionary, subdivisions_per_segment: int = 1
 		"triangle_count": indices.size() / 3,
 		"sample_count": points.size(),
 		"subdivisions_per_segment": subdivisions_per_segment,
+		"banked_sample_count": banked_sample_count,
 		"route_fingerprint": TrackDefinition.fingerprint(definition)
 	}
 ## Builds both raised kerb edges as two material-ready surfaces (alternating stripe groups).
@@ -85,6 +96,7 @@ static func build_kerbs(definition: Dictionary, kerb_width: float = 1.0, kerb_he
 	if not is_finite(stripe_length) or stripe_length < 0.5 or stripe_length > 12.0:
 		return {"valid": false, "errors": ["stripe_length must be between 0.5 and 12.0 metres"]}
 	var points: Array = definition["centerline"]
+	var bank_angles: Array = definition.get("bank_angles_degrees", [])
 	var half_width := float(definition["road_width"]) * 0.5
 	var red_vertices := PackedVector3Array()
 	var red_normals := PackedVector3Array()
@@ -104,6 +116,10 @@ static func build_kerbs(definition: Dictionary, kerb_width: float = 1.0, kerb_he
 		var next_tangent: Vector3 = (points[(next_index + 1) % points.size()] - next_center).normalized()
 		var side := Vector3.UP.cross(tangent).normalized()
 		var next_side := Vector3.UP.cross(next_tangent).normalized()
+		var bank_degrees := float(bank_angles[index]) if not bank_angles.is_empty() else 0.0
+		var next_bank_degrees := float(bank_angles[next_index]) if not bank_angles.is_empty() else 0.0
+		side = side.rotated(tangent, deg_to_rad(bank_degrees)).normalized()
+		next_side = next_side.rotated(next_tangent, deg_to_rad(next_bank_degrees)).normalized()
 		var normal := tangent.cross(side).normalized()
 		var next_normal := next_tangent.cross(next_side).normalized()
 		var offset := 0.0
@@ -175,6 +191,7 @@ static func build_barrier_paths(definition: Dictionary, shoulder_width: float = 
 	if not is_finite(barrier_height) or barrier_height < 0.3 or barrier_height > 2.5:
 		return {"valid": false, "errors": ["barrier_height must be between 0.3 and 2.5 metres"]}
 	var points: Array = definition["centerline"]
+	var bank_angles: Array = definition.get("bank_angles_degrees", [])
 	var offset := float(definition["road_width"]) * 0.5 + shoulder_width
 	var left_points := PackedVector3Array()
 	var right_points := PackedVector3Array()
@@ -188,8 +205,11 @@ static func build_barrier_paths(definition: Dictionary, shoulder_width: float = 
 		var side := Vector3.UP.cross(tangent).normalized()
 		if side.length_squared() < 0.0001:
 			return {"valid": false, "errors": ["barrier frame is vertical at sample %d" % index]}
-		left_points.append(current - side * offset + Vector3.UP * barrier_height)
-		right_points.append(current + side * offset + Vector3.UP * barrier_height)
+		var bank_degrees := float(bank_angles[index]) if not bank_angles.is_empty() else 0.0
+		side = side.rotated(tangent, deg_to_rad(bank_degrees)).normalized()
+		var road_normal := tangent.cross(side).normalized()
+		left_points.append(current - side * offset + road_normal * barrier_height)
+		right_points.append(current + side * offset + road_normal * barrier_height)
 		left_tangents.append(tangent)
 		right_tangents.append(tangent)
 	return {"valid": true, "left_points": left_points, "right_points": right_points, "left_tangents": left_tangents, "right_tangents": right_tangents, "route_fingerprint": TrackDefinition.fingerprint(definition)}
@@ -203,6 +223,7 @@ static func build_checkpoint_gates(definition: Dictionary, gate_height: float = 
 	if not is_finite(gate_height) or gate_height < 2.0 or gate_height > 30.0:
 		return {"valid": false, "errors": ["gate_height must be between 2 and 30 metres"]}
 	var points: Array = definition["centerline"]
+	var bank_angles: Array = definition.get("bank_angles_degrees", [])
 	var gates: Array[Dictionary] = []
 	for marker_index in definition.get("checkpoints", []):
 		var index := int(marker_index)
@@ -212,6 +233,10 @@ static func build_checkpoint_gates(definition: Dictionary, gate_height: float = 
 		var tangent := (following - previous).normalized()
 		if tangent.length_squared() < 0.0001:
 			return {"valid": false, "errors": ["checkpoint tangent is degenerate at sample %d" % index]}
-		var transform := Transform3D(Basis.looking_at(tangent, Vector3.UP), current + Vector3.UP * (gate_height * 0.5))
+		var side := Vector3.UP.cross(tangent).normalized()
+		var bank_degrees := float(bank_angles[index]) if not bank_angles.is_empty() else 0.0
+		side = side.rotated(tangent, deg_to_rad(bank_degrees)).normalized()
+		var road_normal := tangent.cross(side).normalized()
+		var transform := Transform3D(Basis.looking_at(tangent, road_normal), current + road_normal * (gate_height * 0.5))
 		gates.append({"sample_index": index, "transform": transform, "width": float(definition["road_width"]) + 4.0, "height": gate_height})
 	return {"valid": true, "gates": gates, "route_fingerprint": TrackDefinition.fingerprint(definition)}

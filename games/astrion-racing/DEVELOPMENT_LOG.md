@@ -385,3 +385,36 @@
 - Added deterministic regressions for the zero-reaction baseline, positive reaction distance and speed scaling.
 - This is a conservative AI-only safety improvement; player vehicle handling is unchanged.
 - Validation is pending the Racing CI workflow on the stacked feature branch.
+
+
+## 2026-12-28 — Live hero-car cockpit steering
+- Connected the imported Spectral GT RS `STEERING_INPUT_CTRL` cockpit animation pivot to the smoothed player steering input, so the steering wheel now responds with the front wheels instead of remaining static.
+- Kept the imported model, original CC0 provenance, exterior geometry and wheel pivots unchanged; steering travel is bounded to the asset's authored 14-degree animation range in both directions.
+- Added deterministic checks for center, left, right and over-range steering inputs. Runtime model-node validation fails loudly if the GLB loses its named cockpit control.
+- CI must validate Godot import, scene smoke, the complete regression suite, rendered captures and Android ARM64 export. No device test or APK download requested.
+
+## 2026-12-28 — Progressive independent hero-car suspension
+- Replaced the direct per-frame wheel-height lerp with an analytic damped spring response for each imported wheel pivot.
+- Each wheel retains its own suspension velocity, allowing compression and rebound to feel continuous as braking, acceleration and cornering loads transfer between axles.
+- The spring uses a bounded travel envelope and finite-input guards; a frame hitch is capped to a stable response interval and repeated fixed-step inputs remain deterministic.
+- Added regressions for smooth initial compression, settling, rebound, deterministic replay, travel bounds and non-finite input handling.
+- This is a visual suspension refinement only; the custom bicycle model remains the physics authority. No new runtime dependencies or per-wheel raycasts were introduced.
+- Validation pending Godot 4.4.1 CI on the stacked feature branch. Galaxy A07 suspension feel and performance remain unmeasured until the next planned device acceptance test.
+
+
+## 2026-12-28 — Spectral GT RS active aero
+- Added an original ASTRION active rear-wing assembly with metallic supports, a clear-coated blue flap, cyan trailing-edge accent and endplates.
+- The wing deploys progressively with speed and raises further under braking as an airbrake; movement is eased and clamped.
+- Added finite-input and deterministic response coverage for idle, speed deployment, braking deployment, speed-cap bounds and invalid values.
+- Automated Godot import, race regressions, rendered-frame review and Android export are pending CI for this branch. No physical-device test or APK reinstall requested.
+
+- Added speed-aware brake-rotor thermal glow to the four imported disc meshes; glow warms under braking and cools after release, with bounded deterministic integration.
+- Added regression checks for stationary braking, gradual heating, cooling, hitch bounds and invalid inputs.
+
+
+## 2026-12-28 — Spectral GT RS visual finish pass
+- Tightened and lowered the hero chase camera for stronger mobile car presence while retaining the speed/nitro pull-back envelope.
+- Added restrained high-threshold glow, contrast/saturation separation and subtle non-volumetric atmospheric depth for the Night City lighting hierarchy.
+- Refined CC0 asphalt PBR micro-normal detail and added a restrained clear-coat response for track-light highlights.
+- Added deterministic scene assertions for camera framing, post-processing bounds and the asphalt material when bundled PBR textures are present.
+- Connected gameplay-video research recommended stronger hero framing, selective emissive fixtures, baked/static lighting and controlled asphalt reflections. These are original design principles, not copied game assets.
