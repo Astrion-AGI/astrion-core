@@ -74,6 +74,12 @@ try {
     assert.equal(video.frameCaptureStatus, "blocked_by_platform_challenge");
     assert.ok(result.errors.some(error => /did not bypass the challenge/i.test(error.error)));
     assert.equal(result.frameEvidence.length, 0, "No frame evidence may be claimed after a platform verification challenge.");
+    if (video.transcriptStatus === "available") {
+      assert.ok(result.transcripts.length >= 1, "A successful public-caption fallback must include timestamped transcript evidence.");
+      assert.ok(result.transcripts[0].segments.length >= 1);
+    } else {
+      assert.equal(result.transcripts.length, 0, "Unavailable public captions must not be invented.");
+    }
     console.log(JSON.stringify({
       status: "safely_blocked",
       reason: "YouTube requires sign-in verification; no challenge bypass was attempted.",
