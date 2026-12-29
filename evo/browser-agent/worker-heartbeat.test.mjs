@@ -66,3 +66,21 @@ test("rejects invalid worker identities", () => {
     ...identity, workerKind: "unknown", send: async () => {}
   }), /valid worker identity/);
 });
+
+test("publishes runtime capabilities and bounded load with every heartbeat", async () => {
+  const events = [];
+  const stop = startWorkerHeartbeat({
+    ...identity,
+    runtimeName: "github_actions",
+    capabilities: ["browser.navigate", "video.research"],
+    maxConcurrency: 2,
+    getCurrentLoad: () => 1,
+    intervalMs: 1000,
+    send: async event => { events.push(event); }
+  });
+  await stop();
+  assert.equal(events[0].runtimeName, "github_actions");
+  assert.deepEqual(events[0].capabilities, ["browser.navigate", "video.research"]);
+  assert.equal(events[0].currentLoad, 1);
+  assert.equal(events[0].maxConcurrency, 2);
+});
