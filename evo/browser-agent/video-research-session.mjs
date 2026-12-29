@@ -310,7 +310,7 @@ export async function runVideoResearchSession({
   const frameSets = [];
   const errors = [];
   const orderedCandidates = cleanTarget ? candidateUrls : candidateUrls.sort((left, right) => Number(parseVideoTarget(left)?.kind === "channel") - Number(parseVideoTarget(right)?.kind === "channel"));
-  for (const videoUrl of orderedCandidates.slice(0, limit)) {
+  for (const [videoIndex, videoUrl] of orderedCandidates.slice(0, limit).entries()) {
     const target = parseVideoTarget(videoUrl);
     const safeUrl = validateUrl(videoUrl);
     await assertPublicResolution(safeUrl.hostname);
@@ -376,7 +376,9 @@ export async function runVideoResearchSession({
         segments: captionResult.transcript.segments.slice(0, 100)
       });
       const capturedSoFar = frameSets.reduce((sum, item) => sum + item.frames.length, 0);
-      const frameBudget = Math.min(3, 6 - capturedSoFar);
+      const remainingVideos = Math.max(1, Math.min(limit, orderedCandidates.length) - videoIndex);
+      const remainingFrameBudget = Math.max(0, 24 - capturedSoFar);
+      const frameBudget = Math.min(frameLimit, Math.floor(remainingFrameBudget / remainingVideos));
       const frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
       if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames });
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
@@ -388,9 +390,9 @@ export async function runVideoResearchSession({
   }
 
   const prompt = buildGameplayAnalysisPrompt({ query: cleanQuery || "Analyze this selected racing-game reference", videos, transcripts });
-  const frames = frameSets.flatMap(item => item.frames.map(frame => ({ ...frame, videoUrl: item.videoUrl, videoTitle: videos.find(video => video.url === item.videoUrl)?.title || "" }))).slice(0, 6);
+  const frames = frameSets.flatMap(item => item.frames.map(frame => ({ ...frame, videoUrl: item.videoUrl, videoTitle: videos.find(video => video.url === item.videoUrl)?.title || "" }))).slice(0, 24);
   const analysis = videos.length && (transcripts.length || frames.length)
-    ? await requestFreeVisionAnalysis({ prompt, frames, env, fetchImpl })
+    ? await analyzeFrameBatches(prompt, frames, env, fetchImpl)
     : { status: "insufficient_media", analysis: null, message: "No accessible transcript or playable video frames were found." };
   const evidenceManifest = {
     version: 1,
