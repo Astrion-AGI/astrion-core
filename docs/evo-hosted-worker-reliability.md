@@ -32,7 +32,7 @@ Owner-requested work must enter through `evo_enqueue_workspace_command`, which r
 
 ## Task B: YouTube acceptance pipeline
 
-Use the bounded hosted browser runtime for public video playback and sampled visual evidence, plus transcript/audio extraction where available. Align each observation to timestamps and distinguish:
+Use the bounded hosted browser runtime for public video playback and sampled visual evidence, plus transcript/audio extraction where available. Prefer player-exposed caption tracks. If YouTube blocks the player with a verification challenge, E.V.O. may make a best-effort request to YouTube's public timed-text track-list and caption endpoints; this is an undocumented, unstable fallback, not an official API or a way to bypass the challenge. Keep it restricted to validated HTTPS YouTube hosts, label its provenance, and return transcript-only partial evidence if captions are actually available. Never infer captions from title/description or claim frames were watched when playback is blocked. Align each observation to timestamps and distinguish:
 - transcript-derived statements,
 - browser-observed visual frames,
 - model-generated interpretation,
