@@ -21,6 +21,8 @@ var model_loaded := false
 var paint_surfaces_tuned := 0
 var touch_points: Dictionary = {}
 var pinch_distance := 0.0
+var detail_zoomed := false
+var detail_restore_radius := 8.2
 
 func _ready() -> void:
 	_build_environment()
@@ -268,6 +270,14 @@ func _build_interface() -> void:
 	xray_button.pressed.connect(_toggle_xray)
 	layer.add_child(xray_button)
 
+	var detail_button := Button.new()
+	detail_button.name = "DetailZoomButton"
+	detail_button.text = "DETAIL ZOOM"
+	detail_button.position = Vector2(24.0, 302.0)
+	detail_button.custom_minimum_size = Vector2(150.0, 42.0)
+	detail_button.pressed.connect(_toggle_detail_zoom)
+	layer.add_child(detail_button)
+
 	var reset_button := Button.new()
 	reset_button.text = "RESET VIEW"
 	reset_button.position = Vector2(166.0, 92.0)
@@ -297,6 +307,10 @@ func _add_view_button(layer: CanvasLayer, label_text: String, at: Vector2, view_
 	layer.add_child(view_button)
 
 func _set_view(view_name: String) -> void:
+	detail_zoomed = false
+	var detail_button := get_node_or_null("Car_Studio_UI/DetailZoomButton")
+	if detail_button is Button:
+		(detail_button as Button).text = "DETAIL ZOOM"
 	auto_rotate = false
 	auto_button.text = "AUTO ROTATE"
 	pitch = 0.28
@@ -330,6 +344,20 @@ func _toggle_xray() -> void:
 			node.visible = not show_internal
 	xray_button.text = "RESTORE BODY" if show_internal else "X-RAY DETAIL"
 
+func _toggle_detail_zoom() -> void:
+	var detail_button := get_node_or_null("Car_Studio_UI/DetailZoomButton") as Button
+	if detail_button == null:
+		return
+	if detail_zoomed:
+		orbit_radius = detail_restore_radius
+		detail_button.text = "DETAIL ZOOM"
+	else:
+		detail_restore_radius = orbit_radius
+		orbit_radius = 5.4
+		detail_button.text = "FIT CAR"
+	detail_zoomed = not detail_zoomed
+	_update_camera()
+
 func _return_to_race() -> void:
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
@@ -342,6 +370,10 @@ func _step_view() -> void:
 	_update_camera()
 
 func _reset_view() -> void:
+	detail_zoomed = false
+	var detail_button := get_node_or_null("Car_Studio_UI/DetailZoomButton")
+	if detail_button is Button:
+		(detail_button as Button).text = "DETAIL ZOOM"
 	yaw = 0.55
 	pitch = 0.28
 	orbit_radius = 8.2
