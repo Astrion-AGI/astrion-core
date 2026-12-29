@@ -214,6 +214,7 @@
     "20261229193000_evo_hosted_safe_read_retries.sql",
     "20261229200000_evo_worker_instance_registry.sql",
     "20261229203000_evo_instance_owned_command_leases.sql",
-    "20261229210000_evo_worker_cycle_receipts.sql"
+    "20261229210000_evo_worker_cycle_receipts.sql",
+    "20261229211000_restore_hosted_research_command_constraint.sql"
   ]
 }
