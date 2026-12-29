@@ -480,7 +480,7 @@ export async function runVideoResearchSession({
         });
         frames = vimeoCapture.frames;
         if (vimeoCapture.config) {
-          video.title = video.title || vimeoCapture.config.title || video.title;
+          if (vimeoCapture.config.title) { video.title = vimeoCapture.config.title; video.metadataStatus = "available"; video.metadataSource = "player_config"; }
           video.durationSeconds = video.durationSeconds || vimeoCapture.config.durationSeconds || 0;
           video.thumbnail = video.thumbnail || vimeoCapture.config.thumbnail || "";
           if (!captionResult.transcript && vimeoCapture.config.textTracks.length) {
