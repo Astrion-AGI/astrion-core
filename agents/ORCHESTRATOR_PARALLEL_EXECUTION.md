@@ -1,6 +1,6 @@
 # ORCHESTRATOR — Parallel Agent Improvement & Circuit Delivery Contract
 
-**Status: implementation contract; not a claim that autonomous multi-agent execution is already live.**
+**Status: bounded dual-mission runtime implemented and deterministically tested in mainline; hosted activation and sustained production execution are not claimed until their live gates are verified.**
 
 ## Mission
 
@@ -69,17 +69,19 @@ Neither ORCHESTRATOR nor any specialist may autonomously:
 
 GUARDIAN must fail closed when its policy or required evidence is unavailable, invalid, incomplete, or unverifiable. The founder retains reserved approvals. Provide a no-AI/manual recovery path and preserve independent evidence.
 
-## Acceptance gates
+## Implementation evidence and remaining gates
 
-The capability is **not operational** until all of the following are demonstrated in code and tests:
+Mainline now contains a persistent dual-mission sprint runtime and worker. The runtime can advance founder-delivery and agent-improvement tasks in parallel within one sprint, and can recover multiple owner-bound active sprints with a default maximum of two concurrent sprints (hard ceiling four). Claims are lease-fenced, state changes use revision/CAS persistence, and successful completion requires an independent GUARDIAN receipt. Deterministic tests cover parallel mission execution, bounded cross-sprint recovery, stale/expired lease rejection, retry/conflict handling, owner binding, and GUARDIAN verification.
+
+The runtime's presence in the repository is not proof of a live hosted controller. The capability is not considered operationally deployed until the following end-to-end gates are demonstrated:
 
 - A persistent sprint/task ledger records both tracks and resumes safely after worker interruption.
 - ORCHESTRATOR can create bounded specialist tasks with explicit dependencies and disjoint ownership.
-- At least two independent tasks execute concurrently; integration is serialized and deterministic.
+- At least two independent tasks execute concurrently; integration is serialized and deterministic. (Implemented and covered by the dual-mission worker tests.)
 - Each implemented agent has a measurable improvement/evaluation path; unimplemented roles are clearly reported as proposals.
-- A circuit task and an agent-improvement task can progress in the same run without one silently cancelling the other.
+- A circuit task and an agent-improvement task can progress in the same run without one silently cancelling the other. (Implemented through the founder-delivery and agent-improvement tracks; hosted run evidence remains a separate gate.)
 - GUARDIAN independently verifies actual screening/audit receipts and blocks forged, missing, stale, or incomplete evidence.
 - Failure, timeout, duplicate claim, provider outage, and restart tests prove safe recovery without duplicate side effects.
 - No merge, deployment, production mutation, paid service, or external commitment occurs without the required founder approval.
 
-**First implementation sequence:** (1) inventory existing task queue, worker, circuit-factory workflow, and agent runtime; (2) define the shared sprint/task schema and concurrency/lease semantics; (3) add deterministic orchestration and recovery tests; (4) wire one circuit task plus one independent agent-improvement task; (5) extend to the full specialist roster only after the first end-to-end run passes GUARDIAN review.
+**Next implementation sequence:** (1) verify the deployed hosted controller is using the mainline dual-mission worker; (2) run one owner-bound founder task and one agent-improvement task in the same persisted sprint; (3) verify independent GUARDIAN receipts and restart recovery against the live store; (4) measure sustained concurrency and resource use; (5) expand the specialist roster only after the end-to-end evidence passes.
