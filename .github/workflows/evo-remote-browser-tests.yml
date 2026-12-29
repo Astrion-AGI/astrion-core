@@ -57,7 +57,7 @@ jobs:
         run: |
           node remote-worker.mjs
           node --input-type=module -e 'import { readFileSync } from "node:fs"; import assert from "node:assert/strict"; const result = JSON.parse(readFileSync("evo-result/result.json", "utf8")); assert.ok(result.pages.length >= 1, "The live browser must extract at least one public page"); assert.match(result.pages[0].title, /Example Domain/i); assert.ok(result.pages.length <= 2, "The browser must honor its page budget"); assert.ok(result.limits.totalTextChars <= 4000, "The browser must honor its text budget"); assert.match(result.pages[0].contentSha256, /^[a-f0-9]{64}$/); assert.ok(result.pages[0].fetchedAt); for (const field of ["metadata", "headings", "tables", "structuredData"]) assert.ok(Array.isArray(result.pages[0][field]), "The browser must return structured extraction field: " + field); console.log("Live browser E2E passed:", result.pages.map(page => page.title).join(" -> "));'
-      - name: Verify real YouTube player playback and rendered frame capture
+      - name: Probe live YouTube playback; require evidence or explicit access block
         env:
           ASTRION_LIVE_VIDEO_TEST_URL: https://youtu.be/B3PyUUN703A
         run: node video-research-live-smoke.mjs
