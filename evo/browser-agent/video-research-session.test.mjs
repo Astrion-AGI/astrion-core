@@ -3,6 +3,72 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { runVideoResearchSession, isAllowedCaptionRedirect } from "./video-research-session.mjs";
 
+
+test("falls back to public YouTube oEmbed metadata when the watch page omits player metadata", async () => {
+  const raw = JSON.stringify({
+    title: "ASTRION reference car showcase",
+    author_name: "Official Racing Channel",
+    provider_name: "YouTube",
+    thumbnail_url: "https://i.ytimg.com/vi/abcDEF12345/hqdefault.jpg"
+  });
+  let closed = false;
+  let checkedHost = "";
+  const page = {
+    async goto(url) { this.current = url; return { ok: () => true }; },
+    url() { return this.current; },
+    locator() { return { async innerText() { return raw; } }; },
+    async close() { closed = true; }
+  };
+  const result = await fetchYoutubeOembedMetadata({
+    context: { async newPage() { return page; } },
+    videoUrl: "https://www.youtube.com/watch?v=abcDEF12345",
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async host => { checkedHost = host; },
+    blockWebSockets: () => {}
+  });
+  assert.equal(result.title, "ASTRION reference car showcase");
+  assert.equal(result.authorName, "Official Racing Channel");
+  assert.equal(result.thumbnailUrl, "https://i.ytimg.com/vi/abcDEF12345/hqdefault.jpg");
+  assert.equal(checkedHost, "www.youtube.com");
+  assert.equal(closed, true);
+});
+
+test("samples public YouTube embed frames when the watch page has no video element", async () => {
+  let navigated = "";
+  let closed = false;
+  let guarded = false;
+  const video = {
+    first() { return this; },
+    async count() { return 1; },
+    async evaluate(_fn, target) {
+      return target === undefined
+        ? { duration: 120, currentTime: 0, readyState: 4, seekableCount: 1, paused: true }
+        : target;
+    },
+    async screenshot() { return Buffer.from("x".repeat(500)); }
+  };
+  const frame = { locator: () => video };
+  const page = {
+    async goto(url) { navigated = url; return { ok: () => true }; },
+    async waitForTimeout() {},
+    frames: () => [frame],
+    async close() { closed = true; }
+  };
+  const frames = await captureYoutubeEmbedFrames({
+    context: { async newPage() { return page; } },
+    videoId: "abcDEF12345",
+    durationSeconds: 120,
+    maxFrames: 2,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async host => assert.equal(host, "www.youtube-nocookie.com"),
+    blockWebSockets: () => { guarded = true; }
+  });
+  assert.equal(new URL(navigated).hostname, "www.youtube-nocookie.com");
+  assert.equal(frames.length, 2);
+  assert.equal(guarded, true);
+  assert.equal(closed, true);
+});
+
 test("requires a research topic or a supported direct video URL", async () => {
   await assert.rejects(runVideoResearchSession({ context: { newPage() {} } }), /Enter a racing-game topic/);
   await assert.rejects(runVideoResearchSession({ context: { newPage() {} }, targetUrl: "https://example.com" }), /supported public YouTube or Twitch/);
