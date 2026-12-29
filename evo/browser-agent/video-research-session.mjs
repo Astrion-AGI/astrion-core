@@ -449,33 +449,59 @@ export async function runVideoResearchSession({
       const frameBudget = Math.min(frameLimit, Math.floor(remainingFrameBudget / remainingVideos));
       let frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
       if (!frames.length && target.platform === "youtube" && target.kind === "video") {
-        // Some YouTube watch shells expose metadata but never instantiate their player.
-        // Retry through YouTube's public embed player; this does not bypass sign-in,
-        // age, region, private-video or embedding restrictions.
+        // Retry the public embed player with the required, truthful watch-page referrer.
         const embedUrl = "https://www.youtube.com/embed/" + encodeURIComponent(target.id) + "?autoplay=1&mute=1&controls=0&rel=0";
         try {
-          // YouTube requires an HTTP Referer identifying the client that opened its embedded player.
-          // The immediately preceding public watch page is the truthful navigation referrer here.
           await page.goto(embedUrl, { waitUntil: "domcontentloaded", timeout: 20000, referer: finalVideoUrl.href });
-          await page.waitForTimeout?.(2500);
+          await page.waitForTimeout?.(1800);
           const embedFinalUrl = validateUrl(page.url());
-          if (embedFinalUrl.hostname === "www.youtube.com" && embedFinalUrl.pathname.startsWith("/embed/")) {
+          const embedDiagnostics = await readPlayerCaptureDiagnostics(page, videoNetworkFailures);
+          const embedHint = embedDiagnostics.frames.map(frame => String(frame.playerError || "") + " " + String(frame.bodyHint || "")).join(" ");
+          const embedRejected = /error code:\\s*(?:152|153)|video (?:is )?unavailable|sign in to confirm/i.test(embedHint);
+          if (embedFinalUrl.hostname === "www.youtube.com" && embedFinalUrl.pathname.startsWith("/embed/") && !embedRejected) {
             frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
           }
         } catch {
-          // Continue to the standard public mobile watch page below.
+          // Continue with YouTube's standard privacy-enhanced embed below.
         }
       }
       if (!frames.length && target.platform === "youtube" && target.kind === "video") {
-        // If embedding is disabled or rejected, try YouTube's ordinary mobile watch page.
+        // The official privacy-enhanced player is a standard YouTube embed domain.
+        // It does not bypass any video-owner or account access restrictions.
+        try {
+          const privacyEmbed = new URL("https://www.youtube-nocookie.com/embed/" + encodeURIComponent(target.id));
+          privacyEmbed.searchParams.set("autoplay", "1");
+          privacyEmbed.searchParams.set("mute", "1");
+          privacyEmbed.searchParams.set("controls", "0");
+          privacyEmbed.searchParams.set("rel", "0");
+          privacyEmbed.searchParams.set("origin", "https://www.youtube-nocookie.com");
+          privacyEmbed.searchParams.set("widget_referrer", finalVideoUrl.href);
+          await page.goto(privacyEmbed.href, { waitUntil: "domcontentloaded", timeout: 20000, referer: finalVideoUrl.href });
+          await page.waitForTimeout?.(1800);
+          const privacyFinalUrl = validateUrl(page.url());
+          const privacyDiagnostics = await readPlayerCaptureDiagnostics(page, videoNetworkFailures);
+          const privacyHint = privacyDiagnostics.frames.map(frame => String(frame.playerError || "") + " " + String(frame.bodyHint || "")).join(" ");
+          const privacyRejected = /error code:\\s*(?:152|153)|video (?:is )?unavailable|sign in to confirm/i.test(privacyHint);
+          if (privacyFinalUrl.hostname === "www.youtube-nocookie.com" && privacyFinalUrl.pathname.startsWith("/embed/") && !privacyRejected) {
+            frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
+          }
+        } catch {
+          // Continue to the ordinary mobile watch page.
+        }
+      }
+      if (!frames.length && target.platform === "youtube" && target.kind === "video") {
+        // If both public embed modes fail, try YouTube's ordinary mobile watch page.
         // This is normal public playback, not an alternate extractor or restriction bypass.
         try {
           const mobileWatchUrl = "https://m.youtube.com/watch?v=" + encodeURIComponent(target.id);
           await page.goto(mobileWatchUrl, { waitUntil: "domcontentloaded", timeout: 20000, referer: finalVideoUrl.href });
-          await page.waitForTimeout?.(2500);
+          await page.waitForTimeout?.(1800);
           const mobileFinalUrl = validateUrl(page.url());
-          if (mobileFinalUrl.hostname === "m.youtube.com" && mobileFinalUrl.pathname === "/watch") {
-            frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
+          if (["m.youtube.com", "www.youtube.com"].includes(mobileFinalUrl.hostname) && mobileFinalUrl.pathname === "/watch") {
+            const mobileDiagnostics = await readPlayerCaptureDiagnostics(page, videoNetworkFailures);
+            const mobileHint = mobileDiagnostics.frames.map(frame => String(frame.playerError || "") + " " + String(frame.bodyHint || "")).join(" ");
+            const mobileBlocked = /sign in to confirm|unusual traffic|verify you(?:'| a)re (?:human|not a bot)|captcha|bot detection/i.test(mobileHint);
+            if (!mobileBlocked) frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
           }
         } catch {
           // Keep the original metadata and explicit unavailable-media diagnostics.
