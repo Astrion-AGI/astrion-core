@@ -272,7 +272,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       signal: AbortSignal.timeout(90000),
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
-      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=YQSrGKi_hFE", maxVideos: 1 })
+      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=RLp16nsq7q0", maxVideos: 1 })
     });
     const videoResearchText = await videoResearchResponse.text();
     assert.equal(videoResearchResponse.status, 200, videoResearchText);
@@ -290,7 +290,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       assert.deepEqual(thumbnailEvidence.timestampsSeconds, []);
     }
     console.log("[video-research-metadata-smoke]", JSON.stringify(videoResearchResult.videos[0] || null));
-    if (videoResearchResult.videos[0]) assert.match(videoResearchResult.videos[0].title, /Car Showcase|YouTube video/i, "The official Asphalt car showcase should resolve through player or oEmbed metadata.");
+    if (videoResearchResult.videos[0]) assert.match(videoResearchResult.videos[0].title, /Asphalt|YouTube video/i, "The official Asphalt car showcase should resolve through player or oEmbed metadata.");
     if (videoResearchResult.videos[0]?.accessStatus === "accessible") {
       assert.notEqual(videoResearchResult.videos[0].title, "YouTube", "An accessible YouTube video should expose its real title, not only the site shell.");
     }
