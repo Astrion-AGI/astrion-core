@@ -24,6 +24,14 @@ func _run_regressions() -> void:
 	await process_frame
 	await process_frame
 
+	if not studio.has_method("_build_car"):
+		push_error("ASTRION car studio regression: studio script did not load or parse.")
+		quit(1)
+		return
+	if not studio.model_loaded:
+		push_error("ASTRION car studio regression: hero model did not load.")
+		quit(1)
+		return
 	_assert(studio.model_loaded, "The hero-car studio must load the actual GLB model.")
 	_assert(studio.paint_surfaces_tuned > 0, "The studio must find and tune Inferno Red paint or signature brake details.")
 	_assert(studio.aero_surfaces_tuned > 0, "The studio must apply a dark carbon finish to the rear aero assembly.")
