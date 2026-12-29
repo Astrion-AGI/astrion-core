@@ -38,6 +38,18 @@ func _run_regressions() -> void:
 	studio._set_view("top")
 	_assert(studio.pitch > 1.0, "Top preset must look down onto the roof and cabin.")
 
+	studio._reset_view()
+	studio.dragging = true
+	var drag_event := InputEventMouseMotion.new()
+	drag_event.relative = Vector2(30.0, 0.0)
+	studio._unhandled_input(drag_event)
+	studio.dragging = false
+	var yaw_after_drag: float = studio.yaw
+	var orbit_speed_before: float = studio.orbit_velocity.length()
+	studio._process(0.1)
+	_assert(not is_equal_approx(studio.yaw, yaw_after_drag), "A released orbit drag must carry a short, smooth camera glide.")
+	_assert(studio.orbit_velocity.length() < orbit_speed_before, "Camera orbit inertia must decay rather than continue indefinitely.")
+
 	var model: Node3D = studio.inspection_root.get_node("Spectral_GT_RS_Model")
 	var body: Node = model.find_child("BODY_Shell_Hero", true, false)
 	if body != null:
