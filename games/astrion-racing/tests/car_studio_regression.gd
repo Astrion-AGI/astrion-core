@@ -86,6 +86,11 @@ func _run_regressions() -> void:
 	var model: Node3D = studio.inspection_root.get_node("Spectral_GT_RS_Model")
 	_assert(studio.vehicle_height > 1.0 and is_equal_approx(studio.vehicle_ground_offset, 0.05), "The hero car must be grounded with its wheels above the display plinth.")
 	_assert(studio.camera_target.is_equal_approx(studio.default_camera_target), "The hero camera must target the model's computed center.")
+	var driver_headrest: Node3D = model.find_child("Driver_Headrest", true, false)
+	var passenger_headrest: Node3D = model.find_child("Passenger_Headrest", true, false)
+	var roof_glass: Node3D = model.find_child("Panoramic_Roof_Glass", true, false)
+	_assert(driver_headrest != null and passenger_headrest != null and roof_glass != null, "The cockpit must retain both modeled headrests and panoramic roof.")
+	_assert(driver_headrest.position.y < roof_glass.position.y - 0.15 and passenger_headrest.position.y < roof_glass.position.y - 0.15, "Both headrests must sit inside the cockpit below the roofline.")
 	var body: Node = model.find_child("BODY_Shell_Hero", true, false)
 	if body != null:
 		studio._toggle_xray()
