@@ -1579,7 +1579,7 @@ func _oval_side(angle: float) -> Vector3:
 		return active_route_sampler.call("side_at_progress", _track_progress_for_angle(angle))
 	var tangent := _oval_tangent(angle)
 	# Positive lateral offset and positive steering both mean the driver's left.
-	var flat_side := Vector3(-tangent.z, 0.0, tangent.x).normalized()
+	var flat_side := Vector3(tangent.z, 0.0, -tangent.x).normalized()
 	return flat_side.rotated(tangent, calculate_track_bank(angle)).normalized()
 
 func _make_faceted_conifer_crown_mesh(base_radius: float, height: float, phase: float) -> ArrayMesh:
