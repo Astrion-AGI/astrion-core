@@ -4,8 +4,8 @@
 A dedicated, lightweight Godot inspection scene for the existing CC0 Spectral GT RS hero asset. This begins the car-first production phase: one hero vehicle receives focused visual, mechanical and presentation work before circuit expansion resumes.
 
 ## Current viewer controls
-- Android: drag one finger across the screen to orbit; pinch with two fingers to zoom.
-- Desktop: click and drag to orbit; mouse wheel to zoom.
+- Android: drag one finger across the screen to orbit with damped release inertia; pinch with two fingers to zoom without rotating.
+- Desktop: click and drag to orbit with damped release inertia; mouse wheel to zoom.
 - Front / Side / Rear / Top: jump directly to a useful inspection angle.
 - X-Ray Detail: hide the exterior shell, roof, doors, hood and glass to reveal the cockpit, engine bay, suspension and brake hardware; Restore Body returns the exterior.
 - Detail Zoom / Fit Car: move into a closer inspection distance while preserving the current viewing angle, then restore the previous framing.
@@ -22,12 +22,12 @@ The scene reconstructs the existing locally stored six-part CC0 GLB at runtime, 
 ## Production focus
 1. Verify full 360° silhouette and proportion quality.
 2. Refine the deep metallic INFERNO RED paint, glass, wheel/brake detail, lights, cockpit and active aero.
-3. Add a close inspection mode for interior and mechanical components.
-4. Integrate the studio into the game's front-end once the isolated viewer passes headless import and interaction review.
+3. Continue refining close-up framing and inspection of interior and mechanical components.
+4. Polish studio navigation and presentation, then verify the integrated front-end route.
 5. Profile draw calls, materials, texture memory and frame time on the Galaxy A07 at a meaningful milestone.
 
 ## Honest validation boundary
-This first milestone adds the scene and touch/mouse orbit controls. It does not claim a rendered-device visual pass or final premium asset quality. Headless Godot import and scene smoke tests must pass before calling the viewer validated.
+The integrated studio now has deterministic interaction checks for model loading, finish tuning, view presets, X-ray, detail zoom, camera reset and orbit inertia. CI also captures a software-rendered studio preview and builds a debug APK. These automated checks do not replace a final on-device visual/performance acceptance test or prove final premium asset quality.
 
 ## Detailed vehicle component inventory
 
@@ -39,4 +39,4 @@ The bundled hero asset is already authored as separate named meshes, not one und
 - **Mechanical systems:** front/rear subframes, upper/lower control arms, toe links, dampers and caps, coil springs, brake lines, engine-bay core and cover, intake runners, twin turbo components, radiator core and fins.
 - **Lighting and identity:** separate headlight housings, main lamps and LED elements, tail-light housings, bars and accents, side/rear badges and rear plate details.
 
-The X-Ray Detail control selectively hides the exterior shell, glazing and selected panels so the existing cockpit and mechanical assemblies can be inspected. This is a first inspection pass; later work will add dedicated close-up framing, functional animation and further material refinement.
+The X-Ray Detail control selectively hides the exterior shell, glazing and selected panels so the existing cockpit and mechanical assemblies can be inspected. Detail Zoom provides a closer camera distance while preserving the current angle. Further work will refine component-specific close-up framing, functional animation and material detail.
