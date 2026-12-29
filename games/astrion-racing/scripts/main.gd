@@ -1579,7 +1579,7 @@ func _oval_side(angle: float) -> Vector3:
 		return active_route_sampler.call("side_at_progress", _track_progress_for_angle(angle))
 	var tangent := _oval_tangent(angle)
 	# Positive lateral offset and positive steering both mean the driver's left.
-	var flat_side := Vector3(tangent.z, 0.0, -tangent.x).normalized()
+	var flat_side := Vector3(-tangent.z, 0.0, tangent.x).normalized()
 	return flat_side.rotated(tangent, calculate_track_bank(angle)).normalized()
 
 func _make_faceted_conifer_crown_mesh(base_radius: float, height: float, phase: float) -> ArrayMesh:
@@ -3995,7 +3995,7 @@ func _update_car_pose(delta: float, brake_input: float = 0.0) -> void:
 	car.position = center + side * lateral_offset + Vector3.UP * 0.65
 	# Godot's +Y yaw turns the car's -Z nose toward local -X; driver-left is local +X.
 	# Invert the visual yaw and wheel angle so steering, lateral motion and wheel direction agree.
-	car.rotation.y = atan2(-tangent.x, -tangent.z) + steering * 0.12 + lateral_velocity * 0.01
+	car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.12 - lateral_velocity * 0.01
 
 func _update_player_brake_lights(brake_input: float, delta: float) -> void:
 	if player_brake_light_material != null:
@@ -4091,7 +4091,7 @@ func _process(delta: float) -> void:
 	race_elapsed += delta
 	steering = move_toward(steering, steer_input, STEERING_RATE * 2.0 * delta)
 	for wheel_pivot in player_front_wheel_pivots:
-		wheel_pivot.rotation.y = steering * 0.42
+		wheel_pivot.rotation.y = -steering * 0.42
 	if player_steering_wheel_control != null:
 		player_steering_wheel_control.rotation = player_steering_wheel_rest_rotation
 		player_steering_wheel_control.rotation.z += calculate_steering_wheel_angle(steering)
