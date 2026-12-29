@@ -46,6 +46,7 @@ const approvals = new Map();
 const plannerRequests = [];
 const researchRequests = [];
 const videoResearchRequests = [];
+let latestLocalYouTubeCapture = null;
 const coordinatorRequests = [];
 const coordinatorStore = createCoordinatorStore();
 let context;
@@ -553,6 +554,49 @@ const server = http.createServer(async (req, res) => {
         blockWebSockets: blockPageWebSockets
       });
       return json(res, 200, result);
+    }
+    if (req.url === "/youtube-local/ingest" && req.method === "POST") {
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          Object.keys(input).some(key => !["source", "url", "title", "channel", "description", "video", "captions", "capturedAt"].includes(key)) ||
+          input.source !== "active-youtube-tab" ||
+          typeof input.url !== "string" || !/^https:\\/\\/(www\\.|m\\.)?youtube\\.com\\/(watch|shorts|live)/.test(input.url) ||
+          typeof input.title !== "string" || input.title.length > 500 ||
+          typeof input.channel !== "string" || input.channel.length > 300 ||
+          typeof input.description !== "string" || input.description.length > 12000 ||
+          !Array.isArray(input.captions) || input.captions.length > 80) {
+        throw new Error("Invalid or out-of-bounds local YouTube capture.");
+      }
+      const captions = input.captions.map(cue => {
+        if (!cue || typeof cue.text !== "string" || cue.text.length > 1000 ||
+            !Number.isFinite(cue.start) || !Number.isFinite(cue.end) || cue.start < 0 || cue.end < cue.start) {
+          throw new Error("Invalid caption cue.");
+        }
+        return { start: cue.start, end: cue.end, text: cue.text };
+      });
+      latestLocalYouTubeCapture = {
+        source: "user-authorized-local-youtube-tab",
+        url: input.url,
+        title: input.title,
+        channel: input.channel,
+        description: input.description,
+        video: input.video && typeof input.video === "object" ? {
+          durationSeconds: Number.isFinite(input.video.durationSeconds) ? input.video.durationSeconds : null,
+          currentTimeSeconds: Number.isFinite(input.video.currentTimeSeconds) ? input.video.currentTimeSeconds : null,
+          paused: Boolean(input.video.paused),
+          readyState: Number.isInteger(input.video.readyState) ? input.video.readyState : null
+        } : null,
+        captions,
+        receivedAt: new Date().toISOString()
+      };
+      return json(res, 200, { accepted: true, storedInMemory: true, captionsReceived: captions.length });
+    }
+    if (req.url === "/youtube-local/latest" && req.method === "GET") {
+      return json(res, 200, { capture: latestLocalYouTubeCapture });
+    }
+    if (req.url === "/youtube-local/disconnect" && req.method === "POST") {
+      latestLocalYouTubeCapture = null;
+      return json(res, 200, { disconnected: true, clearedInMemoryCapture: true });
     }
     if (req.url === "/video-research" && req.method === "POST") {
       const input = await body(req);
