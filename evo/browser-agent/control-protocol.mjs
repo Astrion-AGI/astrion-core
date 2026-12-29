@@ -194,13 +194,13 @@ export function validateControlCommand(row) {
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
         !["code-agent", "browser-agent"].includes(payload.suite)) throw new Error("workspace_test requires a valid task ID and approved test suite.");
   } else if (row.command === "video_research") {
-    exact("query", "targetUrl", "maxVideos");
+    exact("query", "targetUrl", "maxVideos", "frameEvidence");
     const query = payload.query ?? "";
     const targetUrl = payload.targetUrl ?? "";
     if (typeof query !== "string" || query.length > 180 ||
         typeof targetUrl !== "string" || targetUrl.length > 2048 ||
-        (!query.trim() && !targetUrl.trim())) {
-      throw new Error("video_research requires a topic up to 180 characters or a supported public video URL.");
+        (!query.trim() && !targetUrl.trim() && !Array.isArray(payload.frameEvidence))) {
+      throw new Error("video_research requires a topic, supported public video URL, or captured frame evidence.");
     }
     if (targetUrl.trim()) {
       let url;
@@ -212,7 +212,27 @@ export function validateControlCommand(row) {
     if (payload.maxVideos !== undefined && (!Number.isInteger(payload.maxVideos) || payload.maxVideos < 1 || payload.maxVideos > 2)) {
       throw new Error("video_research maxVideos must be 1 or 2.");
     }
-    return { query: query.trim(), targetUrl: targetUrl.trim(), ...(payload.maxVideos === undefined ? {} : { maxVideos: payload.maxVideos }) };
+    let frameEvidence;
+    if (payload.frameEvidence !== undefined) {
+      if (!Array.isArray(payload.frameEvidence) || payload.frameEvidence.length < 1 || payload.frameEvidence.length > 6) throw new Error("video_research accepts one to six captured frames.");
+      let total = 0;
+      frameEvidence = payload.frameEvidence.map(frame => {
+        if (!frame || typeof frame !== "object" || Array.isArray(frame) ||
+            Object.keys(frame).some(key => !["videoTitle","videoUrl","timeSeconds","sha256","dataUrl"].includes(key)) ||
+            typeof frame.dataUrl !== "string" || frame.dataUrl.length > 600000 ||
+            !/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(frame.dataUrl) ||
+            !Number.isFinite(frame.timeSeconds) || frame.timeSeconds < 0 || frame.timeSeconds > 86400 ||
+            typeof frame.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(frame.sha256) ||
+            (frame.videoTitle !== undefined && (typeof frame.videoTitle !== "string" || frame.videoTitle.length > 180)) ||
+            (frame.videoUrl !== undefined && (typeof frame.videoUrl !== "string" || frame.videoUrl.length > 2048))) {
+          throw new Error("video_research frame evidence failed bounded validation.");
+        }
+        total += frame.dataUrl.length;
+        return { ...frame };
+      });
+      if (total > 2400000) throw new Error("video_research frame evidence exceeds the 2.4 MB limit.");
+    }
+    return { query: query.trim(), targetUrl: targetUrl.trim(), ...(payload.maxVideos === undefined ? {} : { maxVideos: payload.maxVideos }), ...(frameEvidence ? { frameEvidence } : {}) };
   } else if (row.command === "research") {
     exact("query", "targetUrl", "maxPages", "maxTextChars");
     const query = payload.query ?? "";
