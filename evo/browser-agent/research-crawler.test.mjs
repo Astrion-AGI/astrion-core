@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeSearchResultUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
+import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeSearchResultUrl, normalizeTextResearchContent, selectResearchLinks, hasMeaningfulSearchContent } from "./research-crawler.mjs";
 
 test("normalizes HTTPS URLs and removes tracking parameters", () => {
   assert.equal(normalizeResearchUrl("https://example.com/docs?a=1&utm_source=news#section"), "https://example.com/docs?a=1");
@@ -90,6 +90,12 @@ test("classifies access challenges and unavailable sources without disguising th
   assert.equal(classifyResearchAccess({ status: 200, text: "Verify you're not a bot" }), "challenge");
   assert.equal(classifyResearchAccess({ status: 503, text: "Service unavailable" }), "unavailable");
   assert.equal(classifyResearchAccess({ status: 200, text: "A useful article with normal content." }), "accessible");
+});
+
+test("rejects empty or linkless search-engine shells as non-evidence", () => {
+  assert.equal(hasMeaningfulSearchContent({ title: "Example Domain - Search", text: "", links: [] }, "https://www.bing.com/search?q=Example"), false);
+  assert.equal(hasMeaningfulSearchContent({ title: "Search", text: "x".repeat(120), links: [] }, "https://www.bing.com/search?q=Example"), false);
+  assert.equal(hasMeaningfulSearchContent({ title: "Search", text: "x".repeat(120), links: [{ text: "Example documentation", url: "https://example.org/docs" }] }, "https://www.bing.com/search?q=Example"), true);
 });
 
 test("creates a public search seed and preserves an optional direct source", () => {

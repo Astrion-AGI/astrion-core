@@ -208,6 +208,40 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(navigationUrl.origin, "https://example.com");
     assert.equal(navigationUrl.pathname, "/");
     assert.match(navigationResult.page.title, /Example Domain/);
+    const previewResponse = await fetch(base + "/screenshot", { headers: { authorization: "Bearer " + internal } });
+    const previewText = await previewResponse.text();
+    assert.equal(previewResponse.status, 200, previewText);
+    const preview = JSON.parse(previewText);
+    assert.equal(preview.mimeType, "image/jpeg");
+    assert.equal(preview.encoding, "base64");
+    assert.ok(Buffer.from(preview.data, "base64").length > 100 && preview.bytes <= 1_000_000, "The authenticated browser preview must be a bounded viewport image.");
+    assert.equal(preview.url, "https://example.com/");
+
+    const tabsBefore = await fetch(base + "/tabs", { headers: { authorization: "Bearer " + internal } });
+    const initialTabs = await tabsBefore.json();
+    assert.equal(initialTabs.tabs.length, 1);
+    const openTab = await fetch(base + "/tabs/open", {
+      method: "POST", headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://example.org/" })
+    });
+    const openedTabText = await openTab.text();
+    assert.equal(openTab.status, 200, openedTabText);
+    const openedTab = JSON.parse(openedTabText);
+    assert.equal(openedTab.tabs.length, 2);
+    assert.equal(openedTab.tab.active, true);
+    const activateOriginal = await fetch(base + "/tabs/activate", {
+      method: "POST", headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
+      body: JSON.stringify({ tabId: initialTabs.tabs[0].id })
+    });
+    assert.equal(activateOriginal.status, 200);
+    const closeSecond = await fetch(base + "/tabs/close", {
+      method: "POST", headers: { authorization: "Bearer " + internal, "Content-Type": "application/json" },
+      body: JSON.stringify({ tabId: openedTab.tab.id })
+    });
+    const closedTabs = await closeSecond.json();
+    assert.equal(closeSecond.status, 200);
+    assert.equal(closedTabs.tabs.length, 1);
+    assert.equal(closedTabs.tabs[0].id, initialTabs.tabs[0].id, "Closing a background tab must preserve the active browser page.");
     const researchWithoutCsrf = await fetch(base + "/research", {
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json" },
@@ -238,7 +272,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       signal: AbortSignal.timeout(90000),
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
-      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=qiVAppv8mic", maxVideos: 1 })
+      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=YQSrGKi_hFE", maxVideos: 1 })
     });
     const videoResearchText = await videoResearchResponse.text();
     assert.equal(videoResearchResponse.status, 200, videoResearchText);
@@ -248,6 +282,15 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.ok(Array.isArray(videoResearchResult.videos) && Array.isArray(videoResearchResult.frameEvidence));
     assert.ok(videoResearchResult.analysis.status === "disabled_in_test_mode" || videoResearchResult.analysis.status === "insufficient_media", "Automated video smoke tests must never call an external AI provider.");
     assert.ok(videoResearchResult.videos.length === 1 || videoResearchResult.errors.length > 0, "The direct YouTube target must be recorded or have a visible access error.");
+    assert.ok(videoResearchResult.frameEvidence.length > 0 || videoResearchResult.errors.length > 0, "The live video research run must preserve visual evidence or a visible access error when the public platform blocks media.");
+    const thumbnailEvidence = videoResearchResult.frameEvidence.find(item => item.evidenceType === "thumbnail");
+    if (thumbnailEvidence) {
+      assert.equal(thumbnailEvidence.frameCount, 0, "A thumbnail must never be counted as a sampled video frame.");
+      assert.equal(thumbnailEvidence.evidenceCount, 1);
+      assert.deepEqual(thumbnailEvidence.timestampsSeconds, []);
+    }
+    console.log("[video-research-metadata-smoke]", JSON.stringify(videoResearchResult.videos[0] || null));
+    if (videoResearchResult.videos[0]) assert.match(videoResearchResult.videos[0].title, /Asphalt|YouTube video/i, "The public Asphalt gameplay reference should resolve through player or oEmbed metadata.");
     if (videoResearchResult.videos[0]?.accessStatus === "accessible") {
       assert.notEqual(videoResearchResult.videos[0].title, "YouTube", "An accessible YouTube video should expose its real title, not only the site shell.");
     }
@@ -255,8 +298,8 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       discovery: videoResearchResult.discovery,
       videos: videoResearchResult.videos.map(video => ({
         platform: video.platform, kind: video.kind, title: video.title,
-        channel: video.channel, accessStatus: video.accessStatus,
-        transcriptStatus: video.transcriptStatus, frameTimestamps: video.frameTimestamps
+        channel: video.channel, accessStatus: video.accessStatus, metadataStatus: video.metadataStatus,
+        transcriptStatus: video.transcriptStatus, frameSource: video.frameSource, frameTimestamps: video.frameTimestamps
       })),
       transcripts: videoResearchResult.transcripts.length,
       frameEvidence: videoResearchResult.frameEvidence,

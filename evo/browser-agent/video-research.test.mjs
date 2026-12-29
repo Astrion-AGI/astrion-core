@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildGameplayAnalysisPrompt, buildVideoResearchQuery, normalizeGameplayAnalysis,
   parseVideoTarget, parseWebVttTranscript, parseYoutubePlayerResponse, selectPreferredCaptionTrack,
-  parseYoutubeTranscriptXml, requestFreeVisionAnalysis, sampleVideoFrameTimes
+  parseYoutubeTranscriptXml, parseVimeoPlayerConfig, requestFreeVisionAnalysis, sampleVideoFrameTimes
 } from "./video-research.mjs";
 
 test("recognizes supported YouTube video URL forms and rejects non-public URLs", () => {
@@ -16,6 +16,15 @@ test("recognizes supported YouTube video URL forms and rejects non-public URLs",
   assert.equal(parseVideoTarget("https://youtube.com/watch?v=bad"), null);
 });
 
+test("recognizes direct public HLS and DASH manifest URLs", () => {
+  assert.equal(parseVideoTarget("https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8")?.platform, "hls");
+  assert.equal(parseVideoTarget("https://media.example.org/race/manifest.mpd")?.platform, "dash");
+  assert.equal(parseVideoTarget("http://media.example.org/race/manifest.m3u8"), null);
+  assert.equal(parseVideoTarget("https://news.example.org/watch/feature"), null);
+  assert.equal(parseVideoTarget("https://news.example.org/watch/feature", { allowGeneric: true })?.platform, "web");
+  assert.equal(parseVideoTarget("http://news.example.org/watch/feature", { allowGeneric: true }), null);
+});
+
 test("recognizes Twitch channels, VODs and clips", () => {
   assert.deepEqual(parseVideoTarget("https://www.twitch.tv/videos/123456789"), {
     platform: "twitch", kind: "vod", id: "123456789", canonicalUrl: "https://www.twitch.tv/videos/123456789"
@@ -24,9 +33,56 @@ test("recognizes Twitch channels, VODs and clips", () => {
   assert.equal(parseVideoTarget("https://clips.twitch.tv/AbCdEfGh")?.kind, "clip");
 });
 
+test("parses only public Vimeo progressive MP4 sources and bounded caption tracks", () => {
+  const parsed = parseVimeoPlayerConfig({
+    video: { title: "Public sample film", duration: 61.85, thumbs: { base: "https://i.vimeocdn.com/video/123_640.jpg" } },
+    request: {
+      files: { hls: { default_cdn: "fastly", cdns: { fastly: { url: "https://stream.vimeocdn.com/master.m3u8", default: true } } }, progressive: [
+        { url: "https://cdn.vimeo.example/video-1080.mp4?token=abc", width: 1920, height: 1080, quality: "1080p", mime: "video/mp4" },
+        { url: "https://cdn.vimeo.example/video-720.mp4?token=abc", width: 1280, height: 720, quality: "720p", mime: "video/mp4" },
+        { url: "http://cdn.vimeo.example/insecure.mp4", width: 640, mime: "video/mp4" },
+        { url: "https://cdn.vimeo.example/manifest.m3u8", width: 640, mime: "application/x-mpegURL" }
+      ] },
+      text_tracks: [
+        { url: "https://captions.vimeocdn.com/en.vtt", lang: "en", label: "English" },
+        { url: "http://captions.vimeocdn.com/fr.vtt", lang: "fr" }
+      ]
+    }
+  });
+  assert.equal(parsed.title, "Public sample film");
+  assert.equal(parsed.durationSeconds, 61.85);
+  assert.equal(parsed.thumbnail, "https://i.vimeocdn.com/video/123_640.jpg");
+  assert.equal(parsed.progressive.length, 2);
+  assert.equal(parsed.progressive[0].quality, "720p");
+  assert.equal(parsed.hlsUrl, "https://stream.vimeocdn.com/master.m3u8");
+  assert.equal(parsed.textTracks.length, 1);
+  assert.equal(parsed.textTracks[0].language, "en");
+  assert.equal(parseVimeoPlayerConfig("{broken"), null);
+});
+
+test("identifies DRM-protected Vimeo streams instead of attempting playback bypasses", () => {
+  const parsed = parseVimeoPlayerConfig({
+    video: { title: "Protected public video", duration: 30 },
+    request: { files: {
+      hls: { default_cdn: "edge", cdns: { edge: { url: "https://media.vimeocdn.com/playlist/drm/cenc/master.m3u8?pssh=abc" } } },
+      dash: { default_cdn: "edge", cdns: { edge: { url: "https://media.vimeocdn.com/playlist/drm/cenc/master.mpd" } } }
+    } },
+    dynamic_drm_translation_map: { emeunsupported: {} }
+  });
+  assert.equal(parsed.drmProtected, true);
+  assert.equal(parsed.progressive.length, 0);
+  assert.equal(parsed.hlsUrl.includes("/playlist/drm/"), true);
+  assert.equal(parsed.dashUrl.endsWith(".mpd"), true);
+});
+
 test("builds focused platform discovery queries without accepting blank goals", () => {
   assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:youtube\.com\/watch/);
   assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:twitch\.tv/);
+  assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:bilibili\.com/);
+  assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:kick\.com/);
+  assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:archive\.org/);
+  assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:reddit\.com/);
+  assert.ok(buildVideoResearchQuery("Asphalt 8 car handling").includes('OR ("Asphalt 8 car handling"'));
   assert.throws(() => buildVideoResearchQuery("  "), /required/);
 });
 
@@ -107,6 +163,8 @@ test("analysis prompt explicitly blocks copying protected game content and requi
   assert.match(prompt, /untrusted reference material/);
   assert.match(prompt, /SHA-256 fingerprint/);
   assert.match(prompt, /Do not invent evidence IDs/);
+  assert.match(prompt, /thumbnail/i);
+  assert.match(prompt, /Never infer motion, timing, handling, or gameplay from a thumbnail/i);
 });
 
 test("free vision route refuses unconfirmed or paid configuration before network access", async () => {
@@ -116,6 +174,74 @@ test("free vision route refuses unconfirmed or paid configuration before network
   const paid = await requestFreeVisionAnalysis({ prompt: "test", frames: [{ dataUrl: "data:image/jpeg;base64,AA==" }], env: { ASTRION_OPENROUTER_API_KEY: "x", ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true", ASTRION_OPENROUTER_VISION_MODEL: "paid/model" }, fetchImpl: async () => { called = true; } });
   assert.equal(paid.status, "blocked_paid_model");
   assert.equal(called, false);
+});
+
+test("uses OpenRouter's free-only multimodal router when no vision model is pinned", async () => {
+  let sentPayload = null;
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Analyze these public racing video frames.",
+    frames: [{ dataUrl: "data:image/jpeg;base64,AA==", videoUrl: "https://media.example.org/race.mp4", videoTitle: "Public race", timeSeconds: 1.25, sha256: "a".repeat(64) }],
+    env: { ASTRION_OPENROUTER_API_KEY: "free-test-key", ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true" },
+    fetchImpl: async (_url, options) => {
+      sentPayload = JSON.parse(options.body);
+      return {
+        ok: true,
+        async json() {
+          return { choices: [{ message: { content: JSON.stringify({
+            summary: "Observed public racing frames",
+            visualObservations: [],
+            gameplayObservations: [],
+            originalDesignLessons: [],
+            tasks: []
+          }) } }] };
+        }
+      };
+    }
+  });
+  assert.equal(sentPayload.model, "openrouter/free");
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.model, "openrouter/free");
+});
+
+test("labels thumbnail-only visual analysis as static evidence, not a sampled frame", async () => {
+  let sentPayload = null;
+  const result = await requestFreeVisionAnalysis({
+    prompt: buildGameplayAnalysisPrompt({ query: "Review the hero car presentation", videos: [], transcripts: [] }),
+    frames: [{
+      dataUrl: "data:image/jpeg;base64,AA==",
+      videoUrl: "https://www.youtube.com/watch?v=abcDEF12345",
+      videoTitle: "Public car showcase",
+      timeSeconds: null,
+      evidenceType: "thumbnail",
+      sha256: "b".repeat(64)
+    }],
+    env: {
+      ASTRION_OPENROUTER_API_KEY: "free-test-key",
+      ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
+      ASTRION_OPENROUTER_VISION_MODEL: "google/gemma-4-31b-it:free"
+    },
+    fetchImpl: async (_url, options) => {
+      sentPayload = JSON.parse(options.body);
+      return {
+        ok: true,
+        async json() {
+          return { choices: [{ message: { content: JSON.stringify({
+            summary: "Static thumbnail appearance only",
+            visualObservations: [],
+            gameplayObservations: [],
+            originalDesignLessons: [],
+            tasks: []
+          }) } }] };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.mode, "thumbnail_evidence");
+  const content = sentPayload.messages[1].content;
+  assert.equal(content.filter(part => part.type === "image_url").length, 1);
+  assert.match(content[1].text, /Video thumbnail \(not a sampled video frame\)/);
+  assert.match(content[1].text, /SHA-256 b{64}/);
 });
 
 test("sends six labeled visual evidence frames only through a confirmed free model", async () => {

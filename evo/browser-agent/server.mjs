@@ -17,6 +17,8 @@ import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
+import { createBrowserTabManager } from "./tab-manager.mjs";
+import { captureBrowserPreview } from "./browser-preview.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
@@ -54,6 +56,22 @@ let pinnedProxy;
 let stopped = false;
 let browserInitialization;
 const websocketGuardedPages = new WeakSet();
+function guardBrowserPage(targetPage) {
+  if (!websocketGuardedPages.has(targetPage)) {
+    blockPageWebSockets(targetPage);
+    websocketGuardedPages.add(targetPage);
+    targetPage.on("close", () => { if (page === targetPage) page = undefined; });
+  }
+  return targetPage;
+}
+const browserTabs = createBrowserTabManager({
+  getContext: () => context,
+  getActivePage: () => page,
+  setActivePage: nextPage => { page = nextPage; },
+  validateUrl: validatePublicUrl,
+  assertPublicResolution,
+  guardPage: guardBrowserPage
+});
 let githubAppClient;
 let codespacesClient;
 function getCodespacesClient() {
@@ -154,12 +172,7 @@ async function ensureBrowser() {
       });
     }
     page = page && !page.isClosed() ? page : (context.pages()[0] || await context.newPage());
-    if (!websocketGuardedPages.has(page)) {
-      blockPageWebSockets(page);
-      websocketGuardedPages.add(page);
-      const activePage = page;
-      activePage.on("close", () => { if (page === activePage) page = undefined; });
-    }
+    guardBrowserPage(page);
     stopped = false;
   })();
   try {
@@ -527,6 +540,33 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { page: await inspect() });
     }
     if (req.url === "/inspect" && req.method === "GET") { await ensureBrowser(); return json(res, 200, { page: await inspect() }); }
+    if (req.url === "/screenshot" && req.method === "GET") {
+      await ensureBrowser();
+      const preview = await captureBrowserPreview(page, { maxBytes: 1_000_000, quality: 58 });
+      return json(res, 200, { ...preview, url: page.url() });
+    }
+    if (req.url === "/tabs" && req.method === "GET") { await ensureBrowser(); return json(res, 200, { tabs: await browserTabs.list() }); }
+    if (req.url === "/tabs/open" && req.method === "POST") {
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => key !== "url") || typeof input.url !== "string") throw new Error("Open tab accepts only one public HTTPS url.");
+      await ensureBrowser();
+      const tab = await browserTabs.open(input.url);
+      return json(res, 200, { tab, tabs: await browserTabs.list(), page: await inspect() });
+    }
+    if (req.url === "/tabs/activate" && req.method === "POST") {
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => key !== "tabId") || typeof input.tabId !== "string") throw new Error("Activate tab accepts only a tabId.");
+      await ensureBrowser();
+      await browserTabs.activate(input.tabId);
+      return json(res, 200, { tabs: await browserTabs.list(), page: await inspect() });
+    }
+    if (req.url === "/tabs/close" && req.method === "POST") {
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => key !== "tabId") || typeof input.tabId !== "string") throw new Error("Close tab accepts only a tabId.");
+      await ensureBrowser();
+      const tabs = await browserTabs.close(input.tabId);
+      return json(res, 200, { tabs, page: await inspect() });
+    }
     if (req.url === "/research" && req.method === "POST") {
       const input = await body(req);
       if (!input || typeof input !== "object" || Array.isArray(input) ||

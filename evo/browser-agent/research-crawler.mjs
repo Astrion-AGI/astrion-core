@@ -94,6 +94,12 @@ export function classifyResearchAccess({ status = 200, text = "" } = {}) {
   return "accessible";
 }
 
+export function hasMeaningfulSearchContent(snapshot, currentUrl) {
+  const text = String(snapshot?.text || "").replace(/\\s+/g, " ").trim();
+  if (text.length < 80 || !currentUrl) return false;
+  return selectResearchLinks(snapshot?.links, currentUrl, new Set(), 20, true).length > 0;
+}
+
 export function buildResearchSeeds(targetUrl, researchQuery) {
   const seeds = [];
   const query = String(researchQuery || "").trim().slice(0, 300);
