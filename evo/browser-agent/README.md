@@ -180,3 +180,10 @@ Authenticated API routes: `GET /coordinator/status`, `GET /coordinator/history`,
 ## Video gameplay research core (staged)
 
 The isolated `video-research.mjs` and `video-research-session.mjs` modules provide bounded public-video metadata, caption/transcript extraction, timestamped frame sampling, structured gameplay observations and hypotheses, controlled-experiment proposals, original task drafts, and SHA-256 evidence fingerprints. Optional vision analysis requires explicit free-tier confirmation and has no paid fallback. This core is not yet exposed through the browser server or dashboard; integration is a separate validated step.
+
+
+## Authenticated local browser bridge (Chrome/Edge)
+
+The optional Manifest V3 extension connects to the local E.V.O. service at `http://127.0.0.1:41739`. It uses the browser's active authenticated YouTube tab; it never exports cookies, reads passwords, or automates sign-in. Pair it from the local E.V.O. dashboard using a one-use code (five-minute expiry), then enter that code in the extension popup. Pairing issues a 12-hour token scoped to the bounded `POST /video-research` frame-evidence route. Revoke all extension tokens from the dashboard at any time; restarting E.V.O. also invalidates in-memory tokens.
+
+Capture is user-initiated, limited to six screenshots from the currently active YouTube watch tab, and requires the video to already be playing. The extension refuses platform verification challenges, tab switches, paused media, and missing video elements. It submits only resized JPEG frames, SHA-256 hashes, visible video URL/title and media timestamps. Close sensitive windows/notifications before capture because screenshots represent the visible tab. Optional vision-provider processing remains subject to ASTRION's configured free-tier confirmation and Guardian policy. Chrome/Edge desktop only; Chrome on Android does not support desktop extensions; use the separate Android MediaProjection companion there.
