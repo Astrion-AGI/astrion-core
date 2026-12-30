@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
-import { cp, mkdir, readFile, rename, stat, lstat, writeFile, readdir } from "node:fs/promises";
+import { cp, mkdir, readFile, rename, stat, lstat, writeFile, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { validateCodeTask, validateCodeBranch, CODE_AGENT_LIMITS } from "./write-policy.mjs";
+import { runUntrustedTestsInSandbox } from "./test-sandbox.mjs";
 
 const execFile = promisify(execFileCallback);
 const ROOT = path.resolve(process.env.ASTRION_WORKSPACE_ROOT || path.join(path.dirname(new URL(import.meta.url).pathname), "../.."));
@@ -224,35 +225,93 @@ async function prepareBrowserAgentDependencies(directory) {
   return { source: "existing-codespace-dependencies", copied: true, packages: requiredPackages };
 }
 
-export async function runWorkspaceTests({ taskId, suite }) {
+export async function runWorkspaceTests({ taskId, suite, signal }) {
+  if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error("Engineering task lease was lost.");
   const directory = taskDirectory(taskId);
-  if (!["code-agent", "browser-agent"].includes(suite)) throw new Error("Only the code-agent and browser-agent test suites are allowed.");
-  const testDirectory = path.join(directory, "evo", suite);
+  const suites = {
+    "code-agent": { relative: "evo/code-agent", dependencies: false },
+    "browser-agent": { relative: "evo/browser-agent", dependencies: true },
+    product: { relative: "product", dependencies: false },
+    prototype: { relative: "prototype", dependencies: false }
+  };
+  const selected = suites[suite];
+  if (!selected) throw new Error("Only fixed code-agent, browser-agent, product and prototype test suites are allowed.");
+  const testDirectory = path.join(directory, selected.relative);
   const entries = await readdir(testDirectory, { withFileTypes: true });
   const files = entries.filter(entry => entry.isFile() && entry.name.endsWith(".test.mjs"))
-    .map(entry => path.join("evo", suite, entry.name)).sort();
+    .map(entry => path.join(selected.relative, entry.name)).sort();
   if (!files.length) throw new Error("No approved test files were found for this suite.");
   const startedAt = Date.now();
   let dependencySetup = null;
   try {
-    if (suite === "browser-agent") {
+    if (selected.dependencies) {
       dependencySetup = await prepareBrowserAgentDependencies(directory);
     }
-    const testEnv = { ...process.env };
-    delete testEnv.NODE_TEST_CONTEXT;
-    const result = await execFile(process.execPath, ["--test", ...files], {
-      cwd: directory, env: testEnv, timeout: suite === "browser-agent" ? 180_000 : 60_000,
-      maxBuffer: MAX_OUTPUT, encoding: "utf8", windowsHide: true
+    const result = await runUntrustedTestsInSandbox({
+      sourceDirectory: directory,
+      taskId,
+      testFiles: files,
+      nodePath: process.execPath,
+      timeoutMs: suite === "browser-agent" ? 180_000 : 60_000,
+      signal
     });
-    return { taskId, suite, passed: true, durationMs: Date.now() - startedAt, dependencySetup, output: (result.stdout + result.stderr).slice(-MAX_OUTPUT) };
+    if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error("Engineering task lease was lost.");
+    return {
+      taskId, suite, passed: result.passed, durationMs: Date.now() - startedAt, dependencySetup,
+      exitCode: result.exitCode, timedOut: result.timedOut,
+      sandboxed: result.sandboxed, testIdentity: result.identity, network: result.network,
+      output: (result.stdout + result.stderr + (result.error ? "\n" + result.error : "")).slice(-MAX_OUTPUT)
+    };
   } catch (error) {
+    if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : error;
     return { taskId, suite, passed: false, durationMs: Date.now() - startedAt, dependencySetup,
       exitCode: Number.isInteger(error.code) ? error.code : null,
-      timedOut: error.killed || error.signal === "SIGTERM",
+      timedOut: error.killed || error.signal === "SIGTERM", sandboxed: false, testIdentity: null, network: null,
       output: String((error.stdout || "") + (error.stderr || "") + "\n" + (error.message || "")).slice(-MAX_OUTPUT) };
   }
 }
 
+
+export async function removeWorkspaceTask({ taskId }) {
+  const directory = taskDirectory(taskId);
+  let info;
+  try { info = await lstat(directory); }
+  catch (error) {
+    if (error.code === "ENOENT") return { removed: false, taskId };
+    throw error;
+  }
+  if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("Refusing to remove an unsafe E.V.O. workspace path.");
+  const branch = await git(directory, ["branch", "--show-current"]);
+  if (branch && !/^evo\/task-[a-z0-9][a-z0-9-]{0,47}$/.test(branch)) {
+    throw new Error("Refusing to remove a worktree outside the E.V.O. task-branch namespace.");
+  }
+  await git(ROOT, ["worktree", "remove", "--force", directory], 30_000);
+  await git(ROOT, ["worktree", "prune"]);
+  if (branch) await git(ROOT, ["branch", "-D", branch]);
+  await rm(directory, { recursive: true, force: true });
+  return { removed: true, taskId, branch: branch || null };
+}
+
+
+export async function removeWorkspaceTask({ taskId }) {
+  const directory = taskDirectory(taskId);
+  let info;
+  try { info = await lstat(directory); }
+  catch (error) {
+    if (error.code === "ENOENT") return { removed: false, taskId };
+    throw error;
+  }
+  if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("Refusing to remove an unsafe E.V.O. workspace path.");
+  const branch = await git(directory, ["branch", "--show-current"]);
+  if (!branch || !/^evo\\/task-[a-z0-9][a-z0-9-]{0,47}$/.test(branch)) {
+    throw new Error("Refusing to remove a worktree outside the E.V.O. task-branch namespace.");
+  }
+  await git(ROOT, ["worktree", "remove", "--force", directory], 30_000);
+  await git(ROOT, ["worktree", "prune"]);
+  await git(ROOT, ["branch", "-D", branch]);
+  await rm(directory, { recursive: true, force: true });
+  return { removed: true, taskId, branch };
+}
 
 export async function applyWorkspaceTaskChanges({ taskId, task, approval, requestedBy }) {
   const validated = validateCodeTask(task);
