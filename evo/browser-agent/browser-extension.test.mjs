@@ -30,7 +30,7 @@ test("extension never reads cookies, credentials, local storage or sign-in field
   const source = files.join("\n");
   assert.doesNotMatch(source, /chrome\.cookies|document\.cookie|localStorage|sessionStorage|password|passwd|credential/i);
   assert.match(source, /captureVisibleTab/);
-  assert.match(source, /SHA-256/);
+  assert.match(source, /sha256/);
 });
 
 test("frame uploads use the scoped bearer token and the active YouTube URL", async () => {
