@@ -85,9 +85,9 @@ test("creates an inactive, provenance-linked skill proposal from Data Factory ev
   assert.equal(verifyKnowledgeSkillProposal(Object.fromEntries(Object.entries(item).reverse())), true);
 });
 
-test("requires independent review and keeps approval separate from execution", () => {
+test("requires independent review and keeps approval separate from execution", async () => {
   const item = proposal();
-  assert.throws(() => reviewKnowledgeSkillProposal(item, {
+  await assert.rejects(reviewKnowledgeSkillProposal(item, {
     reviewerId: "founder-owner", verdict: "approve_for_owner_review", expectedProposalSha256: item.proposalSha256
   }), /independent/);
   const receipt = {
@@ -102,19 +102,19 @@ test("requires independent review and keeps approval separate from execution", (
     reviewerId: "guardian-reviewer", verdict: "approve_for_owner_review",
     expectedProposalSha256: item.proposalSha256
   }), /verified independent GUARDIAN receipt/);
-  const review = reviewKnowledgeSkillProposal(item, {
+  const review = await reviewKnowledgeSkillProposal(item, {
     reviewerId: "guardian-reviewer", verdict: "approve_for_owner_review",
     expectedProposalSha256: item.proposalSha256, guardianReceipt: receipt, verifyGuardianReceipt
   });
   assert.equal(review.status, "awaiting_owner_approval");
   assert.equal(review.executionAllowed, false);
   assert.equal(review.guardianReceiptSha256, receipt.receiptSha256);
-  assert.throws(() => reviewKnowledgeSkillProposal(item, {
+  await assert.rejects(reviewKnowledgeSkillProposal(item, {
     reviewerId: "guardian-reviewer", verdict: "approve_for_owner_review",
     expectedProposalSha256: item.proposalSha256, guardianReceipt: { ...receipt, proposalSha256: "0".repeat(64) },
     verifyGuardianReceipt
   }), /verified independent GUARDIAN receipt/);
-  assert.throws(() => reviewKnowledgeSkillProposal(item, {
+  await assert.rejects(reviewKnowledgeSkillProposal(item, {
     reviewerId: "guardian-reviewer", verdict: "approve_for_owner_review",
     expectedProposalSha256: "0".repeat(64), guardianReceipt: receipt, verifyGuardianReceipt
   }), /unchanged/);
