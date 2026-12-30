@@ -235,7 +235,7 @@ DECLARE
   v_retry_command uuid;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
-  PERFORM set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+  PERFORM set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
   v_command := public.evo_enqueue_workspace_command(
     'dmp_start',jsonb_build_object('sprintId','integration-sprint-0001')
   );
