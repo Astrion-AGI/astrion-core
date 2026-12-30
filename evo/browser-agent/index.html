@@ -86,7 +86,7 @@ function prepareVideoTaskReview(){
   $("coordDomain").value="racing";
   $("coordObjective").value="Independently evaluate E.V.O. gameplay evidence, testable hypotheses, controlled experiment proposals and original ASTRION Racing engineering tasks. Reject unsupported claims; prioritize measurable Android-safe improvements.";
   const sections=[];
-  if(latestVideoResearch?.lecture?.text)sections.push("TIMESTAMPED VIE LECTURE (capture offsets are not player timestamps):\\n"+latestVideoResearch.lecture.text.slice(0,6000));
+  if(latestVideoResearch?.lecture?.text)sections.push("TIMESTAMPED VIE LECTURE (capture offsets are not player timestamps):\n"+latestVideoResearch.lecture.text.slice(0,6000));
   if((analysis.visualObservations||[]).length)sections.push("OBSERVED VISUAL EVIDENCE:\n"+analysis.visualObservations.map((item,index)=>(index+1)+". "+item).join("\n"));
   if((analysis.gameplayObservations||[]).length)sections.push("OBSERVED GAMEPLAY EVIDENCE:\n"+analysis.gameplayObservations.map((item,index)=>(index+1)+". "+item).join("\n"));
   if(hypotheses.length)sections.push("TESTABLE HYPOTHESES (predictions, not facts):\n"+hypotheses.map((item,index)=>"H"+(index+1)+": "+item.claim+"\nReasoning: "+item.reasoning+"\nPrediction: "+item.prediction+"\nMeasurement: "+item.measurement+"\nEvidence: "+item.evidence.join("; ")+"\nConfidence: "+item.confidence).join("\n\n"));
