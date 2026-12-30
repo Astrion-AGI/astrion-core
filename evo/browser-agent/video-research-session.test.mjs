@@ -153,6 +153,49 @@ test("discovers a public Twitch channel without assuming that it has a playable 
   assert.equal(result.analysis.status, "insufficient_media");
 });
 
+test("stops on YouTube verification challenge without attempting playback", async () => {
+  const targetUrl = "https://www.youtube.com/watch?v=abcDEF12345";
+  const makePage = url => ({
+    url() { return url; },
+    async goto(nextUrl) { url = nextUrl; return { status: () => 200 }; },
+    async waitForTimeout() {},
+    async evaluate() {
+      return {
+        title: "YouTube",
+        description: "",
+        image: "",
+        siteName: "YouTube",
+        playerResponse: null,
+        tracks: [],
+        bodyText: "Sign in to confirm you're not a bot",
+        playerErrorText: "",
+        videoState: null
+      };
+    },
+    frames() { return []; },
+    async close() {}
+  });
+  const pages = [makePage(targetUrl), makePage("about:blank")];
+  const result = await runVideoResearchSession({
+    context: { async newPage() { return pages.shift(); } },
+    targetUrl,
+    maxVideos: 1,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {},
+    env: {},
+    discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
+  });
+  assert.equal(result.videos.length, 1);
+  assert.equal(result.videos[0].accessStatus, "platform_verification_required");
+  assert.equal(result.videos[0].frameCaptureStatus, "blocked_by_platform_challenge");
+  assert.equal(result.videos[0].playbackObservation, undefined);
+  assert.equal(result.videoIntelligence.playbackObserved, false);
+  assert.equal(result.videoIntelligence.visualFramesCaptured, 0);
+  assert.equal(result.analysis.status, "insufficient_media");
+  assert.match(result.errors[0].error, /did not bypass the challenge/);
+});
+
 test("caption redirects stay within YouTube or Twitch platform domains", () => {
   assert.equal(isAllowedCaptionRedirect("www.youtube.com", "youtube.com"), true);
   assert.equal(isAllowedCaptionRedirect("youtube.com", "www.youtube.com"), true);
