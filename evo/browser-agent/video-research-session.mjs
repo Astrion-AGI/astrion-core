@@ -132,17 +132,31 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
     : [];
   const hypotheses = Array.isArray(analysisContent.hypotheses) ? analysisContent.hypotheses : [];
   const experiments = Array.isArray(analysisContent.experimentProposals) ? analysisContent.experimentProposals : [];
+  const coverageRecords = videos.map(video => {
+    const timestamps = Array.isArray(video.frameTimestamps) ? video.frameTimestamps : [];
+    const playback = video.playbackObservation || {};
+    return "• " + String(video.title || "Untitled video") +
+      ": playback=" + String(playback.status || "not_observed") +
+      ", advanced=" + Number(playback.advancedSeconds || 0).toFixed(2) + "s" +
+      ", decoded samples=" + timestamps.length +
+      (timestamps.length ? " at " + timestamps.map(value => Number(value).toFixed(2) + "s").join(", ") : "") +
+      ", transcript=" + String(video.transcriptStatus || "not_available") + ".";
+  });
   const lecture = [
     "ASTRION VIE — timestamped sampled-video lecture",
     "Coverage: bounded sampled frames; continuous review of the full video is not verified.",
     ...videos.map(video => "Source: " + String(video.title || "Untitled video") + " (" + String(video.url || "") + ")."),
+    ...(coverageRecords.length ? ["\nCapture and transcript coverage by source", ...coverageRecords] : []),
     ...(summary ? ["\nLecture summary", summary] : []),
     ...(gameplayObservations.length ? ["\nGameplay observations", ...gameplayObservations.map(item => "• " + item)] : []),
     "\nTimestamped visual and transcript evidence",
     ...timeline.map(event => {
       const sourceTitle = videos.find(video => video.url === event.videoUrl)?.title || "Video";
       return "[" + Number(event.timestampSeconds).toFixed(2) + "s] " +
-        (event.type === "visual" ? "Visual — " + sourceTitle + ": " : "Transcript (" + String(event.language || "unknown") + ") — " + sourceTitle + ": ") +
+        (event.type === "visual" ? "Visual — " + sourceTitle + " (" +
+          String(frames.find(frame => frame.sha256 === event.sha256)?.width || "unknown") + "×" +
+          String(frames.find(frame => frame.sha256 === event.sha256)?.height || "unknown") + "): " :
+          "Transcript (" + String(event.language || "unknown") + ") — " + sourceTitle + ": ") +
         event.text + (event.sha256 ? " [SHA-256 " + event.sha256 + "]" : "");
     }),
     ...(designLessons.length ? ["\nOriginal design lessons (interpretations)", ...designLessons.map(item => "• " + item)] : []),
