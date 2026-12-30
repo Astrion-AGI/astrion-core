@@ -365,7 +365,7 @@ test("DMP protocol accepts exactly four independently scoped Mission-B workstrea
     dmpDescriptor("dmp-evo", "engineering"),
     { ...dmpDescriptor("dmp-data"), paths: ["evo/browser-agent/research-session.mjs"] },
     { ...dmpDescriptor("dmp-kse"), paths: ["evo/code-agent/astrion-agent-registry.mjs"] },
-    { ...dmpDescriptor("dmp-vie"), paths: ["evo/browser-agent/video-research-session.mjs"] }
+    { ...dmpDescriptor("dmp-vie"), paths: ["evo/browser-agent/video-research-session.mjs"], dependencies: ["dmp-kse-sprint-task"] }
   ];
   const payload = {
     sprintId: "dmp-four-protocol-001",
@@ -379,6 +379,7 @@ test("DMP protocol accepts exactly four independently scoped Mission-B workstrea
   assert.equal(valid.maxConcurrency, 5);
   assert.equal(valid.agentImprovements.length, 4);
   assert.equal(valid.agentImprovement.sprintTaskId, agentImprovements[0].sprintTaskId);
+  assert.deepEqual(valid.agentImprovements[3].dependencies, ["dmp-kse-sprint-task"]);
   assert.throws(() => validateControlCommand({
     command: "dmp_start", requested_by,
     payload: { ...payload, agentImprovements: agentImprovements.slice(0, 3) }
