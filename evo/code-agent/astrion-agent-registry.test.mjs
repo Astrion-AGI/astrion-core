@@ -19,7 +19,8 @@ test("live registry lists E.V.O. as the only implemented agent and skips documen
   assert.ok(registry.agents.find(agent => agent.role === "EVO").capabilities.includes("sentry_supervised_continuous_worker"));
   const selection = selectNextAgentImprovement(registry);
   assert.equal(selection.selected.role, "EVO");
-  assert.deepEqual(selection.skipped.map(item => item.role).sort(), [...ASTRION_RUNTIME_AGENT_POLICY.documentedOnlyRoles].sort());
+  assert.deepEqual(selection.skipped.map(item => item.role).sort(), [...ASTRION_RUNTIME_AGENT_POLICY.documentedOnlyRoles, "ORCHESTRATOR"].sort());
+  assert.equal(selection.skipped.find(item => item.role === "ORCHESTRATOR").reason, "implemented_not_runnable");
 });
 
 test("registry distinguishes implemented-but-unavailable E.V.O. from documented-only roles", () => {
