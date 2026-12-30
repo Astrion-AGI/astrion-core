@@ -112,6 +112,8 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.ok(dashboardScript, "dashboard must contain its inline controller script");
     assert.doesNotThrow(() => new Script(dashboardScript), "dashboard JavaScript must parse before it is served");
     assert.match(dashboardText, /ASTRION \/ E\.V\.O\./);
+    assert.match(dashboardText, /getDisplayMedia/, "VIE should expose a user-controlled video-tab capture fallback");
+    assert.match(dashboardText, /timestampKind/, "The dashboard must distinguish capture offsets from player timestamps");
     assert.equal(dashboard.headers.get("set-cookie"), null, "anonymous visitors must not receive a session");
     const loginCsrf = dashboardText.match(/const LOGIN_CSRF_TOKEN="([a-f0-9]{64})"/)?.[1];
     assert.ok(loginCsrf, "dashboard must receive a fresh pre-login CSRF token");
@@ -288,6 +290,9 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(frameResult.videos[0].url, "https://www.youtube.com/watch?v=abcDEF12345");
     assert.equal(frameResult.videoIntelligence.playbackSecondsObserved, 0, "screen capture must not claim player-time playback");
     assert.equal(frameResult.videoIntelligence.captureSecondsObserved, 3);
+    assert.equal(frameResult.videoIntelligence.visualFramesCaptured, 1);
+    assert.equal(frameResult.videos[0].timestampKind, "capture_offset");
+    assert.equal(frameResult.tasks.length, 0, "test mode must not invent vision-generated task drafts");
     assert.equal(frameResult.analysisStatus, "disabled_in_test_mode", "Mobile frame tests must never call an external AI provider.");
 
     assert.match(researchResult.pages[0].contentSha256, /^[a-f0-9]{64}$/);
