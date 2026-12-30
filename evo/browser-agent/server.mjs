@@ -606,6 +606,9 @@ const server = http.createServer(async (req, res) => {
           if (bytes.length > 400000 || (!jpeg && !png) || crypto.createHash("sha256").update(bytes).digest("hex") !== frame.sha256.toLowerCase()) throw new Error("Frame evidence image signature, hash or size did not match.");
           return { ...frame, width: Number(frame.width) || null, height: Number(frame.height) || null };
         });
+        if (frames.length > 1 && new Set(frames.map(frame => frame.sha256.toLowerCase())).size < 2) {
+          throw new Error("At least two distinct captured frames are required.");
+        }
         if (totalFrameChars > 2400000) throw new Error("Frame evidence exceeds the 2.4 MB limit.");
         const now = Date.now();
         while (frameAnalysisRequests.length && frameAnalysisRequests[0] < now - 60_000) frameAnalysisRequests.shift();
