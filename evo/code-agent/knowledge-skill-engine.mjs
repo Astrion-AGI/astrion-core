@@ -1,10 +1,42 @@
-import { parsePublicHttpsUrl } from "../browser-agent/remote-policy.mjs";
+import { isIP } from "node:net";
 import { verifyEvidenceRecord } from "../browser-agent/data-factory.mjs";
 import { createHash } from "node:crypto";
 
 const ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const HASH = /^[a-f0-9]{64}$/;
 const ROLES = new Set(["observer", "analyst", "builder", "reviewer"]);
+
+function parseKnowledgeHttpsUri(raw) {
+  let url;
+  try { url = new URL(raw); } catch { throw new Error("Knowledge source URI is invalid."); }
+  if (url.protocol !== "https:" || url.username || url.password) throw new Error("Knowledge sources must use public HTTPS URLs without embedded credentials.");
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host || host === "localhost" || [".localhost", ".local", ".internal", ".test"].some(suffix => host.endsWith(suffix))) {
+    throw new Error("Knowledge sources must use public HTTPS URLs without embedded credentials.");
+  }
+  const family = isIP(host);
+  if (family === 4) {
+    const octets = host.split(".").map(Number);
+    const [a, b] = octets;
+    if (a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+        (a === 100 && b >= 64 && b <= 127) || a >= 224 ||
+        (a === 192 && b === 0) || (a === 192 && b === 0 && octets[2] === 2) ||
+        (a === 198 && (b === 18 || b === 19 || b === 51)) ||
+        (a === 203 && b === 0 && octets[2] === 113)) {
+      throw new Error("Knowledge sources must use public HTTPS URLs without embedded credentials.");
+    }
+  } else if (family === 6) {
+    const lower = host.toLowerCase();
+    if (lower === "::" || lower === "::1" || lower.startsWith("fc") || lower.startsWith("fd") ||
+        lower.startsWith("fe8") || lower.startsWith("fe9") || lower.startsWith("fea") ||
+        lower.startsWith("feb") || lower.startsWith("ff") || lower.startsWith("2001:db8") ||
+        lower.startsWith("::ffff:")) {
+      throw new Error("Knowledge sources must use public HTTPS URLs without embedded credentials.");
+    }
+  }
+  return url;
+}
 
 function required(value, label, max = 500) {
   if (typeof value !== "string" || !value.trim() || value.length > max) throw new Error(label + " is invalid.");
@@ -39,10 +71,7 @@ export function createKnowledgeSourceRecord({
   capturedBy, license = "unknown", evidenceType = "public_web"
 } = {}) {
   if (!ID.test(sourceId || "")) throw new Error("Knowledge source requires a stable ID.");
-  let url;
-  try { url = parsePublicHttpsUrl(uri); } catch {
-    throw new Error("Knowledge sources must use public HTTPS URLs without embedded credentials.");
-  }
+  const url = parseKnowledgeHttpsUri(uri);
   const safeTitle = required(title, "Knowledge source title", 300);
   if (typeof content !== "string" || !content.trim() || content.length > 30_000) throw new Error("Knowledge source content is invalid or exceeds the bounded evidence limit.");
   const timestamp = new Date(capturedAt);
