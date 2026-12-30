@@ -101,3 +101,8 @@ Never solve a missing credential by retrieving, printing or exposing a stored se
 - [Supabase CLI: db dump](https://supabase.com/docs/reference/cli/supabase-db-dump)
 - [Restore a Platform Project to Self-Hosted](https://supabase.com/docs/guides/self-hosting/restore-from-platform)
 - [Migrating within Supabase](https://supabase.com/docs/guides/platform/migrating-within-supabase)
+
+
+## Signed source-preservation package (separate from database backup)
+
+The workflow `.github/workflows/guardian-preservation-package.yml` creates a temporary Git-only artifact. It is not a database backup or a durable independent copy. After downloading and extracting it, use `guardian/preservation-signature.mjs` to verify all package checksums and the Git bundle, then sign `SHA256SUMS` with an owner-held offline Ed25519 key. Verify the detached signature on a separate machine using a public key and signer key ID pinned independently of the archive. The private key must never enter GitHub Actions, GitHub Secrets, Supabase, Codespaces or the archive. See `guardian/PRESERVATION_SIGNING.md`. No keypair is generated or stored by this repository, and no workflow dispatch or upload is performed by this runbook.
