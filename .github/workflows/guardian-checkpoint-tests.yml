@@ -90,3 +90,9 @@ jobs:
             exit 1
           fi
           test ! -e "$root/inside-repo"
+          ln -s "$root" "$RUNNER_TEMP/repository-symlink"
+          if (cd "$root" && bash "$GITHUB_WORKSPACE/scripts/guardian/create-git-checkpoint.sh" "$RUNNER_TEMP/repository-symlink/linked-destination"); then
+            echo "Symlinked in-repository checkpoint destination was incorrectly accepted." >&2
+            exit 1
+          fi
+          test ! -e "$root/linked-destination"
