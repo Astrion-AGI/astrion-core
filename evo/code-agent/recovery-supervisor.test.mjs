@@ -91,7 +91,7 @@ test("finalizes only checkpoints accepted by the hosted executor's integrity ver
     passedSuites: suites,
     hostedExecution: {
       status: "verified", testsPassed: true, sandboxVerified: true,
-      baseRef: snapshot.baseRef, baseSha: snapshot.baseSha, branch,
+      baseRef: snapshot.baseRef, baseSha: snapshot.proposalBaseSha || snapshot.baseSha, branch,
       changedFiles: proposal.files.map(file => file.path),
       tests, startedAt: "2026-12-25T12:03:00.000Z",
       completedAt: "2026-12-25T12:04:00.000Z",
