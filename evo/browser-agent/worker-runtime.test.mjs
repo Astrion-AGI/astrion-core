@@ -34,10 +34,16 @@ test("DMP readiness reports every closed gate and enables only when all three ar
 
 test("hosted browser presence uses the remote provisioning probe, not runner loopback", () => {
   assert.deepEqual(getWorkerBrowserPresence({
-    workerKind: "hosted_controller", localBrowserOnline: false, codespaceProvisioningOutcome: "success"
+    workerKind: "hosted_controller", localBrowserOnline: false, codespaceProvisioningOutcome: "success",
+    codespaceControlWorkerOnline: "true"
   }), {
-    browserOnline: true, browserHealthScope: "codespace_ssh_startup_probe", browserProvisioningOutcome: "success"
+    browserOnline: true, browserHealthScope: "codespace_ssh_startup_probe", browserProvisioningOutcome: "success",
+    codespaceControlWorkerOnline: true
   });
+  assert.equal(getWorkerBrowserPresence({
+    workerKind: "hosted_controller", localBrowserOnline: true, codespaceProvisioningOutcome: "success",
+    codespaceControlWorkerOnline: "false"
+  }).browserOnline, null);
   assert.equal(getWorkerBrowserPresence({
     workerKind: "hosted_controller", localBrowserOnline: true, codespaceProvisioningOutcome: "failure"
   }).browserOnline, false);

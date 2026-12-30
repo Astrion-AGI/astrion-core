@@ -237,8 +237,25 @@ jobs:
             rm -f /tmp/astrion-evo.pid
           fi
           bash .devcontainer/start-evo.sh
+          SUPERVISOR_PID="$(cat /tmp/astrion-evo-control-supervisor.pid 2>/dev/null || true)"
+          if [[ "$SUPERVISOR_PID" =~ ^[0-9]+$ ]] && kill -0 "$SUPERVISOR_PID" 2>/dev/null; then
+            SUPERVISOR_CMD="$(tr '\0' ' ' < "/proc/$SUPERVISOR_PID/cmdline" 2>/dev/null || true)"
+            SUPERVISOR_CWD="$(readlink "/proc/$SUPERVISOR_PID/cwd" 2>/dev/null || true)"
+            if [[ "$SUPERVISOR_CMD" == *"worker-supervisor.mjs"* && "$SUPERVISOR_CWD" == "$ROOT/evo/browser-agent" ]]; then
+              echo "ASTRION_EVO_CONTROL_SUPERVISOR=online"
+            else
+              echo "ASTRION_EVO_CONTROL_SUPERVISOR=unverified"
+            fi
+          else
+            echo "ASTRION_EVO_CONTROL_SUPERVISOR=offline"
+          fi
           REMOTE
-          } | gh codespace ssh --codespace "$CODESPACE" -- bash -s
+          } | gh codespace ssh --codespace "$CODESPACE" -- bash -s | tee /tmp/astrion-codespace-provision.log
+          if grep -q "^ASTRION_EVO_CONTROL_SUPERVISOR=online$" /tmp/astrion-codespace-provision.log; then
+            echo "control_worker_online=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "control_worker_online=false" >> "$GITHUB_OUTPUT"
+          fi
           echo "E.V.O. browser runtime provisioning completed without displaying credential values."
 
       - name: Run bounded queue consumer
@@ -271,6 +288,7 @@ jobs:
           ASTRION_WORKER_MAX_RUNTIME_MS: "270000"
           ASTRION_WORKER_KIND: hosted_controller
           ASTRION_CODESPACE_BROWSER_PROVISIONING_OUTCOME: ${{ steps.codespace_provision.outcome }}
+          ASTRION_CODESPACE_CONTROL_WORKER_ONLINE: ${{ steps.codespace_provision.outputs.control_worker_online }}
           ASTRION_EVO_DMP_ENABLED: ${{ vars.ASTRION_EVO_DMP_ENABLED == 'true' && 'true' || 'false' }}
           ASTRION_DMP_MIGRATION_VERIFIED: ${{ vars.ASTRION_DMP_MIGRATION_VERIFIED == 'true' && 'true' || 'false' }}
           ASTRION_DMP_BACKUP_VERIFIED: ${{ vars.ASTRION_DMP_BACKUP_VERIFIED == 'true' && 'true' || 'false' }}

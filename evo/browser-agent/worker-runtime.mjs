@@ -78,14 +78,16 @@ export function startCommandLeaseHeartbeat({
 
 // Hosted controllers run outside the Codespace. Their loopback health probe
 // cannot describe the remote browser; use the SSH startup probe outcome instead.
-export function getWorkerBrowserPresence({ workerKind, localBrowserOnline, codespaceProvisioningOutcome }) {
+export function getWorkerBrowserPresence({ workerKind, localBrowserOnline, codespaceProvisioningOutcome, codespaceControlWorkerOnline }) {
   if (workerKind === "hosted_controller") {
     const outcome = ["success", "failure", "skipped"].includes(codespaceProvisioningOutcome)
       ? codespaceProvisioningOutcome : "skipped";
     return {
-      browserOnline: outcome === "success" ? true : outcome === "failure" ? false : null,
+      browserOnline: codespaceControlWorkerOnline === "true" ? true : outcome === "failure" ? false : null,
       browserHealthScope: "codespace_ssh_startup_probe",
-      browserProvisioningOutcome: outcome
+      browserProvisioningOutcome: outcome,
+      codespaceControlWorkerOnline: ["true", "false"].includes(codespaceControlWorkerOnline)
+        ? codespaceControlWorkerOnline === "true" : null
     };
   }
   return {
