@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEvidenceRecord, verifyEvidenceRecord, deduplicateEvidenceRecords } from "./data-factory.mjs";
+import { createEvidenceRecord, verifyEvidenceRecord, deduplicateEvidenceRecords, createEvidenceRepository } from "./data-factory.mjs";
 
 function record(recordId, content, collectedAt = "2026-12-30T10:00:00.000Z") {
   return createEvidenceRecord({
@@ -35,4 +35,26 @@ test("rejects unsafe URLs, malformed evidence and tampered batch inputs", () => 
   assert.throws(() => createEvidenceRecord({ recordId: "evidence-record-009", sourceUrl: "https://example.org", sourceTitle: "x", content: "x", metadata: { payload: "x".repeat(9000) } }), /bounded size/);
   assert.throws(() => createEvidenceRecord({ recordId: "bad", sourceUrl: "https://example.org", sourceTitle: "x", content: "x" }), /stable ID/);
   assert.throws(() => deduplicateEvidenceRecords([{ ...record("evidence-record-007", "safe"), content: "changed" }]), /invalid integrity/);
+});
+
+test("persists evidence through an adapter and verifies every read-back", async () => {
+  const rows = new Map();
+  const repository = createEvidenceRepository({
+    store: {
+      async get(id) { return rows.get(id) || null; },
+      async put(item) {
+        if (rows.has(item.recordId)) throw new Error("duplicate immutable record");
+        rows.set(item.recordId, structuredClone(item));
+      },
+      async list({ limit }) { return [...rows.values()].slice(0, limit); }
+    }
+  });
+  const item = record("evidence-record-010", "persisted source");
+  assert.equal((await repository.put(item)).status, "stored");
+  assert.equal((await repository.put(item)).status, "existing");
+  assert.equal((await repository.get(item.recordId)).recordSha256, item.recordSha256);
+  assert.equal((await repository.list({ limit: 10 })).length, 1);
+  await assert.rejects(repository.put({ ...item, content: "changed" }), /invalid integrity/);
+  rows.set(item.recordId, { ...item, content: "tampered" });
+  await assert.rejects(repository.get(item.recordId), /integrity verification/);
 });
