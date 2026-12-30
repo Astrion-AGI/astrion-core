@@ -251,48 +251,7 @@ jobs:
           fi
           REMOTE
           } | gh codespace ssh --codespace "$CODESPACE" -- bash -s | tee /tmp/astrion-codespace-provision.log
-          if grep -q '^ASTRION_EVO_CONTROL_SUPERVISOR=online
-          echo "E.V.O. browser runtime provisioning completed without displaying credential values."
-
-      - name: Run bounded queue consumer
-        if: steps.guard.outputs.ready == 'true'
-        working-directory: evo/browser-agent
-        env:
-          ASTRION_SUPABASE_URL: ${{ secrets.ASTRION_SUPABASE_URL }}
-          ASTRION_SUPABASE_BACKEND_KEY: ${{ secrets.ASTRION_SUPABASE_BACKEND_KEY }}
-          GITHUB_TOKEN: ${{ github.token }}
-          ASTRION_CODESPACES_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
-          ASTRION_CODESPACE_NAME: probable-space-goggles-r7v5gv79wpq5c55qw
-          ASTRION_EVO_PROVIDER: groq
-          ASTRION_EVO_CODE_PROVIDER: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && secrets.ASTRION_CLOUDFLARE_API_TOKEN != '' && secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID != '' && 'cloudflare' || 'groq' }}
-          ASTRION_EVO_FREE_PROVIDER_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
-          ASTRION_GROQ_FREE_TIER_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
-          ASTRION_GEMINI_API_KEY: ${{ secrets.ASTRION_GEMINI_API_KEY }}
-          ASTRION_GEMINI_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_GEMINI_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_GEMINI_FREE_TIER_CONFIRMED == 'true' && 'true' || 'false' }}
-          ASTRION_GROQ_API_KEY: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_GROQ_API_KEY || '' }}
-          ASTRION_GROQ_MODEL: openai/gpt-oss-20b
-          ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
-          ASTRION_OPENROUTER_API_KEY: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_OPENROUTER_API_KEY || '' }}
-          ASTRION_OPENROUTER_MODEL: openrouter/free
-          ASTRION_CLOD_FREE_TIER_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
-          ASTRION_CLOD_API_KEY: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && secrets.ASTRION_CLOD_API_KEY || '' }}
-          ASTRION_CLOD_MODEL: clod/gemma-4-31b-it
-          ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && 'true' || 'false' }}
-          ASTRION_CLOUDFLARE_API_TOKEN: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && secrets.ASTRION_CLOUDFLARE_API_TOKEN || '' }}
-          ASTRION_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID || '' }}
-          ASTRION_CLOUDFLARE_MODEL: "@cf/zai-org/glm-4.7-flash"
-          ASTRION_WORKER_MAX_RUNTIME_MS: "270000"
-          ASTRION_WORKER_KIND: hosted_controller
-          ASTRION_CODESPACE_BROWSER_PROVISIONING_OUTCOME: ${{ steps.codespace_provision.outcome }}
-          ASTRION_CODESPACE_CONTROL_WORKER_ONLINE: ${{ steps.codespace_provision.outputs.control_worker_online }}
-          ASTRION_EVO_DMP_ENABLED: ${{ vars.ASTRION_EVO_DMP_ENABLED == 'true' && 'true' || 'false' }}
-          ASTRION_DMP_MIGRATION_VERIFIED: ${{ vars.ASTRION_DMP_MIGRATION_VERIFIED == 'true' && 'true' || 'false' }}
-          ASTRION_DMP_BACKUP_VERIFIED: ${{ vars.ASTRION_DMP_BACKUP_VERIFIED == 'true' && 'true' || 'false' }}
-          ASTRION_EVO_HOSTED_ENGINEERING_ENABLED: ${{ vars.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED == 'true' && 'true' || 'false' }}
-        run: node control-worker.mjs
-
-# Owner-approved wake: trigger controller to process the approved Codespace restart.
- /tmp/astrion-codespace-provision.log; then
+          if grep -q "^ASTRION_EVO_CONTROL_SUPERVISOR=online$" /tmp/astrion-codespace-provision.log; then
             echo "control_worker_online=true" >> "$GITHUB_OUTPUT"
           else
             echo "control_worker_online=false" >> "$GITHUB_OUTPUT"
