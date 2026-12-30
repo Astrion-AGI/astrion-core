@@ -77,6 +77,23 @@ test("extracts bounded JSON and text responses without requiring an HTML DOM", a
   assert.equal(fake.state().closed, true);
 });
 
+test("search engine pages are discovery-only and never accepted as Data Factory evidence", async () => {
+  const fake = fakeContext({ text: "Example Domain search shell", links: [] });
+  const result = await runResearchSession({
+    context: fake.context,
+    query: "Example Domain",
+    maxPages: 12,
+    maxTextChars: 12000,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {}
+  });
+  assert.equal(result.pages.length, 0);
+  assert.equal(result.evidenceRecords.length, 0);
+  assert.equal(result.limits.pagesVisited, 8);
+  assert.equal(result.errors.length, 8);
+  assert.ok(result.errors.every(error => error.error.includes("Search results")));
+});
+
 test("runs a bounded read-only research session in the supplied persistent context", async () => {
   const fake = fakeContext();
   const validated = [];
