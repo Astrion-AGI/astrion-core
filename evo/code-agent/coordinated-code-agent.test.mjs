@@ -445,7 +445,9 @@ test("coordinated code generation falls back to Groq when Cloudflare free-tier c
     assert.equal(mock.calls.filter(call => call.host === "api.groq.com").length, 2);
     assert.equal(mock.calls.filter(call => call.host === "api.cloudflare.com").length, 0,
       "unconfirmed Cloudflare must not be called as a code provider or reviewer");
-    assert.equal(record.status, "reviewed_pending_owner");
+    assert.equal(record.status, "awaiting_provider_review",
+      "the Cloudflare reviewer remains pending when its free tier is unconfirmed");
+    assert.equal(record.decision.pendingProviders[0].provider, "cloudflare");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
