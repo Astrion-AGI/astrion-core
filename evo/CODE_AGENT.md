@@ -75,3 +75,12 @@ The live Supabase project migration is applied. That alone does not update an al
 - A Codespaces-independent always-on worker is not implemented.
 - No live end-to-end Codespace task has yet been verified from the phone. The current work is implemented in GitHub and the database migration is applied, but Codespace secret availability and worker restart remain to be confirmed.
 - Do not describe this as production-ready or fully autonomous.
+
+
+## ORCHESTRATOR Stage 1 — deterministic mission planning
+
+- `code-agent/orchestrator-agent.mjs` composes the existing Dual Mission Pipeline into a versioned founder-delivery and agent-improvement mission DAG.
+- It validates task dependencies, delegates role selection to the truthful capability registry, and previews a bounded schedule using the existing founder-capacity reservation and resource-conflict rules.
+- Schedule preview runs against a disposable in-memory clone. The returned sprint remains queued with no persisted lease, database write, model call, source write, branch creation or external action.
+- `code-agent/orchestrator-agent.test.mjs` covers DAG validation, unknown/cyclic dependencies, founder capacity, conflicting resource claims, non-mutation and fail-closed behavior when no agent is runnable.
+- The capability registry now records ORCHESTRATOR as **implemented but not runnable**. The planning library exists; a hosted, persistent orchestrator worker, durable schedule reconciliation and independent Guardian acceptance are still required before it can be called runnable.
