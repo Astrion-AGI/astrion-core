@@ -93,7 +93,7 @@ try {
       throw new Error(message);
     }
   } else if (video.accessStatus === "metadata_incomplete" && !video.title && process.env.ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP === "true") {
-    assert.equal(playback?.started, false, "Incomplete metadata must not be reported as playback.");
+    assert.equal(Boolean(playback?.started), false, "Incomplete metadata must not be reported as playback.");
     assert.equal(frames.length, 0, "Incomplete metadata must not produce accepted frame evidence.");
     console.log("VIE LIVE WATCH NOT VERIFIED — SAFE CI SKIP: YouTube returned insufficient metadata in this ephemeral browser session; no playback or frame evidence was accepted.");
   } else if (playback?.status === "media_not_ready" && playback.started === false &&
