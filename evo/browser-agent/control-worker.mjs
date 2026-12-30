@@ -83,6 +83,9 @@ async function resolveHostedEngineeringBaseSha(baseRef, { signal } = {}) {
 }
 
 async function processOneHostedEngineeringTask() {
+  if (!dmpGuardianProcess || !(await dmpGuardianProcess.isHealthy())) {
+    throw new Error("GUARDIAN is not independently healthy; hosted engineering execution is blocked before task claim.");
+  }
   return runOneLeasedEngineeringTask({
     store: engineeringTaskStore,
     workerId: HOSTED_ENGINEERING_WORKER_ID,
