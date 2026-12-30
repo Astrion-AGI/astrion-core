@@ -14,7 +14,7 @@ test("repository migrations map exactly to the live ledger plus seven explicitly
   const expected = [...expectedLive, ...manifest.repositoryOnly].sort();
   assert.equal(manifest.live.length, 36);
   assert.deepEqual(actual, expected);
-  assert.equal(manifest.repositoryOnly.length, 7);
+  assert.equal(manifest.repositoryOnly.length, 8);
   assert.ok(manifest.repositoryOnly.includes("20261229100000_restore_authenticated_private_schema_usage.sql"));
   assert.ok(manifest.repositoryOnly.includes("20261229130000_evo_worker_presence_heartbeat.sql"));
   assert.ok(manifest.repositoryOnly.includes("20261229170000_add_video_research_command_queue.sql"));
