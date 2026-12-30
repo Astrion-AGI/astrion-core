@@ -154,8 +154,8 @@ export function assessEngineeringRecovery({
       item.scope === "exact-code-task" &&
       item.approvedBy === task.requestedBy &&
       item.taskHash === task.proposalHash &&
-      item.baseRef === task.baseRef &&
-      item.baseSha === (task.baseSha ?? null) &&
+      (item.baseRef === undefined || item.baseRef === task.baseRef) &&
+      item.baseSha === (task.proposalBaseSha || task.baseSha || null) &&
       item.consumed === true &&
       validDate(item.consumedAt) &&
       Number.isFinite(item.expiresAt) &&
