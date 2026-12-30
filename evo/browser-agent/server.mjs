@@ -586,7 +586,7 @@ const server = http.createServer(async (req, res) => {
           (input.watchSeconds !== undefined && (!Number.isInteger(input.watchSeconds) || input.watchSeconds < 5 || input.watchSeconds > 60))) {
         throw new Error("Video research inputs exceed their safe limits.");
       }
-      if (bridgeAuthorized && (!Array.isArray(input.frameEvidence) || !/^https:\/\/(?:www\.)?youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}(?:[&#?].*)?$/i.test(String(input.targetUrl || "")))) throw new Error("The paired browser bridge may submit only captured frames from the active public YouTube watch tab.");
+      if (bridgeAuthorized && (!Array.isArray(input.frameEvidence) || input.frameEvidence.length < 2 || !/^https:\/\/(?:(?:www|m)\.)?youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}(?:[&#?].*)?$/i.test(String(input.targetUrl || "")))) throw new Error("The paired browser bridge may submit only captured frames from the active public YouTube watch tab.");
       if (input.frameEvidence !== undefined) {
         if (!Array.isArray(input.frameEvidence) || input.frameEvidence.length < 1 || input.frameEvidence.length > 6) throw new Error("Frame evidence must contain one to six images.");
         let totalFrameChars = 0;
@@ -609,6 +609,7 @@ const server = http.createServer(async (req, res) => {
           if (bytes.length > 400000 || (!jpeg && !png) || crypto.createHash("sha256").update(bytes).digest("hex") !== frame.sha256.toLowerCase()) throw new Error("Frame evidence image signature, hash or size did not match.");
           return { ...frame };
         });
+        if (bridgeAuthorized && frames.some((frame, index) => frame.videoUrl !== input.targetUrl || (index > 0 && frame.timeSeconds <= frames[index - 1].timeSeconds))) throw new Error("Paired bridge evidence must belong to one YouTube URL and contain strictly advancing player timestamps.");
         if (totalFrameChars > 2400000) throw new Error("Frame evidence exceeds the 2.4 MB limit.");
         const now = Date.now();
         while (frameAnalysisRequests.length && frameAnalysisRequests[0] < now - 60_000) frameAnalysisRequests.shift();
