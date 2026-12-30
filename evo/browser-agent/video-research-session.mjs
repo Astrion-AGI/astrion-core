@@ -132,7 +132,7 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
 }
 
 async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 6) {
-  if (maxFrames <= 0) return [];
+  if (maxFrames <= 0) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "not_attempted" } };
   let locator = null;
   let playerFrame = null;
   for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 7)) {
@@ -143,80 +143,106 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       break;
     }
   }
-  if (!locator) return [];
-  let state = await locator.evaluate(video => ({
+  if (!locator) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "video_element_missing" } };
+  const readState = () => locator.evaluate(video => ({
     duration: Number(video.duration),
     currentTime: Number(video.currentTime),
     readyState: Number(video.readyState),
+    networkState: Number(video.networkState),
     seekableCount: Number(video.seekable.length),
-    paused: Boolean(video.paused)
+    paused: Boolean(video.paused),
+    width: Number(video.videoWidth),
+    height: Number(video.videoHeight)
   })).catch(() => null);
-  if (!state) return [];
-  if (state.readyState < 2 || state.networkState === 0 || state.videoWidth === 0) {
-    // A YouTube page can expose player metadata before its media element has
-    // a source. A real click on YouTube's own play control starts the public
-    // player without bypassing any access control or downloading the stream.
+  let state = await readState();
+  if (!state) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "video_state_unavailable" } };
+  if (state.readyState < 2 || state.width === 0) {
     try {
       const playButton = playerFrame.locator("button.ytp-large-play-button").first();
-      if (await playButton.count().catch(() => 0) > 0 &&
-          await playButton.isVisible().catch(() => false)) {
+      if (await playButton.count().catch(() => 0) > 0 && await playButton.isVisible().catch(() => false)) {
         await playButton.click({ timeout: 2500 });
-        await page.waitForTimeout?.(2500);
+        await page.waitForTimeout?.(1200);
       }
     } catch {}
-    await locator.evaluate(async video => {
-      video.muted = true;
-      try {
-        await Promise.race([
-          video.play().catch(() => {}),
-          new Promise(resolve => setTimeout(resolve, 4000))
-        ]);
-        await new Promise(resolve => setTimeout(resolve, 500));
-      } catch {}
-      video.pause();
-    }).catch(() => {});
-    state = await locator.evaluate(video => ({
-      duration: Number(video.duration),
-      currentTime: Number(video.currentTime),
-      readyState: Number(video.readyState),
-      seekableCount: Number(video.seekable.length),
-      paused: Boolean(video.paused)
-    })).catch(() => null);
   }
-  if (!state || state.readyState < 2) return [];
-  const times = isLive || state.seekableCount < 1
-    ? [state.currentTime]
-    : sampleVideoFrameTimes(durationSeconds || state.duration, maxFrames);
-  const frames = [];
-  for (const time of times) {
+  const started = await locator.evaluate(async video => {
+    video.muted = true;
+    video.playsInline = true;
     try {
-      const actualTime = await locator.evaluate(async (video, target) => {
-        video.muted = true;
-        video.pause();
-        if (Number.isFinite(target) && Number.isFinite(video.duration) && video.seekable.length > 0) {
-          await new Promise(resolve => {
-            const finish = () => resolve();
-            video.addEventListener("seeked", finish, { once: true });
-            video.currentTime = Math.min(Math.max(target, 0), Math.max(0, video.duration - 0.25));
-            setTimeout(finish, 1800);
-          });
-        }
-        if (typeof video.requestVideoFrameCallback === "function") {
-          await Promise.race([
-            new Promise(resolve => video.requestVideoFrameCallback(() => resolve())),
-            new Promise(resolve => setTimeout(resolve, 1200))
-          ]);
-        }
-        return Number(video.currentTime) || 0;
-      }, time);
-      const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
-      if (!bytes || bytes.length < 100 || bytes.length > 1_000_000) continue;
-      frames.push({ timeSeconds: Number(actualTime.toFixed(2)), sha256: createHash("sha256").update(bytes).digest("hex"), dataUrl: "data:image/jpeg;base64," + bytes.toString("base64") });
+      await video.play();
+      return !video.paused && video.readyState >= 2 && video.videoWidth > 0;
     } catch {
-      // A protected, unavailable or non-seekable player is not bypassed.
+      return false;
+    }
+  }).catch(() => false);
+  if (!started) {
+    state = await readState();
+    return {
+      frames: [],
+      playbackObservation: {
+        started: false,
+        advancedSeconds: 0,
+        status: state?.readyState >= 2 ? "autoplay_or_platform_blocked" : "media_not_ready",
+        initialTimeSeconds: Number(state?.currentTime || 0),
+        durationSeconds: Number.isFinite(Number(durationSeconds)) ? Number(durationSeconds) : 0
+      }
+    };
+  }
+
+  const frames = [];
+  const frameLimit = Math.max(1, Math.min(6, Math.trunc(Number(maxFrames) || 0)));
+  const startTime = Number((await readState())?.currentTime || 0);
+  let lastTime = startTime;
+  for (let index = 0; index < frameLimit; index++) {
+    if (index > 0) await page.waitForTimeout?.(1500);
+    const current = await readState();
+    if (!current || current.paused || current.readyState < 2 || current.width === 0) break;
+    if (isLive && index > 0 && current.currentTime <= lastTime) {
+      // A live stream can briefly report the same media time while its next
+      // decoded frame is pending; allow one additional short observation.
+      await page.waitForTimeout?.(700);
+    }
+    try {
+      if (typeof locator.evaluate === "function") {
+        await locator.evaluate(async video => {
+          if (typeof video.requestVideoFrameCallback === "function") {
+            await Promise.race([
+              new Promise(resolve => video.requestVideoFrameCallback(() => resolve())),
+              new Promise(resolve => setTimeout(resolve, 900))
+            ]);
+          }
+        });
+      }
+      const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
+      if (bytes && bytes.length >= 100 && bytes.length <= 1_000_000) {
+        const timeSeconds = Number((await readState())?.currentTime || current.currentTime);
+        frames.push({
+          timeSeconds: Number(timeSeconds.toFixed(2)),
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+          dataUrl: "data:image/jpeg;base64," + bytes.toString("base64")
+        });
+        lastTime = timeSeconds;
+      }
+    } catch {
+      // A protected, unavailable or non-decodable frame is not bypassed.
     }
   }
-  return frames;
+  const finalState = await readState();
+  const advancedSeconds = Math.max(0, Number(finalState?.currentTime || lastTime) - startTime);
+  await locator.evaluate(video => video.pause()).catch(() => {});
+  return {
+    frames,
+    playbackObservation: {
+      started: true,
+      advancedSeconds: Number(advancedSeconds.toFixed(2)),
+      status: advancedSeconds > 0 ? "playback_observed" : "started_without_time_advance",
+      initialTimeSeconds: Number(startTime.toFixed(2)),
+      finalTimeSeconds: Number((finalState?.currentTime || lastTime).toFixed(2)),
+      durationSeconds: Number.isFinite(Number(durationSeconds)) ? Number(durationSeconds) : Number(finalState?.duration || 0),
+      frameIntervalSeconds: 1.5,
+      framesCaptured: frames.length
+    }
+  };
 }
 
 export async function runVideoResearchSession({
@@ -406,10 +432,12 @@ export async function runVideoResearchSession({
       });
       const capturedSoFar = frameSets.reduce((sum, item) => sum + item.frames.length, 0);
       const frameBudget = Math.min(6, 6 - capturedSoFar);
-      const frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
-      if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames });
+      const capture = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
+      const frames = capture.frames;
+      video.playbackObservation = capture.playbackObservation;
+      if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames, playbackObservation: capture.playbackObservation });
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
-      video.frameCaptureStatus = frames.length ? "captured" : "no_decoded_frames";
+      video.frameCaptureStatus = frames.length ? "captured_during_playback" : "no_decoded_frames";
     } catch (error) {
       errors.push({ url: safeUrl.href, error: String(error?.message || error).slice(0, 240) });
     } finally {
@@ -458,14 +486,16 @@ export async function runVideoResearchSession({
     transcripts,
     frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256 })) })),
     videoIntelligence: {
-      observationMode: "browser_rendered_sparse_sampling",
+      observationMode: "bounded_live_playback_sampling",
+      playbackObserved: videos.some(video => video.playbackObservation?.status === "playback_observed"),
+      playbackSecondsObserved: Number(videos.reduce((sum, video) => sum + Number(video.playbackObservation?.advancedSeconds || 0), 0).toFixed(2)),
       continuousPlaybackVerified: false,
       visualFramesCaptured: frames.length,
       visualFrameLimit: 6,
-      visualCoverage: frames.length ? "timestamped_samples_not_continuous_review" : "no_visual_frames",
+      visualCoverage: frames.length ? "sequential_frames_captured_during_playback" : "no_visual_frames",
       audioEvidence: transcripts.length ? "captions_or_subtitles" : "not_available",
       analysisStatus: analysis.status,
-      limitation: "This browser path samples selected frames and available captions; it does not claim continuous audiovisual review."
+      limitation: "VIE plays a bounded segment and samples decoded frames while playback advances; it does not claim to watch the entire video continuously."
     },
     evidenceManifest,
     analysis,
