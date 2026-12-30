@@ -1,11 +1,13 @@
-import { spawn } from "node:child_process";
+import { spawn, execFile as execFileCallback } from "node:child_process";
+import { promisify } from "node:util";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile, writeFile, unlink, readlink, open } from "node:fs/promises";
 import path from "node:path";
 import { isExpectedServerProcess } from "./process-identity.mjs";
 import { validateControlCommand, createBrowserApiRequest, CONTROL_COMMANDS, isRetryableControlFailure } from "./control-protocol.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests } from "../code-agent/workspace-agent.mjs";
+import { getWorkspaceStatus, readWorkspaceFile, createWorkspaceTask, applyWorkspaceTaskChanges, runWorkspaceTests, removeWorkspaceTask } from "../code-agent/workspace-agent.mjs";
+import { processOneLeasedEngineeringTask as runOneLeasedEngineeringTask } from "../code-agent/hosted-engineering-worker.mjs";
 import { generateCodeTask, repairCodeTask } from "../code-agent/autonomous-agent.mjs";
 import { generateReviewedCodeProposal, attachReviewedProposal } from "../code-agent/coordinated-code-agent.mjs";
 import { validateCodeTask } from "../code-agent/write-policy.mjs";
@@ -24,6 +26,8 @@ import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
 import { createMissionBWorkstreamDescriptors } from "./dmp-mission-b-workstreams.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
+const REPOSITORY_ROOT = path.resolve(APP, "../..");
+const execFile = promisify(execFileCallback);
 const SERVER = path.join(APP, "server.mjs");
 const PIDFILE = "/tmp/astrion-evo.pid";
 const LOGFILE = "/tmp/astrion-evo.log";
@@ -43,6 +47,53 @@ if (!BASE.startsWith("https://") || !KEY) {
 }
 
 const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
+const HOSTED_ENGINEERING_REQUESTED =
+  WORKER_KIND === "hosted_controller" &&
+  process.env.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED === "true";
+const HOSTED_ENGINEERING_WORKER_ID =
+  "hosted-engineering-" + String(process.env.GITHUB_RUN_ID || process.pid).slice(0, 32);
+let HOSTED_ENGINEERING_READY = false;
+if (HOSTED_ENGINEERING_REQUESTED) {
+  try {
+    HOSTED_ENGINEERING_READY = await engineeringTaskStore.probeFencedRuntime() === true;
+    console.info("E.V.O. hosted engineering runtime preflight:", HOSTED_ENGINEERING_READY ? "verified" : "blocked: fenced schema is unavailable");
+  } catch (error) {
+    console.error("E.V.O. hosted engineering runtime preflight failed closed:", String(error?.message || error).slice(0, 220));
+  }
+}
+
+async function resolveHostedEngineeringBaseSha(baseRef, { signal } = {}) {
+  if (typeof baseRef !== "string" || !/^[A-Za-z0-9._/-]+$/.test(baseRef) ||
+      baseRef.includes("..") || baseRef.startsWith("-")) {
+    throw new Error("Engineering task base ref is unsafe.");
+  }
+  const remoteRef = "refs/remotes/origin/" + baseRef;
+  const refspec = "refs/heads/" + baseRef + ":" + remoteRef;
+  await execFile("git", ["fetch", "--no-tags", "origin", refspec], {
+    cwd: REPOSITORY_ROOT, timeout: 45_000, maxBuffer: 2_000_000,
+    encoding: "utf8", windowsHide: true, ...(signal ? { signal } : {})
+  });
+  const resolved = await execFile("git", ["rev-parse", "--verify", remoteRef], {
+    cwd: REPOSITORY_ROOT, timeout: 10_000, maxBuffer: 100_000,
+    encoding: "utf8", windowsHide: true, ...(signal ? { signal } : {})
+  });
+  const sha = String(resolved.stdout || "").trim();
+  if (!/^[a-f0-9]{40}$/i.test(sha)) throw new Error("Hosted runner could not resolve an exact base commit.");
+  return sha;
+}
+
+async function processOneHostedEngineeringTask() {
+  return runOneLeasedEngineeringTask({
+    store: engineeringTaskStore,
+    workerId: HOSTED_ENGINEERING_WORKER_ID,
+    workspace: { createWorkspaceTask, removeWorkspaceTask },
+    runTests: runWorkspaceTests,
+    resolveBaseSha: resolveHostedEngineeringBaseSha,
+    onResult: (taskId, status) => console.info("E.V.O. hosted engineering task:", taskId, status),
+    onWarning: (code, taskId, detail) => console.error("E.V.O. hosted engineering warning:", code, taskId, detail || "")
+  });
+}
+
 
 function engineeringTaskResponse(task, revision) {
   return {
@@ -524,6 +575,7 @@ const heartbeatTimer = setInterval(() => {
 }, 15_000);
 heartbeatTimer.unref?.();
 let lastDmpCycleAt = 0;
+let hostedEngineeringClaimAttempted = false;
 let shuttingDown = false;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingDown = true; });
 const stopPresenceHeartbeat = startWorkerHeartbeat({
@@ -547,6 +599,20 @@ try {
       if (!row) {
         activeLeases = 0;
         await writeHealthHeartbeat();
+        if (HOSTED_ENGINEERING_READY && !hostedEngineeringClaimAttempted) {
+          hostedEngineeringClaimAttempted = true;
+          activeLeases = 1;
+          await writeHealthHeartbeat();
+          try {
+            const engineeringResult = await processOneHostedEngineeringTask();
+            if (!engineeringResult.processed) console.info("E.V.O. hosted engineering queue: idle.");
+          } catch (error) {
+            console.error("E.V.O. hosted engineering cycle blocked:", String(error?.message || error).slice(0, 300));
+          } finally {
+            activeLeases = 0;
+            await writeHealthHeartbeat();
+          }
+        }
         if (dmpBackgroundBridge && Date.now() - lastDmpCycleAt >= 60_000) {
           lastDmpCycleAt = Date.now();
           try {
