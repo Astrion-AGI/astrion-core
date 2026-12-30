@@ -26,8 +26,8 @@ function approvalFor(task) {
     item?.scope === "exact-code-task" &&
     item.approvedBy === task.requestedBy &&
     item.taskHash === task.proposalHash &&
-    item.baseRef === task.baseRef &&
-    item.baseSha === task.baseSha &&
+    (item.baseRef === undefined || item.baseRef === task.baseRef) &&
+    item.baseSha === (task.proposalBaseSha || task.baseSha) &&
     item.consumed === true
   ) || null;
 }
@@ -70,7 +70,7 @@ export function validatePersistedHostedCheckpoint(task) {
   const evidence = result?.hostedExecution;
   if (!evidence || typeof evidence !== "object") return { valid: false, reason: "missing_evidence" };
   if (task.repository !== "Astrion-AGI/astrion-core" ||
-      typeof task.baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(task.baseSha) ||
+      typeof (task.proposalBaseSha || task.baseSha) !== "string" || !/^[a-f0-9]{40}$/i.test(task.proposalBaseSha || task.baseSha) ||
       !approvalFor(task)) return { valid: false, reason: "task_binding_mismatch" };
 
   let proposal;
@@ -87,7 +87,7 @@ export function validatePersistedHostedCheckpoint(task) {
   const expectedBranch = "evo/task-" + createHash("sha256").update(task.taskId).digest("hex").slice(0, 20);
   const expectedFiles = proposal.files.map(file => file.path).sort();
   const changedFiles = Array.isArray(evidence.changedFiles) ? evidence.changedFiles : [];
-  if (evidence.baseRef !== task.baseRef || evidence.baseSha !== task.baseSha ||
+  if (evidence.baseRef !== task.baseRef || evidence.baseSha !== (task.proposalBaseSha || task.baseSha) ||
       evidence.branch !== expectedBranch ||
       changedFiles.length !== expectedFiles.length ||
       changedFiles.some((path, index) => typeof path !== "string") ||
@@ -251,7 +251,7 @@ export async function executeApprovedEngineeringTask({
   }
 
   if (typeof baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(baseSha) ||
-      baseSha !== task.baseSha || approval.baseRef !== task.baseRef || approval.baseSha !== task.baseSha) {
+      baseSha !== (task.proposalBaseSha || task.baseSha) || (approval.baseRef && approval.baseRef !== task.baseRef) || approval.baseSha !== (task.proposalBaseSha || task.baseSha)) {
     const blocked = await saveTransition(
       store, task, "blocked",
       "The hosted runner base commit no longer matches the exact owner-approved task base.",
