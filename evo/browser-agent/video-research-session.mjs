@@ -4,7 +4,7 @@ import { classifyResearchAccess } from "./research-crawler.mjs";
 import {
   buildGameplayAnalysisPrompt, buildVideoResearchQuery, parseVideoTarget, parseYoutubePlayerResponse,
   selectPreferredCaptionTrack,
-  parseYoutubeTranscriptXml, parseWebVttTranscript, sampleVideoFrameTimes,
+  parseYoutubeTranscriptXml, parseWebVttTranscript,
   requestFreeVisionAnalysis
 } from "./video-research.mjs";
 
@@ -283,7 +283,9 @@ export async function runVideoResearchSession({
   const frameSets = [];
   const errors = [];
   const orderedCandidates = cleanTarget ? candidateUrls : candidateUrls.sort((left, right) => Number(parseVideoTarget(left)?.kind === "channel") - Number(parseVideoTarget(right)?.kind === "channel"));
-  for (const videoUrl of orderedCandidates.slice(0, limit)) {
+  const selectedCandidates = orderedCandidates.slice(0, limit);
+  for (let videoIndex = 0; videoIndex < selectedCandidates.length; videoIndex++) {
+    const videoUrl = selectedCandidates[videoIndex];
     const target = parseVideoTarget(videoUrl);
     const safeUrl = validateUrl(videoUrl);
     await assertPublicResolution(safeUrl.hostname);
@@ -438,7 +440,8 @@ export async function runVideoResearchSession({
         segments: captionResult.transcript.segments.slice(0, 100)
       });
       const capturedSoFar = frameSets.reduce((sum, item) => sum + item.frames.length, 0);
-      const frameBudget = Math.min(6, 6 - capturedSoFar);
+      const remainingVideos = selectedCandidates.length - videoIndex;
+      const frameBudget = Math.min(6 - capturedSoFar, Math.ceil((6 - capturedSoFar) / remainingVideos));
       const capture = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget, watchSeconds);
       const frames = capture.frames;
       video.playbackObservation = capture.playbackObservation;
