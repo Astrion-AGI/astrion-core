@@ -380,6 +380,28 @@ test("DMP protocol accepts exactly four independently scoped Mission-B workstrea
   assert.equal(valid.agentImprovements.length, 4);
   assert.equal(valid.agentImprovement.sprintTaskId, agentImprovements[0].sprintTaskId);
   assert.deepEqual(valid.agentImprovements[3].dependencies, ["dmp-kse-sprint-task"]);
+  const planned = validateControlCommand({
+    command: "dmp_start",
+    requested_by,
+    payload: {
+      sprintId: "dmp-plan-protocol-001",
+      founderMissionId: "dmp-plan-founder-001",
+      agentImprovementMissionId: "dmp-plan-agent-001",
+      founder: dmpDescriptor("dmp-plan-founder"),
+      agentImprovementPlan: "mission_b_default",
+      maxConcurrency: 5
+    }
+  });
+  assert.equal(planned.agentImprovementPlan, "mission_b_default");
+  assert.equal(planned.agentImprovements, undefined);
+  assert.throws(() => validateControlCommand({
+    command: "dmp_start", requested_by,
+    payload: { sprintId: "dmp-plan-protocol-002", founderMissionId: "dmp-plan-founder-002", agentImprovementMissionId: "dmp-plan-agent-002", founder: dmpDescriptor("dmp-plan-founder2"), agentImprovementPlan: "unknown_plan", maxConcurrency: 5 }
+  }), /registered mission_b_default/);
+  assert.throws(() => validateControlCommand({
+    command: "dmp_start", requested_by,
+    payload: { sprintId: "dmp-plan-protocol-003", founderMissionId: "dmp-plan-founder-003", agentImprovementMissionId: "dmp-plan-agent-003", founder: dmpDescriptor("dmp-plan-founder3"), agentImprovementPlan: "mission_b_default", agentImprovement: dmpDescriptor("dmp-plan-manual"), maxConcurrency: 5 }
+  }), /cannot be combined/);
   assert.throws(() => validateControlCommand({
     command: "dmp_start", requested_by,
     payload: { ...payload, agentImprovements: agentImprovements.slice(0, 3) }
