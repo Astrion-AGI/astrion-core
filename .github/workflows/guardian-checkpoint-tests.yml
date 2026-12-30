@@ -87,3 +87,4 @@ jobs:
             echo "In-repository checkpoint destination was incorrectly accepted." >&2
             exit 1
           fi
+          test ! -e "$root/inside-repo"
