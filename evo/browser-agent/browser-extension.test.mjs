@@ -8,7 +8,7 @@ const read = path => readFile(new URL(path, root), "utf8");
 test("extension requests narrow permissions and no cookie access", async () => {
   const manifest = JSON.parse(await read("manifest.json"));
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "tabs", "storage"]);
+  assert.deepEqual(manifest.permissions, ["activeTab", "storage"]);
   assert.equal(manifest.host_permissions.includes("<all_urls>"), false);
   assert.equal(manifest.host_permissions.includes("https://www.youtube.com/*"), true);
   assert.equal(manifest.optional_host_permissions.includes("https://*.app.github.dev/*"), true);
