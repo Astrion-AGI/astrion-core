@@ -63,6 +63,13 @@ export class SupabaseDmpGuardianAuditStore {
     return response.json();
   }
 
+  async probe() {
+    const records = await this.getRecords("dmp-readiness-probe");
+    const verification = this.verifyRecords(records, "dmp-readiness-probe");
+    if (!verification.valid) throw new Error("DMP Guardian audit schema preflight failed integrity verification.");
+    return { available: true, recordsVerified: verification.count };
+  }
+
   async getRecords(sprintId) {
     const sprint = validSprintId(sprintId);
     const records = await this.rpc("evo_get_dmp_guardian_audit_records", { p_sprint_id: sprint });
