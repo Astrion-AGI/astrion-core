@@ -88,6 +88,9 @@ try {
   if (video.accessStatus === "platform_verification_required") {
     const message = "YouTube requires sign-in verification in this ephemeral browser session; VIE did not bypass it. Playback remains unverified here.";
     if (process.env.ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP === "true") {
+      assert.equal(Boolean(playback?.started), false, "A platform challenge must not be reported as playback.");
+      assert.equal(Number(playback?.advancedSeconds || 0), 0, "A platform challenge must not report observed playback time.");
+      assert.equal(frames.length, 0, "A platform challenge must not produce accepted frame evidence.");
       console.log("VIE LIVE WATCH NOT VERIFIED — SAFE CI SKIP: " + message);
     } else {
       throw new Error(message);
