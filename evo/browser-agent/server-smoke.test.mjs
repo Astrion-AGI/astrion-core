@@ -272,7 +272,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const frameResponse = await fetch(base + "/video-research", {
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
-      body: JSON.stringify({ query: "Analyze this captured gameplay frame", frameEvidence: [{
+      body: JSON.stringify({ query: "Analyze this captured gameplay frame", targetUrl: "https://www.youtube.com/watch?v=abcDEF12345", frameEvidence: [{
         videoTitle: "Mobile capture smoke test", timeSeconds: 3, sha256: frameSha,
         dataUrl: "data:image/png;base64," + frameBytes.toString("base64")
       }] })
@@ -280,8 +280,14 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const frameResult = await frameResponse.json();
     assert.equal(frameResponse.status, 200, JSON.stringify(frameResult));
     assert.equal(frameResult.source, "android_screen_capture");
-    assert.equal(frameResult.frameCaptureStatus, "captured");
+    assert.equal(frameResult.frameCaptureStatus, "user_screen_capture");
+    assert.equal(frameResult.timestampKind, "capture_offset");
     assert.equal(frameResult.frameEvidence[0].sha256, frameSha);
+    assert.equal(frameResult.frameEvidence[0].timestampKind, "capture_offset");
+    assert.equal(frameResult.videos[0].platform, "youtube");
+    assert.equal(frameResult.videos[0].url, "https://www.youtube.com/watch?v=abcDEF12345");
+    assert.equal(frameResult.videoIntelligence.playbackSecondsObserved, 0, "screen capture must not claim player-time playback");
+    assert.equal(frameResult.videoIntelligence.captureSecondsObserved, 3);
     assert.equal(frameResult.analysisStatus, "disabled_in_test_mode", "Mobile frame tests must never call an external AI provider.");
 
     assert.match(researchResult.pages[0].contentSha256, /^[a-f0-9]{64}$/);
