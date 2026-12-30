@@ -32,7 +32,7 @@ test("hosted DMP activation performs live sprint and independent Guardian schema
   assert.ok(worker.includes("persistence_schema_preflight_failed"),
     "missing production RPCs must leave DMP disabled with a specific reason");
   assert.ok(worker.indexOf("await Promise.all([dmpSprintStore.probe(), dmpGuardianAuditStore.probe()])") <
-    worker.indexOf("startDmpGuardianProcess"),
+    worker.indexOf("const dmpGuardianProcess = DMP_ENABLED ? await startDmpGuardianProcess"),
     "persistent schema verification must precede Guardian startup");
 });
 
