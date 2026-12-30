@@ -177,7 +177,7 @@ export function verifyKnowledgeSkillReview(review) {
   return digest(payload) === reviewSha256;
 }
 
-export function reviewKnowledgeSkillProposal(proposal, {
+export async function reviewKnowledgeSkillProposal(proposal, {
   reviewerId, verdict, reviewedAt = new Date().toISOString(),
   expectedProposalSha256, guardianReceipt, verifyGuardianReceipt
 } = {}) {
@@ -188,7 +188,7 @@ export function reviewKnowledgeSkillProposal(proposal, {
   if (reviewer === proposal.createdBy) throw new Error("KSE review must be independent of the proposal author.");
   if (!["approve_for_owner_review", "reject"].includes(verdict)) throw new Error("KSE review verdict is invalid.");
   if (!guardianReceipt || !HASH.test(guardianReceipt.receiptSha256 || "") || typeof verifyGuardianReceipt !== "function" ||
-      verifyGuardianReceipt(guardianReceipt, {
+      await verifyGuardianReceipt(guardianReceipt, {
         proposalSha256: proposal.proposalSha256, reviewerId: reviewer, verdict
       }) !== true) {
     throw new Error("KSE requires a verified independent GUARDIAN receipt bound to this proposal and verdict.");
@@ -247,7 +247,7 @@ export function createKnowledgeSkillRepository({ store, evidenceRepository, veri
       const proposal = await store.getProposal(skillId, owner);
       if (!verifyKnowledgeSkillProposal(proposal)) throw new Error("KSE stored proposal failed integrity verification.");
       if (await store.getReview(skillId, owner)) throw new Error("KSE proposal already has an immutable independent review.");
-      const review = reviewKnowledgeSkillProposal(proposal, {
+      const review = await reviewKnowledgeSkillProposal(proposal, {
         ...reviewInput,
         expectedProposalSha256: proposal.proposalSha256,
         verifyGuardianReceipt
