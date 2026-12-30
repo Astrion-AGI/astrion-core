@@ -40,6 +40,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
           throw new Error("The selected YouTube tab is no longer active.");
         }
         const screenshot = await chrome.tabs.captureVisibleTab(active.windowId, { format: "jpeg", quality: 78 });
+        const [stillActive] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        if (stillActive?.id !== id) throw new Error("The active tab changed during screenshot capture; the image was discarded.");
         const frame = await encode(screenshot);
         reply({ ok: true, frame: {
           ...frame,
