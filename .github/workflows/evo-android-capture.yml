@@ -33,15 +33,44 @@ jobs:
           packages: platform-tools
       - name: Install Android SDK 35
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Prepare persistent signing key when configured
+      - name: Prepare and validate persistent signing key
         id: signing
         env:
           ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
         run: |
           if [ -n "$ANDROID_SIGNING_KEYSTORE_BASE64" ]; then
             signing_file="$RUNNER_TEMP/astrion-evo-release.p12"
-            printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$signing_file"
+            python3 - <<'PY'
+          import base64, os, re, sys
+          raw = os.environ["ANDROID_SIGNING_KEYSTORE_BASE64"]
+          compact = re.sub(r"\s+", "", raw).replace("-", "+").replace("_", "/")
+          if not compact or re.search(r"[^A-Za-z0-9+/=]", compact):
+              sys.exit("Signing secret contains non-Base64 characters; keystore was not written.")
+          if "=" in compact.rstrip("="):
+              sys.exit("Signing secret has invalid Base64 padding; keystore was not written.")
+          try:
+              decoded = base64.b64decode(compact + "=" * (-len(compact) % 4), validate=True)
+          except Exception:
+              sys.exit("Signing secret is incomplete or invalid Base64; keystore was not written.")
+          if not decoded:
+              sys.exit("Signing secret decoded to an empty keystore.")
+          with open(os.environ["RUNNER_TEMP"] + "/astrion-evo-release.p12", "wb") as f:
+              f.write(decoded)
+          print(f"Base64 decoded successfully ({len(compact)} characters; contents withheld).")
+          PY
             chmod 600 "$signing_file"
+            if ! openssl pkcs12 -in "$signing_file" -noout -passin env:ANDROID_SIGNING_STORE_PASSWORD >/dev/null 2>&1; then
+              echo "::error::Decoded file is not a valid PKCS#12 keystore for the configured store password."
+              exit 1
+            fi
+            fingerprint="$(openssl pkcs12 -in "$signing_file" -clcerts -nokeys -passin env:ANDROID_SIGNING_STORE_PASSWORD 2>/dev/null | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2 | tr -d ':')"
+            expected="94C9E8044C6519F04ECE65CDB42E3CEC2DA1387A7EE8AA7D145B4A249BB20AB2"
+            if [ "$fingerprint" != "$expected" ]; then
+              echo "::error::Keystore certificate does not match the existing E.V.O. app signing identity."
+              exit 1
+            fi
+            echo "Persistent keystore and existing app certificate verified."
             echo "ANDROID_SIGNING_STORE_FILE=$signing_file" >> "$GITHUB_ENV"
             echo "artifact_name=evo-android-capture-persistent-signed" >> "$GITHUB_OUTPUT"
           else
