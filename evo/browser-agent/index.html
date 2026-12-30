@@ -95,7 +95,7 @@ function prepareVideoTaskReview(){
   const transcripts=latestVideoResearch?.transcripts||[];
   const fingerprints=(latestVideoResearch?.evidenceManifest?.items||[]).slice(0,12).map(item=>
     item.type+" "+item.id+" — SHA-256 "+item.sha256+" — "+item.sourceUrl+
-    (Number.isFinite(item.timestampSeconds)?" — "+item.timestampSeconds+"s":"")+
+    (Number.isFinite(item.timestampSeconds)?" — "+(item.timestampKind==="capture_offset"?"capture offset ":"")+item.timestampSeconds+"s":"")+
     (item.language?" — "+item.language:"")
   );
   $("coordEvidence").value=[
@@ -132,13 +132,13 @@ async function captureVideoScreen(){
     const canvas=document.createElement("canvas"),context=canvas.getContext("2d",{alpha:false});
     if(!context)throw Error("Canvas frame capture is unavailable.");
     const start=performance.now(),frames=[],sampleCount=6,intervalMs=watchSeconds*1000/(sampleCount-1);
-    const waitForPresentedFrame=async()=>{if(typeof preview.requestVideoFrameCallback==="function"){await Promise.race([new Promise(resolve=>preview.requestVideoFrameCallback(()=>resolve(true))),new Promise(resolve=>setTimeout(()=>resolve(false),1800))])}else await new Promise(resolve=>setTimeout(resolve,350))};
+    const waitForPresentedFrame=async()=>{if(typeof preview.requestVideoFrameCallback==="function"){return await Promise.race([new Promise(resolve=>preview.requestVideoFrameCallback(()=>resolve(true))),new Promise(resolve=>setTimeout(()=>resolve(false),1800))])}await new Promise(resolve=>setTimeout(resolve,350));return preview.readyState>=2};
     const toDataUrl=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(Error("Could not encode a captured frame."));reader.readAsDataURL(blob)});
     for(let index=0;index<sampleCount;index++){
       if(index>0)await new Promise(resolve=>setTimeout(resolve,intervalMs));
       if(track.readyState!=="live")break;
       if(preview.readyState<2||!preview.videoWidth||!preview.videoHeight)continue;
-      await waitForPresentedFrame();
+      const presented=await waitForPresentedFrame();if(!presented)continue;
       const scale=Math.min(1,800/preview.videoWidth,450/preview.videoHeight);
       let blob=null;
       for(let attempt=0;attempt<5;attempt++){
@@ -155,7 +155,7 @@ async function captureVideoScreen(){
       frames.push({videoTitle:"User-shared browser tab",videoUrl:source.href,timeSeconds:Number(((performance.now()-start)/1000).toFixed(2)),sha256:sha,dataUrl});
       $("videoResearchStatus").textContent="Capturing user-shared frames · "+frames.length+"/6 · elapsed "+frames[frames.length-1].timeSeconds.toFixed(1)+"s.";
     }
-    if(frames.length<2)throw Error("At least two visible frames are required. Keep the video tab visible and playing, then try again.");
+    if(frames.length<2||new Set(frames.map(frame=>frame.sha256)).size<2)throw Error("At least two distinct visible frames are required. Keep the video tab visible and playing, then try again.");
     const result=await call("/video-research","POST",{query,targetUrl:source.href,frameEvidence:frames});
     latestVideoResearch=result;
     $("videoTasksToCoordinator").disabled=!(result.tasks?.length);
