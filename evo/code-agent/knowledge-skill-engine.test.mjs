@@ -157,6 +157,7 @@ test("persists evidence-linked KSE proposals and verified reviews through reposi
         candidate.reviewerId === expected.reviewerId && candidate.verdict === expected.verdict;
     }
   });
+  await assert.rejects(repository.propose({ ...input, createdBy: "different-owner" }), /must match the repository owner/);
   const saved = await repository.propose(input);
   assert.equal(saved.status, "stored");
   assert.equal(verifyKnowledgeSkillProposal(saved.proposal), true);
