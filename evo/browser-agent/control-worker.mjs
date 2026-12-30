@@ -53,16 +53,20 @@ function engineeringTaskResponse(task, revision) {
 }
 let DMP_READINESS = getDmpRuntimeReadiness(process.env);
 let DMP_ENABLED = DMP_READINESS.enabled;
-const dmpSprintStore = DMP_ENABLED ? new DualMissionSprintStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
-const dmpGuardianAuditStore = DMP_ENABLED ? new SupabaseDmpGuardianAuditStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
+let dmpSprintStore = null;
+let dmpGuardianAuditStore = null;
 if (DMP_ENABLED) {
   try {
-    // Environment flags are necessary but not sufficient: prove that both
-    // production RPC surfaces exist and return structurally valid results.
+    // Environment flags are necessary but not sufficient: construct and prove
+    // both production RPC surfaces before allowing any DMP runtime startup.
+    dmpSprintStore = new DualMissionSprintStore({ supabaseUrl: BASE, serviceKey: KEY });
+    dmpGuardianAuditStore = new SupabaseDmpGuardianAuditStore({ supabaseUrl: BASE, serviceKey: KEY });
     await Promise.all([dmpSprintStore.probe(), dmpGuardianAuditStore.probe()]);
     DMP_READINESS = Object.freeze({ ...DMP_READINESS, persistenceSchemaVerified: true });
   } catch (error) {
     DMP_ENABLED = false;
+    dmpSprintStore = null;
+    dmpGuardianAuditStore = null;
     DMP_READINESS = Object.freeze({
       ...DMP_READINESS,
       persistenceSchemaVerified: false,
