@@ -1,4 +1,5 @@
 import { parsePublicHttpsUrl } from "../browser-agent/remote-policy.mjs";
+import { verifyEvidenceRecord } from "../browser-agent/data-factory.mjs";
 import { createHash } from "node:crypto";
 
 const ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
@@ -18,6 +19,19 @@ function uniqueIds(values, label, max = 12) {
 }
 function digest(value) {
   return createHash("sha256").update(JSON.stringify(value), "utf8").digest("hex");
+}
+function verifyKnowledgeSourceRecord(source) {
+  if (!source || typeof source !== "object" || !HASH.test(source.recordSha256 || "") ||
+      typeof source.content !== "string" || !source.content.trim() ||
+      !HASH.test(source.contentSha256 || "")) return false;
+  const contentHash = createHash("sha256").update(source.content, "utf8").digest("hex");
+  if (contentHash !== source.contentSha256) return false;
+  const { recordSha256, ...payload } = source;
+  return digest(payload) === recordSha256;
+}
+function verifyLinkedSource(source) {
+  if (source?.recordId) return verifyEvidenceRecord(source);
+  return verifyKnowledgeSourceRecord(source);
 }
 
 export function createKnowledgeSourceRecord({
@@ -69,7 +83,8 @@ export function createKnowledgeSkillProposal({
   const safeVerification = required(verification, "Skill verification criteria", 700);
   const safeRollback = required(rollback, "Skill rollback guidance", 700);
   const linkedSources = uniqueIds(sourceIds, "KSE source references");
-  if (!Array.isArray(sources) || linkedSources.some(id => !sources.some(source => (source?.recordId ?? source?.sourceId) === id && HASH.test(source.recordSha256 || "")))) {
+  if (!Array.isArray(sources) || linkedSources.some(id => !sources.some(source =>
+      (source?.recordId ?? source?.sourceId) === id && verifyLinkedSource(source)))) {
     throw new Error("KSE proposal must cite existing integrity-checked knowledge sources.");
   }
   if (!["low", "medium", "high", "critical"].includes(riskLevel)) throw new Error("KSE risk level is invalid.");
