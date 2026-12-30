@@ -70,7 +70,7 @@ test("service worker receives only bounded same-origin share POSTs and caches sa
 
 test("streamed multipart parser rejects oversized bodies without Content-Length and cancels the stream", async () => {
   const sw = await read("sw.js");
-  const helper = sw.match(/async function readBoundedMultipartForm\\(request, contentType\\)\\s*\\{[\\s\\S]*?\\n\\}/);
+  const helper = sw.match(/async function readBoundedMultipartForm\(request, contentType\)\s*\{[\s\S]*?\n\}/);
   assert.ok(helper, "bounded multipart parser must be present in the service worker");
   const parseBounded = vm.runInNewContext("(" + helper[0] + ")", { Blob, Response });
   let cancelled = false;
@@ -91,7 +91,7 @@ test("streamed multipart parser rejects oversized bodies without Content-Length 
 
 test("streamed multipart parser still accepts a valid bounded form", async () => {
   const sw = await read("sw.js");
-  const helper = sw.match(/async function readBoundedMultipartForm\\(request, contentType\\)\\s*\\{[\\s\\S]*?\\n\\}/);
+  const helper = sw.match(/async function readBoundedMultipartForm\(request, contentType\)\s*\{[\s\S]*?\n\}/);
   assert.ok(helper);
   const parseBounded = vm.runInNewContext("(" + helper[0] + ")", { Blob, Response });
   const form = new FormData();
