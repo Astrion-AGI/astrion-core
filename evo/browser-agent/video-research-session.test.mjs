@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { runVideoResearchSession, isAllowedCaptionRedirect, buildFrameLecture, isPlausibleDecodedVideoFrame } from "./video-research-session.mjs";
+import { runVideoResearchSession, isAllowedCaptionRedirect, buildFrameLecture, isPlausibleDecodedVideoFrame, isVerifiedFramePresentation } from "./video-research-session.mjs";
 
 test("builds a complete timestamped lecture only when every sampled frame has a verified observation", () => {
   const frames = [
@@ -66,13 +66,24 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
 
 test("rejects malformed, undersized, paused and dimensionless frame screenshots", () => {
   const validBytes = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(494, 0x11), Buffer.from([0xff, 0xd9])]);
-  const validState = { readyState: 4, width: 1280, height: 720, paused: false, currentTime: 2.5 };
+  const validState = { readyState: 4, width: 1280, height: 720, paused: false, currentTime: 2.5, framePresented: true, presentedFrames: 1, mediaTime: 2.5 };
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, validState), true);
   assert.equal(isPlausibleDecodedVideoFrame(Buffer.from("x".repeat(500)), validState), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes.subarray(0, 80), validState), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, paused: true }), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, width: 0 }), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, readyState: 1 }), false);
+  assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, framePresented: false }), false);
+});
+
+test("requires a fresh requestVideoFrameCallback presentation for each captured frame", () => {
+  const first = { callbackReceived: true, presentedFrames: 1, mediaTime: 2.5 };
+  assert.equal(isVerifiedFramePresentation(first), true);
+  assert.equal(isVerifiedFramePresentation({ ...first, callbackReceived: false }), false);
+  assert.equal(isVerifiedFramePresentation({ ...first, presentedFrames: 0 }), false);
+  assert.equal(isVerifiedFramePresentation({ ...first, presentedFrames: 1 }, 1, 2.5), false);
+  assert.equal(isVerifiedFramePresentation({ ...first, presentedFrames: 2, mediaTime: 2.6 }, 1, 2.5), false);
+  assert.equal(isVerifiedFramePresentation({ ...first, presentedFrames: 2, mediaTime: 2.8 }, 1, 2.5), true);
 });
 
 test("requires a research topic or a supported direct video URL", async () => {
