@@ -301,11 +301,12 @@ export function createDmpControlBridge({
       if (!ownerId) throw new Error("DMP start requires an authenticated owner UUID.");
       const founderTask = validateDescriptor(founder, "founder");
       const requestedImprovements = agentImprovements ?? [agentImprovement];
-      if (!Array.isArray(requestedImprovements) || requestedImprovements.length !== 4) {
-        throw new Error("DMP requires exactly four independently tracked Mission-B workstream descriptors.");
+      if (!Array.isArray(requestedImprovements) || requestedImprovements.length < 1 ||
+          requestedImprovements.length > 4 || (agentImprovements !== null && requestedImprovements.length !== 4)) {
+        throw new Error("DMP accepts the legacy single-workstream form or exactly four Mission-B workstream descriptors.");
       }
       const improvementTasks = requestedImprovements.map((item, index) => validateDescriptor(item, "agent-improvement-" + index));
-      if (maxConcurrency < 5 || maxConcurrency > 16) {
+      if (requestedImprovements.length === 4 && (maxConcurrency < 5 || maxConcurrency > 16)) {
         throw new Error("Four Mission-B workstreams plus reserved founder delivery require maxConcurrency between 5 and 16.");
       }
       if ((founderTask.repository && founderTask.repository !== repository) ||
@@ -315,8 +316,8 @@ export function createDmpControlBridge({
       if (improvementTasks.some(task => task.kind !== "engineering_task" || task.domain !== "engineering")) {
         throw new Error("Mission B workstreams must target the implemented E.V.O. engineering agent until specialized handlers are registered.");
       }
-      if (new Set(improvementTasks.map(task => task.sprintTaskId)).size !== 4 ||
-          new Set(improvementTasks.map(task => task.engineeringTaskId)).size !== 4) {
+      if (new Set(improvementTasks.map(task => task.sprintTaskId)).size !== improvementTasks.length ||
+          new Set(improvementTasks.map(task => task.engineeringTaskId)).size !== improvementTasks.length) {
         throw new Error("Mission-B workstream and engineering task IDs must be unique.");
       }
       if (founderTask.engineeringTaskId) await ensureEngineeringTask(founderTask);
