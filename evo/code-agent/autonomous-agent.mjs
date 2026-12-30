@@ -145,6 +145,7 @@ export async function generateCodeTask({
   if (typeof goal !== "string" || !goal.trim() || goal.length > 1000) {
     throw new Error("Enter a coding objective between 1 and 1000 characters.");
   }
+  const charter = await loadCanonicalCharter();
   const snapshots = boundFiles(files);
   const guardedGoal = evaluateAiProposal({ provider: "code-agent", action: "propose_code", source: "user", content: goal.trim() });
   if (guardedGoal.decision !== "allow_untrusted_data") throw new Error("AI Security Guardian blocked coding objective: " + guardedGoal.reason + ".");
@@ -180,7 +181,8 @@ export async function repairCodeTask({
   if (typeof testOutput !== "string" || !testOutput.trim()) {
     throw new Error("Test failure output is required for a repair.");
   }
-  const charter = await loadCanonicalCharter();\n  const snapshots = boundFiles(files);
+  const charter = await loadCanonicalCharter();
+  const snapshots = boundFiles(files);
   const safeOutput = testOutput.slice(-MAX_TEST_OUTPUT);
   const guardedGoal = evaluateAiProposal({ provider: "code-agent", action: "propose_code", source: "user", content: String(goal || "").slice(0, 1000) || "Repair the supplied task." });
   if (guardedGoal.decision !== "allow_untrusted_data") throw new Error("AI Security Guardian blocked repair objective: " + guardedGoal.reason + ".");
