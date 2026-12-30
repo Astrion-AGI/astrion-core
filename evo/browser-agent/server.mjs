@@ -19,6 +19,7 @@ import { runResearchSession } from "./research-session.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
 import { buildGameplayAnalysisPrompt, requestFreeVisionAnalysis } from "./video-research.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
+import { createBrowserBridgeAuth } from "./browser-bridge-auth.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -50,6 +51,7 @@ const videoResearchRequests = [];
 const frameAnalysisRequests = [];
 const coordinatorRequests = [];
 const coordinatorStore = createCoordinatorStore();
+const browserBridgeAuth = createBrowserBridgeAuth();
 let context;
 let page;
 let pinnedProxy;
@@ -296,7 +298,8 @@ async function execute(id) {
 
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin;
-  const originAllowed = !origin || isAllowedOrigin(origin, { remoteMode: REMOTE_MODE, remoteOrigin: REMOTE_ORIGIN, localOrigins: ORIGINS });
+  const extensionOrigin = /^chrome-extension:\/\/[a-p]{32}$/.test(origin || "");
+  const originAllowed = !origin || extensionOrigin || isAllowedOrigin(origin, { remoteMode: REMOTE_MODE, remoteOrigin: REMOTE_ORIGIN, localOrigins: ORIGINS });
   if (origin && originAllowed) {
     res.setHeader("access-control-allow-origin", origin);
     res.setHeader("vary", "Origin");
@@ -308,6 +311,7 @@ const server = http.createServer(async (req, res) => {
     if (!origin || !originAllowed) return json(res, 403, { error: "Cross-origin preflight denied." });
     return res.writeHead(204).end();
   }
+  const bridgeAuthorized = req.url === "/video-research" && req.method === "POST" && browserBridgeAuth.authenticate(String(req.headers.authorization || "").replace(/^Bearer\s+/i, ""));
   // Every state-changing request, including login, requires a non-simple JSON request
   // and a secret CSRF header. This safely handles Codespaces rewriting Origin to localhost
   // without trusting X-Forwarded-Host or other proxy-supplied headers.
@@ -317,7 +321,7 @@ const server = http.createServer(async (req, res) => {
     }
     // Trusted server-to-server calls authenticate with the private bearer token and
     // do not use ambient browser cookies, so they do not need a CSRF proof.
-    if (req.url === "/login" || !hasBearerAuth(req)) {
+    if (req.url === "/login" || (!hasBearerAuth(req) && !bridgeAuthorized && req.url !== "/browser-bridge/pair")) {
       const expectedCsrf = req.url === "/login" ? LOGIN_CSRF_TOKEN : createCsrfToken(TOKEN);
       if (!isValidCsrfToken(req.headers["x-evo-csrf"], expectedCsrf)) {
         return json(res, 403, { error: "CSRF validation failed. Reload the dashboard and sign in again." });
@@ -424,8 +428,14 @@ const server = http.createServer(async (req, res) => {
     res.setHeader("set-cookie", `evo_session=${TOKEN}; Path=/; HttpOnly; SameSite=Strict${REMOTE_MODE ? "; Secure" : ""}`);
     return json(res, 200, { ok: true, csrfToken: createCsrfToken(TOKEN) });
   }
-  if (!auth(req)) return json(res, 401, { error: "Unauthorized. Enter the dashboard access key." });
+  if (req.url === "/browser-bridge/pair" && req.method === "POST") {
+    try { const { pairingCode } = await body(req, 1024); return json(res, 200, { paired: true, token: browserBridgeAuth.pair(pairingCode), expiresInSeconds: 43200, scope: "user-consented YouTube frame analysis only" }); }
+    catch { return json(res, 401, { error: "Pairing code is invalid, expired, or already used." }); }
+  }
+  if (!auth(req) && !bridgeAuthorized) return json(res, 401, { error: "Unauthorized. Enter the dashboard access key or pair the browser extension." });
   try {
+    if (req.url === "/browser-bridge/pairing-code" && req.method === "POST") return json(res, 200, { pairingCode: browserBridgeAuth.issuePairingCode(), expiresInSeconds: 300, oneTime: true });
+    if (req.url === "/browser-bridge/revoke" && req.method === "POST") { browserBridgeAuth.revokeAll(); return json(res, 200, { revoked: true }); }
     if (req.url === "/integrations/codespaces/status" && req.method === "GET") {
       const client = getCodespacesClient();
       if (!client) return json(res, 200, { configured: false, message: "Add ASTRION_CODESPACES_TOKEN with Codespaces lifecycle permission to enable lifecycle management." });
@@ -576,6 +586,7 @@ const server = http.createServer(async (req, res) => {
           (input.watchSeconds !== undefined && (!Number.isInteger(input.watchSeconds) || input.watchSeconds < 5 || input.watchSeconds > 60))) {
         throw new Error("Video research inputs exceed their safe limits.");
       }
+      if (bridgeAuthorized && (!Array.isArray(input.frameEvidence) || !/^https:\/\/(?:www\\.)?youtube\\.com\/watch\\?v=[A-Za-z0-9_-]{11}(?:[&#?].*)?$/i.test(String(input.targetUrl || "")))) throw new Error("The paired browser bridge may submit only captured frames from the active public YouTube watch tab.");
       if (input.frameEvidence !== undefined) {
         if (!Array.isArray(input.frameEvidence) || input.frameEvidence.length < 1 || input.frameEvidence.length > 6) throw new Error("Frame evidence must contain one to six images.");
         let totalFrameChars = 0;
