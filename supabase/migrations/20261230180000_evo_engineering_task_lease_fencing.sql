@@ -218,7 +218,10 @@ BEGIN
   AND to_regprocedure('public.evo_get_engineering_task_lease_history(text)') IS NOT NULL
   AND to_regprocedure('public.evo_record_continuum_event(text,text,text,jsonb)') IS NOT NULL
   AND to_regprocedure('public.evo_list_open_continuum_sessions(timestamptz,integer)') IS NOT NULL
-  AND to_regclass('private.evo_continuum_session_events') IS NOT NULL;
+  AND to_regclass('private.evo_continuum_session_events') IS NOT NULL
+  AND to_regclass('private.evo_continuum_performance_records') IS NOT NULL
+  AND to_regprocedure('public.evo_append_continuum_performance_record(jsonb)') IS NOT NULL
+  AND to_regprocedure('public.evo_list_continuum_performance_records(text,integer)') IS NOT NULL;
 END;
 $$;
 REVOKE ALL ON FUNCTION public.evo_engineering_runtime_ready() FROM PUBLIC, anon, authenticated;
@@ -362,3 +365,121 @@ GRANT EXECUTE ON FUNCTION public.evo_record_continuum_event(text,text,text,jsonb
 GRANT EXECUTE ON FUNCTION public.evo_list_open_continuum_sessions(timestamptz,integer) TO service_role;
 COMMENT ON TABLE private.evo_continuum_session_events IS
   'Append-only ASTRION CONTINUUM session ledger. A start without a terminal event is a detectable interruption, not a completed continuous session.';
+
+-- Versioned CONTINUUM performance records. Session events are operational
+-- telemetry; performance records are a separate evidence-reviewed ledger.
+CREATE TABLE IF NOT EXISTS private.evo_continuum_performance_records (
+  record_id text NOT NULL CHECK (record_id ~ '^[a-z0-9][a-z0-9._:-]{2,100}$'),
+  version integer NOT NULL CHECK (version > 0),
+  metric text NOT NULL CHECK (length(metric) BETWEEN 1 AND 120),
+  duration_ms bigint NOT NULL CHECK (duration_ms >= 0),
+  measurement_method text NOT NULL CHECK (length(measurement_method) BETWEEN 1 AND 2000),
+  start_criteria text NOT NULL CHECK (length(start_criteria) BETWEEN 1 AND 1000),
+  end_criteria text NOT NULL CHECK (length(end_criteria) BETWEEN 1 AND 1000),
+  environment jsonb NOT NULL CHECK (jsonb_typeof(environment)='object'),
+  resource_consumption jsonb NOT NULL CHECK (jsonb_typeof(resource_consumption)='object'),
+  evidence jsonb NOT NULL CHECK (jsonb_typeof(evidence)='object'),
+  limitations jsonb NOT NULL CHECK (jsonb_typeof(limitations)='array'),
+  verification_status text NOT NULL CHECK (verification_status IN ('unverified','demonstrated','verified','rejected')),
+  safe boolean NOT NULL,
+  affordable boolean NOT NULL,
+  independent_review jsonb NOT NULL CHECK (jsonb_typeof(independent_review)='object'),
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(record_id, version),
+  CHECK (verification_status <> 'verified' OR
+    (evidence->>'packageSha256' ~ '^[a-f0-9]{64}$' AND independent_review->>'status'='passed'))
+);
+CREATE INDEX IF NOT EXISTS evo_continuum_performance_records_metric_idx
+  ON private.evo_continuum_performance_records(metric, duration_ms DESC, recorded_at DESC);
+ALTER TABLE private.evo_continuum_performance_records ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.evo_continuum_performance_records FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON private.evo_continuum_performance_records TO service_role;
+
+CREATE OR REPLACE FUNCTION public.evo_append_continuum_performance_record(p_record jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_id text;
+  v_version integer;
+  v_expected integer;
+  v_row private.evo_continuum_performance_records;
+BEGIN
+  IF coalesce(auth.jwt()->>'role','') <> 'service_role' THEN
+    RAISE EXCEPTION 'service role required' USING ERRCODE='42501';
+  END IF;
+  IF p_record IS NULL OR jsonb_typeof(p_record)<>'object'
+     OR coalesce(p_record->>'recordId','') !~ '^[a-z0-9][a-z0-9._:-]{2,100}$'
+     OR coalesce(p_record->>'metric','')='' OR length(p_record->>'metric')>120
+     OR coalesce(p_record->>'measurementMethod','')='' OR length(p_record->>'measurementMethod')>2000
+     OR coalesce(p_record->>'startCriteria','')='' OR length(p_record->>'startCriteria')>1000
+     OR coalesce(p_record->>'endCriteria','')='' OR length(p_record->>'endCriteria')>1000
+     OR coalesce(p_record->>'version','') !~ '^[1-9][0-9]{0,8}$'
+     OR coalesce(p_record->>'durationMs','') !~ '^[0-9]{1,15}$'
+     OR jsonb_typeof(p_record->'environment')<>'object'
+     OR jsonb_typeof(p_record->'resourceConsumption')<>'object'
+     OR jsonb_typeof(p_record->'evidence')<>'object'
+     OR jsonb_typeof(p_record->'limitations')<>'array'
+     OR jsonb_typeof(p_record->'independentReview')<>'object'
+     OR coalesce(p_record->>'verificationStatus','') NOT IN ('unverified','demonstrated','verified','rejected')
+     OR jsonb_typeof(p_record->'safe')<>'boolean'
+     OR jsonb_typeof(p_record->'affordable')<>'boolean'
+     OR (p_record->>'verificationStatus'='verified' AND
+       ((p_record->'evidence'->>'packageSha256') !~ '^[a-f0-9]{64}$'
+        OR p_record->'independentReview'->>'status'<>'passed')) THEN
+    RAISE EXCEPTION 'invalid CONTINUUM performance record or missing independent evidence review' USING ERRCODE='22023';
+  END IF;
+  v_id := p_record->>'recordId';
+  v_version := (p_record->>'version')::integer;
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_id, 1));
+  SELECT coalesce(max(version),0)+1 INTO v_expected
+  FROM private.evo_continuum_performance_records WHERE record_id=v_id;
+  IF v_version<>v_expected THEN
+    RAISE EXCEPTION 'CONTINUUM record version conflict; expected %',v_expected USING ERRCODE='40001';
+  END IF;
+  INSERT INTO private.evo_continuum_performance_records(
+    record_id,version,metric,duration_ms,measurement_method,start_criteria,end_criteria,
+    environment,resource_consumption,evidence,limitations,verification_status,safe,affordable,independent_review
+  ) VALUES (
+    v_id,v_version,p_record->>'metric',(p_record->>'durationMs')::bigint,
+    p_record->>'measurementMethod',p_record->>'startCriteria',p_record->>'endCriteria',
+    p_record->'environment',p_record->'resourceConsumption',p_record->'evidence',
+    p_record->'limitations',p_record->>'verificationStatus',(p_record->>'safe')::boolean,
+    (p_record->>'affordable')::boolean,p_record->'independentReview'
+  ) RETURNING * INTO v_row;
+  RETURN to_jsonb(v_row);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.evo_list_continuum_performance_records(
+  p_record_id text DEFAULT NULL, p_limit integer DEFAULT 50
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE v_result jsonb;
+BEGIN
+  IF coalesce(auth.jwt()->>'role','') <> 'service_role' THEN
+    RAISE EXCEPTION 'service role required' USING ERRCODE='42501';
+  END IF;
+  IF p_limit IS NULL OR p_limit<1 OR p_limit>200 OR
+     (p_record_id IS NOT NULL AND p_record_id !~ '^[a-z0-9][a-z0-9._:-]{2,100}$') THEN
+    RAISE EXCEPTION 'invalid CONTINUUM record query' USING ERRCODE='22023';
+  END IF;
+  SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.recorded_at,r.version),'[]'::jsonb)
+  INTO v_result
+  FROM (
+    SELECT * FROM private.evo_continuum_performance_records
+    WHERE p_record_id IS NULL OR record_id=p_record_id
+    ORDER BY recorded_at DESC,version DESC LIMIT p_limit
+  ) r;
+  RETURN v_result;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.evo_append_continuum_performance_record(jsonb) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.evo_list_continuum_performance_records(text,integer) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.evo_append_continuum_performance_record(jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.evo_list_continuum_performance_records(text,integer) TO service_role;
+COMMENT ON TABLE private.evo_continuum_performance_records IS
+  'Versioned, append-only CONTINUUM performance records with explicit measurement, resource use, limitations, evidence hash and independent review status.';
