@@ -39,6 +39,9 @@ var focus_panel: PanelContainer
 var systems_toggle_button: Button
 var door_tween: Tween
 var hood_tween: Tween
+var showcase_tween: Tween
+var showcase_active := false
+var showcase_button: Button
 var doors_open := false
 var hood_open := false
 const DOOR_OPEN_ANGLE := 0.84
@@ -217,12 +220,15 @@ func _tune_paint(model: Node3D) -> void:
 			var material := source as StandardMaterial3D
 			if material.resource_name == "Spectral Blue — Clearcoat":
 				var tuned := material.duplicate() as StandardMaterial3D
-				tuned.albedo_color = Color(0.60, 0.012, 0.032, material.albedo_color.a)
-				tuned.metallic = 0.52
-				tuned.roughness = 0.29
+				# The renderer smoke capture showed the old finish reading almost black
+				# at phone scale. Raise red pigment and reduce metallic absorption so
+				# the signature finish remains unmistakably red without clipped glints.
+				tuned.albedo_color = Color(0.82, 0.018, 0.038, material.albedo_color.a)
+				tuned.metallic = 0.38
+				tuned.roughness = 0.24
 				tuned.clearcoat_enabled = true
-				tuned.clearcoat = 0.78
-				tuned.clearcoat_roughness = 0.22
+				tuned.clearcoat = 0.66
+				tuned.clearcoat_roughness = 0.2
 				mesh_instance.set_surface_override_material(surface_index, tuned)
 				paint_surfaces_tuned += 1
 
@@ -292,6 +298,7 @@ func _build_interface() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "Car_Studio_UI"
 	add_child(layer)
+	var focus_x: float = maxf(24.0, float(get_viewport().size.x) - 170.0)
 
 	var title := Label.new()
 	title.text = "ASTRION  /  SPECTRAL GT RS"
@@ -313,6 +320,14 @@ func _build_interface() -> void:
 	auto_button.custom_minimum_size = Vector2(132.0, 42.0)
 	auto_button.pressed.connect(_toggle_auto_rotate)
 	layer.add_child(auto_button)
+	showcase_button = Button.new()
+	showcase_button.name = "CinematicShowcaseButton"
+	showcase_button.text = "SHOWCASE MODE"
+	showcase_button.position = Vector2(focus_x, 20.0)
+	showcase_button.custom_minimum_size = Vector2(150.0, 42.0)
+	showcase_button.pressed.connect(_toggle_showcase)
+	layer.add_child(showcase_button)
+
 	var back_button := Button.new()
 	back_button.text = "BACK TO RACE"
 	back_button.position = Vector2(24.0, 144.0)
@@ -373,18 +388,17 @@ func _build_interface() -> void:
 	reset_button.pressed.connect(_reset_view)
 	layer.add_child(reset_button)
 
-	var focus_x: float = float(get_viewport().size.x) - 170.0
 	systems_toggle_button = Button.new()
 	systems_toggle_button.name = "SystemsToggleButton"
 	systems_toggle_button.text = "SYSTEMS"
-	systems_toggle_button.position = Vector2(focus_x, 92.0)
+	systems_toggle_button.position = Vector2(focus_x, 72.0)
 	systems_toggle_button.custom_minimum_size = Vector2(148.0, 38.0)
 	systems_toggle_button.pressed.connect(_toggle_focus_panel)
 	layer.add_child(systems_toggle_button)
 
 	focus_panel = PanelContainer.new()
 	focus_panel.name = "SystemInspectionPanel"
-	focus_panel.position = Vector2(focus_x, 136.0)
+	focus_panel.position = Vector2(focus_x, 116.0)
 	focus_panel.custom_minimum_size = Vector2(148.0, 188.0)
 	focus_panel.visible = false
 	layer.add_child(focus_panel)
@@ -469,6 +483,7 @@ func _focus_component(node_name: String, radius: float, focus_yaw: float, focus_
 	_update_camera()
 
 func _set_view(view_name: String) -> void:
+	_stop_showcase()
 	orbit_velocity = Vector2.ZERO
 	camera_target = default_camera_target
 	detail_zoomed = false
@@ -552,6 +567,8 @@ func _return_to_race() -> void:
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 func _toggle_auto_rotate() -> void:
+	if showcase_active:
+		_stop_showcase()
 	auto_rotate = not auto_rotate
 	orbit_velocity = Vector2.ZERO
 	auto_button.text = "STOP ROTATION" if auto_rotate else "AUTO ROTATE"
@@ -561,6 +578,7 @@ func _step_view() -> void:
 	_update_camera()
 
 func _reset_view() -> void:
+	_stop_showcase()
 	orbit_velocity = Vector2.ZERO
 	if doors_open:
 		_toggle_doors()
@@ -580,6 +598,47 @@ func _reset_view() -> void:
 	auto_button.text = "AUTO ROTATE"
 	_update_camera()
 
+func _toggle_showcase() -> void:
+	if showcase_active:
+		_stop_showcase()
+		return
+	if showcase_tween != null and showcase_tween.is_running():
+		showcase_tween.kill()
+	showcase_active = true
+	auto_rotate = false
+	orbit_velocity = Vector2.ZERO
+	showcase_button.text = "STOP SHOWCASE"
+	auto_button.text = "AUTO ROTATE"
+	camera_target = default_camera_target
+	showcase_tween = create_tween()
+	showcase_tween.set_trans(Tween.TRANS_SINE)
+	showcase_tween.set_ease(Tween.EASE_IN_OUT)
+	showcase_tween.tween_property(self, "yaw", PI, 2.8)
+	showcase_tween.parallel().tween_property(self, "pitch", 0.28, 2.8)
+	showcase_tween.parallel().tween_property(self, "orbit_radius", default_orbit_radius * 1.08, 2.8)
+	showcase_tween.tween_property(self, "yaw", PI * 0.5, 3.0)
+	showcase_tween.parallel().tween_property(self, "pitch", 0.22, 3.0)
+	showcase_tween.parallel().tween_property(self, "orbit_radius", default_orbit_radius, 3.0)
+	showcase_tween.tween_property(self, "yaw", 0.0, 3.0)
+	showcase_tween.parallel().tween_property(self, "pitch", 0.34, 3.0)
+	showcase_tween.tween_property(self, "yaw", PI + 0.38, 3.2)
+	showcase_tween.parallel().tween_property(self, "pitch", 0.42, 3.2)
+	showcase_tween.parallel().tween_property(self, "orbit_radius", default_orbit_radius * 0.92, 3.2)
+	showcase_tween.tween_callback(_finish_showcase)
+
+func _stop_showcase() -> void:
+	if showcase_tween != null and showcase_tween.is_running():
+		showcase_tween.kill()
+	showcase_active = false
+	if showcase_button != null:
+		showcase_button.text = "SHOWCASE MODE"
+
+func _finish_showcase() -> void:
+	showcase_active = false
+	showcase_button.text = "SHOWCASE MODE"
+	auto_rotate = true
+	auto_button.text = "STOP ROTATION"
+
 func _update_camera() -> void:
 	if camera == null:
 		return
@@ -588,7 +647,9 @@ func _update_camera() -> void:
 	camera.look_at(camera_target, Vector3.UP)
 
 func _process(delta: float) -> void:
-	if auto_rotate and not dragging:
+	if showcase_active:
+		_update_camera()
+	elif auto_rotate and not dragging:
 		yaw = fposmod(yaw + delta * 0.24, TAU)
 		_update_camera()
 	elif not dragging and orbit_velocity.length_squared() > 0.00001:
@@ -600,6 +661,11 @@ func _process(delta: float) -> void:
 		_update_camera()
 
 func _unhandled_input(event: InputEvent) -> void:
+	var pressed_mouse_button := event as InputEventMouseButton if event is InputEventMouseButton else null
+	var direct_mouse_control := pressed_mouse_button != null and pressed_mouse_button.pressed and pressed_mouse_button.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
+	var direct_touch_control := event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed
+	if showcase_active and (direct_mouse_control or direct_touch_control):
+		_stop_showcase()
 	if event is InputEventMouseButton:
 		var mouse_button := event as InputEventMouseButton
 		if mouse_button.button_index == MOUSE_BUTTON_LEFT:
