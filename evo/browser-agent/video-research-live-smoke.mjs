@@ -5,20 +5,25 @@ import { validatePublicUrl, assertPublicResolution, isBrowserInternalUrl } from 
 import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
 
-const targetUrl = process.env.ASTRION_LIVE_VIDEO_TEST_URL || "https://youtu.be/B3PyUUN703A";
+const targetUrl = String(process.env.ASTRION_LIVE_VIDEO_TEST_URL || "https://www.youtube.com/watch?v=aqz-KE-bpKQ").trim();
+if (!/^https:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)[A-Za-z0-9_-]{11}(?:[?&#].*)?$/i.test(targetUrl)) {
+  throw new Error("Live VIE acceptance accepts one public YouTube video URL only.");
+}
+
 const proxy = createPinnedConnectProxy();
-await new Promise((resolve, reject) => {
-  proxy.once("error", reject);
-  proxy.listen(0, "127.0.0.1", resolve);
-});
 let browser;
+let context;
 try {
+  await new Promise((resolve, reject) => {
+    proxy.once("error", reject);
+    proxy.listen(0, "127.0.0.1", resolve);
+  });
   browser = await chromium.launch({
     headless: true,
     args: ["--no-sandbox", "--disable-background-networking", "--disable-sync", "--no-first-run", "--disable-webrtc"],
     proxy: { server: "http://127.0.0.1:" + proxy.address().port, bypass: "<-loopback>" }
   });
-  const context = await browser.newContext({
+  context = await browser.newContext({
     ...INTERACTIVE_CONTEXT_POLICY,
     viewport: { width: 1280, height: 800 }
   });
@@ -29,7 +34,7 @@ try {
       if (isBrowserInternalUrl(rawUrl)) return route.continue();
       const url = validatePublicUrl(rawUrl);
       await assertPublicResolution(url.hostname);
-      await route.continue();
+      return route.continue();
     } catch (error) {
       try {
         const failedUrl = new URL(rawUrl);
@@ -40,62 +45,63 @@ try {
         });
         if (blockedRequests.length > 40) blockedRequests.shift();
       } catch {}
-      await route.abort("blockedbyclient");
+      return route.abort("blockedbyclient");
     }
   });
+
   const result = await runVideoResearchSession({
     context,
     targetUrl,
     maxVideos: 1,
+    watchSeconds: 60,
     validateUrl: validatePublicUrl,
     assertPublicResolution,
-    blockWebSockets: page => {
-      console.log("E.V.O. live browser state", JSON.stringify({
-        pageClosed: page.isClosed(),
-        contextPages: context.pages().length,
-        browserConnected: browser.isConnected()
-      }));
-      blockPageWebSockets(page);
-    },
+    blockWebSockets: blockPageWebSockets,
     env: {},
     discover: async () => ({ pages: [], limits: { pagesVisited: 0 } })
   });
   const video = result.videos?.[0];
-  console.log("E.V.O. live YouTube evidence", JSON.stringify({
-    video,
-    analysisStatus: result.analysis?.status,
-    frameEvidence: result.frameEvidence,
-    errors: result.errors,
-    blockedRequests
-  }));
+  const playback = video?.playbackObservation || null;
+  const frames = result.frameEvidence?.flatMap(set => set.frames || []) || [];
+  const report = {
+    product: result.product,
+    targetUrl,
+    title: video?.title || "",
+    accessStatus: video?.accessStatus || "not_found",
+    playbackStatus: playback?.status || "not_attempted",
+    playbackStarted: Boolean(playback?.started),
+    playbackSecondsObserved: Number(playback?.advancedSeconds || 0),
+    framesCapturedDuringPlayback: frames.length,
+    frameTimestamps: frames.map(frame => frame.timeSeconds),
+    transcriptStatus: video?.transcriptStatus || "not_available",
+    analysisStatus: result.analysis?.status || "not_run",
+    blockedRequests,
+    errors: result.errors
+  };
+  console.log(JSON.stringify(report, null, 2));
+
   assert.ok(video, "YouTube video metadata must be returned");
-  assert.ok(video.title && video.title !== "- YouTube", "The public video title must be extracted");
   if (video.accessStatus === "platform_verification_required") {
-    assert.equal(video.frameCaptureStatus, "blocked_by_platform_challenge");
-    assert.ok(result.errors.some(error => /did not bypass the challenge/i.test(error.error)));
-    assert.equal(result.frameEvidence.length, 0, "No frame evidence may be claimed after a platform verification challenge.");
-    console.log(JSON.stringify({
-      status: "safely_blocked",
-      reason: "YouTube requires sign-in verification; no challenge bypass was attempted.",
-      title: video.title
-    }));
+    const message = "YouTube requires sign-in verification in this ephemeral browser session; VIE did not bypass it. Playback remains unverified here.";
+    if (process.env.ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP === "true") {
+      console.log("VIE LIVE WATCH NOT VERIFIED — SAFE CI SKIP: " + message);
+    } else {
+      throw new Error(message);
+    }
   } else {
-    assert.ok(result.frameEvidence?.length, "The live player must yield rendered frame evidence");
-    const frames = result.frameEvidence.flatMap(set => set.frames || []);
-    assert.ok(frames.length >= 1, "At least one rendered video frame must be captured");
+    assert.ok(video.title && video.title !== "- YouTube", "The public YouTube title must be extracted");
+    assert.equal(playback?.started, true, "The actual YouTube media element must start playback");
+    assert.equal(playback?.status, "playback_observed", "The video currentTime must advance during observation");
+    assert.ok(Number(playback.advancedSeconds) >= 5, "At least five seconds of real playback must be observed");
+    assert.equal(playback.playbackWindowRequestedSeconds, 60, "The live acceptance must exercise the configured 60-second observation window");
+    assert.ok(frames.length >= 2, "At least two rendered frames must be captured while the video is playing");
     assert.ok(frames.every(frame => /^[a-f0-9]{64}$/.test(frame.sha256)), "Every captured frame must have a SHA-256 hash");
     assert.ok(frames.every(frame => Number.isFinite(frame.timeSeconds)), "Every captured frame must have a timestamp");
-    console.log(JSON.stringify({
-      status: "passed",
-      title: video.title,
-      platform: video.platform,
-      frameCount: frames.length,
-      timestamps: frames.map(frame => frame.timeSeconds),
-      transcriptStatus: video.transcriptStatus
-    }));
+    assert.ok(frames.every((frame, index) => index === 0 || frame.timeSeconds >= frames[index - 1].timeSeconds), "Frame timestamps must be chronological");
+    console.log("VIE LIVE WATCH ACCEPTANCE PASSED");
   }
-  await context.close();
 } finally {
-  if (browser) await browser.close().catch(() => {});
-  await new Promise(resolve => proxy.close(resolve));
+  await context?.close().catch(() => {});
+  await browser?.close().catch(() => {});
+  await new Promise(resolve => proxy.close(() => resolve()));
 }

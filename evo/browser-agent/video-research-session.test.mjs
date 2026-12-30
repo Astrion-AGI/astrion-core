@@ -36,14 +36,18 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
     bodyText: "Public racing gameplay video",
     videoState: { duration: 120, currentTime: 0, readyState: 4, paused: true }
   };
+  let currentTime = 0;
+  let playing = false;
   const frame = {
     locator() {
       return {
         first() { return this; },
         async count() { return 1; },
-        async evaluate(_fn, target) {
-          if (target === undefined) return { duration: 120, currentTime: 0, readyState: 4, seekableCount: 1, paused: true };
-          return target;
+        async evaluate(_fn, action) {
+          if (action === "start") { playing = true; return true; }
+          if (action === "frame") return;
+          if (action === "pause") { playing = false; return; }
+          return { duration: 120, currentTime, readyState: 4, networkState: 1, seekableCount: 1, paused: !playing, width: 1280, height: 720 };
         },
         async screenshot() { return Buffer.from("x".repeat(500)); }
       };
@@ -53,7 +57,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   const videoPage = {
     url() { return targetUrl; },
     async goto() { return { status: () => 200 }; },
-    async waitForTimeout() {},
+    async waitForTimeout(ms) { if (playing) currentTime += Number(ms || 0) / 1000; },
     async evaluate() {
       pageReads++;
       // Simulate YouTube's delayed client-side player hydration after DOMContentLoaded.
@@ -86,6 +90,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
     context,
     targetUrl,
     maxVideos: 1,
+    watchSeconds: 60,
     validateUrl: value => new URL(value),
     assertPublicResolution: async () => {},
     blockWebSockets: () => {},
@@ -98,14 +103,23 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   assert.equal(result.videos[0].transcriptStatus, "available");
   assert.equal(result.transcripts[0].text, "Brake before the apex");
   assert.equal(result.transcripts[0].sha256, createHash("sha256").update("Brake before the apex", "utf8").digest("hex"));
-  assert.equal(result.frameEvidence[0].frameCount, 3);
-  assert.equal(result.frameEvidence[0].frames.length, 3);
+  assert.equal(result.frameEvidence[0].frameCount, 6);
+  assert.equal(result.frameEvidence[0].frames.length, 6);
   assert.ok(result.frameEvidence[0].frames.every(item => /^[a-f0-9]{64}$/.test(item.sha256)));
   assert.equal(result.evidenceManifest.hashAlgorithm, "sha256");
-  assert.equal(result.evidenceManifest.items.length, 5);
+  assert.equal(result.evidenceManifest.items.length, 8);
   assert.ok(result.evidenceManifest.items.every(item => /^[a-f0-9]{64}$/.test(item.sha256)));
-  assert.equal(result.evidenceManifest.items.filter(item => item.type === "video_frame").length, 3);
+  assert.equal(result.evidenceManifest.items.filter(item => item.type === "video_frame").length, 6);
   assert.equal(result.analysis.status, "not_configured");
+  assert.equal(result.product, "ASTRION E.V.O. Video Intelligence Engine (VIE)");
+  assert.equal(result.videoIntelligence.visualFramesCaptured, 6);
+  assert.equal(result.videoIntelligence.continuousPlaybackVerified, false);
+  assert.equal(result.videoIntelligence.playbackObserved, true);
+  assert.equal(result.videoIntelligence.playbackSecondsObserved, 60);
+  assert.equal(result.videos[0].playbackObservation.frameIntervalSeconds, 12);
+  assert.equal(result.videos[0].playbackObservation.playbackWindowRequestedSeconds, 60);
+  assert.equal(result.videos[0].playbackObservation.status, "playback_observed");
+  assert.equal(result.videoIntelligence.audioEvidence, "captions_or_subtitles");
   assert.equal(result.tasks.length, 0);
 });
 
@@ -137,6 +151,49 @@ test("discovers a public Twitch channel without assuming that it has a playable 
   assert.equal(result.videos[0].channel, "trackmania");
   assert.equal(result.videos[0].title, "Trackmania - Twitch");
   assert.equal(result.analysis.status, "insufficient_media");
+});
+
+test("stops on YouTube verification challenge without attempting playback", async () => {
+  const targetUrl = "https://www.youtube.com/watch?v=abcDEF12345";
+  const makePage = url => ({
+    url() { return url; },
+    async goto(nextUrl) { url = nextUrl; return { status: () => 200 }; },
+    async waitForTimeout() {},
+    async evaluate() {
+      return {
+        title: "YouTube",
+        description: "",
+        image: "",
+        siteName: "YouTube",
+        playerResponse: null,
+        tracks: [],
+        bodyText: "Sign in to confirm you're not a bot",
+        playerErrorText: "",
+        videoState: null
+      };
+    },
+    frames() { return []; },
+    async close() {}
+  });
+  const pages = [makePage(targetUrl), makePage("about:blank")];
+  const result = await runVideoResearchSession({
+    context: { async newPage() { return pages.shift(); } },
+    targetUrl,
+    maxVideos: 1,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {},
+    env: {},
+    discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
+  });
+  assert.equal(result.videos.length, 1);
+  assert.equal(result.videos[0].accessStatus, "platform_verification_required");
+  assert.equal(result.videos[0].frameCaptureStatus, "blocked_by_platform_challenge");
+  assert.equal(result.videos[0].playbackObservation, undefined);
+  assert.equal(result.videoIntelligence.playbackObserved, false);
+  assert.equal(result.videoIntelligence.visualFramesCaptured, 0);
+  assert.equal(result.analysis.status, "insufficient_media");
+  assert.match(result.errors[0].error, /did not bypass the challenge/);
 });
 
 test("caption redirects stay within YouTube or Twitch platform domains", () => {

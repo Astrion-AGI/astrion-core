@@ -17,8 +17,7 @@ import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
-import { buildGameplayAnalysisPrompt, requestFreeVisionAnalysis, parseVideoTarget } from "./video-research.mjs";
-import { requestGeminiYoutubeAnalysis } from "./gemini-video-analysis.mjs";
+import { buildGameplayAnalysisPrompt, requestFreeVisionAnalysis } from "./video-research.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
@@ -568,12 +567,13 @@ const server = http.createServer(async (req, res) => {
     if (req.url === "/video-research" && req.method === "POST") {
       const input = await body(req, 2_800_000);
       if (!input || typeof input !== "object" || Array.isArray(input) ||
-          Object.keys(input).some(key => !["query", "targetUrl", "maxVideos", "frameEvidence"].includes(key))) {
-        throw new Error("Video research accepts only query, targetUrl, maxVideos and bounded frameEvidence.");
+          Object.keys(input).some(key => !["query", "targetUrl", "maxVideos", "watchSeconds", "frameEvidence"].includes(key))) {
+        throw new Error("Video research accepts query, targetUrl, maxVideos, watchSeconds and bounded frameEvidence.");
       }
       if (typeof (input.query ?? "") !== "string" || (input.query ?? "").length > 240 ||
           typeof (input.targetUrl ?? "") !== "string" || (input.targetUrl ?? "").length > 2048 ||
-          (input.maxVideos !== undefined && (!Number.isInteger(input.maxVideos) || input.maxVideos < 1 || input.maxVideos > 2))) {
+          (input.maxVideos !== undefined && (!Number.isInteger(input.maxVideos) || input.maxVideos < 1 || input.maxVideos > 2)) ||
+          (input.watchSeconds !== undefined && (!Number.isInteger(input.watchSeconds) || input.watchSeconds < 5 || input.watchSeconds > 60))) {
         throw new Error("Video research inputs exceed their safe limits.");
       }
       if (input.frameEvidence !== undefined) {
@@ -631,31 +631,13 @@ const server = http.createServer(async (req, res) => {
         throw error;
       }
       videoResearchRequests.push(now);
-      const directTarget = parseVideoTarget(input.targetUrl || "");
-      if (process.env.ASTRION_EVO_TEST_MODE !== "true" && !input.frameEvidence && directTarget?.platform === "youtube" && directTarget.kind === "video") {
-        const gemini = await requestGeminiYoutubeAnalysis({
-          targetUrl: directTarget.canonicalUrl,
-          query: input.query || "",
-          env: process.env
-        });
-        if (gemini.status !== "not_configured") {
-          return json(res, 200, {
-            product: "ASTRION E.V.O. ERA — YouTube Video Intelligence",
-            source: "gemini_youtube_url",
-            query: input.query || "",
-            video: { platform: "youtube", url: directTarget.canonicalUrl, title: gemini.analysis?.title || "", accessStatus: gemini.status },
-            analysis: gemini,
-            evidencePolicy: "Gemini observations and timestamps are model-attested, not independently verified frame-level evidence.",
-            completedAt: new Date().toISOString()
-          });
-        }
-      }
       await ensureBrowser();
       const result = await runVideoResearchSession({
         context,
         query: input.query ?? "",
         targetUrl: input.targetUrl ?? "",
         maxVideos: input.maxVideos ?? 2,
+        watchSeconds: input.watchSeconds ?? 15,
         validateUrl: validatePublicUrl,
         assertPublicResolution,
         blockWebSockets: blockPageWebSockets,

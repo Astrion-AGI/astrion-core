@@ -244,7 +244,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const videoResearchText = await videoResearchResponse.text();
     assert.equal(videoResearchResponse.status, 200, videoResearchText);
     const videoResearchResult = JSON.parse(videoResearchText);
-    assert.equal(videoResearchResult.product, "ASTRION E.V.O. Video Gameplay Research");
+    assert.equal(videoResearchResult.product, "ASTRION E.V.O. Video Intelligence Engine (VIE)");
     assert.equal(videoResearchResult.discovery.candidateVideos, 1, "A direct public YouTube URL must enter the video research pipeline.");
     assert.ok(Array.isArray(videoResearchResult.videos) && Array.isArray(videoResearchResult.frameEvidence));
     assert.ok(videoResearchResult.analysis.status === "disabled_in_test_mode" || videoResearchResult.analysis.status === "insufficient_media", "Automated video smoke tests must never call an external AI provider.");
