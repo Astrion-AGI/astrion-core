@@ -180,3 +180,8 @@ Authenticated API routes: `GET /coordinator/status`, `GET /coordinator/history`,
 ## Video gameplay research core (staged)
 
 The isolated `video-research.mjs` and `video-research-session.mjs` modules provide bounded public-video metadata, caption/transcript extraction, timestamped frame sampling, structured gameplay observations and hypotheses, controlled-experiment proposals, original task drafts, and SHA-256 evidence fingerprints. Optional vision analysis requires explicit free-tier confirmation and has no paid fallback. This core is not yet exposed through the browser server or dashboard; integration is a separate validated step.
+
+
+## Authenticated local browser bridge (desktop Chrome/Edge)
+
+The optional Manifest V3 extension in `evo/browser-extension/` connects to the local E.V.O. service or the current Codespaces forwarded HTTPS origin. Pair it from the dashboard using a single-use five-minute code; the extension receives a 12-hour token scoped to user-consented frame-evidence submission. It does not read cookies, passwords or page storage, and does not automate sign-in or bypass YouTube verification. Capture is user-initiated, limited to six screenshots, and fails closed on known challenge screens, paused/non-advancing playback, hidden tabs or tab changes. Chrome on Android does not support desktop extensions; use the separate Android MediaProjection companion. See the extension README for setup.
