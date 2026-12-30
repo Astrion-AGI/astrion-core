@@ -1,11 +1,6 @@
 import { createEvidenceRecord } from "./data-factory.mjs";
 import { createHash } from "node:crypto";
-import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
-
-const SEARCH_HOSTS = new Set([
-  "html.duckduckgo.com", "www.bing.com", "www.google.com", "search.brave.com",
-  "search.yahoo.com", "www.mojeek.com", "www.ecosia.org", "www.startpage.com"
-]);
+import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, isResearchSearchHost, normalizeResearchUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
 
 export async function runResearchSession({
   context,
@@ -138,7 +133,7 @@ export async function runResearchSession({
           errors.push({ url: finalUrl.href, source: next.source, error: "Skipped page with " + accessStatus + " access status." });
           continue;
         }
-        if (SEARCH_HOSTS.has(new URL(finalUrl.href).hostname.toLowerCase())) {
+        if (isResearchSearchHost(finalUrl.href)) {
           const candidates = selectResearchLinks(snapshot.links, finalUrl.href, enqueued, 80, true);
           let queued = 0;
           for (const candidate of candidates) {
