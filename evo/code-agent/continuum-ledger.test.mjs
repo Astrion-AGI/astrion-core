@@ -39,6 +39,9 @@ test("CONTINUUM database ledger is append-only and service-role-only", () => {
   assert.match(migration, /UNIQUE \(run_id, event_type\)/);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.evo_record_continuum_event/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.evo_record_continuum_event.*TO service_role/s);
-  assert.match(migration, /GRANT SELECT, INSERT ON private\.evo_continuum_session_events TO service_role/);
+  assert.match(migration, /GRANT SELECT ON private\.evo_continuum_session_events TO service_role/);
+  assert.doesNotMatch(migration, /GRANT INSERT ON private\.evo_continuum_session_events/i);
   assert.doesNotMatch(migration, /GRANT (?:UPDATE|DELETE).*evo_continuum_session_events/i);
+  assert.equal((migration.match(/SET search_path = ''/g) || []).length, 8);
+  assert.doesNotMatch(migration, /auth\.role\(/);
 });
