@@ -1,3 +1,4 @@
+import { parsePublicHttpsUrl } from "../browser-agent/remote-policy.mjs";
 import { createHash } from "node:crypto";
 
 const ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
@@ -25,8 +26,7 @@ export function createKnowledgeSourceRecord({
 } = {}) {
   if (!ID.test(sourceId || "")) throw new Error("Knowledge source requires a stable ID.");
   let url;
-  try { url = new URL(uri); } catch { throw new Error("Knowledge source URI is invalid."); }
-  if (url.protocol !== "https:" || url.username || url.password || url.hostname === "localhost") {
+  try { url = parsePublicHttpsUrl(uri); } catch {
     throw new Error("Knowledge sources must use public HTTPS URLs without embedded credentials.");
   }
   const safeTitle = required(title, "Knowledge source title", 300);
