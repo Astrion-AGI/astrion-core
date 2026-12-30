@@ -244,3 +244,53 @@ test("code generation retains Groq when Cloudflare account credentials are incom
   });
   assert.equal(task.files[0].content, proposal.files[0].content);
 });
+
+
+test("coding model receives the complete canonical ASTRION charter before proposal generation", async () => {
+  const proposal = {
+    objective: "Update example under ASTRION governance",
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const governed = true;\\n" }]
+  };
+  let systemInstructions = "";
+  await generateCodeTask({
+    goal: "Update the example module",
+    files: source,
+    env,
+    fetchImpl: async (url, options) => {
+      const body = JSON.parse(options.body);
+      systemInstructions = body.messages[0].content;
+      return response(proposal);
+    }
+  });
+  assert.match(systemInstructions, /MANDATORY CANONICAL ASTRION GOVERNANCE/);
+  assert.match(systemInstructions, /## Law Zero — Never Lie/);
+  assert.match(systemInstructions, /Founder Effort Minimisation and Capability-First Execution/);
+  assert.match(systemInstructions, /Foundational Pillar — ASTRION Neural Evolution Laboratory/);
+  assert.match(systemInstructions, /Sustained Autonomous Work/);
+});
+
+test("repair model receives the canonical ASTRION charter too", async () => {
+  const previousTask = {
+    objective: "Add helper",
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const result = 1;\\n" }]
+  };
+  const repair = {
+    objective: "Repair helper under ASTRION governance",
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const result = 2;\\n" }]
+  };
+  let systemInstructions = "";
+  await repairCodeTask({
+    goal: "Repair the helper",
+    previousTask,
+    files: source,
+    testOutput: "AssertionError: expected 2 but got 1",
+    attempt: 1,
+    env,
+    fetchImpl: async (url, options) => {
+      systemInstructions = JSON.parse(options.body).messages[0].content;
+      return response(repair);
+    }
+  });
+  assert.match(systemInstructions, /MANDATORY CANONICAL ASTRION GOVERNANCE/);
+  assert.match(systemInstructions, /## Law Zero — Never Lie/);
+});
