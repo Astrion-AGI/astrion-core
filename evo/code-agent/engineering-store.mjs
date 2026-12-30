@@ -61,10 +61,8 @@ export class EngineeringTaskStore {
         !Number.isInteger(expectedRevision) || task.revision !== expectedRevision + 1) {
       throw new Error("E.V.O. task update requires the next exact revision.");
     }
-    if (actor && typeof actor.workerId === "string" &&
-        /^[a-z0-9][a-z0-9._-]{2,63}$/.test(actor.workerId) &&
-        typeof actor.leaseToken === "string" &&
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actor.leaseToken)) {
+    if (actor && (actor.workerId !== undefined || actor.leaseToken !== undefined)) {
+      this.validateLease(task.taskId, actor.workerId, actor.leaseToken);
       return this.rpc("evo_update_fenced_engineering_task", {
         p_task_id: task.taskId, p_worker: actor.workerId, p_lease_token: actor.leaseToken,
         p_expected_revision: expectedRevision, p_snapshot: task
