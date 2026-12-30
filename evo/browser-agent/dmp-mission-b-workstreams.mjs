@@ -11,7 +11,7 @@ const STREAMS = Object.freeze([
   {
     key: "data-factory",
     objective: "Build the reusable Data Factory and evidence-backed Knowledge Base.",
-    paths: ["evo/browser-agent/research-session.mjs", "evo/browser-agent/research-crawler.mjs"],
+    paths: ["evo/browser-agent/data-factory.mjs", "evo/browser-agent/research-session.mjs"],
     suite: "browser-agent"
   },
   {
