@@ -123,7 +123,8 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
     return a.type === "visual" ? -1 : 1;
   });
   const lecture = [
-    "ASTRION VIE — timestamped video lecture",
+    "ASTRION VIE — timestamped sampled-video lecture",
+    "Coverage: bounded sampled frames; continuous review of the full video is not verified.",
     ...videos.map(video => "Source: " + String(video.title || "Untitled video") + " (" + String(video.url || "") + ")."),
     ...timeline.map(event => {
       const sourceTitle = videos.find(video => video.url === event.videoUrl)?.title || "Video";
@@ -133,7 +134,8 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
     })
   ].join("\n");
   return {
-    status: complete ? "complete" : entries.length ? "partial" : transcriptSegments.length ? "transcript_only" : "no_frames",
+    status: complete ? "complete_for_samples" : entries.length ? "partial" : transcriptSegments.length ? "transcript_only" : "no_frames",
+    coverage: "bounded_frame_samples",
     frameCount: entries.length,
     analyzedFrameCount: entries.filter(entry => entry.status === "analyzed").length,
     entries,
