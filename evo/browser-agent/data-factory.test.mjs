@@ -43,13 +43,15 @@ test("rejects unsafe URLs, malformed evidence and tampered batch inputs", () => 
 test("persists evidence through an adapter and verifies every read-back", async () => {
   const rows = new Map();
   const repository = createEvidenceRepository({
+    ownerId: "founder-owner",
     store: {
-      async get(id) { return rows.get(id) || null; },
-      async put(item) {
+      async get(id, ownerId) { assert.equal(ownerId, "founder-owner"); return rows.get(id) || null; },
+      async put(item, ownerId) {
+        assert.equal(ownerId, "founder-owner");
         if (rows.has(item.recordId)) throw new Error("duplicate immutable record");
         rows.set(item.recordId, structuredClone(item));
       },
-      async list({ limit }) { return [...rows.values()].slice(0, limit); }
+      async list({ limit, ownerId }) { assert.equal(ownerId, "founder-owner"); return [...rows.values()].slice(0, limit); }
     }
   });
   const item = record("evidence-record-010", "persisted source");
