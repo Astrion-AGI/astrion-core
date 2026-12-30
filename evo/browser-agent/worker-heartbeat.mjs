@@ -1,16 +1,16 @@
 // Durable process-presence heartbeat for E.V.O. workers.
 // A worker is considered online only while its short lease is being renewed.
 export function startWorkerHeartbeat({
-  workerKind, instanceId, send, intervalMs = 30_000, onError = () => {}
+  workerKind, instanceId, send, intervalMs = 30_000, onError = () => {}, enabled = true
 }) {
   if (!["codespace", "hosted_controller"].includes(workerKind) ||
       typeof instanceId !== "string" || !/^[0-9a-f-]{36}$/i.test(instanceId) ||
       typeof send !== "function" || !Number.isSafeInteger(intervalMs) || intervalMs < 1 ||
-      typeof onError !== "function") {
-    throw new Error("A valid worker identity, sender, interval and error callback are required.");
+      typeof onError !== "function" || typeof enabled !== "boolean") {
+    throw new Error("A valid worker identity, sender, interval, enable flag and error callback are required.");
   }
 
-  let stopped = false;
+  // Presence RPCs are unavailable until the separately approved migration is live.\n  // Keep queue processing independent while failing closed on presence claims.\n  if (!enabled) return async function stopDisabledWorkerHeartbeat() {};\n\n  let stopped = false;
   let inFlight = false;
   let pending = Promise.resolve();
 
