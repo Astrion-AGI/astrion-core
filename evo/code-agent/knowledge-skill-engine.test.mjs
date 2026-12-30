@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createEvidenceRecord } from "../browser-agent/data-factory.mjs";
-import { createKnowledgeSourceRecord, createKnowledgeSkillProposal, reviewKnowledgeSkillProposal } from "./knowledge-skill-engine.mjs";
+import { createKnowledgeSourceRecord, createKnowledgeSkillProposal, reviewKnowledgeSkillProposal, createKnowledgeSkillRepository, verifyKnowledgeSkillProposal } from "./knowledge-skill-engine.mjs";
 
 const source = createEvidenceRecord({
   recordId: "evidence-source-001", sourceUrl: "https://example.org/engineering",
@@ -19,7 +19,7 @@ function proposal() {
     verification: "All claims have source references and a reproducible test.",
     rollback: "Keep the proposal inactive and return to its source evidence.",
     sourceIds: [source.recordId], sources: [source], createdBy: "founder-owner",
-    riskLevel: "low"
+    riskLevel: "low", createdAt: "2026-12-30T10:00:00.000Z"
   });
 }
 
@@ -91,4 +91,44 @@ test("rejects skills without verified source links or with unsupported roles", (
     ...base, sourceIds: [source.recordId], sources: [{ ...source, content: "tampered evidence" }]
   }), /integrity-checked knowledge sources/);
   assert.throws(() => createKnowledgeSkillProposal({ ...base, sourceIds: [source.recordId], role: "executor" }), /role is not registered/);
+});
+
+test("persists evidence-linked KSE proposals and verified reviews through repository adapters", async () => {
+  const proposed = proposal();
+  const { schemaVersion, proposalSha256, sourceEvidence, status, executionAllowed, ...input } = proposed;
+  const proposals = new Map();
+  const reviews = new Map();
+  const receipt = {
+    receiptSha256: "d".repeat(64), proposalSha256: proposed.proposalSha256,
+    reviewerId: "guardian-reviewer", verdict: "approve_for_owner_review"
+  };
+  const repository = createKnowledgeSkillRepository({
+    evidenceRepository: { async get(id) { return id === source.recordId ? source : null; } },
+    store: {
+      async getProposal(id) { return proposals.get(id) || null; },
+      async putProposal(item) { proposals.set(item.skillId, structuredClone(item)); },
+      async getReview(id) { return reviews.get(id) || null; },
+      async putReview(id, item) { reviews.set(id, structuredClone(item)); }
+    },
+    verifyGuardianReceipt(candidate, expected) {
+      return candidate.receiptSha256 === receipt.receiptSha256 &&
+        candidate.proposalSha256 === expected.proposalSha256 &&
+        candidate.reviewerId === expected.reviewerId && candidate.verdict === expected.verdict;
+    }
+  });
+  const saved = await repository.propose(input);
+  assert.equal(saved.status, "stored");
+  assert.equal(verifyKnowledgeSkillProposal(saved.proposal), true);
+  assert.equal((await repository.propose(input)).status, "existing");
+  const review = await repository.review(proposed.skillId, {
+    reviewerId: "guardian-reviewer", verdict: "approve_for_owner_review", guardianReceipt: receipt
+  });
+  assert.equal(review.status, "awaiting_owner_approval");
+  assert.equal(review.executionAllowed, false);
+  assert.equal((await repository.getReview(proposed.skillId)).reviewSha256, review.reviewSha256);
+  await assert.rejects(repository.review(proposed.skillId, {
+    reviewerId: "guardian-reviewer", verdict: "approve_for_owner_review", guardianReceipt: receipt
+  }), /already has an immutable/);
+  proposals.set(proposed.skillId, { ...proposed, title: "tampered" });
+  await assert.rejects(repository.getProposal(proposed.skillId), /integrity verification/);
 });
