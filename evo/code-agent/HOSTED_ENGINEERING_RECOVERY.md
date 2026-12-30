@@ -43,3 +43,12 @@ The hosted executor does not create commits, push branches, open pull requests, 
 ## Production activation status
 
 This change stages the implementation only. It does not apply the Supabase migration, enable the repository variable, activate DMP, or alter production data. Production activation remains blocked until an independent production backup and isolated restore are verified, the migration is reviewed against the live schema, and GUARDIAN is independently healthy.
+
+
+## ASTRION CONTINUUM session evidence
+
+The hosted controller writes one append-only CONTINUUM `started` event and, on controlled exit, one `completed` event per workflow invocation. A later invocation marks a start without a terminal event as `interrupted` only after the 15-minute detection window; it records the detection time and explicitly states that the exact interruption time is unknown. Separate invocations are never joined into one continuous session.
+
+Each completed event records measured duration, command/task outcomes, recovered checkpoints, DMP work, GUARDIAN state, persistent-store verification, and the run's bounded stop reason. These are invocation metrics, not proof of mission completion or independent validation. The record ledger is append-only and service-role-only.
+
+The 28-minute session remains the motivating demonstrated baseline. This controller does not launch 1-, 3-, 6-, or 12-hour endurance challenges. Those targets remain gated on preceding safe, affordable, independently verified performance; no additional runner spend or paid provider use is authorised by this change.
