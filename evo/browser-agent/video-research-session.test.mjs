@@ -38,7 +38,7 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
   assert.match(complete.text, /Proposed experiments \(not results\)/);
   assert.match(complete.text, /Capture and transcript coverage by source/);
   assert.match(complete.text, /playback=playback_observed, advanced=4\.80s, decoded samples=2/);
-  assert.match(complete.text, /Visual — Racing demo \(unknown×unknown\)/);
+  assert.match(complete.text, /Visual — Racing demo \(1280×720\)/);
   assert.equal(complete.frameCount, 2);
   assert.equal(complete.analyzedFrameCount, 2);
   const combinedVision = buildFrameLecture({
