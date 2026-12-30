@@ -87,6 +87,7 @@ test("search engine pages are discovery-only and never accepted as research evid
     assertPublicResolution: async () => {}
   });
   assert.equal(result.pages.length, 0);
+  assert.equal(result.limits.pagesVisited, 8);
   assert.equal(result.errors.length, 8);
   assert.ok(result.errors.every(error => error.error.includes("Search results")));
 });
