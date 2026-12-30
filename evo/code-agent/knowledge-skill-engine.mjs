@@ -152,6 +152,17 @@ export function verifyKnowledgeSkillProposal(proposal) {
   return digest(payload) === proposalSha256;
 }
 
+export function verifyKnowledgeSkillReview(review) {
+  if (!review || !HASH.test(review.reviewSha256 || "") ||
+      !HASH.test(review.proposalSha256 || "") || !HASH.test(review.guardianReceiptSha256 || "") ||
+      typeof review.reviewerId !== "string" || !review.reviewerId ||
+      !["approve_for_owner_review", "reject"].includes(review.verdict) ||
+      !["awaiting_owner_approval", "rejected"].includes(review.status) ||
+      review.executionAllowed !== false) return false;
+  const { reviewSha256, ...payload } = review;
+  return digest(payload) === reviewSha256;
+}
+
 export function reviewKnowledgeSkillProposal(proposal, {
   reviewerId, verdict, reviewedAt = new Date().toISOString(),
   expectedProposalSha256, guardianReceipt, verifyGuardianReceipt
@@ -225,7 +236,7 @@ export function createKnowledgeSkillRepository({ store, evidenceRepository, veri
       });
       await store.putReview(skillId, review);
       const persisted = await store.getReview(skillId);
-      if (!persisted || persisted.reviewSha256 !== review.reviewSha256 || persisted.executionAllowed !== false) {
+      if (!verifyKnowledgeSkillReview(persisted) || persisted.reviewSha256 !== review.reviewSha256) {
         throw new Error("KSE review persistence verification failed after write.");
       }
       return persisted;
@@ -238,7 +249,9 @@ export function createKnowledgeSkillRepository({ store, evidenceRepository, veri
     },
     async getReview(skillId) {
       if (!ID.test(skillId || "")) throw new Error("KSE skill proposal ID is invalid.");
-      return (await store.getReview(skillId)) || null;
+      const review = await store.getReview(skillId);
+      if (review && !verifyKnowledgeSkillReview(review)) throw new Error("KSE stored review failed integrity verification.");
+      return review || null;
     }
   });
 }
