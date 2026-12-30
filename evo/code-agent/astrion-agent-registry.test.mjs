@@ -10,7 +10,12 @@ test("live registry lists E.V.O. as the only implemented agent and skips documen
   assert.equal(registry.agents.find(agent => agent.role === "EVO").runnable, true);
   assert.equal(registry.agents.filter(agent => agent.runnable).length, 1);
   assert.ok(registry.agents.find(agent => agent.role === "EVO").capabilities.includes("multi_provider_ai_coordination"));
-  assert.ok(registry.agents.find(agent => agent.role === "EVO").capabilities.includes("domain_skill_registry"));
+  const capabilities = registry.agents.find(agent => agent.role === "EVO").capabilities;
+  assert.ok(capabilities.includes("domain_skill_registry"));
+  assert.ok(capabilities.includes("evidence_record_pipeline"));
+  assert.ok(capabilities.includes("provenance_verified_knowledge_base"));
+  assert.ok(capabilities.includes("knowledge_to_skill_proposals"));
+  assert.ok(capabilities.includes("independent_skill_review"));
   assert.ok(registry.agents.find(agent => agent.role === "EVO").capabilities.includes("sentry_supervised_continuous_worker"));
   const selection = selectNextAgentImprovement(registry);
   assert.equal(selection.selected.role, "EVO");
