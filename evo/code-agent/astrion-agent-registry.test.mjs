@@ -25,8 +25,10 @@ test("live registry lists E.V.O. as the only implemented agent and skips documen
 test("registry distinguishes implemented-but-unavailable E.V.O. from documented-only roles", () => {
   const registry = createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: false });
   assert.equal(registry.agents.find(agent => agent.role === "EVO").status, "implemented_not_runnable");
+  assert.equal(registry.agents.find(agent => agent.role === "ORCHESTRATOR").status, "implemented_not_runnable");
   assert.equal(registry.agents.find(agent => agent.role === "FORGE").status, "documented_only");
   assert.equal(selectNextAgentImprovement(registry).selected, null);
+  assert.equal(registry.agents.find(agent => agent.role === "ORCHESTRATOR").implemented, true);
 });
 
 test("registry revision and availability are explicit", () => {
