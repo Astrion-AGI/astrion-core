@@ -10,7 +10,7 @@ The installable Android PWA accepts public video links and can now receive the n
 4. Select the installed ASTRION E.V.O. app from Android's share sheet.
 5. The PWA receives one manifest.json and up to six JPEG frames. It checks frame names, dimensions, byte sizes, capture-offset ordering, JPEG boundaries and SHA-256 hashes, then displays the verified frames.
 
-The PWA stores the files locally on the phone. The service worker accepts only the same-origin share-target POST route and writes to a dedicated IndexedDB store. It does not forward files to a server.
+The PWA stores the files locally on the phone. The service worker accepts only the same-origin multipart share-target POST route, rejects declared request bodies above 1.1 MB, enforces a 1 MB combined file limit and bounded local inbox retention, and writes to a dedicated IndexedDB store. It does not forward files to a server.
 
 ## Build / install
 
