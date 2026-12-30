@@ -385,11 +385,25 @@ export function selectNextAgentImprovement(registry, { cursor = 0, excludedRoles
 
 export function createAgentImprovementMission({
   registry, missionId, taskId, objective, cursor = 0, excludedRoles = [],
-  kind = "manual", payload = {}
+  kind = "manual", payload = {}, tasks = null
 } = {}) {
   const selection = selectNextAgentImprovement(registry, { cursor, excludedRoles });
   if (!selection.selected) {
     throw new Error("No implemented and runnable ASTRION agent is available for Mission B; documented-only roles were skipped.");
+  }
+  const requestedTasks = tasks ?? [{ taskId, objective, kind, payload }];
+  if (!Array.isArray(requestedTasks) || requestedTasks.length < 1 || requestedTasks.length > 4) {
+    throw new Error("Mission B requires one to four bounded workstream tasks.");
+  }
+  const normalizedTasks = requestedTasks.map((task, index) => ({
+    taskId: required(task.taskId, "Agent-improvement task ID " + index, 64),
+    objective: required(task.objective, "Agent-improvement objective " + index),
+    agentRole: selection.selected.role,
+    kind: task.kind ?? "manual",
+    payload: task.payload ?? {}
+  }));
+  if (new Set(normalizedTasks.map(task => task.taskId)).size !== normalizedTasks.length) {
+    throw new Error("Mission-B workstream task IDs must be unique.");
   }
   return {
     missionId: required(missionId, "Agent-improvement mission ID", 64),
@@ -397,16 +411,9 @@ export function createAgentImprovementMission({
     selectedRole: selection.selected.role,
     skippedRoles: selection.skipped,
     registryRevision: registry.revision ?? null,
-    tasks: [{
-      taskId,
-      objective: required(objective, "Agent-improvement objective"),
-      agentRole: selection.selected.role,
-      kind,
-      payload
-    }]
+    tasks: normalizedTasks
   };
 }
-
 
 export function createDmpSprintFromFounderTask({
   sprintId, ownerId, founderMission, registry,
