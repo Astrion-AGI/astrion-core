@@ -588,7 +588,9 @@ const server = http.createServer(async (req, res) => {
           (input.watchSeconds !== undefined && (!Number.isInteger(input.watchSeconds) || input.watchSeconds < 5 || input.watchSeconds > 60))) {
         throw new Error("Video research inputs exceed their safe limits.");
       }
-      if (bridgeAuthorized && (!Array.isArray(input.frameEvidence) || input.frameEvidence.length < 2 || !/^https:\/\/(?:(?:www|m)\.)?youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}(?:[&#?].*)?$/i.test(String(input.targetUrl || "")))) throw new Error("The paired browser bridge may submit only captured frames from the active public YouTube watch tab.");
+      const bridgeTargetUrl = String(input.targetUrl || "");
+      const validBridgeTarget = /^https:\/\/(?:(?:www|m)\.)?youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}(?:[&#?].*)?$|^https:\/\/youtu\.be\/[A-Za-z0-9_-]{11}(?:[?#].*)?$/i.test(bridgeTargetUrl);
+      if (bridgeAuthorized && (!Array.isArray(input.frameEvidence) || input.frameEvidence.length < 2 || !validBridgeTarget)) throw new Error("The paired bridge may submit only two or more captured frames from one public YouTube video.");
       if (input.frameEvidence !== undefined) {
         if (!Array.isArray(input.frameEvidence) || input.frameEvidence.length < 1 || input.frameEvidence.length > 6) throw new Error("Frame evidence must contain one to six images.");
         let totalFrameChars = 0;
@@ -628,7 +630,7 @@ const server = http.createServer(async (req, res) => {
         });
         const analysis = await requestFreeVisionAnalysis({ prompt, frames, env: process.env });
         const frameResult = {
-          source: bridgeAuthorized ? "authenticated_browser_bridge" : "android_screen_capture",
+          source: bridgeAuthorized && req.headers["x-evo-client"] !== "android-capture" ? "authenticated_browser_bridge" : "android_screen_capture",
           accessStatus: bridgeAuthorized ? "user_captured_browser_frames" : "user_captured_frames",
           frameCaptureStatus: "captured",
           frameEvidence: frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256, videoTitle: frame.videoTitle || "", videoUrl: frame.videoUrl || "" })),
