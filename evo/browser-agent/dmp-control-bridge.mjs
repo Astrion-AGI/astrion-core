@@ -7,6 +7,7 @@ import { parsePublicHttpsUrl } from "./remote-policy.mjs";
 
 const ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const OWNER = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MISSION_B_WORKSTREAM_KEYS = new Set(["evo-orchestrator", "data-factory", "kse", "vie"]);
 const ALLOWED_EXTENSIONS = new Set([".gd", ".tscn", ".tres", ".gdshader", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml"]);
 
 function text(value, label, max = 1000) {
@@ -40,9 +41,11 @@ function validateDescriptor(value, label) {
     return { sprintTaskId: value.sprintTaskId, objective, kind, context, dependencies: [...dependencies], urls: [...urls] };
   }
 
-  const allowed = new Set([...common, "engineeringTaskId", "repository", "baseRef", "domain", "paths", "evidence", "suite"]);
+  const allowed = new Set([...common, "engineeringTaskId", "repository", "baseRef", "domain", "paths", "evidence", "suite", "workstreamKey"]);
   if (Object.keys(value).some(key => !allowed.has(key))) throw new Error("DMP " + label + " engineering descriptor contains unsupported fields.");
   if (!ID.test(value.engineeringTaskId || "")) throw new Error("DMP " + label + " requires a stable engineering task ID.");
+  const workstreamKey = value.workstreamKey === undefined ? null : text(value.workstreamKey, label + " workstream key", 40);
+  if (workstreamKey !== null && !MISSION_B_WORKSTREAM_KEYS.has(workstreamKey)) throw new Error("DMP " + label + " workstream key is not registered.");
   const repository = text(value.repository, label + " repository", 200);
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) throw new Error("DMP " + label + " repository is invalid.");
   const baseRef = text(value.baseRef, label + " base ref", 120);
@@ -71,7 +74,7 @@ function validateDescriptor(value, label) {
   if (!["code-agent", "browser-agent"].includes(value.suite)) throw new Error("DMP " + label + " test suite is invalid.");
   return {
     sprintTaskId: value.sprintTaskId, engineeringTaskId: value.engineeringTaskId, objective, repository, baseRef,
-    domain, kind, paths: [...value.paths], context, evidence: value.evidence ?? [], suite: value.suite, dependencies: [...dependencies]
+    domain, kind, workstreamKey, paths: [...value.paths], context, evidence: value.evidence ?? [], suite: value.suite, dependencies: [...dependencies]
   };
 }
 
@@ -343,7 +346,8 @@ export function createDmpControlBridge({
               paths: founderTask.paths,
               context: founderTask.context,
               evidence: founderTask.evidence,
-              suite: founderTask.suite
+              suite: founderTask.suite,
+              workstreamKey: founderTask.workstreamKey
             } : {
               urls: founderTask.urls,
               context: founderTask.context
@@ -361,7 +365,8 @@ export function createDmpControlBridge({
           paths: improvementTask.paths,
           context: improvementTask.context,
           evidence: improvementTask.evidence,
-          suite: improvementTask.suite
+          suite: improvementTask.suite,
+          workstreamKey: improvementTask.workstreamKey
         },
         agentImprovementTasks: improvementTasks.map(task => ({
           taskId: task.sprintTaskId,
@@ -375,7 +380,8 @@ export function createDmpControlBridge({
             paths: task.paths,
             context: task.context,
             evidence: task.evidence,
-            suite: task.suite
+            suite: task.suite,
+            workstreamKey: task.workstreamKey
           }
         })),
         maxConcurrency
@@ -425,6 +431,7 @@ export function createDmpControlBridge({
           taskId: task.taskId,
           objective: task.objective,
           engineeringTaskId: task.payload?.engineeringTaskId ?? null,
+          workstreamKey: task.payload?.workstreamKey ?? null,
           dependencies: task.dependencies ?? [],
           resourceClaims: task.resourceClaims ?? [],
           track: task.track,
