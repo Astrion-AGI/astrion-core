@@ -1,3 +1,4 @@
+import { parsePublicHttpsUrl } from "./remote-policy.mjs";
 import { createHash } from "node:crypto";
 
 const ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
@@ -13,11 +14,16 @@ export function createEvidenceRecord({
 } = {}) {
   if (!ID.test(recordId || "")) throw new Error("Data Factory record requires a stable ID.");
   let url;
-  try { url = new URL(sourceUrl); } catch { throw new Error("Data Factory source URL is invalid."); }
-  if (url.protocol !== "https:" || url.username || url.password) throw new Error("Data Factory accepts public HTTPS sources only.");
+  try { url = parsePublicHttpsUrl(sourceUrl); } catch { throw new Error("Data Factory accepts public HTTPS sources only."); }
   if (typeof sourceTitle !== "string" || !sourceTitle.trim() || sourceTitle.length > 300) throw new Error("Data Factory source title is invalid.");
   if (typeof content !== "string" || !content.trim() || content.length > 50_000) throw new Error("Data Factory evidence content is invalid or exceeds its size limit.");
-  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) || Object.keys(metadata).length > 20) throw new Error("Data Factory metadata is invalid.");
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(metadata)) || Object.keys(metadata).length > 20) {
+    throw new Error("Data Factory metadata is invalid.");
+  }
+  let metadataJson;
+  try { metadataJson = JSON.stringify(metadata); } catch { throw new Error("Data Factory metadata must be JSON-safe."); }
+  if (typeof metadataJson !== "string" || metadataJson.length > 8000) throw new Error("Data Factory metadata exceeds its bounded size.");
   const timestamp = new Date(collectedAt);
   if (!Number.isFinite(timestamp.getTime())) throw new Error("Data Factory collection timestamp is invalid.");
   const normalized = content.replace(/\r\n?/g, "\n").replace(/[\t ]+$/gm, "").trim();
