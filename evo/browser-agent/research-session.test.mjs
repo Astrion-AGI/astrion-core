@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runResearchSession } from "./research-session.mjs";
+import { verifyEvidenceRecord } from "./data-factory.mjs";
 
 function fakeContext(snapshot = {}, contentType = "text/html; charset=utf-8", rawText = "") {
   let currentUrl = "about:blank";
@@ -96,6 +97,9 @@ test("runs a bounded read-only research session in the supplied persistent conte
   assert.equal(result.pages[0].title, "Example Domain");
   assert.equal(result.pages[0].accessStatus, "accessible");
   assert.match(result.pages[0].contentSha256, /^[a-f0-9]{64}$/);
+  assert.equal(result.evidenceRecords.length, 1);
+  assert.equal(verifyEvidenceRecord(result.evidenceRecords[0]), true);
+  assert.equal(result.evidenceRecords[0].sourceUrl, "https://example.com/");
   assert.equal(result.pages[0].discoveredFrom, "user_supplied_start_url");
   assert.deepEqual(guarded, [fake.page]);
   assert.ok(validated.includes("example.com"));
