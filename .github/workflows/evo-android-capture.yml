@@ -48,7 +48,7 @@ jobs:
             remainder=$(($(printf "%s" "$clean" | wc -c) % 4))
             if [ "$remainder" -eq 1 ]; then echo "::error::Keystore Base64 length is invalid; replace it with the complete value."; exit 1; fi
             if [ "$remainder" -eq 2 ]; then clean="$clean=="; elif [ "$remainder" -eq 3 ]; then clean="$clean="; fi
-            printf "%s" "$clean" | base64 --decode > "$signing_file"
+            SIGNING_FILE="$signing_file" python3 -c 'import os,re,base64; s=os.environ["ANDROID_SIGNING_KEYSTORE_BASE64"]; s=re.sub(r"[^A-Za-z0-9+/_-]", "", s).replace("-", "+").replace("_", "/").rstrip("="); s += "=" * ((-len(s)) % 4); open(os.environ["SIGNING_FILE"], "wb").write(base64.b64decode(s, validate=True))'
             if ! openssl pkcs12 -in "$signing_file" -passin env:ANDROID_SIGNING_STORE_PASSWORD -noout >/dev/null 2>&1; then echo "::error::Decoded file is not a valid PKCS#12 keystore for the configured password; signing secrets may be mismatched."; exit 1; fi
             chmod 600 "$signing_file"
             echo "ANDROID_SIGNING_STORE_FILE=$signing_file" >> "$GITHUB_ENV"
