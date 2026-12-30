@@ -43,6 +43,10 @@ func _run_regressions() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_steering_wheel_angle(1.0), -deg_to_rad(14.0)), "Positive-left steering must rotate the cockpit wheel in the matching direction.")
 	_assert(is_equal_approx(RacingMain.calculate_steering_wheel_angle(-1.0), deg_to_rad(14.0)), "Right steering must rotate the cockpit wheel in the opposite direction.")
 	_assert(is_equal_approx(RacingMain.calculate_steering_wheel_angle(2.0), -deg_to_rad(14.0)), "Cockpit steering-wheel travel must remain clamped at full lock.")
+	var steering_layout := HBoxContainer.new()
+	RacingMain.apply_touch_steering_layout_direction(steering_layout)
+	_assert(steering_layout.layout_direction == Control.LAYOUT_DIRECTION_LTR, "Touch steering arrows must keep left/right placement in LTR order on RTL Android locales.")
+	steering_layout.free()
 	for heading_angle in [0.0, PI * 0.5, PI, PI * 1.5]:
 		var track_tangent := Vector3(-sin(heading_angle), 0.0, cos(heading_angle)).normalized()
 		var driver_left := RacingMain.calculate_driver_left_side(track_tangent)
