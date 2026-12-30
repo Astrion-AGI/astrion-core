@@ -640,7 +640,7 @@ const server = http.createServer(async (req, res) => {
         });
         if (gemini.status !== "not_configured") {
           return json(res, 200, {
-            product: "ASTRION E.V.O. ERA — YouTube Video Intelligence",
+            product: "ASTRION E.V.O. Video Intelligence Engine (VIE)",
             source: "gemini_youtube_url",
             query: input.query || "",
             video: { platform: "youtube", url: directTarget.canonicalUrl, title: gemini.analysis?.title || "", accessStatus: gemini.status },
