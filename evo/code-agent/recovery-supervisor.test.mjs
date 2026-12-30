@@ -99,7 +99,7 @@ test("finalizes only checkpoints accepted by the hosted executor's integrity ver
     }
   };
   const valid = assessEngineeringRecovery({ task: snapshot, lease: expiredLease, leaseEvents: claims(1), leaseHistoryComplete: true, now });
-  assert.equal(valid.decision, "finalize_verified_checkpoint");
+  assert.equal(valid.decision, "finalize_verified_checkpoint", valid.checkpointReason);
 
   const tampered = structuredClone(snapshot);
   tampered.result.hostedExecution.tests.pop();
