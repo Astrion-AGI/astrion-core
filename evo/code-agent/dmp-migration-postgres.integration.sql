@@ -362,4 +362,86 @@ END
 $denial$;
 RESET ROLE;
 
-SELECT 'DMP migrations and real PostgreSQL role/routing integration checks passed' AS result;
+
+-- Exercise ASTRION CONTINUUM's append-only start/terminal event ledger.
+SET ROLE service_role;
+DO $continuum$
+DECLARE
+  v_open jsonb;
+BEGIN
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  IF NOT public.evo_record_continuum_event(
+    'continuum-test-run-0001','hosted_controller','started',
+    jsonb_build_object('startCriteria','integration test start','enduranceChallenge',false)
+  ) THEN RAISE EXCEPTION 'CONTINUUM start event was not persisted'; END IF;
+  -- Duplicate start is idempotent and cannot create a second start record.
+  PERFORM public.evo_record_continuum_event(
+    'continuum-test-run-0001','hosted_controller','started','{}'::jsonb
+  );
+  v_open := public.evo_list_open_continuum_sessions(now()+interval '1 second',10);
+  IF jsonb_array_length(v_open) <> 1 OR v_open->0->>'runId' <> 'continuum-test-run-0001' THEN
+    RAISE EXCEPTION 'CONTINUUM open-session query did not return the incomplete run';
+  END IF;
+  PERFORM public.evo_record_continuum_event(
+    'continuum-test-run-0001','hosted_controller','completed',
+    jsonb_build_object('durationMs',1000,'outcome','bounded_invocation_finished')
+  );
+  -- Duplicate terminal event is idempotent.
+  PERFORM public.evo_record_continuum_event(
+    'continuum-test-run-0001','hosted_controller','completed',
+    jsonb_build_object('durationMs',1000,'outcome','bounded_invocation_finished')
+  );
+  v_open := public.evo_list_open_continuum_sessions(now()+interval '1 second',10);
+  IF jsonb_array_length(v_open) <> 0 THEN
+    RAISE EXCEPTION 'Completed CONTINUUM run remained open';
+  END IF;
+  PERFORM public.evo_record_continuum_event(
+    'continuum-test-run-0002','hosted_controller','started','{}'::jsonb
+  );
+  PERFORM public.evo_record_continuum_event(
+    'continuum-test-run-0002','hosted_controller','interrupted',
+    jsonb_build_object('exactInterruptionTimeKnown',false)
+  );
+  BEGIN
+    PERFORM public.evo_record_continuum_event(
+      'continuum-test-run-0001','hosted_controller','interrupted','{}'::jsonb
+    );
+    RAISE EXCEPTION 'CONTINUUM allowed conflicting terminal events';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.evo_record_continuum_event(
+      'continuum-test-run-0003','hosted_controller','completed','{}'::jsonb
+    );
+    RAISE EXCEPTION 'CONTINUUM allowed a terminal event without a start';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  IF (SELECT count(*) FROM private.evo_continuum_session_events
+      WHERE run_id='continuum-test-run-0001') <> 2 THEN
+    RAISE EXCEPTION 'CONTINUUM ledger is not append-only/idempotent for completed runs';
+  END IF;
+END
+$continuum$;
+RESET ROLE;
+
+SET ROLE authenticated;
+DO $continuum_denial$
+BEGIN
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  BEGIN
+    PERFORM public.evo_record_continuum_event(
+      'continuum-auth-denial','hosted_controller','started','{}'::jsonb
+    );
+    RAISE EXCEPTION 'authenticated role unexpectedly wrote a CONTINUUM event';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.evo_list_open_continuum_sessions(now(),10);
+    RAISE EXCEPTION 'authenticated role unexpectedly read CONTINUUM sessions';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END
+$continuum_denial$;
+RESET ROLE;
+
+SELECT 'DMP, fenced engineering, and CONTINUUM migration/role integration checks passed' AS result;
