@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
-const worker = await readFile(new URL("../browser-agent/control-worker.mjs", root), "utf8");
+const worker = await readFile(new URL("evo/browser-agent/control-worker.mjs", root), "utf8");
 const migration = await readFile(new URL("../../supabase/migrations/20261230180000_evo_engineering_task_lease_fencing.sql", import.meta.url), "utf8");
 const charter = await readFile(new URL("../../governance/ASTRION_FOUNDATIONAL_CHARTER.md", import.meta.url), "utf8");
 
 test("hosted controller records separate CONTINUUM sessions and does not join invocations", () => {
   assert.match(worker, /evo_record_continuum_event/);
-  assert.match(worker, /p_event_type: "started"/);
+  assert.match(worker, /recordContinuumEvent\("started"/);
   assert.match(worker, /recordContinuumEvent\("completed"/);
   assert.match(worker, /evo_list_open_continuum_sessions/);
   assert.match(worker, /p_event_type: "interrupted"/);
