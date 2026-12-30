@@ -516,6 +516,16 @@ BEGIN
     RAISE EXCEPTION 'authenticated role unexpectedly read CONTINUUM sessions';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+  BEGIN
+    PERFORM public.evo_list_continuum_performance_records(NULL,10);
+    RAISE EXCEPTION 'authenticated role unexpectedly read CONTINUUM performance records';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.evo_append_continuum_performance_record('{}'::jsonb);
+    RAISE EXCEPTION 'authenticated role unexpectedly appended a CONTINUUM performance record';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
 END
 $continuum_denial$;
 RESET ROLE;
