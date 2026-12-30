@@ -65,18 +65,23 @@ export function validateControlCommand(row) {
           throw new Error("DMP " + label + " requires bounded engineering-task validation.");
         }
         const kind = task.kind ?? (task.domain === "racing" ? "racing_task" : task.domain === "product" ? "product_task" : "engineering_task");
+        const dependencies = task.dependencies ?? [];
+        if (!Array.isArray(dependencies) || dependencies.length > 4 || new Set(dependencies).size !== dependencies.length ||
+            dependencies.some(dependency => !id(dependency) || dependency === task.sprintTaskId)) {
+          throw new Error("DMP " + label + " dependencies are invalid.");
+        }
         if (["research_task", "browser_task"].includes(kind)) {
           const urls = kind === "research_task" ? task.urls : [task.url];
           if (!Array.isArray(urls) || urls.length < 1 || urls.length > (kind === "research_task" ? 5 : 1) ||
               urls.some(url => typeof url !== "string" || url.length > 2048 || !/^https:\/\//i.test(url)) ||
-              Object.keys(task).some(key => !["sprintTaskId","objective","kind","context",kind === "research_task" ? "urls" : "url"].includes(key))) {
+              Object.keys(task).some(key => !["sprintTaskId","objective","kind","context","dependencies",kind === "research_task" ? "urls" : "url"].includes(key))) {
             throw new Error("DMP " + label + " requires bounded public HTTPS URLs.");
           }
-          return { ...task, kind, urls: [...urls] };
+          return { ...task, kind, dependencies: [...dependencies], urls: [...urls] };
         }
         const domain = kind === "product_task" ? "product" : kind === "racing_task" ? "racing" : (task.domain ?? "engineering");
         const paths = task.paths;
-        const allowedFields = new Set(["sprintTaskId","engineeringTaskId","objective","repository","baseRef","domain","paths","context","evidence","suite","kind"]);
+        const allowedFields = new Set(["sprintTaskId","engineeringTaskId","objective","repository","baseRef","domain","paths","context","evidence","suite","kind","dependencies"]);
         const allowedExtensions = new Set([".gd",".tscn",".tres",".gdshader",".js",".mjs",".cjs",".ts",".tsx",".jsx",".json",".md",".html",".css",".yml",".yaml"]);
         if (Object.keys(task).some(key => !allowedFields.has(key)) ||
             !["engineering_task","product_task","racing_task"].includes(kind) ||
@@ -99,7 +104,7 @@ export function validateControlCommand(row) {
             !["code-agent","browser-agent"].includes(task.suite)) {
           throw new Error("DMP " + label + " requires bounded engineering-task validation.");
         }
-        return { ...task, kind, domain, paths: [...paths] };
+        return { ...task, kind, domain, paths: [...paths], dependencies: [...dependencies] };
       };
       const hasFourWorkstreams = Array.isArray(payload.agentImprovements);
       if (hasFourWorkstreams === (payload.agentImprovement !== undefined)) {
