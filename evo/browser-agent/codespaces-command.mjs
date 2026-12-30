@@ -29,6 +29,14 @@ export function createCodespacesCommandHandler({
   return async function handleCodespacesCommand(command, requestedBy) {
     if (!COMMANDS.has(command)) return null;
     if (!requestedBy) throw new Error("An authenticated owner is required for Codespaces lifecycle commands.");
+    // GUARDIAN budget gate: never start/restart a metered Codespace when the
+    // current allowance is unknown or the owner has not explicitly enabled it.
+    // Stop and status remain available so a running instance can be shut down.
+    if ((command === "codespaces_start" || command === "codespaces_restart") &&
+        (env.ASTRION_CODESPACES_BUDGET_VERIFIED !== "true" ||
+         env.ASTRION_CODESPACES_START_APPROVED !== "true")) {
+      throw new Error("GUARDIAN blocked Codespaces start: verified remaining budget and explicit owner approval are both required.");
+    }
     const api = getClient();
     if (command === "codespaces_status") return api.status();
     return api.control(ACTIONS[command]);
