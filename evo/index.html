@@ -47,6 +47,13 @@ games/astrion-racing/tests/racing_regression.gd</textarea>
 <label for="workspaceFiles">Proposed file changes (JSON array)</label><textarea id="workspaceFiles" class="field" rows="7" placeholder='[{"path":"evo/code-agent/example.mjs","operation":"create","content":"export const answer = 42;\n"}]'></textarea>
 <div class="actions"><button id="workspaceApply" class="btn primary">Review and approve file changes</button><button id="workspaceTestCode" class="btn secondary" disabled>Run code-agent tests</button><button id="workspaceTestBrowser" class="btn secondary" disabled>Run browser-agent tests</button></div><p class="muted">Generated proposals are shown below. Nothing is written until you approve the exact change. Test failures can be sent back for up to two repair proposals.</p>
 <p id="workspaceCommandStatus" class="muted" role="status" aria-live="polite">Waiting for a Codespaces worker connection. The bridge needs its two server-only Supabase Codespaces secrets.</p><pre id="workspaceCommandOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:#091827;padding:10px;border-radius:8px">No workspace command has been sent.</pre></section>
+<section class="card" style="margin-top:13px"><h2>Hosted E.V.O. fallback · no Codespace required</h2>
+<p class="muted">Run one-shot public YouTube/Twitch research on the existing GitHub-hosted E.V.O. controller. This uses the existing authenticated command queue and free hosted runner; it does not start, wake, or depend on a Codespace. Results remain in the private queue. It is not a persistent interactive browser session, and public-video verification challenges still fail closed.</p>
+<label for="hostedResearchQuery">Research topic (optional if you provide a video URL)</label><input id="hostedResearchQuery" class="field" maxlength="180" placeholder="e.g. summarize the main engineering lessons">
+<label for="hostedResearchUrl">Public YouTube or Twitch URL (optional if you provide a topic)</label><input id="hostedResearchUrl" class="field" maxlength="2048" inputmode="url" placeholder="https://www.youtube.com/watch?v=...">
+<div class="actions"><button id="hostedResearchRun" class="btn primary">Run hosted E.V.O. research</button><button id="hostedResearchRefresh" class="btn secondary" disabled>Refresh hosted result</button></div>
+<p id="hostedResearchStatus" class="muted" role="status" aria-live="polite">Ready. The hosted controller checks its private queue on its schedule; no Codespace is required.</p>
+<pre id="hostedResearchOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:#091827;padding:10px;border-radius:8px">No hosted research command has been queued.</pre></section>
 <section class="card" style="margin-top:13px"><h2>06 · Portability and control</h2><p class="muted">Export this workspace's E.V.O. records as JSON. Import adds new copies; it does not overwrite existing records.</p><div class="actions"><button id="exportData" class="btn primary">Export JSON</button><label class="btn secondary" for="importFile">Import JSON</label><input id="importFile" type="file" accept="application/json,.json" hidden></div><p id="appStatus" class="muted" role="status" aria-live="polite"></p></section>
 </section>
 <div class="footer">ASTRION E.V.O. · Shared knowledge retrieval · Contextual review engine · Human approval · Zero-cost fallback by default</div>
@@ -229,7 +236,7 @@ function workspaceOutput(value) {
   $("workspaceCommandOutput").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
 async function enqueueWorkspace(command, payload = {}) {
-  status("workspaceCommandStatus", "Sending " + command + " to the private Codespace queue…");
+  status("workspaceCommandStatus", "Sending " + command + " to the private E.V.O. command queue…");
   try {
     const id = await auth.enqueueWorkspaceCommand(command, payload);
     lastWorkspaceCommandId = id;
@@ -671,6 +678,61 @@ async function runWorkspaceSuite(suite) {
 $("workspaceTestCode").onclick = () => runWorkspaceSuite("code-agent");
 $("workspaceTestBrowser").onclick = () => runWorkspaceSuite("browser-agent");
 
+
+let lastHostedResearchCommandId = null;
+try {
+  lastHostedResearchCommandId = localStorage.getItem("astrion-evo-last-hosted-research-command-id") || null;
+  if (lastHostedResearchCommandId) $("hostedResearchRefresh").disabled = false;
+} catch {}
+$("hostedResearchRun").onclick = async () => {
+  const query = $("hostedResearchQuery").value.trim();
+  const targetUrl = $("hostedResearchUrl").value.trim();
+  if (!query && !targetUrl) {
+    status("hostedResearchStatus", "Enter a research topic or a public YouTube/Twitch URL.", true);
+    return;
+  }
+  $("hostedResearchRun").disabled = true;
+  try {
+    status("hostedResearchStatus", "Queueing a one-shot task for the hosted E.V.O. worker…");
+    const id = await auth.enqueueWorkspaceCommand("video_research", {
+      query,
+      targetUrl,
+      maxVideos: 1
+    });
+    lastHostedResearchCommandId = id;
+    try { localStorage.setItem("astrion-evo-last-hosted-research-command-id", id); } catch {}
+    $("hostedResearchRefresh").disabled = false;
+    $("hostedResearchOutput").textContent = JSON.stringify({
+      id, command: "video_research", status: "queued",
+      worker: "hosted_controller", codespaceRequired: false
+    }, null, 2);
+    status("hostedResearchStatus", "Queued successfully. The hosted worker runs independently of Codespaces. Refresh this result after the next worker cycle.");
+  } catch (e) {
+    status("hostedResearchStatus", e.message, true);
+  } finally {
+    $("hostedResearchRun").disabled = false;
+  }
+};
+$("hostedResearchRefresh").onclick = async () => {
+  if (!lastHostedResearchCommandId) return;
+  $("hostedResearchRefresh").disabled = true;
+  try {
+    const row = await auth.getWorkspaceCommand(lastHostedResearchCommandId);
+    if (!row) throw new Error("The hosted command is not visible to this signed-in owner.");
+    $("hostedResearchOutput").textContent = JSON.stringify(row, null, 2);
+    if (row.status === "completed") {
+      status("hostedResearchStatus", "Hosted E.V.O. research completed. The result is shown below.");
+    } else if (row.status === "failed" || row.status === "dead_letter") {
+      status("hostedResearchStatus", row.error || ("Hosted command " + row.status + "."), true);
+    } else {
+      status("hostedResearchStatus", "Hosted command status: " + row.status + ". Refresh again after the next worker cycle.");
+    }
+  } catch (e) {
+    status("hostedResearchStatus", e.message, true);
+  } finally {
+    $("hostedResearchRefresh").disabled = false;
+  }
+};
 
 $("exportData").onclick = () => {
  const backup={version:1,exported_at:new Date().toISOString(),tenant_id:activeTenantId,records};
