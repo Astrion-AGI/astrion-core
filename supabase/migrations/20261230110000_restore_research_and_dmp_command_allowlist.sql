@@ -94,7 +94,7 @@ BEGIN
   END IF;
   RETURN claimed;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.evo_claim_controller_command()
  RETURNS jsonb
@@ -182,7 +182,7 @@ begin
   end if;
   return claimed;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.evo_authorize_hosted_worker_wake(p_command_id uuid)
  RETURNS boolean
@@ -221,7 +221,7 @@ BEGIN
 
   RETURN coalesce(eligible, false);
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.evo_enqueue_workspace_command(
   p_command text,
