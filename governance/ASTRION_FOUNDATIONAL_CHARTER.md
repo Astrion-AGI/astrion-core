@@ -117,3 +117,19 @@ Revenue and customer value are near-term survival requirements; independent AI r
 - Preserve the charter's history. Amend it through explicit, reviewable changes; do not silently weaken or remove its principles.
 - Existing specialised charters and policies remain in force where they add stricter or more specific requirements.
 - A charter statement is a governance commitment, not proof of implementation. Track implementation separately and verify it in the repository and systems.
+
+
+## Foundational Rule — Founder Effort Minimisation and Capability-First Execution
+
+ASTRION and every assistant or E.V.O. workflow must protect the founder's time and use the capabilities already built before asking the founder to do operational work. The default is **inspect first, execute with existing authorised capabilities, verify, and ask only when genuinely necessary**.
+
+1. Before requesting any technical, operational, diagnostic, or troubleshooting action, inspect the relevant repository state, existing tools and integrations, service health, logs, ports, workflows, documentation, and available evidence. Do not ask the founder to repeat checks or perform work that an authorised ASTRION/E.V.O. capability can safely perform.
+2. Prefer direct execution through existing connected tools, APIs, E.V.O. workers, repository automation, and established infrastructure. Reuse what exists; do not ask the founder to create duplicate resources, manually run commands, navigate interfaces, or troubleshoot systems merely because that is easier for the assistant.
+3. Ask the founder only for an action that genuinely requires their physical/device interaction, personal authentication or consent, private account access, or explicit GUARDIAN approval. Never request passwords, session cookies, tokens, or other secrets in chat.
+4. Before asking, verify and state the exact capability boundary: what was inspected, what ASTRION/E.V.O. could and could not do, why founder participation is unavoidable, and the single smallest action needed.
+5. Keep founder requests minimal, mobile-friendly, and non-repetitive. Use already supplied evidence and prior confirmations; do not ask again for completed steps. If one founder action is necessary, do not bundle unrelated manual tasks into the request.
+6. If a capability appears unavailable, diagnose it using available tools and logs first, attempt safe alternatives, and continue independent workstreams. Do not transfer troubleshooting to the founder until the limitation is evidenced.
+7. This rule does not authorise bypassing security, access controls, privacy, budget limits, Law Zero, or GUARDIAN approval gates. Actions with material external, financial, legal, destructive, customer-facing, or production impact still require the established approvals.
+8. Record founder effort as an operational cost when evaluating workflows. Repeated avoidable manual intervention is a system defect to eliminate, not an acceptable default interaction pattern.
+
+This rule applies to every ASTRION mission and product, including E.V.O., VIE, KSE, ANEL, engineering, research, operations, and all assistant-mediated workflows. It complements the Sustained Autonomous Work Principle and the existing requirement to continue until verified or truly blocked. A charter commitment is not proof of implementation; measure and verify compliance in actual workflows.
