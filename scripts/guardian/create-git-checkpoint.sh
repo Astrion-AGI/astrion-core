@@ -21,6 +21,29 @@ case "$DEST_LEXICAL/" in
     ;;
 esac
 
+# Resolve symlinks in the nearest existing ancestor before creating anything.
+# This prevents an external-looking symlink from creating backup files inside
+# the repository before the later real-path check can reject it.
+DEST_PRE_REAL="$(node -e '
+const fs = require("node:fs");
+const path = require("node:path");
+let candidate = path.resolve(process.argv[1]);
+const suffix = [];
+while (!fs.existsSync(candidate)) {
+  const parent = path.dirname(candidate);
+  if (parent === candidate) throw new Error("Could not resolve checkpoint destination.");
+  suffix.unshift(path.basename(candidate));
+  candidate = parent;
+}
+process.stdout.write(path.resolve(fs.realpathSync(candidate), ...suffix));
+' "$DESTINATION")"
+case "$DEST_PRE_REAL/" in
+  "$ROOT_REAL/"*)
+    echo "Refusing to create a checkpoint through a symlink into the repository." >&2
+    exit 2
+    ;;
+esac
+
 if [[ -n "$(git -C "$ROOT" status --porcelain --untracked-files=normal)" ]]; then
   echo "Refusing checkpoint: working tree has uncommitted or untracked changes. Preserve/review them first." >&2
   exit 3
