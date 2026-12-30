@@ -190,7 +190,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
 
   const frames = [];
   const frameLimit = Math.max(1, Math.min(6, Math.trunc(Number(maxFrames) || 0)));
-  const frameIntervalMs = frameLimit > 1 ? Math.max(1500, Math.min(10000, Math.round((Math.max(5, Math.min(60, Number(watchSeconds) || 15)) * 1000) / (frameLimit - 1)))) : 0;
+  const frameIntervalMs = frameLimit > 1 ? Math.max(1500, Math.min(12000, Math.round((Math.max(5, Math.min(60, Number(watchSeconds) || 15)) * 1000) / (frameLimit - 1)))) : 0;
   const startTime = Number((await readState())?.currentTime || 0);
   let lastTime = startTime;
   for (let index = 0; index < frameLimit; index++) {
