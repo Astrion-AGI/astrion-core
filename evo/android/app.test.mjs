@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import "./share-evidence.test.mjs";
 import { readFile } from "node:fs/promises";
 const root = new URL("./", import.meta.url);
 const read = name => readFile(new URL(name, root), "utf8");
