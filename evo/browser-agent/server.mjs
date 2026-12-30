@@ -364,6 +364,9 @@ const server = http.createServer(async (req, res) => {
     port: PORT,
     uptimeSeconds: Math.floor(process.uptime()),
     browserOpen: !!(page && !page.isClosed()),
+    browserHeadless: REMOTE_MODE,
+    interactiveAuthentication: REMOTE_MODE ? "unavailable_in_codespaces_headless_mode" : "local_headed_browser_only",
+    remoteAuthenticationBridge: "not_implemented",
     currentUrl: page && !page.isClosed() ? page.url() : null,
     plannerConfigured: planner.configured || (
       process.env.ASTRION_EVO_FREE_PROVIDER === "openrouter" &&
