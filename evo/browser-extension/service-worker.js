@@ -5,8 +5,8 @@ async function encode(dataUrl){
  const canvas=new OffscreenCanvas(Math.max(1,Math.round(bitmap.width*scale)),Math.max(1,Math.round(bitmap.height*scale)));
  canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
  let q=.58,blob=await canvas.convertToBlob({type:"image/jpeg",quality:q});
- while(blob.size>380000&&q>.25){q-=.08;blob=await canvas.convertToBlob({type:"image/jpeg",quality:q});}
- if(blob.size>400000)throw Error("Screenshot exceeds safe size limit.");
+ while(blob.size>280000&&q>.20){q-=.08;blob=await canvas.convertToBlob({type:"image/jpeg",quality:q});}
+ if(blob.size>300000)throw Error("Screenshot exceeds safe size limit.");
  const bytes=new Uint8Array(await blob.arrayBuffer()),hash=await crypto.subtle.digest("SHA-256",bytes);let binary="";
  for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));
  return{dataUrl:"data:image/jpeg;base64,"+btoa(binary),sha256:[...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,"0")).join("")};
