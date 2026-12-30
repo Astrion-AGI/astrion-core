@@ -6,7 +6,7 @@
 
 ## 1. Verified starting point
 
-The current runtime capability registry is explicit: E.V.O. is the only implemented agent role; ORCHESTRATOR, FORGE, SENTINEL, NOVA, LEDGER, ATLAS and PULSE are documented-only roles. Guardian is independent oversight, not a delegated agent.
+The canonical main-branch runtime capability registry currently lists E.V.O. as implemented; ORCHESTRATOR, FORGE, SENTINEL, NOVA, LEDGER, ATLAS and PULSE remain documented-only on main. A separate draft PR #549 now contains a deterministic ORCHESTRATOR planning library and registry update; it marks ORCHESTRATOR implemented-but-not-runnable, pending review and merge. Guardian is independent oversight, not a delegated agent.
 
 The existing multi-model coordinator has four distinct provider stages:
 - Groq: planner / proposal generator.
@@ -72,7 +72,7 @@ For Mission B, the VIE multi-video batch is capped at five selected videos and s
 - Establish cross-agent message provenance and reject untrusted instructions embedded in task evidence.
 
 ### Stage 1 — specialist runtimes
-- Build ORCHESTRATOR first on top of DMP, with conflict-free resource claims and durable checkpoints.
+- ORCHESTRATOR Stage 1 is implemented in draft PR #549: deterministic mission-DAG validation and a resource-aware, founder-capacity-reserved schedule preview using DMP. It is intentionally non-runnable: preview state is not persisted and it does not execute tasks. Hosted persistence, worker recovery and independent Guardian acceptance remain open gates.
 - Build FORGE using existing isolated workspace proposal/apply controls.
 - Build NOVA on the EIRP engine and VIE evidence pipeline.
 - Build ATLAS and LEDGER over independently verified knowledge and persistence APIs.
@@ -109,4 +109,4 @@ ASTRION agent development is complete only when:
 - YouTube/VIE can analyze user-authorized videos through at least one real supported capture path and preserves evidence provenance.
 - All results distinguish proposed, implemented, tested, demonstrated and deployed.
 
-**Current truth:** The architecture foundations exist, but only E.V.O. is registered as implemented. Production DMP remains disabled. The four provider stages are coordinator workers, not four autonomous specialist agents. Public YouTube playback remains blocked in the latest headless smoke by YouTube sign-in verification; desktop capture still needs real-browser acceptance, and Android capture provenance needs on-device acceptance plus authenticated hosted VIE intake. The Android CI build and provenance unit tests do not prove actual device capture or end-to-end AI analysis.
+**Current truth:** The architecture foundations exist. On canonical main, only E.V.O. is registered as implemented; draft PR #549 proposes ORCHESTRATOR as implemented-but-not-runnable. Production DMP remains disabled. The four provider stages are coordinator workers, not four autonomous specialist agents. The latest remote-worker live smoke reached the public YouTube watch URL but received a sign-in verification challenge; playback was not attempted, zero frames were captured, and VIE safely recorded the blocked status. Draft PR #548 hardens this to stop on any detected verification challenge even if hydrated player metadata or a decoded frame is also present. Desktop authenticated capture still needs real-browser acceptance, and Android capture provenance needs on-device acceptance plus authenticated hosted VIE intake. The Android CI build and provenance unit tests do not prove actual device capture or end-to-end AI analysis.
