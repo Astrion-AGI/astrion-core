@@ -1,7 +1,7 @@
 {
   "source": "Supabase live supabase_migrations.schema_migrations statements[1]",
   "projectRef": "jrkcehrkgqxueveklpsw",
-  "observedAt": "2026-12-28",
+  "observedAt": "2026-12-30",
   "statementCountPerMigration": 1,
   "live": [
     {
@@ -183,6 +183,42 @@
       "name": "evo_hosted_browser_command_lane",
       "sha256": "48690450a0c4cde00adb73a50f27644d9214f56d0cc862c3b802a5a892d13b87",
       "bytes": 6936
+    },
+    {
+      "version": "20261229142336",
+      "name": "astrion_youtube_oauth_storage",
+      "sha256": "743bcebd3a6f7885d85dd8e6da3ccf5ed4a620e618cd22ef0a9bdfe841faf141",
+      "bytes": 1150
+    },
+    {
+      "version": "20261229164255",
+      "name": "allow_video_research_control_command",
+      "sha256": "559207d1ec43a0c13a48dff8695c35243d3d63f30bc36f78cb8508fb451a961f",
+      "bytes": 957
+    },
+    {
+      "version": "20261229164632",
+      "name": "20261229130000_evo_worker_presence_heartbeat",
+      "sha256": "5ea46e074bcf9f0abd6bb5b8aa8e1a7ce11b5592fc7c152fe1c512dd791bba1b",
+      "bytes": 3256
+    },
+    {
+      "version": "20261230032437",
+      "name": "evo_authorized_video_research_worker_wake",
+      "sha256": "50bce71937cbef332582a288f97f68707cfa88adf70f0e97b1aca30d63da7e7f",
+      "bytes": 1785
+    },
+    {
+      "version": "20261230033849",
+      "name": "allow_engineering_task_coordinate_proposal",
+      "sha256": "663ac6bf7da3ffeb8013c06f94e5c41d4a3e557b8ef6064dec2379c67725428f",
+      "bytes": 1139
+    },
+    {
+      "version": "20261230034044",
+      "name": "claim_hosted_engineering_task_coordinate_proposal",
+      "sha256": "364608f221ab56626638b51fe39f5fa861944c0ae9e3ca0b8e41b90870f6c061",
+      "bytes": 3563
     }
   ],
   "repositoryOnly": [
