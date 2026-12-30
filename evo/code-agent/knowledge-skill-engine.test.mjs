@@ -143,6 +143,7 @@ test("persists evidence-linked KSE proposals and verified reviews through reposi
     reviewerId: "guardian-reviewer", verdict: "approve_for_owner_review"
   };
   const repository = createKnowledgeSkillRepository({
+    ownerId: "founder-owner",
     evidenceRepository: { async get(id) { return id === source.sourceId ? source : null; } },
     store: {
       async getProposal(id) { return proposals.get(id) || null; },
