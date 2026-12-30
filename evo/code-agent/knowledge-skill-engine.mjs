@@ -1,5 +1,4 @@
 import { isIP } from "node:net";
-import { verifyEvidenceRecord } from "../browser-agent/data-factory.mjs";
 import { createHash } from "node:crypto";
 
 const ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
@@ -68,8 +67,16 @@ function verifyKnowledgeSourceRecord(source) {
   const { recordSha256, ...payload } = source;
   return digest(payload) === recordSha256;
 }
+function verifyDataFactoryEvidenceRecord(source) {
+  if (!source || source.schemaVersion !== 1 || !ID.test(source.recordId || "") ||
+      !HASH.test(source.contentSha256 || "") || !HASH.test(source.recordSha256 || "") ||
+      typeof source.content !== "string" || !source.content.trim()) return false;
+  if (createHash("sha256").update(source.content, "utf8").digest("hex") !== source.contentSha256) return false;
+  const { recordSha256, ...payload } = source;
+  return digest(payload) === recordSha256;
+}
 function verifyLinkedSource(source) {
-  if (source?.recordId) return verifyEvidenceRecord(source);
+  if (source?.recordId) return verifyDataFactoryEvidenceRecord(source);
   return verifyKnowledgeSourceRecord(source);
 }
 
