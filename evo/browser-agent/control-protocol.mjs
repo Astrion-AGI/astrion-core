@@ -76,16 +76,27 @@ export function validateControlCommand(row) {
         }
         const domain = kind === "product_task" ? "product" : kind === "racing_task" ? "racing" : (task.domain ?? "engineering");
         const paths = task.paths;
-        if (!["engineering_task","product_task","racing_task"].includes(kind) ||
+        const allowedFields = new Set(["sprintTaskId","engineeringTaskId","objective","repository","baseRef","domain","paths","context","evidence","suite","kind"]);
+        const allowedExtensions = new Set([".gd",".tscn",".tres",".gdshader",".js",".mjs",".cjs",".ts",".tsx",".jsx",".json",".md",".html",".css",".yml",".yaml"]);
+        if (Object.keys(task).some(key => !allowedFields.has(key)) ||
+            !["engineering_task","product_task","racing_task"].includes(kind) ||
             !id(task.engineeringTaskId) || typeof task.repository !== "string" ||
             !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(task.repository) ||
-            typeof task.baseRef !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(task.baseRef) || task.baseRef.includes("..") ||
-            !Array.isArray(paths) || paths.length < 1 || paths.length > 8 ||
+            typeof task.baseRef !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(task.baseRef) || task.baseRef.includes("..") || task.baseRef.startsWith("-") ||
+            !Array.isArray(paths) || paths.length < 1 || paths.length > 8 || new Set(paths).size !== paths.length ||
             !["engineering","product","racing"].includes(domain) ||
+            (kind === "product_task" && domain !== "product") || (kind === "racing_task" && domain !== "racing") ||
+            (kind === "engineering_task" && domain !== "engineering") ||
             paths.some(p => typeof p !== "string" || !/^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(p) ||
-              p.split("/").some(part => !part || part === "." || part === "..") || p.includes("\\") ||
-              (domain === "racing" && label !== "agent improvement" && !p.startsWith("games/astrion-racing/")) ||
-              (domain === "product" && !p.startsWith("product/")))) {
+              p.startsWith("/") || p.includes("\\") || p.split("/").some(part => !part || part === "." || part === "..") ||
+              /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(p) ||
+              !allowedExtensions.has(p.slice(p.lastIndexOf("."))) ||
+              ["package.json","package-lock.json","pnpm-lock.yaml","yarn.lock"].includes(p.split("/").at(-1)) ||
+              (domain === "racing" && !p.startsWith("games/astrion-racing/")) ||
+              (domain === "product" && !p.startsWith("product/"))) ||
+            (task.evidence !== undefined && (!Array.isArray(task.evidence) || task.evidence.length > 12 ||
+              task.evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 700))) ||
+            !["code-agent","browser-agent"].includes(task.suite)) {
           throw new Error("DMP " + label + " requires bounded engineering-task validation.");
         }
         return { ...task, kind, domain, paths: [...paths] };
