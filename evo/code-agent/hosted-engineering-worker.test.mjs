@@ -51,7 +51,7 @@ function harness({ snapshot = task(), claim = true, release = true, assessRecove
   return {
     calls, store,
     assessRecovery: assessRecovery || (value => ({
-      decision: value.state === "testing" ? "finalize_verified_checkpoint" : "resume_prewrite_execution"
+      decision: value.task.state === "testing" ? "finalize_verified_checkpoint" : "resume_prewrite_execution"
     })),
     startHeartbeat({ taskId: id, workerId: owner, leaseToken: token, onLeaseLost }) {
       assert.equal(id, taskId);
