@@ -82,6 +82,16 @@ Maintenance: append dated decisions and mark superseded decisions instead of sil
 - Supabase security advisor currently reports one warning: leaked-password protection is disabled. Enable it in Auth settings before public onboarding.
 - Important: E.V.O. still uses the development Supabase project and synthetic data only. Do not use it for real customer personal data or commercial records until release review, backups, privacy and security controls are completed.
 
+## Foundational pillar — sustained autonomous work (30 December 2026)
+
+- ASTRION's Sustained Autonomous Work Principle is a formal governing pillar, not merely a productivity preference.
+- E.V.O. must support long-running, continuous, goal-directed work with independent task decomposition, dependency/resource management, durable checkpoints, interruption recovery, evidence-based verification, and safe continuation without repeated founder prompts.
+- Preserve the founder's delivery capacity and continue independent workstreams while a genuine blocker is resolved.
+- GUARDIAN approval gates remain mandatory for consequential actions; sustained execution never means unrestricted autonomy.
+- Measure quality by useful verified progress, recovery reliability, evidence quality, resource efficiency, and compliance—not elapsed session time.
+- The founder's positive assessment of a 28-minute session is a motivating qualitative signal, not proof of full autonomy or production readiness.
+- This principle applies across E.V.O., Data Factory, KSE, VIE, engineering, research, products, and every founder-requested mission.
+
 ## Founder working rule — autonomous continuity (24 December 2026)
 - ASTRION/E.V.O. must never stop while useful work can continue through available tools, compute, internet access, repositories, and existing authorized connections.
 - Do not wait for the founder to say “continue” or ask “why did you stop?” Continue independent research, engineering, diagnosis, tests, and verification.
