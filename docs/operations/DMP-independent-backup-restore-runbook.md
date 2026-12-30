@@ -101,7 +101,7 @@ The backup gate may be marked verified only when all of the following evidence e
 - [ ] Storage objects and non-database configuration are accounted for.
 - [ ] A durable, non-secret restore verification receipt is recorded.
 
-Until every box is evidenced, `ASTRION_DMP_BACKUP_VERIFIED` must remain unset/false. Passing this gate alone does not authorize migration or activation. As of 2026-12-30, all 36 live migration statements have been recovered from the production migration ledger and are checked against byte length and SHA-256 in CI. Seven repository-only migrations remain staged and unapplied. This includes both DMP migrations; production still has no DMP sprint or GUARDIAN audit tables. The independent backup/restore gate remains false. Hosted multi-worker/restart proof and explicit owner approval are separate release requirements.
+Until every box is evidenced, `ASTRION_DMP_BACKUP_VERIFIED` must remain unset/false. Passing this gate alone does not authorize migration or activation. As of 2026-12-30, all 36 live migration statements have been recovered from the production migration ledger and are checked against byte length and SHA-256 in CI. Eight repository-only migrations remain staged and unapplied. These include both DMP migrations and a corrective command-allowlist migration that restores the hosted `research` and `dmp_*` commands accidentally omitted by a later constraint replacement. Production still has no DMP sprint or GUARDIAN audit tables. The independent backup/restore gate remains false. Hosted multi-worker/restart proof and explicit owner approval are separate release requirements.
 
 
 ## CLI and recovery-scope correction — 2026-12-28
