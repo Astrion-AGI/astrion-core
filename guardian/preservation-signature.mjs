@@ -39,8 +39,26 @@ async function validatePackage() {
   if (refs.length !== metadata.ref_count || refs.some(line => !/^[a-f0-9]{40}\s+(?:refs\/[A-Za-z0-9._/-]+|HEAD)$/.test(line))) {
     fail("The Git ref inventory does not match the signed metadata.");
   }
-  const git = spawnSync("git", ["bundle", "verify", join(directory, "astrion-core.bundle")], { encoding: "utf8" });
+  const bundlePath = join(directory, "astrion-core.bundle");
+  const git = spawnSync("git", ["bundle", "verify", bundlePath], { encoding: "utf8" });
   if (git.status !== 0) fail("Git bundle verification failed: " + String(git.stderr || git.stdout).slice(0, 800));
+  const listed = spawnSync("git", ["bundle", "list-heads", bundlePath], { encoding: "utf8" });
+  if (listed.status !== 0) fail("Could not read the Git bundle ref inventory.");
+  const bundleRefs = listed.stdout.trim().split(/\\r?\\n/).filter(Boolean);
+  const parseRef = line => {
+    const match = /^([a-f0-9]{40})\\s+(?:refs\\/[A-Za-z0-9._/-]+|HEAD)$/.exec(line);
+    return match ? match[1] + " " + line.trim().split(/\\s+/).at(-1) : null;
+  };
+  const expectedRefs = refs.map(parseRef);
+  const actualRefs = bundleRefs.map(parseRef);
+  if (expectedRefs.some(value => value === null) || actualRefs.some(value => value === null) ||
+      expectedRefs.length !== actualRefs.length ||
+      expectedRefs.slice().sort().some((value, index) => value !== actualRefs.slice().sort()[index])) {
+    fail("The Git bundle refs do not exactly match the independently inventoried refs.txt.");
+  }
+  if (!bundleRefs.some(line => line.startsWith(metadata.head_commit + " "))) {
+    fail("The metadata head commit is not present in the Git bundle ref inventory.");
+  }
   return checksums;
 }
 if (mode === "sign") {
