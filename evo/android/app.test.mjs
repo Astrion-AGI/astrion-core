@@ -51,6 +51,9 @@ test("service worker receives only bounded same-origin share POSTs and caches sa
   assert.match(sw, /url\.origin!==location\.origin/);
   assert.match(sw, /astrion-evo-android-v2/);
   assert.match(sw, /MAX_STORED_PACKAGES=20/);
+  assert.ok(sw.includes('contentType.toLowerCase().startsWith("multipart/form-data;")'));
+  assert.ok(sw.includes("Number(declaredLength)>1_100_000"));
+  assert.ok(sw.includes('shareRedirect(request.url,"request-size")'));
   assert.match(sw, /MAX_STORED_BYTES=10_000_000/);
   assert.match(sw, /existingRequest=store.getAll\(\)/);
   assert.match(sw, /Local evidence inbox capacity reached/);
