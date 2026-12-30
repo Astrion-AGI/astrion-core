@@ -19,7 +19,7 @@ export class EngineeringTaskStore {
   }
 
   async rpc(name, payload) {
-    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_engineering_task"].includes(name)) {
+    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_engineering_task", "evo_claim_engineering_task", "evo_heartbeat_engineering_task", "evo_release_engineering_task", "evo_update_fenced_engineering_task", "evo_engineering_runtime_ready", "evo_get_engineering_task_lease_history"].includes(name)) {
       throw new Error("Unsupported E.V.O. task storage operation.");
     }
     const body = JSON.stringify(payload);
@@ -56,21 +56,80 @@ export class EngineeringTaskStore {
     return this.rpc("evo_get_engineering_task", { p_task_id: taskId });
   }
 
-  async save(task, expectedRevision) {
+  async save(task, expectedRevision, actor = {}) {
     if (!task || task.schemaVersion !== 1 || typeof task.taskId !== "string" ||
         !Number.isInteger(expectedRevision) || task.revision !== expectedRevision + 1) {
       throw new Error("E.V.O. task update requires the next exact revision.");
     }
+    if (actor && (actor.workerId !== undefined || actor.leaseToken !== undefined)) {
+      this.validateLease(task.taskId, actor.workerId, actor.leaseToken);
+      return this.rpc("evo_update_fenced_engineering_task", {
+        p_task_id: task.taskId, p_worker: actor.workerId, p_lease_token: actor.leaseToken,
+        p_expected_revision: expectedRevision, p_snapshot: task
+      });
+    }
     return this.rpc("evo_update_engineering_task", {
-      p_task_id: task.taskId,
-      p_expected_revision: expectedRevision,
-      p_snapshot: task
+      p_task_id: task.taskId, p_expected_revision: expectedRevision, p_snapshot: task
+    });
+  }
+
+
+
+  async getLeaseHistory(taskId) {
+    if (typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId)) {
+      throw new Error("A valid E.V.O. task ID is required.");
+    }
+    const result = await this.rpc("evo_get_engineering_task_lease_history", { p_task_id: taskId });
+    if (!result || result.complete !== true || !Array.isArray(result.events)) {
+      throw new Error("Complete persisted E.V.O. lease history could not be verified.");
+    }
+    return result;
+  }
+
+  async probeFencedRuntime() {
+    return this.rpc("evo_engineering_runtime_ready", {});
+  }
+
+  async claimNext(workerId) {
+    if (typeof workerId !== "string" || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(workerId)) throw new Error("A valid E.V.O. worker identity is required.");
+    return this.rpc("evo_claim_engineering_task", { p_worker: workerId });
+  }
+
+  validateLease(taskId, workerId, leaseToken) {
+    if (typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId) ||
+        typeof workerId !== "string" || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(workerId) ||
+        typeof leaseToken !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(leaseToken)) {
+      throw new Error("A task, worker and fresh per-claim lease token are required.");
+    }
+  }
+
+  async heartbeat(taskId, workerId, leaseToken) {
+    this.validateLease(taskId, workerId, leaseToken);
+    return this.rpc("evo_heartbeat_engineering_task", { p_task_id: taskId, p_worker: workerId, p_lease_token: leaseToken });
+  }
+
+  async release(taskId, workerId, leaseToken) {
+    this.validateLease(taskId, workerId, leaseToken);
+    return this.rpc("evo_release_engineering_task", { p_task_id: taskId, p_worker: workerId, p_lease_token: leaseToken });
+  }
+
+  async saveFenced(task, expectedRevision, { workerId, leaseToken } = {}) {
+    if (!task || task.schemaVersion !== 1 || typeof task.taskId !== "string" ||
+        !Number.isInteger(expectedRevision) || task.revision !== expectedRevision + 1) {
+      throw new Error("E.V.O. fenced update requires the next exact revision.");
+    }
+    this.validateLease(task.taskId, workerId, leaseToken);
+    return this.rpc("evo_update_fenced_engineering_task", {
+      p_task_id: task.taskId, p_worker: workerId, p_lease_token: leaseToken,
+      p_expected_revision: expectedRevision, p_snapshot: task
     });
   }
 }
 
 export const ENGINEERING_TASK_STORE_LIMITS = Object.freeze({
   maxSnapshotBytes: MAX_BODY_BYTES,
-  operations: ["create", "get", "save"],
-  concurrency: "optimistic-revision"
+  operations: ["create", "get", "save", "claimNext", "heartbeat", "release", "saveFenced"],
+  leasedWorkerUpdatesRequirePerClaimToken: true,
+  concurrency: "optimistic-revision-and-per-claim-lease-token"
 });

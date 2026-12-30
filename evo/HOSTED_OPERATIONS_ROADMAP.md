@@ -86,3 +86,34 @@ The durable hosted queue consumer is still unresolved. GitHub Actions cron polli
 - The workflow retains read-only GitHub permissions. It does not write files, create branches or pull requests, commit, merge, publish, release or deploy. Code application remains behind the existing one-use owner approval and isolated workspace controls.
 - No periodic model polling was added: repeated scheduled model calls without a new source revision would waste free-tier quotas and regenerate duplicate proposals. Source changes and explicit owner dispatches are the event triggers.
 - Activation requires this integration PR to be reviewed and merged to `main`; until then the default-branch workflow continues to use its prior branch allowlist.
+
+
+## Codespaces-independent engineering recovery and CONTINUUM — 30 December 2026
+
+### Staged in draft PR #538
+
+- [x] Port the hosted engineering executor, durable worker, isolated worktree, fixed regression suites and unprivileged network-isolated test sandbox into current mainline.
+- [x] Add per-claim UUID lease fencing for heartbeat, release and task persistence; reject partial lease context rather than falling back to unfenced writes.
+- [x] Add recovery supervision from the append-only task event chain and complete lease history; preserve prior evidence and quarantine ambiguous/corrupt recovery states.
+- [x] Require a durable CONTINUUM session-start receipt and healthy GUARDIAN before a hosted engineering task can be claimed.
+- [x] Add distinct append-only session events and a versioned performance-record ledger with measurement method, environment, resource use, limitations, evidence hash and independent-review fields.
+- [x] Add the CONTINUUM challenge planner for the 1/3/6/12-hour progression. It blocks without a verified safe 28-minute baseline, measured affordability, continuous-runtime capability, checkpoint recovery and independent monitoring. It never starts a challenge or authorises spend.
+- [x] Add PostgreSQL role/migration integration, recovery, sandbox, lease, ledger and challenge-policy tests to CI.
+
+### Explicitly not activated
+
+- The PR is draft and unmerged; no production code or database schema has been changed by it.
+- The fencing/CONTINUUM migration is staged only. The live project still lacks the lease-token column/RPCs, CONTINUUM tables/RPCs, and DMP tables/RPCs observed during the 30 December inspection.
+- The hosted engineering feature flag remains off. The worker requires the migration preflight, a separately healthy GUARDIAN process, and the approved DMP Guardian persistence/readiness path before it can claim a task.
+- Production backup/isolated restore has not been independently verified. The existing encrypted restore test is a CI fixture, not a production backup.
+- Codespaces usage visibility still returns HTTP 403. The hosted worker does not wake a blocked Codespace and no paid runner/provider fallback is authorised.
+- Each hosted controller invocation is bounded to at most four minutes. Runner cost, provider spend, remaining quota, and active CPU time are not currently measured. No 1-hour endurance attempt is eligible, and separate scheduled invocations must never be combined into a continuous record.
+- CI's synthetic CONTINUUM performance records are test fixtures only, not ASTRION achievements.
+
+### Remaining release gates
+
+1. Review the full migration against the current production schema, migration ledger, privileges, and rollback behavior.
+2. Create an independent production backup and prove an isolated restore to an owner-controlled destination.
+3. Verify the independent GUARDIAN/DMP audit process and the exact owner-approval lifecycle.
+4. Obtain explicit founder approval before applying the migration or changing production variables.
+5. After activation, run one low-risk owner-approved engineering task, verify its full lease/task/evidence chain, then independently review the result. Only then consider longer bounded operation or CONTINUUM challenges.

@@ -272,6 +272,7 @@ jobs:
           ASTRION_EVO_DMP_ENABLED: ${{ vars.ASTRION_EVO_DMP_ENABLED == 'true' && 'true' || 'false' }}
           ASTRION_DMP_MIGRATION_VERIFIED: ${{ vars.ASTRION_DMP_MIGRATION_VERIFIED == 'true' && 'true' || 'false' }}
           ASTRION_DMP_BACKUP_VERIFIED: ${{ vars.ASTRION_DMP_BACKUP_VERIFIED == 'true' && 'true' || 'false' }}
+          ASTRION_EVO_HOSTED_ENGINEERING_ENABLED: ${{ vars.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED == 'true' && 'true' || 'false' }}
         run: node control-worker.mjs
 
 # Owner-approved wake: trigger controller to process the approved Codespace restart.

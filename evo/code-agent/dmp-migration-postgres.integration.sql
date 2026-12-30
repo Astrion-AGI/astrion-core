@@ -14,6 +14,8 @@ CREATE OR REPLACE FUNCTION auth.role() RETURNS text
 LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.role', true), '') $$;
 CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid
 LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb
+LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
 
 CREATE TABLE public.memberships(user_id uuid NOT NULL, role text NOT NULL);
 CREATE TABLE private.evo_control_commands (
@@ -92,6 +94,10 @@ GRANT EXECUTE ON FUNCTION public.dmp_test_command_status(uuid) TO service_role;
 
 CREATE TEMP TABLE dmp_test_state(command_id uuid, browser_health_id uuid, engineering_read_id uuid, research_id uuid, retry_command_id uuid);
 GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
+
+\i supabase/migrations/20261223224328_evo_engineering_task_store.sql
+\i supabase/migrations/20261225150310_evo_engineering_task_leases.sql
+\i supabase/migrations/20261230180000_evo_engineering_task_lease_fencing.sql
 
 -- The live ledger records two byte-identical Racing-dispatch applications.
 -- Replay both exact versioned files in a clean restore to verify idempotency.
@@ -362,4 +368,166 @@ END
 $denial$;
 RESET ROLE;
 
-SELECT 'DMP migrations and real PostgreSQL role/routing integration checks passed' AS result;
+
+-- Exercise ASTRION CONTINUUM's append-only start/terminal event ledger.
+SET ROLE service_role;
+DO $continuum$
+DECLARE
+  v_open jsonb;
+BEGIN
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
+  IF NOT public.evo_engineering_runtime_ready() THEN
+    RAISE EXCEPTION 'fenced engineering and CONTINUUM schema preflight did not pass';
+  END IF;
+  IF (public.evo_get_engineering_task_lease_history('integration-task-0001')->>'complete')::boolean IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'complete engineering lease history RPC failed';
+  END IF;
+  IF NOT public.evo_record_continuum_event(
+    'continuum-test-run-0001','hosted_controller','started',
+    jsonb_build_object('startCriteria','integration test start','enduranceChallenge',false)
+  ) THEN RAISE EXCEPTION 'CONTINUUM start event was not persisted'; END IF;
+  -- Duplicate start is idempotent and cannot create a second start record.
+  PERFORM public.evo_record_continuum_event(
+    'continuum-test-run-0001','hosted_controller','started','{}'::jsonb
+  );
+  v_open := public.evo_list_open_continuum_sessions(now()+interval '1 second',10);
+  IF jsonb_array_length(v_open) <> 1 OR v_open->0->>'runId' <> 'continuum-test-run-0001' THEN
+    RAISE EXCEPTION 'CONTINUUM open-session query did not return the incomplete run';
+  END IF;
+  PERFORM public.evo_record_continuum_event(
+    'continuum-test-run-0001','hosted_controller','completed',
+    jsonb_build_object('durationMs',1000,'outcome','bounded_invocation_finished')
+  );
+  -- Duplicate terminal event is idempotent.
+  PERFORM public.evo_record_continuum_event(
+    'continuum-test-run-0001','hosted_controller','completed',
+    jsonb_build_object('durationMs',1000,'outcome','bounded_invocation_finished')
+  );
+  v_open := public.evo_list_open_continuum_sessions(now()+interval '1 second',10);
+  IF jsonb_array_length(v_open) <> 0 THEN
+    RAISE EXCEPTION 'Completed CONTINUUM run remained open';
+  END IF;
+  PERFORM public.evo_record_continuum_event(
+    'continuum-test-run-0002','hosted_controller','started','{}'::jsonb
+  );
+  PERFORM public.evo_record_continuum_event(
+    'continuum-test-run-0002','hosted_controller','interrupted',
+    jsonb_build_object('exactInterruptionTimeKnown',false)
+  );
+  BEGIN
+    PERFORM public.evo_record_continuum_event(
+      'continuum-test-run-0001','hosted_controller','interrupted','{}'::jsonb
+    );
+    RAISE EXCEPTION 'CONTINUUM allowed conflicting terminal events';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.evo_record_continuum_event(
+      'continuum-test-run-0003','hosted_controller','completed','{}'::jsonb
+    );
+    RAISE EXCEPTION 'CONTINUUM allowed a terminal event without a start';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  IF (SELECT count(*) FROM private.evo_continuum_session_events
+      WHERE run_id='continuum-test-run-0001') <> 2 THEN
+    RAISE EXCEPTION 'CONTINUUM ledger is not append-only/idempotent for completed runs';
+  END IF;
+
+  -- Versioned performance records preserve limitations, resource telemetry,
+  -- evidence provenance, and independent review without upgrading claims.
+  PERFORM public.evo_append_continuum_performance_record(jsonb_build_object(
+    'recordId','continuum-baseline-test','version',1,'metric','active_execution_duration',
+    'durationMs',1680000,'measurementMethod','CI integration fixture; deterministic synthetic measurement',
+    'startCriteria','fixture start','endCriteria','fixture stop',
+    'environment',jsonb_build_object('runtime','postgres-ci'),
+    'resourceConsumption',jsonb_build_object('billingUsageKnown',false),
+    'evidence',jsonb_build_object('packageSha256',repeat('a',64)),
+    'limitations',jsonb_build_array('synthetic test fixture; not a real CONTINUUM achievement'),
+    'verificationStatus','demonstrated','safe',true,'affordable',false,
+    'independentReview',jsonb_build_object('status','not_reviewed')
+  ));
+  PERFORM public.evo_append_continuum_performance_record(jsonb_build_object(
+    'recordId','continuum-baseline-test','version',2,'metric','active_execution_duration',
+    'durationMs',1680000,'measurementMethod','CI integration fixture; independent evidence-review path test',
+    'startCriteria','fixture start','endCriteria','fixture stop',
+    'environment',jsonb_build_object('runtime','postgres-ci'),
+    'resourceConsumption',jsonb_build_object('billingUsageKnown',false),
+    'evidence',jsonb_build_object('packageSha256',repeat('b',64)),
+    'limitations',jsonb_build_array('synthetic test fixture; not a real CONTINUUM achievement'),
+    'verificationStatus','verified','safe',true,'affordable',true,
+    'independentReview',jsonb_build_object('status','passed','reviewId','integration-fixture','reviewer','independent-ci-reviewer','reviewedAt','2026-12-30T00:00:00Z','reviewMethod','fixture integrity assertions')
+  ));
+  v_open := public.evo_list_continuum_performance_records('continuum-baseline-test',10);
+  IF jsonb_array_length(v_open) <> 2 OR v_open->0->>'verification_status' <> 'demonstrated' THEN
+    -- The list is returned in ascending record timestamp/version order.
+    RAISE EXCEPTION 'CONTINUUM versioned performance records were not retained';
+  END IF;
+  BEGIN
+    PERFORM public.evo_append_continuum_performance_record(jsonb_build_object(
+      'recordId','continuum-baseline-test','version',4,'metric','active_execution_duration',
+      'durationMs',1680000,'measurementMethod','invalid version test',
+      'startCriteria','start','endCriteria','end','environment','{}'::jsonb,
+      'resourceConsumption','{}'::jsonb,'evidence',jsonb_build_object('packageSha256',repeat('c',64)),
+      'limitations','[]'::jsonb,'verificationStatus','verified','safe',true,'affordable',true,
+      'independentReview',jsonb_build_object('status','passed','reviewer','independent-ci-reviewer','reviewedAt','2026-12-30T00:00:00Z','reviewMethod','fixture integrity assertions')
+    ));
+    RAISE EXCEPTION 'CONTINUUM accepted a skipped record version';
+  EXCEPTION WHEN serialization_failure THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.evo_append_continuum_performance_record(jsonb_build_object(
+      'recordId','continuum-invalid-verified','version',1,'metric','active_execution_duration',
+      'durationMs',1680000,'measurementMethod','invalid evidence test',
+      'startCriteria','start','endCriteria','end','environment','{}'::jsonb,
+      'resourceConsumption','{}'::jsonb,'evidence','{}'::jsonb,
+      'limitations','[]'::jsonb,'verificationStatus','verified','safe',true,'affordable',true,
+      'independentReview',jsonb_build_object('status','passed')
+    ));
+    RAISE EXCEPTION 'CONTINUUM accepted a verified record without an evidence hash';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO private.evo_continuum_performance_records(
+      record_id,version,metric,duration_ms,measurement_method,start_criteria,end_criteria,
+      environment,resource_consumption,evidence,limitations,verification_status,safe,affordable,independent_review
+    ) VALUES ('direct-ledger-write',1,'duration',1,'method','start','end','{}','{}','{}','[]','unverified',false,false,'{}');
+    RAISE EXCEPTION 'service_role unexpectedly received direct CONTINUUM ledger insert access';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END
+$continuum$;
+RESET ROLE;
+
+SET ROLE authenticated;
+DO $continuum_denial$
+BEGIN
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated"}',true);
+  BEGIN
+    PERFORM public.evo_record_continuum_event(
+      'continuum-auth-denial','hosted_controller','started','{}'::jsonb
+    );
+    RAISE EXCEPTION 'authenticated role unexpectedly wrote a CONTINUUM event';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.evo_list_open_continuum_sessions(now(),10);
+    RAISE EXCEPTION 'authenticated role unexpectedly read CONTINUUM sessions';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.evo_list_continuum_performance_records(NULL,10);
+    RAISE EXCEPTION 'authenticated role unexpectedly read CONTINUUM performance records';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.evo_append_continuum_performance_record('{}'::jsonb);
+    RAISE EXCEPTION 'authenticated role unexpectedly appended a CONTINUUM performance record';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END
+$continuum_denial$;
+RESET ROLE;
+
+SELECT 'DMP, fenced engineering, and CONTINUUM migration/role integration checks passed' AS result;
