@@ -133,7 +133,7 @@ test("runs four independently tracked Mission-B workstreams alongside founder de
     assert.equal(task.objective, workstream.objective);
     assert.equal(task.workstreamKey, workstream.workstreamKey);
     assert.equal(task.engineeringTaskId, workstream.engineeringTaskId);
-    assert.deepEqual(task.resourceClaims, [workstream.paths[0]]);
+    assert.deepEqual(task.resourceClaims, workstream.paths);
   }
   const persisted = await sprintStore.get("dmp-four-workstreams-001", owner);
   assert.equal(persisted.snapshot.maxConcurrency, 5);
