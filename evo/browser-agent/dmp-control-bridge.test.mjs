@@ -131,7 +131,7 @@ test("runs four independently tracked Mission-B workstreams alongside founder de
   for (const workstream of workstreams) {
     const task = status.tasks.find(item => item.taskId === workstream.sprintTaskId);
     assert.equal(task.objective, workstream.objective);
-    assert.equal(task.workstreamKey, workstream.workstreamKey);
+    assert.equal(task.workstreamKey, workstream.workstreamKey ?? null);
     assert.equal(task.engineeringTaskId, workstream.engineeringTaskId);
     assert.deepEqual(task.resourceClaims, [workstream.paths[0]]);
   }
