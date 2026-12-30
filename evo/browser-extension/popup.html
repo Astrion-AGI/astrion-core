@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>E.V.O. Bridge</title>
+<style>body{font:14px system-ui;background:#0b1724;color:#e8f4fa;width:320px;padding:14px}input,button{box-sizing:border-box;width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #34566d;background:#10283a;color:inherit}button{background:#086477;font-weight:700}small,#status{color:#a9c0ce;line-height:1.45}</style></head>
+<body><h3>ASTRION E.V.O.</h3><p>Authenticated local browser bridge</p>
+<label for="server">Local E.V.O. address</label><input id="server" value="http://127.0.0.1:41739">
+<label for="code">One-time pairing code</label><input id="code" autocomplete="off" placeholder="Paste code from E.V.O. dashboard">
+<button id="pair">Pair this browser</button><button id="capture">Capture &amp; analyze active YouTube tab</button>
+<small>Capture is limited to six screenshots. Keep the YouTube tab visible and playing. Screenshots may contain visible notifications. Your Google password and cookies are never accessed.</small>
+<p id="status">Not paired.</p><script src="popup.js"></script></body></html>

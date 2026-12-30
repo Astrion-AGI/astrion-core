@@ -10,8 +10,10 @@ on:
       - feat/evo-browser-agent-mainline
       - feat/evo-supabase-remote-bridge
       - feat/evo-browser-final-hardening
+      - feat/evo-authenticated-bridge-mainline
     paths:
       - "evo/browser-agent/**"
+      - "evo/browser-extension/**"
       - ".github/workflows/evo-browser-agent.yml"
       - ".github/workflows/evo-remote-browser-worker.yml"
       - ".devcontainer/**"
@@ -19,6 +21,7 @@ on:
   pull_request:
     paths:
       - "evo/browser-agent/**"
+      - "evo/browser-extension/**"
       - ".github/workflows/evo-browser-agent.yml"
       - ".github/workflows/evo-remote-browser-worker.yml"
       - ".devcontainer/**"
@@ -55,6 +58,9 @@ jobs:
         run: bash -n ../../.devcontainer/start-evo.sh
       - name: Check JavaScript syntax
         run: |
+          node --check ../browser-extension/service-worker.js
+          node --check ../browser-extension/content.js
+          node --check ../browser-extension/popup.js
           node --check server.mjs
           node --check browser-guard.mjs
           node --check csrf-policy.mjs
