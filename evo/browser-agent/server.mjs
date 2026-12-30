@@ -49,6 +49,7 @@ const plannerRequests = [];
 const researchRequests = [];
 const videoResearchRequests = [];
 const frameAnalysisRequests = [];
+let latestBrowserBridgeResult = null;
 const coordinatorRequests = [];
 const coordinatorStore = createCoordinatorStore();
 const browserBridgeAuth = createBrowserBridgeAuth();
@@ -434,6 +435,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (!auth(req) && !bridgeAuthorized) return json(res, 401, { error: "Unauthorized. Enter the dashboard access key or pair the browser extension." });
   try {
+    if (req.url === "/browser-bridge/result" && req.method === "GET") return json(res, 200, { result: latestBrowserBridgeResult });
     if (req.url === "/browser-bridge/pairing-code" && req.method === "POST") return json(res, 200, { pairingCode: browserBridgeAuth.issuePairingCode(), expiresInSeconds: 300, oneTime: true });
     if (req.url === "/browser-bridge/revoke" && req.method === "POST") { browserBridgeAuth.revokeAll(); return json(res, 200, { revoked: true }); }
     if (req.url === "/integrations/codespaces/status" && req.method === "GET") {
@@ -625,15 +627,17 @@ const server = http.createServer(async (req, res) => {
           transcripts: []
         });
         const analysis = await requestFreeVisionAnalysis({ prompt, frames, env: process.env });
-        return json(res, 200, {
-          source: "android_screen_capture",
-          accessStatus: "user_captured_frames",
+        const frameResult = {
+          source: bridgeAuthorized ? "authenticated_browser_bridge" : "android_screen_capture",
+          accessStatus: bridgeAuthorized ? "user_captured_browser_frames" : "user_captured_frames",
           frameCaptureStatus: "captured",
           frameEvidence: frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256, videoTitle: frame.videoTitle || "", videoUrl: frame.videoUrl || "" })),
           analysisStatus: analysis.status,
           analysis: analysis.analysis,
           message: analysis.message || "Captured frames were processed."
-        });
+        };
+        if (bridgeAuthorized) latestBrowserBridgeResult = frameResult;
+        return json(res, 200, frameResult);
       }
       const now = Date.now();
       while (videoResearchRequests.length && videoResearchRequests[0] < now - 60_000) videoResearchRequests.shift();
