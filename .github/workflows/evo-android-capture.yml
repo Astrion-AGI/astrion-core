@@ -16,7 +16,6 @@ jobs:
   android-debug-build:
     runs-on: ubuntu-latest
     env:
-      ANDROID_SIGNING_STORE_FILE: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 != '' && format('{0}/astrion-evo-release.p12', runner.temp) || '' }}
       ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
       ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
       ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
@@ -35,20 +34,25 @@ jobs:
       - name: Install Android SDK 35
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Prepare persistent signing key when configured
+        id: signing
         env:
           ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$ANDROID_SIGNING_KEYSTORE_BASE64" ]; then
-            printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_SIGNING_STORE_FILE"
-            chmod 600 "$ANDROID_SIGNING_STORE_FILE"
+            signing_file="$RUNNER_TEMP/astrion-evo-release.p12"
+            printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$signing_file"
+            chmod 600 "$signing_file"
+            echo "ANDROID_SIGNING_STORE_FILE=$signing_file" >> "$GITHUB_ENV"
+            echo "artifact_name=evo-android-capture-persistent-signed" >> "$GITHUB_OUTPUT"
           else
             echo "Persistent signing secret not configured; building temporary debug-signed APK."
+            echo "artifact_name=evo-android-capture-temporary-debug-key" >> "$GITHUB_OUTPUT"
           fi
       - name: Assemble APK
         working-directory: evo/android-native
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 != '' && 'evo-android-capture-persistent-signed' || 'evo-android-capture-temporary-debug-key' }}
+          name: ${{ steps.signing.outputs.artifact_name }}
           path: evo/android-native/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
