@@ -191,10 +191,14 @@ export async function generateReviewedCodeProposal({
   const safeTask = JSON.parse(guarded(normalizedTask, "evo-code-task", "user"));
   const snapshot = validateSourceSnapshot(sourceSnapshot, normalizedTask.domain);
   const safeSnapshot = validateSourceSnapshot(JSON.parse(guarded(snapshot, "evo-code-source", "repository", "propose_code")), normalizedTask.domain);
-  // Groq is required for bounded planning and proposal generation. The three
-  // independent reviewers are evaluated separately so one unavailable free tier
-  // cannot suppress the contributions of the other configured providers.
-  const groq = assertFreeProvider("groq", env);
+  // Cloudflare may power code-generation planning and proposals only when
+  // its explicit free-tier gate and credentials are valid. Otherwise retain Groq.
+  // Independent reviewers remain separately gated and cannot authorize writes.
+  const codeProviderName = env.ASTRION_EVO_CODE_PROVIDER === "cloudflare" &&
+    providerAvailability("cloudflare", env).available
+    ? "cloudflare"
+    : "groq";
+  const codeProvider = assertFreeProvider(codeProviderName, env);
   const reviewerAvailability = {
     openrouter: providerAvailability("openrouter", env),
     clod: providerAvailability("clod", env),
@@ -232,8 +236,8 @@ export async function generateReviewedCodeProposal({
       repository: safeSnapshot.repository,
       baseRef: safeSnapshot.baseRef,
       repositoryContext,
-      provider: "groq",
-      model: groq.model,
+      provider: codeProviderName,
+      model: codeProvider.model,
       env,
       fetchImpl: boundedFetch
     });
@@ -251,20 +255,20 @@ export async function generateReviewedCodeProposal({
           files: safeSnapshot.files,
           testOutput: safeTask.repair.testOutput,
           attempt: safeTask.repair.attempt,
-          provider: "groq",
-          model: groq.model,
+          provider: codeProviderName,
+          model: codeProvider.model,
           env,
           fetchImpl: boundedFetch
         })
       : await generateCodeTask({
           goal: codeGoal,
           files: safeSnapshot.files,
-          provider: "groq",
-          model: groq.model,
+          provider: codeProviderName,
+          model: codeProvider.model,
           env,
           fetchImpl: boundedFetch
         });
-    if (!generatedProposal) throw new Error("Groq returned no safe repair proposal from the supplied test evidence.");
+    if (!generatedProposal) throw new Error(codeProviderName + " returned no safe proposal from the supplied task evidence.");
     const proposal = validateProposalAgainstSnapshot({
       ...generatedProposal,
       objective: safeTask.objective
@@ -392,7 +396,7 @@ export async function generateReviewedCodeProposal({
           evidenceGaps: []
         },
         workers: {
-          planner: { provider: "groq", model: groq.model, output: { evidenceHash, planHash, proposalHash, reviewedArtifactHash } },
+          planner: { provider: codeProviderName, model: codeProvider.model, output: { evidenceHash, planHash, proposalHash, reviewedArtifactHash } },
           reviewer: { provider: "openrouter", model: reviewerAvailability.openrouter.profile.model,
             status: completedReviews.openrouter ? "completed" : "pending", ...(completedReviews.openrouter ? { output: completedReviews.openrouter } : {}) },
           auditor: { provider: "clod", model: reviewerAvailability.clod.profile.model,
@@ -440,7 +444,7 @@ export async function generateReviewedCodeProposal({
       decision,
       status: decision.status,
       workers: {
-        planner: { provider: "groq", model: groq.model, output: { evidenceHash, planHash, proposalHash, reviewedArtifactHash } },
+        planner: { provider: codeProviderName, model: codeProvider.model, output: { evidenceHash, planHash, proposalHash, reviewedArtifactHash } },
         reviewer: { provider: "openrouter", model: reviewerAvailability.openrouter.profile.model, output: review },
         auditor: { provider: "clod", model: reviewerAvailability.clod.profile.model, output: audit },
         finalAuditor: { provider: "cloudflare", model: reviewerAvailability.cloudflare.profile.model, output: finalAudit }
