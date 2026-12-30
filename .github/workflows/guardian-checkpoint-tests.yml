@@ -1,0 +1,81 @@
+name: GUARDIAN Checkpoint Utilities
+on:
+  pull_request:
+    paths:
+      - "scripts/guardian/**"
+      - "governance/ASTRION_WORKSPACE_CONTINUITY_PLAN.md"
+      - ".github/workflows/guardian-checkpoint-tests.yml"
+  push:
+    branches: [docs/astrion-workspace-continuity]
+    paths:
+      - "scripts/guardian/**"
+      - "governance/ASTRION_WORKSPACE_CONTINUITY_PLAN.md"
+      - ".github/workflows/guardian-checkpoint-tests.yml"
+permissions:
+  contents: read
+concurrency:
+  group: guardian-checkpoint-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checkpoint-roundtrip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate shell syntax
+        run: |
+          bash -n scripts/guardian/create-git-checkpoint.sh
+          bash -n scripts/guardian/verify-git-checkpoint.sh
+      - name: Create and verify isolated Git bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/checkpoint-fixture"
+          destination="$RUNNER_TEMP/independent-checkpoint"
+          mkdir -p "$root" "$destination"
+          git -C "$root" init -b main
+          git -C "$root" config user.name "ASTRION Checkpoint Test"
+          git -C "$root" config user.email "checkpoint-test@astrion.invalid"
+          printf 'known-good\n' > "$root/source.txt"
+          git -C "$root" add source.txt
+          git -C "$root" commit -m "fixture commit"
+          (
+            cd "$root"
+            bash "$GITHUB_WORKSPACE/scripts/guardian/create-git-checkpoint.sh" "$destination"
+          )
+          bundle="$(find "$destination" -maxdepth 1 -name '*.bundle' -type f -print -quit)"
+          test -n "$bundle"
+          bash scripts/guardian/verify-git-checkpoint.sh "$bundle"
+          manifest="$bundle.manifest.json"
+          node -e 'const m=require(process.argv[1]); if(m.commit.length!==40 || m.refs.length<1 || m.includesWorkingTreeChanges!==false) process.exit(1)' "$manifest"
+          restored="$RUNNER_TEMP/restored-checkout"
+          git clone "$bundle" "$restored"
+          expected="$(node -e 'process.stdout.write(require(process.argv[1]).commit)' "$manifest")"
+          actual="$(git -C "$restored" rev-parse HEAD)"
+          test "$actual" = "$expected"
+          test "$(cat "$restored/source.txt")" = "known-good"
+          cp "$bundle" "$RUNNER_TEMP/tampered.bundle"
+          printf 'tamper' >> "$RUNNER_TEMP/tampered.bundle"
+          if bash scripts/guardian/verify-git-checkpoint.sh "$RUNNER_TEMP/tampered.bundle"; then
+            echo "Tampered bundle was incorrectly accepted." >&2
+            exit 1
+          fi
+      - name: Refuse dirty and in-repository checkpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/checkpoint-fixture"
+          destination="$RUNNER_TEMP/rejected-checkpoint"
+          printf 'uncommitted\n' > "$root/untracked.txt"
+          if (cd "$root" && bash "$GITHUB_WORKSPACE/scripts/guardian/create-git-checkpoint.sh" "$destination"); then
+            echo "Dirty working tree was incorrectly accepted." >&2
+            exit 1
+          fi
+          rm "$root/untracked.txt"
+          if (cd "$root" && bash "$GITHUB_WORKSPACE/scripts/guardian/create-git-checkpoint.sh" "$root/inside-repo"); then
+            echo "In-repository checkpoint destination was incorrectly accepted." >&2
+            exit 1
+          fi
