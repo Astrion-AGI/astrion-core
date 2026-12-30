@@ -8,7 +8,11 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
     { videoUrl: "https://www.youtube.com/watch?v=abcDEF12345", videoTitle: "Racing demo", timeSeconds: 2.5, sha256: "a".repeat(64) },
     { videoUrl: "https://www.youtube.com/watch?v=abcDEF12345", videoTitle: "Racing demo", timeSeconds: 5.0, sha256: "b".repeat(64) }
   ];
-  const videos = [{ title: "Racing demo", url: frames[0].videoUrl }];
+  const videos = [{
+    title: "Racing demo", url: frames[0].videoUrl,
+    playbackObservation: { status: "playback_observed", advancedSeconds: 4.8 },
+    frameTimestamps: [2.5, 5.0], transcriptStatus: "available"
+  }];
   const transcripts = [{ videoUrl: frames[0].videoUrl, language: "en", segments: [
     { startSeconds: 1, durationSeconds: 2, text: "Approach the corner." },
     { startSeconds: 4, durationSeconds: 1, text: "Brake before turning." }
@@ -32,6 +36,9 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
   assert.match(complete.text, /Original design lessons/);
   assert.match(complete.text, /Hypotheses \(unverified\)/);
   assert.match(complete.text, /Proposed experiments \(not results\)/);
+  assert.match(complete.text, /Capture and transcript coverage by source/);
+  assert.match(complete.text, /playback=playback_observed, advanced=4\.80s, decoded samples=2/);
+  assert.match(complete.text, /Visual — Racing demo \(unknown×unknown\)/);
   assert.equal(complete.frameCount, 2);
   assert.equal(complete.analyzedFrameCount, 2);
   const combinedVision = buildFrameLecture({
