@@ -44,10 +44,10 @@ async function validatePackage() {
   if (git.status !== 0) fail("Git bundle verification failed: " + String(git.stderr || git.stdout).slice(0, 800));
   const listed = spawnSync("git", ["bundle", "list-heads", bundlePath], { encoding: "utf8" });
   if (listed.status !== 0) fail("Could not read the Git bundle ref inventory.");
-  const bundleRefs = listed.stdout.trim().split(/\\r?\\n/).filter(Boolean);
+  const bundleRefs = listed.stdout.trim().split(/\r?\n/).filter(Boolean);
   const parseRef = line => {
-    const match = /^([a-f0-9]{40})\\s+(?:refs\\/[A-Za-z0-9._/-]+|HEAD)$/.exec(line);
-    return match ? match[1] + " " + line.trim().split(/\\s+/).at(-1) : null;
+    const match = /^([a-f0-9]{40})\s+(?:refs\/[A-Za-z0-9._/-]+|HEAD)$/.exec(line);
+    return match ? match[1] + " " + line.trim().split(/\s+/).at(-1) : null;
   };
   const expectedRefs = refs.map(parseRef);
   const actualRefs = bundleRefs.map(parseRef);
