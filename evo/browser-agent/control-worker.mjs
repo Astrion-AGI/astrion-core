@@ -625,7 +625,12 @@ async function startContinuumLedger() {
       environment: process.env.GITHUB_ACTIONS === "true" ? "github-hosted-actions" : "codespace-or-local",
       workflowRunId: process.env.GITHUB_RUN_ID || null,
       workflowAttempt: process.env.GITHUB_RUN_ATTEMPT || null,
+      workflowRunUrl: process.env.GITHUB_RUN_ID && process.env.GITHUB_REPOSITORY
+        ? (process.env.GITHUB_SERVER_URL || "https://github.com") + "/" + process.env.GITHUB_REPOSITORY + "/actions/runs/" + process.env.GITHUB_RUN_ID
+        : null,
       runnerOs: process.env.RUNNER_OS || null,
+      runnerCostMeasured: false,
+      providerSpendMeasured: false,
       maxRuntimeMs: MAX_RUNTIME_MS,
       codespaceWakeAttempted: false,
       paidFallbackAuthorized: false,
@@ -777,6 +782,11 @@ try {
         startedAt: new Date(workerStartedAt).toISOString(),
         endedAt: new Date().toISOString(),
         durationMs: Date.now() - workerStartedAt,
+        workflowRunUrl: process.env.GITHUB_RUN_ID && process.env.GITHUB_REPOSITORY
+          ? (process.env.GITHUB_SERVER_URL || "https://github.com") + "/" + process.env.GITHUB_REPOSITORY + "/actions/runs/" + process.env.GITHUB_RUN_ID
+          : null,
+        runnerCostMeasured: false,
+        providerSpendMeasured: false,
         metrics: { ...continuumMetrics },
         guardianHealthyAtEnd: guardianAvailable,
         persistentStoreVerified,
