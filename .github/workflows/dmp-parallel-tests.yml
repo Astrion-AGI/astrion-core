@@ -1,0 +1,29 @@
+name: DMP Parallel Workstream Tests
+on:
+  pull_request:
+    paths:
+      - "evo/code-agent/dual-mission-runtime.mjs"
+      - "evo/code-agent/dual-mission-runtime.test.mjs"
+      - "evo/browser-agent/dmp-control-bridge.mjs"
+      - "evo/browser-agent/dmp-control-bridge.test.mjs"
+      - ".github/workflows/dmp-parallel-tests.yml"
+  push:
+    branches: [main, feat/dmp-four-workstreams]
+    paths:
+      - "evo/code-agent/dual-mission-runtime.mjs"
+      - "evo/code-agent/dual-mission-runtime.test.mjs"
+      - "evo/browser-agent/dmp-control-bridge.mjs"
+      - "evo/browser-agent/dmp-control-bridge.test.mjs"
+      - ".github/workflows/dmp-parallel-tests.yml"
+permissions:
+  contents: read
+jobs:
+  dmp-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Test DMP runtime and control bridge
+        run: node --test evo/code-agent/dual-mission-runtime.test.mjs evo/browser-agent/dmp-control-bridge.test.mjs
