@@ -1,14 +1,19 @@
 // Durable process-presence heartbeat for E.V.O. workers.
 // A worker is considered online only while its short lease is being renewed.
 export function startWorkerHeartbeat({
-  workerKind, instanceId, send, intervalMs = 30_000, onError = () => {}
+  workerKind, instanceId, send, intervalMs = 30_000, onError = () => {}, enabled = true
 }) {
   if (!["codespace", "hosted_controller"].includes(workerKind) ||
       typeof instanceId !== "string" || !/^[0-9a-f-]{36}$/i.test(instanceId) ||
       typeof send !== "function" || !Number.isSafeInteger(intervalMs) || intervalMs < 1 ||
-      typeof onError !== "function") {
-    throw new Error("A valid worker identity, sender, interval and error callback are required.");
+      typeof onError !== "function" || typeof enabled !== "boolean") {
+    throw new Error("A valid worker identity, sender, interval, enable flag and error callback are required.");
   }
+
+  // The presence RPC is introduced by a separately approved database
+  // migration. Do not hammer PostgREST with a known-missing function while
+  // the live migration gate is false; the worker queue remains independent.
+  if (!enabled) return async function stopDisabledWorkerHeartbeat() {};
 
   let stopped = false;
   let inFlight = false;
