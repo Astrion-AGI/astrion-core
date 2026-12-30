@@ -80,12 +80,17 @@ export function createDualMissionWorker({
         return { taskId: task.taskId, track: task.track, status: saved.status, outcome: "blocked_agent_not_runnable" };
       }
     }
-    const handler = handlers[task.kind];
+    const workstreamKey = task.payload?.workstreamKey;
+    const handler = workstreamKey
+      ? handlers["workstream:" + workstreamKey]
+      : handlers[task.kind];
     if (typeof handler !== "function") {
       const saved = await persistTaskMutation(sprintId, task.taskId, claim.lease.token, now, snapshot =>
         transitionSprintTask(snapshot, {
           taskId: task.taskId, workerId: worker, leaseToken: claim.lease.token,
-          to: "blocked", message: "No registered handler for task kind " + task.kind + ".", now
+          to: "blocked", message: workstreamKey
+              ? "No registered handler for Mission-B workstream " + workstreamKey + "."
+              : "No registered handler for task kind " + task.kind + ".", now
         }));
       return { taskId: task.taskId, track: task.track, status: saved.status, outcome: "blocked_no_handler" };
     }
