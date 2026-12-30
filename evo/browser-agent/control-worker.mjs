@@ -12,7 +12,7 @@ import { validateCodeTask } from "../code-agent/write-policy.mjs";
 import { extractReviewExcerpts } from "../code-agent/source-excerpts.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, assertReviewedArtifactBinding, summarizeEngineeringTaskResearch } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
-import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc, startCommandLeaseHeartbeat } from "./worker-runtime.mjs";
+import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc, startCommandLeaseHeartbeat, getDmpRuntimeReadiness } from "./worker-runtime.mjs";
 import { startWorkerHeartbeat } from "./worker-heartbeat.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
@@ -51,10 +51,12 @@ function engineeringTaskResponse(task, revision) {
     researchSummary: summarizeEngineeringTaskResearch(task)
   };
 }
-const DMP_REQUESTED = process.env.ASTRION_EVO_DMP_ENABLED === "true";
-const DMP_MIGRATION_VERIFIED = process.env.ASTRION_DMP_MIGRATION_VERIFIED === "true";
-const DMP_BACKUP_VERIFIED = process.env.ASTRION_DMP_BACKUP_VERIFIED === "true";
-const DMP_ENABLED = DMP_REQUESTED && DMP_MIGRATION_VERIFIED && DMP_BACKUP_VERIFIED;
+const DMP_READINESS = getDmpRuntimeReadiness(process.env);
+const DMP_REQUESTED = DMP_READINESS.requested;
+const DMP_MIGRATION_VERIFIED = DMP_READINESS.migrationVerified;
+const DMP_BACKUP_VERIFIED = DMP_READINESS.independentBackupVerified;
+const DMP_ENABLED = DMP_READINESS.enabled;
+console.info("ASTRION DMP hosted runtime readiness: " + JSON.stringify(DMP_READINESS));
 const DMP_GUARDIAN_HEALTHFILE = "/tmp/astrion-evo-dmp-guardian-health.json";
 const dmpGuardianProcess = DMP_ENABLED ? await startDmpGuardianProcess({ healthFile: DMP_GUARDIAN_HEALTHFILE }) : null;
 const dmpSprintStore = DMP_ENABLED ? new DualMissionSprintStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
