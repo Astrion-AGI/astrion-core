@@ -13,7 +13,9 @@ CREATE SCHEMA IF NOT EXISTS auth;
 CREATE OR REPLACE FUNCTION auth.role() RETURNS text
 LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.role', true), '') $$;
 CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid
-LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+LANGUAGE sql STABLE AS $ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $;
+CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb
+LANGUAGE sql STABLE AS $ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $;
 
 CREATE TABLE public.memberships(user_id uuid NOT NULL, role text NOT NULL);
 CREATE TABLE private.evo_control_commands (
@@ -102,6 +104,9 @@ GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 \i supabase/migrations/20261228150000_dmp_hosted_command_lane.sql
 \i supabase/migrations/20261230110000_restore_research_and_dmp_command_allowlist.sql
 \i supabase/migrations/20261229100000_restore_authenticated_private_schema_usage.sql
+\i supabase/migrations/20261223224328_evo_engineering_task_store.sql
+\i supabase/migrations/20261225150310_evo_engineering_task_leases.sql
+\i supabase/migrations/20261230180000_evo_engineering_task_lease_fencing.sql
 
 DO $privileges$
 BEGIN
