@@ -10,7 +10,9 @@ function fixture() {
     serviceKey: "test-service-key",
     fetchImpl: async (url, options) => {
       calls.push({ url: String(url), options });
-      return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
+      const payload = String(url).endsWith("/evo_get_engineering_task_lease_history")
+        ? { complete: true, events: [] } : { ok: true };
+      return new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } });
     }
   });
   return { store, calls };
