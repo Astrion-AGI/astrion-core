@@ -73,7 +73,7 @@ export async function verifyCaptureEvidencePackage(files) {
     if (record.timestampKind !== "capture_offset" ||
         !Number.isSafeInteger(record.captureOffsetMs) || record.captureOffsetMs <= previousOffset ||
         record.captureOffsetMs > Number(manifest.captureDurationMs) ||
-        typeof record.capturedAtUtc !== "string" || !Number.isFinite(Date.parse(record.capturedAtUtc)) ||
+        typeof record.capturedAtUtc !== "string" || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?Z$/.test(record.capturedAtUtc) || !Number.isFinite(Date.parse(record.capturedAtUtc)) ||
         !Number.isInteger(record.width) || record.width < 16 || record.width > 720 ||
         !Number.isInteger(record.height) || record.height < 16 || record.height > 720 ||
         record.byteSize !== file.size || !SHA256.test(record.sha256 || "")) {
