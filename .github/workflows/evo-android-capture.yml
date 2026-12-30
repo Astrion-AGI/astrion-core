@@ -40,7 +40,16 @@ jobs:
         run: |
           if [ -n "$ANDROID_SIGNING_KEYSTORE_BASE64" ]; then
             signing_file="$RUNNER_TEMP/astrion-evo-release.p12"
-            printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$signing_file"
+            compact="$(printf "%s" "$ANDROID_SIGNING_KEYSTORE_BASE64" | tr -d "[:space:]")"
+            clean="$(printf "%s" "$compact" | tr -cd "A-Za-z0-9+/=")"
+            invalid_count=$(($(printf "%s" "$compact" | wc -c) - $(printf "%s" "$clean" | wc -c)))
+            echo "Signing secret received; invalid-character count: $invalid_count (contents withheld)."
+            if [ "$invalid_count" -ne 0 ]; then echo "::error::ANDROID_SIGNING_KEYSTORE_BASE64 contains non-Base64 characters; replace it with the raw Base64 text."; exit 1; fi
+            remainder=$(($(printf "%s" "$clean" | wc -c) % 4))
+            if [ "$remainder" -eq 1 ]; then echo "::error::Keystore Base64 length is invalid; replace it with the complete value."; exit 1; fi
+            if [ "$remainder" -eq 2 ]; then clean="$clean=="; elif [ "$remainder" -eq 3 ]; then clean="$clean="; fi
+            printf "%s" "$clean" | base64 --decode > "$signing_file"
+            if ! openssl pkcs12 -in "$signing_file" -passin env:ANDROID_SIGNING_STORE_PASSWORD -noout >/dev/null 2>&1; then echo "::error::Decoded file is not a valid PKCS#12 keystore for the configured password; signing secrets may be mismatched."; exit 1; fi
             chmod 600 "$signing_file"
             echo "ANDROID_SIGNING_STORE_FILE=$signing_file" >> "$GITHUB_ENV"
             echo "artifact_name=evo-android-capture-persistent-signed" >> "$GITHUB_OUTPUT"
