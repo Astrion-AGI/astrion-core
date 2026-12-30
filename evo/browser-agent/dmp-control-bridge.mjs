@@ -437,7 +437,7 @@ export function createDmpControlBridge({
         guardianAuditStore,
         guardianReviewer,
         maxSprintsPerCycle,
-        maxClaims: 2,
+        maxClaims: 5,
         leaseMs: 120_000,
         now
       });
