@@ -376,7 +376,7 @@ async function analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, 
     try { result = await response.json(); } catch {
       return { status: "invalid_model_output", analysis: null, message: "Cloudflare Moondream 3.1 returned unreadable JSON." };
     }
-    const answer = result?.result?.response;
+    const answer = result?.result?.answer ?? result?.answer;
     if (result?.success === false || typeof answer !== "string" || !answer.trim()) {
       return { status: "invalid_model_output", analysis: null, message: "Cloudflare Moondream 3.1 returned no valid visual description." };
     }
