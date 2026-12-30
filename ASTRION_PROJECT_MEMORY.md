@@ -102,3 +102,14 @@ Maintenance: append dated decisions and mark superseded decisions instead of sil
 - Never claim completion without direct verification. Respect the $0–20/month limit and all existing approval/safety gates.
 - Default rule: **CONTINUE UNTIL VERIFIED OR TRULY BLOCKED.** The founder must not need to prompt ASTRION to resume.
 
+
+
+## Foundational rule — founder effort minimisation and capability-first execution (30 December 2026)
+
+- Before asking the founder to perform technical, operational, diagnostic, or troubleshooting work, the assistant/E.V.O. must inspect and use existing authorised tools, integrations, repositories, APIs, workers, service health, logs, workflows, documentation, and available evidence.
+- Default sequence: **inspect first → execute with existing capabilities → verify → ask only if genuinely blocked**. Never transfer work to the founder merely because asking is easier than checking what has already been built.
+- Ask the founder only for actions that truly require physical/device interaction, personal authentication/consent, private account access, or explicit GUARDIAN approval. Never ask for passwords, cookies, tokens, or secrets in chat.
+- Before requesting help, verify the capability boundary, state why founder action is unavoidable, and ask for only the smallest necessary action. Reuse completed checks and confirmations; never make the founder repeat them.
+- Diagnose capability failures and try safe alternatives first; continue independent workstreams. Repeated avoidable founder intervention is a system defect to eliminate and should be measured as operational cost.
+- This rule preserves Law Zero, founder ownership, budget limits, privacy/security controls, and GUARDIAN approvals. It applies to every ASTRION mission and assistant/E.V.O. workflow.
+- Formal repository integration must be verified on main; memory recording alone is not evidence of implementation.
