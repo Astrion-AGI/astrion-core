@@ -94,6 +94,25 @@ test("search engine pages are discovery-only and never accepted as Data Factory 
   assert.ok(result.errors.every(error => error.error.includes("Search results")));
 });
 
+test("rejects thin search-discovered pages instead of recording empty shells as evidence", async () => {
+  const fake = fakeContext({
+    text: "Only a short shell.",
+    links: [{ text: "Example Domain technical report", url: "https://example.org/short" }]
+  });
+  const result = await runResearchSession({
+    context: fake.context,
+    query: "Example Domain",
+    maxPages: 12,
+    maxTextChars: 12000,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {}
+  });
+  assert.equal(result.pages.length, 0);
+  assert.equal(result.evidenceRecords.length, 0);
+  assert.equal(result.limits.pagesVisited, 9);
+  assert.ok(result.errors.some(error => error.error.includes("insufficient readable text")));
+});
+
 test("runs a bounded read-only research session in the supplied persistent context", async () => {
   const fake = fakeContext();
   const validated = [];
