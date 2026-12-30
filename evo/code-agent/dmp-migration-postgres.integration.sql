@@ -15,7 +15,7 @@ LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.role'
 CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid
 LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb
-  PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
+LANGUAGE sql STABLE AS $ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $;
 
 CREATE TABLE public.memberships(user_id uuid NOT NULL, role text NOT NULL);
 CREATE TABLE private.evo_control_commands (
