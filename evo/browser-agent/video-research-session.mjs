@@ -109,6 +109,7 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
       videoUrl: frame.videoUrl,
       videoTitle: frame.videoTitle,
       timestampSeconds: frame.timeSeconds,
+      timestampKind: frame.timestampKind === "capture_offset" ? "capture_offset" : "player_time",
       width: frame.width || null,
       height: frame.height || null,
       sha256: frame.sha256,
@@ -122,6 +123,7 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
       type: "visual",
       videoUrl: entry.videoUrl,
       timestampSeconds: Number(entry.timestampSeconds),
+      timestampKind: entry.timestampKind,
       text: entry.observation || "No verified visual description is available for this sampled frame.",
       sha256: entry.sha256,
       status: entry.status
@@ -153,6 +155,13 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
   const coverageRecords = videos.map(video => {
     const timestamps = Array.isArray(video.frameTimestamps) ? video.frameTimestamps : [];
     const playback = video.playbackObservation || {};
+    if (video.frameCaptureMode === "user_screen_capture") {
+      return "• " + String(video.title || "User-shared video") +
+        ": user-controlled screen capture=" + Number(video.captureSecondsObserved || 0).toFixed(2) + "s" +
+        ", sampled frames=" + timestamps.length +
+        (timestamps.length ? " at capture offsets " + timestamps.map(value => Number(value).toFixed(2) + "s").join(", ") : "") +
+        ", source-player time=not independently verified, transcript=" + String(video.transcriptStatus || "not_available") + ".";
+    }
     return "• " + String(video.title || "Untitled video") +
       ": playback=" + String(playback.status || "not_observed") +
       ", advanced=" + Number(playback.advancedSeconds || 0).toFixed(2) + "s" +
@@ -163,14 +172,15 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
   const lecture = [
     "ASTRION VIE — timestamped sampled-video lecture",
     "Coverage: bounded sampled frames; continuous review of the full video is not verified.",
-    ...videos.map(video => "Source: " + String(video.title || "Untitled video") + " (" + String(video.url || "") + ")."),
+    ...videos.map(video => "Source: " + String(video.title || "Untitled video") + " (" + String(video.url || "") + ")." + (video.sourceUrlVerification === "user_supplied_not_independently_matched_to_shared_tab" ? " URL supplied by user; shared tab not independently matched." : "")),
     ...(coverageRecords.length ? ["\nCapture and transcript coverage by source", ...coverageRecords] : []),
     ...(summary ? ["\nLecture summary", summary] : []),
     ...(gameplayObservations.length ? ["\nGameplay observations", ...gameplayObservations.map(item => "• " + item)] : []),
     "\nTimestamped visual and transcript evidence",
     ...timeline.map(event => {
       const sourceTitle = videos.find(video => video.url === event.videoUrl)?.title || "Video";
-      return "[" + Number(event.timestampSeconds).toFixed(2) + "s] " +
+      const timestampLabel = event.timestampKind === "capture_offset" ? "capture +" + Number(event.timestampSeconds).toFixed(2) + "s" : Number(event.timestampSeconds).toFixed(2) + "s";
+      return "[" + timestampLabel + "] " +
         (event.type === "visual" ? "AI visual observation — " + sourceTitle + " (" +
           String(frames.find(frame => frame.sha256 === event.sha256)?.width || "unknown") + "×" +
           String(frames.find(frame => frame.sha256 === event.sha256)?.height || "unknown") + "): " :
