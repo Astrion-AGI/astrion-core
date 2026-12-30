@@ -359,6 +359,40 @@ test("DMP commands validate owner-scoped dual missions and reject unsafe descrip
   }), /Mission B must target/);
 });
 
+test("DMP protocol accepts exactly four independently scoped Mission-B workstreams", () => {
+  const requested_by = "00000000-0000-4000-8000-000000000001";
+  const agentImprovements = [
+    dmpDescriptor("dmp-evo", "engineering"),
+    { ...dmpDescriptor("dmp-data"), paths: ["evo/browser-agent/research-session.mjs"] },
+    { ...dmpDescriptor("dmp-kse"), paths: ["evo/code-agent/astrion-agent-registry.mjs"] },
+    { ...dmpDescriptor("dmp-vie"), paths: ["evo/browser-agent/video-research-session.mjs"] }
+  ];
+  const payload = {
+    sprintId: "dmp-four-protocol-001",
+    founderMissionId: "dmp-four-founder-001",
+    agentImprovementMissionId: "dmp-four-agent-001",
+    founder: dmpDescriptor("dmp-founder"),
+    agentImprovements,
+    maxConcurrency: 5
+  };
+  const valid = validateControlCommand({ command: "dmp_start", requested_by, payload });
+  assert.equal(valid.maxConcurrency, 5);
+  assert.equal(valid.agentImprovements.length, 4);
+  assert.equal(valid.agentImprovement.sprintTaskId, agentImprovements[0].sprintTaskId);
+  assert.throws(() => validateControlCommand({
+    command: "dmp_start", requested_by,
+    payload: { ...payload, agentImprovements: agentImprovements.slice(0, 3) }
+  }), /exactly four/);
+  assert.throws(() => validateControlCommand({
+    command: "dmp_start", requested_by,
+    payload: { ...payload, maxConcurrency: 4 }
+  }), /concurrency of 5/);
+  assert.throws(() => validateControlCommand({
+    command: "dmp_start", requested_by,
+    payload: { ...payload, agentImprovements: [agentImprovements[0], agentImprovements[0], ...agentImprovements.slice(2)] }
+  }), /must be unique/);
+});
+
 test("DMP protocol accepts bounded public research and browser tasks", () => {
   const base = {
     sprintTaskId: "founder-research-sprint",
