@@ -41,6 +41,10 @@ test("hosted browser presence uses the remote provisioning probe, not runner loo
     codespaceControlWorkerOnline: true
   });
   assert.equal(getWorkerBrowserPresence({
+    workerKind: "hosted_controller", localBrowserOnline: true, codespaceProvisioningOutcome: "success",
+    codespaceControlWorkerOnline: "false"
+  }).browserOnline, null);
+  assert.equal(getWorkerBrowserPresence({
     workerKind: "hosted_controller", localBrowserOnline: true, codespaceProvisioningOutcome: "failure"
   }).browserOnline, false);
   assert.equal(getWorkerBrowserPresence({
