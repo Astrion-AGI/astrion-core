@@ -52,3 +52,12 @@ The hosted controller writes one append-only CONTINUUM `started` event and, on c
 Each completed event records measured duration, command/task outcomes, recovered checkpoints, DMP work, GUARDIAN state, persistent-store verification, and the run's bounded stop reason. These are invocation metrics, not proof of mission completion or independent validation. The record ledger is append-only and service-role-only.
 
 The 28-minute session remains the motivating demonstrated baseline. This controller does not launch 1-, 3-, 6-, or 12-hour endurance challenges. Those targets remain gated on preceding safe, affordable, independently verified performance; no additional runner spend or paid provider use is authorised by this change.
+
+
+## CONTINUUM record and challenge policy
+
+The append-only session-event ledger is distinct from the versioned performance-record ledger. A performance record stores its metric, measurement method, start/end criteria, environment, resource consumption, evidence-package SHA-256, limitations, safety/affordability assessment, verification status, and independent-review status. A record marked `verified` is rejected unless its evidence hash is present and independent review passed. New versions append; existing versions are never overwritten.
+
+The challenge planner proposes only the next initial target (1, 3, 6, then 12 hours). It blocks if the 28-minute baseline is not present as a verified, safe evidence-backed record; if measured affordability is missing; or if a single continuous runtime, checkpoint recovery, and independent monitoring have not been verified. Separate scheduled invocations are never aggregated into one endurance record. The planner never starts a challenge or authorises paid spend; each eligible proposal still requires separate owner approval.
+
+Current capability is bounded to at most four minutes per hosted-controller invocation. The current deployment therefore does **not** qualify for a one-hour continuous challenge. The CI performance records are synthetic fixtures used only to test ledger semantics; they are explicitly not ASTRION achievements.
