@@ -30,6 +30,9 @@ test("CONTINUUM metrics distinguish task quality and recovery from elapsed durat
     "recoveredCheckpointsFinalized", "dmpSprintsProcessed"
   ]) assert.ok(worker.includes(metric), "missing CONTINUUM metric: " + metric);
   assert.match(worker, /independentlyVerified: false/);
+  assert.match(worker, /runnerCostMeasured: false/);
+  assert.match(worker, /activeExecutionTimeMeasured: false/);
+  assert.match(worker, /usageQuotaRemainingKnown: false/);
   assert.match(worker, /enduranceChallenge: false/);
   assert.match(charter, /ASTRION CONTINUUM — Self-Challenging Record Programme/);
 });
@@ -45,6 +48,7 @@ test("CONTINUUM database ledger is append-only and service-role-only", () => {
   assert.match(migration, /GRANT SELECT ON private\.evo_continuum_session_events TO service_role/);
   assert.doesNotMatch(migration, /GRANT INSERT ON private\.evo_continuum_session_events/i);
   assert.doesNotMatch(migration, /GRANT (?:UPDATE|DELETE).*evo_continuum_session_events/i);
+  assert.doesNotMatch(migration, /GRANT (?:INSERT|UPDATE|DELETE).*evo_continuum_performance_records/i);
   assert.equal((migration.match(/SET search_path = ''/g) || []).length, 10);
   assert.doesNotMatch(migration, /auth\.role\(/);
 });
