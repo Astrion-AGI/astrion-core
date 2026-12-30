@@ -24,3 +24,5 @@ android { namespace = "org.astrion.evo.capture"; compileSdk = 35
 dependencies { implementation("androidx.core:core-ktx:1.15.0"); implementation("androidx.appcompat:appcompat:1.7.0") }
 
 // Trigger a fresh PR validation after the default-branch workflow was enabled.
+
+// CI: exercise persistent signing validation after workflow hardening.
