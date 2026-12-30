@@ -81,7 +81,7 @@ test("processes one pinned task, records result and releases its lease", async (
   let resolvedRef = "";
   let executed = 0;
   const result = await processOneLeasedEngineeringTask({
-    store: h.store, workerId, workspace, runTests,
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests,
     resolveBaseSha: async ref => { resolvedRef = ref; return baseSha; },
     startHeartbeat: h.startHeartbeat,
     executeTask: async args => {
@@ -122,7 +122,7 @@ test("stops before resolving the base ref when the lease heartbeat is refused", 
     return () => { h.calls.heartbeatStop++; };
   };
   await assert.rejects(processOneLeasedEngineeringTask({
-    store: h.store, workerId, workspace, runTests,
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests,
     resolveBaseSha: async () => { resolved++; return baseSha; },
     startHeartbeat,
     executeTask: async () => { executed++; return { status: "ready_for_review" }; },
@@ -144,7 +144,7 @@ test("recovers a testing task from persisted base evidence without fetching a br
   let resolveCalls = 0;
   let executeBase = "";
   const result = await processOneLeasedEngineeringTask({
-    store: h.store, workerId, workspace, runTests,
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests,
     resolveBaseSha: async () => { resolveCalls++; return "b".repeat(40); },
     startHeartbeat: h.startHeartbeat,
     executeTask: async args => { executeBase = args.baseSha; return { status: "ready_for_review" }; },
@@ -160,7 +160,7 @@ test("blocks an invalid repository or missing pinned SHA without invoking the ex
   const h = harness({ snapshot });
   let executed = 0;
   const result = await processOneLeasedEngineeringTask({
-    store: h.store, workerId, workspace, runTests, resolveBaseSha: async () => baseSha,
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests, resolveBaseSha: async () => baseSha,
     executeTask: async () => { executed++; return { status: "ready_for_review" }; },
     onWarning: h.onWarning, onResult: h.onResult
   });
@@ -177,7 +177,7 @@ test("fails closed when base-ref resolution fails and still releases the lease",
   const h = harness();
   let suppliedSha = "unexpected";
   const result = await processOneLeasedEngineeringTask({
-    store: h.store, workerId, workspace, runTests,
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests,
     resolveBaseSha: async () => { throw new Error("branch unavailable"); },
     startHeartbeat: h.startHeartbeat,
     executeTask: async args => { suppliedSha = args.baseSha; return { status: "blocked" }; },
@@ -193,7 +193,7 @@ test("fails closed when base-ref resolution fails and still releases the lease",
 test("always stops heartbeat and releases the lease when execution throws", async () => {
   const h = harness();
   await assert.rejects(processOneLeasedEngineeringTask({
-    store: h.store, workerId, workspace, runTests,
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests,
     resolveBaseSha: async () => baseSha,
     startHeartbeat: h.startHeartbeat,
     executeTask: async () => { throw new Error("executor crash"); },
@@ -208,7 +208,7 @@ test("rejects a lease owned by another worker without releasing someone else's l
   const original = h.store.claimNext;
   h.store.claimNext = async () => ({ task_id: taskId, snapshot: task(), revision: 4, lease_owner: "other-worker" });
   await assert.rejects(processOneLeasedEngineeringTask({
-    store: h.store, workerId, workspace, runTests, resolveBaseSha: async () => baseSha
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests, resolveBaseSha: async () => baseSha
   }), /inconsistent snapshot/);
   assert.equal(h.calls.release.length, 0);
   h.store.claimNext = original;
@@ -217,7 +217,7 @@ test("rejects a lease owned by another worker without releasing someone else's l
 test("reports a refused lease release instead of claiming it succeeded", async () => {
   const h = harness({ release: false });
   const result = await processOneLeasedEngineeringTask({
-    store: h.store, workerId, workspace, runTests,
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests,
     resolveBaseSha: async () => baseSha,
     startHeartbeat: h.startHeartbeat,
     executeTask: async () => ({ status: "ready_for_review" }),
@@ -261,7 +261,7 @@ test("rejects a claim without a per-claim fencing token", async () => {
     task_id: taskId, snapshot: task(), revision: 4, lease_owner: workerId
   });
   await assert.rejects(processOneLeasedEngineeringTask({
-    store: h.store, workerId, workspace, runTests, resolveBaseSha: async () => baseSha
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests, resolveBaseSha: async () => baseSha
   }), /inconsistent snapshot/);
   assert.equal(h.calls.release.length, 0);
 });
@@ -270,7 +270,7 @@ test("passes the abort signal to read-only base-ref resolution", async () => {
   const h = harness();
   let receivedSignal;
   const result = await processOneLeasedEngineeringTask({
-    store: h.store, workerId, workspace, runTests,
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests,
     resolveBaseSha: async (_ref, options) => { receivedSignal = options.signal; return baseSha; },
     startHeartbeat: h.startHeartbeat,
     executeTask: async () => ({ status: "ready_for_review" }),
@@ -284,7 +284,7 @@ test("a lease release transport error does not mask the original execution failu
   const h = harness();
   h.store.release = async () => { throw new Error("release transport failed"); };
   await assert.rejects(processOneLeasedEngineeringTask({
-    store: h.store, workerId, workspace, runTests,
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests,
     resolveBaseSha: async () => baseSha,
     startHeartbeat: h.startHeartbeat,
     executeTask: async () => { throw new Error("original executor failure"); },
