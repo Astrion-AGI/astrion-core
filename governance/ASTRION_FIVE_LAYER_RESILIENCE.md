@@ -104,8 +104,8 @@ Resilience means independently recoverable source, compute, configuration, task 
 
 Every layer must be tracked as **not started**, **in progress**, **implemented**, **tested**, or **verified**. Do not mark a layer complete based only on documentation, successful CI, a mirror push, or an untested backup.
 
-Initial status at architecture creation:
-- Layer 1: not started — independent mirror and restore not verified.
+Current status (2026-12-31):
+- Layer 1: in progress — safe GitHub Actions mirror workflow, read-only ref verifier, and owner setup/recovery guide authored on PR #557 branch. Codeberg destination, Actions secrets, first successful sync, and independent restore drill remain outstanding.
 - Layer 2: in progress — Codespaces and hosted CI exist; independent failover not verified.
 - Layer 3: in progress — repository workflows exist; cross-provider reproducibility not verified.
 - Layer 4: in progress — E.V.O. task/checkpoint components exist; cross-environment recovery not verified.
