@@ -24,6 +24,7 @@ import { SupabaseDmpGuardianAuditStore } from "../security/dmp-guardian-audit-st
 import { startDmpGuardianProcess } from "../security/dmp-guardian-process.mjs";
 import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
 import { createMissionBWorkstreamDescriptors } from "./dmp-mission-b-workstreams.mjs";
+import { evaluateNextContinuumChallenge } from "../code-agent/continuum-challenge.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const REPOSITORY_ROOT = path.resolve(APP, "../..");
@@ -161,6 +162,7 @@ let activeLeases = 0;
 let healthCycleStartedAt = Date.now();
 let continuumLedgerAvailable = false;
 let continuumSessionStarted = false;
+let continuumChallengeReadiness = null;
 const continuumRunId = String(process.env.GITHUB_RUN_ID
   ? process.env.GITHUB_RUN_ID + "." + (process.env.GITHUB_RUN_ATTEMPT || "1")
   : (process.env.CODESPACE_NAME || "hosted") + "." + process.pid + "." + Date.now());
@@ -597,6 +599,39 @@ async function recordContinuumEvent(eventType, details) {
 }
 async function startContinuumLedger() {
   try {
+    try {
+      const rawRecords = await request("rpc/evo_list_continuum_performance_records", {
+        p_record_id: null, p_limit: 50
+      });
+      const records = (Array.isArray(rawRecords) ? rawRecords : []).map(record => ({
+        recordId: record.record_id,
+        version: record.version,
+        durationMs: Number(record.duration_ms),
+        verificationStatus: record.verification_status,
+        safe: record.safe === true,
+        affordable: record.affordable === true,
+        evidencePackageHash: record.evidence?.packageSha256
+      }));
+      continuumChallengeReadiness = evaluateNextContinuumChallenge({
+        records,
+        affordability: null,
+        executionCapability: {
+          continuousRuntimeVerified: false,
+          maxContinuousRuntimeMs: MAX_RUNTIME_MS,
+          checkpointRecoveryVerified: false,
+          independentMonitoringVerified: false
+        }
+      });
+    } catch (error) {
+      continuumChallengeReadiness = {
+        eligible: false,
+        reason: "record_ledger_unavailable",
+        message: String(error?.message || error).slice(0, 220),
+        automaticChallengeStarted: false,
+        paidSpendAuthorized: false
+      };
+    }
+    console.info("ASTRION CONTINUUM next-challenge gate: " + JSON.stringify(continuumChallengeReadiness));
     const staleBefore = new Date(Date.now() - 15 * 60_000).toISOString();
     const staleSessions = await request("rpc/evo_list_open_continuum_sessions", {
       p_before: staleBefore, p_limit: 50
@@ -640,6 +675,7 @@ async function startContinuumLedger() {
       codespaceWakeAttempted: false,
       paidFallbackAuthorized: false,
       enduranceChallenge: false,
+      nextChallengeGate: continuumChallengeReadiness,
       baselineNote: "This is a bounded operational session, not an endurance-record attempt."
     });
     continuumLedgerAvailable = started === true;
@@ -803,6 +839,7 @@ try {
           activeExecutionTimeMeasured: false
         },
         metrics: { ...continuumMetrics },
+        nextChallengeGate: continuumChallengeReadiness,
         guardianHealthyAtEnd: guardianAvailable,
         persistentStoreVerified,
         activeLeases,
