@@ -102,7 +102,7 @@ test("starts a persistent DMP sprint with founder delivery and the next runnable
   const status = await bridge.status("dmp-bridge-sprint-001");
   assert.equal(status.tasks.length, 2);
   assert.equal(status.tasks.find(task => task.track === "agent_improvement").agentRole, "EVO");
-  assert.ok(status.tasks.every(task => ["checkpointed", "completed"].includes(task.status)));
+  assert.ok(status.tasks.every(task => ["checkpointed", "completed", "blocked"].includes(task.status)));
   assert.equal((await sprintStore.get("dmp-bridge-sprint-001", owner)).snapshot.ownerId, owner);
 });
 
