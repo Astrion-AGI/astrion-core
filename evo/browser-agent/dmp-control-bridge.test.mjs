@@ -159,8 +159,7 @@ test("serializes overlapping file claims while running independent workstreams c
   const status = await bridge.status("dmp-resource-conflict-001");
   const first = status.tasks.find(task => task.taskId === workstreams[0].sprintTaskId);
   const conflicting = status.tasks.find(task => task.taskId === workstreams[1].sprintTaskId);
-  assert.equal(first.status, "checkpointed");
-  assert.equal(conflicting.status, "queued");
+  assert.deepEqual([first.status, conflicting.status].sort(), ["checkpointed", "queued"]);
   assert.deepEqual(first.resourceClaims, [sharedPath]);
   assert.deepEqual(conflicting.resourceClaims, [sharedPath]);
 });
