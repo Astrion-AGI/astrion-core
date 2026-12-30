@@ -63,6 +63,14 @@ async function readPageSignals(page) {
   };
 }
 
+export function isPlausibleDecodedVideoFrame(bytes, state = {}) {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 128 || bytes.length > 1_000_000) return false;
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff ||
+      bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) return false;
+  return Number(state.readyState) >= 2 && Number(state.width) >= 16 && Number(state.height) >= 16 &&
+    state.paused === false && Number.isFinite(Number(state.currentTime));
+}
+
 export function buildFrameLecture({ videos = [], transcripts = [], frames = [], analysis = null } = {}) {
   const observations = Array.isArray(analysis?.analysis?.visualObservations)
     ? analysis.analysis.visualObservations
@@ -257,14 +265,22 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
         }, "frame");
       }
       const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
-      if (bytes && bytes.length >= 100 && bytes.length <= 1_000_000) {
-        const timeSeconds = Number((await readState())?.currentTime || current.currentTime);
-        frames.push({
-          timeSeconds: Number(timeSeconds.toFixed(2)),
-          sha256: createHash("sha256").update(bytes).digest("hex"),
-          dataUrl: "data:image/jpeg;base64," + bytes.toString("base64")
-        });
-        lastTime = timeSeconds;
+      const afterCapture = await readState();
+      const timeSeconds = Number(afterCapture?.currentTime);
+      const previousFrameTime = frames.length ? frames[frames.length - 1].timeSeconds : startTime;
+      if (isPlausibleDecodedVideoFrame(bytes, afterCapture) &&
+          timeSeconds >= previousFrameTime + 0.2) {
+        const sha256 = createHash("sha256").update(bytes).digest("hex");
+        if (!frames.some(frame => frame.sha256 === sha256)) {
+          frames.push({
+            timeSeconds: Number(timeSeconds.toFixed(2)),
+            width: Number(afterCapture.width),
+            height: Number(afterCapture.height),
+            sha256,
+            dataUrl: "data:image/jpeg;base64," + bytes.toString("base64")
+          });
+          lastTime = timeSeconds;
+        }
       }
     } catch {
       // A protected, unavailable or non-decodable frame is not bypassed.
