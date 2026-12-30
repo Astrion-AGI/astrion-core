@@ -19,6 +19,7 @@ import { runResearchSession } from "./research-session.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
 import { buildGameplayAnalysisPrompt, requestFreeVisionAnalysis } from "./video-research.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
+import { SupabaseYouTubeBridge } from "./supabase-youtube-bridge.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
 const HOST = REMOTE_MODE ? "0.0.0.0" : "127.0.0.1";
@@ -43,6 +44,12 @@ const loginAttempts = [];
 const LOGIN_CSRF_TOKEN = crypto.randomBytes(32).toString("hex");
 const PROFILE = process.env.ASTRION_BROWSER_PROFILE || path.join(os.homedir(), ".astrion", "browser-profile");
 const UI_FILE = new URL("./index.html", import.meta.url);
+const YOUTUBE_UI_FILE = new URL("./youtube.html", import.meta.url);
+const supabaseYouTubeBridge = new SupabaseYouTubeBridge({
+  supabaseUrl: process.env.ASTRION_SUPABASE_URL || process.env.SUPABASE_URL,
+  // Public publishable key only; never use the backend/service-role key in this bridge.
+  publishableKey: process.env.ASTRION_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_LOymjfkRgCRROIMi9veoSg_ithmi3Vw"
+});
 const approvals = new Map();
 const plannerRequests = [];
 const researchRequests = [];
@@ -398,6 +405,11 @@ const server = http.createServer(async (req, res) => {
     portListening: !!server.address()
     });
   }
+  if (req.url === "/youtube" && req.method === "GET" && auth(req)) {
+    const html = await readFile(YOUTUBE_UI_FILE, "utf8");
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
+    return res.end(html);
+  }
   if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
     const html = (await readFile(UI_FILE, "utf8")).replace("__EVO_LOGIN_CSRF_TOKEN__", LOGIN_CSRF_TOKEN);
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
@@ -494,6 +506,32 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { workflowRuns: await client.listWorkflowRuns(owner, repo) });
     }
     if (req.url === "/csrf" && req.method === "GET") return json(res, 200, { csrfToken: createCsrfToken(TOKEN) });
+    if (req.url === "/integrations/youtube/auth/otp" && req.method === "POST") {
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => key !== "email")) return json(res, 400, { error: "Only the existing account email is accepted." });
+      return json(res, 200, await supabaseYouTubeBridge.requestOtp(input.email));
+    }
+    if (req.url === "/integrations/youtube/auth/verify" && req.method === "POST") {
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => !["email", "token"].includes(key))) return json(res, 400, { error: "Only email and one-time code are accepted." });
+      return json(res, 200, await supabaseYouTubeBridge.verifyOtp(input.email, input.token));
+    }
+    if (req.url === "/integrations/youtube/auth/refresh" && req.method === "POST") {
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => key !== "refreshToken")) return json(res, 400, { error: "Only a Supabase refresh token is accepted." });
+      return json(res, 200, await supabaseYouTubeBridge.refreshSession(input.refreshToken));
+    }
+    if (req.url === "/integrations/youtube/auth/signout" && req.method === "POST") {
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => key !== "accessToken")) return json(res, 400, { error: "Only a Supabase access token is accepted." });
+      return json(res, 200, await supabaseYouTubeBridge.signOut(input.accessToken));
+    }
+    const youtubeBridgeRoute = req.url.match(/^\/integrations\/youtube\/(start|status|channel|disconnect)$/);
+    if (youtubeBridgeRoute && req.method === "POST") {
+      const input = await body(req);
+      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => key !== "accessToken")) return json(res, 400, { error: "Only a Supabase access token is accepted." });
+      return json(res, 200, await supabaseYouTubeBridge.youtube(youtubeBridgeRoute[1], input.accessToken));
+    }
     if (req.url === "/status" && req.method === "GET") {
       const planner = getProviderConfiguration();
       const groqReady = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_GROQ_API_KEY?.trim());
