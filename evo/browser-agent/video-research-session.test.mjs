@@ -45,7 +45,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
         async count() { return 1; },
         async evaluate(_fn, action) {
           if (action === "start") { playing = true; return true; }
-          if (action === "frame") { currentTime += 1.5; return; }
+          if (action === "frame") return;
           if (action === "pause") { playing = false; return; }
           return { duration: 120, currentTime, readyState: 4, networkState: 1, seekableCount: 1, paused: !playing, width: 1280, height: 720 };
         },
@@ -57,7 +57,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   const videoPage = {
     url() { return targetUrl; },
     async goto() { return { status: () => 200 }; },
-    async waitForTimeout() {},
+    async waitForTimeout(ms) { if (playing) currentTime += Number(ms || 0) / 1000; },
     async evaluate() {
       pageReads++;
       // Simulate YouTube's delayed client-side player hydration after DOMContentLoaded.
@@ -114,7 +114,9 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   assert.equal(result.videoIntelligence.visualFramesCaptured, 6);
   assert.equal(result.videoIntelligence.continuousPlaybackVerified, false);
   assert.equal(result.videoIntelligence.playbackObserved, true);
-  assert.equal(result.videoIntelligence.playbackSecondsObserved, 9);
+  assert.equal(result.videoIntelligence.playbackSecondsObserved, 15);
+  assert.equal(result.videos[0].playbackObservation.frameIntervalSeconds, 3);
+  assert.equal(result.videos[0].playbackObservation.playbackWindowRequestedSeconds, 15);
   assert.equal(result.videos[0].playbackObservation.status, "playback_observed");
   assert.equal(result.videoIntelligence.audioEvidence, "captions_or_subtitles");
   assert.equal(result.tasks.length, 0);
