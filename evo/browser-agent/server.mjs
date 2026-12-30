@@ -17,7 +17,7 @@ import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
-import { buildGameplayAnalysisPrompt, requestFreeVisionAnalysis } from "./video-research.mjs";
+import { buildGameplayAnalysisPrompt, parseVideoTarget, requestFreeVisionAnalysis } from "./video-research.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
@@ -610,20 +610,69 @@ const server = http.createServer(async (req, res) => {
           throw error;
         }
         frameAnalysisRequests.push(now);
+        const suppliedSource = String(input.targetUrl || frames[0].videoUrl || "").trim();
+        const parsedSource = suppliedSource ? parseVideoTarget(validatePublicUrl(suppliedSource).href) : null;
+        if (suppliedSource && !parsedSource) throw new Error("Screen-capture evidence must be linked to a supported public YouTube or Twitch URL.");
+        const sourceUrl = parsedSource?.canonicalUrl || suppliedSource;
+        const videoTitle = frames[0].videoTitle || "User-shared browser tab";
+        const captureFrames = frames.map(frame => ({
+          ...frame,
+          videoTitle: frame.videoTitle || videoTitle,
+          videoUrl: frame.videoUrl || sourceUrl
+        }));
         const prompt = buildGameplayAnalysisPrompt({
-          query: input.query || "Analyze the gameplay shown in the user-consented Android screen captures.",
-          videos: [{ url: input.targetUrl || frames[0].videoUrl || "user-consented Android screen capture", title: frames[0].videoTitle || "Captured video frames" }],
+          query: input.query || "Analyze the gameplay shown in the user-consented shared browser screen. Frame times are elapsed capture offsets, not verified player timestamps.",
+          videos: [{ url: sourceUrl || "user-consented screen capture", title: videoTitle }],
           transcripts: []
         });
-        const analysis = await requestFreeVisionAnalysis({ prompt, frames, env: process.env });
+        const analysis = await requestFreeVisionAnalysis({ prompt, frames: captureFrames, env: process.env });
+        const evidence = captureFrames.map((frame, index) => ({
+          id: "screen-frame-" + (index + 1),
+          type: "visual_frame",
+          timestampSeconds: frame.timeSeconds,
+          timestampKind: "capture_offset",
+          sha256: frame.sha256,
+          videoTitle: frame.videoTitle,
+          sourceUrl: frame.videoUrl
+        }));
+        const captureSecondsObserved = Math.max(0, ...captureFrames.map(frame => Number(frame.timeSeconds) || 0));
         return json(res, 200, {
+          product: "ASTRION E.V.O. Video Intelligence Engine (VIE)",
           source: "android_screen_capture",
           accessStatus: "user_captured_frames",
-          frameCaptureStatus: "captured",
-          frameEvidence: frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256, videoTitle: frame.videoTitle || "", videoUrl: frame.videoUrl || "" })),
+          frameCaptureStatus: "user_screen_capture",
+          timestampKind: "capture_offset",
+          videos: [{
+            platform: parsedSource?.platform || "user_capture",
+            kind: parsedSource?.kind || "screen",
+            url: sourceUrl,
+            title: videoTitle,
+            accessStatus: "user_captured_frames",
+            transcriptStatus: "not_available",
+            frameCaptureStatus: "user_screen_capture",
+            timestampKind: "capture_offset",
+            frameTimestamps: captureFrames.map(frame => frame.timeSeconds)
+          }],
+          transcripts: [],
+          discovery: { candidateVideos: parsedSource ? 1 : 0, selectedVideos: parsedSource ? 1 : 0 },
+          videoIntelligence: {
+            playbackSecondsObserved: 0,
+            captureSecondsObserved: Number(captureSecondsObserved.toFixed(2)),
+            visualFramesCaptured: captureFrames.length,
+            frameEvidence: captureFrames.map(frame => ({
+              timeSeconds: frame.timeSeconds,
+              timestampKind: "capture_offset",
+              sha256: frame.sha256,
+              videoTitle: frame.videoTitle,
+              videoUrl: frame.videoUrl
+            }))
+          },
+          frameEvidence: evidence,
+          evidenceManifest: { items: evidence },
+          tasks: analysis.analysis?.tasks || [],
           analysisStatus: analysis.status,
           analysis: analysis.analysis,
-          message: analysis.message || "Captured frames were processed."
+          message: analysis.message || "User-shared frames were analyzed. Timestamps are elapsed capture offsets, not verified player times."
         });
       }
       const now = Date.now();
