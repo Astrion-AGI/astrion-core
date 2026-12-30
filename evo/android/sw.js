@@ -45,6 +45,12 @@ function shareRedirect(requestUrl, query){
 }
 async function receiveAndroidEvidence(request){
  try{
+  const contentType=request.headers.get("content-type")||"";
+  const declaredLength=request.headers.get("content-length");
+  if(!contentType.toLowerCase().startsWith("multipart/form-data;")||
+     (declaredLength!==null&&(!/^\\d+$/.test(declaredLength)||Number(declaredLength)>1_100_000))){
+   return shareRedirect(request.url,"request-size");
+  }
   const form=await request.formData();
   const files=form.getAll("evidence").filter(item=>item&&typeof item.arrayBuffer==="function"&&typeof item.name==="string");
   if(files.length<2||files.length>MAX_FILES)return shareRedirect(request.url,"file-count");
