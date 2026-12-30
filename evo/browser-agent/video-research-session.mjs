@@ -211,7 +211,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
               new Promise(resolve => setTimeout(resolve, 900))
             ]);
           }
-        });
+        }, "frame");
       }
       const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
       if (bytes && bytes.length >= 100 && bytes.length <= 1_000_000) {
