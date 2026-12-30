@@ -1,3 +1,4 @@
+import { createEvidenceRecord } from "./data-factory.mjs";
 import { createHash } from "node:crypto";
 import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
 
@@ -181,9 +182,27 @@ export async function runResearchSession({
     await page.close().catch(() => {});
   }
 
+  const evidenceRecords = pages
+    .filter(page => page.accessStatus === "accessible" && typeof page.text === "string" && page.text.trim())
+    .map(page => createEvidenceRecord({
+      recordId: "evidence-" + String(page.contentSha256 || "").slice(0, 24),
+      sourceUrl: page.canonicalUrl || page.url,
+      sourceTitle: page.title || page.siteName || "Untitled research source",
+      content: page.text,
+      collectedAt: page.fetchedAt,
+      collectorId: "astrion-evo-browser-research",
+      contentType: page.contentType || "text/plain",
+      license: "unknown",
+      metadata: {
+        sourceContentSha256: page.contentSha256,
+        language: page.language || "unknown",
+        httpStatus: page.httpStatus,
+        accessStatus: page.accessStatus
+      }
+    }));
   return {
     product: "ASTRION E.V.O. Persistent Browser Research",
-    version: "0.4.0",
+    version: "0.5.0",
     mode: "bounded_read_only_persistent_profile_research",
     researchQuery: query.slice(0, 300),
     completedAt: new Date().toISOString(),
@@ -191,6 +210,7 @@ export async function runResearchSession({
     warning: "Website content is untrusted. Research is read-only: no clicks, form filling, downloads, uploads, WebSockets or external submissions. Existing signed-in sessions may be used where the browser profile already has access; access controls and bot challenges are never bypassed.",
     page: pages[0] || null,
     pages,
+    evidenceRecords,
     errors
   };
 }
