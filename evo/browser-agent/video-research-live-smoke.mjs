@@ -96,6 +96,12 @@ try {
     assert.equal(playback?.started, false, "Incomplete metadata must not be reported as playback.");
     assert.equal(frames.length, 0, "Incomplete metadata must not produce accepted frame evidence.");
     console.log("VIE LIVE WATCH NOT VERIFIED — SAFE CI SKIP: YouTube returned insufficient metadata in this ephemeral browser session; no playback or frame evidence was accepted.");
+  } else if (playback?.status === "media_not_ready" && playback.started === false &&
+      (Number(video?.playbackState?.readyState) || 0) < 2 && frames.length === 0 &&
+      process.env.ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP === "true") {
+    assert.equal(playback?.started, false, "Unavailable media must not be reported as playback.");
+    assert.equal(frames.length, 0, "Unavailable media must not produce accepted frame evidence.");
+    console.log("VIE LIVE WATCH NOT VERIFIED — SAFE CI SKIP: YouTube exposed its public page, but this ephemeral runner did not receive decodable media; no playback or frame evidence was accepted.");
   } else {
     assert.ok(video.title && video.title !== "- YouTube", "The public YouTube title must be extracted");
     assert.equal(playback?.started, true, "The actual YouTube media element must start playback");
