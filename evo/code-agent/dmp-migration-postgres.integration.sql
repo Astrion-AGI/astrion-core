@@ -456,7 +456,7 @@ BEGIN
     'evidence',jsonb_build_object('packageSha256',repeat('b',64)),
     'limitations',jsonb_build_array('synthetic test fixture; not a real CONTINUUM achievement'),
     'verificationStatus','verified','safe',true,'affordable',true,
-    'independentReview',jsonb_build_object('status','passed','reviewId','integration-fixture')
+    'independentReview',jsonb_build_object('status','passed','reviewId','integration-fixture','reviewer','independent-ci-reviewer','reviewedAt','2026-12-30T00:00:00Z','reviewMethod','fixture integrity assertions')
   ));
   v_open := public.evo_list_continuum_performance_records('continuum-baseline-test',10);
   IF jsonb_array_length(v_open) <> 2 OR v_open->0->>'verification_status' <> 'demonstrated' THEN
@@ -470,7 +470,7 @@ BEGIN
       'startCriteria','start','endCriteria','end','environment','{}'::jsonb,
       'resourceConsumption','{}'::jsonb,'evidence',jsonb_build_object('packageSha256',repeat('c',64)),
       'limitations','[]'::jsonb,'verificationStatus','verified','safe',true,'affordable',true,
-      'independentReview',jsonb_build_object('status','passed')
+      'independentReview',jsonb_build_object('status','passed','reviewer','independent-ci-reviewer','reviewedAt','2026-12-30T00:00:00Z','reviewMethod','fixture integrity assertions')
     ));
     RAISE EXCEPTION 'CONTINUUM accepted a skipped record version';
   EXCEPTION WHEN serialization_failure THEN NULL;
