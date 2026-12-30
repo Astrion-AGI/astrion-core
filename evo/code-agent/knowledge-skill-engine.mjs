@@ -223,10 +223,10 @@ export function createKnowledgeSkillRepository({ store, evidenceRepository, veri
   // The store adapter must scope reads and writes to the owner and use immutable create-only writes.
   return Object.freeze({
     async propose(input) {
+      if (input?.createdBy !== owner) throw new Error("KSE proposal author must match the repository owner.");
       const sourceIds = uniqueIds(input?.sourceIds, "KSE source references");
       const sources = await Promise.all(sourceIds.map(id => evidenceRepository.get(id)));
       if (sources.some(source => !source)) throw new Error("KSE cannot propose a skill from missing evidence records.");
-      if (input?.createdBy !== owner) throw new Error("KSE proposal author must match the repository owner.");
       const proposal = createKnowledgeSkillProposal({ ...input, sourceIds, sources });
       const existing = await store.getProposal(proposal.skillId, owner);
       if (existing) {
