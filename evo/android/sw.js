@@ -48,7 +48,7 @@ async function receiveAndroidEvidence(request){
   const contentType=request.headers.get("content-type")||"";
   const declaredLength=request.headers.get("content-length");
   if(!contentType.toLowerCase().startsWith("multipart/form-data;")||
-     (declaredLength!==null&&(!/^\\d+$/.test(declaredLength)||Number(declaredLength)>1_100_000))){
+     (declaredLength!==null&&(!/^\d+$/.test(declaredLength)||Number(declaredLength)>1_100_000))){
    return shareRedirect(request.url,"request-size");
   }
   const form=await request.formData();
