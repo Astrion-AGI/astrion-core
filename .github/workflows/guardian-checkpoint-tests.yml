@@ -42,6 +42,8 @@ jobs:
           printf 'known-good\n' > "$root/source.txt"
           git -C "$root" add source.txt
           git -C "$root" commit -m "fixture commit"
+          git -C "$root" branch recovery/test
+          git -C "$root" tag v0.1
           (
             cd "$root"
             bash "$GITHUB_WORKSPACE/scripts/guardian/create-git-checkpoint.sh" "$destination"
