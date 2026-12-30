@@ -77,6 +77,9 @@ jobs:
             echo "Persistent signing secret not configured; building temporary debug-signed APK."
             echo "artifact_name=evo-android-capture-temporary-debug-key" >> "$GITHUB_OUTPUT"
           fi
+      - name: Run capture provenance unit tests
+        working-directory: evo/android-native
+        run: gradle --no-daemon :app:testDebugUnitTest
       - name: Assemble APK
         working-directory: evo/android-native
         run: gradle --no-daemon :app:assembleDebug
