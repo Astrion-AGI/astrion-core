@@ -597,6 +597,11 @@ const server = http.createServer(async (req, res) => {
           (input.watchSeconds !== undefined && (!Number.isInteger(input.watchSeconds) || input.watchSeconds < 5 || input.watchSeconds > 60))) {
         throw new Error("Video research inputs exceed their safe limits.");
       }
+      const bridgeTargetUrl = String(input.targetUrl || "");
+      const validBridgeTarget = /^https:\/\/(?:(?:www|m)\.)?youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}(?:[&#?].*)?$|^https:\/\/youtu\.be\/[A-Za-z0-9_-]{11}(?:[?#].*)?$/i.test(bridgeTargetUrl);
+      if (bridgeAuthorized && (!Array.isArray(input.frameEvidence) || input.frameEvidence.length < 2 || !validBridgeTarget)) {
+        throw new Error("The paired bridge may submit only two or more captured frames from one public YouTube video.");
+      }
       if (input.frameEvidence !== undefined) {
         if (!Array.isArray(input.frameEvidence) || input.frameEvidence.length < 1 || input.frameEvidence.length > 6) throw new Error("Frame evidence must contain one to six images.");
         let totalFrameChars = 0;
@@ -619,6 +624,11 @@ const server = http.createServer(async (req, res) => {
           if (bytes.length > 400000 || (!jpeg && !png) || crypto.createHash("sha256").update(bytes).digest("hex") !== frame.sha256.toLowerCase()) throw new Error("Frame evidence image signature, hash or size did not match.");
           return { ...frame };
         });
+        if (bridgeAuthorized && frames.some((frame, index) =>
+          frame.videoUrl !== input.targetUrl || (index > 0 && frame.timeSeconds <= frames[index - 1].timeSeconds)
+        )) {
+          throw new Error("Paired bridge evidence must belong to one YouTube URL and contain strictly advancing player timestamps.");
+        }
         if (totalFrameChars > 2400000) throw new Error("Frame evidence exceeds the 2.4 MB limit.");
         const now = Date.now();
         while (frameAnalysisRequests.length && frameAnalysisRequests[0] < now - 60_000) frameAnalysisRequests.shift();
@@ -634,15 +644,17 @@ const server = http.createServer(async (req, res) => {
           transcripts: []
         });
         const analysis = await requestFreeVisionAnalysis({ prompt, frames, env: process.env });
-        return json(res, 200, {
-          source: "android_screen_capture",
-          accessStatus: "user_captured_frames",
+        const frameResult = {
+          source: bridgeAuthorized ? "authenticated_browser_bridge" : "android_screen_capture",
+          accessStatus: bridgeAuthorized ? "user_captured_browser_frames" : "user_captured_frames",
           frameCaptureStatus: "captured",
           frameEvidence: frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256, videoTitle: frame.videoTitle || "", videoUrl: frame.videoUrl || "" })),
           analysisStatus: analysis.status,
           analysis: analysis.analysis,
           message: analysis.message || "Captured frames were processed."
-        });
+        };
+        if (bridgeAuthorized) latestBrowserBridgeResult = frameResult;
+        return json(res, 200, frameResult);
       }
       const now = Date.now();
       while (videoResearchRequests.length && videoResearchRequests[0] < now - 60_000) videoResearchRequests.shift();
