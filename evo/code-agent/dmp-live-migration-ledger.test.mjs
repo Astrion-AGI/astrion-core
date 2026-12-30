@@ -30,6 +30,14 @@ test("every recovered live migration matches its recorded database statement SHA
   }
 });
 
+test("staged hosted command constraint keeps workspace apply/test terminal-only", async () => {
+  const sql = await readFile(path.join(migrationDirectory, "20261230110000_restore_research_and_dmp_command_allowlist.sql"), "utf8");
+  const allowlist = sql.match(/command = ANY \(ARRAY\[([\s\S]*?)\]::text\[\]\)\s+OR\s+\(/);
+  assert.ok(allowlist, "command constraint must contain a separately guarded terminal-only clause");
+  assert.doesNotMatch(allowlist[1], /workspace_apply|workspace_test/);
+  assert.match(sql, /command = ANY \(ARRAY\['workspace_apply','workspace_test'\]::text\[\]\)\s+AND status = ANY \(ARRAY\['completed','failed','dead_letter'\]::text\[\]\)/);
+});
+
 test("the duplicate Racing dispatch ledger entries are byte-identical and replay-safe by source identity", async () => {
   const first = await readFile(path.join(migrationDirectory, "20261226195737_evo_hosted_racing_dispatch.sql"));
   const second = await readFile(path.join(migrationDirectory, "20261227130913_evo_hosted_racing_dispatch.sql"));
