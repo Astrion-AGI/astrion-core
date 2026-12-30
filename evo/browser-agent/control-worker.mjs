@@ -266,7 +266,7 @@ async function execute(row) {
   if (row.command === "start") return start();
   if (row.command === "stop") return stop();
   if (row.command === "status") return { ...(await health()), worker: "online",
-    dmp: { enabled: DMP_ENABLED, requested: DMP_REQUESTED, migrationVerified: DMP_MIGRATION_VERIFIED, independentBackupVerified: DMP_BACKUP_VERIFIED },
+    dmp: { enabled: DMP_ENABLED, requested: DMP_REQUESTED, migrationVerified: DMP_MIGRATION_VERIFIED, independentBackupVerified: DMP_BACKUP_VERIFIED, persistenceSchemaVerified: DMP_READINESS.persistenceSchemaVerified === true, blockedBy: DMP_READINESS.blockedBy, preflightError: DMP_READINESS.preflightError || null },
     allowedCommands: CONTROL_COMMANDS };
   if (row.command === "browser_health") {
     const state = await health();
