@@ -1,4 +1,4 @@
-const FRAME_NAME = /^frame_[1-6]\\.jpg$/;
+const FRAME_NAME = /^frame_[1-6]\.jpg$/;
 const SHA256 = /^[a-f0-9]{64}$/i;
 const MAX_FRAMES = 6;
 const MAX_FRAME_BYTES = 150_000;
