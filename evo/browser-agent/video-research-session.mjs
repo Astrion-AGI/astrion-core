@@ -91,24 +91,44 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
     videoUrl: frame.videoUrl,
     videoTitle: frame.videoTitle,
     timestampSeconds: frame.timeSeconds,
+    width: frame.width || null,
+    height: frame.height || null,
     sha256: frame.sha256,
     observation: analyzedFrames ? String(observations[index] || "") : null,
     status: analyzedFrames && String(observations[index] || "").trim() ? "analyzed" : "not_individually_verified"
   }));
   const complete = entries.length > 0 && entries.every(entry => entry.status === "analyzed");
+  const timeline = [
+    ...entries.map(entry => ({
+      type: "visual",
+      videoUrl: entry.videoUrl,
+      timestampSeconds: Number(entry.timestampSeconds),
+      text: entry.observation || "No verified visual description is available for this sampled frame.",
+      sha256: entry.sha256,
+      status: entry.status
+    })),
+    ...transcriptSegments.map(segment => ({
+      type: "transcript",
+      videoUrl: segment.videoUrl,
+      timestampSeconds: segment.startSeconds,
+      language: segment.language,
+      text: segment.text,
+      status: "transcribed"
+    }))
+  ].sort((a, b) => a.timestampSeconds - b.timestampSeconds || (a.type === "visual" ? -1 : 1));
   const lecture = [
-    "ASTRION VIE — frame-by-frame video lecture",
+    "ASTRION VIE — timestamped video lecture",
     ...videos.map(video => "Source: " + String(video.title || "Untitled video") + " (" + String(video.url || "") + ")."),
-    ...entries.map(entry => "[" + Number(entry.timestampSeconds).toFixed(2) + "s] " +
-      (entry.observation || "No verified visual description is available for this sampled frame.") +
-      " [SHA-256 " + entry.sha256 + "]"),
-    ...transcriptSegments.map(segment => "[Transcript " + segment.startSeconds.toFixed(2) + "s, " + segment.language + "] " + segment.text)
+    ...timeline.map(event => "[" + Number(event.timestampSeconds).toFixed(2) + "s] " +
+      (event.type === "visual" ? "Visual: " : "Transcript (" + String(event.language || "unknown") + "): ") +
+      event.text + (event.sha256 ? " [SHA-256 " + event.sha256 + "]" : ""))
   ].join("\n");
   return {
-    status: complete ? "complete" : entries.length ? "partial" : "no_frames",
+    status: complete ? "complete" : entries.length ? "partial" : transcriptSegments.length ? "transcript_only" : "no_frames",
     frameCount: entries.length,
     analyzedFrameCount: entries.filter(entry => entry.status === "analyzed").length,
     entries,
+    timeline,
     transcriptSegmentCount: transcriptSegments.length,
     text: lecture
   };
@@ -541,6 +561,8 @@ export async function runVideoResearchSession({
         type: "video_frame",
         sourceUrl: set.videoUrl,
         timestampSeconds: frame.timeSeconds,
+        width: frame.width,
+        height: frame.height,
         sha256: frame.sha256
       })))
     ]
@@ -553,7 +575,7 @@ export async function runVideoResearchSession({
     videos,
     transcripts,
     lecture,
-    frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256 })) })),
+    frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, width: frame.width, height: frame.height, sha256: frame.sha256 })) })),
     videoIntelligence: {
       observationMode: "bounded_live_playback_sampling",
       playbackObserved: videos.some(video => video.playbackObservation?.status === "playback_observed"),
