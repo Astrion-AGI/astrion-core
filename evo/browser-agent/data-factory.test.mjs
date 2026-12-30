@@ -16,6 +16,9 @@ test("creates verifiable normalized evidence with stable content and record hash
   assert.equal(a.content, "alpha\nbeta");
   assert.equal(a.contentSha256, b.contentSha256);
   assert.equal(verifyEvidenceRecord(a), true);
+  const reordered = Object.fromEntries(Object.entries(a).reverse());
+  reordered.metadata = Object.fromEntries(Object.entries(a.metadata).reverse());
+  assert.equal(verifyEvidenceRecord(reordered), true, "JSONB key ordering must not invalidate evidence hashes");
   assert.equal(verifyEvidenceRecord({ ...a, content: "tampered" }), false);
 });
 
