@@ -17,7 +17,7 @@ function openShareDb(){
 }
 async function saveSharedPackage(item){
  const db=await openShareDb();
- await new Promise((resolve,reject)=>{
+ try{await new Promise((resolve,reject)=>{
   const transaction=db.transaction(SHARE_STORE,"readwrite");
   const store=transaction.objectStore(SHARE_STORE);
   const existingRequest=store.getAll();
@@ -36,8 +36,7 @@ async function saveSharedPackage(item){
   transaction.oncomplete=resolve;
   transaction.onerror=()=>reject(transaction.error||new Error("Local evidence storage failed."));
   transaction.onabort=()=>reject(transaction.error||new Error("Local evidence storage was aborted."));
- });
- db.close();
+ });}finally{db.close()}
 }
 function shareRedirect(requestUrl, query){
  const target=new URL("./",self.registration.scope);
