@@ -12,6 +12,7 @@ test("creates four stable and independently scoped Mission-B workstream descript
   assert.equal(new Set(first.map(task => task.sprintTaskId)).size, 4);
   assert.equal(new Set(first.map(task => task.engineeringTaskId)).size, 4);
   assert.ok(first.every(task => task.kind === "engineering_task" && task.domain === "engineering"));
+  assert.deepEqual(first.map(task => task.workstreamKey), ["evo-orchestrator", "data-factory", "kse", "vie"]);
   assert.ok(first.every(task => task.repository === options.repository && task.baseRef === "main"));
   assert.ok(first.every(task => task.paths.length > 0 && task.suite));
   const allPaths = first.flatMap(task => task.paths);
