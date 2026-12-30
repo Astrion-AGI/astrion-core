@@ -6,6 +6,19 @@ const MAX_CONTEXT_BYTES = 120_000;
 const MAX_TEST_OUTPUT = 24_000;
 const MAX_REPAIR_ATTEMPTS = 2;
 
+function selectCodeProvider(provider, env = process.env) {
+  if (provider) return provider;
+  const requested = env.ASTRION_EVO_CODE_PROVIDER;
+  if (requested === "cloudflare") {
+    const tokenPresent = typeof env.ASTRION_CLOUDFLARE_API_TOKEN === "string" && env.ASTRION_CLOUDFLARE_API_TOKEN.trim().length > 0;
+    const accountId = typeof env.ASTRION_CLOUDFLARE_ACCOUNT_ID === "string" ? env.ASTRION_CLOUDFLARE_ACCOUNT_ID.trim() : "";
+    const freeTierConfirmed = env.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED === "true";
+    if (freeTierConfirmed && tokenPresent && /^[a-f0-9]{32}$/i.test(accountId)) return "cloudflare";
+    return env.ASTRION_EVO_PROVIDER || "groq";
+  }
+  return requested || env.ASTRION_EVO_PROVIDER || "groq";
+}
+
 const CODING_INSTRUCTIONS = `You are E.V.O., an autonomous software engineering assistant working in an isolated task worktree.
 Return exactly one JSON object: {"objective":"...","files":[{"path":"...","operation":"create|update|replace","expectedSha":"... for update or replace","content":"complete file content for create/update","search":"exact unique source excerpt for replace","replace":"updated excerpt for replace"}]}.
 Use only the supplied repository files and task. Never invent existing file contents or hashes.
@@ -104,13 +117,13 @@ export async function generateCodeTask({
     ? { path: file.path, sha: file.sha, reviewContent: file.reviewContent }
     : { path: file.path, sha: file.sha, content: file.content });
   const raw = await requestModelPlan({
-    provider: provider || env.ASTRION_EVO_PROVIDER || "groq",
+    provider: selectCodeProvider(provider, env),
     model, apiKey, env, fetchImpl,
     instructions: CODING_INSTRUCTIONS,
     input: { objective: goal.trim(), repositoryFiles: modelFiles },
     maxOutputTokens: 6000
   });
-  const guardedOutput = evaluateAiProposal({ provider: provider || env.ASTRION_EVO_PROVIDER || "groq", action: "propose_code", source: "model", content: raw });
+  const guardedOutput = evaluateAiProposal({ provider: selectCodeProvider(provider, env), action: "propose_code", source: "model", content: raw });
   if (guardedOutput.decision !== "allow_untrusted_data" || !("content" in guardedOutput) || typeof guardedOutput.content !== "string") {
     throw new Error("AI Security Guardian blocked code proposal: " + guardedOutput.reason + ".");
   }
@@ -134,7 +147,7 @@ export async function repairCodeTask({
   const guardedSources = evaluateAiProposal({ provider: "code-agent", action: "propose_code", source: "repository", content: JSON.stringify({ previousTask, snapshots, testOutput: safeOutput }) });
   if (guardedSources.decision !== "allow_untrusted_data") throw new Error("AI Security Guardian blocked repair context: " + guardedSources.reason + ".");
   const raw = await requestModelPlan({
-    provider: provider || env.ASTRION_EVO_PROVIDER || "groq",
+    provider: selectCodeProvider(provider, env),
     model, apiKey, env, fetchImpl,
     instructions: REPAIR_INSTRUCTIONS,
     input: {
@@ -146,7 +159,7 @@ export async function repairCodeTask({
     },
     maxOutputTokens: 6000
   });
-  const guardedOutput = evaluateAiProposal({ provider: provider || env.ASTRION_EVO_PROVIDER || "groq", action: "propose_code", source: "model", content: raw });
+  const guardedOutput = evaluateAiProposal({ provider: selectCodeProvider(provider, env), action: "propose_code", source: "model", content: raw });
   if (guardedOutput.decision !== "allow_untrusted_data" || !("content" in guardedOutput) || typeof guardedOutput.content !== "string") {
     throw new Error("AI Security Guardian blocked repair proposal: " + guardedOutput.reason + ".");
   }
