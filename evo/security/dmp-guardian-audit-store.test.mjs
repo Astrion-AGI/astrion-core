@@ -58,6 +58,23 @@ test("appends and verifies a durable per-sprint SHA-256 audit chain", async () =
   assert.ok(calls.some(call => call.name === "evo_append_dmp_guardian_audit"));
 });
 
+test("Guardian schema preflight requires the real audit RPC and a valid empty chain", async () => {
+  const store = new SupabaseDmpGuardianAuditStore({
+    supabaseUrl: "https://example.supabase.co", serviceKey: "service-key",
+    fetchImpl: async (url, options) => {
+      assert.match(String(url), /rpc\\/evo_get_dmp_guardian_audit_records$/);
+      assert.deepEqual(JSON.parse(options.body), { p_sprint_id: "dmp-readiness-probe" });
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+  assert.deepEqual(await store.probe(), { available: true, recordsVerified: 0 });
+  const unavailable = new SupabaseDmpGuardianAuditStore({
+    supabaseUrl: "https://example.supabase.co", serviceKey: "service-key",
+    fetchImpl: async () => new Response(JSON.stringify({ code: "PGRST202", message: "function not found" }), { status: 404 })
+  });
+  await assert.rejects(() => unavailable.probe(), /audit RPC failed/);
+});
+
 test("rejects tampered records and invalid hash chains", async () => {
   const { store, rows } = fixture();
   await store.append({ sprintId, kind: "review", taskId: "founder-task-0001" });
