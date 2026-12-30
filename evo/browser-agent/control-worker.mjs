@@ -636,7 +636,6 @@ async function startContinuumLedger() {
       providerSpendMeasured: false,
       activeExecutionTimeMeasured: false,
       activeExecutionMeasurement: "not instrumented; durationMs is wall-clock process time",
-      providerSpendMeasured: false,
       maxRuntimeMs: MAX_RUNTIME_MS,
       codespaceWakeAttempted: false,
       paidFallbackAuthorized: false,
