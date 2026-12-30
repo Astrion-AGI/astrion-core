@@ -28,3 +28,5 @@ dependencies { implementation("androidx.core:core-ktx:1.15.0"); implementation("
 // CI: exercise persistent signing validation after workflow hardening.
 
 // CI: verify normalized persistent keystore input.
+
+// CI: verify URL-safe persistent keystore decoding.
