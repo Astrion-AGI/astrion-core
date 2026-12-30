@@ -19,7 +19,7 @@ export class EngineeringTaskStore {
   }
 
   async rpc(name, payload) {
-    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_engineering_task", "evo_claim_engineering_task", "evo_heartbeat_engineering_task", "evo_release_engineering_task", "evo_update_fenced_engineering_task"].includes(name)) {
+    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_engineering_task", "evo_claim_engineering_task", "evo_heartbeat_engineering_task", "evo_release_engineering_task", "evo_update_fenced_engineering_task", "evo_engineering_runtime_ready"].includes(name)) {
       throw new Error("Unsupported E.V.O. task storage operation.");
     }
     const body = JSON.stringify(payload);
@@ -73,6 +73,11 @@ export class EngineeringTaskStore {
     return this.rpc("evo_update_engineering_task", {
       p_task_id: task.taskId, p_expected_revision: expectedRevision, p_snapshot: task
     });
+  }
+
+
+  async probeFencedRuntime() {
+    return this.rpc("evo_engineering_runtime_ready", {});
   }
 
   async claimNext(workerId) {
