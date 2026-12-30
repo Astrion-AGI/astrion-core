@@ -93,7 +93,7 @@ test("search engine pages are discovery-only and never accepted as research evid
 });
 
 test("rejects short search-discovered pages even when their shell looks accessible", async () => {
-  const fake = fakeContext({ text: "Only a short shell.", links: [{ text: "research", url: "https://example.org/short" }] });
+  const fake = fakeContext({ text: "Only a short shell.", links: [{ text: "Example Domain technical report", url: "https://example.org/short" }] });
   const result = await runResearchSession({
     context: fake.context,
     query: "Example Domain",
