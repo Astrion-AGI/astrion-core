@@ -430,7 +430,8 @@ export function createDmpSprintFromFounderTask({
     cursor,
     excludedRoles,
     kind: agentImprovementKind,
-    payload: agentImprovementPayload
+    payload: agentImprovementPayload,
+    tasks: agentImprovementTasks
   });
   const sprint = createDualMissionSprint({
     sprintId, ownerId, founderMission,
