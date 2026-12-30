@@ -413,8 +413,13 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   };
 }
 
+export function normalizeVideoResearchLimit(value = 5) {
+  const parsed = Math.trunc(Number(value) || 5);
+  return Math.max(1, Math.min(5, parsed));
+}
+
 export async function runVideoResearchSession({
-  context, query = "", targetUrl = "", maxVideos = 2, watchSeconds = 15,
+  context, query = "", targetUrl = "", maxVideos = 5, watchSeconds = 15,
   validateUrl, assertPublicResolution, blockWebSockets, env = process.env, fetchImpl = fetch, discover = runResearchSession
 } = {}) {
   if (!context || typeof context.newPage !== "function") throw new Error("A live E.V.O. browser context is required.");
@@ -422,7 +427,7 @@ export async function runVideoResearchSession({
   const cleanTarget = String(targetUrl || "").trim().slice(0, 2048);
   if (!cleanQuery && !cleanTarget) throw new Error("Enter a racing-game topic or a public YouTube/Twitch URL.");
   if (cleanTarget && !parseVideoTarget(cleanTarget)) throw new Error("The direct URL must be a supported public YouTube or Twitch video, clip or channel.");
-  const limit = Math.max(1, Math.min(2, Math.trunc(Number(maxVideos) || 2)));
+  const limit = normalizeVideoResearchLimit(maxVideos);
   const searchQuery = cleanQuery ? buildVideoResearchQuery(cleanQuery) : "";
   const discovery = await discover({
     context,
