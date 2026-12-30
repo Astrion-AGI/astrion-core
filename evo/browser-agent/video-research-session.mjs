@@ -168,12 +168,11 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   const started = await locator.evaluate(async video => {
     video.muted = true;
     video.playsInline = true;
-    try {
-      await video.play();
-      return !video.paused && video.readyState >= 2 && video.videoWidth > 0;
-    } catch {
-      return false;
-    }
+    const playStarted = await Promise.race([
+      video.play().then(() => true, () => false),
+      new Promise(resolve => setTimeout(() => resolve(false), 4000))
+    ]);
+    return Boolean(playStarted && !video.paused && video.readyState >= 2 && video.videoWidth > 0);
   }, "start").catch(() => false);
   if (!started) {
     state = await readState();
@@ -341,9 +340,15 @@ export async function runVideoResearchSession({
         ? (parseYoutubePlayerResponse(initialSignals.playerResponse)?.title || String(initialSignals.title || "").trim().slice(0, 300))
         : "";
       const originalYoutubeTitle = /^youtube$/i.test(originalYoutubeTitleCandidate) ? "" : originalYoutubeTitleCandidate;
-      if (platformChallengeSeen) {
-        // Try the official privacy-enhanced embed endpoint once. This is not a
-        // challenge bypass: if YouTube still requires verification, stop safely.
+      const initialHasPlayerMetadata = Boolean(
+        initialSignals.playerResponse?.videoDetails?.title ||
+        initialSignals.playerResponse?.microformat?.playerMicroformatRenderer?.title?.simpleText
+      );
+      const initialHasDecodedFrame = Number(initialSignals.videoState?.readyState) >= 2;
+      if (target.platform === "youtube" && (platformChallengeSeen || !initialHasPlayerMetadata || !initialHasDecodedFrame)) {
+        // Use YouTube's official privacy-enhanced embed when the watch page
+        // does not hydrate a usable player. This is not a challenge bypass:
+        // verification or unavailable media remains a safe stop condition.
         await page.close().catch(() => {});
         const embedUrl = validateUrl(
           "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(target.id) +
