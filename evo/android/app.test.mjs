@@ -54,6 +54,11 @@ test("service worker receives only bounded same-origin share POSTs and caches sa
   assert.ok(sw.includes('contentType.toLowerCase().startsWith("multipart/form-data;")'));
   assert.ok(sw.includes("!/^\\d+$/.test(declaredLength)"));
   assert.ok(sw.includes("Number(declaredLength)>1_100_000"));
+  assert.match(sw,/async function readBoundedMultipartForm/);
+  assert.match(sw,/request\.body\.getReader\(\)/);
+  assert.match(sw,/total>1_100_000/);
+  assert.match(sw,/new Response\(boundedBody\)\.formData\(\)/);
+  assert.doesNotMatch(sw,/request\.formData\(\)/);
   assert.ok(sw.includes('shareRedirect(request.url,"request-size")'));
   assert.match(sw, /MAX_STORED_BYTES=10_000_000/);
   assert.match(sw, /existingRequest=store.getAll\(\)/);
