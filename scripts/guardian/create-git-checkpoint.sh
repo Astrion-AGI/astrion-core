@@ -13,9 +13,8 @@ fi
 
 ROOT="$(git rev-parse --show-toplevel)"
 ROOT_REAL="$(cd "$ROOT" && pwd -P)"
-mkdir -p "$DESTINATION"
-DEST_REAL="$(cd "$DESTINATION" && pwd -P)"
-case "$DEST_REAL/" in
+DEST_LEXICAL="$(node -e 'process.stdout.write(require("node:path").resolve(process.argv[1]))' "$DESTINATION")"
+case "$DEST_LEXICAL/" in
   "$ROOT_REAL/"*)
     echo "Refusing to store a checkpoint inside the repository itself." >&2
     exit 2
@@ -27,12 +26,20 @@ if [[ -n "$(git -C "$ROOT" status --porcelain --untracked-files=normal)" ]]; the
   exit 3
 fi
 
+mkdir -p "$DESTINATION"
+DEST_REAL="$(cd "$DESTINATION" && pwd -P)"
+case "$DEST_REAL/" in
+  "$ROOT_REAL/"*)
+    echo "Refusing to store a checkpoint inside the repository itself (including symlinked paths)." >&2
+    exit 2
+    ;;
+esac
+
 COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
 SHORT="${COMMIT:0:12}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 BUNDLE="$DEST_REAL/astrion-core-$STAMP-$SHORT.bundle"
 MANIFEST="$BUNDLE.manifest.json"
-TEMP_MANIFEST="$MANIFEST.tmp"
 
 git -C "$ROOT" bundle create "$BUNDLE" --all
 git -C "$ROOT" bundle verify "$BUNDLE" >/dev/null
