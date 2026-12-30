@@ -419,7 +419,7 @@ export function createDmpSprintFromFounderTask({
   sprintId, ownerId, founderMission, registry,
   agentImprovementMissionId, agentImprovementTaskId, agentImprovementObjective,
   cursor = 0, excludedRoles = [], agentImprovementKind = "manual",
-  agentImprovementPayload = {}, maxConcurrency = 2, primaryReservedSlots = 1,
+  agentImprovementPayload = {}, agentImprovementTasks = null, maxConcurrency = 2, primaryReservedSlots = 1,
   createdAt = new Date().toISOString()
 } = {}) {
   const mission = createAgentImprovementMission({
