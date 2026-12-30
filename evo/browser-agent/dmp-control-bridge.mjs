@@ -290,26 +290,38 @@ export function createDmpControlBridge({
       capabilityRegistry,
       guardianAuditStore,
       guardianReviewer,
-      maxClaims: 2,
+      maxClaims: 5,
       leaseMs: 120_000,
       conflictRetries: 3
     });
   }
 
   return Object.freeze({
-    async start({ sprintId, founderMissionId, agentImprovementMissionId, founder, agentImprovement, maxConcurrency = 2 } = {}) {
+    async start({ sprintId, founderMissionId, agentImprovementMissionId, founder, agentImprovement, agentImprovements = null, maxConcurrency = 2 } = {}) {
       if (!ownerId) throw new Error("DMP start requires an authenticated owner UUID.");
       const founderTask = validateDescriptor(founder, "founder");
-      const improvementTask = validateDescriptor(agentImprovement, "agent-improvement");
+      const requestedImprovements = agentImprovements ?? [agentImprovement];
+      if (!Array.isArray(requestedImprovements) || requestedImprovements.length !== 4) {
+        throw new Error("DMP requires exactly four independently tracked Mission-B workstream descriptors.");
+      }
+      const improvementTasks = requestedImprovements.map((item, index) => validateDescriptor(item, "agent-improvement-" + index));
+      if (maxConcurrency < 5 || maxConcurrency > 16) {
+        throw new Error("Four Mission-B workstreams plus reserved founder delivery require maxConcurrency between 5 and 16.");
+      }
       if ((founderTask.repository && founderTask.repository !== repository) ||
-          improvementTask.repository !== repository) {
+          improvementTasks.some(task => task.repository !== repository)) {
         throw new Error("DMP engineering tasks are restricted to the configured ASTRION repository.");
       }
-      if (improvementTask.kind !== "engineering_task" || improvementTask.domain !== "engineering") {
-        throw new Error("Mission B must target the implemented E.V.O. engineering agent.");
+      if (improvementTasks.some(task => task.kind !== "engineering_task" || task.domain !== "engineering")) {
+        throw new Error("Mission B workstreams must target the implemented E.V.O. engineering agent until specialized handlers are registered.");
+      }
+      if (new Set(improvementTasks.map(task => task.sprintTaskId)).size !== 4 ||
+          new Set(improvementTasks.map(task => task.engineeringTaskId)).size !== 4) {
+        throw new Error("Mission-B workstream and engineering task IDs must be unique.");
       }
       if (founderTask.engineeringTaskId) await ensureEngineeringTask(founderTask);
-      await ensureEngineeringTask(improvementTask);
+      for (const task of improvementTasks) await ensureEngineeringTask(task);
+      const improvementTask = improvementTasks[0];
       const built = createDmpSprintFromFounderTask({
         sprintId,
         ownerId,
@@ -346,6 +358,19 @@ export function createDmpControlBridge({
           evidence: improvementTask.evidence,
           suite: improvementTask.suite
         },
+        agentImprovementTasks: improvementTasks.map(task => ({
+          taskId: task.sprintTaskId,
+          objective: task.objective,
+          kind: "engineering_task",
+          payload: {
+            engineeringTaskId: task.engineeringTaskId,
+            domain: task.domain,
+            paths: task.paths,
+            context: task.context,
+            evidence: task.evidence,
+            suite: task.suite
+          }
+        })),
         maxConcurrency
       });
       try {
