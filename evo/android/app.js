@@ -131,7 +131,8 @@ function handleShareStatus(){
   "file-names":"The shared package has missing, duplicate or unexpected filenames.",
   "file-size":"The shared package exceeds the local size limits.",
   "file-type":"Only JPEG frames and one JSON manifest are accepted.",
-  "storage":"Android evidence could not be saved locally. Check available phone storage."
+  "storage":"Android evidence could not be saved locally. Check available phone storage or remove an older package.",
+  "storage-quota":"Local evidence inbox is full. Remove an older package before sharing another."
  };
  if(params.has("shareError"))status(errors[params.get("shareError")]||"The shared evidence package could not be received.");
  if(params.has("sharedFiles")||params.has("shareError"))history.replaceState(null,"",location.pathname);
