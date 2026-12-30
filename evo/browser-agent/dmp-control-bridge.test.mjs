@@ -109,10 +109,10 @@ test("starts a persistent DMP sprint with founder delivery and the next runnable
 test("runs four independently tracked Mission-B workstreams alongside founder delivery", async () => {
   const { bridge, sprintStore } = fixture();
   const workstreams = [
-    descriptor("evo-orchestrator", "Advance the E.V.O. engineering orchestrator.", { paths: ["evo/code-agent/engineering-orchestrator.mjs"] }),
-    descriptor("data-factory", "Build the reusable Data Factory and knowledge base.", { paths: ["evo/browser-agent/research-session.mjs"] }),
-    descriptor("kse-workstream", "Develop the Knowledge-to-Skills Engine.", { paths: ["evo/code-agent/astrion-agent-registry.mjs"] }),
-    descriptor("vie-workstream", "Complete VIE video understanding.", { paths: ["evo/browser-agent/video-research-session.mjs"] })
+    descriptor("evo-orchestrator", "Advance the E.V.O. engineering orchestrator.", { workstreamKey: "evo-orchestrator", paths: ["evo/code-agent/engineering-orchestrator.mjs", "evo/code-agent/dual-mission-worker.mjs"] }),
+    descriptor("data-factory", "Build the reusable Data Factory and knowledge base.", { workstreamKey: "data-factory", paths: ["evo/browser-agent/data-factory.mjs", "evo/browser-agent/research-session.mjs"], suite: "browser-agent" }),
+    descriptor("kse-workstream", "Develop the Knowledge-to-Skills Engine.", { sprintTaskId: "mission-b-kse-workstream", workstreamKey: "kse", paths: ["evo/code-agent/knowledge-skill-engine.mjs", "evo/code-agent/astrion-agent-registry.mjs"] }),
+    descriptor("vie-workstream", "Complete VIE video understanding.", { sprintTaskId: "mission-b-vie-workstream", workstreamKey: "vie", paths: ["evo/browser-agent/video-research-session.mjs", "evo/browser-agent/video-research.mjs"], suite: "browser-agent" })
   ];
   const result = await bridge.start({
     sprintId: "dmp-four-workstreams-001",
@@ -131,12 +131,30 @@ test("runs four independently tracked Mission-B workstreams alongside founder de
   for (const workstream of workstreams) {
     const task = status.tasks.find(item => item.taskId === workstream.sprintTaskId);
     assert.equal(task.objective, workstream.objective);
-    assert.equal(task.workstreamKey, workstream.workstreamKey ?? null);
+    assert.equal(task.workstreamKey, workstream.workstreamKey);
     assert.equal(task.engineeringTaskId, workstream.engineeringTaskId);
     assert.deepEqual(task.resourceClaims, [workstream.paths[0]]);
   }
   const persisted = await sprintStore.get("dmp-four-workstreams-001", owner);
   assert.equal(persisted.snapshot.maxConcurrency, 5);
+});
+
+test("Mission-B handlers reject a workstream that exceeds its registered path and suite scope", async () => {
+  const { bridge } = fixture();
+  const result = await bridge.start({
+    sprintId: "dmp-workstream-scope-001",
+    founderMissionId: "dmp-scope-founder-001",
+    agentImprovementMissionId: "dmp-scope-agent-001",
+    founder: descriptor("founder-scope", "Founder delivery.", { paths: ["evo/code-agent/dual-mission-runtime.mjs"] }),
+    agentImprovement: descriptor("data-factory-scope", "Data Factory scope check.", {
+      workstreamKey: "data-factory",
+      paths: ["evo/code-agent/engineering-orchestrator.mjs"],
+      suite: "code-agent"
+    })
+  });
+  assert.equal(result.result.claimed, 2);
+  const status = await bridge.status("dmp-workstream-scope-001");
+  assert.equal(status.tasks.find(task => task.track === "agent_improvement").status, "blocked");
 });
 
 test("serializes overlapping file claims while running independent workstreams concurrently", async () => {
