@@ -43,6 +43,7 @@ export function createMissionBWorkstreamDescriptors({
   const suffix = createHash("sha256").update(sprintId, "utf8").digest("hex").slice(0, 10);
   return STREAMS.map(stream => ({
     sprintTaskId: "mission-b-" + stream.key + "-" + suffix,
+    workstreamKey: stream.key,
     engineeringTaskId: "engineering-" + stream.key + "-" + suffix,
     objective: stream.objective,
     kind: "engineering_task",
