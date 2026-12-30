@@ -22,6 +22,13 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
   assert.equal(complete.status, "complete");
   assert.equal(complete.frameCount, 2);
   assert.equal(complete.analyzedFrameCount, 2);
+  const combinedVision = buildFrameLecture({
+    videos, transcripts, frames,
+    analysis: { status: "analyzed", mode: "frames_and_transcript", analysis: {
+      visualObservations: ["A blue car approaches a right-hand corner.", "The car is now positioned near the inside kerb."]
+    } }
+  });
+  assert.equal(combinedVision.status, "complete");
   assert.match(complete.text, /\[2\.50s\].*blue car/);
   assert.match(complete.text, /\[5\.00s\].*inside kerb/);
   assert.ok(complete.text.indexOf("[1.00s] Transcript") < complete.text.indexOf("[2.50s] Visual"));
