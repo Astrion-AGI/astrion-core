@@ -63,6 +63,49 @@ async function readPageSignals(page) {
   };
 }
 
+export function buildFrameLecture({ videos = [], transcripts = [], frames = [], analysis = null } = {}) {
+  const observations = Array.isArray(analysis?.analysis?.visualObservations)
+    ? analysis.analysis.visualObservations
+    : [];
+  const analyzedFrames = analysis?.status === "analyzed" && analysis?.mode === "frames_only_cloudflare" &&
+    observations.length === frames.length && frames.length > 0;
+  const transcriptSegments = transcripts.flatMap(transcript =>
+    (transcript.segments || []).map(segment => ({
+      videoUrl: transcript.videoUrl,
+      language: transcript.language,
+      startSeconds: Number(segment.startSeconds || 0),
+      durationSeconds: Number(segment.durationSeconds || 0),
+      text: String(segment.text || "")
+    }))
+  ).sort((a, b) => a.startSeconds - b.startSeconds);
+  const entries = frames.map((frame, index) => ({
+    index: index + 1,
+    videoUrl: frame.videoUrl,
+    videoTitle: frame.videoTitle,
+    timestampSeconds: frame.timeSeconds,
+    sha256: frame.sha256,
+    observation: analyzedFrames ? String(observations[index] || "") : null,
+    status: analyzedFrames && String(observations[index] || "").trim() ? "analyzed" : "not_individually_verified"
+  }));
+  const complete = entries.length > 0 && entries.every(entry => entry.status === "analyzed");
+  const lecture = [
+    "ASTRION VIE — frame-by-frame video lecture",
+    ...videos.map(video => "Source: " + String(video.title || "Untitled video") + " (" + String(video.url || "") + ")."),
+    ...entries.map(entry => "[" + Number(entry.timestampSeconds).toFixed(2) + "s] " +
+      (entry.observation || "No verified visual description is available for this sampled frame.") +
+      " [SHA-256 " + entry.sha256 + "]"),
+    ...transcriptSegments.map(segment => "[Transcript " + segment.startSeconds.toFixed(2) + "s, " + segment.language + "] " + segment.text)
+  ].join("\n");
+  return {
+    status: complete ? "complete" : entries.length ? "partial" : "no_frames",
+    frameCount: entries.length,
+    analyzedFrameCount: entries.filter(entry => entry.status === "analyzed").length,
+    entries,
+    transcriptSegmentCount: transcriptSegments.length,
+    text: lecture
+  };
+}
+
 export function isAllowedCaptionRedirect(initialHost, finalHost) {
   const normalize = value => String(value || "").toLowerCase().replace(/\.$/, "");
   const initial = normalize(initialHost);
@@ -460,6 +503,7 @@ export async function runVideoResearchSession({
   const analysis = videos.length && (transcripts.length || frames.length)
     ? await requestFreeVisionAnalysis({ prompt, frames, env, fetchImpl })
     : { status: "insufficient_media", analysis: null, message: "No accessible transcript or playable video frames were found." };
+  const lecture = buildFrameLecture({ videos, transcripts, frames, analysis });
   const evidenceManifest = {
     version: 1,
     hashAlgorithm: "sha256",
@@ -494,6 +538,7 @@ export async function runVideoResearchSession({
     discovery: { pagesVisited: discovery.limits?.pagesVisited || 0, candidateVideos: candidateUrls.length, selectedVideos: videos.length },
     videos,
     transcripts,
+    lecture,
     frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256 })) })),
     videoIntelligence: {
       observationMode: "bounded_live_playback_sampling",
