@@ -9,12 +9,12 @@ CREATE OR REPLACE FUNCTION public.evo_claim_engineering_task(p_worker text)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, private, auth
+SET search_path = ''
 AS $$
 DECLARE
   v_row private.evo_engineering_tasks;
 BEGIN
-  IF coalesce(auth.role(), '') <> 'service_role' THEN
+  IF coalesce(auth.jwt()->>'role', '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
   END IF;
   IF p_worker IS NULL OR p_worker !~ '^[a-z0-9][a-z0-9._-]{2,63}$' THEN
@@ -53,12 +53,12 @@ CREATE OR REPLACE FUNCTION public.evo_heartbeat_engineering_task(
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, private, auth
+SET search_path = ''
 AS $$
 DECLARE
   v_expiry timestamptz;
 BEGIN
-  IF coalesce(auth.role(), '') <> 'service_role' THEN
+  IF coalesce(auth.jwt()->>'role', '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
   END IF;
   IF p_worker IS NULL OR p_worker !~ '^[a-z0-9][a-z0-9._-]{2,63}$' OR p_lease_token IS NULL THEN
@@ -87,10 +87,10 @@ CREATE OR REPLACE FUNCTION public.evo_release_engineering_task(
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, private, auth
+SET search_path = ''
 AS $$
 BEGIN
-  IF coalesce(auth.role(), '') <> 'service_role' THEN
+  IF coalesce(auth.jwt()->>'role', '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
   END IF;
   IF p_worker IS NULL OR p_worker !~ '^[a-z0-9][a-z0-9._-]{2,63}$' OR p_lease_token IS NULL THEN
@@ -122,7 +122,7 @@ CREATE OR REPLACE FUNCTION public.evo_update_fenced_engineering_task(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, private, auth
+SET search_path = ''
 AS $$
 DECLARE
   v_event jsonb;
@@ -130,7 +130,7 @@ DECLARE
   v_revision integer;
   v_state text;
 BEGIN
-  IF coalesce(auth.role(), '') <> 'service_role' THEN
+  IF coalesce(auth.jwt()->>'role', '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
   END IF;
   IF p_worker IS NULL OR p_worker !~ '^[a-z0-9][a-z0-9._-]{2,63}$' OR p_lease_token IS NULL THEN
@@ -200,10 +200,10 @@ CREATE OR REPLACE FUNCTION public.evo_engineering_runtime_ready()
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, private, auth
+SET search_path = ''
 AS $$
 BEGIN
-  IF coalesce(auth.role(), '') <> 'service_role' THEN
+  IF coalesce(auth.jwt()->>'role', '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
   END IF;
   RETURN EXISTS (
@@ -229,11 +229,11 @@ CREATE OR REPLACE FUNCTION public.evo_get_engineering_task_lease_history(p_task_
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, private, auth
+SET search_path = ''
 AS $$
 DECLARE v_events jsonb;
 BEGIN
-  IF coalesce(auth.role(), '') <> 'service_role' THEN
+  IF coalesce(auth.jwt()->>'role', '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
   END IF;
   IF p_task_id IS NULL OR p_task_id !~ '^[a-z0-9][a-z0-9-]{7,63}$' THEN
@@ -277,7 +277,7 @@ CREATE OR REPLACE FUNCTION public.evo_record_continuum_event(
   p_run_id text, p_worker_kind text, p_event_type text, p_details jsonb DEFAULT '{}'::jsonb
 ) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER
-SET search_path=pg_catalog, private, auth
+SET search_path = ''
 AS $$
 DECLARE v_existing text;
 BEGIN
@@ -327,7 +327,7 @@ CREATE OR REPLACE FUNCTION public.evo_list_open_continuum_sessions(
   p_limit integer DEFAULT 20
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
-SET search_path=pg_catalog,private,auth
+SET search_path = ''
 AS $$
 DECLARE v_result jsonb;
 BEGIN
