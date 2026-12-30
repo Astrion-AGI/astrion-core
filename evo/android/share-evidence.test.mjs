@@ -64,6 +64,14 @@ test("rejects tampered frame bytes even when the original manifest is retained",
   assert.ok(result.errors.some(error => error.includes("SHA-256 mismatch")));
 });
 
+test("rejects non-UTC or malformed capture receipt timestamps", async () => {
+  const { files, manifest } = await fixture();
+  const forged = { ...manifest, frames: manifest.frames.map((record, index) => index === 0 ? { ...record, capturedAtUtc: "2026-12-30T12:00:01+01:00" } : record) };
+  const result = await verifyCaptureEvidencePackage([files[0], files[1], namedBlob(JSON.stringify(forged), "manifest.json", "application/json")]);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.includes("Frame metadata is invalid")));
+});
+
 test("rejects a manifest that falsely claims verified player timestamps", async () => {
   const { files, manifest } = await fixture();
   const forged = { ...manifest, sourcePlayerTimeVerified: true };
