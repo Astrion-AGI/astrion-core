@@ -13,9 +13,9 @@ CREATE SCHEMA IF NOT EXISTS auth;
 CREATE OR REPLACE FUNCTION auth.role() RETURNS text
 LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.role', true), '') $$;
 CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid
-LANGUAGE sql STABLE AS $ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $;
+LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb
-LANGUAGE sql STABLE AS $ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $;
+LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
 
 CREATE TABLE public.memberships(user_id uuid NOT NULL, role text NOT NULL);
 CREATE TABLE private.evo_control_commands (
@@ -235,7 +235,7 @@ DECLARE
   v_retry_command uuid;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
-  PERFORM set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   v_command := public.evo_enqueue_workspace_command(
     'dmp_start',jsonb_build_object('sprintId','integration-sprint-0001')
   );
@@ -277,7 +277,7 @@ BEGIN
   VALUES (v_command,v_browser_health,v_engineering_read,v_research,v_retry_command);
 
   -- A different authenticated user without owner membership cannot wake or enqueue DMP work.
-  PERFORM set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   BEGIN
     PERFORM public.evo_authorize_hosted_worker_wake(v_command);
     RAISE EXCEPTION 'non-owner unexpectedly authorized a hosted DMP wake';
@@ -375,7 +375,7 @@ DECLARE
   v_open jsonb;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','service_role',true);
-  PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
+LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
   IF NOT public.evo_engineering_runtime_ready() THEN
     RAISE EXCEPTION 'fenced engineering and CONTINUUM schema preflight did not pass';
   END IF;
@@ -440,7 +440,7 @@ SET ROLE authenticated;
 DO $continuum_denial$
 BEGIN
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
-  PERFORM set_config('request.jwt.claims','{"role":"authenticated"}',true);
+LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
   BEGIN
     PERFORM public.evo_record_continuum_event(
       'continuum-auth-denial','hosted_controller','started','{}'::jsonb
