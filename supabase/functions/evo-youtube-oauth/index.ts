@@ -29,11 +29,12 @@ async function sha(value: string) {
   return [...new Uint8Array(bytes)].map(x => x.toString(16).padStart(2,"0")).join("");
 }
 function tokenKeyring() { return parseTokenKeyring(TOKEN_KEYRING_JSON); }
+function b64(bytes: Uint8Array) { let value = ""; for (const byte of bytes) value += String.fromCharCode(byte); return btoa(value); }
 async function encrypt(value: unknown, userId: string) {
-  return await encryptTokenRecord(value, { keyring: tokenKeyring(), activeKeyId: ACTIVE_TOKEN_KEY_ID, contextId: userId });
+  return await encryptTokenRecord(value, { keyring: tokenKeyring(), activeKeyId: ACTIVE_TOKEN_KEY_ID, contextId: userId } as any);
 }
 async function decrypt(value: string, userId: string) {
-  return await decryptTokenRecord(value, { keyring: tokenKeyring(), legacySecret: CLIENT_SECRET, contextId: userId });
+  return await decryptTokenRecord(value, { keyring: tokenKeyring(), legacySecret: CLIENT_SECRET, contextId: userId } as any);
 }
 function configured() {
   if (!CLIENT_ID || !CLIENT_SECRET || !REDIRECT || !isTokenKeyringReady(tokenKeyring(), ACTIVE_TOKEN_KEY_ID)) return false;
