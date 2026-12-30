@@ -171,7 +171,8 @@ export function verifyKnowledgeSkillReview(review) {
       !HASH.test(review.proposalSha256 || "") || !HASH.test(review.guardianReceiptSha256 || "") ||
       typeof review.reviewerId !== "string" || !review.reviewerId ||
       !["approve_for_owner_review", "reject"].includes(review.verdict) ||
-      !["awaiting_owner_approval", "rejected"].includes(review.status) ||
+      review.status !== (review.verdict === "reject" ? "rejected" : "awaiting_owner_approval") ||
+      !Number.isFinite(new Date(review.reviewedAt).getTime()) ||
       review.executionAllowed !== false) return false;
   const { reviewSha256, ...payload } = review;
   return digest(payload) === reviewSha256;
