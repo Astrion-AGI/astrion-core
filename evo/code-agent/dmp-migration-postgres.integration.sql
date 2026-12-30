@@ -100,6 +100,7 @@ GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 
 \i supabase/migrations/20261228140000_dmp_dual_mission_sprints.sql
 \i supabase/migrations/20261228150000_dmp_hosted_command_lane.sql
+\i supabase/migrations/20261230110000_restore_research_and_dmp_command_allowlist.sql
 \i supabase/migrations/20261229100000_restore_authenticated_private_schema_usage.sql
 
 DO $privileges$
