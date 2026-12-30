@@ -98,7 +98,7 @@ test("requires independent review and keeps approval separate from execution", a
     candidate.receiptSha256 === receipt.receiptSha256 &&
     candidate.proposalSha256 === expected.proposalSha256 &&
     candidate.reviewerId === expected.reviewerId && candidate.verdict === expected.verdict;
-  assert.throws(() => reviewKnowledgeSkillProposal(item, {
+  await assert.rejects(reviewKnowledgeSkillProposal(item, {
     reviewerId: "guardian-reviewer", verdict: "approve_for_owner_review",
     expectedProposalSha256: item.proposalSha256
   }), /verified independent GUARDIAN receipt/);
