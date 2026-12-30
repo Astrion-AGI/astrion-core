@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { runVideoResearchSession, normalizeVideoResearchLimit, isAllowedCaptionRedirect, buildFrameLecture, isPlausibleDecodedVideoFrame, isVerifiedFramePresentation } from "./video-research-session.mjs";
+import { runVideoResearchSession, normalizeVideoResearchLimit, allocateVideoFrameBudget, isAllowedCaptionRedirect, buildFrameLecture, isPlausibleDecodedVideoFrame, isVerifiedFramePresentation } from "./video-research-session.mjs";
 
 test("builds a complete timestamped lecture only when every sampled frame has a verified observation", () => {
   const frames = [
@@ -378,4 +378,20 @@ test("bounds multi-video research to five selected videos without changing the s
   assert.equal(normalizeVideoResearchLimit(99), 5);
   assert.equal(normalizeVideoResearchLimit(0), 5);
   assert.equal(normalizeVideoResearchLimit("invalid"), 5);
+});
+
+
+test("allocates the six-frame session budget fairly across up to five selected videos", () => {
+  let remaining = 6;
+  const allocations = [];
+  for (let videosLeft = 5; videosLeft > 0; videosLeft--) {
+    const budget = allocateVideoFrameBudget(remaining, videosLeft);
+    allocations.push(budget);
+    remaining -= budget;
+  }
+  assert.deepEqual(allocations, [2, 1, 1, 1, 1]);
+  assert.equal(allocations.reduce((sum, value) => sum + value, 0), 6);
+  assert.equal(allocateVideoFrameBudget(0, 5), 0);
+  assert.equal(allocateVideoFrameBudget(6, 0), 0);
+  assert.equal(allocateVideoFrameBudget(6, 1), 6);
 });
