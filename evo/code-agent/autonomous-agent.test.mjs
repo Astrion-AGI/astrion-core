@@ -222,3 +222,25 @@ test("code generation retains Groq when Cloudflare free-tier confirmation or cre
   });
   assert.equal(task.files[0].content, proposal.files[0].content);
 });
+
+ 
+test("code generation retains Groq when Cloudflare account credentials are incomplete", async () => {
+  const proposal = {
+    objective: "Update example with incomplete Cloudflare credentials",
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const safeFallback = true;\\n" }]
+  };
+  const incompleteEnv = {
+    ...env,
+    ASTRION_EVO_CODE_PROVIDER: "cloudflare",
+    ASTRION_CLOUDFLARE_API_TOKEN: "test-cloudflare-token",
+    ASTRION_CLOUDFLARE_ACCOUNT_ID: "invalid-account-id",
+    ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true"
+  };
+  const task = await generateCodeTask({
+    goal: "Use Groq when Cloudflare account configuration is incomplete",
+    files: source,
+    env: incompleteEnv,
+    fetchImpl: fetchFor(proposal)
+  });
+  assert.equal(task.files[0].content, proposal.files[0].content);
+});
