@@ -184,6 +184,11 @@ static func calculate_player_heading_yaw(tangent: Vector3) -> float:
 	flat_tangent = flat_tangent.normalized()
 	return atan2(-flat_tangent.x, -flat_tangent.z)
 
+static func apply_touch_steering_layout_direction(group: Control) -> void:
+	# Keep ◀ physically on the left and ▶ on the right even under RTL device locales.
+	if group != null:
+		group.layout_direction = Control.LAYOUT_DIRECTION_LTR
+
 static func calculate_frame_time_percentile(samples: Array[float], percentile: float) -> float:
 	if samples.is_empty():
 		return 0.0
@@ -3634,6 +3639,7 @@ func _build_hud() -> void:
 		race_minimap.call("set_route_definition", active_track_definition)
 
 	var steering_group := HBoxContainer.new()
+	apply_touch_steering_layout_direction(steering_group)
 	steering_group.anchor_top = 1.0
 	steering_group.anchor_bottom = 1.0
 	steering_group.offset_left = 24.0
