@@ -433,6 +433,68 @@ BEGIN
       WHERE run_id='continuum-test-run-0001') <> 2 THEN
     RAISE EXCEPTION 'CONTINUUM ledger is not append-only/idempotent for completed runs';
   END IF;
+
+  -- Versioned performance records preserve limitations, resource telemetry,
+  -- evidence provenance, and independent review without upgrading claims.
+  PERFORM public.evo_append_continuum_performance_record(jsonb_build_object(
+    'recordId','continuum-baseline-test','version',1,'metric','active_execution_duration',
+    'durationMs',1680000,'measurementMethod','CI integration fixture; deterministic synthetic measurement',
+    'startCriteria','fixture start','endCriteria','fixture stop',
+    'environment',jsonb_build_object('runtime','postgres-ci'),
+    'resourceConsumption',jsonb_build_object('billingUsageKnown',false),
+    'evidence',jsonb_build_object('packageSha256',repeat('a',64)),
+    'limitations',jsonb_build_array('synthetic test fixture; not a real CONTINUUM achievement'),
+    'verificationStatus','demonstrated','safe',true,'affordable',false,
+    'independentReview',jsonb_build_object('status','not_reviewed')
+  ));
+  PERFORM public.evo_append_continuum_performance_record(jsonb_build_object(
+    'recordId','continuum-baseline-test','version',2,'metric','active_execution_duration',
+    'durationMs',1680000,'measurementMethod','CI integration fixture; independent evidence-review path test',
+    'startCriteria','fixture start','endCriteria','fixture stop',
+    'environment',jsonb_build_object('runtime','postgres-ci'),
+    'resourceConsumption',jsonb_build_object('billingUsageKnown',false),
+    'evidence',jsonb_build_object('packageSha256',repeat('b',64)),
+    'limitations',jsonb_build_array('synthetic test fixture; not a real CONTINUUM achievement'),
+    'verificationStatus','verified','safe',true,'affordable',true,
+    'independentReview',jsonb_build_object('status','passed','reviewId','integration-fixture')
+  ));
+  v_open := public.evo_list_continuum_performance_records('continuum-baseline-test',10);
+  IF jsonb_array_length(v_open) <> 2 OR v_open->0->>'verification_status' <> 'demonstrated' THEN
+    -- The list is returned in ascending record timestamp/version order.
+    RAISE EXCEPTION 'CONTINUUM versioned performance records were not retained';
+  END IF;
+  BEGIN
+    PERFORM public.evo_append_continuum_performance_record(jsonb_build_object(
+      'recordId','continuum-baseline-test','version',4,'metric','active_execution_duration',
+      'durationMs',1680000,'measurementMethod','invalid version test',
+      'startCriteria','start','endCriteria','end','environment','{}'::jsonb,
+      'resourceConsumption','{}'::jsonb,'evidence',jsonb_build_object('packageSha256',repeat('c',64)),
+      'limitations','[]'::jsonb,'verificationStatus','verified','safe',true,'affordable',true,
+      'independentReview',jsonb_build_object('status','passed')
+    ));
+    RAISE EXCEPTION 'CONTINUUM accepted a skipped record version';
+  EXCEPTION WHEN serialization_failure THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.evo_append_continuum_performance_record(jsonb_build_object(
+      'recordId','continuum-invalid-verified','version',1,'metric','active_execution_duration',
+      'durationMs',1680000,'measurementMethod','invalid evidence test',
+      'startCriteria','start','endCriteria','end','environment','{}'::jsonb,
+      'resourceConsumption','{}'::jsonb,'evidence','{}'::jsonb,
+      'limitations','[]'::jsonb,'verificationStatus','verified','safe',true,'affordable',true,
+      'independentReview',jsonb_build_object('status','passed')
+    ));
+    RAISE EXCEPTION 'CONTINUUM accepted a verified record without an evidence hash';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO private.evo_continuum_performance_records(
+      record_id,version,metric,duration_ms,measurement_method,start_criteria,end_criteria,
+      environment,resource_consumption,evidence,limitations,verification_status,safe,affordable,independent_review
+    ) VALUES ('direct-ledger-write',1,'duration',1,'method','start','end','{}','{}','{}','[]','unverified',false,false,'{}');
+    RAISE EXCEPTION 'service_role unexpectedly received direct CONTINUUM ledger insert access';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
 END
 $continuum$;
 RESET ROLE;
