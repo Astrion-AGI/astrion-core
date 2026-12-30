@@ -332,3 +332,164 @@ export const ENGINEERING_ORCHESTRATOR_POLICY = Object.freeze({
   requiresOwnerApprovalForCodeWrites: true,
   externalOperations: Object.freeze(["commit", "push", "create_pull_request", "merge", "deploy", "secret_write", "permission_change"])
 });
+
+export function replayEngineeringTaskEvents(task) {
+  const invalid = reason => ({ valid: false, reason });
+  try {
+    if (!task || typeof task !== "object" || Array.isArray(task) ||
+        Object.getPrototypeOf(task) !== Object.prototype ||
+        task.schemaVersion !== 1 || !Number.isInteger(task.revision) ||
+        !STATES.has(task.state) || !Array.isArray(task.events) ||
+        Object.getPrototypeOf(task.events) !== Array.prototype ||
+        task.events.length < 1 || task.events.length > MAX_EVENTS) {
+      return invalid("invalid_task_snapshot_or_event_window");
+    }
+
+    let previousRevision = null;
+    let previousState = null;
+    for (let index = 0; index < task.events.length; index++) {
+      const event = task.events[index];
+      if (!event || typeof event !== "object" || Array.isArray(event) ||
+          Object.getPrototypeOf(event) !== Object.prototype ||
+          !Number.isInteger(event.revision) || event.revision < 0 ||
+          typeof event.actor !== "string" || !event.actor.trim() || event.actor.length > 128 ||
+          typeof event.message !== "string" || !event.message.trim() || event.message.length > MAX_MESSAGE ||
+          typeof event.at !== "string" || !Number.isFinite(Date.parse(event.at)) ||
+          !STATES.has(event.to)) {
+        return invalid("malformed_event");
+      }
+
+      if (index === 0) {
+        if (event.revision === 0) {
+          if (event.from !== null || event.to !== "queued" || event.actor !== "owner") {
+            return invalid("invalid_initial_event");
+          }
+        } else if (!STATES.has(event.from)) {
+          return invalid("truncated_window_missing_prior_state");
+        }
+      } else {
+        if (event.revision !== previousRevision + 1) return invalid("event_revision_gap");
+        if (event.from !== previousState) return invalid("event_state_chain_mismatch");
+      }
+
+      if (event.from !== null) {
+        if (!STATES.has(event.from)) return invalid("invalid_event_source_state");
+        if (event.from === event.to) {
+          if (!["planning", "awaiting_approval", "testing"].includes(event.from)) {
+            return invalid("unsupported_same_state_event");
+          }
+        } else if (!TRANSITIONS[event.from]?.has(event.to)) {
+          return invalid("illegal_event_transition");
+        }
+      }
+
+      previousRevision = event.revision;
+      previousState = event.to;
+    }
+
+    const firstRevision = task.events[0].revision;
+    const last = task.events[task.events.length - 1];
+    if (last.revision !== task.revision) return invalid("snapshot_revision_does_not_match_event_tail");
+    if (last.to !== task.state) return invalid("snapshot_state_does_not_match_event_tail");
+
+    return {
+      valid: true,
+      eventsVerified: task.events.length,
+      firstRevision,
+      lastRevision: last.revision,
+      state: last.to,
+      truncated: firstRevision > 0,
+      eventDigest: createHash("sha256").update(JSON.stringify(task.events)).digest("hex")
+    };
+  } catch {
+    return invalid("malformed_event_data");
+  }
+}
+
+export function attachEngineeringPlan(task, plan, { actor, at = new Date().toISOString() } = {}) {
+  if (!task || task.state !== "planning") throw new Error("A task must be in planning state before attaching a plan.");
+  const next = clone(task);
+  next.plan = validateEngineeringPlan(plan);
+  next.revision += 1;
+  next.updatedAt = at;
+  next.events.push({ revision: next.revision, from: "planning", to: "planning", actor: text(actor, "Plan author", 128), message: "Validated " + next.plan.length + " bounded engineering steps.", at });
+  if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  return next;
+}
+
+export function recordEngineeringApproval(task, { approvedBy, taskHash, expiresAt, at = new Date().toISOString() }) {
+  if (!task || task.state !== "awaiting_approval") throw new Error("The task is not awaiting owner approval.");
+  const owner = text(approvedBy, "Approving owner", 128);
+  if (owner !== task.requestedBy) throw new Error("Only the requesting owner may approve this engineering task.");
+  if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash) || taskHash !== task.proposalHash) throw new Error("Approval must bind to the exact SHA-256 code proposal attached to this task.");
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() || expiresAt > Date.now() + 15 * 60_000) {
+    throw new Error("Approval must expire within 15 minutes.");
+  }
+  const next = clone(task);
+  next.approvals.push({ scope: "exact-code-task", approvedBy: owner, taskHash, baseRef: task.baseRef, baseSha: task.baseSha ?? null, expiresAt, at, consumed: false });
+  next.revision += 1;
+  next.updatedAt = at;
+  next.events.push({ revision: next.revision, from: "awaiting_approval", to: "awaiting_approval", actor: owner, message: "Owner approved the exact code proposal; approval is one-time and expiring.", at });
+  if (next.events.length > MAX_EVENTS) next.events = next.events.slice(-MAX_EVENTS);
+  return next;
+}
+
+export function consumeEngineeringApproval(task, { approvedBy, taskHash, now = Date.now() }) {
+  if (!task || task.state !== "awaiting_approval") throw new Error("The task must be awaiting approval before an approval can be consumed.");
+  if (approvedBy !== task.requestedBy) throw new Error("Only the requesting owner may consume this engineering approval.");
+  if (typeof taskHash !== "string" || !/^[a-f0-9]{64}$/.test(taskHash) || taskHash !== task.proposalHash) {
+    throw new Error("Approval consumption must match the exact current proposal hash.");
+  }
+  const next = clone(task);
+  const approval = next.approvals.findLast(item =>
+    item.scope === "exact-code-task" &&
+    item.approvedBy === task.requestedBy &&
+    item.taskHash === task.proposalHash &&
+    item.baseRef === task.baseRef &&
+    item.baseSha === (task.baseSha ?? null) &&
+    !item.consumed &&
+    Number.isFinite(item.expiresAt) &&
+    item.expiresAt > now
+  );
+  if (!approval) throw new Error("No valid unconsumed approval exists for this exact proposal.");
+  approval.consumed = true;
+  approval.consumedAt = new Date(now).toISOString();
+  return next;
+}
+
+export function getEngineeringTaskCapabilities(task) {
+  const state = task?.state;
+  return Object.freeze({
+    canInspect: ["queued", "inspecting", "blocked", "failed"].includes(state),
+    canPlan: ["planning", "blocked"].includes(state),
+    canRequestApproval: state === "planning" && Array.isArray(task.plan) && task.plan.length > 0 && /^[a-f0-9]{64}$/.test(task.proposalHash || ""),
+    canExecuteCode: state === "awaiting_approval" && Array.isArray(task.approvals) && task.approvals.some(a =>
+      a.scope === "exact-code-task" &&
+      a.approvedBy === task.requestedBy &&
+      a.taskHash === task.proposalHash &&
+      a.baseRef === task.baseRef &&
+      a.baseSha === (task.baseSha ?? null) &&
+      !a.consumed &&
+      Number.isFinite(a.expiresAt) &&
+      a.expiresAt > Date.now()
+    ),
+    canTest: state === "testing",
+    canRepair: state === "testing",
+    canDeliverForReview: state === "ready_for_review",
+    terminal: TERMINAL.has(state),
+    mayCommit: false,
+    mayPush: false,
+    mayCreatePullRequest: false,
+    mayMerge: false,
+    mayDeploy: false
+  });
+}
+
+export const ENGINEERING_ORCHESTRATOR_POLICY = Object.freeze({
+  maxPlanSteps: 20,
+  maxEvents: MAX_EVENTS,
+  approvalTtlMaxMs: 15 * 60_000,
+  repairAttemptsMax: 2,
+  requiresOwnerApprovalForCodeWrites: true,
+  externalOperations: Object.freeze(["commit", "push", "create_pull_request", "merge", "deploy", "secret_write", "permission_change"])
+});
