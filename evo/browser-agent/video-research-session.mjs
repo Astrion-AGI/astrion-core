@@ -63,6 +63,154 @@ async function readPageSignals(page) {
   };
 }
 
+export function isPlausibleDecodedVideoFrame(bytes, state = {}) {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 128 || bytes.length > 1_000_000) return false;
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff ||
+      bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) return false;
+  return Number(state.readyState) >= 2 && Number(state.width) >= 16 && Number(state.height) >= 16 &&
+    state.paused === false && Number.isFinite(Number(state.currentTime)) &&
+    state.framePresented === true && Number(state.presentedFrames) >= 1 &&
+    Number.isFinite(Number(state.mediaTime));
+}
+
+export function isVerifiedFramePresentation(signal, previousPresentedFrames = 0, previousMediaTime = 0) {
+  if (!signal || signal.callbackReceived !== true ||
+      !Number.isFinite(Number(signal.presentedFrames)) || Number(signal.presentedFrames) < 1 ||
+      !Number.isFinite(Number(signal.mediaTime))) return false;
+  if (Number(previousPresentedFrames) > 0 && Number(signal.presentedFrames) <= Number(previousPresentedFrames)) return false;
+  if (Number(previousPresentedFrames) > 0 && Number(signal.mediaTime) < Number(previousMediaTime) + 0.2) return false;
+  return true;
+}
+
+export function buildFrameLecture({ videos = [], transcripts = [], frames = [], analysis = null } = {}) {
+  const observations = Array.isArray(analysis?.analysis?.visualObservations)
+    ? analysis.analysis.visualObservations
+    : [];
+  const analyzedFrames = analysis?.status === "analyzed" &&
+    ["frames_only_cloudflare", "frames_only_openrouter", "frames_and_transcript"].includes(analysis?.mode) &&
+    observations.length === frames.length && frames.length > 0;
+  const transcriptSegments = transcripts.flatMap(transcript =>
+    (transcript.segments || []).map(segment => ({
+      videoUrl: transcript.videoUrl,
+      language: transcript.language,
+      startSeconds: Number(segment.startSeconds || 0),
+      durationSeconds: Number(segment.durationSeconds || 0),
+      text: String(segment.text || "")
+    }))
+  ).sort((a, b) => a.startSeconds - b.startSeconds);
+  const entries = frames.map((frame, index) => {
+    const validFrameEvidence = typeof frame.videoUrl === "string" && /^https:\/\//i.test(frame.videoUrl) &&
+      Number.isFinite(Number(frame.timeSeconds)) && Number(frame.timeSeconds) >= 0 &&
+      Number(frame.width) >= 16 && Number(frame.height) >= 16 &&
+      /^[a-f0-9]{64}$/i.test(String(frame.sha256 || ""));
+    const observation = analyzedFrames ? String(observations[index] || "").trim() : "";
+    return {
+      index: index + 1,
+      videoUrl: frame.videoUrl,
+      videoTitle: frame.videoTitle,
+      timestampSeconds: frame.timeSeconds,
+      timestampKind: frame.timestampKind === "capture_offset" ? "capture_offset" : "player_time",
+      width: frame.width || null,
+      height: frame.height || null,
+      sha256: frame.sha256,
+      observation: validFrameEvidence && observation ? observation : null,
+      status: validFrameEvidence && analyzedFrames && observation ? "analyzed" : "not_individually_verified"
+    };
+  });
+  const complete = entries.length > 0 && entries.every(entry => entry.status === "analyzed");
+  const timeline = [
+    ...entries.map(entry => ({
+      type: "visual",
+      videoUrl: entry.videoUrl,
+      timestampSeconds: Number(entry.timestampSeconds),
+      timestampKind: entry.timestampKind,
+      text: entry.observation || "No verified visual description is available for this sampled frame.",
+      sha256: entry.sha256,
+      status: entry.status
+    })),
+    ...transcriptSegments.map(segment => ({
+      type: "transcript",
+      videoUrl: segment.videoUrl,
+      timestampSeconds: segment.startSeconds,
+      language: segment.language,
+      text: segment.text,
+      status: "transcribed"
+    }))
+  ].sort((a, b) => {
+    const timeOrder = a.timestampSeconds - b.timestampSeconds;
+    if (timeOrder !== 0) return timeOrder;
+    if (a.type === b.type) return 0;
+    return a.type === "visual" ? -1 : 1;
+  });
+  const analysisContent = analysis?.analysis && typeof analysis.analysis === "object" ? analysis.analysis : {};
+  const summary = typeof analysisContent.summary === "string" ? analysisContent.summary.trim() : "";
+  const gameplayObservations = Array.isArray(analysisContent.gameplayObservations)
+    ? analysisContent.gameplayObservations.filter(item => typeof item === "string" && item.trim())
+    : [];
+  const designLessons = Array.isArray(analysisContent.originalDesignLessons)
+    ? analysisContent.originalDesignLessons.filter(item => typeof item === "string" && item.trim())
+    : [];
+  const hypotheses = Array.isArray(analysisContent.hypotheses) ? analysisContent.hypotheses : [];
+  const experiments = Array.isArray(analysisContent.experimentProposals) ? analysisContent.experimentProposals : [];
+  const coverageRecords = videos.map(video => {
+    const timestamps = Array.isArray(video.frameTimestamps) ? video.frameTimestamps : [];
+    const playback = video.playbackObservation || {};
+    if (video.frameCaptureMode === "user_screen_capture") {
+      return "• " + String(video.title || "User-shared video") +
+        ": user-controlled screen capture=" + Number(video.captureSecondsObserved || 0).toFixed(2) + "s" +
+        ", sampled frames=" + timestamps.length +
+        (timestamps.length ? " at capture offsets " + timestamps.map(value => Number(value).toFixed(2) + "s").join(", ") : "") +
+        ", source-player time=not independently verified, transcript=" + String(video.transcriptStatus || "not_available") + ".";
+    }
+    return "• " + String(video.title || "Untitled video") +
+      ": playback=" + String(playback.status || "not_observed") +
+      ", advanced=" + Number(playback.advancedSeconds || 0).toFixed(2) + "s" +
+      ", decoded samples=" + timestamps.length +
+      (timestamps.length ? " at " + timestamps.map(value => Number(value).toFixed(2) + "s").join(", ") : "") +
+      ", transcript=" + String(video.transcriptStatus || "not_available") + ".";
+  });
+  const lecture = [
+    "ASTRION VIE — timestamped sampled-video lecture",
+    "Coverage: bounded sampled frames; continuous review of the full video is not verified.",
+    ...videos.map(video => "Source: " + String(video.title || "Untitled video") + " (" + String(video.url || "") + ")." + (video.sourceUrlVerification === "user_supplied_not_independently_matched_to_shared_tab" ? " URL supplied by user; shared tab not independently matched." : "")),
+    ...(coverageRecords.length ? ["\nCapture and transcript coverage by source", ...coverageRecords] : []),
+    ...(summary ? ["\nLecture summary", summary] : []),
+    ...(gameplayObservations.length ? ["\nGameplay observations", ...gameplayObservations.map(item => "• " + item)] : []),
+    "\nTimestamped visual and transcript evidence",
+    ...timeline.map(event => {
+      const sourceTitle = videos.find(video => video.url === event.videoUrl)?.title || "Video";
+      const timestampLabel = event.timestampKind === "capture_offset" ? "capture +" + Number(event.timestampSeconds).toFixed(2) + "s" : Number(event.timestampSeconds).toFixed(2) + "s";
+      return "[" + timestampLabel + "] " +
+        (event.type === "visual" ? "AI visual observation — " + sourceTitle + " (" +
+          String(frames.find(frame => frame.sha256 === event.sha256)?.width || "unknown") + "×" +
+          String(frames.find(frame => frame.sha256 === event.sha256)?.height || "unknown") + "): " :
+          "Transcript (" + String(event.language || "unknown") + ") — " + sourceTitle + ": ") +
+        event.text + (event.sha256 ? " [SHA-256 " + event.sha256 + "]" : "");
+    }),
+    ...(designLessons.length ? ["\nOriginal design lessons (interpretations)", ...designLessons.map(item => "• " + item)] : []),
+    ...(hypotheses.length ? ["\nHypotheses (unverified)", ...hypotheses.map(item =>
+      "• " + String(item.claim || "") + " — " + String(item.reasoning || "") +
+      " Evidence: " + (Array.isArray(item.evidence) ? item.evidence.join("; ") : "") +
+      " Confidence: " + String(item.confidence || "low") + "."
+    )] : []),
+    ...(experiments.length ? ["\nProposed experiments (not results)", ...experiments.map(item =>
+      "• " + String(item.title || "") + ": " + String(item.change || "") +
+      " Control: " + String(item.control || "") + " Metric: " + String(item.metric || "") +
+      " Acceptance: " + (Array.isArray(item.acceptanceCriteria) ? item.acceptanceCriteria.join("; ") : "") + "."
+    )] : [])
+  ].join("\n");
+  return {
+    status: complete ? "complete_for_samples" : entries.length ? "partial" : transcriptSegments.length ? "transcript_only" : "no_frames",
+    coverage: "bounded_frame_samples",
+    frameCount: entries.length,
+    analyzedFrameCount: entries.filter(entry => entry.status === "analyzed").length,
+    entries,
+    timeline,
+    transcriptSegmentCount: transcriptSegments.length,
+    text: lecture
+  };
+}
+
 export function isAllowedCaptionRedirect(initialHost, finalHost) {
   const normalize = value => String(value || "").toLowerCase().replace(/\.$/, "");
   const initial = normalize(initialHost);
@@ -152,7 +300,8 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
     seekableCount: Number(video.seekable.length),
     paused: Boolean(video.paused),
     width: Number(video.videoWidth),
-    height: Number(video.videoHeight)
+    height: Number(video.videoHeight),
+    presentedFrames: Number(video.getVideoPlaybackQuality?.().totalVideoFrames || 0)
   }), "state").catch(() => null);
   let state = await readState();
   if (!state) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "video_state_unavailable" } };
@@ -193,6 +342,8 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   const frameIntervalMs = frameLimit > 1 ? Math.max(1500, Math.min(12000, Math.round((Math.max(5, Math.min(60, Number(watchSeconds) || 15)) * 1000) / (frameLimit - 1)))) : 0;
   const startTime = Number((await readState())?.currentTime || 0);
   let lastTime = startTime;
+  let lastPresentedFrames = 0;
+  let lastPresentedMediaTime = startTime;
   for (let index = 0; index < frameLimit; index++) {
     if (index > 0) await page.waitForTimeout?.(frameIntervalMs);
     const current = await readState();
@@ -203,21 +354,37 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       await page.waitForTimeout?.(700);
     }
     try {
-      if (typeof locator.evaluate === "function") {
-        await locator.evaluate(async video => {
-          if (typeof video.requestVideoFrameCallback === "function") {
-            await Promise.race([
-              new Promise(resolve => video.requestVideoFrameCallback(() => resolve())),
-              new Promise(resolve => setTimeout(resolve, 900))
-            ]);
-          }
-        }, "frame");
-      }
+      const frameSignal = await locator.evaluate(async video => {
+        if (typeof video.requestVideoFrameCallback !== "function") return null;
+        return await Promise.race([
+          new Promise(resolve => video.requestVideoFrameCallback((_now, metadata) => resolve({
+            callbackReceived: true,
+            presentedFrames: Number(metadata?.presentedFrames || 0),
+            mediaTime: Number(metadata?.mediaTime)
+          }))),
+          new Promise(resolve => setTimeout(() => resolve(null), 1200))
+        ]);
+      }, "frame").catch(() => null);
+      if (!isVerifiedFramePresentation(frameSignal, lastPresentedFrames, lastPresentedMediaTime)) continue;
       const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
-      if (bytes && bytes.length >= 100 && bytes.length <= 1_000_000) {
-        const timeSeconds = Number((await readState())?.currentTime || current.currentTime);
+      const afterCapture = await readState();
+      const timeSeconds = Number(afterCapture?.currentTime);
+      const previousFrameTime = frames.length ? frames[frames.length - 1].timeSeconds : startTime;
+      const minimumAdvance = frames.length ? 0.2 : 0;
+      const verifiedState = afterCapture ? {
+        ...afterCapture,
+        framePresented: true,
+        presentedFrames: frameSignal.presentedFrames,
+        mediaTime: frameSignal.mediaTime
+      } : null;
+      if (isPlausibleDecodedVideoFrame(bytes, verifiedState) &&
+          timeSeconds >= previousFrameTime + minimumAdvance) {
+        lastPresentedFrames = frameSignal.presentedFrames;
+        lastPresentedMediaTime = frameSignal.mediaTime;
         frames.push({
           timeSeconds: Number(timeSeconds.toFixed(2)),
+          width: Number(afterCapture.width),
+          height: Number(afterCapture.height),
           sha256: createHash("sha256").update(bytes).digest("hex"),
           dataUrl: "data:image/jpeg;base64," + bytes.toString("base64")
         });
@@ -246,8 +413,38 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   };
 }
 
+export function normalizeVideoResearchLimit(value = 5) {
+  const parsed = Math.trunc(Number(value) || 5);
+  return Math.max(1, Math.min(5, parsed));
+}
+
+export function allocateVideoFrameBudget(remainingBudget, remainingVideos) {
+  const budget = Math.max(0, Math.min(10, Math.trunc(Number(remainingBudget) || 0)));
+  const videos = Math.max(0, Math.min(5, Math.trunc(Number(remainingVideos) || 0)));
+  if (budget === 0 || videos === 0 || budget < videos * 2) return 0;
+  return Math.min(6, budget, Math.max(2, Math.floor(budget / videos)));
+}
+
+export function selectFramesForAnalysis(frameSets, limit = 6) {
+  const selected = [];
+  const maximum = Math.max(0, Math.min(6, Math.trunc(Number(limit) || 0)));
+  for (let frameIndex = 0; frameIndex < 6 && selected.length < maximum; frameIndex++) {
+    for (const item of frameSets || []) {
+      const frame = item.frames?.[frameIndex];
+      if (!frame) continue;
+      selected.push({
+        ...frame,
+        videoUrl: item.videoUrl,
+        videoTitle: item.videoTitle || ""
+      });
+      if (selected.length >= maximum) break;
+    }
+  }
+  return selected;
+}
+
 export async function runVideoResearchSession({
-  context, query = "", targetUrl = "", maxVideos = 2, watchSeconds = 15,
+  context, query = "", targetUrl = "", maxVideos = 5, watchSeconds = 15,
   validateUrl, assertPublicResolution, blockWebSockets, env = process.env, fetchImpl = fetch, discover = runResearchSession
 } = {}) {
   if (!context || typeof context.newPage !== "function") throw new Error("A live E.V.O. browser context is required.");
@@ -255,7 +452,7 @@ export async function runVideoResearchSession({
   const cleanTarget = String(targetUrl || "").trim().slice(0, 2048);
   if (!cleanQuery && !cleanTarget) throw new Error("Enter a racing-game topic or a public YouTube/Twitch URL.");
   if (cleanTarget && !parseVideoTarget(cleanTarget)) throw new Error("The direct URL must be a supported public YouTube or Twitch video, clip or channel.");
-  const limit = Math.max(1, Math.min(2, Math.trunc(Number(maxVideos) || 2)));
+  const limit = normalizeVideoResearchLimit(maxVideos);
   const searchQuery = cleanQuery ? buildVideoResearchQuery(cleanQuery) : "";
   const discovery = await discover({
     context,
@@ -441,7 +638,7 @@ export async function runVideoResearchSession({
       });
       const capturedSoFar = frameSets.reduce((sum, item) => sum + item.frames.length, 0);
       const remainingVideos = selectedCandidates.length - videoIndex;
-      const frameBudget = Math.min(6 - capturedSoFar, Math.ceil((6 - capturedSoFar) / remainingVideos));
+      const frameBudget = allocateVideoFrameBudget(10 - capturedSoFar, remainingVideos);
       const capture = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget, watchSeconds);
       const frames = capture.frames;
       video.playbackObservation = capture.playbackObservation;
@@ -456,10 +653,15 @@ export async function runVideoResearchSession({
   }
 
   const prompt = buildGameplayAnalysisPrompt({ query: cleanQuery || "Analyze this selected racing-game reference", videos, transcripts });
-  const frames = frameSets.flatMap(item => item.frames.map(frame => ({ ...frame, videoUrl: item.videoUrl, videoTitle: videos.find(video => video.url === item.videoUrl)?.title || "" }))).slice(0, 6);
+  const allFrames = frameSets.flatMap(item => item.frames.map(frame => ({ ...frame, videoUrl: item.videoUrl, videoTitle: videos.find(video => video.url === item.videoUrl)?.title || "" })));
+  const frames = selectFramesForAnalysis(frameSets.map(item => ({
+    ...item,
+    videoTitle: videos.find(video => video.url === item.videoUrl)?.title || ""
+  })), 6);
   const analysis = videos.length && (transcripts.length || frames.length)
-    ? await requestFreeVisionAnalysis({ prompt, frames, env, fetchImpl })
+    ? await requestFreeVisionAnalysis({ prompt, frames, hasTranscript: transcripts.length > 0, env, fetchImpl })
     : { status: "insufficient_media", analysis: null, message: "No accessible transcript or playable video frames were found." };
+  const lecture = buildFrameLecture({ videos, transcripts, frames, analysis });
   const evidenceManifest = {
     version: 1,
     hashAlgorithm: "sha256",
@@ -483,6 +685,8 @@ export async function runVideoResearchSession({
         type: "video_frame",
         sourceUrl: set.videoUrl,
         timestampSeconds: frame.timeSeconds,
+        width: frame.width,
+        height: frame.height,
         sha256: frame.sha256
       })))
     ]
@@ -494,15 +698,18 @@ export async function runVideoResearchSession({
     discovery: { pagesVisited: discovery.limits?.pagesVisited || 0, candidateVideos: candidateUrls.length, selectedVideos: videos.length },
     videos,
     transcripts,
-    frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256 })) })),
+    lecture,
+    frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, width: frame.width, height: frame.height, sha256: frame.sha256 })) })),
     videoIntelligence: {
       observationMode: "bounded_live_playback_sampling",
       playbackObserved: videos.some(video => video.playbackObservation?.status === "playback_observed"),
       playbackSecondsObserved: Number(videos.reduce((sum, video) => sum + Number(video.playbackObservation?.advancedSeconds || 0), 0).toFixed(2)),
       playbackWindowRequestedSeconds: Number(videos.reduce((sum, video) => sum + Number(video.playbackObservation?.playbackWindowRequestedSeconds || 0), 0).toFixed(2)),
       continuousPlaybackVerified: false,
-      visualFramesCaptured: frames.length,
-      visualFrameLimit: 6,
+      visualFramesCaptured: allFrames.length,
+      visualFrameLimit: 10,
+      visualFramesSubmittedForAnalysis: frames.length,
+      analysisCoverage: allFrames.length > frames.length ? "representative_subset_of_captured_frames" : "all_captured_frames_submitted",
       visualCoverage: frames.length ? "sequential_frames_captured_during_playback" : "no_visual_frames",
       audioEvidence: transcripts.length ? "captions_or_subtitles" : "not_available",
       analysisStatus: analysis.status,
