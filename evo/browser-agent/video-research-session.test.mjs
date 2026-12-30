@@ -19,7 +19,9 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
       visualObservations: ["A blue car approaches a right-hand corner.", "The car is now positioned near the inside kerb."]
     } }
   });
-  assert.equal(complete.status, "complete");
+  assert.equal(complete.status, "complete_for_samples");
+  assert.equal(complete.coverage, "bounded_frame_samples");
+  assert.match(complete.text, /full video is not verified/);
   assert.equal(complete.frameCount, 2);
   assert.equal(complete.analyzedFrameCount, 2);
   const combinedVision = buildFrameLecture({
@@ -28,7 +30,7 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
       visualObservations: ["A blue car approaches a right-hand corner.", "The car is now positioned near the inside kerb."]
     } }
   });
-  assert.equal(combinedVision.status, "complete");
+  assert.equal(combinedVision.status, "complete_for_samples");
   assert.match(complete.text, /\[2\.50s\].*blue car/);
   assert.match(complete.text, /\[5\.00s\].*inside kerb/);
   assert.ok(complete.text.indexOf("[1.00s] Transcript") < complete.text.indexOf("[2.50s] Visual"));
