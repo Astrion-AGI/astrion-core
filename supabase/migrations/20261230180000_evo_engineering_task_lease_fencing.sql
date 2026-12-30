@@ -181,7 +181,6 @@ $$;
 -- identity is reused by a later invocation after lease expiry.
 REVOKE ALL ON FUNCTION public.evo_heartbeat_engineering_task(text,text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.evo_release_engineering_task(text,text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.evo_update_leased_engineering_task(text,text,integer,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 
 REVOKE ALL ON FUNCTION public.evo_heartbeat_engineering_task(text,text,uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.evo_release_engineering_task(text,text,uuid) FROM PUBLIC, anon, authenticated;
