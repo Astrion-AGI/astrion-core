@@ -114,6 +114,8 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.match(dashboardText, /ASTRION \/ E\.V\.O\./);
     assert.match(dashboardText, /getDisplayMedia/, "VIE should expose a user-controlled video-tab capture fallback");
     assert.match(dashboardText, /timestampKind/, "The dashboard must distinguish capture offsets from player timestamps");
+    assert.match(dashboardText, /verifiedPlayback/, "VIE must report completion only after observed media-time playback");
+    assert.match(dashboardText, /VIE partial · no verified playback/, "Metadata-only sessions must not be labeled complete");
     assert.equal(dashboard.headers.get("set-cookie"), null, "anonymous visitors must not receive a session");
     assert.match(dashboard.headers.get("permissions-policy") || "", /display-capture=\(self\)/);
     assert.match(dashboard.headers.get("content-security-policy") || "", /media-src 'self' blob:/);
