@@ -235,7 +235,7 @@ DECLARE
   v_retry_command uuid;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
-LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  PERFORM set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
   v_command := public.evo_enqueue_workspace_command(
     'dmp_start',jsonb_build_object('sprintId','integration-sprint-0001')
   );
@@ -277,7 +277,7 @@ LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',
   VALUES (v_command,v_browser_health,v_engineering_read,v_research,v_retry_command);
 
   -- A different authenticated user without owner membership cannot wake or enqueue DMP work.
-LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  PERFORM set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
   BEGIN
     PERFORM public.evo_authorize_hosted_worker_wake(v_command);
     RAISE EXCEPTION 'non-owner unexpectedly authorized a hosted DMP wake';
