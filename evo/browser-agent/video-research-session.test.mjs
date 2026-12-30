@@ -1,7 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { runVideoResearchSession, isAllowedCaptionRedirect } from "./video-research-session.mjs";
+import { runVideoResearchSession, isAllowedCaptionRedirect, buildFrameLecture } from "./video-research-session.mjs";
+
+test("builds a complete timestamped lecture only when every sampled frame has a verified observation", () => {
+  const frames = [
+    { videoUrl: "https://www.youtube.com/watch?v=abcDEF12345", videoTitle: "Racing demo", timeSeconds: 2.5, sha256: "a".repeat(64) },
+    { videoUrl: "https://www.youtube.com/watch?v=abcDEF12345", videoTitle: "Racing demo", timeSeconds: 5.0, sha256: "b".repeat(64) }
+  ];
+  const videos = [{ title: "Racing demo", url: frames[0].videoUrl }];
+  const transcripts = [{ videoUrl: frames[0].videoUrl, language: "en", segments: [
+    { startSeconds: 1, durationSeconds: 2, text: "Approach the corner." },
+    { startSeconds: 4, durationSeconds: 1, text: "Brake before turning." }
+  ] }];
+  const complete = buildFrameLecture({
+    videos, transcripts, frames,
+    analysis: { status: "analyzed", mode: "frames_only_cloudflare", analysis: {
+      visualObservations: ["A blue car approaches a right-hand corner.", "The car is now positioned near the inside kerb."]
+    } }
+  });
+  assert.equal(complete.status, "complete");
+  assert.equal(complete.frameCount, 2);
+  assert.equal(complete.analyzedFrameCount, 2);
+  assert.match(complete.text, /\[2\.50s\].*blue car/);
+  assert.match(complete.text, /\[5\.00s\].*inside kerb/);
+  assert.ok(complete.text.indexOf("[Transcript 1.00s") < complete.text.indexOf("[Transcript 4.00s"));
+  const partial = buildFrameLecture({ videos, frames, analysis: { status: "analyzed", mode: "frames_only_cloudflare", analysis: { visualObservations: ["Only one observation."] } } });
+  assert.equal(partial.status, "partial");
+  assert.equal(partial.analyzedFrameCount, 0);
+  const noFrames = buildFrameLecture({ videos, transcripts });
+  assert.equal(noFrames.status, "no_frames");
+});
 
 test("requires a research topic or a supported direct video URL", async () => {
   await assert.rejects(runVideoResearchSession({ context: { newPage() {} } }), /Enter a racing-game topic/);
