@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createHash, sign, verify, createPrivateKey, createPublicKey } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const [mode, directoryArg, keyPath, keyIdArg] = process.argv.slice(2);
@@ -36,7 +36,7 @@ async function validatePackage() {
     fail("Preservation metadata is invalid or does not identify the canonical repository.");
   }
   const refs = (await readFile(join(directory, "refs.txt"), "utf8")).trim().split(/\r?\n/).filter(Boolean);
-  if (refs.length !== metadata.ref_count || refs.some(line => !/^[a-f0-9]{40} refs\//.test(line))) {
+  if (refs.length !== metadata.ref_count || refs.some(line => !/^[a-f0-9]{40}\s+refs\//.test(line))) {
     fail("The Git ref inventory does not match the signed metadata.");
   }
   const git = spawnSync("git", ["bundle", "verify", join(directory, "astrion-core.bundle")], { encoding: "utf8" });
