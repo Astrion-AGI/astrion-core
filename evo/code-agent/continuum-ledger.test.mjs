@@ -15,6 +15,9 @@ test("hosted controller records separate CONTINUUM sessions and does not join in
   assert.match(worker, /p_event_type: "interrupted"/);
   assert.match(worker, /exactInterruptionTimeKnown: false/);
   assert.match(worker, /15 \* 60_000/);
+  assert.match(worker, /evaluateNextContinuumChallenge/);
+  assert.match(worker, /affordability: null/);
+  assert.match(worker, /automaticChallengeStarted: false/);
 });
 
 test("hosted engineering requires durable CONTINUUM start and healthy GUARDIAN before claiming", () => {
