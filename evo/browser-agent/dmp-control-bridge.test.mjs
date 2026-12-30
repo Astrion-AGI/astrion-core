@@ -138,6 +138,29 @@ test("runs four independently tracked Mission-B workstreams alongside founder de
   assert.equal(persisted.snapshot.maxConcurrency, 5);
 });
 
+test("preserves founder dependencies and per-task file resource claims through DMP", async () => {
+  const { bridge, sprintStore } = fixture();
+  const improvement = descriptor("agent-dependency", "Prepare the dependency artifact.");
+  const founder = descriptor("founder-dependency", "Deliver after the prerequisite.", {
+    dependencies: [improvement.sprintTaskId]
+  });
+  await bridge.start({
+    sprintId: "dmp-dependency-resource-001",
+    founderMissionId: "dmp-dependency-founder-001",
+    agentImprovementMissionId: "dmp-dependency-agent-001",
+    founder,
+    agentImprovement: improvement
+  });
+  const status = await bridge.status("dmp-dependency-resource-001");
+  const founderStatus = status.tasks.find(task => task.taskId === founder.sprintTaskId);
+  const improvementStatus = status.tasks.find(task => task.taskId === improvement.sprintTaskId);
+  assert.deepEqual(founderStatus.dependencies, [improvement.sprintTaskId]);
+  assert.deepEqual(founderStatus.resourceClaims, founder.paths);
+  assert.deepEqual(improvementStatus.resourceClaims, improvement.paths);
+  const persisted = await sprintStore.get("dmp-dependency-resource-001", owner);
+  assert.ok(persisted.snapshot.tasks.every(task => task.status === "completed"));
+});
+
 test("rejects reuse of a sprint ID when task intent changes", async () => {
   const { bridge } = fixture();
   const founder = descriptor("founder-reuse", "Deliver the founder request.");
