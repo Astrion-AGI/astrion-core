@@ -271,7 +271,7 @@ CREATE INDEX IF NOT EXISTS evo_continuum_session_events_open_idx
   WHERE event_type='started';
 ALTER TABLE private.evo_continuum_session_events ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.evo_continuum_session_events FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT ON private.evo_continuum_session_events TO service_role;
+GRANT SELECT ON private.evo_continuum_session_events TO service_role;
 
 CREATE OR REPLACE FUNCTION public.evo_record_continuum_event(
   p_run_id text, p_worker_kind text, p_event_type text, p_details jsonb DEFAULT '{}'::jsonb
