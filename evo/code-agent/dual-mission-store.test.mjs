@@ -65,7 +65,7 @@ test("DMP store schema preflight requires the real active-sprint RPC", async () 
   const store = new DualMissionSprintStore({
     supabaseUrl: "https://example.supabase.co", serviceKey: "test-service-key",
     fetchImpl: async (url, options) => {
-      assert.match(String(url), /rpc\\/evo_list_active_dmp_sprints$/);
+      assert.ok(String(url).endsWith("/rpc/evo_list_active_dmp_sprints"));
       assert.deepEqual(JSON.parse(options.body), { p_limit: 1 });
       return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
     }
