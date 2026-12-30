@@ -131,7 +131,7 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
   }
 }
 
-async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 3) {
+async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 6) {
   if (maxFrames <= 0) return [];
   let locator = null;
   let playerFrame = null;
@@ -405,7 +405,7 @@ export async function runVideoResearchSession({
         segments: captionResult.transcript.segments.slice(0, 100)
       });
       const capturedSoFar = frameSets.reduce((sum, item) => sum + item.frames.length, 0);
-      const frameBudget = Math.min(3, 6 - capturedSoFar);
+      const frameBudget = Math.min(6, 6 - capturedSoFar);
       const frames = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
       if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames });
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
@@ -450,13 +450,23 @@ export async function runVideoResearchSession({
     ]
   };
   return {
-    product: "ASTRION E.V.O. Video Gameplay Research",
+    product: "ASTRION E.V.O. Video Intelligence Engine (VIE)",
     completedAt: new Date().toISOString(),
     query: cleanQuery,
     discovery: { pagesVisited: discovery.limits?.pagesVisited || 0, candidateVideos: candidateUrls.length, selectedVideos: videos.length },
     videos,
     transcripts,
     frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256 })) })),
+    videoIntelligence: {
+      observationMode: "browser_rendered_sparse_sampling",
+      continuousPlaybackVerified: false,
+      visualFramesCaptured: frames.length,
+      visualFrameLimit: 6,
+      visualCoverage: frames.length ? "timestamped_samples_not_continuous_review" : "no_visual_frames",
+      audioEvidence: transcripts.length ? "captions_or_subtitles" : "not_available",
+      analysisStatus: analysis.status,
+      limitation: "This browser path samples selected frames and available captions; it does not claim continuous audiovisual review."
+    },
     evidenceManifest,
     analysis,
     tasks: analysis.analysis?.tasks || [],
