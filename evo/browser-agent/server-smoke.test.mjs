@@ -115,6 +115,8 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.match(dashboardText, /getDisplayMedia/, "VIE should expose a user-controlled video-tab capture fallback");
     assert.match(dashboardText, /timestampKind/, "The dashboard must distinguish capture offsets from player timestamps");
     assert.equal(dashboard.headers.get("set-cookie"), null, "anonymous visitors must not receive a session");
+    assert.match(dashboard.headers.get("permissions-policy") || "", /display-capture=\(self\)/);
+    assert.match(dashboard.headers.get("content-security-policy") || "", /media-src 'self' blob:/);
     const loginCsrf = dashboardText.match(/const LOGIN_CSRF_TOKEN="([a-f0-9]{64})"/)?.[1];
     assert.ok(loginCsrf, "dashboard must receive a fresh pre-login CSRF token");
     assert.doesNotMatch(dashboardText, /__EVO_LOGIN_CSRF_TOKEN__/);
