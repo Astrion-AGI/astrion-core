@@ -116,6 +116,13 @@ export function createKnowledgeSkillProposal({
   return Object.freeze({ ...proposal, proposalSha256: digest(proposal) });
 }
 
+export function verifyKnowledgeSkillProposal(proposal) {
+  if (!proposal || proposal.schemaVersion !== 1 || proposal.status !== "proposed" ||
+      proposal.executionAllowed !== false || !HASH.test(proposal.proposalSha256 || "")) return false;
+  const { proposalSha256, ...payload } = proposal;
+  return digest(payload) === proposalSha256;
+}
+
 export function reviewKnowledgeSkillProposal(proposal, {
   reviewerId, verdict, reviewedAt = new Date().toISOString(),
   expectedProposalSha256, guardianReceipt, verifyGuardianReceipt
@@ -145,4 +152,65 @@ export function reviewKnowledgeSkillProposal(proposal, {
     executionAllowed: false
   };
   return Object.freeze({ ...review, reviewSha256: digest(review) });
+}
+
+export function createKnowledgeSkillRepository({ store, evidenceRepository, verifyGuardianReceipt } = {}) {
+  if (!store || typeof store.getProposal !== "function" || typeof store.putProposal !== "function" ||
+      typeof store.getReview !== "function" || typeof store.putReview !== "function") {
+    throw new Error("KSE requires a persistent proposal and review store adapter.");
+  }
+  if (!evidenceRepository || typeof evidenceRepository.get !== "function") {
+    throw new Error("KSE requires the verified Data Factory evidence repository.");
+  }
+  if (typeof verifyGuardianReceipt !== "function") {
+    throw new Error("KSE requires a trusted GUARDIAN receipt verifier.");
+  }
+  return Object.freeze({
+    async propose(input) {
+      const sourceIds = uniqueIds(input?.sourceIds, "KSE source references");
+      const sources = await Promise.all(sourceIds.map(id => evidenceRepository.get(id)));
+      if (sources.some(source => !source)) throw new Error("KSE cannot propose a skill from missing evidence records.");
+      const proposal = createKnowledgeSkillProposal({ ...input, sourceIds, sources });
+      const existing = await store.getProposal(proposal.skillId);
+      if (existing) {
+        if (!verifyKnowledgeSkillProposal(existing) || existing.proposalSha256 !== proposal.proposalSha256) {
+          throw new Error("KSE proposal IDs are immutable and cannot be rebound to different skill content.");
+        }
+        return { status: "existing", proposal: existing };
+      }
+      await store.putProposal(proposal);
+      const persisted = await store.getProposal(proposal.skillId);
+      if (!verifyKnowledgeSkillProposal(persisted) || persisted.proposalSha256 !== proposal.proposalSha256) {
+        throw new Error("KSE proposal persistence verification failed after write.");
+      }
+      return { status: "stored", proposal: persisted };
+    },
+    async review(skillId, reviewInput) {
+      if (!ID.test(skillId || "")) throw new Error("KSE skill proposal ID is invalid.");
+      const proposal = await store.getProposal(skillId);
+      if (!verifyKnowledgeSkillProposal(proposal)) throw new Error("KSE stored proposal failed integrity verification.");
+      if (await store.getReview(skillId)) throw new Error("KSE proposal already has an immutable independent review.");
+      const review = reviewKnowledgeSkillProposal(proposal, {
+        ...reviewInput,
+        expectedProposalSha256: proposal.proposalSha256,
+        verifyGuardianReceipt
+      });
+      await store.putReview(skillId, review);
+      const persisted = await store.getReview(skillId);
+      if (!persisted || persisted.reviewSha256 !== review.reviewSha256 || persisted.executionAllowed !== false) {
+        throw new Error("KSE review persistence verification failed after write.");
+      }
+      return persisted;
+    },
+    async getProposal(skillId) {
+      if (!ID.test(skillId || "")) throw new Error("KSE skill proposal ID is invalid.");
+      const proposal = await store.getProposal(skillId);
+      if (proposal && !verifyKnowledgeSkillProposal(proposal)) throw new Error("KSE stored proposal failed integrity verification.");
+      return proposal || null;
+    },
+    async getReview(skillId) {
+      if (!ID.test(skillId || "")) throw new Error("KSE skill proposal ID is invalid.");
+      return (await store.getReview(skillId)) || null;
+    }
+  });
 }
