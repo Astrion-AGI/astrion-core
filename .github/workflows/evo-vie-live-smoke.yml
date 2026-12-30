@@ -47,3 +47,9 @@ jobs:
           ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.youtube.com/watch?v=B3PyUUN703A' }}
           ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: ${{ github.event_name == 'push' }}
         run: node video-research-live-smoke.mjs
+      - name: Verify VIE against a public reference video when running on push
+        if: github.event_name == 'push'
+        env:
+          ASTRION_LIVE_VIDEO_TEST_URL: https://www.youtube.com/watch?v=aqz-KE-bpKQ
+          ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: "true"
+        run: node video-research-live-smoke.mjs
