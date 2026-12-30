@@ -281,7 +281,7 @@ SET search_path = ''
 AS $$
 DECLARE v_existing text;
 BEGIN
-  IF coalesce(auth.role(),'') <> 'service_role' THEN
+  IF coalesce(auth.jwt()->>'role','') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE='42501';
   END IF;
   IF p_run_id IS NULL OR p_run_id !~ '^[A-Za-z0-9._:-]{1,100}$'
@@ -331,7 +331,7 @@ SET search_path = ''
 AS $$
 DECLARE v_result jsonb;
 BEGIN
-  IF coalesce(auth.role(),'') <> 'service_role' THEN
+  IF coalesce(auth.jwt()->>'role','') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING ERRCODE='42501';
   END IF;
   IF p_before IS NULL OR p_limit IS NULL OR p_limit<1 OR p_limit>100 THEN
