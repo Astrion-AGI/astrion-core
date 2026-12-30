@@ -21,6 +21,9 @@ The first version is a prototype. Customer demand, pricing, and the best initial
 - Privacy, safety, accessibility, and affordability built into product requirements.
 - Measurable quality criteria for agent work and supervised customer pilots.
 
+## Governing charter
+The [ASTRION Foundational Charter](governance/ASTRION_FOUNDATIONAL_CHARTER.md) is mandatory across every founder-requested ASTRION mission. It establishes Law Zero, Founder Ownership and Technological Independence, the Evolutionary Research Principle, and independent AI research through ANEL as a foundational pillar.
+
 ## Repository map
 - `agents/` — agent team charter, operating principles, and quality scorecard
 - `product/` — product specifications, market validation, pilot measurement, and tests
@@ -39,6 +42,7 @@ The ASTRION quality workflow runs on pushes and pull requests. The latest main-b
 ASTRION is an early-stage project. We do not claim frontier-model capability, AGI, proven customer traction, or demonstrated humanitarian impact. These are ambitions to pursue through evidence, execution, and accountability. Agent role definitions currently describe a coordinated human-led workflow, not independently deployed autonomous agents.
 
 ## Start here
+- [ASTRION Foundational Charter](governance/ASTRION_FOUNDATIONAL_CHARTER.md)
 - [Canonical ASTRION Project Memory](ASTRION_PROJECT_MEMORY.md)
 - [ASTRION AI Playbook](research/ASTRION_AI_PLAYBOOK.md)
 - [E.V.O. Multi-Model Collaboration](research/EVO_MULTI_MODEL_COLLABORATION.md)
