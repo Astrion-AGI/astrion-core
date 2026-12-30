@@ -10,7 +10,7 @@ const charter = await readFile(new URL("../../governance/ASTRION_FOUNDATIONAL_CH
 test("hosted controller records separate CONTINUUM sessions and does not join invocations", () => {
   assert.match(worker, /evo_record_continuum_event/);
   assert.match(worker, /recordContinuumEvent\("started"/);
-  assert.match(worker, /recordContinuumEvent\("completed"/);
+  assert.match(worker, /recordContinuumEvent\(workerRunError \? "interrupted" : "completed"/);
   assert.match(worker, /evo_list_open_continuum_sessions/);
   assert.match(worker, /p_event_type: "interrupted"/);
   assert.match(worker, /exactInterruptionTimeKnown: false/);
