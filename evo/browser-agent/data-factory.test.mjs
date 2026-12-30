@@ -31,6 +31,8 @@ test("deduplicates by content while retaining the earliest verified evidence rec
 
 test("rejects unsafe URLs, malformed evidence and tampered batch inputs", () => {
   assert.throws(() => createEvidenceRecord({ recordId: "evidence-record-006", sourceUrl: "http://example.org", sourceTitle: "x", content: "x" }), /public HTTPS/);
+  assert.throws(() => createEvidenceRecord({ recordId: "evidence-record-008", sourceUrl: "https://127.0.0.1/admin", sourceTitle: "x", content: "x" }), /public HTTPS/);
+  assert.throws(() => createEvidenceRecord({ recordId: "evidence-record-009", sourceUrl: "https://example.org", sourceTitle: "x", content: "x", metadata: { payload: "x".repeat(9000) } }), /bounded size/);
   assert.throws(() => createEvidenceRecord({ recordId: "bad", sourceUrl: "https://example.org", sourceTitle: "x", content: "x" }), /stable ID/);
   assert.throws(() => deduplicateEvidenceRecords([{ ...record("evidence-record-007", "safe"), content: "changed" }]), /invalid integrity/);
 });
