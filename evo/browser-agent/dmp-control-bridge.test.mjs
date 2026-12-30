@@ -109,10 +109,10 @@ test("starts a persistent DMP sprint with founder delivery and the next runnable
 test("runs four independently tracked Mission-B workstreams alongside founder delivery", async () => {
   const { bridge, sprintStore } = fixture();
   const workstreams = [
-    descriptor("evo-orchestrator", "Advance the E.V.O. engineering orchestrator."),
-    descriptor("data-factory", "Build the reusable Data Factory and knowledge base."),
-    descriptor("kse-workstream", "Develop the Knowledge-to-Skills Engine."),
-    descriptor("vie-workstream", "Complete VIE video understanding.")
+    descriptor("evo-orchestrator", "Advance the E.V.O. engineering orchestrator.", { paths: ["evo/code-agent/engineering-orchestrator.mjs"] }),
+    descriptor("data-factory", "Build the reusable Data Factory and knowledge base.", { paths: ["evo/browser-agent/research-session.mjs"] }),
+    descriptor("kse-workstream", "Develop the Knowledge-to-Skills Engine.", { paths: ["evo/code-agent/astrion-agent-registry.mjs"] }),
+    descriptor("vie-workstream", "Complete VIE video understanding.", { paths: ["evo/browser-agent/video-research-session.mjs"] })
   ];
   const result = await bridge.start({
     sprintId: "dmp-four-workstreams-001",
