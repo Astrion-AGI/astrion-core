@@ -115,7 +115,12 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
       text: segment.text,
       status: "transcribed"
     }))
-  ].sort((a, b) => a.timestampSeconds - b.timestampSeconds || (a.type === "visual" ? -1 : 1));
+  ].sort((a, b) => {
+    const timeOrder = a.timestampSeconds - b.timestampSeconds;
+    if (timeOrder !== 0) return timeOrder;
+    if (a.type === b.type) return 0;
+    return a.type === "visual" ? -1 : 1;
+  });
   const lecture = [
     "ASTRION VIE — timestamped video lecture",
     ...videos.map(video => "Source: " + String(video.title || "Untitled video") + " (" + String(video.url || "") + ")."),
