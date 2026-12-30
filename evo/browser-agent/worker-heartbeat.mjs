@@ -1,11 +1,14 @@
 // Durable process-presence heartbeat for E.V.O. workers.
 // A worker is considered online only while its short lease is being renewed.
 export function startWorkerHeartbeat({
-  workerKind, instanceId, send, intervalMs = 30_000, onError = () => {}
+  workerKind, instanceId, send, runtimeName = workerKind === "codespace" ? "codespaces" : workerKind === "local_agent" ? "local_supervised" : "github_actions", capabilities = [], maxConcurrency = 1, getCurrentLoad = () => 0, intervalMs = 30_000, onError = () => {}
 }) {
-  if (!["codespace", "hosted_controller"].includes(workerKind) ||
+  if (!["codespace", "hosted_controller", "local_agent"].includes(workerKind) ||
       typeof instanceId !== "string" || !/^[0-9a-f-]{36}$/i.test(instanceId) ||
-      typeof send !== "function" || !Number.isSafeInteger(intervalMs) || intervalMs < 1 ||
+      typeof send !== "function" || !["github_actions", "codespaces", "local_supervised"].includes(runtimeName) ||
+      !Array.isArray(capabilities) || capabilities.length > 32 || capabilities.some(value => typeof value !== "string" || value.length < 1 || value.length > 64) ||
+      !Number.isSafeInteger(maxConcurrency) || maxConcurrency < 1 || maxConcurrency > 32 || typeof getCurrentLoad !== "function" ||
+      !Number.isSafeInteger(intervalMs) || intervalMs < 1 ||
       typeof onError !== "function") {
     throw new Error("A valid worker identity, sender, interval and error callback are required.");
   }
@@ -13,11 +16,17 @@ export function startWorkerHeartbeat({
   let stopped = false;
   let inFlight = false;
   let pending = Promise.resolve();
+  let readyResolve, readyReject, readySettled = false;
+  const ready = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
 
   const report = (status) => send({
     workerKind,
     instanceId,
     status,
+    runtimeName,
+    capabilities,
+    currentLoad: Math.max(0, Math.min(32, Number(getCurrentLoad()) || 0)),
+    maxConcurrency,
     details: { process: "evo-control-worker" }
   });
 
@@ -27,7 +36,9 @@ export function startWorkerHeartbeat({
     pending = (async () => {
       try {
         await report("online");
+        if (!readySettled) { readySettled = true; readyResolve(); }
       } catch (error) {
+        if (!readySettled) { readySettled = true; readyReject(error); }
         try { onError(error, workerKind); } catch {}
       } finally {
         inFlight = false;
@@ -39,7 +50,7 @@ export function startWorkerHeartbeat({
   timer.unref?.();
   tick();
 
-  return async function stopWorkerHeartbeat() {
+  const stopWorkerHeartbeat = async function stopWorkerHeartbeat() {
     if (stopped) return;
     stopped = true;
     clearInterval(timer);
@@ -50,4 +61,7 @@ export function startWorkerHeartbeat({
       try { onError(error, workerKind); } catch {}
     }
   };
+  // Callers must await initial registration before claiming any queue work.
+  stopWorkerHeartbeat.ready = ready;
+  return stopWorkerHeartbeat;
 }

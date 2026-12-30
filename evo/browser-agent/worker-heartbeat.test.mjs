@@ -55,6 +55,7 @@ test("heartbeat errors are reported and later ticks continue", async () => {
     },
     onError: error => errors.push(error.message)
   });
+  await assert.rejects(stop.ready, /temporary outage/);
   await wait(30);
   await stop();
   assert.ok(attempts >= 2);
@@ -65,4 +66,71 @@ test("rejects invalid worker identities", () => {
   assert.throws(() => startWorkerHeartbeat({
     ...identity, workerKind: "unknown", send: async () => {}
   }), /valid worker identity/);
+});
+
+test("publishes runtime capabilities and bounded load with every heartbeat", async () => {
+  const events = [];
+  const stop = startWorkerHeartbeat({
+    ...identity,
+    runtimeName: "github_actions",
+    capabilities: ["browser.navigate", "video.research"],
+    maxConcurrency: 2,
+    getCurrentLoad: () => 1,
+    intervalMs: 1000,
+    send: async event => { events.push(event); }
+  });
+  await stop();
+  assert.equal(events[0].runtimeName, "github_actions");
+  assert.deepEqual(events[0].capabilities, ["browser.navigate", "video.research"]);
+  assert.equal(events[0].currentLoad, 1);
+  assert.equal(events[0].maxConcurrency, 2);
+});
+
+test("accepts a local supervised worker instance", async () => {
+  const events = [];
+  const stop = startWorkerHeartbeat({
+    workerKind: "local_agent",
+    instanceId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    runtimeName: "local_supervised",
+    capabilities: ["browser.navigate", "workspace.read"],
+    send: async event => { events.push(event); }
+  });
+  await stop();
+  assert.equal(events[0].workerKind, "local_agent");
+  assert.equal(events[0].runtimeName, "local_supervised");
+});
+
+
+test("worker registration readiness resolves before queue claims and rejects on registry failure", async () => {
+  const stop = startWorkerHeartbeat({
+    ...identity,
+    send: async event => {
+      if (event.status === "online") throw new Error("registry unavailable");
+    }
+  });
+  await assert.rejects(stop.ready, /registry unavailable/);
+  await stop();
+});
+
+
+test("registration readiness resolves only after the online heartbeat succeeds", async () => {
+  let release;
+  let registered = false;
+  const stop = startWorkerHeartbeat({
+    ...identity,
+    send: async event => {
+      if (event.status !== "online") return;
+      await new Promise(resolve => { release = resolve; });
+      registered = true;
+    }
+  });
+  let queueMayStart = false;
+  stop.ready.then(() => { queueMayStart = true; });
+  await wait(0);
+  assert.equal(queueMayStart, false);
+  release();
+  await stop.ready;
+  assert.equal(registered, true);
+  assert.equal(queueMayStart, true);
+  await stop();
 });

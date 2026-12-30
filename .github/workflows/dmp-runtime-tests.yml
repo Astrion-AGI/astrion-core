@@ -38,6 +38,7 @@ on:
       - "evo/browser-agent/worker-supervisor.mjs"
       - "supabase/migrations/*dmp*"
       - "supabase/migrations/*.sql"
+      - "supabase/tests/evo_worker_instance_registry.test.sql"
       - "evo/code-agent/dmp-live-migration-ledger.test.mjs"
       - "evo/code-agent/dmp-live-migration-manifest.json"
       - ".github/workflows/dmp-runtime-tests.yml"

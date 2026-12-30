@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+    inputs:
+      enable_second_worker:
+        description: 'Run a second independent hosted worker (uses additional Actions minutes)'
+        required: false
+        type: boolean
+        default: false
   # Runtime, dashboard, migration and workflow changes wake the queue consumer immediately.
   push:
     branches:
@@ -25,6 +31,10 @@ concurrency:
 
 jobs:
   control-worker:
+    strategy:
+      fail-fast: false
+      matrix:
+        worker_slot: ${{ fromJSON(inputs.enable_second_worker && '["primary","secondary"]' || '["primary"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -124,7 +134,7 @@ jobs:
       # keep the hosted queue consumer alive instead of aborting this run.
       - name: Provision protected E.V.O. browser runtime in the Codespace
         continue-on-error: true
-        if: steps.guard.outputs.ready == 'true'
+        if: steps.guard.outputs.ready == 'true' && matrix.worker_slot == 'primary'
         env:
           GH_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
           CODESPACE: probable-space-goggles-r7v5gv79wpq5c55qw
@@ -265,6 +275,7 @@ jobs:
           ASTRION_CLOUDFLARE_MODEL: "@cf/zai-org/glm-4.7-flash"
           ASTRION_WORKER_MAX_RUNTIME_MS: "270000"
           ASTRION_WORKER_KIND: hosted_controller
+          ASTRION_WORKER_SLOT: ${{ matrix.worker_slot }}
           ASTRION_EVO_DMP_ENABLED: ${{ vars.ASTRION_EVO_DMP_ENABLED == 'true' && 'true' || 'false' }}
           ASTRION_DMP_MIGRATION_VERIFIED: ${{ vars.ASTRION_DMP_MIGRATION_VERIFIED == 'true' && 'true' || 'false' }}
           ASTRION_DMP_BACKUP_VERIFIED: ${{ vars.ASTRION_DMP_BACKUP_VERIFIED == 'true' && 'true' || 'false' }}

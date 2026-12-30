@@ -90,7 +90,7 @@ GRANT EXECUTE ON FUNCTION public.dmp_test_expire_command(uuid) TO service_role;
 
 GRANT EXECUTE ON FUNCTION public.dmp_test_command_status(uuid) TO service_role;
 
-CREATE TEMP TABLE dmp_test_state(command_id uuid, browser_health_id uuid, engineering_read_id uuid, retry_command_id uuid);
+CREATE TEMP TABLE dmp_test_state(command_id uuid, browser_health_id uuid, engineering_read_id uuid, retry_command_id uuid, recovery_probe_id uuid);
 GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 
 -- The live ledger records two byte-identical Racing-dispatch applications.
@@ -101,6 +101,11 @@ GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 \i supabase/migrations/20261228140000_dmp_dual_mission_sprints.sql
 \i supabase/migrations/20261228150000_dmp_hosted_command_lane.sql
 \i supabase/migrations/20261229100000_restore_authenticated_private_schema_usage.sql
+\i supabase/migrations/20261229200000_evo_worker_instance_registry.sql
+\i supabase/migrations/20261229203000_evo_instance_owned_command_leases.sql
+\i supabase/migrations/20261229210000_evo_worker_cycle_receipts.sql
+\i supabase/migrations/20261229211000_restore_hosted_research_command_constraint.sql
+\i supabase/tests/evo_worker_cycle_receipts.test.sql
 
 DO $privileges$
 BEGIN
@@ -226,6 +231,7 @@ DECLARE
   v_browser_health uuid;
   v_engineering_read uuid;
   v_retry_command uuid;
+  v_recovery_probe uuid;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
@@ -237,8 +243,10 @@ BEGIN
     'engineering_task_read',jsonb_build_object('taskId','integration-task-0001')
   );
   v_retry_command := public.evo_enqueue_workspace_command('dmp_resume','{}'::jsonb);
+  v_recovery_probe := public.evo_enqueue_workspace_command('dmp_status','{}'::jsonb);
   IF NOT public.evo_authorize_hosted_worker_wake(v_command)
-     OR NOT public.evo_authorize_hosted_worker_wake(v_engineering_read) THEN
+     OR NOT public.evo_authorize_hosted_worker_wake(v_engineering_read)
+     OR NOT public.evo_authorize_hosted_worker_wake(v_recovery_probe) THEN
     RAISE EXCEPTION 'owner-authorized hosted DMP/engineering wake was rejected';
   END IF;
   IF public.evo_authorize_hosted_worker_wake(v_browser_health) THEN
@@ -262,8 +270,8 @@ BEGIN
     RAISE EXCEPTION 'retired workspace_test command was accepted';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
-  INSERT INTO pg_temp.dmp_test_state(command_id,browser_health_id,engineering_read_id,retry_command_id)
-  VALUES (v_command,v_browser_health,v_engineering_read,v_retry_command);
+  INSERT INTO pg_temp.dmp_test_state(command_id,browser_health_id,engineering_read_id,retry_command_id,recovery_probe_id)
+  VALUES (v_command,v_browser_health,v_engineering_read,v_retry_command,v_recovery_probe);
 
   -- A different authenticated user without owner membership cannot wake or enqueue DMP work.
   PERFORM set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
@@ -290,15 +298,21 @@ DECLARE
   v_browser_health uuid;
   v_engineering_read uuid;
   v_retry_command uuid;
+  v_recovery_probe uuid;
   v_status text;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','service_role',true);
   IF public.dmp_test_has_command('codespaces_start') THEN
     RAISE EXCEPTION 'ordinary/DMP enqueue implicitly inserted a Codespace start';
   END IF;
-  SELECT command_id,browser_health_id,engineering_read_id,retry_command_id
-    INTO v_command,v_browser_health,v_engineering_read,v_retry_command
+  SELECT command_id,browser_health_id,engineering_read_id,retry_command_id,recovery_probe_id
+    INTO v_command,v_browser_health,v_engineering_read,v_retry_command,v_recovery_probe
     FROM pg_temp.dmp_test_state;
+  PERFORM public.evo_record_worker_instance_heartbeat(
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    'hosted_controller','github_actions','online',
+    '["engineering.dispatch","browser.inspect"]'::jsonb,0,1,'{"test":"dmp-integration"}'::jsonb
+  );
 
   v_claim := public.evo_claim_command();
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_browser_health THEN
@@ -306,27 +320,31 @@ BEGIN
   END IF;
   PERFORM public.dmp_test_complete_command(v_browser_health);
 
-  v_claim := public.evo_claim_controller_command();
+  v_claim := public.evo_claim_controller_command('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid);
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_command THEN
     RAISE EXCEPTION 'Hosted controller did not claim the owner DMP command';
   END IF;
-  PERFORM public.dmp_test_complete_command(v_command);
+  PERFORM public.evo_complete_controller_command(v_command,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,'{"test":"completed"}'::jsonb,NULL,false);
 
-  v_claim := public.evo_claim_controller_command();
+  v_claim := public.evo_claim_controller_command('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid);
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_engineering_read THEN
     RAISE EXCEPTION 'Hosted controller did not claim engineering_task_read';
   END IF;
-  PERFORM public.dmp_test_complete_command(v_engineering_read);
+  PERFORM public.evo_complete_controller_command(v_engineering_read,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,'{"test":"completed"}'::jsonb,NULL,false);
 
-  v_claim := public.evo_claim_controller_command();
+  v_claim := public.evo_claim_controller_command('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid);
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_retry_command THEN
     RAISE EXCEPTION 'Hosted controller did not claim the second DMP command';
   END IF;
   PERFORM public.dmp_test_expire_command(v_retry_command);
-  v_claim := public.evo_claim_controller_command();
-  IF v_claim IS NOT NULL THEN
-    RAISE EXCEPTION 'expired DMP command was automatically replayed';
+  v_claim := public.evo_claim_controller_command('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid);
+  IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_recovery_probe THEN
+    RAISE EXCEPTION 'expired DMP command was replayed or its concurrency slot was not released';
   END IF;
+  PERFORM public.evo_complete_controller_command(
+    v_recovery_probe,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
+    '{"test":"recovered-capacity"}'::jsonb,NULL,false
+  );
   SELECT public.dmp_test_command_status(v_retry_command) INTO v_status;
   IF v_status <> 'failed' THEN
     RAISE EXCEPTION 'expired DMP command did not fail closed (status=%)',v_status;
@@ -348,5 +366,7 @@ BEGIN
 END
 $denial$;
 RESET ROLE;
+
+\i supabase/tests/evo_worker_instance_registry.test.sql
 
 SELECT 'DMP migrations and real PostgreSQL role/routing integration checks passed' AS result;

@@ -81,6 +81,14 @@ BEGIN
     )
   );
   PERFORM set_config('test.owner_a_command_id', command_id::text, true);
+  -- A signed-in user without an owner membership cannot enqueue any command.
+  PERFORM set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
+  BEGIN
+    PERFORM public.evo_enqueue_workspace_command('research', '{"query":"must be denied"}'::jsonb);
+    RAISE EXCEPTION 'A non-owner was allowed to enqueue a hosted research command.';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
 END;
 $owner_enqueue$;
 RESET ROLE;
@@ -174,6 +182,14 @@ BEGIN
   IF has_function_privilege('anon', 'public.evo_get_workspace_command(uuid)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.evo_get_workspace_command(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Owner command-result RPC privileges are not correctly scoped.';
+  END IF;
+  IF has_function_privilege('anon', 'public.evo_enqueue_workspace_command(text,jsonb)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.evo_enqueue_workspace_command(text,jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Owner command enqueue RPC privileges are not correctly scoped.';
+  END IF;
+  IF has_table_privilege('anon', 'private.evo_control_commands', 'INSERT')
+     OR has_table_privilege('authenticated', 'private.evo_control_commands', 'INSERT') THEN
+    RAISE EXCEPTION 'Client roles must enqueue only through the owner-authenticated RPC.';
   END IF;
 END;
 $$;

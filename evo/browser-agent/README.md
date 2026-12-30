@@ -31,6 +31,17 @@ On Windows, run `setup-windows.ps1` in PowerShell. On macOS/Linux, run `bash set
 
 The service binds only to `127.0.0.1`, generates a random bearer token at startup, and opens a local dashboard. Keep the terminal open. Browser cookies and profile data remain in the local profile directory and are not uploaded.
 
+### Supervised desktop YouTube playback test
+
+The default CI/live smoke is headless and does not reuse a signed-in profile. For a legitimate local desktop test, the video smoke runner also supports a visible Chromium window and a dedicated persistent profile:
+
+- Set `ASTRION_VIDEO_SMOKE_HEADED=1` to open visible Chromium.
+- Set `ASTRION_VIDEO_SMOKE_MANUAL_RETRY=1` to pause after a detected YouTube verification gate. The operator may complete any normal sign-in or verification directly in the visible browser, then press Enter for exactly one retry. E.V.O. never solves, automates, or bypasses the challenge.
+- Optionally set `ASTRION_VIDEO_SMOKE_PROFILE` to choose the local profile directory. The default is `~/.astrion/video-smoke-profile`; it persists cookies between runs and must be treated as private.
+- Run `ASTRION_LIVE_VIDEO_TEST_URL=https://youtu.be/B3PyUUN703A ASTRION_VIDEO_SMOKE_HEADED=1 ASTRION_VIDEO_SMOKE_MANUAL_RETRY=1 node video-research-live-smoke.mjs` from `evo/browser-agent`.
+
+This mode is for a user-controlled desktop only; it is not available in headless GitHub Actions or Codespaces. Do not enter credentials into ChatGPT or share the profile directory. A retry passes only if E.V.O. independently captures decoded video frames and/or timestamped captions; a title or metadata alone remains insufficient evidence.
+
 The persistent dashboard's **Live multi-site research** panel searches across the configured public providers, follows relevant external source links, and displays structured evidence (metadata, headings, tables, JSON-LD, text, source URLs and SHA-256 hashes). Page and text budgets are capped; challenge pages are marked rather than treated as evidence. Research is read-only and shares the persistent browser profile. The public `GET /health` endpoint exposes only service liveness and non-sensitive planner metadata (selected provider, model, and whether its credential is configured). It never exposes credentials, browser state, visited URLs, host details, or actions. All operational diagnostics and browser APIs remain authenticated:
 - `GET /status`, `GET /diagnostics`
 - `POST /navigate`, `GET /inspect`, `POST /research`

@@ -117,6 +117,26 @@ export function selectPreferredCaptionTrack(tracks) {
   return safeTracks.find(track => /^en(?:-|$)/i.test(String(track.languageCode || ""))) || safeTracks[0] || null;
 }
 
+export function parseYoutubeCaptionTrackList(source) {
+  const xml = String(source || "").slice(0, 200_000);
+  const tracks = [];
+  for (const match of xml.matchAll(/<track\b([^>]*)\/?\s*>/gi)) {
+    const attributes = {};
+    for (const attribute of match[1].matchAll(/([a-z_]+)="([^"]*)"/gi)) {
+      attributes[attribute[1].toLowerCase()] = decodeEntities(attribute[2]);
+    }
+    const languageCode = String(attributes.lang_code || "").slice(0, 16);
+    if (!languageCode) continue;
+    tracks.push({
+      id: String(attributes.id || "").slice(0, 16),
+      languageCode,
+      name: String(attributes.name || "").slice(0, 100),
+      kind: String(attributes.kind || "").slice(0, 16)
+    });
+  }
+  return tracks.slice(0, 16);
+}
+
 export function parseYoutubePlayerResponse(raw) {
   let value = raw;
   if (typeof raw === "string") {
