@@ -212,6 +212,7 @@ export async function processOneLeasedEngineeringTask({
         processed: true,
         taskId,
         status: execution.status,
+        recovery,
         execution
       };
       onResult(taskId, execution.status);
