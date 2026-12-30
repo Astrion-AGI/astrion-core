@@ -247,6 +247,31 @@ test("blocks recovery for owner review without invoking the executor", async () 
   assert.equal(h.calls.release.length, 1);
 });
 
+
+test("quarantines an unverifiable event chain and preserves prior task evidence", async () => {
+  const snapshot = task({ result: { priorEvidence: { checkpoint: "keep" } } });
+  const h = harness({
+    snapshot,
+    assessRecovery: () => ({
+      decision: "stop", reason: "task_event_history_invalid",
+      ownerMessage: "Persisted task event history is invalid."
+    })
+  });
+  let executed = 0;
+  const result = await processOneLeasedEngineeringTask({
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests,
+    resolveBaseSha: async () => baseSha,
+    executeTask: async () => { executed++; return { status: "ready_for_review" }; },
+    onWarning: h.onWarning, onResult: h.onResult
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.snapshot.state, "blocked");
+  assert.deepEqual(result.snapshot.result.priorEvidence, { checkpoint: "keep" });
+  assert.equal(result.snapshot.result.recovery.reason, "task_event_history_invalid");
+  assert.equal(executed, 0);
+  assert.equal(h.calls.release.length, 1);
+});
+
 test("publishes a one-task, Codespaces-independent worker contract", () => {
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.maxTasksPerInvocation, 1);
   assert.equal(HOSTED_ENGINEERING_WORKER_POLICY.usesCodespaces, false);
