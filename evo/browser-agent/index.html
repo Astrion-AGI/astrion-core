@@ -38,7 +38,7 @@
 <label for="videoWatchSeconds">Watch duration (seconds, 5–60)</label><input id="videoWatchSeconds" type="number" min="5" max="60" step="5" value="15">
 <div class="actions"><button class="primary" id="videoResearchRun" disabled>Watch and analyze with VIE</button><button id="videoScreenCapture" type="button" disabled>Share my video tab</button></div>
 <video id="videoCapturePreview" muted playsinline style="display:none;max-width:100%;width:320px;border-radius:10px;margin-top:10px"></video>
-<div class="status" id="videoResearchStatus">VIE first attempts supervised public playback in E.V.O.’s browser. If YouTube verification blocks the headless session, you can share a YouTube/Twitch tab that you control. E.V.O. samples up to six images; timestamps are capture-session offsets, not verified player times. Only sampled frames are sent for analysis; no credentials, login automation or challenge bypass.</div>
+<div class="status" id="videoResearchStatus">VIE first attempts supervised public playback in E.V.O.’s browser. If YouTube verification blocks the headless session, you can share a YouTube/Twitch tab that you control. E.V.O. samples up to six images; timestamps are capture-session offsets, not verified player times. E.V.O. does not collect login credentials. Share only the playing video tab; never capture sign-in pages, passwords or private content. Only sampled frames are sent for analysis.</div>
 <pre id="videoResearchResult">Enter a racing-game topic or a public YouTube/Twitch URL.</pre>
 <div class="actions"><button id="videoTasksToCoordinator" type="button" disabled>Prepare task drafts for 4-AI review</button></div>
 </section>
@@ -125,7 +125,7 @@ async function captureVideoScreen(){
     if(source.protocol!=="https:"||!hosts.includes(source.hostname.toLowerCase()))throw Error("Use a public HTTPS YouTube or Twitch video URL.");
     if(!Number.isInteger(watchSeconds)||watchSeconds<5||watchSeconds>60)throw Error("Capture duration must be between 5 and 60 seconds.");
     button.disabled=true;$("videoResearchRun").disabled=true;
-    $("videoResearchStatus").textContent="Choose the YouTube/Twitch tab in the share picker. Keep that tab visible and playing; E.V.O. will capture up to six still frames, not stream your screen.";
+    $("videoResearchStatus").textContent="Choose the already-authenticated, playing YouTube/Twitch tab in the share picker. Never share sign-in pages, passwords or private content. E.V.O. captures up to six still frames, not a continuous stream.";
     stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:1,max:2},width:{ideal:960},height:{ideal:540}},audio:false});
     const track=stream.getVideoTracks()[0];
     if(!track||track.readyState!=="live")throw Error("The shared screen track is not live.");
