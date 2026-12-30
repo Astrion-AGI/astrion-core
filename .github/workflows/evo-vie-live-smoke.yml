@@ -10,7 +10,7 @@ on:
         description: Public YouTube video URL to test
         required: false
         type: string
-        default: https://youtu.be/B3PyUUN703A
+        default: https://www.youtube.com/watch?v=aqz-KE-bpKQ
 
 permissions:
   contents: read
