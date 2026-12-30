@@ -67,5 +67,8 @@ test("rejects skills without verified source links or with unsupported roles", (
     sourceIds: ["evidence-source-999"], sources: [source], createdBy: "founder-owner"
   };
   assert.throws(() => createKnowledgeSkillProposal(base), /integrity-checked knowledge sources/);
+  assert.throws(() => createKnowledgeSkillProposal({
+    ...base, sourceIds: [source.recordId], sources: [{ ...source, content: "tampered evidence" }]
+  }), /integrity-checked knowledge sources/);
   assert.throws(() => createKnowledgeSkillProposal({ ...base, sourceIds: [source.recordId], role: "executor" }), /role is not registered/);
 });
