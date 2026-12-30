@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createKnowledgeSourceRecord, createKnowledgeSkillProposal, reviewKnowledgeSkillProposal, createKnowledgeSkillRepository, verifyKnowledgeSkillProposal } from "./knowledge-skill-engine.mjs";
+import { createKnowledgeSourceRecord, createKnowledgeSkillProposal, reviewKnowledgeSkillProposal, createKnowledgeSkillRepository, verifyKnowledgeSkillProposal, verifyKnowledgeSkillReview } from "./knowledge-skill-engine.mjs";
 
 const source = createKnowledgeSourceRecord({
   sourceId: "evidence-source-001", uri: "https://example.org/engineering",
@@ -124,7 +124,11 @@ test("persists evidence-linked KSE proposals and verified reviews through reposi
   });
   assert.equal(review.status, "awaiting_owner_approval");
   assert.equal(review.executionAllowed, false);
+  assert.equal(verifyKnowledgeSkillReview(review), true);
   assert.equal((await repository.getReview(proposed.skillId)).reviewSha256, review.reviewSha256);
+  reviews.set(proposed.skillId, { ...review, status: "approved" });
+  await assert.rejects(repository.getReview(proposed.skillId), /integrity verification/);
+  reviews.set(proposed.skillId, structuredClone(review));
   await assert.rejects(repository.review(proposed.skillId, {
     reviewerId: "guardian-reviewer", verdict: "approve_for_owner_review", guardianReceipt: receipt
   }), /already has an immutable/);
