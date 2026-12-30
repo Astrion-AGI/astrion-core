@@ -620,7 +620,7 @@ const server = http.createServer(async (req, res) => {
         const captureFrames = frames.map(frame => ({
           ...frame,
           videoTitle: frame.videoTitle || videoTitle,
-          videoUrl: frame.videoUrl || sourceUrl,
+          videoUrl: sourceUrl || frame.videoUrl,
           timestampKind: "capture_offset"
         }));
         const prompt = buildGameplayAnalysisPrompt({
