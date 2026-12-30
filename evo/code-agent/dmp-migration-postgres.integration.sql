@@ -15,7 +15,7 @@ LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.role'
 CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid
 LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb
-LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
+  PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
 
 CREATE TABLE public.memberships(user_id uuid NOT NULL, role text NOT NULL);
 CREATE TABLE private.evo_control_commands (
@@ -376,7 +376,7 @@ DECLARE
   v_open jsonb;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','service_role',true);
-LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
+  PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
   IF NOT public.evo_engineering_runtime_ready() THEN
     RAISE EXCEPTION 'fenced engineering and CONTINUUM schema preflight did not pass';
   END IF;
@@ -441,7 +441,7 @@ SET ROLE authenticated;
 DO $continuum_denial$
 BEGIN
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
-LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated"}',true);
   BEGIN
     PERFORM public.evo_record_continuum_event(
       'continuum-auth-denial','hosted_controller','started','{}'::jsonb
