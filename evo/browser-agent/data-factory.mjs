@@ -64,3 +64,41 @@ export function deduplicateEvidenceRecords(records = []) {
   }
   return [...byContent.values()].sort((a, b) => a.recordId.localeCompare(b.recordId));
 }
+
+export function createEvidenceRepository({ store } = {}) {
+  if (!store || typeof store.get !== "function" || typeof store.put !== "function" || typeof store.list !== "function") {
+    throw new Error("Data Factory requires a persistent evidence-store adapter with get, put and list.");
+  }
+  return Object.freeze({
+    async put(record) {
+      if (!verifyEvidenceRecord(record)) throw new Error("Data Factory refuses to persist evidence with invalid integrity.");
+      const existing = await store.get(record.recordId);
+      if (existing) {
+        if (!verifyEvidenceRecord(existing) || existing.recordSha256 !== record.recordSha256) {
+          throw new Error("Data Factory evidence IDs are immutable and cannot be rebound to different content.");
+        }
+        return { status: "existing", record: existing };
+      }
+      await store.put(record);
+      const persisted = await store.get(record.recordId);
+      if (!verifyEvidenceRecord(persisted) || persisted.recordSha256 !== record.recordSha256) {
+        throw new Error("Data Factory persistence verification failed after write.");
+      }
+      return { status: "stored", record: persisted };
+    },
+    async get(recordId) {
+      if (!ID.test(recordId || "")) throw new Error("Data Factory evidence ID is invalid.");
+      const record = await store.get(recordId);
+      if (record && !verifyEvidenceRecord(record)) throw new Error("Stored Data Factory evidence failed integrity verification.");
+      return record || null;
+    },
+    async list({ limit = 100 } = {}) {
+      if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new Error("Data Factory evidence list limit is invalid.");
+      const records = await store.list({ limit });
+      if (!Array.isArray(records) || records.length > limit || records.some(record => !verifyEvidenceRecord(record))) {
+        throw new Error("Stored Data Factory evidence list failed integrity verification.");
+      }
+      return deduplicateEvidenceRecords(records);
+    }
+  });
+}
