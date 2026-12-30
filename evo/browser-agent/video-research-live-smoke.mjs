@@ -53,6 +53,7 @@ try {
     context,
     targetUrl,
     maxVideos: 1,
+    watchSeconds: 60,
     validateUrl: validatePublicUrl,
     assertPublicResolution,
     blockWebSockets: blockPageWebSockets,
@@ -91,7 +92,8 @@ try {
     assert.ok(video.title && video.title !== "- YouTube", "The public YouTube title must be extracted");
     assert.equal(playback?.started, true, "The actual YouTube media element must start playback");
     assert.equal(playback?.status, "playback_observed", "The video currentTime must advance during observation");
-    assert.ok(Number(playback.advancedSeconds) >= 2, "At least two seconds of real playback must be observed");
+    assert.ok(Number(playback.advancedSeconds) >= 5, "At least five seconds of real playback must be observed");
+    assert.equal(playback.playbackWindowRequestedSeconds, 60, "The live acceptance must exercise the configured 60-second observation window");
     assert.ok(frames.length >= 2, "At least two rendered frames must be captured while the video is playing");
     assert.ok(frames.every(frame => /^[a-f0-9]{64}$/.test(frame.sha256)), "Every captured frame must have a SHA-256 hash");
     assert.ok(frames.every(frame => Number.isFinite(frame.timeSeconds)), "Every captured frame must have a timestamp");
