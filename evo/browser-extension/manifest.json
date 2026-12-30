@@ -34,5 +34,8 @@
       ],
       "run_at": "document_idle"
     }
+  ],
+  "optional_host_permissions": [
+    "https://*.app.github.dev/*"
   ]
 }
