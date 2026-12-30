@@ -138,7 +138,9 @@ export async function processOneLeasedEngineeringTask({
     } else {
       stopHeartbeat = startHeartbeat({ store, taskId, workerId, leaseToken: claim.lease_token, onLeaseLost: leaseLost }) || noop;
       if (leaseController.signal.aborted) throw leaseController.signal.reason;
-      let baseSha = stored.snapshot.result?.hostedExecution?.baseSha || stored.snapshot.proposalBaseSha || stored.snapshot.baseSha || "";
+      let baseSha = stored.snapshot.state === "testing"
+        ? (stored.snapshot.result?.hostedExecution?.baseSha || stored.snapshot.proposalBaseSha || stored.snapshot.baseSha || "")
+        : "";
       if (stored.snapshot.state === "executing") {
         try {
           baseSha = await resolveBaseSha(stored.snapshot.baseRef, { signal: leaseController.signal });
