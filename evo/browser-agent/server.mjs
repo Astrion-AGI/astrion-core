@@ -582,7 +582,8 @@ const server = http.createServer(async (req, res) => {
       if (input.frameEvidence !== undefined) {
         if (!Array.isArray(input.frameEvidence) || input.frameEvidence.length < 1 || input.frameEvidence.length > 6) throw new Error("Frame evidence must contain one to six images.");
         let totalFrameChars = 0;
-        const frames = input.frameEvidence.map(frame => {
+        let previousCaptureOffset = -1;
+        const frames = input.frameEvidence.map((frame, index) => {
           if (!frame || typeof frame !== "object" || Array.isArray(frame) ||
               Object.keys(frame).some(key => !["videoTitle","videoUrl","timeSeconds","sha256","dataUrl","width","height"].includes(key)) ||
               typeof frame.dataUrl !== "string" || frame.dataUrl.length > 600000 ||
@@ -595,6 +596,7 @@ const server = http.createServer(async (req, res) => {
               (frame.height !== undefined && (!Number.isInteger(frame.height) || frame.height < 16 || frame.height > 4096))) {
             throw new Error("Frame evidence failed validation.");
           }
+          previousCaptureOffset = frame.timeSeconds;
           totalFrameChars += frame.dataUrl.length;
           const encoded = frame.dataUrl.slice(frame.dataUrl.indexOf(",") + 1);
           const bytes = Buffer.from(encoded, "base64");
