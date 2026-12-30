@@ -371,6 +371,12 @@ DECLARE
 BEGIN
   PERFORM set_config('request.jwt.claim.role','service_role',true);
   PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
+  IF NOT public.evo_engineering_runtime_ready() THEN
+    RAISE EXCEPTION 'fenced engineering and CONTINUUM schema preflight did not pass';
+  END IF;
+  IF (public.evo_get_engineering_task_lease_history('integration-task-0001')->>'complete')::boolean IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'complete engineering lease history RPC failed';
+  END IF;
   IF NOT public.evo_record_continuum_event(
     'continuum-test-run-0001','hosted_controller','started',
     jsonb_build_object('startCriteria','integration test start','enduranceChallenge',false)
