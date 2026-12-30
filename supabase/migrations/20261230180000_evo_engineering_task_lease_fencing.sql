@@ -427,7 +427,10 @@ BEGIN
      OR jsonb_typeof(p_record->'affordable') IS DISTINCT FROM 'boolean'
      OR (p_record->>'verificationStatus'='verified' AND
        (coalesce(p_record->'evidence'->>'packageSha256','') !~ '^[a-f0-9]{64}
-        OR coalesce(p_record->'independentReview'->>'status','')<>'passed')) THEN
+        OR coalesce(p_record->'independentReview'->>'status','')<>'passed'
+        OR coalesce(p_record->'independentReview'->>'reviewer','')=''
+        OR coalesce(p_record->'independentReview'->>'reviewedAt','')=''
+        OR coalesce(p_record->'independentReview'->>'reviewMethod','')='')) THEN
     RAISE EXCEPTION 'invalid CONTINUUM performance record or missing independent evidence review' USING ERRCODE='22023';
   END IF;
   v_id := p_record->>'recordId';
