@@ -728,7 +728,10 @@ try {
             lastDmpCycleAt = Date.now();
             try {
               const dmpResult = await dmpBackgroundBridge.runActive({ maxSprintsPerCycle: 3 });
-              if (dmpResult.processed) console.log("ASTRION DMP resumed " + dmpResult.processed + " active sprint(s).");
+              if (dmpResult.processed) {
+                continuumMetrics.dmpSprintsProcessed += dmpResult.processed;
+                console.log("ASTRION DMP resumed " + dmpResult.processed + " active sprint(s).");
+              }
             } catch (error) {
               console.error("ASTRION DMP recovery cycle blocked:", String(error?.message || error).slice(0, 300));
             }
