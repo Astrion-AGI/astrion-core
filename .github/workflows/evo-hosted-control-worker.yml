@@ -139,6 +139,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID || '' }}
           PROVIDERS_FREE_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
           CLOUDFLARE_FREE_CONFIRMED: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && 'true' || 'false' }}
+          CODE_PROVIDER: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && secrets.ASTRION_CLOUDFLARE_API_TOKEN != '' && secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID != '' && 'cloudflare' || 'groq' }}
           GROQ_MODEL: openai/gpt-oss-20b
           OPENROUTER_MODEL: openrouter/free
           CLOD_MODEL: clod/gemma-4-31b-it
@@ -150,7 +151,7 @@ jobs:
             echo "E.V.O. browser provisioning skipped: a required protected credential is unavailable."
             exit 0
           fi
-          if ! { [[ -n "${GROQ_API_KEY:-}" && "${PROVIDERS_FREE_CONFIRMED:-}" == "true" ]] || [[ -n "${GEMINI_API_KEY:-}" && "${GEMINI_FREE_CONFIRMED:-}" == "true" ]]; }; then
+          if ! { [[ -n "${GROQ_API_KEY:-}" && "${PROVIDERS_FREE_CONFIRMED:-}" == "true" ]] || [[ -n "${GEMINI_API_KEY:-}" && "${GEMINI_FREE_CONFIRMED:-}" == "true" ]] || [[ -n "${CLOUDFLARE_API_TOKEN:-}" && -n "${CLOUDFLARE_ACCOUNT_ID:-}" && "${CLOUDFLARE_FREE_CONFIRMED:-}" == "true" ]]; }; then
             echo "E.V.O. browser provisioning skipped: no explicitly confirmed free provider is configured."
             exit 0
           fi
@@ -165,7 +166,7 @@ jobs:
             echo "E.V.O. browser provisioning deferred: Codespace is not already running; no automatic wake was attempted."
             exit 0
           fi
-          fingerprint="$(printf '%s\0' "$SUPABASE_URL" "$SUPABASE_BACKEND_KEY" "$GROQ_API_KEY" "$OPENROUTER_API_KEY" "$GEMINI_API_KEY" "$GEMINI_FREE_CONFIRMED" "$CLOD_API_KEY" "$CLOUDFLARE_API_TOKEN" "$CLOUDFLARE_ACCOUNT_ID" "$PROVIDERS_FREE_CONFIRMED" "$CLOUDFLARE_FREE_CONFIRMED" "$GROQ_MODEL" "$OPENROUTER_MODEL" "$CLOD_MODEL" "$CLOUDFLARE_MODEL" | sha256sum | awk '{print $1}')"
+          fingerprint="$(printf '%s\0' "$SUPABASE_URL" "$SUPABASE_BACKEND_KEY" "$GROQ_API_KEY" "$OPENROUTER_API_KEY" "$GEMINI_API_KEY" "$GEMINI_FREE_CONFIRMED" "$CLOD_API_KEY" "$CLOUDFLARE_API_TOKEN" "$CLOUDFLARE_ACCOUNT_ID" "$PROVIDERS_FREE_CONFIRMED" "$CLOUDFLARE_FREE_CONFIRMED" "$CODE_PROVIDER" "$GROQ_MODEL" "$OPENROUTER_MODEL" "$CLOD_MODEL" "$CLOUDFLARE_MODEL" | sha256sum | awk '{print $1}')"
           {
             printf 'SUPABASE_URL=%q\n' "$SUPABASE_URL"
             printf 'SUPABASE_BACKEND_KEY=%q\n' "$SUPABASE_BACKEND_KEY"
@@ -204,6 +205,7 @@ jobs:
             printf 'export ASTRION_CLOUDFLARE_API_TOKEN=%q\n' "$CLOUDFLARE_API_TOKEN"
             printf 'export ASTRION_CLOUDFLARE_ACCOUNT_ID=%q\n' "$CLOUDFLARE_ACCOUNT_ID"
             printf 'export ASTRION_EVO_PROVIDER=groq\n'
+            printf 'export ASTRION_EVO_CODE_PROVIDER=%q\n' "$CODE_PROVIDER"
             printf 'export ASTRION_EVO_FREE_PROVIDER_CONFIRMED=%q\n' "$PROVIDERS_FREE_CONFIRMED"
             printf 'export ASTRION_GROQ_FREE_TIER_CONFIRMED=%q\n' "$PROVIDERS_FREE_CONFIRMED"
             printf 'export ASTRION_OPENROUTER_FREE_TIER_CONFIRMED=%q\n' "$PROVIDERS_FREE_CONFIRMED"
@@ -247,6 +249,7 @@ jobs:
           ASTRION_CODESPACES_TOKEN: ${{ secrets.ASTRION_CODESPACES_TOKEN }}
           ASTRION_CODESPACE_NAME: probable-space-goggles-r7v5gv79wpq5c55qw
           ASTRION_EVO_PROVIDER: groq
+          ASTRION_EVO_CODE_PROVIDER: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && secrets.ASTRION_CLOUDFLARE_API_TOKEN != '' && secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID != '' && 'cloudflare' || 'groq' }}
           ASTRION_EVO_FREE_PROVIDER_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
           ASTRION_GROQ_FREE_TIER_CONFIRMED: ${{ vars.ASTRION_EVO_FREE_PROVIDER_CONFIRMED == 'true' && 'true' || 'false' }}
           ASTRION_GEMINI_API_KEY: ${{ secrets.ASTRION_GEMINI_API_KEY }}
