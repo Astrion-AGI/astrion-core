@@ -651,6 +651,7 @@ heartbeatTimer.unref?.();
 let lastDmpCycleAt = 0;
 let hostedEngineeringClaimAttempted = false;
 let shuttingDown = false;
+let workerRunError = null;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { shuttingDown = true; });
 const stopPresenceHeartbeat = startWorkerHeartbeat({
   workerKind: WORKER_KIND,
@@ -759,12 +760,20 @@ try {
     }
   }
   console.log("ASTRION E.V.O. hosted worker reached its safe stop window; no new command will be claimed.");
+} catch (error) {
+  workerRunError = error;
+  throw error;
 } finally {
   if (continuumSessionStarted) {
     try {
-      await recordContinuumEvent("completed", {
-        endCriteria: "The bounded worker loop exited through its controlled shutdown path.",
-        outcome: shuttingDown ? "controlled_signal_shutdown" : "bounded_runtime_window_reached",
+      await recordContinuumEvent(workerRunError ? "interrupted" : "completed", {
+        endCriteria: workerRunError
+          ? "The worker exited unexpectedly after an uncaught runtime error."
+          : "The bounded worker loop exited through its controlled shutdown path.",
+        outcome: workerRunError ? "uncaught_worker_error" : (shuttingDown ? "controlled_signal_shutdown" : "bounded_runtime_window_reached"),
+        exactInterruptionTimeKnown: workerRunError !== null,
+        errorName: workerRunError?.name || null,
+        errorCode: workerRunError?.code || null,
         startedAt: new Date(workerStartedAt).toISOString(),
         endedAt: new Date().toISOString(),
         durationMs: Date.now() - workerStartedAt,
