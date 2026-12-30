@@ -56,15 +56,22 @@ export class EngineeringTaskStore {
     return this.rpc("evo_get_engineering_task", { p_task_id: taskId });
   }
 
-  async save(task, expectedRevision) {
+  async save(task, expectedRevision, actor = {}) {
     if (!task || task.schemaVersion !== 1 || typeof task.taskId !== "string" ||
         !Number.isInteger(expectedRevision) || task.revision !== expectedRevision + 1) {
       throw new Error("E.V.O. task update requires the next exact revision.");
     }
+    if (actor && typeof actor.workerId === "string" &&
+        /^[a-z0-9][a-z0-9._-]{2,63}$/.test(actor.workerId) &&
+        typeof actor.leaseToken === "string" &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actor.leaseToken)) {
+      return this.rpc("evo_update_fenced_engineering_task", {
+        p_task_id: task.taskId, p_worker: actor.workerId, p_lease_token: actor.leaseToken,
+        p_expected_revision: expectedRevision, p_snapshot: task
+      });
+    }
     return this.rpc("evo_update_engineering_task", {
-      p_task_id: task.taskId,
-      p_expected_revision: expectedRevision,
-      p_snapshot: task
+      p_task_id: task.taskId, p_expected_revision: expectedRevision, p_snapshot: task
     });
   }
 
@@ -108,5 +115,6 @@ export class EngineeringTaskStore {
 export const ENGINEERING_TASK_STORE_LIMITS = Object.freeze({
   maxSnapshotBytes: MAX_BODY_BYTES,
   operations: ["create", "get", "save", "claimNext", "heartbeat", "release", "saveFenced"],
+  leasedWorkerUpdatesRequirePerClaimToken: true,
   concurrency: "optimistic-revision-and-per-claim-lease-token"
 });
