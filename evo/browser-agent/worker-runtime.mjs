@@ -83,7 +83,7 @@ export function getWorkerBrowserPresence({ workerKind, localBrowserOnline, codes
     const outcome = ["success", "failure", "skipped"].includes(codespaceProvisioningOutcome)
       ? codespaceProvisioningOutcome : "skipped";
     return {
-      browserOnline: outcome === "success" ? true : outcome === "failure" ? false : null,
+      browserOnline: codespaceControlWorkerOnline === "true" ? true : outcome === "failure" ? false : null,
       browserHealthScope: "codespace_ssh_startup_probe",
       browserProvisioningOutcome: outcome,
       codespaceControlWorkerOnline: ["true", "false"].includes(codespaceControlWorkerOnline)
