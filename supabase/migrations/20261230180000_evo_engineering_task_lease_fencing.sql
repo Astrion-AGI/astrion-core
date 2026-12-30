@@ -337,7 +337,7 @@ BEGIN
   IF p_before IS NULL OR p_limit IS NULL OR p_limit<1 OR p_limit>100 THEN
     RAISE EXCEPTION 'invalid CONTINUUM stale-session query' USING ERRCODE='22023';
   END IF;
-  SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.occurred_at),'[]'::jsonb)
+  SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s."startedAt"),'[]'::jsonb)
   INTO v_result
   FROM (
     SELECT started.run_id AS "runId", started.worker_kind AS "workerKind",
