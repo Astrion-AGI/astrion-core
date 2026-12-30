@@ -11,6 +11,7 @@ on:
     paths:
       - ".github/workflows/evo-hosted-control-worker.yml"
       - "evo/browser-agent/**"
+      - "evo/code-agent/**"
       - "evo/index.html"
       - ".devcontainer/**"
       - "supabase/migrations/**"
