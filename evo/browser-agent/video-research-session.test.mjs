@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { runVideoResearchSession, isAllowedCaptionRedirect, buildFrameLecture, isPlausibleDecodedVideoFrame, isVerifiedFramePresentation } from "./video-research-session.mjs";
+import { runVideoResearchSession, normalizeVideoResearchLimit, isAllowedCaptionRedirect, buildFrameLecture, isPlausibleDecodedVideoFrame, isVerifiedFramePresentation } from "./video-research-session.mjs";
 
 test("builds a complete timestamped lecture only when every sampled frame has a verified observation", () => {
   const frames = [
@@ -367,4 +367,15 @@ test("caption redirects stay within YouTube or Twitch platform domains", () => {
   assert.equal(isAllowedCaptionRedirect("clips.twitch.tv", "usher.ttvnw.net"), true);
   assert.equal(isAllowedCaptionRedirect("media.example.org", "media.example.org"), false);
   assert.equal(isAllowedCaptionRedirect("media.example.org", "evil.example.org"), false);
+});
+
+
+test("bounds multi-video research to five selected videos without changing the six-frame session cap", () => {
+  assert.equal(normalizeVideoResearchLimit(1), 1);
+  assert.equal(normalizeVideoResearchLimit(2), 2);
+  assert.equal(normalizeVideoResearchLimit(5), 5);
+  assert.equal(normalizeVideoResearchLimit(6), 5);
+  assert.equal(normalizeVideoResearchLimit(99), 5);
+  assert.equal(normalizeVideoResearchLimit(0), 5);
+  assert.equal(normalizeVideoResearchLimit("invalid"), 5);
 });
