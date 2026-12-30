@@ -122,16 +122,40 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
     if (a.type === b.type) return 0;
     return a.type === "visual" ? -1 : 1;
   });
+  const analysisContent = analysis?.analysis && typeof analysis.analysis === "object" ? analysis.analysis : {};
+  const summary = typeof analysisContent.summary === "string" ? analysisContent.summary.trim() : "";
+  const gameplayObservations = Array.isArray(analysisContent.gameplayObservations)
+    ? analysisContent.gameplayObservations.filter(item => typeof item === "string" && item.trim())
+    : [];
+  const designLessons = Array.isArray(analysisContent.originalDesignLessons)
+    ? analysisContent.originalDesignLessons.filter(item => typeof item === "string" && item.trim())
+    : [];
+  const hypotheses = Array.isArray(analysisContent.hypotheses) ? analysisContent.hypotheses : [];
+  const experiments = Array.isArray(analysisContent.experimentProposals) ? analysisContent.experimentProposals : [];
   const lecture = [
     "ASTRION VIE — timestamped sampled-video lecture",
     "Coverage: bounded sampled frames; continuous review of the full video is not verified.",
     ...videos.map(video => "Source: " + String(video.title || "Untitled video") + " (" + String(video.url || "") + ")."),
+    ...(summary ? ["\nLecture summary", summary] : []),
+    ...(gameplayObservations.length ? ["\nGameplay observations", ...gameplayObservations.map(item => "• " + item)] : []),
+    "\nTimestamped visual and transcript evidence",
     ...timeline.map(event => {
       const sourceTitle = videos.find(video => video.url === event.videoUrl)?.title || "Video";
       return "[" + Number(event.timestampSeconds).toFixed(2) + "s] " +
         (event.type === "visual" ? "Visual — " + sourceTitle + ": " : "Transcript (" + String(event.language || "unknown") + ") — " + sourceTitle + ": ") +
         event.text + (event.sha256 ? " [SHA-256 " + event.sha256 + "]" : "");
-    })
+    }),
+    ...(designLessons.length ? ["\nOriginal design lessons (interpretations)", ...designLessons.map(item => "• " + item)] : []),
+    ...(hypotheses.length ? ["\nHypotheses (unverified)", ...hypotheses.map(item =>
+      "• " + String(item.claim || "") + " — " + String(item.reasoning || "") +
+      " Evidence: " + (Array.isArray(item.evidence) ? item.evidence.join("; ") : "") +
+      " Confidence: " + String(item.confidence || "low") + "."
+    )] : []),
+    ...(experiments.length ? ["\nProposed experiments (not results)", ...experiments.map(item =>
+      "• " + String(item.title || "") + ": " + String(item.change || "") +
+      " Control: " + String(item.control || "") + " Metric: " + String(item.metric || "") +
+      " Acceptance: " + (Array.isArray(item.acceptanceCriteria) ? item.acceptanceCriteria.join("; ") : "") + "."
+    )] : [])
   ].join("\n");
   return {
     status: complete ? "complete_for_samples" : entries.length ? "partial" : transcriptSegments.length ? "transcript_only" : "no_frames",
