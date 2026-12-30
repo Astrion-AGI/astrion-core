@@ -310,6 +310,15 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     });
     assert.equal(invalidTimelineResponse.status, 400, "VIE must reject duplicate or non-chronological capture offsets.");
 
+    const outOfWindowResponse = await fetch(base + "/video-research", {
+      method: "POST",
+      headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
+      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=abcDEF12345", frameEvidence: [
+        { timeSeconds: 66, width: 320, height: 180, sha256: frameSha, dataUrl: "data:image/png;base64," + frameBytes.toString("base64") }
+      ] })
+    });
+    assert.equal(outOfWindowResponse.status, 400, "VIE must reject capture offsets beyond its bounded 65-second window.");
+
     assert.match(researchResult.pages[0].contentSha256, /^[a-f0-9]{64}$/);
     for (const field of ["metadata", "headings", "tables", "structuredData"]) assert.ok(Array.isArray(researchResult.pages[0][field]));
 
