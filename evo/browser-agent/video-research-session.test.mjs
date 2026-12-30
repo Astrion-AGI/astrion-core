@@ -59,6 +59,12 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
   const partial = buildFrameLecture({ videos, frames, analysis: { status: "analyzed", mode: "frames_only_cloudflare", analysis: { visualObservations: ["Only one observation."] } } });
   assert.equal(partial.status, "partial");
   assert.equal(partial.analyzedFrameCount, 0);
+  const invalidEvidence = buildFrameLecture({
+    videos, frames: [{ ...frames[0], sha256: "not-a-valid-hash" }],
+    analysis: { status: "analyzed", mode: "frames_only_cloudflare", analysis: { visualObservations: ["A visually described frame."] } }
+  });
+  assert.equal(invalidEvidence.status, "partial");
+  assert.equal(invalidEvidence.analyzedFrameCount, 0);
   const noFrames = buildFrameLecture({ videos, transcripts });
   assert.equal(noFrames.status, "transcript_only");
   assert.equal(buildFrameLecture({ videos }).status, "no_frames");
