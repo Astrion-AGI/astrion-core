@@ -19,7 +19,7 @@ export class EngineeringTaskStore {
   }
 
   async rpc(name, payload) {
-    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_engineering_task", "evo_claim_engineering_task", "evo_heartbeat_engineering_task", "evo_release_engineering_task", "evo_update_fenced_engineering_task", "evo_engineering_runtime_ready"].includes(name)) {
+    if (!["evo_create_engineering_task", "evo_get_engineering_task", "evo_update_engineering_task", "evo_claim_engineering_task", "evo_heartbeat_engineering_task", "evo_release_engineering_task", "evo_update_fenced_engineering_task", "evo_engineering_runtime_ready", "evo_get_engineering_task_lease_history"].includes(name)) {
       throw new Error("Unsupported E.V.O. task storage operation.");
     }
     const body = JSON.stringify(payload);
@@ -75,6 +75,18 @@ export class EngineeringTaskStore {
     });
   }
 
+
+
+  async getLeaseHistory(taskId) {
+    if (typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId)) {
+      throw new Error("A valid E.V.O. task ID is required.");
+    }
+    const result = await this.rpc("evo_get_engineering_task_lease_history", { p_task_id: taskId });
+    if (!result || result.complete !== true || !Array.isArray(result.events)) {
+      throw new Error("Complete persisted E.V.O. lease history could not be verified.");
+    }
+    return result;
+  }
 
   async probeFencedRuntime() {
     return this.rpc("evo_engineering_runtime_ready", {});
