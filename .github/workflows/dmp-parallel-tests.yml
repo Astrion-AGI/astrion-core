@@ -6,6 +6,7 @@ on:
       - "evo/code-agent/dual-mission-runtime.test.mjs"
       - "evo/browser-agent/dmp-control-bridge.mjs"
       - "evo/browser-agent/dmp-control-bridge.test.mjs"
+      - "evo/browser-agent/package.json"
       - ".github/workflows/dmp-parallel-tests.yml"
   push:
     branches: [main, feat/dmp-four-workstreams]
@@ -14,16 +15,25 @@ on:
       - "evo/code-agent/dual-mission-runtime.test.mjs"
       - "evo/browser-agent/dmp-control-bridge.mjs"
       - "evo/browser-agent/dmp-control-bridge.test.mjs"
+      - "evo/browser-agent/package.json"
       - ".github/workflows/dmp-parallel-tests.yml"
 permissions:
   contents: read
 jobs:
   dmp-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: evo/browser-agent
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "22"
+      - name: Install pinned browser-agent dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
       - name: Test DMP runtime and control bridge
-        run: node --test evo/code-agent/dual-mission-runtime.test.mjs evo/browser-agent/dmp-control-bridge.test.mjs
+        run: node --test ../code-agent/dual-mission-runtime.test.mjs dmp-control-bridge.test.mjs
