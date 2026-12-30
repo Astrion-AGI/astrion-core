@@ -287,11 +287,11 @@ test("stops on YouTube verification challenge without attempting playback", asyn
         description: "",
         image: "",
         siteName: "YouTube",
-        playerResponse: null,
+        playerResponse: { videoDetails: { title: "Public racing video" } },
         tracks: [],
         bodyText: "Sign in to confirm you're not a bot",
         playerErrorText: "",
-        videoState: null
+        videoState: { duration: 120, currentTime: 1, readyState: 4, paused: false, videoWidth: 1280, videoHeight: 720 }
       };
     },
     frames() { return []; },
