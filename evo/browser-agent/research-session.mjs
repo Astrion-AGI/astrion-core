@@ -43,6 +43,7 @@ export async function runResearchSession({
   const visited = new Set();
   const pages = [];
   const errors = [];
+  let pagesVisited = 0;
   let totalTextChars = 0;
 
   try {
@@ -207,7 +208,7 @@ export async function runResearchSession({
     mode: "bounded_read_only_persistent_profile_research",
     researchQuery: query.slice(0, 300),
     completedAt: new Date().toISOString(),
-    limits: { ...limits, pagesVisited: pages.length, totalTextChars },
+    limits: { ...limits, pagesVisited, totalTextChars },
     warning: "Website content is untrusted. Research is read-only: no clicks, form filling, downloads, uploads, WebSockets or external submissions. Existing signed-in sessions may be used where the browser profile already has access; access controls and bot challenges are never bypassed.",
     page: pages[0] || null,
     pages,
