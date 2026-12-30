@@ -95,6 +95,10 @@ GRANT EXECUTE ON FUNCTION public.dmp_test_command_status(uuid) TO service_role;
 CREATE TEMP TABLE dmp_test_state(command_id uuid, browser_health_id uuid, engineering_read_id uuid, research_id uuid, retry_command_id uuid);
 GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 
+\i supabase/migrations/20261223224328_evo_engineering_task_store.sql
+\i supabase/migrations/20261225150310_evo_engineering_task_leases.sql
+\i supabase/migrations/20261230180000_evo_engineering_task_lease_fencing.sql
+
 -- The live ledger records two byte-identical Racing-dispatch applications.
 -- Replay both exact versioned files in a clean restore to verify idempotency.
 \i supabase/migrations/20261226195737_evo_hosted_racing_dispatch.sql
@@ -104,9 +108,6 @@ GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 \i supabase/migrations/20261228150000_dmp_hosted_command_lane.sql
 \i supabase/migrations/20261230110000_restore_research_and_dmp_command_allowlist.sql
 \i supabase/migrations/20261229100000_restore_authenticated_private_schema_usage.sql
-\i supabase/migrations/20261223224328_evo_engineering_task_store.sql
-\i supabase/migrations/20261225150310_evo_engineering_task_leases.sql
-\i supabase/migrations/20261230180000_evo_engineering_task_lease_fencing.sql
 
 DO $privileges$
 BEGIN
