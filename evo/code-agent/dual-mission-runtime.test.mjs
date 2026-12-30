@@ -288,6 +288,37 @@ test("DMP creates both missions from one founder task and automatically selects 
   assert.equal(result.sprint.agentImprovementSelection.registryRevision, 1);
 });
 
+test("DMP factory persists four distinct Mission-B tasks and reserves founder capacity", () => {
+  const registry = createCapabilityRegistry([
+    { role: "EVO", implemented: true, runnable: true, entrypoint: "evo/code-agent/engineering-orchestrator.mjs" }
+  ]);
+  const workstreams = [
+    { taskId: "mission-b-evo", objective: "Advance the E.V.O. engineering orchestrator.", kind: "engineering_task", payload: { domain: "engineering" } },
+    { taskId: "mission-b-data", objective: "Build the Data Factory and Knowledge Base.", kind: "engineering_task", payload: { domain: "engineering" } },
+    { taskId: "mission-b-kse", objective: "Develop the Knowledge-to-Skills Engine.", kind: "engineering_task", payload: { domain: "engineering" } },
+    { taskId: "mission-b-vie", objective: "Complete VIE video understanding.", kind: "engineering_task", payload: { domain: "engineering" } }
+  ];
+  const result = createDmpSprintFromFounderTask({
+    sprintId: "dmp-four-factory-001",
+    ownerId: "00000000-0000-4000-8000-000000000001",
+    founderMission: { missionId: "founder-four-factory", tasks: [{ taskId: "founder-four-factory-task", objective: "Deliver founder work." }] },
+    registry,
+    agentImprovementMissionId: "agent-four-factory",
+    agentImprovementTaskId: "legacy-unused-task",
+    agentImprovementObjective: "legacy unused objective",
+    agentImprovementTasks: workstreams,
+    maxConcurrency: 5
+  });
+  assert.equal(result.sprint.tasks.length, 5);
+  assert.equal(result.sprint.tasks.filter(task => task.track === "founder_delivery").length, 1);
+  const improvements = result.sprint.tasks.filter(task => task.track === "agent_improvement");
+  assert.equal(improvements.length, 4);
+  assert.deepEqual(improvements.map(task => task.taskId), workstreams.map(task => task.taskId));
+  assert.ok(improvements.every(task => task.agentRole === "EVO"));
+  const claimed = claimRunnableTasks(result.sprint, { workerId: "four-workstream-worker", now: at, leaseMs: 10_000, maxClaims: 5 });
+  assert.equal(claimed.claimed.length, 5);
+});
+
 test("deferred checkpoint waits for its retryAfter without spinning or consuming capacity", () => {
   const first = claimRunnableTasks(sprint(), { workerId: "defer-worker", now: at, leaseMs: 120_000 });
   const maintenance = first.claimed.find(item => item.track === "agent_improvement");
