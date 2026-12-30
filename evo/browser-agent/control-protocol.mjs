@@ -52,7 +52,7 @@ export function validateControlCommand(row) {
         throw new Error("DMP resume/status requires a valid sprint ID.");
       }
     } else {
-      exact("sprintId", "founderMissionId", "agentImprovementMissionId", "founder", "agentImprovement", "maxConcurrency");
+      exact("sprintId", "founderMissionId", "agentImprovementMissionId", "founder", "agentImprovement", "agentImprovements", "maxConcurrency");
       const owner = row.requested_by;
       if (typeof owner !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(owner)) {
         throw new Error("DMP start requires an authenticated owner UUID.");
@@ -90,18 +90,37 @@ export function validateControlCommand(row) {
         }
         return { ...task, kind, domain, paths: [...paths] };
       };
+      const hasFourWorkstreams = Array.isArray(payload.agentImprovements);
+      if (hasFourWorkstreams === (payload.agentImprovement !== undefined)) {
+        throw new Error("DMP start requires either one legacy improvement task or exactly four independent Mission-B workstreams.");
+      }
+      const expectedConcurrency = hasFourWorkstreams ? 5 : 2;
       if (!id(payload.sprintId) || !id(payload.founderMissionId) || !id(payload.agentImprovementMissionId) ||
           payload.founderMissionId === payload.agentImprovementMissionId ||
-          !Number.isInteger(payload.maxConcurrency ?? 2) || (payload.maxConcurrency ?? 2) !== 2) {
-        throw new Error("DMP start requires unique sprint/mission IDs and concurrency of exactly two.");
+          !Number.isInteger(payload.maxConcurrency ?? 2) || (payload.maxConcurrency ?? 2) !== expectedConcurrency) {
+        throw new Error("DMP start requires unique sprint/mission IDs and concurrency of " + expectedConcurrency + ".");
       }
       const founder = validateTask(payload.founder, "founder");
-      const agentImprovement = validateTask(payload.agentImprovement, "agent improvement");
-      if (agentImprovement.domain !== "engineering" ||
-          agentImprovement.paths.some(p => !(p.startsWith("evo/") || p.startsWith("agents/")))) {
-        throw new Error("Mission B must target its allowlisted ASTRION E.V.O. agent workspace.");
+      const requested = hasFourWorkstreams ? payload.agentImprovements : [payload.agentImprovement];
+      if (hasFourWorkstreams && requested.length !== 4) {
+        throw new Error("DMP Mission B requires exactly four independently tracked workstreams.");
       }
-      return { ...payload, founder, agentImprovement };
+      const agentImprovements = requested.map(task => validateTask(task, "agent improvement"));
+      if (agentImprovements.some(task => task.domain !== "engineering" ||
+          task.paths.some(path => !(path.startsWith("evo/") || path.startsWith("agents/"))))) {
+        throw new Error("Mission B must target allowlisted ASTRION E.V.O. agent workspaces.");
+      }
+      const taskIds = agentImprovements.map(task => task.sprintTaskId);
+      const engineeringIds = agentImprovements.map(task => task.engineeringTaskId);
+      if (new Set(taskIds).size !== taskIds.length || new Set(engineeringIds).size !== engineeringIds.length ||
+          taskIds.includes(founder.sprintTaskId) || engineeringIds.includes(founder.engineeringTaskId)) {
+        throw new Error("DMP workstream task IDs and engineering task IDs must be unique.");
+      }
+      return {
+        ...payload,
+        founder,
+        ...(hasFourWorkstreams ? { agentImprovements, agentImprovement: agentImprovements[0] } : { agentImprovement: agentImprovements[0] })
+      };
     }
   } else if (row.command === "engineering_task_create") {
     exact("taskId", "objective", "repository", "baseRef");
