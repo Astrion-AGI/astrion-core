@@ -22,7 +22,7 @@ The first version is a prototype. Customer demand, pricing, and the best initial
 - Measurable quality criteria for agent work and supervised customer pilots.
 
 ## Governing charter
-The [ASTRION Foundational Charter](governance/ASTRION_FOUNDATIONAL_CHARTER.md) is mandatory across every founder-requested ASTRION mission. It establishes Law Zero, Founder Ownership and Technological Independence, the Evolutionary Research Principle, and independent AI research through ANEL as a foundational pillar.
+The [ASTRION Foundational Charter](governance/ASTRION_FOUNDATIONAL_CHARTER.md) is mandatory across every founder-requested ASTRION mission. It establishes Law Zero, Founder Ownership and Technological Independence, the Evolutionary Research Principle, Sustained Autonomous Work as a foundational organisational capability, and independent AI research through ANEL as a foundational pillar.
 
 ## Repository map
 - `agents/` — agent team charter, operating principles, and quality scorecard
