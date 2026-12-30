@@ -117,6 +117,21 @@ jobs:
       - name: Check prototype JavaScript and critical controls
         run: node --test prototype/*.test.mjs
 
+  guardian-preservation-tests:
+    name: Guardian preservation signature tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Run offline signing, verification and tamper-rejection test
+        run: node --test guardian/preservation-signature.test.mjs
+
   tenant-isolation-postgres-tests:
     name: Tenant isolation PostgreSQL tests
     runs-on: ubuntu-latest
