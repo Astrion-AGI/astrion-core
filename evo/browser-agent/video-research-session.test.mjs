@@ -34,7 +34,8 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
   assert.equal(partial.status, "partial");
   assert.equal(partial.analyzedFrameCount, 0);
   const noFrames = buildFrameLecture({ videos, transcripts });
-  assert.equal(noFrames.status, "no_frames");
+  assert.equal(noFrames.status, "transcript_only");
+  assert.equal(buildFrameLecture({ videos }).status, "no_frames");
 });
 
 test("rejects malformed, undersized, paused and dimensionless frame screenshots", () => {
