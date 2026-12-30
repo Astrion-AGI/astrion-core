@@ -60,6 +60,7 @@ jobs:
       - name: Verify real YouTube player playback and rendered frame capture
         env:
           ASTRION_LIVE_VIDEO_TEST_URL: https://www.youtube.com/watch?v=aqz-KE-bpKQ
+          ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: "true"
         run: node video-research-live-smoke.mjs
       - name: Exercise search-query browser entry
         env:
