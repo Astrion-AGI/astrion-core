@@ -183,6 +183,16 @@ try {
         });
         continue;
       }
+      if (searchEngine && snapshot.text.trim().length <= 300) {
+        const candidates = selectResearchLinks(snapshot.links, finalUrl.href, enqueued, 80, false);
+        for (const candidate of candidates) {
+          if (enqueued.size >= maxPages * 12) break;
+          enqueued.add(candidate.url);
+          queue.push({ url: candidate.url, source: finalUrl.href, anchorText: candidate.text, searchEngine });
+        }
+        errors.push({ url: finalUrl.href, source: next.source, error: "Search-discovered page had insufficient readable text; not accepted as research evidence." });
+        continue;
+      }
       const canonicalUrl = normalizeResearchUrl(snapshot.canonical, finalUrl.href) || finalUrl.href;
       const safeCanonical = await validateRemoteUrl(canonicalUrl);
       const pageRecord = {
