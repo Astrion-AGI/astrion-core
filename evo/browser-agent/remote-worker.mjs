@@ -75,7 +75,7 @@ try {
   let pagesVisited = 0;
   let totalTextChars = 0;
 
-  while (queue.length && pages.length < maxPages && totalTextChars < maxTextChars) {
+  while (queue.length && pagesVisited < maxPages && totalTextChars < maxTextChars) {
     const next = queue.shift();
     let requestedUrl;
     try {
