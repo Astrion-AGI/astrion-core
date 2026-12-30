@@ -163,10 +163,26 @@ var performance_sample_elapsed := 0.0
 
 
 static func resolve_steering_input(left_action: float, right_action: float, left_touch: bool, right_touch: bool) -> float:
-	# Positive steering means left. The oval's side vector points to the driver's left.
+	# Positive steering means driver-left; negative means driver-right.
 	var input_value := left_action - right_action
 	input_value += (1.0 if left_touch else 0.0) - (1.0 if right_touch else 0.0)
 	return clampf(input_value, -1.0, 1.0)
+
+static func calculate_driver_left_side(tangent: Vector3) -> Vector3:
+	# With Godot's -Z forward convention, local -X is driver-left.
+	var flat_tangent := Vector3(tangent.x, 0.0, tangent.z)
+	if not flat_tangent.is_finite() or flat_tangent.length_squared() <= 0.000001:
+		return Vector3.ZERO
+	flat_tangent = flat_tangent.normalized()
+	return Vector3(flat_tangent.z, 0.0, -flat_tangent.x)
+
+static func calculate_player_heading_yaw(tangent: Vector3) -> float:
+	# Rotate local -Z onto the track tangent; local -X then aligns with driver-left.
+	var flat_tangent := Vector3(tangent.x, 0.0, tangent.z)
+	if not flat_tangent.is_finite() or flat_tangent.length_squared() <= 0.000001:
+		return 0.0
+	flat_tangent = flat_tangent.normalized()
+	return atan2(-flat_tangent.x, -flat_tangent.z)
 
 static func calculate_frame_time_percentile(samples: Array[float], percentile: float) -> float:
 	if samples.is_empty():
@@ -1579,7 +1595,7 @@ func _oval_side(angle: float) -> Vector3:
 		return active_route_sampler.call("side_at_progress", _track_progress_for_angle(angle))
 	var tangent := _oval_tangent(angle)
 	# Positive lateral offset and positive steering both mean the driver's left.
-	var flat_side := Vector3(tangent.z, 0.0, -tangent.x).normalized()
+	var flat_side := calculate_driver_left_side(tangent)
 	return flat_side.rotated(tangent, calculate_track_bank(angle)).normalized()
 
 func _make_faceted_conifer_crown_mesh(base_radius: float, height: float, phase: float) -> ArrayMesh:
@@ -3993,9 +4009,8 @@ func _update_car_pose(delta: float, brake_input: float = 0.0) -> void:
 	var center := _oval_point(angle)
 	var side := _oval_side(angle)
 	car.position = center + side * lateral_offset + Vector3.UP * 0.65
-	# Godot's +Y yaw turns the car's -Z nose toward local -X; driver-left is local +X.
-	# Invert the visual yaw and wheel angle so steering, lateral motion and wheel direction agree.
-	car.rotation.y = atan2(-tangent.x, -tangent.z) + steering * 0.12 + lateral_velocity * 0.01
+	# Godot's local -X is driver-left; keep the chassis aligned with the same side vector as lateral motion.
+	car.rotation.y = calculate_player_heading_yaw(tangent) + steering * 0.12 + lateral_velocity * 0.01
 
 func _update_player_brake_lights(brake_input: float, delta: float) -> void:
 	if player_brake_light_material != null:
