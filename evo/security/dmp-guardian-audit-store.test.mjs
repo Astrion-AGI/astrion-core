@@ -35,6 +35,12 @@ function fixture() {
   return { store, rows, calls };
 }
 
+
+test("defaults to the documented five bounded append attempts", () => {
+  const { store } = fixture();
+  assert.equal(store.maxAppendRetries, 5);
+});
+
 test("appends and verifies a durable per-sprint SHA-256 audit chain", async () => {
   const { store, rows, calls } = fixture();
   const first = await store.append({ sprintId, kind: "review", taskId: "founder-task-0001", decision: "allow_untrusted_data" });
