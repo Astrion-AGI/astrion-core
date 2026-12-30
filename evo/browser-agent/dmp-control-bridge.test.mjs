@@ -128,6 +128,12 @@ test("runs four independently tracked Mission-B workstreams alongside founder de
   assert.equal(status.tasks.filter(task => task.track === "agent_improvement").length, 4);
   assert.equal(status.tasks.filter(task => task.track === "founder_delivery").length, 1);
   assert.ok(status.tasks.every(task => ["checkpointed", "completed", "blocked"].includes(task.status)));
+  for (const workstream of workstreams) {
+    const task = status.tasks.find(item => item.taskId === workstream.sprintTaskId);
+    assert.equal(task.objective, workstream.objective);
+    assert.equal(task.engineeringTaskId, workstream.engineeringTaskId);
+    assert.deepEqual(task.resourceClaims, [workstream.paths[0]]);
+  }
   const persisted = await sprintStore.get("dmp-four-workstreams-001", owner);
   assert.equal(persisted.snapshot.maxConcurrency, 5);
 });
