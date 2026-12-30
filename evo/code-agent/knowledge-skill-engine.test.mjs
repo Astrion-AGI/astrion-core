@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createEvidenceRecord } from "../browser-agent/data-factory.mjs";
+import { createKnowledgeSkillProposal, reviewKnowledgeSkillProposal } from "./knowledge-skill-engine.mjs";
+
+const source = createEvidenceRecord({
+  recordId: "evidence-source-001", sourceUrl: "https://example.org/engineering",
+  sourceTitle: "Engineering reference", content: "A reproducible method with measurable acceptance criteria.",
+  collectorId: "data-factory", license: "CC-BY-4.0"
+});
+
+function proposal() {
+  return createKnowledgeSkillProposal({
+    skillId: "skill-proposal-001", title: "Evidence-based test planning",
+    objective: "Convert a verified engineering source into a bounded test plan.",
+    role: "analyst",
+    steps: ["Identify the claim.", "Link each claim to a source.", "Define a measurable acceptance test."],
+    preconditions: ["Source integrity is verified."],
+    verification: "All claims have source references and a reproducible test.",
+    rollback: "Keep the proposal inactive and return to its source evidence.",
+    sourceIds: [source.recordId], sources: [source], createdBy: "founder-owner",
+    riskLevel: "low"
+  });
+}
+
+test("creates an inactive, provenance-linked skill proposal from Data Factory evidence", () => {
+  const item = proposal();
+  assert.equal(item.status, "proposed");
+  assert.equal(item.executionAllowed, false);
+  assert.equal(item.sourceEvidence[0].sourceId, source.recordId);
+  assert.equal(item.sourceEvidence[0].recordSha256, source.recordSha256);
+  assert.match(item.proposalSha256, /^[a-f0-9]{64}$/);
+});
+
+test("requires independent review and keeps approval separate from execution", () => {
+  const item = proposal();
+  assert.throws(() => reviewKnowledgeSkillProposal(item, {
+    reviewerId: "founder-owner", verdict: "approve_for_owner_review", expectedProposalSha256: item.proposalSha256
+  }), /independent/);
+  const review = reviewKnowledgeSkillProposal(item, {
+    reviewerId: "guardian-reviewer", verdict: "approve_for_owner_review", expectedProposalSha256: item.proposalSha256
+  });
+  assert.equal(review.status, "awaiting_owner_approval");
+  assert.equal(review.executionAllowed, false);
+  assert.throws(() => reviewKnowledgeSkillProposal(item, {
+    reviewerId: "guardian-reviewer", verdict: "approve_for_owner_review", expectedProposalSha256: "0".repeat(64)
+  }), /unchanged/);
+});
+
+test("rejects skills without verified source links or with unsupported roles", () => {
+  const base = {
+    skillId: "skill-proposal-002", title: "Safe skill", objective: "Test", role: "analyst",
+    steps: ["Test step"], verification: "Check result", rollback: "Do not activate",
+    sourceIds: ["evidence-source-999"], sources: [source], createdBy: "founder-owner"
+  };
+  assert.throws(() => createKnowledgeSkillProposal(base), /integrity-checked knowledge sources/);
+  assert.throws(() => createKnowledgeSkillProposal({ ...base, sourceIds: [source.recordId], role: "executor" }), /role is not registered/);
+});
