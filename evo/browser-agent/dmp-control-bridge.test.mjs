@@ -151,15 +151,16 @@ test("preserves founder dependencies and per-task file resource claims through D
     founder,
     agentImprovement: improvement
   });
-  await bridge.resume("dmp-dependency-resource-001");
   const status = await bridge.status("dmp-dependency-resource-001");
   const founderStatus = status.tasks.find(task => task.taskId === founder.sprintTaskId);
   const improvementStatus = status.tasks.find(task => task.taskId === improvement.sprintTaskId);
   assert.deepEqual(founderStatus.dependencies, [improvement.sprintTaskId]);
   assert.deepEqual(founderStatus.resourceClaims, founder.paths);
   assert.deepEqual(improvementStatus.resourceClaims, improvement.paths);
+  assert.equal(founderStatus.status, "queued");
+  assert.equal(improvementStatus.status, "checkpointed");
   const persisted = await sprintStore.get("dmp-dependency-resource-001", owner);
-  assert.ok(persisted.snapshot.tasks.every(task => task.status === "completed"));
+  assert.deepEqual(persisted.snapshot.tasks.find(task => task.taskId === founder.sprintTaskId).dependencies, [improvement.sprintTaskId]);
 });
 
 test("rejects reuse of a sprint ID when task intent changes", async () => {
