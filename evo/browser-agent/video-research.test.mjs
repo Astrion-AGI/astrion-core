@@ -123,6 +123,7 @@ test("free vision route refuses unconfirmed or paid configuration before network
 
 test("sends six labeled visual evidence frames only through a confirmed free model", async () => {
   let sentPayload = null;
+  const requestUrls = [];
   const frames = Array.from({ length: 6 }, (_, index) => ({
     dataUrl: "data:image/jpeg;base64,AA==",
     videoUrl: "https://www.youtube.com/watch?v=abcDEF12345",
@@ -138,7 +139,8 @@ test("sends six labeled visual evidence frames only through a confirmed free mod
       ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
       ASTRION_OPENROUTER_VISION_MODEL: "google/gemma-4-31b-it:free"
     },
-    fetchImpl: async (_url, options) => {
+    fetchImpl: async (url, options) => {
+      requestUrls.push(url);
       sentPayload = JSON.parse(options.body);
       return {
         ok: true,
@@ -156,6 +158,8 @@ test("sends six labeled visual evidence frames only through a confirmed free mod
   });
   assert.equal(result.status, "analyzed");
   assert.equal(result.mode, "frames_and_transcript");
+  assert.deepEqual(requestUrls, ["https://openrouter.ai/api/v1/chat/completions"],
+    "a successful OpenRouter response must not call Cloudflare");
   const content = sentPayload.messages[1].content;
   assert.equal(content.filter(part => part.type === "image_url").length, 6);
   assert.equal(content.filter(part => part.type === "text").length, 7);
@@ -171,4 +175,152 @@ test("sends six labeled visual evidence frames only through a confirmed free mod
     },
     fetchImpl: async () => { throw new Error("must reject before provider call"); }
   }), /at most six/);
+});
+
+
+const cloudflareVisionEnv = {
+  ASTRION_OPENROUTER_API_KEY: "openrouter-test-key",
+  ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
+  ASTRION_OPENROUTER_VISION_MODEL: "google/gemma-4-31b-it:free",
+  ASTRION_CLOUDFLARE_API_TOKEN: "cloudflare-test-token",
+  ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+  ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true"
+};
+const cloudflareFrames = [
+  {
+    dataUrl: "data:image/jpeg;base64,AA==",
+    videoUrl: "https://www.twitch.tv/videos/43000206",
+    videoTitle: "Asphalt 8 multiplayer",
+    timeSeconds: 4.4,
+    sha256: "b".repeat(64)
+  },
+  {
+    dataUrl: "data:image/png;base64,AA==",
+    videoUrl: "https://www.twitch.tv/videos/479254619",
+    videoTitle: "Asphalt 8 Airborne",
+    timeSeconds: 7.3,
+    sha256: "c".repeat(64)
+  }
+];
+
+test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with frame provenance", async () => {
+  const requests = [];
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe only visible racing-game elements.",
+    frames: cloudflareFrames,
+    env: cloudflareVisionEnv,
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      if (url.includes("openrouter.ai")) return { ok: false, status: 429 };
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { success: true, result: { response: "A racing car is visible on a paved circuit; the HUD appears near the top of the frame." } };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.model, "@cf/moondream/moondream3.1-9B-A2B");
+  assert.equal(result.mode, "frames_only_cloudflare");
+  assert.equal(result.analysis.visualObservations.length, 2);
+  assert.match(result.analysis.visualObservations[0], /twitch\.tv\/videos\/43000206/);
+  assert.match(result.analysis.visualObservations[0], /4\.40s/);
+  assert.match(result.analysis.visualObservations[0], /SHA-256 b{64}/);
+  assert.match(result.analysis.visualObservations[0], /racing car is visible/);
+  assert.equal(requests.length, 3, "one OpenRouter request and one sequential Moondream request per frame");
+  for (const request of requests.slice(1)) {
+    assert.match(request.url, /\/ai\/run\/@cf\/moondream\/moondream3\.1-9B-A2B$/);
+    assert.equal(request.options.headers.authorization, "Bearer cloudflare-test-token");
+    const body = JSON.parse(request.options.body);
+    assert.equal(body.task, "query");
+    assert.match(body.image, /^data:image\//);
+    assert.match(body.question, /Do not infer speed/);
+  }
+});
+
+test("OpenRouter 429 does not call Cloudflare without explicit free-tier confirmation", async () => {
+  let cloudflareCalls = 0;
+  const env = { ...cloudflareVisionEnv, ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false" };
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible gameplay.",
+    frames: [cloudflareFrames[0]],
+    env,
+    fetchImpl: async url => {
+      if (url.includes("openrouter.ai")) return { ok: false, status: 429 };
+      cloudflareCalls++;
+      throw new Error("Cloudflare must not be called");
+    }
+  });
+  assert.equal(result.status, "quota_limited");
+  assert.equal(cloudflareCalls, 0);
+});
+
+test("OpenRouter 429 does not call Cloudflare when its credentials are incomplete", async () => {
+  let cloudflareCalls = 0;
+  const env = { ...cloudflareVisionEnv, ASTRION_CLOUDFLARE_ACCOUNT_ID: "invalid" };
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible gameplay.",
+    frames: [cloudflareFrames[0]],
+    env,
+    fetchImpl: async url => {
+      if (url.includes("openrouter.ai")) return { ok: false, status: 429 };
+      cloudflareCalls++;
+      throw new Error("Cloudflare must not be called");
+    }
+  });
+  assert.equal(result.status, "quota_limited");
+  assert.equal(cloudflareCalls, 0);
+});
+
+test("Cloudflare Moondream quota exhaustion remains quota_limited without paid fallback", async () => {
+  let cloudflareCalls = 0;
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible gameplay.",
+    frames: [cloudflareFrames[0]],
+    env: cloudflareVisionEnv,
+    fetchImpl: async url => {
+      if (url.includes("openrouter.ai")) return { ok: false, status: 429 };
+      cloudflareCalls++;
+      return { ok: false, status: 429 };
+    }
+  });
+  assert.equal(result.status, "quota_limited");
+  assert.equal(cloudflareCalls, 1);
+});
+
+test("malformed Cloudflare Moondream output is rejected", async () => {
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible gameplay.",
+    frames: [cloudflareFrames[0]],
+    env: cloudflareVisionEnv,
+    fetchImpl: async url => {
+      if (url.includes("openrouter.ai")) return { ok: false, status: 429 };
+      return { ok: true, status: 200, async json() { return { success: true, result: {} }; } };
+    }
+  });
+  assert.equal(result.status, "invalid_model_output");
+  assert.equal(result.analysis, null);
+});
+
+test("Cloudflare can run when OpenRouter is not configured, but still requires its own free-tier gate", async () => {
+  const env = {
+    ASTRION_CLOUDFLARE_API_TOKEN: "cloudflare-test-token",
+    ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+    ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true"
+  };
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible gameplay.",
+    frames: [cloudflareFrames[0]],
+    env,
+    fetchImpl: async (url, options) => {
+      assert.match(url, /api\.cloudflare\.com/);
+      const body = JSON.parse(options.body);
+      assert.equal(body.task, "query");
+      return { ok: true, status: 200, async json() { return { success: true, result: { response: "A vehicle is visible on a race track." } }; } };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.mode, "frames_only_cloudflare");
 });
