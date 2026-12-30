@@ -70,6 +70,9 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const diagnostics = await diagnosticsResponse.json();
     assert.equal(diagnostics.status, "online");
     assert.equal(diagnostics.mode, "codespaces");
+    assert.equal(diagnostics.browserHeadless, true);
+    assert.equal(diagnostics.interactiveAuthentication, "unavailable_in_codespaces_headless_mode");
+    assert.equal(diagnostics.remoteAuthenticationBridge, "not_implemented");
     assert.equal(diagnostics.host, "0.0.0.0");
     assert.equal(diagnostics.port, port);
     assert.equal(diagnostics.codespacesEnvironmentDetected, true);
