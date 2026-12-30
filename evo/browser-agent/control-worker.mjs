@@ -51,16 +51,33 @@ function engineeringTaskResponse(task, revision) {
     researchSummary: summarizeEngineeringTaskResearch(task)
   };
 }
-const DMP_READINESS = getDmpRuntimeReadiness(process.env);
+let DMP_READINESS = getDmpRuntimeReadiness(process.env);
+let DMP_ENABLED = DMP_READINESS.enabled;
+const dmpSprintStore = DMP_ENABLED ? new DualMissionSprintStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
+const dmpGuardianAuditStore = DMP_ENABLED ? new SupabaseDmpGuardianAuditStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
+if (DMP_ENABLED) {
+  try {
+    // Environment flags are necessary but not sufficient: prove that both
+    // production RPC surfaces exist and return structurally valid results.
+    await Promise.all([dmpSprintStore.probe(), dmpGuardianAuditStore.probe()]);
+    DMP_READINESS = Object.freeze({ ...DMP_READINESS, persistenceSchemaVerified: true });
+  } catch (error) {
+    DMP_ENABLED = false;
+    DMP_READINESS = Object.freeze({
+      ...DMP_READINESS,
+      persistenceSchemaVerified: false,
+      enabled: false,
+      blockedBy: [...DMP_READINESS.blockedBy, "persistence_schema_preflight_failed"],
+      preflightError: String(error?.message || error).slice(0, 240)
+    });
+  }
+}
 const DMP_REQUESTED = DMP_READINESS.requested;
 const DMP_MIGRATION_VERIFIED = DMP_READINESS.migrationVerified;
 const DMP_BACKUP_VERIFIED = DMP_READINESS.independentBackupVerified;
-const DMP_ENABLED = DMP_READINESS.enabled;
 console.info("ASTRION DMP hosted runtime readiness: " + JSON.stringify(DMP_READINESS));
 const DMP_GUARDIAN_HEALTHFILE = "/tmp/astrion-evo-dmp-guardian-health.json";
 const dmpGuardianProcess = DMP_ENABLED ? await startDmpGuardianProcess({ healthFile: DMP_GUARDIAN_HEALTHFILE }) : null;
-const dmpSprintStore = DMP_ENABLED ? new DualMissionSprintStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
-const dmpGuardianAuditStore = DMP_ENABLED ? new SupabaseDmpGuardianAuditStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
 const dmpWorkerId = process.env.GITHUB_RUN_ID || process.env.CODESPACE_NAME || "astrion-evo-control";
 function createDmpBridge(ownerId = null, backgroundOnly = false) {
   if (!DMP_ENABLED) throw new Error("ASTRION DMP hosted runtime is disabled. Enable only after migration and backup gates are verified.");
