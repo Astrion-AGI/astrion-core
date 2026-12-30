@@ -425,6 +425,7 @@ export function createDmpControlBridge({
           taskId: task.taskId,
           objective: task.objective,
           engineeringTaskId: task.payload?.engineeringTaskId ?? null,
+          dependencies: task.dependencies ?? [],
           resourceClaims: task.resourceClaims ?? [],
           track: task.track,
           agentRole: task.agentRole,
