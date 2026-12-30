@@ -36,8 +36,8 @@ async function validatePackage() {
     fail("Preservation metadata is invalid or does not identify the canonical repository.");
   }
   const refs = (await readFile(join(directory, "refs.txt"), "utf8")).trim().split(/\r?\n/).filter(Boolean);
-  if (refs.length !== metadata.ref_count || refs.some(line => !/^[a-f0-9]{40}\s+refs\//.test(line))) {
-    fail("The Git ref inventory does not match the signed metadata: " + JSON.stringify({ refs, expectedRefCount: metadata.ref_count }));
+  if (refs.length !== metadata.ref_count || refs.some(line => !/^[a-f0-9]{40}\s+(?:refs\/[A-Za-z0-9._/-]+|HEAD)$/.test(line))) {
+    fail("The Git ref inventory does not match the signed metadata.");
   }
   const git = spawnSync("git", ["bundle", "verify", join(directory, "astrion-core.bundle")], { encoding: "utf8" });
   if (git.status !== 0) fail("Git bundle verification failed: " + String(git.stderr || git.stdout).slice(0, 800));
