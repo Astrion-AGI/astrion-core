@@ -69,7 +69,7 @@ export function createKnowledgeSkillProposal({
   const safeVerification = required(verification, "Skill verification criteria", 700);
   const safeRollback = required(rollback, "Skill rollback guidance", 700);
   const linkedSources = uniqueIds(sourceIds, "KSE source references");
-  if (!Array.isArray(sources) || linkedSources.some(id => !sources.some(source => source?.sourceId === id && HASH.test(source.recordSha256 || "")))) {
+  if (!Array.isArray(sources) || linkedSources.some(id => !sources.some(source => (source?.recordId ?? source?.sourceId) === id && HASH.test(source.recordSha256 || "")))) {
     throw new Error("KSE proposal must cite existing integrity-checked knowledge sources.");
   }
   if (!["low", "medium", "high", "critical"].includes(riskLevel)) throw new Error("KSE risk level is invalid.");
@@ -87,8 +87,8 @@ export function createKnowledgeSkillProposal({
     rollback: safeRollback,
     sourceIds: linkedSources,
     sourceEvidence: sources.filter(source => linkedSources.includes(source.sourceId)).map(source => ({
-      sourceId: source.sourceId,
-      uri: source.uri,
+      sourceId: source.recordId ?? source.sourceId,
+      uri: source.sourceUrl ?? source.uri,
       contentSha256: source.contentSha256,
       recordSha256: source.recordSha256
     })),
