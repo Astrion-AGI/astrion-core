@@ -61,29 +61,40 @@ export async function processOneLeasedEngineeringTask({
     await store.release(taskId, workerId, claim.lease_token).catch(() => false);
     throw error;
   }
-  const recovery = assessRecovery({
-    task: stored.snapshot,
-    lease: null,
-    leaseEvents: leaseHistory.events,
-    leaseHistoryComplete: leaseHistory.complete,
-    now: Date.now()
-  });
-  if (recovery.decision === "owner_review") {
-    const blocked = transitionEngineeringTask(stored.snapshot, {
-      to: "blocked",
-      actor: "evo-hosted-recovery-supervisor",
-      message: String(recovery.ownerMessage || recovery.reason || "Recovery requires owner review.").slice(0, 1800),
-      evidence: { recovery: { decision: recovery.decision, reason: recovery.reason, automaticWriteReplay: false } }
+  let recovery;
+  try {
+    recovery = assessRecovery({
+      task: stored.snapshot,
+      lease: null,
+      leaseEvents: leaseHistory.events,
+      leaseHistoryComplete: leaseHistory.complete,
+      now: Date.now()
     });
-    const saved = await store.save(blocked, stored.revision, { workerId, leaseToken: claim.lease_token });
-    const released = await store.release(taskId, workerId, claim.lease_token);
-    return {
-      processed: true, taskId, status: "blocked",
-      snapshot: saved?.snapshot || blocked,
-      revision: saved?.revision ?? blocked.revision,
-      leaseReleased: released === true,
-      recovery
-    };
+  } catch (error) {
+    await store.release(taskId, workerId, claim.lease_token).catch(() => false);
+    throw error;
+  }
+  if (recovery.decision === "owner_review") {
+    try {
+      const blocked = transitionEngineeringTask(stored.snapshot, {
+        to: "blocked",
+        actor: "evo-hosted-recovery-supervisor",
+        message: String(recovery.ownerMessage || recovery.reason || "Recovery requires owner review.").slice(0, 1800),
+        evidence: { recovery: { decision: recovery.decision, reason: recovery.reason, automaticWriteReplay: false } }
+      });
+      const saved = await store.save(blocked, stored.revision, { workerId, leaseToken: claim.lease_token });
+      const released = await store.release(taskId, workerId, claim.lease_token);
+      return {
+        processed: true, taskId, status: "blocked",
+        snapshot: saved?.snapshot || blocked,
+        revision: saved?.revision ?? blocked.revision,
+        leaseReleased: released === true,
+        recovery
+      };
+    } catch (error) {
+      await store.release(taskId, workerId, claim.lease_token).catch(() => false);
+      throw error;
+    }
   }
   if (!["resume_prewrite_execution", "finalize_verified_checkpoint"].includes(recovery.decision)) {
     const released = await store.release(taskId, workerId, claim.lease_token);
