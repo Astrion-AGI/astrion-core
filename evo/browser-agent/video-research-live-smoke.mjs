@@ -80,15 +80,24 @@ try {
   console.log(JSON.stringify(report, null, 2));
 
   assert.ok(video, "YouTube video metadata must be returned");
-  assert.ok(video.title && video.title !== "- YouTube", "The public YouTube title must be extracted");
-  assert.equal(playback?.started, true, "The actual YouTube media element must start playback");
-  assert.equal(playback?.status, "playback_observed", "The video currentTime must advance during observation");
-  assert.ok(Number(playback.advancedSeconds) >= 2, "At least two seconds of real playback must be observed");
-  assert.ok(frames.length >= 2, "At least two rendered frames must be captured while the video is playing");
-  assert.ok(frames.every(frame => /^[a-f0-9]{64}$/.test(frame.sha256)), "Every captured frame must have a SHA-256 hash");
-  assert.ok(frames.every(frame => Number.isFinite(frame.timeSeconds)), "Every captured frame must have a timestamp");
-  assert.ok(frames.every((frame, index) => index === 0 || frame.timeSeconds >= frames[index - 1].timeSeconds), "Frame timestamps must be chronological");
-  console.log("VIE LIVE WATCH ACCEPTANCE PASSED");
+  if (video.accessStatus === "platform_verification_required") {
+    const message = "YouTube requires sign-in verification in this ephemeral browser session; VIE did not bypass it. Playback remains unverified here.";
+    if (process.env.ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP === "true") {
+      console.log("VIE LIVE WATCH NOT VERIFIED — SAFE CI SKIP: " + message);
+    } else {
+      throw new Error(message);
+    }
+  } else {
+    assert.ok(video.title && video.title !== "- YouTube", "The public YouTube title must be extracted");
+    assert.equal(playback?.started, true, "The actual YouTube media element must start playback");
+    assert.equal(playback?.status, "playback_observed", "The video currentTime must advance during observation");
+    assert.ok(Number(playback.advancedSeconds) >= 2, "At least two seconds of real playback must be observed");
+    assert.ok(frames.length >= 2, "At least two rendered frames must be captured while the video is playing");
+    assert.ok(frames.every(frame => /^[a-f0-9]{64}$/.test(frame.sha256)), "Every captured frame must have a SHA-256 hash");
+    assert.ok(frames.every(frame => Number.isFinite(frame.timeSeconds)), "Every captured frame must have a timestamp");
+    assert.ok(frames.every((frame, index) => index === 0 || frame.timeSeconds >= frames[index - 1].timeSeconds), "Frame timestamps must be chronological");
+    console.log("VIE LIVE WATCH ACCEPTANCE PASSED");
+  }
 } finally {
   await context?.close().catch(() => {});
   await browser?.close().catch(() => {});
