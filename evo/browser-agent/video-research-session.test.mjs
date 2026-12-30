@@ -90,6 +90,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
     context,
     targetUrl,
     maxVideos: 1,
+    watchSeconds: 60,
     validateUrl: value => new URL(value),
     assertPublicResolution: async () => {},
     blockWebSockets: () => {},
@@ -114,9 +115,9 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   assert.equal(result.videoIntelligence.visualFramesCaptured, 6);
   assert.equal(result.videoIntelligence.continuousPlaybackVerified, false);
   assert.equal(result.videoIntelligence.playbackObserved, true);
-  assert.equal(result.videoIntelligence.playbackSecondsObserved, 15);
-  assert.equal(result.videos[0].playbackObservation.frameIntervalSeconds, 3);
-  assert.equal(result.videos[0].playbackObservation.playbackWindowRequestedSeconds, 15);
+  assert.equal(result.videoIntelligence.playbackSecondsObserved, 60);
+  assert.equal(result.videos[0].playbackObservation.frameIntervalSeconds, 12);
+  assert.equal(result.videos[0].playbackObservation.playbackWindowRequestedSeconds, 60);
   assert.equal(result.videos[0].playbackObservation.status, "playback_observed");
   assert.equal(result.videoIntelligence.audioEvidence, "captions_or_subtitles");
   assert.equal(result.tasks.length, 0);
