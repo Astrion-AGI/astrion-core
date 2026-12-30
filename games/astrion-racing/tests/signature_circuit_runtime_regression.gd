@@ -2,6 +2,7 @@ extends SceneTree
 
 const Route = preload("res://scripts/track/signature_circuit_definition.gd")
 const Runtime = preload("res://scripts/track/signature_circuit_runtime.gd")
+const RacingMain = preload("res://scripts/main.gd")
 
 func _initialize() -> void:
 	var definition: Dictionary = Route.build_definition()
