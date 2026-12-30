@@ -103,6 +103,25 @@ test("supports Supabase secret API keys without treating them as JWT bearer toke
   assert.equal(Object.hasOwn(captured.headers, "authorization"), false);
 });
 
+
+test("rejects RPC redirects without retrying or forwarding Guardian credentials", async () => {
+  let calls = 0;
+  const store = new SupabaseDmpGuardianAuditStore({
+    supabaseUrl: "https://example.supabase.co",
+    serviceKey: "sb_secret_" + "s".repeat(32),
+    fetchImpl: async (_url, options) => {
+      calls++;
+      assert.equal(options.redirect, "error");
+      throw new TypeError("redirect mode is set to error");
+    }
+  });
+  await assert.rejects(
+    () => store.rpc("evo_get_dmp_guardian_audit_records", { p_sprint_id: sprintId }),
+    /redirect mode is set to error/
+  );
+  assert.equal(calls, 1, "redirect rejection must be terminal");
+});
+
 test("uses only HTTPS and the two allowlisted audit RPCs", async () => {
   assert.throws(() => new SupabaseDmpGuardianAuditStore({ supabaseUrl: "http://example.supabase.co", serviceKey: "x" }), /HTTPS/);
   const { store } = fixture();
