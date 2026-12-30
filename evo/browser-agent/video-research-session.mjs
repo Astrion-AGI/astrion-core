@@ -98,17 +98,24 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
       text: String(segment.text || "")
     }))
   ).sort((a, b) => a.startSeconds - b.startSeconds);
-  const entries = frames.map((frame, index) => ({
-    index: index + 1,
-    videoUrl: frame.videoUrl,
-    videoTitle: frame.videoTitle,
-    timestampSeconds: frame.timeSeconds,
-    width: frame.width || null,
-    height: frame.height || null,
-    sha256: frame.sha256,
-    observation: analyzedFrames ? String(observations[index] || "") : null,
-    status: analyzedFrames && String(observations[index] || "").trim() ? "analyzed" : "not_individually_verified"
-  }));
+  const entries = frames.map((frame, index) => {
+    const validFrameEvidence = typeof frame.videoUrl === "string" && /^https:\/\//i.test(frame.videoUrl) &&
+      Number.isFinite(Number(frame.timeSeconds)) && Number(frame.timeSeconds) >= 0 &&
+      Number(frame.width) >= 16 && Number(frame.height) >= 16 &&
+      /^[a-f0-9]{64}$/i.test(String(frame.sha256 || ""));
+    const observation = analyzedFrames ? String(observations[index] || "").trim() : "";
+    return {
+      index: index + 1,
+      videoUrl: frame.videoUrl,
+      videoTitle: frame.videoTitle,
+      timestampSeconds: frame.timeSeconds,
+      width: frame.width || null,
+      height: frame.height || null,
+      sha256: frame.sha256,
+      observation: validFrameEvidence && observation ? observation : null,
+      status: validFrameEvidence && analyzedFrames && observation ? "analyzed" : "not_individually_verified"
+    };
+  });
   const complete = entries.length > 0 && entries.every(entry => entry.status === "analyzed");
   const timeline = [
     ...entries.map(entry => ({
