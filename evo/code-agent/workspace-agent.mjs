@@ -293,26 +293,6 @@ export async function removeWorkspaceTask({ taskId }) {
 }
 
 
-export async function removeWorkspaceTask({ taskId }) {
-  const directory = taskDirectory(taskId);
-  let info;
-  try { info = await lstat(directory); }
-  catch (error) {
-    if (error.code === "ENOENT") return { removed: false, taskId };
-    throw error;
-  }
-  if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("Refusing to remove an unsafe E.V.O. workspace path.");
-  const branch = await git(directory, ["branch", "--show-current"]);
-  if (!branch || !/^evo\\/task-[a-z0-9][a-z0-9-]{0,47}$/.test(branch)) {
-    throw new Error("Refusing to remove a worktree outside the E.V.O. task-branch namespace.");
-  }
-  await git(ROOT, ["worktree", "remove", "--force", directory], 30_000);
-  await git(ROOT, ["worktree", "prune"]);
-  await git(ROOT, ["branch", "-D", branch]);
-  await rm(directory, { recursive: true, force: true });
-  return { removed: true, taskId, branch };
-}
-
 export async function applyWorkspaceTaskChanges({ taskId, task, approval, requestedBy }) {
   const validated = validateCodeTask(task);
   const branch = validateCodeBranch(approval?.branch);
