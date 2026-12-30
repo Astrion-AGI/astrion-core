@@ -124,6 +124,7 @@ jobs:
       # container has not yet been rebuilt with the repository's sshd feature,
       # keep the hosted queue consumer alive instead of aborting this run.
       - name: Provision protected E.V.O. browser runtime in the Codespace
+        id: codespace_provision
         continue-on-error: true
         if: steps.guard.outputs.ready == 'true'
         env:
@@ -269,6 +270,7 @@ jobs:
           ASTRION_CLOUDFLARE_MODEL: "@cf/zai-org/glm-4.7-flash"
           ASTRION_WORKER_MAX_RUNTIME_MS: "270000"
           ASTRION_WORKER_KIND: hosted_controller
+          ASTRION_CODESPACE_BROWSER_PROVISIONING_OUTCOME: ${{ steps.codespace_provision.outcome }}
           ASTRION_EVO_DMP_ENABLED: ${{ vars.ASTRION_EVO_DMP_ENABLED == 'true' && 'true' || 'false' }}
           ASTRION_DMP_MIGRATION_VERIFIED: ${{ vars.ASTRION_DMP_MIGRATION_VERIFIED == 'true' && 'true' || 'false' }}
           ASTRION_DMP_BACKUP_VERIFIED: ${{ vars.ASTRION_DMP_BACKUP_VERIFIED == 'true' && 'true' || 'false' }}
