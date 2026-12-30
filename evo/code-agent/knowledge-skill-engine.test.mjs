@@ -42,6 +42,7 @@ test("creates an inactive, provenance-linked skill proposal from Data Factory ev
   assert.equal(item.sourceEvidence[0].sourceId, source.sourceId);
   assert.equal(item.sourceEvidence[0].recordSha256, source.recordSha256);
   assert.match(item.proposalSha256, /^[a-f0-9]{64}$/);
+  assert.equal(verifyKnowledgeSkillProposal(Object.fromEntries(Object.entries(item).reverse())), true);
 });
 
 test("requires independent review and keeps approval separate from execution", () => {
@@ -125,6 +126,7 @@ test("persists evidence-linked KSE proposals and verified reviews through reposi
   assert.equal(review.status, "awaiting_owner_approval");
   assert.equal(review.executionAllowed, false);
   assert.equal(verifyKnowledgeSkillReview(review), true);
+  assert.equal(verifyKnowledgeSkillReview(Object.fromEntries(Object.entries(review).reverse())), true);
   assert.equal((await repository.getReview(proposed.skillId)).reviewSha256, review.reviewSha256);
   reviews.set(proposed.skillId, { ...review, status: "approved" });
   await assert.rejects(repository.getReview(proposed.skillId), /integrity verification/);
