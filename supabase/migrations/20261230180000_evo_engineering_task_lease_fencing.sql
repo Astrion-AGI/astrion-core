@@ -214,8 +214,38 @@ BEGIN
   AND to_regprocedure('public.evo_claim_engineering_task(text)') IS NOT NULL
   AND to_regprocedure('public.evo_heartbeat_engineering_task(text,text,uuid)') IS NOT NULL
   AND to_regprocedure('public.evo_release_engineering_task(text,text,uuid)') IS NOT NULL
-  AND to_regprocedure('public.evo_update_fenced_engineering_task(text,text,uuid,integer,jsonb)') IS NOT NULL;
+  AND to_regprocedure('public.evo_update_fenced_engineering_task(text,text,uuid,integer,jsonb)') IS NOT NULL
+  AND to_regprocedure('public.evo_get_engineering_task_lease_history(text)') IS NOT NULL;
 END;
 $$;
 REVOKE ALL ON FUNCTION public.evo_engineering_runtime_ready() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.evo_engineering_runtime_ready() TO service_role;
+
+
+CREATE OR REPLACE FUNCTION public.evo_get_engineering_task_lease_history(p_task_id text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, private, auth
+AS $$
+DECLARE v_events jsonb;
+BEGIN
+  IF coalesce(auth.role(), '') <> 'service_role' THEN
+    RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
+  END IF;
+  IF p_task_id IS NULL OR p_task_id !~ '^[a-z0-9][a-z0-9-]{7,63}$' THEN
+    RAISE EXCEPTION 'invalid engineering task ID' USING ERRCODE = '22023';
+  END IF;
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'event_type', event_type, 'worker', worker,
+    'lease_expires_at', lease_expires_at, 'created_at', created_at
+  ) ORDER BY id), '[]'::jsonb)
+  INTO v_events
+  FROM private.evo_engineering_task_lease_events
+  WHERE task_id = p_task_id;
+  RETURN jsonb_build_object('complete', true, 'events', v_events);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.evo_get_engineering_task_lease_history(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.evo_get_engineering_task_lease_history(text) TO service_role;
+
