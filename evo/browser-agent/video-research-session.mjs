@@ -75,7 +75,8 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
   const observations = Array.isArray(analysis?.analysis?.visualObservations)
     ? analysis.analysis.visualObservations
     : [];
-  const analyzedFrames = analysis?.status === "analyzed" && analysis?.mode === "frames_only_cloudflare" &&
+  const analyzedFrames = analysis?.status === "analyzed" &&
+    ["frames_only_cloudflare", "frames_and_transcript"].includes(analysis?.mode) &&
     observations.length === frames.length && frames.length > 0;
   const transcriptSegments = transcripts.flatMap(transcript =>
     (transcript.segments || []).map(segment => ({
