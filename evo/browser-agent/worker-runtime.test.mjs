@@ -2,8 +2,35 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_WORKER_RUNTIME_MS, MIN_WORKER_RUNTIME_MS, MAX_WORKER_RUNTIME_MS,
-  WORKER_COMMAND_RESERVE_MS, getWorkerRuntimeMs, shouldStopBeforeClaim, startCommandLeaseHeartbeat
+  WORKER_COMMAND_RESERVE_MS, getDmpRuntimeReadiness, getWorkerRuntimeMs, shouldStopBeforeClaim, startCommandLeaseHeartbeat
 } from "./worker-runtime.mjs";
+
+
+test("DMP readiness reports every closed gate and enables only when all three are true", () => {
+  const disabled = getDmpRuntimeReadiness({});
+  assert.deepEqual(disabled, {
+    requested: false, migrationVerified: false, independentBackupVerified: false,
+    enabled: false,
+    blockedBy: ["runtime_not_enabled", "migration_not_verified", "independent_backup_not_verified"]
+  });
+  const migrationMissing = getDmpRuntimeReadiness({
+    ASTRION_EVO_DMP_ENABLED: "true",
+    ASTRION_DMP_BACKUP_VERIFIED: "true"
+  });
+  assert.deepEqual(migrationMissing.blockedBy, ["migration_not_verified"]);
+  const backupMissing = getDmpRuntimeReadiness({
+    ASTRION_EVO_DMP_ENABLED: "true",
+    ASTRION_DMP_MIGRATION_VERIFIED: "true"
+  });
+  assert.deepEqual(backupMissing.blockedBy, ["independent_backup_not_verified"]);
+  const ready = getDmpRuntimeReadiness({
+    ASTRION_EVO_DMP_ENABLED: "true",
+    ASTRION_DMP_MIGRATION_VERIFIED: "true",
+    ASTRION_DMP_BACKUP_VERIFIED: "true"
+  });
+  assert.equal(ready.enabled, true);
+  assert.deepEqual(ready.blockedBy, []);
+});
 
 test("worker runtime uses a safe default and clamps configured limits", () => {
   assert.equal(getWorkerRuntimeMs(undefined), DEFAULT_WORKER_RUNTIME_MS);
