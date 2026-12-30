@@ -181,7 +181,7 @@ export async function runResearchSession({
           contentType,
           contentMode: isHtml ? "html" : "text",
           discoveredFrom: next.source,
-          discoveredBySearchEngine: next.searchEngine || null,
+          discoveredBySearchEngine: searchEngine || null,
           discoveredByLinkText: next.anchorText || null,
           discoveredLinks: snapshot.links.slice(0, 80).map(link => ({ text: String(link.text || "").slice(0, 160), url: String(link.url || "").slice(0, 2048) }))
         };
