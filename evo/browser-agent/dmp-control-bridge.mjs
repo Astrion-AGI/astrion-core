@@ -15,7 +15,7 @@ function text(value, label, max = 1000) {
 }
 function validateDescriptor(value, label) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("DMP " + label + " descriptor is required.");
-  const common = ["sprintTaskId", "objective", "kind", "context"];
+  const common = ["sprintTaskId", "objective", "kind", "context", "dependencies"];
   const kind = value.kind ?? (value.domain === "racing" ? "racing_task" : value.domain === "product" ? "product_task" : "engineering_task");
   if (!["engineering_task", "product_task", "racing_task", "research_task", "browser_task"].includes(kind)) {
     throw new Error("DMP " + label + " task kind is not supported.");
@@ -23,6 +23,8 @@ function validateDescriptor(value, label) {
   if (!ID.test(value.sprintTaskId || "")) throw new Error("DMP " + label + " requires a stable sprint task ID.");
   const objective = text(value.objective, label + " objective");
   const context = value.context === undefined ? "" : text(value.context, label + " context", 2500);
+  const dependencies = value.dependencies ?? [];
+  if (!Array.isArray(dependencies) || dependencies.length > 4 || new Set(dependencies).size !== dependencies.length || dependencies.some(id => !ID.test(id) || id === value.sprintTaskId)) throw new Error("DMP " + label + " dependencies are invalid.");
   if (kind === "research_task" || kind === "browser_task") {
     const allowed = new Set([...common, ...(kind === "research_task" ? ["urls"] : ["url"])]);
     if (Object.keys(value).some(key => !allowed.has(key))) throw new Error("DMP " + label + " browser descriptor contains unsupported fields.");
@@ -35,7 +37,7 @@ function validateDescriptor(value, label) {
         new Set(urls).size !== urls.length) {
       throw new Error("DMP " + label + " requires 1–5 unique public HTTPS URL(s).");
     }
-    return { sprintTaskId: value.sprintTaskId, objective, kind, context, urls: [...urls] };
+    return { sprintTaskId: value.sprintTaskId, objective, kind, context, dependencies: [...dependencies], urls: [...urls] };
   }
 
   const allowed = new Set([...common, "engineeringTaskId", "repository", "baseRef", "domain", "paths", "evidence", "suite"]);
@@ -69,7 +71,7 @@ function validateDescriptor(value, label) {
   if (!["code-agent", "browser-agent"].includes(value.suite)) throw new Error("DMP " + label + " test suite is invalid.");
   return {
     sprintTaskId: value.sprintTaskId, engineeringTaskId: value.engineeringTaskId, objective, repository, baseRef,
-    domain, kind, paths: [...value.paths], context, evidence: value.evidence ?? [], suite: value.suite
+    domain, kind, paths: [...value.paths], context, evidence: value.evidence ?? [], suite: value.suite, dependencies: [...dependencies]
   };
 }
 
@@ -333,6 +335,8 @@ export function createDmpControlBridge({
             objective: founderTask.objective,
             agentRole: "ORCHESTRATOR",
             kind: founderTask.kind,
+            dependencies: founderTask.dependencies,
+            resourceClaims: founderTask.paths ?? [],
             payload: founderTask.engineeringTaskId ? {
               engineeringTaskId: founderTask.engineeringTaskId,
               domain: founderTask.domain,
@@ -363,6 +367,8 @@ export function createDmpControlBridge({
           taskId: task.sprintTaskId,
           objective: task.objective,
           kind: "engineering_task",
+          dependencies: task.dependencies,
+          resourceClaims: task.paths,
           payload: {
             engineeringTaskId: task.engineeringTaskId,
             domain: task.domain,
