@@ -12,7 +12,7 @@ test("repository migrations map exactly to the live ledger plus seven explicitly
   const actual = (await readdir(migrationDirectory)).filter(name => name.endsWith(".sql")).sort();
   const expectedLive = manifest.live.map(row => row.version + "_" + row.name + ".sql").sort();
   const expected = [...expectedLive, ...manifest.repositoryOnly].sort();
-  assert.equal(manifest.live.length, 30);
+  assert.equal(manifest.live.length, 36);
   assert.deepEqual(actual, expected);
   assert.equal(manifest.repositoryOnly.length, 7);
   assert.ok(manifest.repositoryOnly.includes("20261229100000_restore_authenticated_private_schema_usage.sql"));
