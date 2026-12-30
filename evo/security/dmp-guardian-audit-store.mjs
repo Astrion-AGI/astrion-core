@@ -45,6 +45,9 @@ export class SupabaseDmpGuardianAuditStore {
         accept: "application/json"
       },
       body,
+      // Never forward the audit credential or record data through a redirect.
+      // The configured Supabase HTTPS RPC origin must answer directly.
+      redirect: "error",
       signal: AbortSignal.timeout(15_000)
     });
     if (!response.ok) {
