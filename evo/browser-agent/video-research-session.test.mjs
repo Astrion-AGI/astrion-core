@@ -24,7 +24,12 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
   assert.equal(complete.analyzedFrameCount, 2);
   assert.match(complete.text, /\[2\.50s\].*blue car/);
   assert.match(complete.text, /\[5\.00s\].*inside kerb/);
-  assert.ok(complete.text.indexOf("[Transcript 1.00s") < complete.text.indexOf("[Transcript 4.00s"));
+  assert.ok(complete.text.indexOf("[1.00s] Transcript") < complete.text.indexOf("[2.50s] Visual"));
+  assert.ok(complete.text.indexOf("[2.50s] Visual") < complete.text.indexOf("[4.00s] Transcript"));
+  assert.deepEqual(complete.timeline.map(event => event.type), ["transcript", "visual", "transcript", "visual"]);
+  const transcriptOnly = buildFrameLecture({ videos, transcripts });
+  assert.equal(transcriptOnly.status, "transcript_only");
+  assert.equal(transcriptOnly.frameCount, 0);
   const partial = buildFrameLecture({ videos, frames, analysis: { status: "analyzed", mode: "frames_only_cloudflare", analysis: { visualObservations: ["Only one observation."] } } });
   assert.equal(partial.status, "partial");
   assert.equal(partial.analyzedFrameCount, 0);
