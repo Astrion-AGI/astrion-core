@@ -4,6 +4,18 @@ on:
   pull_request:
     branches: [main, feat/dmp-runtime-foundation]
     paths:
+      - "evo/code-agent/engineering-store.mjs"
+      - "evo/code-agent/engineering-store.test.mjs"
+      - "evo/code-agent/engineering-lease.mjs"
+      - "evo/code-agent/engineering-lease.test.mjs"
+      - "evo/code-agent/hosted-engineering-executor.mjs"
+      - "evo/code-agent/hosted-engineering-executor.test.mjs"
+      - "evo/code-agent/hosted-engineering-worker.mjs"
+      - "evo/code-agent/hosted-engineering-worker.test.mjs"
+      - "evo/code-agent/recovery-supervisor.mjs"
+      - "evo/code-agent/recovery-supervisor.test.mjs"
+      - "evo/code-agent/continuum-ledger.test.mjs"
+      - "evo/code-agent/HOSTED_ENGINEERING_RECOVERY.md"
       - "evo/code-agent/dual-mission-runtime.mjs"
       - "evo/code-agent/dual-mission-runtime.test.mjs"
       - "evo/code-agent/dual-mission-store.mjs"
@@ -143,6 +155,11 @@ jobs:
         run: |
           node --check evo/browser-agent/control-worker.mjs
           node --check evo/browser-agent/worker-supervisor.mjs
+          node --check evo/code-agent/engineering-store.mjs
+          node --check evo/code-agent/engineering-lease.mjs
+          node --check evo/code-agent/hosted-engineering-executor.mjs
+          node --check evo/code-agent/hosted-engineering-worker.mjs
+          node --check evo/code-agent/recovery-supervisor.mjs
       - name: Syntax-check durable Guardian receipt recovery
         run: |
           node --check evo/security/dmp-guardian.mjs
@@ -155,4 +172,4 @@ jobs:
           node --check evo/code-agent/dual-mission-runtime.mjs
           node --check evo/code-agent/dual-mission-worker.mjs
       - name: Run DMP runtime and recovery tests
-        run: node --test evo/code-agent/dmp-live-migration-ledger.test.mjs evo/code-agent/dual-mission-runtime.test.mjs evo/code-agent/dual-mission-store.test.mjs evo/code-agent/dual-mission-migration-contract.test.mjs evo/code-agent/dual-mission-worker.test.mjs evo/code-agent/astrion-agent-registry.test.mjs evo/security/dmp-guardian.test.mjs evo/security/dmp-guardian-process.test.mjs evo/security/dmp-guardian-audit-store.test.mjs evo/security/agent-sentry.test.mjs evo/security/sentry-worker-health.test.mjs evo/browser-agent/dmp-control-bridge.test.mjs evo/browser-agent/control-protocol.test.mjs evo/browser-agent/multi-ai-coordinator.test.mjs
+        run: node --test node --test evo/code-agent/engineering-store.test.mjs evo/code-agent/engineering-lease.test.mjs evo/code-agent/hosted-engineering-executor.test.mjs evo/code-agent/hosted-engineering-worker.test.mjs evo/code-agent/recovery-supervisor.test.mjs evo/code-agent/continuum-ledger.test.mjs evo/code-agent/dmp-live-migration-ledger.test.mjs evo/code-agent/dual-mission-runtime.test.mjs evo/code-agent/dual-mission-store.test.mjs evo/code-agent/dual-mission-migration-contract.test.mjs evo/code-agent/dual-mission-worker.test.mjs evo/code-agent/astrion-agent-registry.test.mjs evo/security/dmp-guardian.test.mjs evo/security/dmp-guardian-process.test.mjs evo/security/dmp-guardian-audit-store.test.mjs evo/security/agent-sentry.test.mjs evo/security/sentry-worker-health.test.mjs evo/browser-agent/dmp-control-bridge.test.mjs evo/browser-agent/control-protocol.test.mjs evo/browser-agent/multi-ai-coordinator.test.mjs
