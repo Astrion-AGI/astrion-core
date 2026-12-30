@@ -54,7 +54,13 @@ export async function processOneLeasedEngineeringTask({
   }
 
 
-  const leaseHistory = await store.getLeaseHistory(taskId);
+  let leaseHistory;
+  try {
+    leaseHistory = await store.getLeaseHistory(taskId);
+  } catch (error) {
+    await store.release(taskId, workerId, claim.lease_token).catch(() => false);
+    throw error;
+  }
   const recovery = assessRecovery({
     task: stored.snapshot,
     lease: null,
