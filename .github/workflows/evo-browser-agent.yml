@@ -12,6 +12,7 @@ on:
       - feat/evo-browser-final-hardening
     paths:
       - "evo/browser-agent/**"
+      - "evo/browser-extension/**"
       - ".github/workflows/evo-browser-agent.yml"
       - ".github/workflows/evo-remote-browser-worker.yml"
       - ".devcontainer/**"
