@@ -16,12 +16,22 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
   const complete = buildFrameLecture({
     videos, transcripts, frames,
     analysis: { status: "analyzed", mode: "frames_only_cloudflare", analysis: {
-      visualObservations: ["A blue car approaches a right-hand corner.", "The car is now positioned near the inside kerb."]
+      summary: "The sample shows a racing car approaching and negotiating a right-hand corner.",
+      visualObservations: ["A blue car approaches a right-hand corner.", "The car is now positioned near the inside kerb."],
+      gameplayObservations: ["The car changes lateral position before the apex."],
+      originalDesignLessons: ["Use clear kerb contrast to improve corner readability."],
+      hypotheses: [{ claim: "Kerb contrast improves turn-in readability.", reasoning: "The kerb remains visually distinct.", evidence: ["frame-1 at 2.50s"], confidence: "medium" }],
+      experimentProposals: [{ title: "Kerb contrast A/B", change: "Increase kerb contrast.", control: "Current kerb material.", metric: "Corner-entry error rate.", acceptanceCriteria: ["Error rate falls by 5%"] }]
     } }
   });
   assert.equal(complete.status, "complete_for_samples");
   assert.equal(complete.coverage, "bounded_frame_samples");
   assert.match(complete.text, /full video is not verified/);
+  assert.match(complete.text, /Lecture summary/);
+  assert.match(complete.text, /Gameplay observations/);
+  assert.match(complete.text, /Original design lessons/);
+  assert.match(complete.text, /Hypotheses \(unverified\)/);
+  assert.match(complete.text, /Proposed experiments \(not results\)/);
   assert.equal(complete.frameCount, 2);
   assert.equal(complete.analyzedFrameCount, 2);
   const combinedVision = buildFrameLecture({
