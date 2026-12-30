@@ -278,12 +278,32 @@ export function createDmpControlBridge({
     };
   }
 
+  const missionBPolicies = {
+    "evo-orchestrator": { suite: "code-agent", paths: ["evo/code-agent/engineering-orchestrator.mjs", "evo/code-agent/dual-mission-worker.mjs"] },
+    "data-factory": { suite: "browser-agent", paths: ["evo/browser-agent/data-factory.mjs", "evo/browser-agent/research-session.mjs"] },
+    "kse": { suite: "code-agent", paths: ["evo/code-agent/knowledge-skill-engine.mjs", "evo/code-agent/astrion-agent-registry.mjs"] },
+    "vie": { suite: "browser-agent", paths: ["evo/browser-agent/video-research-session.mjs", "evo/browser-agent/video-research.mjs"] }
+  };
+  const missionBHandler = (key, policy) => async (task, context) => {
+    const payload = task.payload ?? {};
+    const requestedPaths = Array.isArray(payload.paths) ? [...payload.paths].sort() : [];
+    const allowedPaths = [...policy.paths].sort();
+    if (payload.workstreamKey !== key || payload.domain !== "engineering" ||
+        payload.suite !== policy.suite || requestedPaths.length !== allowedPaths.length ||
+        requestedPaths.some((path, index) => path !== allowedPaths[index])) {
+      throw new Error("Mission-B " + key + " handler rejected a task outside its registered capability scope.");
+    }
+    return handleEngineeringTask(task, context);
+  };
   const handlers = {
     engineering_task: handleEngineeringTask,
     product_task: (task, context) => handleEngineeringTask(task, context),
     racing_task: (task, context) => handleEngineeringTask(task, context),
     research_task: handleReadOnlyBrowserTask,
-    browser_task: handleReadOnlyBrowserTask
+    browser_task: handleReadOnlyBrowserTask,
+    ...Object.fromEntries(Object.entries(missionBPolicies).map(([key, policy]) => [
+      "workstream:" + key, missionBHandler(key, policy)
+    ]))
   };
 
   async function makeWorker(owner = ownerId) {
