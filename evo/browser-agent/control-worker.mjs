@@ -14,7 +14,7 @@ import { validateCodeTask } from "../code-agent/write-policy.mjs";
 import { extractReviewExcerpts } from "../code-agent/source-excerpts.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, assertReviewedArtifactBinding, summarizeEngineeringTaskResearch } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
-import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc, startCommandLeaseHeartbeat, getDmpRuntimeReadiness } from "./worker-runtime.mjs";
+import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc, startCommandLeaseHeartbeat, getDmpRuntimeReadiness, getWorkerBrowserPresence } from "./worker-runtime.mjs";
 import { startWorkerHeartbeat } from "./worker-heartbeat.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
@@ -706,7 +706,7 @@ const stopPresenceHeartbeat = startWorkerHeartbeat({
     p_worker_kind: workerKind,
     p_instance_id: instanceId,
     p_status: status,
-    p_details: { ...details, pid: process.pid, browserOnline: (await health()).online }
+    p_details: { ...details, pid: process.pid, ...getWorkerBrowserPresence({ workerKind, localBrowserOnline: (await health()).online, codespaceProvisioningOutcome: process.env.ASTRION_CODESPACE_BROWSER_PROVISIONING_OUTCOME }) }
   }),
   onError: error => console.error("E.V.O. worker presence heartbeat failed:", String(error?.message || error).slice(0, 200))
 });
