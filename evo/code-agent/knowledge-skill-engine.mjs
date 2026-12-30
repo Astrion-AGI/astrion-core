@@ -127,14 +127,13 @@ export function reviewKnowledgeSkillProposal(proposal, {
   reviewerId, verdict, reviewedAt = new Date().toISOString(),
   expectedProposalSha256, guardianReceipt, verifyGuardianReceipt
 } = {}) {
-  if (!proposal || proposal.status !== "proposed" || proposal.executionAllowed !== false ||
-      !HASH.test(proposal.proposalSha256 || "") || proposal.proposalSha256 !== expectedProposalSha256) {
+  if (!verifyKnowledgeSkillProposal(proposal) || proposal.proposalSha256 !== expectedProposalSha256) {
     throw new Error("KSE review requires the unchanged, integrity-checked proposed skill.");
   }
   const reviewer = required(reviewerId, "KSE reviewer", 128);
   if (reviewer === proposal.createdBy) throw new Error("KSE review must be independent of the proposal author.");
   if (!["approve_for_owner_review", "reject"].includes(verdict)) throw new Error("KSE review verdict is invalid.");
-  if (!guardianReceipt || typeof verifyGuardianReceipt !== "function" ||
+  if (!guardianReceipt || !HASH.test(guardianReceipt.receiptSha256 || "") || typeof verifyGuardianReceipt !== "function" ||
       verifyGuardianReceipt(guardianReceipt, {
         proposalSha256: proposal.proposalSha256, reviewerId: reviewer, verdict
       }) !== true) {
