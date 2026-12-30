@@ -54,6 +54,12 @@ export class DualMissionSprintStore {
     return response.json();
   }
 
+  async probe() {
+    const rows = await this.listActive(1);
+    if (!Array.isArray(rows)) throw new Error("DMP sprint schema preflight returned an invalid result.");
+    return { available: true, activeRowsObserved: rows.length };
+  }
+
   async create(snapshot) {
     if (!snapshot || snapshot.schemaVersion !== 1 || snapshot.revision !== 0 ||
         !ID.test(snapshot.sprintId || "") || !UUID.test(snapshot.ownerId || "") ||
