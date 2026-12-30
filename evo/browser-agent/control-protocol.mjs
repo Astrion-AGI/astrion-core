@@ -106,6 +106,9 @@ export function validateControlCommand(row) {
         }
         return { ...task, kind, domain, paths: [...paths], dependencies: [...dependencies] };
       };
+      if (payload.agentImprovements !== undefined && !Array.isArray(payload.agentImprovements)) {
+        throw new Error("DMP agentImprovements must be an array of four bounded descriptors.");
+      }
       const hasMissionBPlan = payload.agentImprovementPlan === "mission_b_default";
       if (payload.agentImprovementPlan !== undefined && !hasMissionBPlan) {
         throw new Error("DMP start accepts only the registered mission_b_default workstream plan.");
