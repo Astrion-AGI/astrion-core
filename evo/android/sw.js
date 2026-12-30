@@ -70,8 +70,8 @@ async function receiveAndroidEvidence(request){
   const target=new URL("./",self.registration.scope);
   target.searchParams.set("sharedFiles","1");
   return Response.redirect(target.href,303);
- }catch{
-  return shareRedirect(request.url,"storage");
+ }catch(error){
+  return shareRedirect(request.url,error?.message?.includes("capacity reached")?"storage-quota":"storage");
  }
 }
 
