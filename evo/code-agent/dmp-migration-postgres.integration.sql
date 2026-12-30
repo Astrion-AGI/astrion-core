@@ -370,6 +370,7 @@ DECLARE
   v_open jsonb;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','service_role',true);
+  PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
   IF NOT public.evo_record_continuum_event(
     'continuum-test-run-0001','hosted_controller','started',
     jsonb_build_object('startCriteria','integration test start','enduranceChallenge',false)
@@ -428,6 +429,7 @@ SET ROLE authenticated;
 DO $continuum_denial$
 BEGIN
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated"}',true);
   BEGIN
     PERFORM public.evo_record_continuum_event(
       'continuum-auth-denial','hosted_controller','started','{}'::jsonb
