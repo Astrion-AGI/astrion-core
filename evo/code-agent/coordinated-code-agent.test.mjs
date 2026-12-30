@@ -75,8 +75,12 @@ function mockFetch(reviewOverrides = {}, groqProposal = proposal, planner = engi
     fetchImpl: async (url, options) => {
       const host = new URL(url).hostname;
       calls.push({ host, body: JSON.parse(options.body) });
+      const system = options.body ? JSON.parse(options.body).messages[0].content : "";
       if (host === "api.groq.com") {
-        const system = options.body ? JSON.parse(options.body).messages[0].content : "";
+        return response(system.includes("engineering task planner") ? planner : groqProposal);
+      }
+      if (host === "api.cloudflare.com" &&
+          (system.includes("engineering task planner") || system.includes("autonomous software engineering assistant"))) {
         return response(system.includes("engineering task planner") ? planner : groqProposal);
       }
       const output = { ...approvedReview, ...(reviewOverrides[host] || {}) };
@@ -392,6 +396,56 @@ test("an unconfigured reviewer does not block other configured providers from co
     assert.equal(mock.calls.some(call => call.host === "openrouter.ai"), false);
     assert.equal(record.authority.mayApprove, false);
     assert.throws(() => attachReviewedProposal(planningTask(), record, { actor: "evo-worker" }), /Only a unanimous/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("confirmed Cloudflare free tier can power coordinated planning and code generation", async () => {
+  const { dir, store } = await makeStore();
+  const mock = mockFetch();
+  const cloudflareEnv = { ...env, ASTRION_EVO_CODE_PROVIDER: "cloudflare" };
+  try {
+    const record = await generateReviewedCodeProposal({
+      task: {
+        domain: "engineering",
+        objective: "Add a guarded visual fallback for VIE frame analysis.",
+        context: "Use the existing Cloudflare free-tier model only when explicitly confirmed.",
+        evidence: ["OpenRouter free vision returned HTTP 429 after VIE captured twelve timestamped Asphalt frames."]
+      },
+      sourceSnapshot: snapshot(), env: cloudflareEnv, store, fetchImpl: mock.fetchImpl
+    });
+    const codeCalls = mock.calls.filter(call => call.host === "api.cloudflare.com" &&
+      (call.body.messages[0].content.includes("engineering task planner") ||
+       call.body.messages[0].content.includes("autonomous software engineering assistant")));
+    assert.equal(codeCalls.length, 2, "Cloudflare must handle both the engineering plan and code proposal");
+    assert.equal(codeCalls.every(call => call.body.model === "@cf/zai-org/glm-4.7-flash"), true);
+    assert.equal(mock.calls.some(call => call.host === "api.groq.com"), false);
+    assert.equal(record.status, "reviewed_pending_owner");
+    assert.equal(record.authority.mayWriteFiles, false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("coordinated code generation falls back to Groq when Cloudflare free-tier confirmation is absent", async () => {
+  const { dir, store } = await makeStore();
+  const mock = mockFetch();
+  const cloudflareUnconfirmed = {
+    ...env,
+    ASTRION_EVO_CODE_PROVIDER: "cloudflare",
+    ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false"
+  };
+  try {
+    const record = await generateReviewedCodeProposal({
+      task: { domain: "engineering", objective: "Add a guarded visual fallback for VIE frame analysis." },
+      sourceSnapshot: snapshot(), env: cloudflareUnconfirmed, store, fetchImpl: mock.fetchImpl
+    });
+    assert.equal(mock.calls.filter(call => call.host === "api.groq.com").length, 2);
+    assert.equal(mock.calls.filter(call => call.host === "api.cloudflare.com").length, 0,
+      "unconfirmed Cloudflare must not be called as a code provider or reviewer");
+    assert.equal(record.status, "reviewed_pending_owner");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
