@@ -118,7 +118,7 @@ export function createKnowledgeSkillProposal({
 
 export function reviewKnowledgeSkillProposal(proposal, {
   reviewerId, verdict, reviewedAt = new Date().toISOString(),
-  expectedProposalSha256
+  expectedProposalSha256, guardianReceipt, verifyGuardianReceipt
 } = {}) {
   if (!proposal || proposal.status !== "proposed" || proposal.executionAllowed !== false ||
       !HASH.test(proposal.proposalSha256 || "") || proposal.proposalSha256 !== expectedProposalSha256) {
@@ -127,12 +127,19 @@ export function reviewKnowledgeSkillProposal(proposal, {
   const reviewer = required(reviewerId, "KSE reviewer", 128);
   if (reviewer === proposal.createdBy) throw new Error("KSE review must be independent of the proposal author.");
   if (!["approve_for_owner_review", "reject"].includes(verdict)) throw new Error("KSE review verdict is invalid.");
+  if (!guardianReceipt || typeof verifyGuardianReceipt !== "function" ||
+      verifyGuardianReceipt(guardianReceipt, {
+        proposalSha256: proposal.proposalSha256, reviewerId: reviewer, verdict
+      }) !== true) {
+    throw new Error("KSE requires a verified independent GUARDIAN receipt bound to this proposal and verdict.");
+  }
   const timestamp = new Date(reviewedAt);
   if (!Number.isFinite(timestamp.getTime())) throw new Error("KSE review timestamp is invalid.");
   const review = {
     proposalSha256: proposal.proposalSha256,
     reviewerId: reviewer,
     verdict,
+    guardianReceiptSha256: guardianReceipt.receiptSha256,
     reviewedAt: timestamp.toISOString(),
     status: verdict === "reject" ? "rejected" : "awaiting_owner_approval",
     executionAllowed: false
