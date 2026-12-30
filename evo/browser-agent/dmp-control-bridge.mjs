@@ -417,6 +417,9 @@ export function createDmpControlBridge({
         agentImprovementSelection: row.snapshot.agentImprovementSelection,
         tasks: row.snapshot.tasks.map(task => ({
           taskId: task.taskId,
+          objective: task.objective,
+          engineeringTaskId: task.payload?.engineeringTaskId ?? null,
+          resourceClaims: task.resourceClaims ?? [],
           track: task.track,
           agentRole: task.agentRole,
           kind: task.kind,
