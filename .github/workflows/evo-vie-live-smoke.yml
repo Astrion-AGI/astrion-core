@@ -42,7 +42,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run VIE unit and regression tests
         run: npm test
-      - name: Test real public YouTube playback and evidence capture
+      - name: Attempt real YouTube playback (platform verification is an explicit safe skip)
         env:
           ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.youtube.com/watch?v=B3PyUUN703A' }}
           ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: ${{ github.event_name == 'push' }}
