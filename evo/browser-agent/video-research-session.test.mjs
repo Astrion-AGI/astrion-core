@@ -70,6 +70,35 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
   assert.equal(buildFrameLecture({ videos }).status, "no_frames");
 });
 
+
+test("builds a user-screen-capture lecture with capture offsets and claimed source provenance", () => {
+  const videoUrl = "https://www.youtube.com/watch?v=abcDEF12345";
+  const frames = [{
+    videoUrl, videoTitle: "User-shared browser tab", timeSeconds: 3,
+    timestampKind: "capture_offset", width: 320, height: 180, sha256: "c".repeat(64)
+  }];
+  const videos = [{
+    url: videoUrl, title: "User-shared browser tab", frameCaptureMode: "user_screen_capture",
+    timestampKind: "capture_offset", captureSecondsObserved: 3, frameTimestamps: [3],
+    sourceUrlVerification: "user_supplied_not_independently_matched_to_shared_tab"
+  }];
+  const lecture = buildFrameLecture({
+    videos, frames,
+    analysis: { status: "analyzed", mode: "frames_only_cloudflare", analysis: {
+      summary: "A racing scene is visible.",
+      visualObservations: ["A car is visible on a track."]
+    } }
+  });
+  assert.equal(lecture.status, "complete_for_samples");
+  assert.equal(lecture.coverage, "bounded_frame_samples");
+  assert.match(lecture.text, /user-controlled screen capture=3\.00s/);
+  assert.match(lecture.text, /capture offsets 3\.00s/);
+  assert.match(lecture.text, /source-player time=not independently verified/);
+  assert.match(lecture.text, /URL supplied by user; shared tab not independently matched/);
+  assert.match(lecture.text, /\[capture \+3\.00s\] AI visual observation/);
+  assert.doesNotMatch(lecture.text, /playback=playback_observed/);
+});
+
 test("rejects malformed, undersized, paused and dimensionless frame screenshots", () => {
   const validBytes = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(494, 0x11), Buffer.from([0xff, 0xd9])]);
   const validState = { readyState: 4, width: 1280, height: 720, paused: false, currentTime: 2.5, framePresented: true, presentedFrames: 1, mediaTime: 2.5 };
