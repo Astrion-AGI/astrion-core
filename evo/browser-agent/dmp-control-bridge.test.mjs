@@ -138,6 +138,33 @@ test("runs four independently tracked Mission-B workstreams alongside founder de
   assert.equal(persisted.snapshot.maxConcurrency, 5);
 });
 
+test("serializes overlapping file claims while running independent workstreams concurrently", async () => {
+  const { bridge } = fixture();
+  const sharedPath = "evo/code-agent/engineering-orchestrator.mjs";
+  const workstreams = [
+    descriptor("evo-resource", "Advance E.V.O.", { paths: [sharedPath] }),
+    descriptor("data-resource", "Build Data Factory.", { paths: [sharedPath] }),
+    descriptor("kse-resource", "Develop KSE.", { paths: ["evo/code-agent/astrion-agent-registry.mjs"] }),
+    descriptor("vie-resource", "Complete VIE.", { paths: ["evo/browser-agent/video-research-session.mjs"] })
+  ];
+  const result = await bridge.start({
+    sprintId: "dmp-resource-conflict-001",
+    founderMissionId: "dmp-resource-founder-001",
+    agentImprovementMissionId: "dmp-resource-agent-001",
+    founder: descriptor("founder-resource", "Founder delivery.", { paths: ["evo/code-agent/dual-mission-runtime.mjs"] }),
+    agentImprovements: workstreams,
+    maxConcurrency: 5
+  });
+  assert.equal(result.result.claimed, 4);
+  const status = await bridge.status("dmp-resource-conflict-001");
+  const first = status.tasks.find(task => task.taskId === workstreams[0].sprintTaskId);
+  const conflicting = status.tasks.find(task => task.taskId === workstreams[1].sprintTaskId);
+  assert.equal(first.status, "checkpointed");
+  assert.equal(conflicting.status, "queued");
+  assert.deepEqual(first.resourceClaims, [sharedPath]);
+  assert.deepEqual(conflicting.resourceClaims, [sharedPath]);
+});
+
 test("preserves founder dependencies and per-task file resource claims through DMP", async () => {
   const { bridge, sprintStore } = fixture();
   const improvement = descriptor("agent-dependency", "Prepare the dependency artifact.");
