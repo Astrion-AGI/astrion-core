@@ -64,6 +64,13 @@ jobs:
             echo "Tampered bundle was incorrectly accepted." >&2
             exit 1
           fi
+          cp "$bundle" "$RUNNER_TEMP/tampered-manifest.bundle"
+          cp "$manifest" "$RUNNER_TEMP/tampered-manifest.bundle.manifest.json"
+          node -e 'const fs=require("node:fs"); const p=process.argv[1]; const m=JSON.parse(fs.readFileSync(p,"utf8")); m.commit="f".repeat(40); fs.writeFileSync(p,JSON.stringify(m));' "$RUNNER_TEMP/tampered-manifest.bundle.manifest.json"
+          if bash scripts/guardian/verify-git-checkpoint.sh "$RUNNER_TEMP/tampered-manifest.bundle"; then
+            echo "Manifest claiming an absent head commit was incorrectly accepted." >&2
+            exit 1
+          fi
       - name: Refuse dirty and in-repository checkpoints
         shell: bash
         run: |
