@@ -216,7 +216,7 @@ test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with f
         ok: true,
         status: 200,
         async json() {
-          return { success: true, result: { response: "A racing car is visible on a paved circuit; the HUD appears near the top of the frame." } };
+          return { success: true, result: { answer: "A racing car is visible on a paved circuit; the HUD appears near the top of the frame." } };
         }
       };
     }
@@ -318,7 +318,7 @@ test("Cloudflare can run when OpenRouter is not configured, but still requires i
       assert.match(url, /api\.cloudflare\.com/);
       const body = JSON.parse(options.body);
       assert.equal(body.task, "query");
-      return { ok: true, status: 200, async json() { return { success: true, result: { response: "A vehicle is visible on a race track." } }; } };
+      return { ok: true, status: 200, async json() { return { success: true, result: { answer: "A vehicle is visible on a race track." } }; } };
     }
   });
   assert.equal(result.status, "analyzed");
