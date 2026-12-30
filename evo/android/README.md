@@ -23,5 +23,7 @@ Serve this directory over HTTPS, open it in Chrome on Android and use Chrome's i
 - No AI model analysis is performed by this PWA.
 - captureOffsetMs is a monotonic offset from the Android capture session, not a verified YouTube player timestamp.
 - The manifest explicitly sets sourcePlayerTimeVerified=false.
+- SHA-256 checks establish that each received JPEG matches the hash in the accompanying manifest; the manifest is not signed, so this is package-integrity checking, not cryptographic proof of capture origin or tamper-proof provenance.
+- Width and height are validated as bounded manifest claims; the PWA does not independently decode JPEG dimensions or authenticate the native capture app.
 - Captures may include notifications or other visible screen content; close sensitive apps first.
 - No audio capture, DRM bypass, YouTube sign-in bypass, cookie access or background surveillance.
