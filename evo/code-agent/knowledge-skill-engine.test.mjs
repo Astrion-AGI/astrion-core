@@ -1,6 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createKnowledgeSourceRecord, createKnowledgeSkillProposal, reviewKnowledgeSkillProposal, createKnowledgeSkillRepository, verifyKnowledgeSkillProposal, verifyKnowledgeSkillReview } from "./knowledge-skill-engine.mjs";
+
+function canonicalJson(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (value && typeof value === "object") return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + canonicalJson(value[key])).join(",") + "}";
+  return JSON.stringify(value);
+}
+function hash(value) { return createHash("sha256").update(value, "utf8").digest("hex"); }
+function dataFactorySource() {
+  const content = "Evidence collected by the Data Factory.";
+  const payload = {
+    schemaVersion: 1, recordId: "evidence-factory-001",
+    sourceUrl: "https://example.org/data-factory", sourceTitle: "Data Factory evidence",
+    collectedAt: "2026-12-30T09:00:00.000Z", collectorId: "astrion-evo-browser-research",
+    contentType: "text/html", license: "unknown", metadata: { language: "en" }, content,
+    contentSha256: hash(content)
+  };
+  return { ...payload, recordSha256: hash(canonicalJson(payload)) };
+}
 
 const source = createKnowledgeSourceRecord({
   sourceId: "evidence-source-001", uri: "https://example.org/engineering",
@@ -33,6 +52,27 @@ test("creates standalone public knowledge-source records and rejects private URL
     sourceId: "knowledge-source-002", uri: "https://127.0.0.1/private",
     title: "Private", content: "x", capturedBy: "data-factory"
   }), /public HTTPS/);
+});
+
+test("accepts Data Factory records only when their content and canonical record hashes verify", () => {
+  const evidence = dataFactorySource();
+  const item = createKnowledgeSkillProposal({
+    skillId: "skill-data-factory-001", title: "Research evidence synthesis",
+    objective: "Build a traceable synthesis from validated research records.",
+    role: "analyst", steps: ["Read evidence.", "Trace claims to sources."],
+    verification: "Every claim links to a verified record.", rollback: "Keep as inactive proposal.",
+    sourceIds: [evidence.recordId], sources: [evidence], createdBy: "founder-owner",
+    createdAt: "2026-12-30T10:00:00.000Z"
+  });
+  assert.equal(item.sourceEvidence[0].sourceId, evidence.recordId);
+  assert.equal(item.sourceEvidence[0].recordSha256, evidence.recordSha256);
+  assert.throws(() => createKnowledgeSkillProposal({
+    skillId: "skill-data-factory-002", title: "Invalid evidence",
+    objective: "Test tamper rejection.", role: "analyst",
+    steps: ["Use source."], verification: "Verify.", rollback: "Do not activate.",
+    sourceIds: [evidence.recordId], sources: [{ ...evidence, content: "tampered" }],
+    createdBy: "founder-owner"
+  }), /integrity-checked knowledge sources/);
 });
 
 test("creates an inactive, provenance-linked skill proposal from Data Factory evidence", () => {
