@@ -104,12 +104,12 @@ Resilience means independently recoverable source, compute, configuration, task 
 
 Every layer must be tracked as **not started**, **in progress**, **implemented**, **tested**, or **verified**. Do not mark a layer complete based only on documentation, successful CI, a mirror push, or an untested backup.
 
-Current status (2026-12-31):
-- Layer 1: in progress — safe GitHub Actions mirror workflow, read-only ref verifier, and owner setup/recovery guide authored on PR #557 branch. Codeberg destination, Actions secrets, first successful sync, and independent restore drill remain outstanding.
-- Layer 2: in progress — Codespaces and hosted CI exist; independent failover not verified.
-- Layer 3: in progress — repository workflows exist; cross-provider reproducibility not verified.
-- Layer 4: in progress — E.V.O. task/checkpoint components exist; cross-environment recovery not verified.
-- Layer 5: not started — independent backup and restore evidence not verified.
+Current status (2026-12-31; evidence refreshed after PR #557 merge):
+- **Layer 1 — in progress; first sync tested successfully.** The Codeberg destination and three GitHub Actions secrets are configured. The post-merge run [52863122808](https://github.com/Astrion-AGI/astrion-core/actions/runs/52863122808) completed successfully: credential preflight, branch/tag push, and remote object-ID verification all passed. Canonical merge commit: `ece3d6e9ec18f5749cd58f9eeb9d238343b2284a`. A clean independent clone/restore drill and recovery-task test remain outstanding; therefore Layer 1 is not yet verified.
+- **Layer 2 — in progress; candidate assessed, failover untested.** Codespaces and hosted CI exist. The workspace continuity plan identifies Google Cloud Shell as the first alternate workspace candidate and DevPod as a portability adapter. No alternate workspace has been launched or admitted; account access, persistence and no-cost constraints must be checked before use.
+- **Layer 3 — in progress; baseline exists, reproducibility not tested across providers.** A Dev Container and lockfile-based project workflows exist, but the current Dev Container still uses mutable image/feature references and installs Playwright during creation. Pinning and two-environment comparison remain.
+- **Layer 4 — in progress; components exist, recovery not demonstrated.** E.V.O. task/checkpoint and hosted-worker components exist. Cross-environment interruption recovery, lease reconciliation and duplicate-side-effect testing remain.
+- **Layer 5 — in progress; procedure documented, no verified backup.** The DMP independent backup/restore runbook exists, but no independent database export, off-provider backup or isolated restore evidence has been recorded.
 
 ## Explicit non-goals
 
