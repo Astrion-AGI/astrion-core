@@ -68,7 +68,18 @@ export function isPlausibleDecodedVideoFrame(bytes, state = {}) {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff ||
       bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) return false;
   return Number(state.readyState) >= 2 && Number(state.width) >= 16 && Number(state.height) >= 16 &&
-    state.paused === false && Number.isFinite(Number(state.currentTime));
+    state.paused === false && Number.isFinite(Number(state.currentTime)) &&
+    state.framePresented === true && Number(state.presentedFrames) >= 1 &&
+    Number.isFinite(Number(state.mediaTime));
+}
+
+export function isVerifiedFramePresentation(signal, previousPresentedFrames = 0, previousMediaTime = 0) {
+  if (!signal || signal.callbackReceived !== true ||
+      !Number.isFinite(Number(signal.presentedFrames)) || Number(signal.presentedFrames) < 1 ||
+      !Number.isFinite(Number(signal.mediaTime))) return false;
+  if (Number(previousPresentedFrames) > 0 && Number(signal.presentedFrames) <= Number(previousPresentedFrames)) return false;
+  if (Number(previousPresentedFrames) > 0 && Number(signal.mediaTime) < Number(previousMediaTime) + 0.2) return false;
+  return true;
 }
 
 export function buildFrameLecture({ videos = [], transcripts = [], frames = [], analysis = null } = {}) {
@@ -272,7 +283,8 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
     seekableCount: Number(video.seekable.length),
     paused: Boolean(video.paused),
     width: Number(video.videoWidth),
-    height: Number(video.videoHeight)
+    height: Number(video.videoHeight),
+    presentedFrames: Number(video.getVideoPlaybackQuality?.().totalVideoFrames || 0)
   }), "state").catch(() => null);
   let state = await readState();
   if (!state) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "video_state_unavailable" } };
@@ -313,6 +325,8 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   const frameIntervalMs = frameLimit > 1 ? Math.max(1500, Math.min(12000, Math.round((Math.max(5, Math.min(60, Number(watchSeconds) || 15)) * 1000) / (frameLimit - 1)))) : 0;
   const startTime = Number((await readState())?.currentTime || 0);
   let lastTime = startTime;
+  let lastPresentedFrames = 0;
+  let lastPresentedMediaTime = startTime;
   for (let index = 0; index < frameLimit; index++) {
     if (index > 0) await page.waitForTimeout?.(frameIntervalMs);
     const current = await readState();
@@ -323,23 +337,33 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       await page.waitForTimeout?.(700);
     }
     try {
-      if (typeof locator.evaluate === "function") {
-        await locator.evaluate(async video => {
-          if (typeof video.requestVideoFrameCallback === "function") {
-            await Promise.race([
-              new Promise(resolve => video.requestVideoFrameCallback(() => resolve())),
-              new Promise(resolve => setTimeout(resolve, 900))
-            ]);
-          }
-        }, "frame");
-      }
+      const frameSignal = await locator.evaluate(async video => {
+        if (typeof video.requestVideoFrameCallback !== "function") return null;
+        return await Promise.race([
+          new Promise(resolve => video.requestVideoFrameCallback((_now, metadata) => resolve({
+            callbackReceived: true,
+            presentedFrames: Number(metadata?.presentedFrames || 0),
+            mediaTime: Number(metadata?.mediaTime)
+          }))),
+          new Promise(resolve => setTimeout(() => resolve(null), 1200))
+        ]);
+      }, "frame").catch(() => null);
+      if (!isVerifiedFramePresentation(frameSignal, lastPresentedFrames, lastPresentedMediaTime)) continue;
       const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
       const afterCapture = await readState();
       const timeSeconds = Number(afterCapture?.currentTime);
       const previousFrameTime = frames.length ? frames[frames.length - 1].timeSeconds : startTime;
       const minimumAdvance = frames.length ? 0.2 : 0;
-      if (isPlausibleDecodedVideoFrame(bytes, afterCapture) &&
+      const verifiedState = afterCapture ? {
+        ...afterCapture,
+        framePresented: true,
+        presentedFrames: frameSignal.presentedFrames,
+        mediaTime: frameSignal.mediaTime
+      } : null;
+      if (isPlausibleDecodedVideoFrame(bytes, verifiedState) &&
           timeSeconds >= previousFrameTime + minimumAdvance) {
+        lastPresentedFrames = frameSignal.presentedFrames;
+        lastPresentedMediaTime = frameSignal.mediaTime;
         frames.push({
           timeSeconds: Number(timeSeconds.toFixed(2)),
           width: Number(afterCapture.width),
