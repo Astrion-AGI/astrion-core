@@ -217,7 +217,8 @@ BEGIN
   AND to_regprocedure('public.evo_update_fenced_engineering_task(text,text,uuid,integer,jsonb)') IS NOT NULL
   AND to_regprocedure('public.evo_get_engineering_task_lease_history(text)') IS NOT NULL
   AND to_regprocedure('public.evo_record_continuum_event(text,text,text,jsonb)') IS NOT NULL
-  AND to_regprocedure('public.evo_list_open_continuum_sessions(timestamptz,integer)') IS NOT NULL;
+  AND to_regprocedure('public.evo_list_open_continuum_sessions(timestamptz,integer)') IS NOT NULL
+  AND to_regclass('private.evo_continuum_session_events') IS NOT NULL;
 END;
 $$;
 REVOKE ALL ON FUNCTION public.evo_engineering_runtime_ready() FROM PUBLIC, anon, authenticated;
@@ -291,6 +292,10 @@ BEGIN
     RAISE EXCEPTION 'invalid ASTRION CONTINUUM event' USING ERRCODE='22023';
   END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended(p_run_id, 0));
+  IF EXISTS (SELECT 1 FROM private.evo_continuum_session_events
+    WHERE run_id=p_run_id AND event_type='started' AND worker_kind<>p_worker_kind) THEN
+    RAISE EXCEPTION 'CONTINUUM run identity cannot change worker kind' USING ERRCODE='23514';
+  END IF;
   IF p_event_type='started' THEN
     IF EXISTS (SELECT 1 FROM private.evo_continuum_session_events
       WHERE run_id=p_run_id AND event_type IN ('completed','interrupted')) THEN
