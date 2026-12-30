@@ -37,7 +37,7 @@
 <label for="videoUrl">Optional direct YouTube / Twitch video, clip or channel URL</label><input id="videoUrl" type="url" maxlength="2048" placeholder="https://www.youtube.com/watch?v=...">
 <label for="videoWatchSeconds">Watch duration (seconds, 5–60)</label><input id="videoWatchSeconds" type="number" min="5" max="60" step="5" value="15">
 <div class="actions"><button class="primary" id="videoResearchRun" disabled>Watch and analyze with VIE</button></div>
-<div class="status" id="videoResearchStatus">Uses E.V.O.’s persistent browser profile and plays a bounded muted excerpt (60 seconds by default; 5–60 seconds). Captures up to six timestamped frames during playback and reads available captions/subtitles. If YouTube requests sign-in verification, VIE stops safely; it never bypasses the challenge. Raw audio transcription and full-video continuous review are not yet implemented.</div>
+<div class="status" id="videoResearchStatus">Uses E.V.O.’s persistent browser profile and plays a bounded muted excerpt (5–60 seconds). Captures up to six timestamped frames and reads available captions/subtitles. In Codespaces the browser is headless: this dashboard cannot provide interactive YouTube sign-in, so verification challenges stop safely. A secure remote authentication bridge is not yet implemented. No challenge bypass, raw-audio transcription or continuous full-video review.</div>
 <pre id="videoResearchResult">Enter a racing-game topic or a public YouTube/Twitch URL.</pre>
 <div class="actions"><button id="videoTasksToCoordinator" type="button" disabled>Prepare task drafts for 4-AI review</button></div>
 </section>
