@@ -106,6 +106,32 @@ test("starts a persistent DMP sprint with founder delivery and the next runnable
   assert.equal((await sprintStore.get("dmp-bridge-sprint-001", owner)).snapshot.ownerId, owner);
 });
 
+test("runs four independently tracked Mission-B workstreams alongside founder delivery", async () => {
+  const { bridge, sprintStore } = fixture();
+  const workstreams = [
+    descriptor("evo-orchestrator", "Advance the E.V.O. engineering orchestrator."),
+    descriptor("data-factory", "Build the reusable Data Factory and knowledge base."),
+    descriptor("kse-workstream", "Develop the Knowledge-to-Skills Engine."),
+    descriptor("vie-workstream", "Complete VIE video understanding.")
+  ];
+  const result = await bridge.start({
+    sprintId: "dmp-four-workstreams-001",
+    founderMissionId: "dmp-four-founder-001",
+    agentImprovementMissionId: "dmp-four-agent-001",
+    founder: descriptor("founder-four", "Complete the founder's active delivery mission."),
+    agentImprovements: workstreams,
+    maxConcurrency: 5
+  });
+  assert.equal(result.result.claimed, 5);
+  const status = await bridge.status("dmp-four-workstreams-001");
+  assert.equal(status.tasks.length, 5);
+  assert.equal(status.tasks.filter(task => task.track === "agent_improvement").length, 4);
+  assert.equal(status.tasks.filter(task => task.track === "founder_delivery").length, 1);
+  assert.ok(status.tasks.every(task => task.status === "checkpointed"));
+  const persisted = await sprintStore.get("dmp-four-workstreams-001", owner);
+  assert.equal(persisted.snapshot.maxConcurrency, 5);
+});
+
 test("rejects reuse of a sprint ID when task intent changes", async () => {
   const { bridge } = fixture();
   const founder = descriptor("founder-reuse", "Deliver the founder request.");
