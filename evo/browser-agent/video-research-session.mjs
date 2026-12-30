@@ -131,7 +131,7 @@ async function fetchTranscript(context, url, validateUrl, assertPublicResolution
   }
 }
 
-async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 6) {
+async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 6, watchSeconds = 15) {
   if (maxFrames <= 0) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "not_attempted" } };
   let locator = null;
   let playerFrame = null;
@@ -191,10 +191,11 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
 
   const frames = [];
   const frameLimit = Math.max(1, Math.min(6, Math.trunc(Number(maxFrames) || 0)));
+  const frameIntervalMs = frameLimit > 1 ? Math.max(1500, Math.min(10000, Math.round((Math.max(5, Math.min(60, Number(watchSeconds) || 15)) * 1000) / (frameLimit - 1)))) : 0;
   const startTime = Number((await readState())?.currentTime || 0);
   let lastTime = startTime;
   for (let index = 0; index < frameLimit; index++) {
-    if (index > 0) await page.waitForTimeout?.(1500);
+    if (index > 0) await page.waitForTimeout?.(frameIntervalMs);
     const current = await readState();
     if (!current || current.paused || current.readyState < 2 || current.width === 0) break;
     if (isLive && index > 0 && current.currentTime <= lastTime) {
@@ -239,14 +240,15 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       initialTimeSeconds: Number(startTime.toFixed(2)),
       finalTimeSeconds: Number((finalState?.currentTime || lastTime).toFixed(2)),
       durationSeconds: Number.isFinite(Number(durationSeconds)) ? Number(durationSeconds) : Number(finalState?.duration || 0),
-      frameIntervalSeconds: 1.5,
+      frameIntervalSeconds: Number((frameIntervalMs / 1000).toFixed(2)),
+      playbackWindowRequestedSeconds: Math.max(0, Number((frameIntervalMs * Math.max(0, frameLimit - 1) / 1000).toFixed(2))),
       framesCaptured: frames.length
     }
   };
 }
 
 export async function runVideoResearchSession({
-  context, query = "", targetUrl = "", maxVideos = 2,
+  context, query = "", targetUrl = "", maxVideos = 2, watchSeconds = 15,
   validateUrl, assertPublicResolution, blockWebSockets, env = process.env, fetchImpl = fetch, discover = runResearchSession
 } = {}) {
   if (!context || typeof context.newPage !== "function") throw new Error("A live E.V.O. browser context is required.");
@@ -432,7 +434,7 @@ export async function runVideoResearchSession({
       });
       const capturedSoFar = frameSets.reduce((sum, item) => sum + item.frames.length, 0);
       const frameBudget = Math.min(6, 6 - capturedSoFar);
-      const capture = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget);
+      const capture = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget, watchSeconds);
       const frames = capture.frames;
       video.playbackObservation = capture.playbackObservation;
       if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames, playbackObservation: capture.playbackObservation });
@@ -489,6 +491,7 @@ export async function runVideoResearchSession({
       observationMode: "bounded_live_playback_sampling",
       playbackObserved: videos.some(video => video.playbackObservation?.status === "playback_observed"),
       playbackSecondsObserved: Number(videos.reduce((sum, video) => sum + Number(video.playbackObservation?.advancedSeconds || 0), 0).toFixed(2)),
+      playbackWindowRequestedSeconds: Number(videos.reduce((sum, video) => sum + Number(video.playbackObservation?.playbackWindowRequestedSeconds || 0), 0).toFixed(2)),
       continuousPlaybackVerified: false,
       visualFramesCaptured: frames.length,
       visualFrameLimit: 6,
