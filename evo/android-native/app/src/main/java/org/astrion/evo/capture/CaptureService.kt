@@ -22,6 +22,9 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
 import java.io.ByteArrayOutputStream
+import java.time.Instant
+import org.json.JSONArray
+import org.json.JSONObject
 class CaptureService:Service(){
  private var projection:MediaProjection?=null
  private var display:VirtualDisplay?=null
@@ -29,6 +32,8 @@ class CaptureService:Service(){
  private var count=0
  private var lastCaptureAt=0L
  private val frames=mutableListOf<File>()
+ private val frameEvidence=mutableListOf<CaptureFrameEvidence>()
+ private var captureStartedAt=0L
  private lateinit var thread:HandlerThread
  private lateinit var handler:Handler
  override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
@@ -46,7 +51,8 @@ class CaptureService:Service(){
   projection=manager.getMediaProjection(resultCode,data)
   projection?.registerCallback(object:MediaProjection.Callback(){override fun onStop(){finishCapture()}},Handler(mainLooper))
   thread=HandlerThread("evo-screen-capture").apply{start()};handler=Handler(thread.looper)
-  lastCaptureAt=SystemClock.elapsedRealtime()+1500L
+  captureStartedAt=SystemClock.elapsedRealtime()
+  lastCaptureAt=captureStartedAt+1500L
   val metrics=resources.displayMetrics
   reader=ImageReader.newInstance(metrics.widthPixels,metrics.heightPixels,PixelFormat.RGBA_8888,3)
   display=projection?.createVirtualDisplay("EVO supervised video capture",metrics.widthPixels,metrics.heightPixels,metrics.densityDpi,
@@ -58,14 +64,22 @@ class CaptureService:Service(){
     val plane=image.planes[0];val paddedWidth=image.width+(plane.rowStride-plane.pixelStride*image.width)/plane.pixelStride
     val padded=Bitmap.createBitmap(paddedWidth,image.height,Bitmap.Config.ARGB_8888);padded.copyPixelsFromBuffer(plane.buffer)
     val bitmap=Bitmap.createBitmap(padded,0,0,image.width,image.height);padded.recycle()
-    val scale=minOf(1f,720f/bitmap.width)
+    val scale=minOf(1f,720f/maxOf(bitmap.width,bitmap.height))
     val scaled=if(scale<1f)Bitmap.createScaledBitmap(bitmap,(bitmap.width*scale).toInt(),(bitmap.height*scale).toInt(),true) else bitmap
     if(scaled!==bitmap)bitmap.recycle()
+    val frameWidth=scaled.width;val frameHeight=scaled.height
     val output=ByteArrayOutputStream();var quality=42
     do{output.reset();scaled.compress(Bitmap.CompressFormat.JPEG,quality,output);quality-=5}while(output.size()>140000&&quality>=22)
     scaled.recycle()
-    if(output.size()<=150000){val dir=File(cacheDir,"frames").apply{mkdirs()};val file=File(dir,"frame_${count+1}.jpg")
-     FileOutputStream(file).use{it.write(output.toByteArray())};frames.add(file);count++}
+    val jpegBytes=output.toByteArray()
+    if(jpegBytes.size<=150000){
+     val dir=File(cacheDir,"frames").apply{mkdirs()};val file=File(dir,"frame_${count+1}.jpg")
+     val record=CaptureFrameEvidence.create(file.name,now-captureStartedAt,Instant.now().toString(),frameWidth,frameHeight,jpegBytes)
+     if(CaptureFrameEvidence.isFresh(record,frameEvidence)){
+      FileOutputStream(file).use{it.write(jpegBytes)}
+      frames.add(file);frameEvidence.add(record);count++
+     }
+    }
     if(count>=6)finishCapture()
    }finally{image.close()}
   },handler)
@@ -73,10 +87,24 @@ class CaptureService:Service(){
   return START_NOT_STICKY
  }
  private fun finishCapture(){if(projection==null)return
+  if(frameEvidence.isNotEmpty())writeCaptureManifest()
   display?.release();display=null;reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null
   val activeProjection=projection;projection=null;activeProjection?.stop()
   if(frames.isNotEmpty())postShareNotification()
   stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
+ }
+ private fun writeCaptureManifest(){
+  val records=JSONArray()
+  frameEvidence.forEach{frame->records.put(JSONObject()
+   .put("fileName",frame.fileName).put("timestampKind","capture_offset")
+   .put("captureOffsetMs",frame.captureOffsetMs).put("capturedAtUtc",frame.capturedAtUtc)
+   .put("width",frame.width).put("height",frame.height).put("byteSize",frame.byteSize)
+   .put("sha256",frame.sha256))}
+  val manifest=JSONObject().put("schemaVersion",1).put("timestampKind","capture_offset")
+   .put("sourcePlayerTimeVerified",false)
+   .put("captureDurationMs",(SystemClock.elapsedRealtime()-captureStartedAt).coerceAtLeast(0L))
+   .put("frames",records)
+  File(File(cacheDir,"frames"),"manifest.json").writeText(manifest.toString())
  }
  private fun postShareNotification(){
   val open=Intent(this,MainActivity::class.java).putExtra("shareFrames",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

@@ -44,9 +44,16 @@ class MainActivity : AppCompatActivity() {
  }
  override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("shareFrames",false))shareFrames()}
  private fun shareFrames(){val dir=File(cacheDir,"frames");val files=dir.listFiles()?.filter{it.extension=="jpg"}?.sortedBy{it.name}?:emptyList();if(files.isEmpty()){status.text="No captured frames are available.";return}
-  val uris=ArrayList<Uri>(files.map{FileProvider.getUriForFile(this,"$packageName.files",it)})
-  val share=Intent(Intent.ACTION_SEND_MULTIPLE).apply{type="image/jpeg";putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);putExtra(Intent.EXTRA_SUBJECT,"E.V.O. video evidence frames");putExtra(Intent.EXTRA_TEXT,"User-consented visual samples from this device.")}
-  startActivity(Intent.createChooser(share,"Send evidence frames to E.V.O."))
+  val manifest=File(dir,"manifest.json")
+  val evidenceFiles=if(manifest.isFile)files+manifest else files
+  val uris=ArrayList<Uri>(evidenceFiles.map{FileProvider.getUriForFile(this,"$packageName.files",it)})
+  val share=Intent(Intent.ACTION_SEND_MULTIPLE).apply{
+   type="*/*";putExtra(Intent.EXTRA_MIME_TYPES,arrayOf("image/jpeg","application/json"))
+   putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+   putExtra(Intent.EXTRA_SUBJECT,"E.V.O. video evidence frames and provenance")
+   putExtra(Intent.EXTRA_TEXT,"User-consented visual samples. manifest.json contains capture offsets, UTC receipt times, dimensions and SHA-256 hashes. Capture offsets are not source-player timestamps. Nothing was uploaded automatically.")
+  }
+  startActivity(Intent.createChooser(share,"Send evidence frames and manifest to E.V.O."))
  }
  @Deprecated("Android MediaProjection consent result")
  override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(requestCode!=requestCapture)return
