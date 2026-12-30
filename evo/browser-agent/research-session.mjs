@@ -1,11 +1,6 @@
 import { createHash } from "node:crypto";
 import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, isResearchSearchHost, normalizeResearchUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
 
-const SEARCH_HOSTS = new Set([
-  "html.duckduckgo.com", "www.bing.com", "www.google.com", "search.brave.com",
-  "search.yahoo.com", "www.mojeek.com", "www.ecosia.org", "www.startpage.com"
-]);
-
 export async function runResearchSession({
   context,
   query = "",
