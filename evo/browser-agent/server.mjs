@@ -575,7 +575,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (typeof (input.query ?? "") !== "string" || (input.query ?? "").length > 240 ||
           typeof (input.targetUrl ?? "") !== "string" || (input.targetUrl ?? "").length > 2048 ||
-          (input.maxVideos !== undefined && (!Number.isInteger(input.maxVideos) || input.maxVideos < 1 || input.maxVideos > 2)) ||
+          (input.maxVideos !== undefined && (!Number.isInteger(input.maxVideos) || input.maxVideos < 1 || input.maxVideos > 5)) ||
           (input.watchSeconds !== undefined && (!Number.isInteger(input.watchSeconds) || input.watchSeconds < 5 || input.watchSeconds > 60))) {
         throw new Error("Video research inputs exceed their safe limits.");
       }
@@ -708,7 +708,7 @@ const server = http.createServer(async (req, res) => {
         context,
         query: input.query ?? "",
         targetUrl: input.targetUrl ?? "",
-        maxVideos: input.maxVideos ?? 2,
+        maxVideos: input.maxVideos ?? 5,
         watchSeconds: input.watchSeconds ?? 15,
         validateUrl: validatePublicUrl,
         assertPublicResolution,
