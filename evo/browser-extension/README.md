@@ -2,7 +2,7 @@
 
 Chrome/Edge Manifest V3 extension for a local E.V.O. service on port 41739.
 
-1. Start E.V.O. on the same desktop as Chrome/Edge.
+1. Start E.V.O. locally on the same desktop, or use the Codespaces forwarded HTTPS address for port 41739. For Codespaces, copy the server address shown beside the pairing code in the dashboard; the extension will request permission for that exact forwarded origin.
 2. Open `chrome://extensions` or `edge://extensions`, enable Developer mode, choose **Load unpacked**, and select this folder.
 3. Open `http://127.0.0.1:41739/ui`, generate a one-time pairing code, paste it into the extension popup, and pair.
 4. Open a public YouTube watch page, sign in normally if needed, start playback, keep the tab visible, then choose **Capture & analyze**.
