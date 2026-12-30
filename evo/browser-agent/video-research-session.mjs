@@ -119,9 +119,12 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
   const lecture = [
     "ASTRION VIE — timestamped video lecture",
     ...videos.map(video => "Source: " + String(video.title || "Untitled video") + " (" + String(video.url || "") + ")."),
-    ...timeline.map(event => "[" + Number(event.timestampSeconds).toFixed(2) + "s] " +
-      (event.type === "visual" ? "Visual: " : "Transcript (" + String(event.language || "unknown") + "): ") +
-      event.text + (event.sha256 ? " [SHA-256 " + event.sha256 + "]" : ""))
+    ...timeline.map(event => {
+      const sourceTitle = videos.find(video => video.url === event.videoUrl)?.title || "Video";
+      return "[" + Number(event.timestampSeconds).toFixed(2) + "s] " +
+        (event.type === "visual" ? "Visual — " + sourceTitle + ": " : "Transcript (" + String(event.language || "unknown") + ") — " + sourceTitle + ": ") +
+        event.text + (event.sha256 ? " [SHA-256 " + event.sha256 + "]" : "");
+    })
   ].join("\n");
   return {
     status: complete ? "complete" : entries.length ? "partial" : transcriptSegments.length ? "transcript_only" : "no_frames",
