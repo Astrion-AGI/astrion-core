@@ -39,7 +39,7 @@ test("creates an inactive, provenance-linked skill proposal from Data Factory ev
   const item = proposal();
   assert.equal(item.status, "proposed");
   assert.equal(item.executionAllowed, false);
-  assert.equal(item.sourceEvidence[0].sourceId, source.recordId);
+  assert.equal(item.sourceEvidence[0].sourceId, source.sourceId);
   assert.equal(item.sourceEvidence[0].recordSha256, source.recordSha256);
   assert.match(item.proposalSha256, /^[a-f0-9]{64}$/);
 });
@@ -87,9 +87,9 @@ test("rejects skills without verified source links or with unsupported roles", (
   };
   assert.throws(() => createKnowledgeSkillProposal(base), /integrity-checked knowledge sources/);
   assert.throws(() => createKnowledgeSkillProposal({
-    ...base, sourceIds: [source.recordId], sources: [{ ...source, content: "tampered evidence" }]
+    ...base, sourceIds: [source.sourceId], sources: [{ ...source, content: "tampered evidence" }]
   }), /integrity-checked knowledge sources/);
-  assert.throws(() => createKnowledgeSkillProposal({ ...base, sourceIds: [source.recordId], role: "executor" }), /role is not registered/);
+  assert.throws(() => createKnowledgeSkillProposal({ ...base, sourceIds: [source.sourceId], role: "executor" }), /role is not registered/);
 });
 
 test("persists evidence-linked KSE proposals and verified reviews through repository adapters", async () => {
@@ -102,7 +102,7 @@ test("persists evidence-linked KSE proposals and verified reviews through reposi
     reviewerId: "guardian-reviewer", verdict: "approve_for_owner_review"
   };
   const repository = createKnowledgeSkillRepository({
-    evidenceRepository: { async get(id) { return id === source.recordId ? source : null; } },
+    evidenceRepository: { async get(id) { return id === source.sourceId ? source : null; } },
     store: {
       async getProposal(id) { return proposals.get(id) || null; },
       async putProposal(item) { proposals.set(item.skillId, structuredClone(item)); },
