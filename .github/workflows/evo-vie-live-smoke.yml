@@ -1,6 +1,9 @@
 name: E.V.O. VIE Live YouTube Smoke Test
 
 on:
+  push:
+    branches:
+      - feat/evo-video-intelligence-engine
   workflow_dispatch:
     inputs:
       video_url:
