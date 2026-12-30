@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_WORKER_RUNTIME_MS, MIN_WORKER_RUNTIME_MS, MAX_WORKER_RUNTIME_MS,
-  WORKER_COMMAND_RESERVE_MS, getDmpRuntimeReadiness, getWorkerRuntimeMs, shouldStopBeforeClaim, startCommandLeaseHeartbeat
+  WORKER_COMMAND_RESERVE_MS, getDmpRuntimeReadiness, getWorkerRuntimeMs, getWorkerBrowserPresence, shouldStopBeforeClaim, startCommandLeaseHeartbeat
 } from "./worker-runtime.mjs";
 
 
@@ -30,6 +30,23 @@ test("DMP readiness reports every closed gate and enables only when all three ar
   });
   assert.equal(ready.enabled, true);
   assert.deepEqual(ready.blockedBy, []);
+});
+
+test("hosted browser presence uses the remote provisioning probe, not runner loopback", () => {
+  assert.deepEqual(getWorkerBrowserPresence({
+    workerKind: "hosted_controller", localBrowserOnline: false, codespaceProvisioningOutcome: "success"
+  }), {
+    browserOnline: true, browserHealthScope: "codespace_ssh_startup_probe", browserProvisioningOutcome: "success"
+  });
+  assert.equal(getWorkerBrowserPresence({
+    workerKind: "hosted_controller", localBrowserOnline: true, codespaceProvisioningOutcome: "failure"
+  }).browserOnline, false);
+  assert.equal(getWorkerBrowserPresence({
+    workerKind: "hosted_controller", localBrowserOnline: true, codespaceProvisioningOutcome: "skipped"
+  }).browserOnline, null);
+  assert.deepEqual(getWorkerBrowserPresence({
+    workerKind: "codespace", localBrowserOnline: true
+  }), { browserOnline: true, browserHealthScope: "local_diagnostics" });
 });
 
 test("worker runtime uses a safe default and clamps configured limits", () => {
