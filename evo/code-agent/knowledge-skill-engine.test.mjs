@@ -94,7 +94,7 @@ test("requires independent review and keeps approval separate from execution", a
     receiptSha256: "c".repeat(64), proposalSha256: item.proposalSha256,
     reviewerId: "guardian-reviewer", verdict: "approve_for_owner_review"
   };
-  const verifyGuardianReceipt = (candidate, expected) =>
+  const verifyGuardianReceipt = async (candidate, expected) =>
     candidate.receiptSha256 === receipt.receiptSha256 &&
     candidate.proposalSha256 === expected.proposalSha256 &&
     candidate.reviewerId === expected.reviewerId && candidate.verdict === expected.verdict;
@@ -151,7 +151,7 @@ test("persists evidence-linked KSE proposals and verified reviews through reposi
       async getReview(id) { return reviews.get(id) || null; },
       async putReview(id, item) { reviews.set(id, structuredClone(item)); }
     },
-    verifyGuardianReceipt(candidate, expected) {
+    async verifyGuardianReceipt(candidate, expected) {
       return candidate.receiptSha256 === receipt.receiptSha256 &&
         candidate.proposalSha256 === expected.proposalSha256 &&
         candidate.reviewerId === expected.reviewerId && candidate.verdict === expected.verdict;
