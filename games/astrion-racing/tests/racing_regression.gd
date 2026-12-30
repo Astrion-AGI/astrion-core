@@ -43,6 +43,15 @@ func _run_regressions() -> void:
 	_assert(is_equal_approx(RacingMain.calculate_steering_wheel_angle(1.0), -deg_to_rad(14.0)), "Positive-left steering must rotate the cockpit wheel in the matching direction.")
 	_assert(is_equal_approx(RacingMain.calculate_steering_wheel_angle(-1.0), deg_to_rad(14.0)), "Right steering must rotate the cockpit wheel in the opposite direction.")
 	_assert(is_equal_approx(RacingMain.calculate_steering_wheel_angle(2.0), -deg_to_rad(14.0)), "Cockpit steering-wheel travel must remain clamped at full lock.")
+	for heading_angle in [0.0, PI * 0.5, PI, PI * 1.5]:
+		var track_tangent := Vector3(-sin(heading_angle), 0.0, cos(heading_angle)).normalized()
+		var driver_left := RacingMain.calculate_driver_left_side(track_tangent)
+		var heading_yaw := RacingMain.calculate_player_heading_yaw(track_tangent)
+		var chassis_left := Basis(Vector3.UP, heading_yaw) * Vector3.LEFT
+		_assert(driver_left.dot(chassis_left) > 0.999, "Positive lateral steering must move the car toward its actual local driver-left side at every track heading.")
+		_assert((Basis(Vector3.UP, heading_yaw) * Vector3.FORWARD).dot(track_tangent) > 0.999, "The visual car nose must remain aligned with the track tangent.")
+	_assert(RacingMain.calculate_driver_left_side(Vector3.ZERO) == Vector3.ZERO, "A degenerate track tangent must not invent a lateral direction.")
+	_assert(RacingMain.calculate_player_heading_yaw(Vector3.ZERO) == 0.0, "A degenerate track tangent must produce a safe neutral heading.")
 	_assert(is_equal_approx(RacingMain.resolve_steering_input(1.0, 0.0, false, false), 1.0), "The left steering action must produce positive driver-left input.")
 	_assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 1.0, false, false), -1.0), "The right steering action must produce negative driver-right input.")
 	_assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, true, false), 1.0), "The left on-screen arrow must steer toward the driver's left.")
