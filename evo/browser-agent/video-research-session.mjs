@@ -164,7 +164,7 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
     ...timeline.map(event => {
       const sourceTitle = videos.find(video => video.url === event.videoUrl)?.title || "Video";
       return "[" + Number(event.timestampSeconds).toFixed(2) + "s] " +
-        (event.type === "visual" ? "Visual — " + sourceTitle + " (" +
+        (event.type === "visual" ? "AI visual observation — " + sourceTitle + " (" +
           String(frames.find(frame => frame.sha256 === event.sha256)?.width || "unknown") + "×" +
           String(frames.find(frame => frame.sha256 === event.sha256)?.height || "unknown") + "): " :
           "Transcript (" + String(event.language || "unknown") + ") — " + sourceTitle + ": ") +
