@@ -129,6 +129,7 @@ async function captureVideoScreen(){
     stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:1,max:2},width:{ideal:960},height:{ideal:540}},audio:false});
     const track=stream.getVideoTracks()[0];
     if(!track||track.readyState!=="live")throw Error("The shared screen track is not live.");
+    const trackEnded=new Promise(resolve=>track.addEventListener("ended",resolve,{once:true}));
     preview.srcObject=stream;preview.style.display="block";preview.muted=true;await preview.play();
     if(!preview.videoWidth)await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("The shared tab did not provide video frames.")),8000);preview.addEventListener("loadedmetadata",()=>{clearTimeout(timer);resolve()}, {once:true})});
     const canvas=document.createElement("canvas"),context=canvas.getContext("2d",{alpha:false});
@@ -137,7 +138,7 @@ async function captureVideoScreen(){
     const waitForPresentedFrame=async()=>{if(typeof preview.requestVideoFrameCallback==="function"){return await Promise.race([new Promise(resolve=>preview.requestVideoFrameCallback(()=>resolve(true))),new Promise(resolve=>setTimeout(()=>resolve(false),1800))])}await new Promise(resolve=>setTimeout(resolve,350));return preview.readyState>=2};
     const toDataUrl=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(Error("Could not encode a captured frame."));reader.readAsDataURL(blob)});
     for(let index=0;index<sampleCount;index++){
-      if(index>0)await new Promise(resolve=>setTimeout(resolve,intervalMs));
+      if(index>0)await Promise.race([new Promise(resolve=>setTimeout(resolve,intervalMs)),trackEnded]);
       if(track.readyState!=="live")break;
       if(preview.readyState<2||!preview.videoWidth||!preview.videoHeight)continue;
       const presented=await waitForPresentedFrame();if(!presented)continue;
