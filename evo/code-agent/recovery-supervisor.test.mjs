@@ -25,9 +25,10 @@ function taskIn(state, overrides = {}) {
   if (state === "planning") return { ...task, ...overrides };
   task = attachEngineeringPlan(task, [{ id: "inspect", kind: "inspect", description: "Inspect the recovery fixture." }], { actor: "worker", at });
   task = attachEngineeringProposal(task, proposal, { actor: "worker", at });
+  task.proposalBaseSha = baseSha;
   task = transitionEngineeringTask(task, { to: "awaiting_approval", actor: "worker", message: "Approval.", at });
   task = recordEngineeringApproval(task, {
-    approvedBy: owner, taskHash: task.proposalHash, expiresAt: Date.now() + 600_000, at
+    approvedBy: owner, taskHash: task.proposalHash, baseSha, expiresAt: Date.now() + 600_000, at
   });
   if (state === "awaiting_approval") return { ...task, ...overrides };
   task = consumeEngineeringApproval(task, { approvedBy: owner, taskHash: task.proposalHash });
