@@ -706,7 +706,7 @@ const stopPresenceHeartbeat = startWorkerHeartbeat({
     p_worker_kind: workerKind,
     p_instance_id: instanceId,
     p_status: status,
-    p_details: { ...details, pid: process.pid, ...getWorkerBrowserPresence({ workerKind, localBrowserOnline: (await health()).online, codespaceProvisioningOutcome: process.env.ASTRION_CODESPACE_BROWSER_PROVISIONING_OUTCOME }) }
+    p_details: { ...details, pid: process.pid, ...getWorkerBrowserPresence({ workerKind, localBrowserOnline: (await health()).online, codespaceProvisioningOutcome: process.env.ASTRION_CODESPACE_BROWSER_PROVISIONING_OUTCOME, codespaceControlWorkerOnline: process.env.ASTRION_CODESPACE_CONTROL_WORKER_ONLINE }) }
   }),
   onError: error => console.error("E.V.O. worker presence heartbeat failed:", String(error?.message || error).slice(0, 200))
 });
