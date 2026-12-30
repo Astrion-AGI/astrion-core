@@ -30,7 +30,7 @@ function task(overrides = {}) {
   };
 }
 
-function harness({ snapshot = task(), claim = true, release = true } = {}) {
+function harness({ snapshot = task(), claim = true, release = true, assessRecovery } = {}) {
   const calls = { claim: 0, save: [], release: [], heartbeat: 0, heartbeatStop: 0, warnings: [], results: [] };
   const store = {
     async claimNext(id) {
@@ -42,6 +42,7 @@ function harness({ snapshot = task(), claim = true, release = true } = {}) {
       calls.save.push({ next, expectedRevision, actor });
       return { snapshot: next, revision: next.revision };
     },
+    async getLeaseHistory() { return { complete: true, events: [{ event_type: "claimed", created_at: new Date().toISOString() }] }; },
     async release(id, owner, token) {
       calls.release.push({ id, owner, token });
       return release;
@@ -49,6 +50,9 @@ function harness({ snapshot = task(), claim = true, release = true } = {}) {
   };
   return {
     calls, store,
+    assessRecovery: assessRecovery || (value => ({
+      decision: value.state === "testing" ? "finalize_verified_checkpoint" : "resume_prewrite_execution"
+    })),
     startHeartbeat({ taskId: id, workerId: owner, leaseToken: token, onLeaseLost }) {
       assert.equal(id, taskId);
       assert.equal(owner, workerId);
@@ -64,7 +68,7 @@ function harness({ snapshot = task(), claim = true, release = true } = {}) {
 test("returns idle without starting heartbeat or releasing a nonexistent lease", async () => {
   const h = harness({ claim: false });
   const result = await processOneLeasedEngineeringTask({
-    store: h.store, workerId, workspace, runTests, resolveBaseSha: async () => baseSha,
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests, resolveBaseSha: async () => baseSha,
     startHeartbeat: h.startHeartbeat, onWarning: h.onWarning, onResult: h.onResult
   });
   assert.deepEqual(result, { processed: false });
@@ -221,6 +225,26 @@ test("reports a refused lease release instead of claiming it succeeded", async (
   });
   assert.equal(result.leaseReleased, false);
   assert.deepEqual(h.calls.warnings[0], ["task_lease_release_refused", taskId]);
+});
+
+
+test("blocks recovery for owner review without invoking the executor", async () => {
+  const h = harness({ assessRecovery: () => ({
+    decision: "owner_review", reason: "ambiguous_write_boundary",
+    ownerMessage: "The previous write boundary cannot be verified."
+  }) });
+  let executed = 0;
+  const result = await processOneLeasedEngineeringTask({
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests,
+    resolveBaseSha: async () => baseSha,
+    executeTask: async () => { executed++; return { status: "ready_for_review" }; },
+    onWarning: h.onWarning, onResult: h.onResult
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.snapshot.state, "blocked");
+  assert.equal(executed, 0);
+  assert.equal(h.calls.save.length, 1);
+  assert.equal(h.calls.release.length, 1);
 });
 
 test("publishes a one-task, Codespaces-independent worker contract", () => {
