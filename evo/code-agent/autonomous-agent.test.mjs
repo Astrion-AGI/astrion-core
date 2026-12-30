@@ -173,7 +173,7 @@ test("binds model-proposed update hashes to the exact inspected source snapshot"
 test("code generation selects Cloudflare only with explicit free-tier confirmation and valid credentials", async () => {
   const proposal = {
     objective: "Update example with Cloudflare",
-    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const cloudflareValue = true;\\n" }]
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const cloudflareValue = true;\n" }]
   };
   const cloudflareEnv = {
     ...env,
@@ -205,7 +205,7 @@ test("code generation selects Cloudflare only with explicit free-tier confirmati
 test("code generation retains Groq when Cloudflare free-tier confirmation or credentials are missing", async () => {
   const proposal = {
     objective: "Update example with Groq fallback",
-    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const groqFallback = true;\\n" }]
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const groqFallback = true;\n" }]
   };
   const unconfirmedEnv = {
     ...env,
