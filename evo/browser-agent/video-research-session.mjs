@@ -87,7 +87,7 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
     ? analysis.analysis.visualObservations
     : [];
   const analyzedFrames = analysis?.status === "analyzed" &&
-    ["frames_only_cloudflare", "frames_and_transcript"].includes(analysis?.mode) &&
+    ["frames_only_cloudflare", "frames_only_openrouter", "frames_and_transcript"].includes(analysis?.mode) &&
     observations.length === frames.length && frames.length > 0;
   const transcriptSegments = transcripts.flatMap(transcript =>
     (transcript.segments || []).map(segment => ({
@@ -615,7 +615,7 @@ export async function runVideoResearchSession({
   const prompt = buildGameplayAnalysisPrompt({ query: cleanQuery || "Analyze this selected racing-game reference", videos, transcripts });
   const frames = frameSets.flatMap(item => item.frames.map(frame => ({ ...frame, videoUrl: item.videoUrl, videoTitle: videos.find(video => video.url === item.videoUrl)?.title || "" }))).slice(0, 6);
   const analysis = videos.length && (transcripts.length || frames.length)
-    ? await requestFreeVisionAnalysis({ prompt, frames, env, fetchImpl })
+    ? await requestFreeVisionAnalysis({ prompt, frames, hasTranscript: transcripts.length > 0, env, fetchImpl })
     : { status: "insufficient_media", analysis: null, message: "No accessible transcript or playable video frames were found." };
   const lecture = buildFrameLecture({ videos, transcripts, frames, analysis });
   const evidenceManifest = {
