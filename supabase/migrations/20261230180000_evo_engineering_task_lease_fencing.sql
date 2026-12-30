@@ -193,3 +193,30 @@ GRANT EXECUTE ON FUNCTION public.evo_update_fenced_engineering_task(text,text,uu
 
 COMMENT ON COLUMN private.evo_engineering_tasks.lease_token IS
   'Fresh opaque token for each claim; fences stale workers even when worker IDs are reused.';
+
+
+-- Read-only schema preflight. The hosted executor remains disabled unless the
+-- complete fenced RPC contract and lease-token column are present.
+CREATE OR REPLACE FUNCTION public.evo_engineering_runtime_ready()
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, private, auth
+AS $$
+BEGIN
+  IF coalesce(auth.role(), '') <> 'service_role' THEN
+    RAISE EXCEPTION 'service role required' USING ERRCODE = '42501';
+  END IF;
+  RETURN EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'private' AND table_name = 'evo_engineering_tasks'
+      AND column_name = 'lease_token' AND data_type = 'uuid'
+  )
+  AND to_regprocedure('public.evo_claim_engineering_task(text)') IS NOT NULL
+  AND to_regprocedure('public.evo_heartbeat_engineering_task(text,text,uuid)') IS NOT NULL
+  AND to_regprocedure('public.evo_release_engineering_task(text,text,uuid)') IS NOT NULL
+  AND to_regprocedure('public.evo_update_fenced_engineering_task(text,text,uuid,integer,jsonb)') IS NOT NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.evo_engineering_runtime_ready() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.evo_engineering_runtime_ready() TO service_role;
