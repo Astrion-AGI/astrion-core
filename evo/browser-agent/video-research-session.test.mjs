@@ -98,14 +98,18 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   assert.equal(result.videos[0].transcriptStatus, "available");
   assert.equal(result.transcripts[0].text, "Brake before the apex");
   assert.equal(result.transcripts[0].sha256, createHash("sha256").update("Brake before the apex", "utf8").digest("hex"));
-  assert.equal(result.frameEvidence[0].frameCount, 3);
-  assert.equal(result.frameEvidence[0].frames.length, 3);
+  assert.equal(result.frameEvidence[0].frameCount, 6);
+  assert.equal(result.frameEvidence[0].frames.length, 6);
   assert.ok(result.frameEvidence[0].frames.every(item => /^[a-f0-9]{64}$/.test(item.sha256)));
   assert.equal(result.evidenceManifest.hashAlgorithm, "sha256");
-  assert.equal(result.evidenceManifest.items.length, 5);
+  assert.equal(result.evidenceManifest.items.length, 8);
   assert.ok(result.evidenceManifest.items.every(item => /^[a-f0-9]{64}$/.test(item.sha256)));
-  assert.equal(result.evidenceManifest.items.filter(item => item.type === "video_frame").length, 3);
+  assert.equal(result.evidenceManifest.items.filter(item => item.type === "video_frame").length, 6);
   assert.equal(result.analysis.status, "not_configured");
+  assert.equal(result.product, "ASTRION E.V.O. Video Intelligence Engine (VIE)");
+  assert.equal(result.videoIntelligence.visualFramesCaptured, 6);
+  assert.equal(result.videoIntelligence.continuousPlaybackVerified, false);
+  assert.equal(result.videoIntelligence.audioEvidence, "captions_or_subtitles");
   assert.equal(result.tasks.length, 0);
 });
 
