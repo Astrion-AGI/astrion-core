@@ -83,6 +83,9 @@ async function resolveHostedEngineeringBaseSha(baseRef, { signal } = {}) {
 }
 
 async function processOneHostedEngineeringTask() {
+  if (!continuumSessionStarted) {
+    throw new Error("ASTRION CONTINUUM session start was not durably recorded; hosted engineering claim is blocked.");
+  }
   if (!dmpGuardianProcess || !(await dmpGuardianProcess.isHealthy())) {
     throw new Error("GUARDIAN is not independently healthy; hosted engineering execution is blocked before task claim.");
   }
