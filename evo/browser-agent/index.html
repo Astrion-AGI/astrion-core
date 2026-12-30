@@ -36,7 +36,7 @@
 <label for="videoQuery">Racing-game topic</label><textarea id="videoQuery" rows="2" maxlength="190" placeholder="e.g. Asphalt 8 hypercar gameplay, camera work, track design and handling"></textarea>
 <label for="videoUrl">Optional direct YouTube / Twitch video, clip or channel URL</label><input id="videoUrl" type="url" maxlength="2048" placeholder="https://www.youtube.com/watch?v=...">
 <div class="actions"><button class="primary" id="videoResearchRun" disabled>Watch and analyze with VIE</button></div>
-<div class="status" id="videoResearchStatus">Analyzes public YouTube and Twitch videos using up to six timestamped visual samples per session plus available captions. Sampling is not continuous playback. Separates observations, testable hypotheses, controlled experiment proposals and original Racing task drafts. Free vision analysis is used only when explicitly configured; no paid fallback.</div>
+<div class="status" id="videoResearchStatus">Plays a bounded muted excerpt (15 seconds by default; 5–60 seconds) and captures up to six timestamped frames while playback advances. Reads available captions/subtitles; raw audio transcription and full-video continuous review are not yet implemented. Free vision analysis is used only when explicitly configured; no paid fallback.</div>
 <pre id="videoResearchResult">Enter a racing-game topic or a public YouTube/Twitch URL.</pre>
 <div class="actions"><button id="videoTasksToCoordinator" type="button" disabled>Prepare task drafts for 4-AI review</button></div>
 </section>
