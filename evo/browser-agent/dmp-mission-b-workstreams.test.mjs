@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createMissionBWorkstreamDescriptors, DMP_MISSION_B_WORKSTREAM_KEYS } from "./dmp-mission-b-workstreams.mjs";
+
+test("creates four stable and independently scoped Mission-B workstream descriptors", () => {
+  const options = { sprintId: "dmp-mission-b-plan-001", repository: "Astrion-AGI/astrion-core", baseRef: "main" };
+  const first = createMissionBWorkstreamDescriptors(options);
+  const second = createMissionBWorkstreamDescriptors(options);
+  assert.equal(first.length, 4);
+  assert.deepEqual(first, second);
+  assert.deepEqual(DMP_MISSION_B_WORKSTREAM_KEYS, ["evo-orchestrator", "data-factory", "kse", "vie"]);
+  assert.equal(new Set(first.map(task => task.sprintTaskId)).size, 4);
+  assert.equal(new Set(first.map(task => task.engineeringTaskId)).size, 4);
+  assert.ok(first.every(task => task.kind === "engineering_task" && task.domain === "engineering"));
+  assert.ok(first.every(task => task.repository === options.repository && task.baseRef === "main"));
+  assert.ok(first.every(task => task.paths.length > 0 && task.suite));
+  const allPaths = first.flatMap(task => task.paths);
+  assert.equal(new Set(allPaths).size, allPaths.length, "independent workstreams must not claim the same file");
+  assert.ok(first[2].paths.includes("evo/code-agent/knowledge-skill-engine.mjs"));
+});
+
+test("rejects unsafe Mission-B plan identity, repository, base ref and evidence", () => {
+  assert.throws(() => createMissionBWorkstreamDescriptors({ sprintId: "../unsafe" }), /stable DMP sprint ID/);
+  assert.throws(() => createMissionBWorkstreamDescriptors({ sprintId: "dmp-plan-002", repository: "owner/../repo" }), /repository is invalid/);
+  assert.throws(() => createMissionBWorkstreamDescriptors({ sprintId: "dmp-plan-003", baseRef: "../main" }), /base ref is invalid/);
+  assert.throws(() => createMissionBWorkstreamDescriptors({ sprintId: "dmp-plan-004", evidence: [""] }), /evidence is invalid/);
+});
