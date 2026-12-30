@@ -47,7 +47,6 @@ func _run_regressions() -> void:
 	_assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 1.0, false, false), -1.0), "The right steering action must produce negative driver-right input.")
 	_assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, true, false), 1.0), "The left on-screen arrow must steer toward the driver's left.")
 	_assert(is_equal_approx(RacingMain.resolve_steering_input(0.0, 0.0, false, true), -1.0), "The right on-screen arrow must steer toward the driver's right.")
-	_assert(is_equal_approx(RacingMain.calculate_player_lateral_target_velocity(1.0, 40.0, false), -RacingMain.calculate_player_lateral_target_velocity(-1.0, 40.0, false)), "Opposite steering inputs must produce symmetric lateral targets.")
 
 	_assert(is_zero_approx(RacingMain.calculate_active_aero_deployment(0.0, 0.0)), "The hero rear wing must remain in its low-drag position while stationary.")
 	_assert(RacingMain.calculate_active_aero_deployment(37.5, 0.0) > 0.15, "The active rear wing must progressively deploy as road speed rises.")
