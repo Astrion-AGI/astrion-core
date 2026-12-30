@@ -21,8 +21,8 @@ function parseKnowledgeHttpsUri(raw) {
     if (a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) ||
         (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
         (a === 100 && b >= 64 && b <= 127) || a >= 224 ||
-        (a === 192 && b === 0) || (a === 192 && b === 0 && octets[2] === 2) ||
-        (a === 198 && (b === 18 || b === 19 || b === 51)) ||
+        (a === 192 && b === 0 && octets[2] === 0) || (a === 192 && b === 0 && octets[2] === 2) ||
+        (a === 198 && (b === 18 || b === 19 || (b === 51 && octets[2] === 100)) ) ||
         (a === 203 && b === 0 && octets[2] === 113)) {
       throw new Error("Knowledge sources must use public HTTPS URLs without embedded credentials.");
     }
