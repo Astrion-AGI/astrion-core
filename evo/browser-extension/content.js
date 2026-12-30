@@ -10,7 +10,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   const video=document.querySelector("video");if(!video||video.paused||video.readyState<2)throw Error("Start playback before capture.");
   const videoUrl=location.href,videoTitle=document.title.slice(0,180),frames=[];let last=video.currentTime;
   for(let i=0;i<6;i++){
-   if(document.visibilityState!=="visible"||!document.hasFocus())throw Error("YouTube tab is no longer visible.");
+   if(document.visibilityState!=="visible")throw Error("YouTube tab is no longer visible.");
    if(video.paused||video.readyState<2)break;
    const r=await chrome.runtime.sendMessage({type:"EVO_CAPTURE_FRAME",timeSeconds:Number(video.currentTime.toFixed(2)),videoTitle,videoUrl});
    if(!r?.ok)throw Error(r?.error||"Frame capture failed.");frames.push(r.frame);
