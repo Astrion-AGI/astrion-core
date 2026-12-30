@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
+import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, isResearchSearchHost, normalizeResearchUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
 
 const SEARCH_HOSTS = new Set([
   "html.duckduckgo.com", "www.bing.com", "www.google.com", "search.brave.com",
@@ -131,6 +131,26 @@ export async function runResearchSession({
 
         const searchEngine = next.searchEngine || (next.source.endsWith("_search") ? next.source : null);
         const accessStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: snapshot.text });
+        if (accessStatus !== "accessible") {
+          errors.push({ url: finalUrl.href, source: next.source, error: "Skipped page with " + accessStatus + " access status." });
+          continue;
+        }
+        if (isResearchSearchHost(finalUrl.href)) {
+          const candidates = selectResearchLinks(snapshot.links, finalUrl.href, enqueued, 80, true);
+          let queued = 0;
+          for (const candidate of candidates) {
+            if (enqueued.size >= limits.maxPages * 12) break;
+            enqueued.add(candidate.url);
+            queue.push({ url: candidate.url, source: finalUrl.href, anchorText: candidate.text, searchEngine: searchEngine || next.source });
+            queued++;
+          }
+          errors.push({
+            url: finalUrl.href,
+            source: next.source,
+            error: queued ? "Search results used for discovery only; not accepted as research evidence." : "Search results contained no extractable external links; no evidence accepted."
+          });
+          continue;
+        }
         const canonicalUrl = normalizeResearchUrl(snapshot.canonical, finalUrl.href) || finalUrl.href;
         const safeCanonical = validateUrl(canonicalUrl);
         await assertPublicResolution(safeCanonical.hostname);
