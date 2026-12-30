@@ -99,7 +99,7 @@ function prepareVideoTaskReview(){
     (item.language?" — "+item.language:"")
   );
   $("coordEvidence").value=[
-    ...videos.map(video=>video.title+" — "+video.url+" — "+(video.timestampKind==="capture_offset"?"capture offsets: ":"sampled player frames: ")+(video.frameTimestamps||[]).join(", ")+"s"),
+    ...videos.map(video=>video.title+" — "+video.url+" — "+(video.timestampKind==="capture_offset"?"capture offsets: ":"sampled player frames: ")+(video.frameTimestamps||[]).join(", ")+"s"+(video.sourceUrlVerification==="user_supplied_not_independently_matched_to_shared_tab"?" — source URL supplied by user; shared tab not independently matched":"")),
     ...transcripts.map(item=>"Transcript ("+item.language+") — "+item.videoUrl+" — "+item.text.slice(0,900)),
     ...fingerprints
   ].join("\n").slice(0,6500);
@@ -122,7 +122,7 @@ async function captureVideoScreen(){
     const hosts=["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtu.be","youtube-nocookie.com","www.youtube-nocookie.com","twitch.tv","www.twitch.tv","m.twitch.tv","clips.twitch.tv"];
     if(source.protocol!=="https:"||!hosts.includes(source.hostname.toLowerCase()))throw Error("Use a public HTTPS YouTube or Twitch video URL.");
     if(!Number.isInteger(watchSeconds)||watchSeconds<5||watchSeconds>60)throw Error("Capture duration must be between 5 and 60 seconds.");
-    button.disabled=true;
+    button.disabled=true;$("videoResearchRun").disabled=true;
     $("videoResearchStatus").textContent="Choose the YouTube/Twitch tab in the share picker. Keep that tab visible and playing; E.V.O. will capture up to six still frames, not stream your screen.";
     stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:1,max:2},width:{ideal:960},height:{ideal:540}},audio:false});
     const track=stream.getVideoTracks()[0];
@@ -146,9 +146,9 @@ async function captureVideoScreen(){
         canvas.height=Math.max(1,Math.round(preview.videoHeight*scale*Math.pow(0.82,attempt)));
         context.drawImage(preview,0,0,canvas.width,canvas.height);
         blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.44));
-        if(blob&&blob.size<=400000)break;
+        if(blob&&blob.size<=280000)break;
       }
-      if(!blob||blob.size>400000)throw Error("A captured frame exceeded the safe 400 KB limit.");
+      if(!blob||blob.size>280000)throw Error("A captured frame exceeded the safe batch-size limit.");
       const bytes=await blob.arrayBuffer(),digest=await crypto.subtle.digest("SHA-256",bytes);
       const sha=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
       const dataUrl=await toDataUrl(blob);
@@ -167,7 +167,7 @@ async function captureVideoScreen(){
   }finally{
     stream?.getTracks().forEach(track=>track.stop());
     preview.pause();preview.srcObject=null;preview.style.display="none";
-    button.disabled=false;
+    button.disabled=false;$("videoResearchRun").disabled=false;
   }
 }
 async function refreshDiagnostics(){try{const d=await call("/diagnostics");$("diagStatus").textContent="Server diagnostics refreshed · "+d.status;$("diagnostics").textContent=JSON.stringify(d,null,2)}catch(e){$("diagStatus").textContent="Diagnostics unavailable";$("diagnostics").textContent=e.message||String(e)}}
