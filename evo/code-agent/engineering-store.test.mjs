@@ -71,3 +71,11 @@ test("hosted worker saves require the exact per-claim token and preflight is rea
   assert.match(calls[1].url, /evo_engineering_runtime_ready$/);
   assert.deepEqual(JSON.parse(calls[1].options.body), {});
 });
+
+test("retrieves append-only lease history only through the service-role RPC", async () => {
+  const { store, calls } = fixture();
+  await store.getLeaseHistory("task-history-0001");
+  assert.match(calls[0].url, /evo_get_engineering_task_lease_history$/);
+  assert.deepEqual(JSON.parse(calls[0].options.body), { p_task_id: "task-history-0001" });
+  await assert.rejects(() => store.getLeaseHistory("../unsafe"), /task ID/);
+});
