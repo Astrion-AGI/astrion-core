@@ -92,7 +92,7 @@ export function createEvidenceRepository({ store, ownerId } = {}) {
         return { status: "existing", record: existing };
       }
       await store.put(record, owner);
-      const persisted = await store.get(record.recordId);
+      const persisted = await store.get(record.recordId, owner);
       if (!verifyEvidenceRecord(persisted) || persisted.recordSha256 !== record.recordSha256) {
         throw new Error("Data Factory persistence verification failed after write.");
       }
@@ -100,7 +100,7 @@ export function createEvidenceRepository({ store, ownerId } = {}) {
     },
     async get(recordId) {
       if (!ID.test(recordId || "")) throw new Error("Data Factory evidence ID is invalid.");
-      const record = await store.get(recordId);
+      const record = await store.get(recordId, owner);
       if (record && !verifyEvidenceRecord(record)) throw new Error("Stored Data Factory evidence failed integrity verification.");
       return record || null;
     },
