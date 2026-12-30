@@ -52,7 +52,7 @@ jobs:
           test -n "$bundle"
           bash scripts/guardian/verify-git-checkpoint.sh "$bundle"
           manifest="$bundle.manifest.json"
-          node -e 'const m=require(process.argv[1]); if(m.commit.length!==40 || m.refs.length<1 || m.includesWorkingTreeChanges!==false) process.exit(1)' "$manifest"
+          node -e 'const m=require(process.argv[1]); const refs=m.refs.map(x=>x.ref); if(m.commit.length!==40 || m.refs.length!==3 || !refs.includes("refs/heads/main") || !refs.includes("refs/heads/recovery/test") || !refs.includes("refs/tags/v0.1") || m.includesWorkingTreeChanges!==false) process.exit(1)' "$manifest"
           restored="$RUNNER_TEMP/restored-checkout"
           git clone "$bundle" "$restored"
           expected="$(node -e 'process.stdout.write(require(process.argv[1]).commit)' "$manifest")"
