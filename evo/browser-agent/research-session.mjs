@@ -47,7 +47,7 @@ export async function runResearchSession({
   let totalTextChars = 0;
 
   try {
-    while (queue.length && pages.length < limits.maxPages && totalTextChars < limits.maxTextChars) {
+    while (queue.length && pagesVisited < limits.maxPages && totalTextChars < limits.maxTextChars) {
       const next = queue.shift();
       try {
         const requested = validateUrl(next.url);
