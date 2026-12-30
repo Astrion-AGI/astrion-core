@@ -629,7 +629,13 @@ async function startContinuumLedger() {
         ? (process.env.GITHUB_SERVER_URL || "https://github.com") + "/" + process.env.GITHUB_REPOSITORY + "/actions/runs/" + process.env.GITHUB_RUN_ID
         : null,
       runnerOs: process.env.RUNNER_OS || null,
+      runnerName: process.env.RUNNER_NAME || null,
+      runnerArch: process.arch,
+      nodeVersion: process.version,
       runnerCostMeasured: false,
+      providerSpendMeasured: false,
+      activeExecutionTimeMeasured: false,
+      activeExecutionMeasurement: "not instrumented; durationMs is wall-clock process time",
       providerSpendMeasured: false,
       maxRuntimeMs: MAX_RUNTIME_MS,
       codespaceWakeAttempted: false,
@@ -776,7 +782,7 @@ try {
           ? "The worker exited unexpectedly after an uncaught runtime error."
           : "The bounded worker loop exited through its controlled shutdown path.",
         outcome: workerRunError ? "uncaught_worker_error" : (shuttingDown ? "controlled_signal_shutdown" : "bounded_runtime_window_reached"),
-        exactInterruptionTimeKnown: workerRunError !== null,
+        exactInterruptionTimeKnown: false,
         errorName: workerRunError?.name || null,
         errorCode: workerRunError?.code || null,
         startedAt: new Date(workerStartedAt).toISOString(),
@@ -785,8 +791,18 @@ try {
         workflowRunUrl: process.env.GITHUB_RUN_ID && process.env.GITHUB_REPOSITORY
           ? (process.env.GITHUB_SERVER_URL || "https://github.com") + "/" + process.env.GITHUB_REPOSITORY + "/actions/runs/" + process.env.GITHUB_RUN_ID
           : null,
-        runnerCostMeasured: false,
-        providerSpendMeasured: false,
+        runnerOs: process.env.RUNNER_OS || null,
+        runnerName: process.env.RUNNER_NAME || null,
+        runnerArch: process.arch,
+        nodeVersion: process.version,
+        resourceConsumption: {
+          wallClockMs: Date.now() - workerStartedAt,
+          configuredMaxRuntimeMs: MAX_RUNTIME_MS,
+          runnerCostMeasured: false,
+          providerSpendMeasured: false,
+          usageQuotaRemainingKnown: false,
+          activeExecutionTimeMeasured: false
+        },
         metrics: { ...continuumMetrics },
         guardianHealthyAtEnd: guardianAvailable,
         persistentStoreVerified,
