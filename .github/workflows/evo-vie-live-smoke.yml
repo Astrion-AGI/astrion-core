@@ -4,13 +4,14 @@ on:
   push:
     branches:
       - feat/evo-video-intelligence-engine
+      - feat/vie-frame-lecture
   workflow_dispatch:
     inputs:
       video_url:
         description: Public YouTube video URL to test
         required: false
         type: string
-        default: https://www.youtube.com/watch?v=aqz-KE-bpKQ
+        default: https://www.youtube.com/watch?v=B3PyUUN703A
 
 permissions:
   contents: read
@@ -43,6 +44,6 @@ jobs:
         run: npm test
       - name: Test real public YouTube playback and evidence capture
         env:
-          ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url }}
+          ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.youtube.com/watch?v=B3PyUUN703A' }}
           ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: ${{ github.event_name == 'push' }}
         run: node video-research-live-smoke.mjs
