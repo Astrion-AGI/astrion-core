@@ -86,7 +86,7 @@ export function createKnowledgeSkillProposal({
     verification: safeVerification,
     rollback: safeRollback,
     sourceIds: linkedSources,
-    sourceEvidence: sources.filter(source => linkedSources.includes(source.sourceId)).map(source => ({
+    sourceEvidence: sources.filter(source => linkedSources.includes(source.recordId ?? source.sourceId)).map(source => ({
       sourceId: source.recordId ?? source.sourceId,
       uri: source.sourceUrl ?? source.uri,
       contentSha256: source.contentSha256,
