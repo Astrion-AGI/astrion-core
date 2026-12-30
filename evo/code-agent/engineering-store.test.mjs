@@ -81,3 +81,11 @@ test("retrieves append-only lease history only through the service-role RPC", as
   assert.deepEqual(JSON.parse(calls[0].options.body), { p_task_id: "task-history-0001" });
   await assert.rejects(() => store.getLeaseHistory("../unsafe"), /task ID/);
 });
+
+test("partial worker lease context cannot fall back to the unfenced task update RPC", async () => {
+  const { store, calls } = fixture();
+  const task = createEngineeringTask({ taskId: "task-lease-0003", objective: "Reject partial lease context.", requestedBy: "00000000-0000-4000-8000-000000000001", repository: "Astrion-AGI/astrion-core", baseRef: "main" });
+  const next = transitionEngineeringTask(task, { to: "inspecting", actor: "worker", message: "Fenced update." });
+  await assert.rejects(() => store.save(next, 0, { workerId: "evo-worker-01" }), /fresh per-claim lease token/);
+  assert.equal(calls.length, 0);
+});
