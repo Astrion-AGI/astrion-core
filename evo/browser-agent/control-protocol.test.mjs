@@ -391,6 +391,14 @@ test("DMP protocol accepts exactly four independently scoped Mission-B workstrea
     command: "dmp_start", requested_by,
     payload: { ...payload, agentImprovements: [agentImprovements[0], agentImprovements[0], ...agentImprovements.slice(2)] }
   }), /must be unique/);
+  assert.throws(() => validateControlCommand({
+    command: "dmp_start", requested_by,
+    payload: { ...payload, agentImprovements: agentImprovements.map((task, index) => index === 0 ? { ...task, injected: true } : task) }
+  }), /bounded engineering-task validation/);
+  assert.throws(() => validateControlCommand({
+    command: "dmp_start", requested_by,
+    payload: { ...payload, agentImprovements: agentImprovements.map((task, index) => index === 0 ? { ...task, paths: ["evo/.env"] } : task) }
+  }), /bounded engineering-task validation/);
 });
 
 test("DMP protocol accepts bounded public research and browser tasks", () => {
