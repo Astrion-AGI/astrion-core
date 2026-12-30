@@ -4,6 +4,8 @@ const SHARE_DB="astrion-evo-capture-inbox-v1";
 const SHARE_STORE="packages";
 const MAX_FILES=7;
 const MAX_TOTAL_BYTES=1_000_000;
+const MAX_STORED_PACKAGES=20;
+const MAX_STORED_BYTES=10_000_000;
 
 function openShareDb(){
  return new Promise((resolve,reject)=>{
@@ -17,7 +19,20 @@ async function saveSharedPackage(item){
  const db=await openShareDb();
  await new Promise((resolve,reject)=>{
   const transaction=db.transaction(SHARE_STORE,"readwrite");
-  transaction.objectStore(SHARE_STORE).put(item);
+  const store=transaction.objectStore(SHARE_STORE);
+  const existingRequest=store.getAll();
+  existingRequest.onsuccess=()=>{
+   const existing=existingRequest.result||[];
+   const existingBytes=existing.reduce((sum,entry)=>sum+(Array.isArray(entry.files)?entry.files.reduce((n,file)=>n+Number(file.size||0),0):0),0);
+   const incomingBytes=item.files.reduce((sum,file)=>sum+Number(file.size||0),0);
+   if(existing.length>=MAX_STORED_PACKAGES||existingBytes+incomingBytes>MAX_STORED_BYTES){
+    transaction.abort();
+    reject(new Error("Local evidence inbox capacity reached. Remove an existing package before sharing another."));
+    return;
+   }
+   store.put(item);
+  };
+  existingRequest.onerror=()=>{transaction.abort();reject(existingRequest.error||new Error("Could not inspect local evidence storage."))};
   transaction.oncomplete=resolve;
   transaction.onerror=()=>reject(transaction.error||new Error("Local evidence storage failed."));
   transaction.onabort=()=>reject(transaction.error||new Error("Local evidence storage was aborted."));
