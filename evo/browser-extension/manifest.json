@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "ASTRION E.V.O. Authenticated Browser Bridge",
+  "version": "0.2.0",
+  "description": "User-consented screenshots and playback evidence from the active authenticated YouTube tab to local E.V.O.",
+  "permissions": ["activeTab", "scripting", "tabs", "storage"],
+  "host_permissions": [
+    "http://127.0.0.1:41739/*",
+    "http://localhost:41739/*",
+    "https://www.youtube.com/*",
+    "https://youtube.com/*",
+    "https://m.youtube.com/*"
+  ],
+  "background": { "service_worker": "service-worker.js" },
+  "action": { "default_popup": "popup.html" },
+  "content_scripts": [{
+    "matches": ["https://www.youtube.com/*", "https://youtube.com/*", "https://m.youtube.com/*"],
+    "js": ["content.js"],
+    "run_at": "document_idle"
+  }],
+  "optional_host_permissions": ["https://*.app.github.dev/*"]
+}
