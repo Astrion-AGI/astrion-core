@@ -13,6 +13,8 @@ on:
       - "evo/browser-agent/control-worker.mjs"
       - "evo/browser-agent/data-factory.mjs"
       - "evo/browser-agent/data-factory.test.mjs"
+      - "evo/browser-agent/research-session.mjs"
+      - "evo/browser-agent/research-session.test.mjs"
       - "evo/code-agent/knowledge-skill-engine.mjs"
       - "evo/code-agent/knowledge-skill-engine.test.mjs"
       - "evo/browser-agent/package.json"
@@ -45,4 +47,4 @@ jobs:
       - name: Install pinned browser-agent dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Test DMP runtime and control bridge
-        run: node --test ../code-agent/dual-mission-runtime.test.mjs ../code-agent/knowledge-skill-engine.test.mjs dmp-control-bridge.test.mjs dmp-mission-b-workstreams.test.mjs data-factory.test.mjs control-protocol.test.mjs
+        run: node --test ../code-agent/dual-mission-runtime.test.mjs ../code-agent/knowledge-skill-engine.test.mjs dmp-control-bridge.test.mjs dmp-mission-b-workstreams.test.mjs data-factory.test.mjs research-session.test.mjs control-protocol.test.mjs
