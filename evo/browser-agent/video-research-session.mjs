@@ -153,7 +153,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
     paused: Boolean(video.paused),
     width: Number(video.videoWidth),
     height: Number(video.videoHeight)
-  })).catch(() => null);
+  }), "state").catch(() => null);
   let state = await readState();
   if (!state) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "video_state_unavailable" } };
   if (state.readyState < 2 || state.width === 0) {
@@ -174,7 +174,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
     } catch {
       return false;
     }
-  }).catch(() => false);
+  }, "start").catch(() => false);
   if (!started) {
     state = await readState();
     return {
@@ -229,7 +229,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   }
   const finalState = await readState();
   const advancedSeconds = Math.max(0, Number(finalState?.currentTime || lastTime) - startTime);
-  await locator.evaluate(video => video.pause()).catch(() => {});
+  await locator.evaluate(video => video.pause(), "pause").catch(() => {});
   return {
     frames,
     playbackObservation: {
