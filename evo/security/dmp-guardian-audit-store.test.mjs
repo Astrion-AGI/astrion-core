@@ -62,7 +62,7 @@ test("Guardian schema preflight requires the real audit RPC and a valid empty ch
   const store = new SupabaseDmpGuardianAuditStore({
     supabaseUrl: "https://example.supabase.co", serviceKey: "service-key",
     fetchImpl: async (url, options) => {
-      assert.match(String(url), /rpc\\/evo_get_dmp_guardian_audit_records$/);
+      assert.ok(String(url).endsWith("/rpc/evo_get_dmp_guardian_audit_records"));
       assert.deepEqual(JSON.parse(options.body), { p_sprint_id: "dmp-readiness-probe" });
       return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
     }
