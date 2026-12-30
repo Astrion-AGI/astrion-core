@@ -633,7 +633,8 @@ const server = http.createServer(async (req, res) => {
           timestampKind: "capture_offset",
           sha256: frame.sha256,
           videoTitle: frame.videoTitle,
-          sourceUrl: frame.videoUrl
+          sourceUrl: frame.videoUrl,
+          sourceUrlVerification: parsedSource ? "user_supplied_not_independently_matched_to_shared_tab" : "not_provided"
         }));
         const captureSecondsObserved = Math.max(0, ...captureFrames.map(frame => Number(frame.timeSeconds) || 0));
         return json(res, 200, {
@@ -649,6 +650,7 @@ const server = http.createServer(async (req, res) => {
             title: videoTitle,
             accessStatus: "user_captured_frames",
             transcriptStatus: "not_available",
+            sourceUrlVerification: parsedSource ? "user_supplied_not_independently_matched_to_shared_tab" : "not_provided",
             frameCaptureStatus: "user_screen_capture",
             timestampKind: "capture_offset",
             frameTimestamps: captureFrames.map(frame => frame.timeSeconds)
