@@ -268,19 +268,17 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       const afterCapture = await readState();
       const timeSeconds = Number(afterCapture?.currentTime);
       const previousFrameTime = frames.length ? frames[frames.length - 1].timeSeconds : startTime;
+      const minimumAdvance = frames.length ? 0.2 : 0;
       if (isPlausibleDecodedVideoFrame(bytes, afterCapture) &&
-          timeSeconds >= previousFrameTime + 0.2) {
-        const sha256 = createHash("sha256").update(bytes).digest("hex");
-        if (!frames.some(frame => frame.sha256 === sha256)) {
-          frames.push({
-            timeSeconds: Number(timeSeconds.toFixed(2)),
-            width: Number(afterCapture.width),
-            height: Number(afterCapture.height),
-            sha256,
-            dataUrl: "data:image/jpeg;base64," + bytes.toString("base64")
-          });
-          lastTime = timeSeconds;
-        }
+          timeSeconds >= previousFrameTime + minimumAdvance) {
+        frames.push({
+          timeSeconds: Number(timeSeconds.toFixed(2)),
+          width: Number(afterCapture.width),
+          height: Number(afterCapture.height),
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+          dataUrl: "data:image/jpeg;base64," + bytes.toString("base64")
+        });
+        lastTime = timeSeconds;
       }
     } catch {
       // A protected, unavailable or non-decodable frame is not bypassed.
