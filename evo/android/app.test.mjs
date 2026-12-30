@@ -1,4 +1,5 @@
 import test from "node:test";
+import vm from "node:vm";
 import assert from "node:assert/strict";
 import "./share-evidence.test.mjs";
 import { readFile } from "node:fs/promises";
@@ -64,4 +65,38 @@ test("service worker receives only bounded same-origin share POSTs and caches sa
   assert.match(sw, /existingRequest=store.getAll\(\)/);
   assert.match(sw, /Local evidence inbox capacity reached/);
   assert.match(await read("app.js"), /storage-quota/);
+});
+
+
+test("streamed multipart parser rejects oversized bodies without Content-Length and cancels the stream", async () => {
+  const sw = await read("sw.js");
+  const helper = sw.match(/async function readBoundedMultipartForm\\(request, contentType\\)\\s*\\{[\\s\\S]*?\\n\\}/);
+  assert.ok(helper, "bounded multipart parser must be present in the service worker");
+  const parseBounded = vm.runInNewContext("(" + helper[0] + ")", { Blob, Response });
+  let cancelled = false;
+  const body = new ReadableStream({
+    start(controller) { controller.enqueue(new Uint8Array(1_100_001)); },
+    cancel() { cancelled = true; }
+  });
+  const request = new Request("https://example.test/share", {
+    method: "POST",
+    headers: { "content-type": "multipart/form-data; boundary=astrion-test" },
+    body,
+    duplex: "half"
+  });
+  assert.equal(request.headers.has("content-length"), false);
+  await assert.rejects(parseBounded(request, request.headers.get("content-type")), /request body exceeds the share limit/);
+  assert.equal(cancelled, true, "oversized stream must be cancelled before multipart parsing");
+});
+
+test("streamed multipart parser still accepts a valid bounded form", async () => {
+  const sw = await read("sw.js");
+  const helper = sw.match(/async function readBoundedMultipartForm\\(request, contentType\\)\\s*\\{[\\s\\S]*?\\n\\}/);
+  assert.ok(helper);
+  const parseBounded = vm.runInNewContext("(" + helper[0] + ")", { Blob, Response });
+  const form = new FormData();
+  form.append("title", "ASTRION capture");
+  const request = new Request("https://example.test/share", { method: "POST", body: form });
+  const parsed = await parseBounded(request, request.headers.get("content-type"));
+  assert.equal(parsed.get("title"), "ASTRION capture");
 });
