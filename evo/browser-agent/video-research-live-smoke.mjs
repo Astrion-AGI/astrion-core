@@ -5,7 +5,7 @@ import { validatePublicUrl, assertPublicResolution, isBrowserInternalUrl } from 
 import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
 
-const targetUrl = String(process.env.ASTRION_LIVE_VIDEO_TEST_URL || "https://youtu.be/B3PyUUN703A").trim();
+const targetUrl = String(process.env.ASTRION_LIVE_VIDEO_TEST_URL || "https://www.youtube.com/watch?v=aqz-KE-bpKQ").trim();
 if (!/^https:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)[A-Za-z0-9_-]{11}(?:[?&#].*)?$/i.test(targetUrl)) {
   throw new Error("Live VIE acceptance accepts one public YouTube video URL only.");
 }
@@ -74,7 +74,7 @@ try {
     frameTimestamps: frames.map(frame => frame.timeSeconds),
     transcriptStatus: video?.transcriptStatus || "not_available",
     analysisStatus: result.analysis?.status || "not_run",
-    blockedRequestCount: blockedRequests.length,
+    blockedRequests,
     errors: result.errors
   };
   console.log(JSON.stringify(report, null, 2));
