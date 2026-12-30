@@ -156,6 +156,17 @@ let guardianAvailable = false;
 let persistentStoreVerified = false;
 let activeLeases = 0;
 let healthCycleStartedAt = Date.now();
+let continuumLedgerAvailable = false;
+let continuumSessionStarted = false;
+const continuumRunId = String(process.env.GITHUB_RUN_ID
+  ? process.env.GITHUB_RUN_ID + "." + (process.env.GITHUB_RUN_ATTEMPT || "1")
+  : (process.env.CODESPACE_NAME || "hosted") + "." + process.pid + "." + Date.now());
+const continuumMetrics = {
+  commandsClaimed: 0, commandsCompleted: 0, commandsFailed: 0,
+  hostedEngineeringTasksProcessed: 0, hostedEngineeringVerified: 0,
+  hostedEngineeringBlocked: 0, recoveredCheckpointsFinalized: 0,
+  dmpSprintsProcessed: 0
+};
 async function writeHealthHeartbeat() {
   guardianAvailable = dmpGuardianProcess ? await dmpGuardianProcess.isHealthy() : false;
   await writeFile(HEALTHFILE, JSON.stringify({
@@ -166,7 +177,9 @@ async function writeHealthHeartbeat() {
     maxLeaseMs: 120_000,
     persistentStoreVerified,
     guardianAvailable,
-    ownerApprovalPending: false
+    ownerApprovalPending: false,
+    continuumLedgerAvailable,
+    continuumRunId
   }), { mode: 0o600 });
 }
 const handleCodespacesCommand = createCodespacesCommandHandler();
@@ -571,6 +584,61 @@ async function execute(row) {
 
 console.log("ASTRION E.V.O. bounded hosted control worker started.");
 const workerStartedAt = Date.now();
+async function recordContinuumEvent(eventType, details) {
+  return request("rpc/evo_record_continuum_event", {
+    p_run_id: continuumRunId,
+    p_worker_kind: WORKER_KIND,
+    p_event_type: eventType,
+    p_details: details
+  });
+}
+async function startContinuumLedger() {
+  try {
+    const staleBefore = new Date(Date.now() - 15 * 60_000).toISOString();
+    const staleSessions = await request("rpc/evo_list_open_continuum_sessions", {
+      p_before: staleBefore, p_limit: 50
+    });
+    for (const session of Array.isArray(staleSessions) ? staleSessions : []) {
+      try {
+        await request("rpc/evo_record_continuum_event", {
+          p_run_id: session.runId,
+          p_worker_kind: session.workerKind,
+          p_event_type: "interrupted",
+          p_details: {
+            reason: "No terminal event was observed within the 15-minute recovery window.",
+            detectedByRunId: continuumRunId,
+            detectedAt: new Date().toISOString(),
+            originalStartedAt: session.startedAt,
+            exactInterruptionTimeKnown: false
+          }
+        });
+      } catch (error) {
+        console.error("ASTRION CONTINUUM could not close a stale session:", String(error?.message || error).slice(0, 180));
+      }
+    }
+    const started = await recordContinuumEvent("started", {
+      startCriteria: "Hosted control-worker process entered its bounded execution loop.",
+      workerKind: WORKER_KIND,
+      environment: process.env.GITHUB_ACTIONS === "true" ? "github-hosted-actions" : "codespace-or-local",
+      workflowRunId: process.env.GITHUB_RUN_ID || null,
+      workflowAttempt: process.env.GITHUB_RUN_ATTEMPT || null,
+      runnerOs: process.env.RUNNER_OS || null,
+      maxRuntimeMs: MAX_RUNTIME_MS,
+      codespaceWakeAttempted: false,
+      paidFallbackAuthorized: false,
+      enduranceChallenge: false,
+      baselineNote: "This is a bounded operational session, not an endurance-record attempt."
+    });
+    continuumLedgerAvailable = started === true;
+    continuumSessionStarted = continuumLedgerAvailable;
+    if (!continuumSessionStarted) console.error("ASTRION CONTINUUM start event was not persisted; this run will not claim a verified session record.");
+  } catch (error) {
+    continuumLedgerAvailable = false;
+    continuumSessionStarted = false;
+    console.error("ASTRION CONTINUUM ledger unavailable; session continuity is unverified:", String(error?.message || error).slice(0, 220));
+  }
+}
+await startContinuumLedger();
 healthCycleStartedAt = workerStartedAt;
 await writeHealthHeartbeat();
 const heartbeatTimer = setInterval(() => {
@@ -608,6 +676,12 @@ try {
           await writeHealthHeartbeat();
           try {
             const engineeringResult = await processOneHostedEngineeringTask();
+            if (engineeringResult.processed) {
+              continuumMetrics.hostedEngineeringTasksProcessed += 1;
+              if (engineeringResult.status === "ready_for_review") continuumMetrics.hostedEngineeringVerified += 1;
+              if (engineeringResult.status === "blocked") continuumMetrics.hostedEngineeringBlocked += 1;
+              if (engineeringResult.recovery?.decision === "finalize_verified_checkpoint") continuumMetrics.recoveredCheckpointsFinalized += 1;
+            }
             if (!engineeringResult.processed) console.info("E.V.O. hosted engineering queue: idle.");
           } catch (error) {
             console.error("E.V.O. hosted engineering cycle blocked:", String(error?.message || error).slice(0, 300));
@@ -620,7 +694,10 @@ try {
           lastDmpCycleAt = Date.now();
           try {
             const dmpResult = await dmpBackgroundBridge.runActive({ maxSprintsPerCycle: 3 });
-            if (dmpResult.processed) console.log("ASTRION DMP resumed " + dmpResult.processed + " active sprint(s).");
+            if (dmpResult.processed) {
+              continuumMetrics.dmpSprintsProcessed += dmpResult.processed;
+              console.log("ASTRION DMP resumed " + dmpResult.processed + " active sprint(s).");
+            }
           } catch (error) {
             console.error("ASTRION DMP recovery cycle blocked:", String(error?.message || error).slice(0, 300));
           }
@@ -629,6 +706,7 @@ try {
         if (remaining > 0) await sleep(Math.min(POLL_INTERVAL_MS, remaining));
         continue;
       }
+      continuumMetrics.commandsClaimed += 1;
       const stopLeaseHeartbeat = startCommandLeaseHeartbeat({
         commandId: row.id,
         renew: async id => request("rpc/evo_heartbeat_command", { p_id: id }),
@@ -642,6 +720,7 @@ try {
           const result = await execute(row);
           const completed = await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
           if (completed !== true) console.error("E.V.O. command completion was rejected; the lease may have expired or been recovered.");
+          continuumMetrics.commandsCompleted += completed === true ? 1 : 0;
           activeLeases = 0;
           persistentStoreVerified = true;
           await writeHealthHeartbeat();
@@ -656,6 +735,7 @@ try {
           }
         } catch (error) {
           const message = String(error?.message || error).slice(0, 500);
+          continuumMetrics.commandsFailed += 1;
           const completed = await request("rpc/evo_complete_command", { p_id: row.id, p_result: null, p_error: message, p_retryable: isRetryableControlFailure(row.command, error) });
           if (completed !== true) console.error("E.V.O. command failure could not be recorded because its lease is no longer active.");
           activeLeases = 0;
@@ -674,6 +754,27 @@ try {
   }
   console.log("ASTRION E.V.O. hosted worker reached its safe stop window; no new command will be claimed.");
 } finally {
+  if (continuumSessionStarted) {
+    try {
+      await recordContinuumEvent("completed", {
+        endCriteria: "The bounded worker loop exited through its controlled shutdown path.",
+        outcome: shuttingDown ? "controlled_signal_shutdown" : "bounded_runtime_window_reached",
+        startedAt: new Date(workerStartedAt).toISOString(),
+        endedAt: new Date().toISOString(),
+        durationMs: Date.now() - workerStartedAt,
+        metrics: { ...continuumMetrics },
+        guardianHealthyAtEnd: guardianAvailable,
+        persistentStoreVerified,
+        activeLeases,
+        codespaceWakeAttempted: false,
+        paidFallbackAuthorized: false,
+        independentlyVerified: false,
+        evidenceNote: "Session metrics describe this invocation only; they do not prove mission completion or an endurance record."
+      });
+    } catch (error) {
+      console.error("ASTRION CONTINUUM completion event failed; next invocation will classify the open record as interrupted:", String(error?.message || error).slice(0, 220));
+    }
+  }
   await stopPresenceHeartbeat();
   clearInterval(heartbeatTimer);
   await unlink(WORKER_PIDFILE).catch(() => {});
