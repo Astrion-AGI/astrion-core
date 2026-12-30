@@ -70,6 +70,9 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const diagnostics = await diagnosticsResponse.json();
     assert.equal(diagnostics.status, "online");
     assert.equal(diagnostics.mode, "codespaces");
+    assert.equal(diagnostics.browserHeadless, true);
+    assert.equal(diagnostics.interactiveAuthentication, "unavailable_in_codespaces_headless_mode");
+    assert.equal(diagnostics.remoteAuthenticationBridge, "not_implemented");
     assert.equal(diagnostics.host, "0.0.0.0");
     assert.equal(diagnostics.port, port);
     assert.equal(diagnostics.codespacesEnvironmentDetected, true);
@@ -109,7 +112,13 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.ok(dashboardScript, "dashboard must contain its inline controller script");
     assert.doesNotThrow(() => new Script(dashboardScript), "dashboard JavaScript must parse before it is served");
     assert.match(dashboardText, /ASTRION \/ E\.V\.O\./);
+    assert.match(dashboardText, /getDisplayMedia/, "VIE should expose a user-controlled video-tab capture fallback");
+    assert.match(dashboardText, /timestampKind/, "The dashboard must distinguish capture offsets from player timestamps");
+    assert.match(dashboardText, /verifiedPlayback/, "VIE must report completion only after observed media-time playback");
+    assert.match(dashboardText, /VIE partial · no verified playback/, "Metadata-only sessions must not be labeled complete");
     assert.equal(dashboard.headers.get("set-cookie"), null, "anonymous visitors must not receive a session");
+    assert.match(dashboard.headers.get("permissions-policy") || "", /display-capture=\(self\)/);
+    assert.match(dashboard.headers.get("content-security-policy") || "", /media-src 'self' blob:/);
     const loginCsrf = dashboardText.match(/const LOGIN_CSRF_TOKEN="([a-f0-9]{64})"/)?.[1];
     assert.ok(loginCsrf, "dashboard must receive a fresh pre-login CSRF token");
     assert.doesNotMatch(dashboardText, /__EVO_LOGIN_CSRF_TOKEN__/);
@@ -269,17 +278,58 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const frameResponse = await fetch(base + "/video-research", {
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
-      body: JSON.stringify({ query: "Analyze this captured gameplay frame", frameEvidence: [{
-        videoTitle: "Mobile capture smoke test", timeSeconds: 3, sha256: frameSha,
+      body: JSON.stringify({ query: "Analyze this captured gameplay frame", targetUrl: "https://www.youtube.com/watch?v=abcDEF12345", frameEvidence: [{
+        videoTitle: "Mobile capture smoke test", timeSeconds: 3, width: 320, height: 180, sha256: frameSha,
         dataUrl: "data:image/png;base64," + frameBytes.toString("base64")
       }] })
     });
     const frameResult = await frameResponse.json();
     assert.equal(frameResponse.status, 200, JSON.stringify(frameResult));
     assert.equal(frameResult.source, "android_screen_capture");
-    assert.equal(frameResult.frameCaptureStatus, "captured");
+    assert.equal(frameResult.frameCaptureStatus, "user_screen_capture");
+    assert.equal(frameResult.timestampKind, "capture_offset");
     assert.equal(frameResult.frameEvidence[0].sha256, frameSha);
+    assert.equal(frameResult.frameEvidence[0].timestampKind, "capture_offset");
+    assert.equal(frameResult.videos[0].platform, "youtube");
+    assert.equal(frameResult.videos[0].url, "https://www.youtube.com/watch?v=abcDEF12345");
+    assert.equal(frameResult.videoIntelligence.playbackSecondsObserved, 0, "screen capture must not claim player-time playback");
+    assert.equal(frameResult.videoIntelligence.captureSecondsObserved, 3);
+    assert.equal(frameResult.videoIntelligence.visualFramesCaptured, 1);
+    assert.equal(frameResult.videos[0].timestampKind, "capture_offset");
+    assert.equal(frameResult.tasks.length, 0, "test mode must not invent vision-generated task drafts");
+    assert.equal(frameResult.lecture.status, "partial", "without a vision provider, the capture lecture must remain partial");
+    assert.match(frameResult.lecture.text, /capture \+3\.00s/, "screen capture lecture timestamps must be labelled as capture offsets");
+    assert.match(frameResult.lecture.text, /shared tab not independently matched/, "the user-supplied URL must not be presented as independently verified provenance");
     assert.equal(frameResult.analysisStatus, "disabled_in_test_mode", "Mobile frame tests must never call an external AI provider.");
+
+    const invalidTimelineResponse = await fetch(base + "/video-research", {
+      method: "POST",
+      headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
+      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=abcDEF12345", frameEvidence: [
+        { timeSeconds: 3, width: 320, height: 180, sha256: frameSha, dataUrl: "data:image/png;base64," + frameBytes.toString("base64") },
+        { timeSeconds: 3, width: 320, height: 180, sha256: frameSha, dataUrl: "data:image/png;base64," + frameBytes.toString("base64") }
+      ] })
+    });
+    assert.equal(invalidTimelineResponse.status, 400, "VIE must reject duplicate or non-chronological capture offsets.");
+
+    const outOfWindowResponse = await fetch(base + "/video-research", {
+      method: "POST",
+      headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
+      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=abcDEF12345", frameEvidence: [
+        { timeSeconds: 66, width: 320, height: 180, sha256: frameSha, dataUrl: "data:image/png;base64," + frameBytes.toString("base64") }
+      ] })
+    });
+    assert.equal(outOfWindowResponse.status, 400, "VIE must reject capture offsets beyond its bounded 65-second window.");
+
+    const duplicateFramesResponse = await fetch(base + "/video-research", {
+      method: "POST",
+      headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
+      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=abcDEF12345", frameEvidence: [
+        { timeSeconds: 3, width: 320, height: 180, sha256: frameSha, dataUrl: "data:image/png;base64," + frameBytes.toString("base64") },
+        { timeSeconds: 4, width: 320, height: 180, sha256: frameSha, dataUrl: "data:image/png;base64," + frameBytes.toString("base64") }
+      ] })
+    });
+    assert.equal(duplicateFramesResponse.status, 400, "VIE must reject repeated identical images presented as multiple visual samples.");
 
     assert.match(researchResult.pages[0].contentSha256, /^[a-f0-9]{64}$/);
     for (const field of ["metadata", "headings", "tables", "structuredData"]) assert.ok(Array.isArray(researchResult.pages[0][field]));

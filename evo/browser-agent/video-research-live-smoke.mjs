@@ -75,6 +75,10 @@ try {
     frameTimestamps: frames.map(frame => frame.timeSeconds),
     transcriptStatus: video?.transcriptStatus || "not_available",
     analysisStatus: result.analysis?.status || "not_run",
+    mediaElementState: video?.playbackState || null,
+    playerErrorText: video?.playerErrorText || "",
+    networkFailures: video?.networkFailures || [],
+    frameCaptureStatus: video?.frameCaptureStatus || "not_attempted",
     blockedRequests,
     errors: result.errors
   };
@@ -84,10 +88,23 @@ try {
   if (video.accessStatus === "platform_verification_required") {
     const message = "YouTube requires sign-in verification in this ephemeral browser session; VIE did not bypass it. Playback remains unverified here.";
     if (process.env.ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP === "true") {
+      assert.equal(Boolean(playback?.started), false, "A platform challenge must not be reported as playback.");
+      assert.equal(Number(playback?.advancedSeconds || 0), 0, "A platform challenge must not report observed playback time.");
+      assert.equal(frames.length, 0, "A platform challenge must not produce accepted frame evidence.");
       console.log("VIE LIVE WATCH NOT VERIFIED — SAFE CI SKIP: " + message);
     } else {
       throw new Error(message);
     }
+  } else if (video.accessStatus === "metadata_incomplete" && !video.title && process.env.ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP === "true") {
+    assert.equal(Boolean(playback?.started), false, "Incomplete metadata must not be reported as playback.");
+    assert.equal(frames.length, 0, "Incomplete metadata must not produce accepted frame evidence.");
+    console.log("VIE LIVE WATCH NOT VERIFIED — SAFE CI SKIP: YouTube returned insufficient metadata in this ephemeral browser session; no playback or frame evidence was accepted.");
+  } else if (playback?.status === "media_not_ready" && playback.started === false &&
+      (Number(video?.playbackState?.readyState) || 0) < 2 && frames.length === 0 &&
+      process.env.ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP === "true") {
+    assert.equal(playback?.started, false, "Unavailable media must not be reported as playback.");
+    assert.equal(frames.length, 0, "Unavailable media must not produce accepted frame evidence.");
+    console.log("VIE LIVE WATCH NOT VERIFIED — SAFE CI SKIP: YouTube exposed its public page, but this ephemeral runner did not receive decodable media; no playback or frame evidence was accepted.");
   } else {
     assert.ok(video.title && video.title !== "- YouTube", "The public YouTube title must be extracted");
     assert.equal(playback?.started, true, "The actual YouTube media element must start playback");

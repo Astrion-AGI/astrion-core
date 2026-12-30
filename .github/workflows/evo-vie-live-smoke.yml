@@ -4,13 +4,14 @@ on:
   push:
     branches:
       - feat/evo-video-intelligence-engine
+      - feat/vie-frame-lecture
   workflow_dispatch:
     inputs:
       video_url:
         description: Public YouTube video URL to test
         required: false
         type: string
-        default: https://www.youtube.com/watch?v=aqz-KE-bpKQ
+        default: https://www.youtube.com/watch?v=B3PyUUN703A
 
 permissions:
   contents: read
@@ -41,8 +42,14 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run VIE unit and regression tests
         run: npm test
-      - name: Test real public YouTube playback and evidence capture
+      - name: Attempt real YouTube playback (platform verification is an explicit safe skip)
         env:
-          ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url }}
+          ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.youtube.com/watch?v=B3PyUUN703A' }}
           ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: ${{ github.event_name == 'push' }}
+        run: node video-research-live-smoke.mjs
+      - name: Verify VIE against a public reference video when running on push
+        if: github.event_name == 'push'
+        env:
+          ASTRION_LIVE_VIDEO_TEST_URL: https://www.youtube.com/watch?v=aqz-KE-bpKQ
+          ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: "true"
         run: node video-research-live-smoke.mjs

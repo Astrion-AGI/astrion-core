@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeSearchResultUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
+import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, isResearchSearchHost, normalizeResearchUrl, normalizeSearchResultUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
 
 test("normalizes HTTPS URLs and removes tracking parameters", () => {
   assert.equal(normalizeResearchUrl("https://example.com/docs?a=1&utm_source=news#section"), "https://example.com/docs?a=1");
@@ -124,4 +124,19 @@ test("bounds search queries and supports query-only research", async () => {
     assert.equal(url.searchParams.get(queryKey).length, 300);
   }
   assert.equal(buildResearchSeeds("", "").length, 0);
+});
+
+test("recognizes search-engine hosts as discovery surfaces, not evidence sources", () => {
+  for (const url of [
+    "https://html.duckduckgo.com/html/?q=example",
+    "https://www.bing.com/search?q=example",
+    "https://www.google.com/search?q=example",
+    "https://search.brave.com/search?q=example",
+    "https://search.yahoo.com/search?p=example",
+    "https://www.mojeek.com/search?q=example",
+    "https://www.ecosia.org/search?q=example",
+    "https://www.startpage.com/sp/search?query=example"
+  ]) assert.equal(isResearchSearchHost(url), true);
+  assert.equal(isResearchSearchHost("https://example.com/article"), false);
+  assert.equal(isResearchSearchHost("not a URL"), false);
 });

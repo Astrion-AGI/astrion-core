@@ -36,8 +36,9 @@
 <label for="videoQuery">Racing-game topic</label><textarea id="videoQuery" rows="2" maxlength="190" placeholder="e.g. Asphalt 8 hypercar gameplay, camera work, track design and handling"></textarea>
 <label for="videoUrl">Optional direct YouTube / Twitch video, clip or channel URL</label><input id="videoUrl" type="url" maxlength="2048" placeholder="https://www.youtube.com/watch?v=...">
 <label for="videoWatchSeconds">Watch duration (seconds, 5–60)</label><input id="videoWatchSeconds" type="number" min="5" max="60" step="5" value="15">
-<div class="actions"><button class="primary" id="videoResearchRun" disabled>Watch and analyze with VIE</button></div>
-<div class="status" id="videoResearchStatus">Uses E.V.O.’s persistent browser profile and plays a bounded muted excerpt (60 seconds by default; 5–60 seconds). Captures up to six timestamped frames during playback and reads available captions/subtitles. If YouTube requests sign-in verification, VIE stops safely; it never bypasses the challenge. Raw audio transcription and full-video continuous review are not yet implemented.</div>
+<div class="actions"><button class="primary" id="videoResearchRun" disabled>Watch and analyze with VIE</button><button id="videoScreenCapture" type="button" disabled>Share my video tab</button></div>
+<video id="videoCapturePreview" muted playsinline style="display:none;max-width:100%;width:320px;border-radius:10px;margin-top:10px"></video>
+<div class="status" id="videoResearchStatus">VIE first attempts supervised public playback in E.V.O.’s browser. If YouTube verification blocks the headless session, you can share a YouTube/Twitch tab that you control. E.V.O. samples up to six images; timestamps are capture-session offsets, not verified player times. E.V.O. does not collect login credentials. Share only the playing video tab; never capture sign-in pages, passwords or private content. Only sampled frames are sent for analysis.</div>
 <pre id="videoResearchResult">Enter a racing-game topic or a public YouTube/Twitch URL.</pre>
 <div class="actions"><button id="videoTasksToCoordinator" type="button" disabled>Prepare task drafts for 4-AI review</button></div>
 </section>
@@ -80,10 +81,12 @@ function prepareVideoTaskReview(){
   const analysis=latestVideoResearch?.analysis?.analysis||{};
   const hypotheses=analysis.hypotheses||[];
   const experiments=analysis.experimentProposals||[];
-  if(!tasks.length&&!hypotheses.length&&!experiments.length){$("videoResearchStatus").textContent="No structured Racing research proposals are available to review.";return}
+  const visualObservations=analysis.visualObservations||[];
+  if(!tasks.length&&!hypotheses.length&&!experiments.length&&!visualObservations.length&&!latestVideoResearch?.lecture?.text){$("videoResearchStatus").textContent="No structured Racing research proposals are available to review.";return}
   $("coordDomain").value="racing";
   $("coordObjective").value="Independently evaluate E.V.O. gameplay evidence, testable hypotheses, controlled experiment proposals and original ASTRION Racing engineering tasks. Reject unsupported claims; prioritize measurable Android-safe improvements.";
   const sections=[];
+  if(latestVideoResearch?.lecture?.text)sections.push("TIMESTAMPED VIE LECTURE (capture offsets are not player timestamps):\n"+latestVideoResearch.lecture.text.slice(0,6000));
   if((analysis.visualObservations||[]).length)sections.push("OBSERVED VISUAL EVIDENCE:\n"+analysis.visualObservations.map((item,index)=>(index+1)+". "+item).join("\n"));
   if((analysis.gameplayObservations||[]).length)sections.push("OBSERVED GAMEPLAY EVIDENCE:\n"+analysis.gameplayObservations.map((item,index)=>(index+1)+". "+item).join("\n"));
   if(hypotheses.length)sections.push("TESTABLE HYPOTHESES (predictions, not facts):\n"+hypotheses.map((item,index)=>"H"+(index+1)+": "+item.claim+"\nReasoning: "+item.reasoning+"\nPrediction: "+item.prediction+"\nMeasurement: "+item.measurement+"\nEvidence: "+item.evidence.join("; ")+"\nConfidence: "+item.confidence).join("\n\n"));
@@ -94,11 +97,11 @@ function prepareVideoTaskReview(){
   const transcripts=latestVideoResearch?.transcripts||[];
   const fingerprints=(latestVideoResearch?.evidenceManifest?.items||[]).slice(0,12).map(item=>
     item.type+" "+item.id+" — SHA-256 "+item.sha256+" — "+item.sourceUrl+
-    (Number.isFinite(item.timestampSeconds)?" — "+item.timestampSeconds+"s":"")+
+    (Number.isFinite(item.timestampSeconds)?" — "+(item.timestampKind==="capture_offset"?"capture offset ":"")+item.timestampSeconds+"s":"")+
     (item.language?" — "+item.language:"")
   );
   $("coordEvidence").value=[
-    ...videos.map(video=>video.title+" — "+video.url+" — sampled frames: "+(video.frameTimestamps||[]).join(", ")+"s"),
+    ...videos.map(video=>video.title+" — "+video.url+" — "+(video.timestampKind==="capture_offset"?"capture offsets: ":"sampled player frames: ")+(video.frameTimestamps||[]).join(", ")+"s"+(video.sourceUrlVerification==="user_supplied_not_independently_matched_to_shared_tab"?" — source URL supplied by user; shared tab not independently matched":"")),
     ...transcripts.map(item=>"Transcript ("+item.language+") — "+item.videoUrl+" — "+item.text.slice(0,900)),
     ...fingerprints
   ].join("\n").slice(0,6500);
@@ -107,11 +110,73 @@ function prepareVideoTaskReview(){
 }
 
 async function runResearch(){const query=$("researchQuery").value.trim();const targetUrl=$("researchUrl").value.trim();if(!query&&!targetUrl){$("researchStatus").textContent="Enter a research question or a start URL.";return}const button=$("researchRun");button.disabled=true;$("researchStatus").textContent="E.V.O. is searching, inspecting accessible sources and preserving evidence…";try{const result=await call("/research","POST",{query,targetUrl,maxPages:12,maxTextChars:12000});$("researchResult").textContent=JSON.stringify(result,null,2);$("researchStatus").textContent="Research complete · "+result.limits.pagesVisited+" pages · "+result.limits.totalTextChars+" text characters · "+result.errors.length+" access/navigation errors."}catch(e){$("researchStatus").textContent="Research did not complete";$("researchResult").textContent=e.message||String(e)}finally{button.disabled=false}}
-async function runVideoResearch(){const query=$("videoQuery").value.trim();const targetUrl=$("videoUrl").value.trim();const watchSeconds=Number($("videoWatchSeconds").value)||15;if(!query&&!targetUrl){$("videoResearchStatus").textContent="Enter a racing-game topic or direct video URL.";return}if(!Number.isInteger(watchSeconds)||watchSeconds<5||watchSeconds>60){$("videoResearchStatus").textContent="Watch duration must be between 5 and 60 seconds.";return}const button=$("videoResearchRun");button.disabled=true;$("videoResearchStatus").textContent="Playing a bounded YouTube/Twitch excerpt for up to "+watchSeconds+" seconds and capturing visual evidence…";try{const result=await call("/video-research","POST",{query,targetUrl,maxVideos:2,watchSeconds});latestVideoResearch=result;$("videoTasksToCoordinator").disabled=!(result.tasks?.length);$("videoResearchResult").textContent=JSON.stringify(result,null,2);const tasks=result.tasks?.length||0;const watched=result.videoIntelligence?.playbackSecondsObserved||0;const blocked=result.videos?.some(video=>video.accessStatus==="platform_verification_required");$("videoResearchStatus").textContent=blocked?"YouTube sign-in verification blocked playback in this browser session. No challenge was bypassed; VIE retained only the accessible metadata/evidence.":"VIE complete · "+result.discovery.selectedVideos+" selected videos · "+watched+" seconds of playback observed · "+result.transcripts.length+" transcripts · "+result.videoIntelligence.visualFramesCaptured+" frames · analysis: "+result.analysis.status}catch(e){$("videoResearchStatus").textContent="Video research did not complete";$("videoResearchResult").textContent=e.message||String(e)}finally{button.disabled=false}}
+async function runVideoResearch(){const query=$("videoQuery").value.trim();const targetUrl=$("videoUrl").value.trim();const watchSeconds=Number($("videoWatchSeconds").value)||15;if(!query&&!targetUrl){$("videoResearchStatus").textContent="Enter a racing-game topic or direct video URL.";return}if(!Number.isInteger(watchSeconds)||watchSeconds<5||watchSeconds>60){$("videoResearchStatus").textContent="Watch duration must be between 5 and 60 seconds.";return}const button=$("videoResearchRun");button.disabled=true;$("videoResearchStatus").textContent="Playing a bounded YouTube/Twitch excerpt for up to "+watchSeconds+" seconds and capturing visual evidence…";try{const result=await call("/video-research","POST",{query,targetUrl,maxVideos:2,watchSeconds});latestVideoResearch=result;$("videoTasksToCoordinator").disabled=!(result.tasks?.length||result.analysis?.analysis?.hypotheses?.length||result.analysis?.analysis?.experimentProposals?.length||result.analysis?.analysis?.visualObservations?.length);$("videoResearchResult").textContent=JSON.stringify(result,null,2);const watched=result.videoIntelligence?.playbackSecondsObserved||0;const verifiedPlayback=result.videos?.some(video=>video.playbackObservation?.started===true&&video.playbackObservation?.status==="playback_observed"&&Number(video.playbackObservation?.advancedSeconds||0)>0);const blocked=!verifiedPlayback&&result.videos?.some(video=>video.accessStatus==="platform_verification_required");$("videoResearchStatus").textContent=blocked?"YouTube sign-in verification blocked playback in this headless session. No challenge was bypassed; use the user-controlled tab capture below if supported.":!verifiedPlayback?"VIE partial · no verified playback · "+result.transcripts.length+" transcripts · "+result.videoIntelligence.visualFramesCaptured+" frames · analysis: "+result.analysis.status:"VIE playback observed · "+result.discovery.selectedVideos+" selected videos · "+watched+" seconds · "+result.transcripts.length+" transcripts · "+result.videoIntelligence.visualFramesCaptured+" frames · analysis: "+result.analysis.status}catch(e){$("videoResearchStatus").textContent="Video research did not complete";$("videoResearchResult").textContent=e.message||String(e)}finally{button.disabled=false}}
+
+async function captureVideoScreen(){
+  const button=$("videoScreenCapture"),targetUrl=$("videoUrl").value.trim(),query=$("videoQuery").value.trim();
+  const watchSeconds=Number($("videoWatchSeconds").value)||15;
+  let stream=null;
+  const preview=$("videoCapturePreview");
+  try{
+    if(!navigator.mediaDevices||typeof navigator.mediaDevices.getDisplayMedia!=="function")throw Error("This browser does not support user-controlled screen sharing. The normal VIE browser route remains available.");
+    if(!targetUrl)throw Error("Enter the YouTube/Twitch URL first so captured frames retain source provenance.");
+    const source=new URL(targetUrl);
+    const hosts=["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtu.be","youtube-nocookie.com","www.youtube-nocookie.com","twitch.tv","www.twitch.tv","m.twitch.tv","clips.twitch.tv"];
+    if(source.protocol!=="https:"||!hosts.includes(source.hostname.toLowerCase()))throw Error("Use a public HTTPS YouTube or Twitch video URL.");
+    if(!Number.isInteger(watchSeconds)||watchSeconds<5||watchSeconds>60)throw Error("Capture duration must be between 5 and 60 seconds.");
+    button.disabled=true;$("videoResearchRun").disabled=true;
+    $("videoResearchStatus").textContent="Choose the already-authenticated, playing YouTube/Twitch tab in the share picker. Never share sign-in pages, passwords or private content. E.V.O. captures up to six still frames, not a continuous stream.";
+    stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:1,max:2},width:{ideal:960},height:{ideal:540}},audio:false});
+    const track=stream.getVideoTracks()[0];
+    if(!track||track.readyState!=="live")throw Error("The shared screen track is not live.");
+    const trackEnded=new Promise(resolve=>track.addEventListener("ended",resolve,{once:true}));
+    preview.srcObject=stream;preview.style.display="block";preview.muted=true;await preview.play();
+    if(!preview.videoWidth)await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("The shared tab did not provide video frames.")),8000);preview.addEventListener("loadedmetadata",()=>{clearTimeout(timer);resolve()}, {once:true})});
+    const canvas=document.createElement("canvas"),context=canvas.getContext("2d",{alpha:false});
+    if(!context)throw Error("Canvas frame capture is unavailable.");
+    const start=performance.now(),frames=[],sampleCount=6,intervalMs=watchSeconds*1000/(sampleCount-1);
+    const waitForPresentedFrame=async()=>{if(typeof preview.requestVideoFrameCallback==="function"){return await Promise.race([new Promise(resolve=>preview.requestVideoFrameCallback(()=>resolve(true))),new Promise(resolve=>setTimeout(()=>resolve(false),1800))])}await new Promise(resolve=>setTimeout(resolve,350));return preview.readyState>=2};
+    const toDataUrl=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(Error("Could not encode a captured frame."));reader.readAsDataURL(blob)});
+    for(let index=0;index<sampleCount;index++){
+      if(index>0)await Promise.race([new Promise(resolve=>setTimeout(resolve,intervalMs)),trackEnded]);
+      if(track.readyState!=="live")break;
+      if(preview.readyState<2||!preview.videoWidth||!preview.videoHeight)continue;
+      const presented=await waitForPresentedFrame();if(!presented)continue;
+      const scale=Math.min(1,800/preview.videoWidth,450/preview.videoHeight);
+      let blob=null;
+      for(let attempt=0;attempt<5;attempt++){
+        canvas.width=Math.max(1,Math.round(preview.videoWidth*scale*Math.pow(0.82,attempt)));
+        canvas.height=Math.max(1,Math.round(preview.videoHeight*scale*Math.pow(0.82,attempt)));
+        context.drawImage(preview,0,0,canvas.width,canvas.height);
+        blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.44));
+        if(blob&&blob.size<=280000)break;
+      }
+      if(!blob||blob.size>280000)throw Error("A captured frame exceeded the safe batch-size limit.");
+      const bytes=await blob.arrayBuffer(),digest=await crypto.subtle.digest("SHA-256",bytes);
+      const sha=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
+      const dataUrl=await toDataUrl(blob);
+      frames.push({videoTitle:"User-shared browser tab",videoUrl:source.href,timeSeconds:Number(((performance.now()-start)/1000).toFixed(2)),width:canvas.width,height:canvas.height,sha256:sha,dataUrl});
+      $("videoResearchStatus").textContent="Capturing user-shared frames · "+frames.length+"/6 · elapsed "+frames[frames.length-1].timeSeconds.toFixed(1)+"s.";
+    }
+    if(frames.length<2||new Set(frames.map(frame=>frame.sha256)).size<2)throw Error("At least two distinct visible frames are required. Keep the video tab visible and playing, then try again.");
+    const result=await call("/video-research","POST",{query,targetUrl:source.href,frameEvidence:frames});
+    latestVideoResearch=result;
+    $("videoTasksToCoordinator").disabled=!(result.tasks?.length||result.analysis?.analysis?.hypotheses?.length||result.analysis?.analysis?.experimentProposals?.length||result.analysis?.analysis?.visualObservations?.length||result.lecture?.analyzedFrameCount);
+    $("videoResearchResult").textContent=JSON.stringify(result,null,2);
+    $("videoResearchStatus").textContent="User-controlled VIE capture · "+frames.length+" frames · "+(result.videoIntelligence?.captureSecondsObserved||0)+"s capture offsets · source-player time not independently verified · source URL is user-supplied and not matched to the shared tab · lecture: "+(result.lecture?.status||"not available")+" · analysis: "+result.analysisStatus+".";
+  }catch(error){
+    $("videoResearchStatus").textContent="User-controlled capture did not complete";
+    $("videoResearchResult").textContent=error.message||String(error);
+  }finally{
+    stream?.getTracks().forEach(track=>track.stop());
+    preview.pause();preview.srcObject=null;preview.style.display="none";
+    button.disabled=false;$("videoResearchRun").disabled=false;
+  }
+}
 async function refreshDiagnostics(){try{const d=await call("/diagnostics");$("diagStatus").textContent="Server diagnostics refreshed · "+d.status;$("diagnostics").textContent=JSON.stringify(d,null,2)}catch(e){$("diagStatus").textContent="Diagnostics unavailable";$("diagnostics").textContent=e.message||String(e)}}
-async function connect(){try{const c=await call("/csrf");csrfToken=c.csrfToken;await refreshDiagnostics();await refreshCodespaces();await refreshCoordinator();const s=await call("/status");status("Secure session connected · "+s.status);$("planStatus").textContent=s.aiPlannerConfigured?"AI planner ready · "+s.aiProvider+" / "+s.aiModel:("AI planner inactive · "+(s.aiProviderSupported===false?"unsupported provider: "+s.aiProvider:"missing "+(s.aiCredentialVariable||"server API key")));["navigate","inspect","stop","prepare","plan","researchRun","videoResearchRun","refreshDiagnostics","coordHistory"].forEach(x=>$(x).disabled=false)}catch(e){status("Sign in required");$("login").hidden=false;err(e,"connection")}}
+async function connect(){try{const c=await call("/csrf");csrfToken=c.csrfToken;await refreshDiagnostics();await refreshCodespaces();await refreshCoordinator();const s=await call("/status");status("Secure session connected · "+s.status);$("planStatus").textContent=s.aiPlannerConfigured?"AI planner ready · "+s.aiProvider+" / "+s.aiModel:("AI planner inactive · "+(s.aiProviderSupported===false?"unsupported provider: "+s.aiProvider:"missing "+(s.aiCredentialVariable||"server API key")));["navigate","inspect","stop","prepare","plan","researchRun","videoResearchRun","videoScreenCapture","refreshDiagnostics","coordHistory"].forEach(x=>$(x).disabled=false)}catch(e){status("Sign in required");$("login").hidden=false;err(e,"connection")}}
 $("signin").onclick=async()=>{try{const pairingToken=$("signin").dataset.pairingToken;const credentials=pairingToken?{pairingToken}:{key:$("key").value};const result=await call("/login","POST",credentials);delete $("signin").dataset.pairingToken;csrfToken=result.csrfToken;$("key").value="";$("login").hidden=true;await connect()}catch(e){delete $("signin").dataset.pairingToken;err(e,"connection")}};
-$("researchRun").onclick=runResearch;$("videoResearchRun").onclick=runVideoResearch;
+$("researchRun").onclick=runResearch;$("videoResearchRun").onclick=runVideoResearch;$("videoScreenCapture").onclick=captureVideoScreen;
 $("videoTasksToCoordinator").onclick=prepareVideoTaskReview;
 const pairingToken=new URLSearchParams(location.hash.slice(1)).get("evo_pair");
 if(pairingToken){history.replaceState(null,"",location.pathname+location.search);$("login").hidden=false;$("signin").dataset.pairingToken=pairingToken;$("signin").click()}else{connect()}

@@ -1,7 +1,125 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { runVideoResearchSession, isAllowedCaptionRedirect } from "./video-research-session.mjs";
+import { runVideoResearchSession, isAllowedCaptionRedirect, buildFrameLecture, isPlausibleDecodedVideoFrame, isVerifiedFramePresentation } from "./video-research-session.mjs";
+
+test("builds a complete timestamped lecture only when every sampled frame has a verified observation", () => {
+  const frames = [
+    { videoUrl: "https://www.youtube.com/watch?v=abcDEF12345", videoTitle: "Racing demo", timeSeconds: 2.5, width: 1280, height: 720, sha256: "a".repeat(64) },
+    { videoUrl: "https://www.youtube.com/watch?v=abcDEF12345", videoTitle: "Racing demo", timeSeconds: 5.0, width: 1280, height: 720, sha256: "b".repeat(64) }
+  ];
+  const videos = [{
+    title: "Racing demo", url: frames[0].videoUrl,
+    playbackObservation: { status: "playback_observed", advancedSeconds: 4.8 },
+    frameTimestamps: [2.5, 5.0], transcriptStatus: "available"
+  }];
+  const transcripts = [{ videoUrl: frames[0].videoUrl, language: "en", segments: [
+    { startSeconds: 1, durationSeconds: 2, text: "Approach the corner." },
+    { startSeconds: 4, durationSeconds: 1, text: "Brake before turning." }
+  ] }];
+  const complete = buildFrameLecture({
+    videos, transcripts, frames,
+    analysis: { status: "analyzed", mode: "frames_only_cloudflare", analysis: {
+      summary: "The sample shows a racing car approaching and negotiating a right-hand corner.",
+      visualObservations: ["A blue car approaches a right-hand corner.", "The car is now positioned near the inside kerb."],
+      gameplayObservations: ["The car changes lateral position before the apex."],
+      originalDesignLessons: ["Use clear kerb contrast to improve corner readability."],
+      hypotheses: [{ claim: "Kerb contrast improves turn-in readability.", reasoning: "The kerb remains visually distinct.", evidence: ["frame-1 at 2.50s"], confidence: "medium" }],
+      experimentProposals: [{ title: "Kerb contrast A/B", change: "Increase kerb contrast.", control: "Current kerb material.", metric: "Corner-entry error rate.", acceptanceCriteria: ["Error rate falls by 5%"] }]
+    } }
+  });
+  assert.equal(complete.status, "complete_for_samples");
+  assert.equal(complete.coverage, "bounded_frame_samples");
+  assert.match(complete.text, /full video is not verified/);
+  assert.match(complete.text, /Lecture summary/);
+  assert.match(complete.text, /Gameplay observations/);
+  assert.match(complete.text, /Original design lessons/);
+  assert.match(complete.text, /Hypotheses \(unverified\)/);
+  assert.match(complete.text, /Proposed experiments \(not results\)/);
+  assert.match(complete.text, /Capture and transcript coverage by source/);
+  assert.match(complete.text, /playback=playback_observed, advanced=4\.80s, decoded samples=2/);
+  assert.match(complete.text, /AI visual observation — Racing demo \(1280×720\)/);
+  assert.equal(complete.frameCount, 2);
+  assert.equal(complete.analyzedFrameCount, 2);
+  const combinedVision = buildFrameLecture({
+    videos, transcripts, frames,
+    analysis: { status: "analyzed", mode: "frames_and_transcript", analysis: {
+      visualObservations: ["A blue car approaches a right-hand corner.", "The car is now positioned near the inside kerb."]
+    } }
+  });
+  assert.equal(combinedVision.status, "complete_for_samples");
+  assert.match(complete.text, /\[2\.50s\].*blue car/);
+  assert.match(complete.text, /\[5\.00s\].*inside kerb/);
+  assert.ok(complete.text.indexOf("[1.00s] Transcript") < complete.text.indexOf("[2.50s] AI visual observation"));
+  assert.ok(complete.text.indexOf("[2.50s] AI visual observation") < complete.text.indexOf("[4.00s] Transcript"));
+  assert.deepEqual(complete.timeline.map(event => event.type), ["transcript", "visual", "transcript", "visual"]);
+  const transcriptOnly = buildFrameLecture({ videos, transcripts });
+  assert.equal(transcriptOnly.status, "transcript_only");
+  assert.equal(transcriptOnly.frameCount, 0);
+  const partial = buildFrameLecture({ videos, frames, analysis: { status: "analyzed", mode: "frames_only_cloudflare", analysis: { visualObservations: ["Only one observation."] } } });
+  assert.equal(partial.status, "partial");
+  assert.equal(partial.analyzedFrameCount, 0);
+  const invalidEvidence = buildFrameLecture({
+    videos, frames: [{ ...frames[0], sha256: "not-a-valid-hash" }],
+    analysis: { status: "analyzed", mode: "frames_only_cloudflare", analysis: { visualObservations: ["A visually described frame."] } }
+  });
+  assert.equal(invalidEvidence.status, "partial");
+  assert.equal(invalidEvidence.analyzedFrameCount, 0);
+  const noFrames = buildFrameLecture({ videos, transcripts });
+  assert.equal(noFrames.status, "transcript_only");
+  assert.equal(buildFrameLecture({ videos }).status, "no_frames");
+});
+
+
+test("builds a user-screen-capture lecture with capture offsets and claimed source provenance", () => {
+  const videoUrl = "https://www.youtube.com/watch?v=abcDEF12345";
+  const frames = [{
+    videoUrl, videoTitle: "User-shared browser tab", timeSeconds: 3,
+    timestampKind: "capture_offset", width: 320, height: 180, sha256: "c".repeat(64)
+  }];
+  const videos = [{
+    url: videoUrl, title: "User-shared browser tab", frameCaptureMode: "user_screen_capture",
+    timestampKind: "capture_offset", captureSecondsObserved: 3, frameTimestamps: [3],
+    sourceUrlVerification: "user_supplied_not_independently_matched_to_shared_tab"
+  }];
+  const lecture = buildFrameLecture({
+    videos, frames,
+    analysis: { status: "analyzed", mode: "frames_only_cloudflare", analysis: {
+      summary: "A racing scene is visible.",
+      visualObservations: ["A car is visible on a track."]
+    } }
+  });
+  assert.equal(lecture.status, "complete_for_samples");
+  assert.equal(lecture.coverage, "bounded_frame_samples");
+  assert.match(lecture.text, /user-controlled screen capture=3\.00s/);
+  assert.match(lecture.text, /capture offsets 3\.00s/);
+  assert.match(lecture.text, /source-player time=not independently verified/);
+  assert.match(lecture.text, /URL supplied by user; shared tab not independently matched/);
+  assert.match(lecture.text, /\[capture \+3\.00s\] AI visual observation/);
+  assert.doesNotMatch(lecture.text, /playback=playback_observed/);
+});
+
+test("rejects malformed, undersized, paused and dimensionless frame screenshots", () => {
+  const validBytes = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(494, 0x11), Buffer.from([0xff, 0xd9])]);
+  const validState = { readyState: 4, width: 1280, height: 720, paused: false, currentTime: 2.5, framePresented: true, presentedFrames: 1, mediaTime: 2.5 };
+  assert.equal(isPlausibleDecodedVideoFrame(validBytes, validState), true);
+  assert.equal(isPlausibleDecodedVideoFrame(Buffer.from("x".repeat(500)), validState), false);
+  assert.equal(isPlausibleDecodedVideoFrame(validBytes.subarray(0, 80), validState), false);
+  assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, paused: true }), false);
+  assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, width: 0 }), false);
+  assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, readyState: 1 }), false);
+  assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, framePresented: false }), false);
+});
+
+test("requires a fresh requestVideoFrameCallback presentation for each captured frame", () => {
+  const first = { callbackReceived: true, presentedFrames: 1, mediaTime: 2.5 };
+  assert.equal(isVerifiedFramePresentation(first), true);
+  assert.equal(isVerifiedFramePresentation({ ...first, callbackReceived: false }), false);
+  assert.equal(isVerifiedFramePresentation({ ...first, presentedFrames: 0 }), false);
+  assert.equal(isVerifiedFramePresentation({ ...first, presentedFrames: 1 }, 1, 2.5), false);
+  assert.equal(isVerifiedFramePresentation({ ...first, presentedFrames: 2, mediaTime: 2.6 }, 1, 2.5), false);
+  assert.equal(isVerifiedFramePresentation({ ...first, presentedFrames: 2, mediaTime: 2.8 }, 1, 2.5), true);
+});
 
 test("requires a research topic or a supported direct video URL", async () => {
   await assert.rejects(runVideoResearchSession({ context: { newPage() {} } }), /Enter a racing-game topic/);
@@ -38,6 +156,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   };
   let currentTime = 0;
   let playing = false;
+  let presentedFrames = 0;
   const frame = {
     locator() {
       return {
@@ -45,11 +164,14 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
         async count() { return 1; },
         async evaluate(_fn, action) {
           if (action === "start") { playing = true; return true; }
-          if (action === "frame") return;
+          if (action === "frame") {
+            presentedFrames += 1;
+            return { callbackReceived: true, presentedFrames, mediaTime: currentTime };
+          }
           if (action === "pause") { playing = false; return; }
-          return { duration: 120, currentTime, readyState: 4, networkState: 1, seekableCount: 1, paused: !playing, width: 1280, height: 720 };
+          return { duration: 120, currentTime, readyState: 4, networkState: 1, seekableCount: 1, paused: !playing, width: 1280, height: 720, presentedFrames };
         },
-        async screenshot() { return Buffer.from("x".repeat(500)); }
+        async screenshot() { return Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(494, 0x11), Buffer.from([0xff, 0xd9])]); }
       };
     }
   };
@@ -194,6 +316,47 @@ test("stops on YouTube verification challenge without attempting playback", asyn
   assert.equal(result.videoIntelligence.visualFramesCaptured, 0);
   assert.equal(result.analysis.status, "insufficient_media");
   assert.match(result.errors[0].error, /did not bypass the challenge/);
+});
+
+test("marks incomplete YouTube metadata without claiming playback or frame evidence", async () => {
+  const targetUrl = "https://www.youtube.com/watch?v=abcDEF12345";
+  const page = {
+    url() { return targetUrl; },
+    async goto() { return { status: () => 200 }; },
+    async waitForTimeout() {},
+    async evaluate() {
+      return {
+        title: "",
+        description: "",
+        image: "",
+        siteName: "YouTube",
+        playerResponse: null,
+        tracks: [],
+        bodyText: "Watch this video",
+        playerErrorText: "",
+        videoState: null
+      };
+    },
+    frames() { return []; },
+    async close() {}
+  };
+  const result = await runVideoResearchSession({
+    context: { async newPage() { return page; } },
+    targetUrl,
+    maxVideos: 1,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {},
+    env: {},
+    discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
+  });
+  assert.equal(result.videos.length, 1);
+  assert.equal(result.videos[0].accessStatus, "metadata_incomplete");
+  assert.equal(result.videos[0].metadataStatus, "player_metadata_unavailable");
+  assert.equal(result.videos[0].playbackObservation, undefined);
+  assert.equal(result.videoIntelligence.playbackObserved, false);
+  assert.equal(result.videoIntelligence.visualFramesCaptured, 0);
+  assert.equal(result.analysis.status, "insufficient_media");
 });
 
 test("caption redirects stay within YouTube or Twitch platform domains", () => {

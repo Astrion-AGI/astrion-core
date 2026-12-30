@@ -157,7 +157,7 @@ test("sends six labeled visual evidence frames only through a confirmed free mod
     }
   });
   assert.equal(result.status, "analyzed");
-  assert.equal(result.mode, "frames_and_transcript");
+  assert.equal(result.mode, "frames_only_openrouter");
   assert.deepEqual(requestUrls, ["https://openrouter.ai/api/v1/chat/completions"],
     "a successful OpenRouter response must not call Cloudflare");
   const content = sentPayload.messages[1].content;
@@ -202,6 +202,30 @@ const cloudflareFrames = [
     sha256: "c".repeat(64)
   }
 ];
+
+test("labels OpenRouter analysis as transcript-backed only when captions exist", async () => {
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Analyze the video with its available transcript.",
+    frames: [{ dataUrl: "data:image/jpeg;base64,AA==", videoUrl: "https://www.youtube.com/watch?v=abcDEF12345", timeSeconds: 1, sha256: "b".repeat(64) }],
+    hasTranscript: true,
+    env: {
+      ASTRION_OPENROUTER_API_KEY: "free-test-key",
+      ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
+      ASTRION_OPENROUTER_VISION_MODEL: "google/gemma-4-31b-it:free"
+    },
+    fetchImpl: async () => ({
+      ok: true,
+      async json() {
+        return { choices: [{ message: { content: JSON.stringify({
+          summary: "Transcript-backed sample.", visualObservations: ["A car enters a corner."],
+          gameplayObservations: [], originalDesignLessons: [], tasks: []
+        }) } }] };
+      }
+    })
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.mode, "frames_and_transcript");
+});
 
 test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with frame provenance", async () => {
   const requests = [];

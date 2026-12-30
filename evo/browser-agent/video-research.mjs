@@ -233,7 +233,7 @@ export function buildGameplayAnalysisPrompt({ query, videos, transcripts }) {
     "Identify visual presentation, vehicle silhouette/material cues, camera language, track readability, HUD hierarchy, effects timing, handling feedback and gameplay loops.",
     "Do not reproduce protected cars, logos, tracks, UI layouts, audio, maps, or assets. Convert only general design principles into original ASTRION ideas.",
     "Separate visible observations from interpretation. Never invent mechanics that are not visible or supported by transcript/context.",
-    "Ground every evidence reference in the supplied source URL, transcript language/segment timestamps or sampled frame timestamp and SHA-256 fingerprint. For Android screen-capture frames, timestamps are capture-session offsets, not verified YouTube player times; label them accordingly. Do not invent evidence IDs or cite a frame that was not supplied.",
+    "Ground every evidence reference in the supplied source URL, transcript language/segment timestamps or sampled frame timestamp and SHA-256 fingerprint. For user-shared screen-capture frames, timestamps are elapsed capture-session offsets, not verified player times. The source URL is supplied by the user and is not independently matched to the shared tab; label it as claimed provenance. Do not invent evidence IDs or cite a frame that was not supplied.",
     "Return one JSON object with keys summary, visualObservations, gameplayObservations, hypotheses, originalDesignLessons, experimentProposals, tasks.",
     "Each hypothesis must contain claim, reasoning, prediction, measurement, evidence, confidence (low|medium|high). Each experimentProposals item must contain title, change, control, metric, acceptanceCriteria, risks, evidence, confidence (low|medium|high). Each task must contain title, rationale, originalImplementation, acceptanceCriteria, evidence, confidence (low|medium|high).",
     "Predictions and experiments are proposals, not results. Keep observations, interpretations, predictions and actual validation outcomes distinct. Never fabricate an experiment result. Prefer deterministic A/B comparisons, explicit control conditions, measurable metrics and bounded Android-safe changes.",
@@ -246,7 +246,7 @@ export function buildGameplayAnalysisPrompt({ query, videos, transcripts }) {
 
 const CLOUDFLARE_VISION_MODEL = "@cf/moondream/moondream3.1-9B-A2B";
 
-export async function requestFreeVisionAnalysis({ prompt, frames = [], env = process.env, fetchImpl = fetch } = {}) {
+export async function requestFreeVisionAnalysis({ prompt, frames = [], hasTranscript = false, env = process.env, fetchImpl = fetch } = {}) {
   if (env.ASTRION_EVO_TEST_MODE === "true") return { status: "disabled_in_test_mode", analysis: null, message: "Vision provider calls are disabled during automated tests." };
   if (!Array.isArray(frames) || frames.length > 6 ||
       frames.some(frame => typeof frame?.dataUrl !== "string" || frame.dataUrl.length > 1_400_000 ||
@@ -316,7 +316,7 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
   const raw = payload?.choices?.[0]?.message?.content;
   const analysis = normalizeGameplayAnalysis(typeof raw === "string" ? raw : Array.isArray(raw) ? raw.map(part => part?.text || "").join(" ") : "");
   return analysis
-    ? { status: "analyzed", analysis, model, mode: frames.length ? "frames_and_transcript" : "transcript_only" }
+    ? { status: "analyzed", analysis, model, mode: frames.length ? (hasTranscript ? "frames_and_transcript" : "frames_only_openrouter") : "transcript_only" }
     : { status: "invalid_model_output", analysis: null, message: "The vision provider returned no valid structured gameplay analysis." };
 }
 

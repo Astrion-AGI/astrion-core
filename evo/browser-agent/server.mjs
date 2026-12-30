@@ -16,8 +16,8 @@ import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard
 import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
-import { runVideoResearchSession } from "./video-research-session.mjs";
-import { buildGameplayAnalysisPrompt, requestFreeVisionAnalysis } from "./video-research.mjs";
+import { buildFrameLecture, runVideoResearchSession } from "./video-research-session.mjs";
+import { buildGameplayAnalysisPrompt, parseVideoTarget, requestFreeVisionAnalysis } from "./video-research.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
@@ -364,6 +364,9 @@ const server = http.createServer(async (req, res) => {
     port: PORT,
     uptimeSeconds: Math.floor(process.uptime()),
     browserOpen: !!(page && !page.isClosed()),
+    browserHeadless: REMOTE_MODE,
+    interactiveAuthentication: REMOTE_MODE ? "unavailable_in_codespaces_headless_mode" : "local_headed_browser_only",
+    remoteAuthenticationBridge: "not_implemented",
     currentUrl: page && !page.isClosed() ? page.url() : null,
     plannerConfigured: planner.configured || (
       process.env.ASTRION_EVO_FREE_PROVIDER === "openrouter" &&
@@ -400,7 +403,7 @@ const server = http.createServer(async (req, res) => {
   }
   if ((req.url === "/ui" || req.url === "/") && req.method === "GET") {
     const html = (await readFile(UI_FILE, "utf8")).replace("__EVO_LOGIN_CSRF_TOKEN__", LOGIN_CSRF_TOKEN);
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=(), display-capture=(self)", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src 'self' blob:; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
     return res.end(html);
   }
   if (req.url === "/login" && req.method === "POST") {
@@ -579,25 +582,33 @@ const server = http.createServer(async (req, res) => {
       if (input.frameEvidence !== undefined) {
         if (!Array.isArray(input.frameEvidence) || input.frameEvidence.length < 1 || input.frameEvidence.length > 6) throw new Error("Frame evidence must contain one to six images.");
         let totalFrameChars = 0;
-        const frames = input.frameEvidence.map(frame => {
+        let previousCaptureOffset = -1;
+        const frames = input.frameEvidence.map((frame, index) => {
           if (!frame || typeof frame !== "object" || Array.isArray(frame) ||
-              Object.keys(frame).some(key => !["videoTitle","videoUrl","timeSeconds","sha256","dataUrl"].includes(key)) ||
+              Object.keys(frame).some(key => !["videoTitle","videoUrl","timeSeconds","sha256","dataUrl","width","height"].includes(key)) ||
               typeof frame.dataUrl !== "string" || frame.dataUrl.length > 600000 ||
               !/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(frame.dataUrl) ||
-              !Number.isFinite(frame.timeSeconds) || frame.timeSeconds < 0 || frame.timeSeconds > 86400 ||
+              !Number.isFinite(frame.timeSeconds) || frame.timeSeconds < 0 || frame.timeSeconds > 65 ||
+              (index > 0 && frame.timeSeconds <= previousCaptureOffset) ||
               typeof frame.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(frame.sha256) ||
               (frame.videoTitle !== undefined && (typeof frame.videoTitle !== "string" || frame.videoTitle.length > 180)) ||
-              (frame.videoUrl !== undefined && (typeof frame.videoUrl !== "string" || frame.videoUrl.length > 2048))) {
+              (frame.videoUrl !== undefined && (typeof frame.videoUrl !== "string" || frame.videoUrl.length > 2048)) ||
+              (frame.width !== undefined && (!Number.isInteger(frame.width) || frame.width < 16 || frame.width > 4096)) ||
+              (frame.height !== undefined && (!Number.isInteger(frame.height) || frame.height < 16 || frame.height > 4096))) {
             throw new Error("Frame evidence failed validation.");
           }
+          previousCaptureOffset = frame.timeSeconds;
           totalFrameChars += frame.dataUrl.length;
           const encoded = frame.dataUrl.slice(frame.dataUrl.indexOf(",") + 1);
           const bytes = Buffer.from(encoded, "base64");
           const jpeg = frame.dataUrl.startsWith("data:image/jpeg;") && bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
           const png = frame.dataUrl.startsWith("data:image/png;") && bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
           if (bytes.length > 400000 || (!jpeg && !png) || crypto.createHash("sha256").update(bytes).digest("hex") !== frame.sha256.toLowerCase()) throw new Error("Frame evidence image signature, hash or size did not match.");
-          return { ...frame };
+          return { ...frame, width: Number(frame.width) || null, height: Number(frame.height) || null };
         });
+        if (frames.length > 1 && new Set(frames.map(frame => frame.sha256.toLowerCase())).size < 2) {
+          throw new Error("At least two distinct captured frames are required.");
+        }
         if (totalFrameChars > 2400000) throw new Error("Frame evidence exceeds the 2.4 MB limit.");
         const now = Date.now();
         while (frameAnalysisRequests.length && frameAnalysisRequests[0] < now - 60_000) frameAnalysisRequests.shift();
@@ -607,20 +618,81 @@ const server = http.createServer(async (req, res) => {
           throw error;
         }
         frameAnalysisRequests.push(now);
+        const suppliedSource = String(input.targetUrl || frames[0].videoUrl || "").trim();
+        const parsedSource = suppliedSource ? parseVideoTarget(validatePublicUrl(suppliedSource).href) : null;
+        if (suppliedSource && !parsedSource) throw new Error("Screen-capture evidence must be linked to a supported public YouTube or Twitch URL.");
+        const sourceUrl = parsedSource?.canonicalUrl || suppliedSource;
+        const videoTitle = frames[0].videoTitle || "User-shared browser tab";
+        const captureFrames = frames.map(frame => ({
+          ...frame,
+          videoTitle: frame.videoTitle || videoTitle,
+          videoUrl: sourceUrl || frame.videoUrl,
+          timestampKind: "capture_offset"
+        }));
         const prompt = buildGameplayAnalysisPrompt({
-          query: input.query || "Analyze the gameplay shown in the user-consented Android screen captures.",
-          videos: [{ url: input.targetUrl || frames[0].videoUrl || "user-consented Android screen capture", title: frames[0].videoTitle || "Captured video frames" }],
+          query: input.query || "Analyze the gameplay shown in the user-consented shared browser screen. Frame times are elapsed capture offsets, not verified player timestamps.",
+          videos: [{ url: sourceUrl || "user-consented screen capture", title: videoTitle }],
           transcripts: []
         });
-        const analysis = await requestFreeVisionAnalysis({ prompt, frames, env: process.env });
+        const analysis = await requestFreeVisionAnalysis({ prompt, frames: captureFrames, env: process.env });
+        const evidence = captureFrames.map((frame, index) => ({
+          id: "screen-frame-" + (index + 1),
+          type: "visual_frame",
+          timestampSeconds: frame.timeSeconds,
+          timestampKind: "capture_offset",
+          width: frame.width,
+          height: frame.height,
+          sha256: frame.sha256,
+          videoTitle: frame.videoTitle,
+          sourceUrl: frame.videoUrl,
+          sourceUrlVerification: parsedSource ? "user_supplied_not_independently_matched_to_shared_tab" : "not_provided"
+        }));
+        const captureSecondsObserved = Math.max(0, ...captureFrames.map(frame => Number(frame.timeSeconds) || 0));
+        const captureVideo = {
+          platform: parsedSource?.platform || "user_capture",
+          kind: parsedSource?.kind || "screen",
+          url: sourceUrl,
+          title: videoTitle,
+          accessStatus: "user_captured_frames",
+          transcriptStatus: "not_available",
+          sourceUrlVerification: parsedSource ? "user_supplied_not_independently_matched_to_shared_tab" : "not_provided",
+          frameCaptureMode: "user_screen_capture",
+          frameCaptureStatus: "user_screen_capture",
+          timestampKind: "capture_offset",
+          captureSecondsObserved,
+          frameTimestamps: captureFrames.map(frame => frame.timeSeconds)
+        };
+        const lecture = buildFrameLecture({ videos: [captureVideo], transcripts: [], frames: captureFrames, analysis });
         return json(res, 200, {
+          product: "ASTRION E.V.O. Video Intelligence Engine (VIE)",
           source: "android_screen_capture",
           accessStatus: "user_captured_frames",
-          frameCaptureStatus: "captured",
-          frameEvidence: frames.map(frame => ({ timeSeconds: frame.timeSeconds, sha256: frame.sha256, videoTitle: frame.videoTitle || "", videoUrl: frame.videoUrl || "" })),
+          frameCaptureStatus: "user_screen_capture",
+          timestampKind: "capture_offset",
+          videos: [captureVideo],
+          transcripts: [],
+          discovery: { candidateVideos: parsedSource ? 1 : 0, selectedVideos: parsedSource ? 1 : 0 },
+          videoIntelligence: {
+            playbackSecondsObserved: 0,
+            captureSecondsObserved: Number(captureSecondsObserved.toFixed(2)),
+            visualFramesCaptured: captureFrames.length,
+            frameEvidence: captureFrames.map(frame => ({
+              timeSeconds: frame.timeSeconds,
+              timestampKind: "capture_offset",
+              sha256: frame.sha256,
+              width: frame.width,
+              height: frame.height,
+              videoTitle: frame.videoTitle,
+              videoUrl: frame.videoUrl
+            }))
+          },
+          frameEvidence: evidence,
+          evidenceManifest: { items: evidence },
+          lecture,
+          tasks: analysis.analysis?.tasks || [],
           analysisStatus: analysis.status,
           analysis: analysis.analysis,
-          message: analysis.message || "Captured frames were processed."
+          message: analysis.message || "User-shared frames were analyzed. Timestamps are elapsed capture offsets, not verified player times."
         });
       }
       const now = Date.now();
