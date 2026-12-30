@@ -427,7 +427,7 @@ BEGIN
      OR jsonb_typeof(p_record->'safe') IS DISTINCT FROM 'boolean'
      OR jsonb_typeof(p_record->'affordable') IS DISTINCT FROM 'boolean'
      OR (p_record->>'verificationStatus'='verified' AND
-       (coalesce(p_record->'evidence'->>'packageSha256','') !~ '^[a-f0-9]{64}
+        (coalesce(p_record->'evidence'->>'packageSha256','') !~ '^[a-f0-9]{64}$'
         OR coalesce(p_record->'independentReview'->>'status','')<>'passed'
         OR coalesce(p_record->'independentReview'->>'reviewer','')=''
         OR coalesce(p_record->'independentReview'->>'reviewedAt','')=''
