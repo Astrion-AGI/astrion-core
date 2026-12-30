@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { executeApprovedEngineeringTask } from "./hosted-engineering-executor.mjs";
 import { transitionEngineeringTask } from "./engineering-orchestrator.mjs";
 import { startEngineeringTaskHeartbeat } from "./engineering-lease.mjs";
+import { assessEngineeringRecovery } from "./recovery-supervisor.mjs";
 
 const REPOSITORY = "Astrion-AGI/astrion-core";
 const EXECUTOR_ACTOR = "evo-hosted-worker";
@@ -25,12 +26,13 @@ export async function processOneLeasedEngineeringTask({
   resolveBaseSha,
   startHeartbeat = startEngineeringTaskHeartbeat,
   executeTask = executeApprovedEngineeringTask,
+  assessRecovery = assessEngineeringRecovery,
   nonceFactory = () => randomBytes(16).toString("hex"),
   onResult = noop,
   onWarning = noop
 } = {}) {
   if (!store || typeof store.claimNext !== "function" ||
-      typeof store.save !== "function" || typeof store.release !== "function" ||
+      typeof store.save !== "function" || typeof store.release !== "function" || typeof store.getLeaseHistory !== "function" ||
       typeof workerId !== "string" || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(workerId) ||
       !workspace || typeof workspace.createWorkspaceTask !== "function" ||
       typeof workspace.removeWorkspaceTask !== "function" ||
@@ -49,6 +51,41 @@ export async function processOneLeasedEngineeringTask({
       typeof claim.lease_token !== "string" ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(claim.lease_token)) {
     throw new Error("Hosted engineering task lease returned an inconsistent snapshot.");
+  }
+
+
+  const leaseHistory = await store.getLeaseHistory(taskId);
+  const recovery = assessRecovery({
+    task: stored.snapshot,
+    lease: null,
+    leaseEvents: leaseHistory.events,
+    leaseHistoryComplete: leaseHistory.complete,
+    now: Date.now()
+  });
+  if (recovery.decision === "owner_review") {
+    const blocked = transitionEngineeringTask(stored.snapshot, {
+      to: "blocked",
+      actor: "evo-hosted-recovery-supervisor",
+      message: String(recovery.ownerMessage || recovery.reason || "Recovery requires owner review.").slice(0, 1800),
+      evidence: { recovery: { decision: recovery.decision, reason: recovery.reason, automaticWriteReplay: false } }
+    });
+    const saved = await store.save(blocked, stored.revision, { workerId, leaseToken: claim.lease_token });
+    const released = await store.release(taskId, workerId, claim.lease_token);
+    return {
+      processed: true, taskId, status: "blocked",
+      snapshot: saved?.snapshot || blocked,
+      revision: saved?.revision ?? blocked.revision,
+      leaseReleased: released === true,
+      recovery
+    };
+  }
+  if (!["resume_prewrite_execution", "finalize_verified_checkpoint"].includes(recovery.decision)) {
+    const released = await store.release(taskId, workerId, claim.lease_token);
+    return {
+      processed: true, taskId, status: "blocked",
+      leaseReleased: released === true,
+      recovery
+    };
   }
 
   const leasedStore = {
