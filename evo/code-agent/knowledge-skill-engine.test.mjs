@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createEvidenceRecord } from "../browser-agent/data-factory.mjs";
-import { createKnowledgeSkillProposal, reviewKnowledgeSkillProposal } from "./knowledge-skill-engine.mjs";
+import { createKnowledgeSourceRecord, createKnowledgeSkillProposal, reviewKnowledgeSkillProposal } from "./knowledge-skill-engine.mjs";
 
 const source = createEvidenceRecord({
   recordId: "evidence-source-001", sourceUrl: "https://example.org/engineering",
@@ -22,6 +22,19 @@ function proposal() {
     riskLevel: "low"
   });
 }
+
+test("creates standalone public knowledge-source records and rejects private URLs", () => {
+  const item = createKnowledgeSourceRecord({
+    sourceId: "knowledge-source-001", uri: "https://example.org/reference",
+    title: "Reference", content: "Verified source content.", capturedBy: "data-factory",
+    license: "CC-BY-4.0"
+  });
+  assert.match(item.recordSha256, /^[a-f0-9]{64}$/);
+  assert.throws(() => createKnowledgeSourceRecord({
+    sourceId: "knowledge-source-002", uri: "https://127.0.0.1/private",
+    title: "Private", content: "x", capturedBy: "data-factory"
+  }), /public HTTPS/);
+});
 
 test("creates an inactive, provenance-linked skill proposal from Data Factory evidence", () => {
   const item = proposal();
