@@ -80,7 +80,37 @@ export async function processOneLeasedEngineeringTask({
         to: "blocked",
         actor: "evo-hosted-recovery-supervisor",
         message: String(recovery.ownerMessage || recovery.reason || "Recovery requires owner review.").slice(0, 1800),
-        evidence: { recovery: { decision: recovery.decision, reason: recovery.reason, automaticWriteReplay: false } }
+        evidence: {
+          ...(stored.snapshot.result && typeof stored.snapshot.result === "object" && !Array.isArray(stored.snapshot.result)
+            ? stored.snapshot.result : {}),
+          recovery: { decision: recovery.decision, reason: recovery.reason, automaticWriteReplay: false }
+        }
+      });
+      const saved = await store.save(blocked, stored.revision, { workerId, leaseToken: claim.lease_token });
+      const released = await store.release(taskId, workerId, claim.lease_token);
+      return {
+        processed: true, taskId, status: "blocked",
+        snapshot: saved?.snapshot || blocked,
+        revision: saved?.revision ?? blocked.revision,
+        leaseReleased: released === true,
+        recovery
+      };
+    } catch (error) {
+      await store.release(taskId, workerId, claim.lease_token).catch(() => false);
+      throw error;
+    }
+  }
+  if (recovery.decision === "stop" && ["executing", "testing"].includes(stored.snapshot.state)) {
+    try {
+      const blocked = transitionEngineeringTask(stored.snapshot, {
+        to: "blocked",
+        actor: "evo-hosted-recovery-supervisor",
+        message: String(recovery.ownerMessage || recovery.reason || "Recovery evidence could not be verified.").slice(0, 1800),
+        evidence: {
+          ...(stored.snapshot.result && typeof stored.snapshot.result === "object" && !Array.isArray(stored.snapshot.result)
+            ? stored.snapshot.result : {}),
+          recovery: { decision: "stop", reason: recovery.reason, automaticWriteReplay: false }
+        }
       });
       const saved = await store.save(blocked, stored.revision, { workerId, leaseToken: claim.lease_token });
       const released = await store.release(taskId, workerId, claim.lease_token);
