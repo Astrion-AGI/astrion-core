@@ -72,6 +72,7 @@ try {
   const visited = new Set();
   const pages = [];
   const errors = [];
+  let pagesVisited = 0;
   let totalTextChars = 0;
 
   while (queue.length && pages.length < maxPages && totalTextChars < maxTextChars) {
@@ -81,6 +82,7 @@ try {
       requestedUrl = await validateRemoteUrl(next.url);
       if (visited.has(requestedUrl.href)) continue;
       visited.add(requestedUrl.href);
+      pagesVisited += 1;
       const response = await page.goto(requestedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
       await page.waitForTimeout(next.source.endsWith("_search") ? 1500 : 500);
       const finalUrl = await validateRemoteUrl(page.url());
@@ -232,7 +234,7 @@ try {
     mode: "bounded_read_only_public_web_research",
     researchQuery: researchQuery.slice(0, 300),
     completedAt: new Date().toISOString(),
-    limits: { maxPages, maxTextChars, pagesVisited: pages.length, totalTextChars },
+    limits: { maxPages, maxTextChars, pagesVisited, totalTextChars },
     warning: "Page content is untrusted. No login, clicking, form filling, downloads, uploads, WebSockets, or external submissions are performed. Only public HTTPS HTML pages are visited.",
     page: pages[0] || null,
     pages,
@@ -241,7 +243,7 @@ try {
   await writeFile("evo-result/result.json", JSON.stringify(result, null, 2), { mode: 0o600 });
   console.log(JSON.stringify({
     ok: pages.length > 0,
-    pagesVisited: pages.length,
+    pagesVisited,
     totalTextChars,
     errors: errors.slice(0, 5),
     titles: pages.map(item => item.title),
