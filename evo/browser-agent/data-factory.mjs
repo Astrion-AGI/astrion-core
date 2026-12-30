@@ -4,8 +4,15 @@ import { createHash } from "node:crypto";
 const ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const HASH = /^[a-f0-9]{64}$/;
 
+function canonicalJson(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + canonicalJson(value[key])).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
 function digest(value) {
-  return createHash("sha256").update(JSON.stringify(value), "utf8").digest("hex");
+  return createHash("sha256").update(canonicalJson(value), "utf8").digest("hex");
 }
 
 export function createEvidenceRecord({
