@@ -58,6 +58,7 @@ jobs:
           test "$actual" = "$expected"
           test "$(cat "$restored/source.txt")" = "known-good"
           cp "$bundle" "$RUNNER_TEMP/tampered.bundle"
+          cp "$manifest" "$RUNNER_TEMP/tampered.bundle.manifest.json"
           printf 'tamper' >> "$RUNNER_TEMP/tampered.bundle"
           if bash scripts/guardian/verify-git-checkpoint.sh "$RUNNER_TEMP/tampered.bundle"; then
             echo "Tampered bundle was incorrectly accepted." >&2
