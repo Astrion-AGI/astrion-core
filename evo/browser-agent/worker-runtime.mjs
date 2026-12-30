@@ -3,6 +3,23 @@ export const MIN_WORKER_RUNTIME_MS = 30_000;
 export const MAX_WORKER_RUNTIME_MS = 240_000;
 export const WORKER_COMMAND_RESERVE_MS = 60_000;
 
+export function getDmpRuntimeReadiness(env = process.env) {
+  const requested = env.ASTRION_EVO_DMP_ENABLED === "true";
+  const migrationVerified = env.ASTRION_DMP_MIGRATION_VERIFIED === "true";
+  const independentBackupVerified = env.ASTRION_DMP_BACKUP_VERIFIED === "true";
+  const blockedBy = [];
+  if (!requested) blockedBy.push("runtime_not_enabled");
+  if (!migrationVerified) blockedBy.push("migration_not_verified");
+  if (!independentBackupVerified) blockedBy.push("independent_backup_not_verified");
+  return Object.freeze({
+    requested,
+    migrationVerified,
+    independentBackupVerified,
+    enabled: blockedBy.length === 0,
+    blockedBy
+  });
+}
+
 export function getWorkerRuntimeMs(value) {
   const parsed = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : NaN;
   if (!Number.isSafeInteger(parsed)) return DEFAULT_WORKER_RUNTIME_MS;
