@@ -418,6 +418,13 @@ export function normalizeVideoResearchLimit(value = 5) {
   return Math.max(1, Math.min(5, parsed));
 }
 
+export function allocateVideoFrameBudget(remainingBudget, remainingVideos) {
+  const budget = Math.max(0, Math.min(6, Math.trunc(Number(remainingBudget) || 0)));
+  const videos = Math.max(0, Math.min(5, Math.trunc(Number(remainingVideos) || 0)));
+  if (budget === 0 || videos === 0) return 0;
+  return Math.min(budget, Math.ceil(budget / videos));
+}
+
 export async function runVideoResearchSession({
   context, query = "", targetUrl = "", maxVideos = 5, watchSeconds = 15,
   validateUrl, assertPublicResolution, blockWebSockets, env = process.env, fetchImpl = fetch, discover = runResearchSession
@@ -613,7 +620,7 @@ export async function runVideoResearchSession({
       });
       const capturedSoFar = frameSets.reduce((sum, item) => sum + item.frames.length, 0);
       const remainingVideos = selectedCandidates.length - videoIndex;
-      const frameBudget = Math.min(6 - capturedSoFar, Math.ceil((6 - capturedSoFar) / remainingVideos));
+      const frameBudget = allocateVideoFrameBudget(6 - capturedSoFar, remainingVideos);
       const capture = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget, watchSeconds);
       const frames = capture.frames;
       video.playbackObservation = capture.playbackObservation;
