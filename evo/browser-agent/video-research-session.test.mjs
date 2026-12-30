@@ -121,6 +121,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   };
   let currentTime = 0;
   let playing = false;
+  let presentedFrames = 0;
   const frame = {
     locator() {
       return {
@@ -128,9 +129,12 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
         async count() { return 1; },
         async evaluate(_fn, action) {
           if (action === "start") { playing = true; return true; }
-          if (action === "frame") return;
+          if (action === "frame") {
+            presentedFrames += 1;
+            return { callbackReceived: true, presentedFrames, mediaTime: currentTime };
+          }
           if (action === "pause") { playing = false; return; }
-          return { duration: 120, currentTime, readyState: 4, networkState: 1, seekableCount: 1, paused: !playing, width: 1280, height: 720 };
+          return { duration: 120, currentTime, readyState: 4, networkState: 1, seekableCount: 1, paused: !playing, width: 1280, height: 720, presentedFrames };
         },
         async screenshot() { return Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(494, 0x11), Buffer.from([0xff, 0xd9])]); }
       };
