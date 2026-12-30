@@ -38,7 +38,7 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
   assert.match(complete.text, /Proposed experiments \(not results\)/);
   assert.match(complete.text, /Capture and transcript coverage by source/);
   assert.match(complete.text, /playback=playback_observed, advanced=4\.80s, decoded samples=2/);
-  assert.match(complete.text, /Visual — Racing demo \(1280×720\)/);
+  assert.match(complete.text, /AI visual observation — Racing demo \(1280×720\)/);
   assert.equal(complete.frameCount, 2);
   assert.equal(complete.analyzedFrameCount, 2);
   const combinedVision = buildFrameLecture({
@@ -50,8 +50,8 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
   assert.equal(combinedVision.status, "complete_for_samples");
   assert.match(complete.text, /\[2\.50s\].*blue car/);
   assert.match(complete.text, /\[5\.00s\].*inside kerb/);
-  assert.ok(complete.text.indexOf("[1.00s] Transcript") < complete.text.indexOf("[2.50s] Visual"));
-  assert.ok(complete.text.indexOf("[2.50s] Visual") < complete.text.indexOf("[4.00s] Transcript"));
+  assert.ok(complete.text.indexOf("[1.00s] Transcript") < complete.text.indexOf("[2.50s] AI visual observation"));
+  assert.ok(complete.text.indexOf("[2.50s] AI visual observation") < complete.text.indexOf("[4.00s] Transcript"));
   assert.deepEqual(complete.timeline.map(event => event.type), ["transcript", "visual", "transcript", "visual"]);
   const transcriptOnly = buildFrameLecture({ videos, transcripts });
   assert.equal(transcriptOnly.status, "transcript_only");
