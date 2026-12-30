@@ -75,6 +75,10 @@ try {
     frameTimestamps: frames.map(frame => frame.timeSeconds),
     transcriptStatus: video?.transcriptStatus || "not_available",
     analysisStatus: result.analysis?.status || "not_run",
+    mediaElementState: video?.playbackState || null,
+    playerErrorText: video?.playerErrorText || "",
+    networkFailures: video?.networkFailures || [],
+    frameCaptureStatus: video?.frameCaptureStatus || "not_attempted",
     blockedRequests,
     errors: result.errors
   };
