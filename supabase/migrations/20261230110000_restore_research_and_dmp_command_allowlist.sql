@@ -13,7 +13,7 @@ ALTER TABLE private.evo_control_commands
       'start','status','stop','navigate','inspect','research','video_research',
       'plan','prepare','execute',
       'github_status','github_repositories','github_issues','github_pulls','github_workflows',
-      'workspace_status','workspace_read','workspace_apply','workspace_test',
+      'workspace_status','workspace_read',
       'code_generate','code_repair',
       'codespaces_status','codespaces_start','codespaces_stop','codespaces_restart',
       'browser_health',
