@@ -42,3 +42,19 @@ test("rejects stale revisions, malformed task IDs and unsupported states", async
   await assert.rejects(() => store.save(task, 0), /next exact revision/);
   await assert.rejects(() => store.create({ ...task, state: "executing" }), /new queued/);
 });
+
+test("per-claim fencing APIs require opaque tokens and call only fenced RPCs", async () => {
+  const { store, calls } = fixture();
+  const task = createEngineeringTask({ taskId: "task-lease-0001", objective: "Fence stale workers.", requestedBy: "00000000-0000-4000-8000-000000000001", repository: "Astrion-AGI/astrion-core", baseRef: "main" });
+  const token = "123e4567-e89b-42d3-a456-426614174000";
+  await store.claimNext("evo-worker-01");
+  await store.heartbeat(task.taskId, "evo-worker-01", token);
+  await store.release(task.taskId, "evo-worker-01", token);
+  const next = transitionEngineeringTask(task, { to: "inspecting", actor: "worker", message: "Fenced update." });
+  await store.saveFenced(next, 0, { workerId: "evo-worker-01", leaseToken: token });
+  assert.match(calls[0].url, /evo_claim_engineering_task$/);
+  assert.deepEqual(JSON.parse(calls[1].options.body), { p_task_id: task.taskId, p_worker: "evo-worker-01", p_lease_token: token });
+  assert.match(calls[2].url, /evo_release_engineering_task$/);
+  assert.match(calls[3].url, /evo_update_fenced_engineering_task$/);
+  await assert.rejects(() => store.heartbeat(task.taskId, "evo-worker-01", "bad"), /fresh per-claim/);
+});
