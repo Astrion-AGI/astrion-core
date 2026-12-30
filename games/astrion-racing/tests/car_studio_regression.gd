@@ -8,7 +8,8 @@ func _initialize() -> void:
 	call_deferred("_run_regressions")
 
 func _run_regressions() -> void:
-	print("Studio regression: instantiate scene")
+	root.size = Vector2i(853, 384)
+	print("Studio regression: instantiate scene at phone landscape resolution")
 	var studio = StudioScene.instantiate()
 	if studio == null:
 		push_error("CAR STUDIO REGRESSION: scene instantiation failed.")
@@ -36,6 +37,11 @@ func _run_regressions() -> void:
 	_assert(studio.paint_surfaces_tuned > 0, "The studio must find and tune Inferno Red paint or signature brake details.")
 	_assert(studio.aero_surfaces_tuned > 0, "The studio must apply a dark carbon finish to the rear aero assembly.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/DetailZoomButton") is Button, "The studio must expose the close-up inspection control.")
+	_assert(studio.get_node_or_null("Car_Studio_UI/CinematicShowcaseButton") is Button, "The studio must expose an automated cinematic showcase.")
+	var showcase_control := studio.get_node("Car_Studio_UI/CinematicShowcaseButton") as Button
+	var systems_control := studio.get_node("Car_Studio_UI/SystemsToggleButton") as Button
+	_assert(showcase_control.position.x >= 0.0 and showcase_control.position.y >= 0.0 and showcase_control.position.x + showcase_control.custom_minimum_size.x <= 853.0 and showcase_control.position.y + showcase_control.custom_minimum_size.y <= 384.0, "Cinematic showcase control must remain reachable within the phone landscape viewport.")
+	_assert(systems_control.position.x + systems_control.custom_minimum_size.x <= 853.0 and systems_control.position.y + systems_control.custom_minimum_size.y <= 384.0, "Systems control must remain reachable within the phone landscape viewport.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/XRayDetailButton") is Button, "The studio must expose the X-ray inspection control.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/ViewPreset_FRONT") is Button, "The studio must expose the front camera preset.")
 	_assert(studio.get_node_or_null("Car_Studio_UI/ViewPreset_SIDE") is Button, "The studio must expose the side camera preset.")
@@ -78,6 +84,26 @@ func _run_regressions() -> void:
 	_assert(is_zero_approx(studio.yaw) and studio.camera.position.z > studio.camera_target.z, "Rear preset must expose the back of the car.")
 	studio._set_view("top")
 	_assert(studio.pitch > 1.0, "Top preset must look down onto the roof and cabin.")
+	studio._toggle_showcase()
+	_assert(studio.showcase_active and studio.showcase_tween != null and studio.showcase_tween.is_running(), "Cinematic showcase must start a timed camera sequence.")
+	studio._process(0.1)
+	_assert(studio.camera.position.distance_to(studio.camera_target) > 0.0, "Cinematic showcase must keep the inspection camera synchronized with animated framing.")
+	studio._stop_showcase()
+	_assert(not studio.showcase_active and (studio.get_node("Car_Studio_UI/CinematicShowcaseButton") as Button).text == "SHOWCASE MODE", "Showcase must stop cleanly and restore its control label.")
+	studio._toggle_showcase()
+	var takeover := InputEventMouseButton.new()
+	takeover.button_index = MOUSE_BUTTON_LEFT
+	takeover.pressed = true
+	studio._unhandled_input(takeover)
+	_assert(not studio.showcase_active and studio.dragging, "Direct user orbit input must immediately take over from the cinematic sequence.")
+	studio.dragging = false
+	studio._toggle_showcase()
+	var wheel_zoom := InputEventMouseButton.new()
+	wheel_zoom.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel_zoom.pressed = true
+	var radius_before_wheel: float = studio.orbit_radius
+	studio._unhandled_input(wheel_zoom)
+	_assert(not studio.showcase_active and studio.orbit_radius < radius_before_wheel, "Mouse-wheel zoom must interrupt the showcase and immediately apply manual zoom.")
 
 	studio._reset_view()
 	studio.dragging = true
@@ -97,7 +123,7 @@ func _run_regressions() -> void:
 	_assert(world_environment.environment.background_mode == Environment.BG_SKY and world_environment.environment.sky != null, "Metallic body paint must receive a continuous studio-sky reflection field.")
 	var body_shell := model.find_child("BODY_Shell_Hero", true, false) as MeshInstance3D
 	var body_material := body_shell.get_active_material(0) as StandardMaterial3D if body_shell != null else null
-	_assert(body_material != null and body_material.metallic <= 0.56 and body_material.roughness >= 0.26, "Inferno Red body paint must retain controlled metallic highlights rather than clipping into white hotspots.")
+	_assert(body_material != null and body_material.albedo_color.r >= 0.78 and body_material.albedo_color.r > body_material.albedo_color.g * 8.0 and body_material.metallic >= 0.3 and body_material.metallic <= 0.45 and body_material.roughness >= 0.2 and body_material.roughness <= 0.26 and body_material.clearcoat >= 0.6 and body_material.clearcoat <= 0.72, "Inferno Red body paint must stay bright red with controlled metallic and clearcoat highlights.")
 	var hood_vent := model.find_child("Hood_Vent_L_1", true, false) as MeshInstance3D
 	var splitter := model.find_child("Front_Splitter", true, false) as MeshInstance3D
 	_assert(hood_vent != null and hood_vent.material_override is StandardMaterial3D and (hood_vent.material_override as StandardMaterial3D).metallic <= 0.3, "Hood vents must use a dark, low-glare carbon finish.")
