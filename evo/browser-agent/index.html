@@ -152,7 +152,7 @@ async function captureVideoScreen(){
       const bytes=await blob.arrayBuffer(),digest=await crypto.subtle.digest("SHA-256",bytes);
       const sha=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
       const dataUrl=await toDataUrl(blob);
-      frames.push({videoTitle:"User-shared browser tab",videoUrl:source.href,timeSeconds:Number(((performance.now()-start)/1000).toFixed(2)),sha256:sha,dataUrl});
+      frames.push({videoTitle:"User-shared browser tab",videoUrl:source.href,timeSeconds:Number(((performance.now()-start)/1000).toFixed(2)),width:canvas.width,height:canvas.height,sha256:sha,dataUrl});
       $("videoResearchStatus").textContent="Capturing user-shared frames · "+frames.length+"/6 · elapsed "+frames[frames.length-1].timeSeconds.toFixed(1)+"s.";
     }
     if(frames.length<2||new Set(frames.map(frame=>frame.sha256)).size<2)throw Error("At least two distinct visible frames are required. Keep the video tab visible and playing, then try again.");
