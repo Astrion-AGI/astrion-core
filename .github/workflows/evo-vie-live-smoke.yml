@@ -1,0 +1,42 @@
+name: E.V.O. VIE Live YouTube Smoke Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: Public YouTube video URL to test
+        required: false
+        type: string
+        default: https://youtu.be/B3PyUUN703A
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evo-vie-live-smoke
+  cancel-in-progress: true
+
+jobs:
+  live-youtube-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: evo/browser-agent
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test real public YouTube playback and evidence capture
+        env:
+          ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url }}
+        run: node video-research-live-smoke.mjs
