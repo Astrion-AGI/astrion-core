@@ -5,8 +5,8 @@ import { runVideoResearchSession, isAllowedCaptionRedirect, buildFrameLecture, i
 
 test("builds a complete timestamped lecture only when every sampled frame has a verified observation", () => {
   const frames = [
-    { videoUrl: "https://www.youtube.com/watch?v=abcDEF12345", videoTitle: "Racing demo", timeSeconds: 2.5, sha256: "a".repeat(64) },
-    { videoUrl: "https://www.youtube.com/watch?v=abcDEF12345", videoTitle: "Racing demo", timeSeconds: 5.0, sha256: "b".repeat(64) }
+    { videoUrl: "https://www.youtube.com/watch?v=abcDEF12345", videoTitle: "Racing demo", timeSeconds: 2.5, width: 1280, height: 720, sha256: "a".repeat(64) },
+    { videoUrl: "https://www.youtube.com/watch?v=abcDEF12345", videoTitle: "Racing demo", timeSeconds: 5.0, width: 1280, height: 720, sha256: "b".repeat(64) }
   ];
   const videos = [{
     title: "Racing demo", url: frames[0].videoUrl,
