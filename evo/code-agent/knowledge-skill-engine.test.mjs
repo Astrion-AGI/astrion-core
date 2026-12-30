@@ -1,12 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEvidenceRecord } from "../browser-agent/data-factory.mjs";
 import { createKnowledgeSourceRecord, createKnowledgeSkillProposal, reviewKnowledgeSkillProposal, createKnowledgeSkillRepository, verifyKnowledgeSkillProposal } from "./knowledge-skill-engine.mjs";
 
-const source = createEvidenceRecord({
-  recordId: "evidence-source-001", sourceUrl: "https://example.org/engineering",
-  sourceTitle: "Engineering reference", content: "A reproducible method with measurable acceptance criteria.",
-  collectorId: "data-factory", license: "CC-BY-4.0"
+const source = createKnowledgeSourceRecord({
+  sourceId: "evidence-source-001", uri: "https://example.org/engineering",
+  title: "Engineering reference", content: "A reproducible method with measurable acceptance criteria.",
+  capturedBy: "data-factory", license: "CC-BY-4.0", capturedAt: "2026-12-30T09:00:00.000Z"
 });
 
 function proposal() {
@@ -18,7 +17,7 @@ function proposal() {
     preconditions: ["Source integrity is verified."],
     verification: "All claims have source references and a reproducible test.",
     rollback: "Keep the proposal inactive and return to its source evidence.",
-    sourceIds: [source.recordId], sources: [source], createdBy: "founder-owner",
+    sourceIds: [source.sourceId], sources: [source], createdBy: "founder-owner",
     riskLevel: "low", createdAt: "2026-12-30T10:00:00.000Z"
   });
 }
