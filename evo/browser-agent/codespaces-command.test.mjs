@@ -10,7 +10,7 @@ const env = {
 test("hosted Codespaces commands use the GitHub lifecycle client directly", async () => {
   const calls = [];
   const handler = createCodespacesCommandHandler({
-    env,
+    env: { ...env, ASTRION_CODESPACES_BUDGET_VERIFIED: "true", ASTRION_CODESPACES_START_APPROVED: "true" },
     clientFactory: options => {
       calls.push({ type: "construct", options });
       return {
@@ -30,9 +30,22 @@ test("hosted Codespaces commands use the GitHub lifecycle client directly", asyn
   assert.equal(calls[0].options.token, env.ASTRION_CODESPACES_TOKEN);
 });
 
+test("GUARDIAN blocks start and restart unless budget is verified and owner approval is explicit", async () => {
+  for (const flags of [
+    {},
+    { ASTRION_CODESPACES_BUDGET_VERIFIED: "true" },
+    { ASTRION_CODESPACES_START_APPROVED: "true" },
+    { ASTRION_CODESPACES_BUDGET_VERIFIED: "false", ASTRION_CODESPACES_START_APPROVED: "true" }
+  ]) {
+    const handler = createCodespacesCommandHandler({ env: { ...env, ...flags } });
+    await assert.rejects(() => handler("codespaces_start", "owner-uuid"), /GUARDIAN blocked Codespaces start/);
+    await assert.rejects(() => handler("codespaces_restart", "owner-uuid"), /GUARDIAN blocked Codespaces start/);
+  }
+});
+
 test("Codespaces lifecycle commands fail closed when hosted credentials are missing", async () => {
   const noToken = createCodespacesCommandHandler({ env: { ...env, ASTRION_CODESPACES_TOKEN: "" } });
-  await assert.rejects(() => noToken("codespaces_start", "owner-uuid"), /ASTRION_CODESPACES_TOKEN is not configured/);
+  await assert.rejects(() => noToken("codespaces_stop", "owner-uuid"), /ASTRION_CODESPACES_TOKEN is not configured/);
   const noName = createCodespacesCommandHandler({ env: { ...env, ASTRION_CODESPACE_NAME: "" } });
   await assert.rejects(() => noName("codespaces_status", "owner-uuid"), /ASTRION_CODESPACE_NAME is not configured/);
 });
