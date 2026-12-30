@@ -387,8 +387,8 @@ CREATE TABLE IF NOT EXISTS private.evo_continuum_performance_records (
   recorded_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(record_id, version),
   CHECK (verification_status <> 'verified' OR
-    (coalesce(evidence->>'packageSha256','') ~ '^[a-f0-9]{64})
-);
+    (coalesce(evidence->>'packageSha256','') ~ '^[a-f0-9]{64}$'
+     AND coalesce(independent_review->>'status','')='passed'))
 CREATE INDEX IF NOT EXISTS evo_continuum_performance_records_metric_idx
   ON private.evo_continuum_performance_records(metric, duration_ms DESC, recorded_at DESC);
 ALTER TABLE private.evo_continuum_performance_records ENABLE ROW LEVEL SECURITY;
