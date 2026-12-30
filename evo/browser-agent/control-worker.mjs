@@ -21,6 +21,7 @@ import { DualMissionSprintStore } from "../code-agent/dual-mission-store.mjs";
 import { SupabaseDmpGuardianAuditStore } from "../security/dmp-guardian-audit-store.mjs";
 import { startDmpGuardianProcess } from "../security/dmp-guardian-process.mjs";
 import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
+import { createMissionBWorkstreamDescriptors } from "./dmp-mission-b-workstreams.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
@@ -226,7 +227,18 @@ async function execute(row) {
   if (["dmp_start", "dmp_resume", "dmp_status"].includes(row.command)) {
     if (!row.requested_by) throw new Error("DMP commands require an authenticated owner.");
     const bridge = createDmpBridge(row.requested_by);
-    if (row.command === "dmp_start") return bridge.start(payload);
+    if (row.command === "dmp_start") {
+      if (payload.agentImprovementPlan === "mission_b_default") {
+        const { agentImprovementPlan, ...startPayload } = payload;
+        startPayload.agentImprovements = createMissionBWorkstreamDescriptors({
+          sprintId: payload.sprintId,
+          repository: (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core"),
+          baseRef: "main"
+        });
+        return bridge.start(startPayload);
+      }
+      return bridge.start(payload);
+    }
     if (row.command === "dmp_resume") return bridge.resume(payload.sprintId);
     return bridge.status(payload.sprintId);
   }
