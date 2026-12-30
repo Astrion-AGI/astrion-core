@@ -588,7 +588,8 @@ const server = http.createServer(async (req, res) => {
               Object.keys(frame).some(key => !["videoTitle","videoUrl","timeSeconds","sha256","dataUrl","width","height"].includes(key)) ||
               typeof frame.dataUrl !== "string" || frame.dataUrl.length > 600000 ||
               !/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(frame.dataUrl) ||
-              !Number.isFinite(frame.timeSeconds) || frame.timeSeconds < 0 || frame.timeSeconds > 86400 ||
+              !Number.isFinite(frame.timeSeconds) || frame.timeSeconds < 0 || frame.timeSeconds > 65 ||
+              (index > 0 && frame.timeSeconds <= previousCaptureOffset) ||
               typeof frame.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(frame.sha256) ||
               (frame.videoTitle !== undefined && (typeof frame.videoTitle !== "string" || frame.videoTitle.length > 180)) ||
               (frame.videoUrl !== undefined && (typeof frame.videoUrl !== "string" || frame.videoUrl.length > 2048)) ||
