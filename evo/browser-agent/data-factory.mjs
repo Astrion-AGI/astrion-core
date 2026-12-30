@@ -72,21 +72,26 @@ export function deduplicateEvidenceRecords(records = []) {
   return [...byContent.values()].sort((a, b) => a.recordId.localeCompare(b.recordId));
 }
 
-export function createEvidenceRepository({ store } = {}) {
+export function createEvidenceRepository({ store, ownerId } = {}) {
   if (!store || typeof store.get !== "function" || typeof store.put !== "function" || typeof store.list !== "function") {
     throw new Error("Data Factory requires a persistent evidence-store adapter with get, put and list.");
   }
+  if (typeof ownerId !== "string" || !ownerId.trim() || ownerId.length > 128) {
+    throw new Error("Data Factory repository owner is required.");
+  }
+  const owner = ownerId.trim();
+  // The store adapter must scope every operation to this owner and use immutable create-only writes.
   return Object.freeze({
     async put(record) {
       if (!verifyEvidenceRecord(record)) throw new Error("Data Factory refuses to persist evidence with invalid integrity.");
-      const existing = await store.get(record.recordId);
+      const existing = await store.get(record.recordId, owner);
       if (existing) {
         if (!verifyEvidenceRecord(existing) || existing.recordSha256 !== record.recordSha256) {
           throw new Error("Data Factory evidence IDs are immutable and cannot be rebound to different content.");
         }
         return { status: "existing", record: existing };
       }
-      await store.put(record);
+      await store.put(record, owner);
       const persisted = await store.get(record.recordId);
       if (!verifyEvidenceRecord(persisted) || persisted.recordSha256 !== record.recordSha256) {
         throw new Error("Data Factory persistence verification failed after write.");
@@ -101,7 +106,7 @@ export function createEvidenceRepository({ store } = {}) {
     },
     async list({ limit = 100 } = {}) {
       if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new Error("Data Factory evidence list limit is invalid.");
-      const records = await store.list({ limit });
+      const records = await store.list({ limit, ownerId: owner });
       if (!Array.isArray(records) || records.length > limit || records.some(record => !verifyEvidenceRecord(record))) {
         throw new Error("Stored Data Factory evidence list failed integrity verification.");
       }
