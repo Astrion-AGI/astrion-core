@@ -54,6 +54,7 @@ export async function runResearchSession({
         await assertPublicResolution(requested.hostname);
         if (visited.has(requested.href)) continue;
         visited.add(requested.href);
+        pagesVisited += 1;
         const response = await page.goto(requested.href, { waitUntil: "domcontentloaded", timeout: 20000 });
         await page.waitForTimeout?.(next.source.endsWith("_search") ? 1200 : 400);
         const finalUrl = validateUrl(page.url());
