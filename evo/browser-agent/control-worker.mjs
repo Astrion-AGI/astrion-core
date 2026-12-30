@@ -12,7 +12,7 @@ import { validateCodeTask } from "../code-agent/write-policy.mjs";
 import { extractReviewExcerpts } from "../code-agent/source-excerpts.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, assertReviewedArtifactBinding, summarizeEngineeringTaskResearch } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
-import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc, startCommandLeaseHeartbeat } from "./worker-runtime.mjs";
+import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc, startCommandLeaseHeartbeat, getDmpRuntimeReadiness } from "./worker-runtime.mjs";
 import { startWorkerHeartbeat } from "./worker-heartbeat.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
 import { createCodespacesCommandHandler } from "./codespaces-command.mjs";
@@ -21,6 +21,7 @@ import { DualMissionSprintStore } from "../code-agent/dual-mission-store.mjs";
 import { SupabaseDmpGuardianAuditStore } from "../security/dmp-guardian-audit-store.mjs";
 import { startDmpGuardianProcess } from "../security/dmp-guardian-process.mjs";
 import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
+import { createMissionBWorkstreamDescriptors } from "./dmp-mission-b-workstreams.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const SERVER = path.join(APP, "server.mjs");
@@ -50,14 +51,37 @@ function engineeringTaskResponse(task, revision) {
     researchSummary: summarizeEngineeringTaskResearch(task)
   };
 }
-const DMP_REQUESTED = process.env.ASTRION_EVO_DMP_ENABLED === "true";
-const DMP_MIGRATION_VERIFIED = process.env.ASTRION_DMP_MIGRATION_VERIFIED === "true";
-const DMP_BACKUP_VERIFIED = process.env.ASTRION_DMP_BACKUP_VERIFIED === "true";
-const DMP_ENABLED = DMP_REQUESTED && DMP_MIGRATION_VERIFIED && DMP_BACKUP_VERIFIED;
+let DMP_READINESS = getDmpRuntimeReadiness(process.env);
+let DMP_ENABLED = DMP_READINESS.enabled;
+let dmpSprintStore = null;
+let dmpGuardianAuditStore = null;
+if (DMP_ENABLED) {
+  try {
+    // Environment flags are necessary but not sufficient: construct and prove
+    // both production RPC surfaces before allowing any DMP runtime startup.
+    dmpSprintStore = new DualMissionSprintStore({ supabaseUrl: BASE, serviceKey: KEY });
+    dmpGuardianAuditStore = new SupabaseDmpGuardianAuditStore({ supabaseUrl: BASE, serviceKey: KEY });
+    await Promise.all([dmpSprintStore.probe(), dmpGuardianAuditStore.probe()]);
+    DMP_READINESS = Object.freeze({ ...DMP_READINESS, persistenceSchemaVerified: true });
+  } catch (error) {
+    DMP_ENABLED = false;
+    dmpSprintStore = null;
+    dmpGuardianAuditStore = null;
+    DMP_READINESS = Object.freeze({
+      ...DMP_READINESS,
+      persistenceSchemaVerified: false,
+      enabled: false,
+      blockedBy: [...DMP_READINESS.blockedBy, "persistence_schema_preflight_failed"],
+      preflightError: String(error?.message || error).slice(0, 240)
+    });
+  }
+}
+const DMP_REQUESTED = DMP_READINESS.requested;
+const DMP_MIGRATION_VERIFIED = DMP_READINESS.migrationVerified;
+const DMP_BACKUP_VERIFIED = DMP_READINESS.independentBackupVerified;
+console.info("ASTRION DMP hosted runtime readiness: " + JSON.stringify(DMP_READINESS));
 const DMP_GUARDIAN_HEALTHFILE = "/tmp/astrion-evo-dmp-guardian-health.json";
 const dmpGuardianProcess = DMP_ENABLED ? await startDmpGuardianProcess({ healthFile: DMP_GUARDIAN_HEALTHFILE }) : null;
-const dmpSprintStore = DMP_ENABLED ? new DualMissionSprintStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
-const dmpGuardianAuditStore = DMP_ENABLED ? new SupabaseDmpGuardianAuditStore({ supabaseUrl: BASE, serviceKey: KEY }) : null;
 const dmpWorkerId = process.env.GITHUB_RUN_ID || process.env.CODESPACE_NAME || "astrion-evo-control";
 function createDmpBridge(ownerId = null, backgroundOnly = false) {
   if (!DMP_ENABLED) throw new Error("ASTRION DMP hosted runtime is disabled. Enable only after migration and backup gates are verified.");
@@ -226,7 +250,18 @@ async function execute(row) {
   if (["dmp_start", "dmp_resume", "dmp_status"].includes(row.command)) {
     if (!row.requested_by) throw new Error("DMP commands require an authenticated owner.");
     const bridge = createDmpBridge(row.requested_by);
-    if (row.command === "dmp_start") return bridge.start(payload);
+    if (row.command === "dmp_start") {
+      if (payload.agentImprovementPlan === "mission_b_default") {
+        const { agentImprovementPlan, ...startPayload } = payload;
+        startPayload.agentImprovements = createMissionBWorkstreamDescriptors({
+          sprintId: payload.sprintId,
+          repository: (process.env.ASTRION_GITHUB_OWNER || "Astrion-AGI") + "/" + (process.env.ASTRION_GITHUB_REPO || "astrion-core"),
+          baseRef: "main"
+        });
+        return bridge.start(startPayload);
+      }
+      return bridge.start(payload);
+    }
     if (row.command === "dmp_resume") return bridge.resume(payload.sprintId);
     return bridge.status(payload.sprintId);
   }
@@ -235,7 +270,7 @@ async function execute(row) {
   if (row.command === "start") return start();
   if (row.command === "stop") return stop();
   if (row.command === "status") return { ...(await health()), worker: "online",
-    dmp: { enabled: DMP_ENABLED, requested: DMP_REQUESTED, migrationVerified: DMP_MIGRATION_VERIFIED, independentBackupVerified: DMP_BACKUP_VERIFIED },
+    dmp: { enabled: DMP_ENABLED, requested: DMP_REQUESTED, migrationVerified: DMP_MIGRATION_VERIFIED, independentBackupVerified: DMP_BACKUP_VERIFIED, persistenceSchemaVerified: DMP_READINESS.persistenceSchemaVerified === true, blockedBy: DMP_READINESS.blockedBy, preflightError: DMP_READINESS.preflightError || null },
     allowedCommands: CONTROL_COMMANDS };
   if (row.command === "browser_health") {
     const state = await health();

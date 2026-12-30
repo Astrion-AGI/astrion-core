@@ -13,7 +13,7 @@ function createTestWorker(options) {
 const owner = "00000000-0000-4000-8000-000000000001";
 const now = 1_800_000_000_000;
 const capabilityRegistry = createAstrionRuntimeCapabilityRegistry({ evoWorkerRunnable: true });
-function fixture({ handlers = {}, guardian = true, clock = () => Date.now() } = {}) {
+function fixture({ handlers = {}, guardian = true, clock = () => Date.now(), workstreamKey = null } = {}) {
   const snapshot = createDualMissionSprint({
     sprintId: "dmp-worker-sprint-001",
     ownerId: owner,
@@ -23,7 +23,7 @@ function fixture({ handlers = {}, guardian = true, clock = () => Date.now() } = 
       { taskId: "dmp-worker-founder-task", kind: "founder_task", objective: "Deliver the founder request.", agentRole: "ORCHESTRATOR" }
     ] },
     agentImprovementMission: { missionId: "dmp-worker-agent-001", tasks: [
-      { taskId: "dmp-worker-agent-task", kind: "agent_task", objective: "Improve an implemented agent.", agentRole: "EVO" }
+      { taskId: "dmp-worker-agent-task", kind: "agent_task", objective: "Improve an implemented agent.", agentRole: "EVO", ...(workstreamKey ? { payload: { workstreamKey } } : {}) }
     ] }
   });
   const row = { requested_by: owner, revision: 0, snapshot };
@@ -90,6 +90,24 @@ test("missing GUARDIAN audit storage blocks completion without cancelling the ot
   assert.equal(result.completed, 0);
   const final = await store.get("dmp-worker-sprint-001", owner);
   assert.ok(final.snapshot.tasks.every(task => task.status === "blocked"));
+});
+
+test("unknown persisted workstream keys never fall back to a generic task handler", async () => {
+  let genericHandlerCalled = false;
+  const { worker, store } = fixture({
+    workstreamKey: "unregistered-lane",
+    handlers: {
+      agent_task: async () => {
+        genericHandlerCalled = true;
+        return { status: "completed", evidence: { tests: [{ name: "generic fallback", status: "passed" }] } };
+      }
+    }
+  });
+  const result = await worker.runSprint("dmp-worker-sprint-001", { now });
+  const final = await store.get("dmp-worker-sprint-001", owner);
+  assert.equal(genericHandlerCalled, false);
+  assert.equal(final.snapshot.tasks.find(task => task.track === "agent_improvement").status, "blocked");
+  assert.equal(result.outcomes.find(item => item.track === "agent_improvement").outcome, "blocked_no_handler");
 });
 
 test("a failed agent-improvement handler does not cancel founder delivery", async () => {

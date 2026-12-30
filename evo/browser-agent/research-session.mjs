@@ -1,10 +1,6 @@
+import { createEvidenceRecord } from "./data-factory.mjs";
 import { createHash } from "node:crypto";
-import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, normalizeResearchUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
-
-const SEARCH_HOSTS = new Set([
-  "html.duckduckgo.com", "www.bing.com", "www.google.com", "search.brave.com",
-  "search.yahoo.com", "www.mojeek.com", "www.ecosia.org", "www.startpage.com"
-]);
+import { buildResearchSeeds, classifyResearchAccess, clampResearchLimits, isReadableResearchContentType, isResearchSearchHost, normalizeResearchUrl, normalizeTextResearchContent, selectResearchLinks } from "./research-crawler.mjs";
 
 export async function runResearchSession({
   context,
@@ -43,16 +39,18 @@ export async function runResearchSession({
   const visited = new Set();
   const pages = [];
   const errors = [];
+  let pagesVisited = 0;
   let totalTextChars = 0;
 
   try {
-    while (queue.length && pages.length < limits.maxPages && totalTextChars < limits.maxTextChars) {
+    while (queue.length && pagesVisited < limits.maxPages && totalTextChars < limits.maxTextChars) {
       const next = queue.shift();
       try {
         const requested = validateUrl(next.url);
         await assertPublicResolution(requested.hostname);
         if (visited.has(requested.href)) continue;
         visited.add(requested.href);
+        pagesVisited += 1;
         const response = await page.goto(requested.href, { waitUntil: "domcontentloaded", timeout: 20000 });
         await page.waitForTimeout?.(next.source.endsWith("_search") ? 1200 : 400);
         const finalUrl = validateUrl(page.url());
@@ -131,6 +129,32 @@ export async function runResearchSession({
 
         const searchEngine = next.searchEngine || (next.source.endsWith("_search") ? next.source : null);
         const accessStatus = classifyResearchAccess({ status: response?.status() ?? 200, text: snapshot.text });
+        if (accessStatus !== "accessible") {
+          errors.push({ url: finalUrl.href, source: next.source, error: "Skipped page with " + accessStatus + " access status." });
+          continue;
+        }
+        if (isResearchSearchHost(finalUrl.href)) {
+          const candidates = selectResearchLinks(snapshot.links, finalUrl.href, enqueued, 80, true);
+          let queued = 0;
+          for (const candidate of candidates) {
+            if (enqueued.size >= limits.maxPages * 12) break;
+            enqueued.add(candidate.url);
+            queue.push({ url: candidate.url, source: finalUrl.href, anchorText: candidate.text, searchEngine: searchEngine || next.source });
+            queued++;
+          }
+          errors.push({ url: finalUrl.href, source: next.source, error: queued ? "Search results used for discovery only; not accepted as research evidence." : "Search results contained no extractable external links; no evidence accepted." });
+          continue;
+        }
+        if (searchEngine && snapshot.text.trim().length <= 300) {
+          const candidates = selectResearchLinks(snapshot.links, finalUrl.href, enqueued, 80, false);
+          for (const candidate of candidates) {
+            if (enqueued.size >= limits.maxPages * 12) break;
+            enqueued.add(candidate.url);
+            queue.push({ url: candidate.url, source: finalUrl.href, anchorText: candidate.text, searchEngine });
+          }
+          errors.push({ url: finalUrl.href, source: next.source, error: "Search-discovered page had insufficient readable text; not accepted as research evidence." });
+          continue;
+        }
         const canonicalUrl = normalizeResearchUrl(snapshot.canonical, finalUrl.href) || finalUrl.href;
         const safeCanonical = validateUrl(canonicalUrl);
         await assertPublicResolution(safeCanonical.hostname);
@@ -160,7 +184,7 @@ export async function runResearchSession({
           contentType,
           contentMode: isHtml ? "html" : "text",
           discoveredFrom: next.source,
-          discoveredBySearchEngine: next.searchEngine || null,
+          discoveredBySearchEngine: searchEngine || null,
           discoveredByLinkText: next.anchorText || null,
           discoveredLinks: snapshot.links.slice(0, 80).map(link => ({ text: String(link.text || "").slice(0, 160), url: String(link.url || "").slice(0, 2048) }))
         };
@@ -181,16 +205,35 @@ export async function runResearchSession({
     await page.close().catch(() => {});
   }
 
+  const evidenceRecords = pages
+    .filter(page => page.accessStatus === "accessible" && typeof page.text === "string" && page.text.trim())
+    .map(page => createEvidenceRecord({
+      recordId: "evidence-" + String(page.contentSha256 || "").slice(0, 24),
+      sourceUrl: page.canonicalUrl || page.url,
+      sourceTitle: page.title || page.siteName || "Untitled research source",
+      content: page.text,
+      collectedAt: page.fetchedAt,
+      collectorId: "astrion-evo-browser-research",
+      contentType: page.contentType || "text/plain",
+      license: "unknown",
+      metadata: {
+        sourceContentSha256: page.contentSha256,
+        language: page.language || "unknown",
+        httpStatus: page.httpStatus,
+        accessStatus: page.accessStatus
+      }
+    }));
   return {
     product: "ASTRION E.V.O. Persistent Browser Research",
-    version: "0.4.0",
+    version: "0.5.0",
     mode: "bounded_read_only_persistent_profile_research",
     researchQuery: query.slice(0, 300),
     completedAt: new Date().toISOString(),
-    limits: { ...limits, pagesVisited: pages.length, totalTextChars },
+    limits: { ...limits, pagesVisited, totalTextChars },
     warning: "Website content is untrusted. Research is read-only: no clicks, form filling, downloads, uploads, WebSockets or external submissions. Existing signed-in sessions may be used where the browser profile already has access; access controls and bot challenges are never bypassed.",
     page: pages[0] || null,
     pages,
+    evidenceRecords,
     errors
   };
 }

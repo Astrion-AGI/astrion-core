@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runResearchSession } from "./research-session.mjs";
+import { verifyEvidenceRecord } from "./data-factory.mjs";
 
 function fakeContext(snapshot = {}, contentType = "text/html; charset=utf-8", rawText = "") {
   let currentUrl = "about:blank";
@@ -76,6 +77,42 @@ test("extracts bounded JSON and text responses without requiring an HTML DOM", a
   assert.equal(fake.state().closed, true);
 });
 
+test("search engine pages are discovery-only and never accepted as Data Factory evidence", async () => {
+  const fake = fakeContext({ text: "Example Domain search shell", links: [] });
+  const result = await runResearchSession({
+    context: fake.context,
+    query: "Example Domain",
+    maxPages: 12,
+    maxTextChars: 12000,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {}
+  });
+  assert.equal(result.pages.length, 0);
+  assert.equal(result.evidenceRecords.length, 0);
+  assert.equal(result.limits.pagesVisited, 8);
+  assert.equal(result.errors.length, 8);
+  assert.ok(result.errors.every(error => error.error.includes("Search results")));
+});
+
+test("rejects thin search-discovered pages instead of recording empty shells as evidence", async () => {
+  const fake = fakeContext({
+    text: "Only a short shell.",
+    links: [{ text: "Example Domain technical report", url: "https://example.org/short" }]
+  });
+  const result = await runResearchSession({
+    context: fake.context,
+    query: "Example Domain",
+    maxPages: 12,
+    maxTextChars: 12000,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {}
+  });
+  assert.equal(result.pages.length, 0);
+  assert.equal(result.evidenceRecords.length, 0);
+  assert.equal(result.limits.pagesVisited, 9);
+  assert.ok(result.errors.some(error => error.error.includes("insufficient readable text")));
+});
+
 test("runs a bounded read-only research session in the supplied persistent context", async () => {
   const fake = fakeContext();
   const validated = [];
@@ -96,6 +133,9 @@ test("runs a bounded read-only research session in the supplied persistent conte
   assert.equal(result.pages[0].title, "Example Domain");
   assert.equal(result.pages[0].accessStatus, "accessible");
   assert.match(result.pages[0].contentSha256, /^[a-f0-9]{64}$/);
+  assert.equal(result.evidenceRecords.length, 1);
+  assert.equal(verifyEvidenceRecord(result.evidenceRecords[0]), true);
+  assert.equal(result.evidenceRecords[0].sourceUrl, "https://example.com/");
   assert.equal(result.pages[0].discoveredFrom, "user_supplied_start_url");
   assert.deepEqual(guarded, [fake.page]);
   assert.ok(validated.includes("example.com"));

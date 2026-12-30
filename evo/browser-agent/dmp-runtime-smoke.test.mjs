@@ -24,6 +24,23 @@ test("DMP runtime module is loadable by the E.V.O. worker test environment", () 
 });
 
 
+
+test("hosted DMP activation performs live sprint and independent Guardian schema preflight", () => {
+  const worker = readFileSync(new URL("./control-worker.mjs", import.meta.url), "utf8");
+  assert.ok(worker.includes("await Promise.all([dmpSprintStore.probe(), dmpGuardianAuditStore.probe()])"),
+    "DMP cannot activate on environment flags alone");
+  assert.ok(worker.includes("persistence_schema_preflight_failed"),
+    "missing production RPCs must leave DMP disabled with a specific reason");
+  const readinessBlock = worker.slice(worker.indexOf("let DMP_READINESS"), worker.indexOf("const dmpWorkerId"));
+  assert.ok(readinessBlock.indexOf("try {") < readinessBlock.indexOf("new DualMissionSprintStore"),
+    "store construction failures must be caught by the fail-closed readiness gate");
+  assert.ok(readinessBlock.includes("dmpSprintStore = null;") && readinessBlock.includes("dmpGuardianAuditStore = null;"),
+    "failed schema preflight must discard both partially constructed stores");
+  assert.ok(worker.indexOf("await Promise.all([dmpSprintStore.probe(), dmpGuardianAuditStore.probe()])") <
+    worker.indexOf("const dmpGuardianProcess = DMP_ENABLED ? await startDmpGuardianProcess"),
+    "persistent schema verification must precede Guardian startup");
+});
+
 test("hosted controller receives all three DMP activation gates and defaults each to false", () => {
   const workflow = readFileSync(new URL("../../.github/workflows/evo-hosted-control-worker.yml", import.meta.url), "utf8");
   const names = [

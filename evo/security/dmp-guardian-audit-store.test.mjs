@@ -35,6 +35,12 @@ function fixture() {
   return { store, rows, calls };
 }
 
+
+test("defaults to the documented five bounded append attempts", () => {
+  const { store } = fixture();
+  assert.equal(store.maxAppendRetries, 5);
+});
+
 test("appends and verifies a durable per-sprint SHA-256 audit chain", async () => {
   const { store, rows, calls } = fixture();
   const first = await store.append({ sprintId, kind: "review", taskId: "founder-task-0001", decision: "allow_untrusted_data" });
@@ -50,6 +56,23 @@ test("appends and verifies a durable per-sprint SHA-256 audit chain", async () =
   assert.equal(await store.hasRecordHash("0".repeat(64), sprintId), false);
   assert.equal(rows.length, 2);
   assert.ok(calls.some(call => call.name === "evo_append_dmp_guardian_audit"));
+});
+
+test("Guardian schema preflight requires the real audit RPC and a valid empty chain", async () => {
+  const store = new SupabaseDmpGuardianAuditStore({
+    supabaseUrl: "https://example.supabase.co", serviceKey: "service-key",
+    fetchImpl: async (url, options) => {
+      assert.ok(String(url).endsWith("/rpc/evo_get_dmp_guardian_audit_records"));
+      assert.deepEqual(JSON.parse(options.body), { p_sprint_id: "dmp-readiness-probe" });
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+  assert.deepEqual(await store.probe(), { available: true, recordsVerified: 0 });
+  const unavailable = new SupabaseDmpGuardianAuditStore({
+    supabaseUrl: "https://example.supabase.co", serviceKey: "service-key",
+    fetchImpl: async () => new Response(JSON.stringify({ code: "PGRST202", message: "function not found" }), { status: 404 })
+  });
+  await assert.rejects(() => unavailable.probe(), /audit RPC failed/);
 });
 
 test("rejects tampered records and invalid hash chains", async () => {
@@ -101,6 +124,25 @@ test("supports Supabase secret API keys without treating them as JWT bearer toke
   await store.getRecords(sprintId);
   assert.equal(captured.headers.apikey, secretKey);
   assert.equal(Object.hasOwn(captured.headers, "authorization"), false);
+});
+
+
+test("rejects RPC redirects without retrying or forwarding Guardian credentials", async () => {
+  let calls = 0;
+  const store = new SupabaseDmpGuardianAuditStore({
+    supabaseUrl: "https://example.supabase.co",
+    serviceKey: "sb_secret_" + "s".repeat(32),
+    fetchImpl: async (_url, options) => {
+      calls++;
+      assert.equal(options.redirect, "error");
+      throw new TypeError("redirect mode is set to error");
+    }
+  });
+  await assert.rejects(
+    () => store.rpc("evo_get_dmp_guardian_audit_records", { p_sprint_id: sprintId }),
+    /redirect mode is set to error/
+  );
+  assert.equal(calls, 1, "redirect rejection must be terminal");
 });
 
 test("uses only HTTPS and the two allowlisted audit RPCs", async () => {

@@ -52,7 +52,7 @@ export function validateControlCommand(row) {
         throw new Error("DMP resume/status requires a valid sprint ID.");
       }
     } else {
-      exact("sprintId", "founderMissionId", "agentImprovementMissionId", "founder", "agentImprovement", "maxConcurrency");
+      exact("sprintId", "founderMissionId", "agentImprovementMissionId", "founder", "agentImprovement", "agentImprovements", "agentImprovementPlan", "maxConcurrency");
       const owner = row.requested_by;
       if (typeof owner !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(owner)) {
         throw new Error("DMP start requires an authenticated owner UUID.");
@@ -65,43 +65,88 @@ export function validateControlCommand(row) {
           throw new Error("DMP " + label + " requires bounded engineering-task validation.");
         }
         const kind = task.kind ?? (task.domain === "racing" ? "racing_task" : task.domain === "product" ? "product_task" : "engineering_task");
+        const dependencies = task.dependencies ?? [];
+        if (!Array.isArray(dependencies) || dependencies.length > 4 || new Set(dependencies).size !== dependencies.length ||
+            dependencies.some(dependency => !id(dependency) || dependency === task.sprintTaskId)) {
+          throw new Error("DMP " + label + " dependencies are invalid.");
+        }
         if (["research_task", "browser_task"].includes(kind)) {
           const urls = kind === "research_task" ? task.urls : [task.url];
           if (!Array.isArray(urls) || urls.length < 1 || urls.length > (kind === "research_task" ? 5 : 1) ||
               urls.some(url => typeof url !== "string" || url.length > 2048 || !/^https:\/\//i.test(url)) ||
-              Object.keys(task).some(key => !["sprintTaskId","objective","kind","context",kind === "research_task" ? "urls" : "url"].includes(key))) {
+              Object.keys(task).some(key => !["sprintTaskId","objective","kind","context","dependencies",kind === "research_task" ? "urls" : "url"].includes(key))) {
             throw new Error("DMP " + label + " requires bounded public HTTPS URLs.");
           }
-          return { ...task, kind, urls: [...urls] };
+          return { ...task, kind, dependencies: [...dependencies], urls: [...urls] };
         }
         const domain = kind === "product_task" ? "product" : kind === "racing_task" ? "racing" : (task.domain ?? "engineering");
         const paths = task.paths;
-        if (!["engineering_task","product_task","racing_task"].includes(kind) ||
+        const allowedFields = new Set(["sprintTaskId","engineeringTaskId","objective","repository","baseRef","domain","paths","context","evidence","suite","kind","dependencies"]);
+        const allowedExtensions = new Set([".gd",".tscn",".tres",".gdshader",".js",".mjs",".cjs",".ts",".tsx",".jsx",".json",".md",".html",".css",".yml",".yaml"]);
+        if (Object.keys(task).some(key => !allowedFields.has(key)) ||
+            !["engineering_task","product_task","racing_task"].includes(kind) ||
             !id(task.engineeringTaskId) || typeof task.repository !== "string" ||
             !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(task.repository) ||
-            typeof task.baseRef !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(task.baseRef) || task.baseRef.includes("..") ||
-            !Array.isArray(paths) || paths.length < 1 || paths.length > 8 ||
+            typeof task.baseRef !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(task.baseRef) || task.baseRef.includes("..") || task.baseRef.startsWith("-") ||
+            !Array.isArray(paths) || paths.length < 1 || paths.length > 8 || new Set(paths).size !== paths.length ||
             !["engineering","product","racing"].includes(domain) ||
+            (kind === "product_task" && domain !== "product") || (kind === "racing_task" && domain !== "racing") ||
+            (kind === "engineering_task" && domain !== "engineering") ||
             paths.some(p => typeof p !== "string" || !/^(?:agents|evo|product|research|prototype|games)\/[A-Za-z0-9._/-]+$/.test(p) ||
-              p.split("/").some(part => !part || part === "." || part === "..") || p.includes("\\") ||
-              (domain === "racing" && label !== "agent improvement" && !p.startsWith("games/astrion-racing/")) ||
-              (domain === "product" && !p.startsWith("product/")))) {
+              p.startsWith("/") || p.includes("\\") || p.split("/").some(part => !part || part === "." || part === "..") ||
+              /(?:^|\/)(?:\.git|\.github|\.devcontainer|node_modules|dist|build|coverage|\.env(?:\.|$)|secrets?)(?:\/|$)/i.test(p) ||
+              !allowedExtensions.has(p.slice(p.lastIndexOf("."))) ||
+              ["package.json","package-lock.json","pnpm-lock.yaml","yarn.lock"].includes(p.split("/").at(-1)) ||
+              (domain === "racing" && !p.startsWith("games/astrion-racing/")) ||
+              (domain === "product" && !p.startsWith("product/"))) ||
+            (task.evidence !== undefined && (!Array.isArray(task.evidence) || task.evidence.length > 12 ||
+              task.evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 700))) ||
+            !["code-agent","browser-agent"].includes(task.suite)) {
           throw new Error("DMP " + label + " requires bounded engineering-task validation.");
         }
-        return { ...task, kind, domain, paths: [...paths] };
+        return { ...task, kind, domain, paths: [...paths], dependencies: [...dependencies] };
       };
+      if (payload.agentImprovements !== undefined && !Array.isArray(payload.agentImprovements)) {
+        throw new Error("DMP agentImprovements must be an array of four bounded descriptors.");
+      }
+      const hasMissionBPlan = payload.agentImprovementPlan === "mission_b_default";
+      if (payload.agentImprovementPlan !== undefined && !hasMissionBPlan) {
+        throw new Error("DMP start accepts only the registered mission_b_default workstream plan.");
+      }
+      const hasFourWorkstreams = Array.isArray(payload.agentImprovements) || hasMissionBPlan;
+      if (hasMissionBPlan && (payload.agentImprovements !== undefined || payload.agentImprovement !== undefined)) {
+        throw new Error("DMP mission_b_default plan cannot be combined with manual improvement descriptors.");
+      }
+      if (hasFourWorkstreams === (payload.agentImprovement !== undefined)) {
+        throw new Error("DMP start requires one legacy improvement task or four Mission-B workstreams.");
+      }
+      const expectedConcurrency = hasFourWorkstreams ? 5 : 2;
       if (!id(payload.sprintId) || !id(payload.founderMissionId) || !id(payload.agentImprovementMissionId) ||
           payload.founderMissionId === payload.agentImprovementMissionId ||
-          !Number.isInteger(payload.maxConcurrency ?? 2) || (payload.maxConcurrency ?? 2) !== 2) {
-        throw new Error("DMP start requires unique sprint/mission IDs and concurrency of exactly two.");
+          !Number.isInteger(payload.maxConcurrency ?? 2) || (payload.maxConcurrency ?? 2) !== expectedConcurrency) {
+        throw new Error("DMP start requires unique sprint/mission IDs and concurrency of " + expectedConcurrency + ".");
       }
       const founder = validateTask(payload.founder, "founder");
-      const agentImprovement = validateTask(payload.agentImprovement, "agent improvement");
-      if (agentImprovement.domain !== "engineering" ||
-          agentImprovement.paths.some(p => !(p.startsWith("evo/") || p.startsWith("agents/")))) {
-        throw new Error("Mission B must target its allowlisted ASTRION E.V.O. agent workspace.");
+      const requested = hasMissionBPlan ? [] : hasFourWorkstreams ? payload.agentImprovements : [payload.agentImprovement];
+      if (hasFourWorkstreams && !hasMissionBPlan && requested.length !== 4) {
+        throw new Error("DMP Mission B requires exactly four independently tracked workstreams.");
       }
-      return { ...payload, founder, agentImprovement };
+      const agentImprovements = requested.map(task => validateTask(task, "agent improvement"));
+      if (agentImprovements.some(task => task.domain !== "engineering" ||
+          task.paths.some(path => !(path.startsWith("evo/") || path.startsWith("agents/"))))) {
+        throw new Error("Mission B must target allowlisted ASTRION E.V.O. agent workspaces.");
+      }
+      const taskIds = agentImprovements.map(task => task.sprintTaskId);
+      const engineeringIds = agentImprovements.map(task => task.engineeringTaskId);
+      if (new Set(taskIds).size !== taskIds.length || new Set(engineeringIds).size !== engineeringIds.length ||
+          taskIds.includes(founder.sprintTaskId) || engineeringIds.includes(founder.engineeringTaskId)) {
+        throw new Error("DMP workstream task IDs and engineering task IDs must be unique.");
+      }
+      return {
+        ...payload,
+        founder,
+        ...(hasMissionBPlan ? {} : hasFourWorkstreams ? { agentImprovements, agentImprovement: agentImprovements[0] } : { agentImprovement: agentImprovements[0] })
+      };
     }
   } else if (row.command === "engineering_task_create") {
     exact("taskId", "objective", "repository", "baseRef");

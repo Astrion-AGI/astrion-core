@@ -90,7 +90,7 @@ GRANT EXECUTE ON FUNCTION public.dmp_test_expire_command(uuid) TO service_role;
 
 GRANT EXECUTE ON FUNCTION public.dmp_test_command_status(uuid) TO service_role;
 
-CREATE TEMP TABLE dmp_test_state(command_id uuid, browser_health_id uuid, engineering_read_id uuid, retry_command_id uuid);
+CREATE TEMP TABLE dmp_test_state(command_id uuid, browser_health_id uuid, engineering_read_id uuid, research_id uuid, retry_command_id uuid);
 GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 
 -- The live ledger records two byte-identical Racing-dispatch applications.
@@ -100,6 +100,7 @@ GRANT SELECT, INSERT ON dmp_test_state TO authenticated, service_role;
 
 \i supabase/migrations/20261228140000_dmp_dual_mission_sprints.sql
 \i supabase/migrations/20261228150000_dmp_hosted_command_lane.sql
+\i supabase/migrations/20261230110000_restore_research_and_dmp_command_allowlist.sql
 \i supabase/migrations/20261229100000_restore_authenticated_private_schema_usage.sql
 
 DO $privileges$
@@ -225,6 +226,7 @@ DECLARE
   v_command uuid;
   v_browser_health uuid;
   v_engineering_read uuid;
+  v_research uuid;
   v_retry_command uuid;
 BEGIN
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
@@ -236,10 +238,14 @@ BEGIN
   v_engineering_read := public.evo_enqueue_workspace_command(
     'engineering_task_read',jsonb_build_object('taskId','integration-task-0001')
   );
+  v_research := public.evo_enqueue_workspace_command(
+    'research',jsonb_build_object('query','bounded public research integration test')
+  );
   v_retry_command := public.evo_enqueue_workspace_command('dmp_resume','{}'::jsonb);
   IF NOT public.evo_authorize_hosted_worker_wake(v_command)
-     OR NOT public.evo_authorize_hosted_worker_wake(v_engineering_read) THEN
-    RAISE EXCEPTION 'owner-authorized hosted DMP/engineering wake was rejected';
+     OR NOT public.evo_authorize_hosted_worker_wake(v_engineering_read)
+     OR NOT public.evo_authorize_hosted_worker_wake(v_research) THEN
+    RAISE EXCEPTION 'owner-authorized hosted DMP/engineering/research wake was rejected';
   END IF;
   IF public.evo_authorize_hosted_worker_wake(v_browser_health) THEN
     RAISE EXCEPTION 'Codespace-only browser_health command was authorized for hosted wake';
@@ -262,8 +268,8 @@ BEGIN
     RAISE EXCEPTION 'retired workspace_test command was accepted';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
-  INSERT INTO pg_temp.dmp_test_state(command_id,browser_health_id,engineering_read_id,retry_command_id)
-  VALUES (v_command,v_browser_health,v_engineering_read,v_retry_command);
+  INSERT INTO pg_temp.dmp_test_state(command_id,browser_health_id,engineering_read_id,research_id,retry_command_id)
+  VALUES (v_command,v_browser_health,v_engineering_read,v_research,v_retry_command);
 
   -- A different authenticated user without owner membership cannot wake or enqueue DMP work.
   PERFORM set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
@@ -289,6 +295,7 @@ DECLARE
   v_command uuid;
   v_browser_health uuid;
   v_engineering_read uuid;
+  v_research uuid;
   v_retry_command uuid;
   v_status text;
 BEGIN
@@ -296,8 +303,8 @@ BEGIN
   IF public.dmp_test_has_command('codespaces_start') THEN
     RAISE EXCEPTION 'ordinary/DMP enqueue implicitly inserted a Codespace start';
   END IF;
-  SELECT command_id,browser_health_id,engineering_read_id,retry_command_id
-    INTO v_command,v_browser_health,v_engineering_read,v_retry_command
+  SELECT command_id,browser_health_id,engineering_read_id,research_id,retry_command_id
+    INTO v_command,v_browser_health,v_engineering_read,v_research,v_retry_command
     FROM pg_temp.dmp_test_state;
 
   v_claim := public.evo_claim_command();
@@ -317,6 +324,12 @@ BEGIN
     RAISE EXCEPTION 'Hosted controller did not claim engineering_task_read';
   END IF;
   PERFORM public.dmp_test_complete_command(v_engineering_read);
+
+  v_claim := public.evo_claim_controller_command();
+  IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_research THEN
+    RAISE EXCEPTION 'Hosted controller did not claim the owner research command';
+  END IF;
+  PERFORM public.dmp_test_complete_command(v_research);
 
   v_claim := public.evo_claim_controller_command();
   IF v_claim IS NULL OR (v_claim->>'id')::uuid <> v_retry_command THEN

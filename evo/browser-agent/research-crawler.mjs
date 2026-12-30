@@ -1,5 +1,11 @@
 const TRACKING_PARAMETERS = /^(utm_[a-z0-9_]+|fbclid|gclid|mc_cid|mc_eid|ref_src)$/i;
 const NON_HTML_SUFFIXES = /\.(?:png|jpe?g|gif|webp|svg|ico|mp[34]|zip|gz|7z|exe|dmg|apk|woff2?|ttf|otf)$/i;
+const SEARCH_ENGINE_HOSTS = new Set(["html.duckduckgo.com","duckduckgo.com","www.bing.com","bing.com","www.google.com","google.com","search.brave.com","search.yahoo.com","www.mojeek.com","www.ecosia.org","www.startpage.com"]);
+
+export function isResearchSearchHost(rawUrl) {
+  try { return SEARCH_ENGINE_HOSTS.has(new URL(rawUrl).hostname.toLowerCase()); }
+  catch { return false; }
+}
 
 export function normalizeResearchUrl(raw, baseUrl) {
   let url;

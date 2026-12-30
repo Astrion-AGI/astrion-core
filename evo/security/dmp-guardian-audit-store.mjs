@@ -19,7 +19,7 @@ function validSprintId(value) {
 }
 
 export class SupabaseDmpGuardianAuditStore {
-  constructor({ supabaseUrl, serviceKey, fetchImpl = fetch, maxAppendRetries = 3 }) {
+  constructor({ supabaseUrl, serviceKey, fetchImpl = fetch, maxAppendRetries = 5 }) {
     let url;
     try { url = new URL(supabaseUrl); } catch { throw new Error("DMP Guardian Supabase URL is invalid."); }
     if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) throw new Error("DMP Guardian audit storage requires a clean HTTPS URL.");
@@ -45,6 +45,9 @@ export class SupabaseDmpGuardianAuditStore {
         accept: "application/json"
       },
       body,
+      // Never forward the audit credential or record data through a redirect.
+      // The configured Supabase HTTPS RPC origin must answer directly.
+      redirect: "error",
       signal: AbortSignal.timeout(15_000)
     });
     if (!response.ok) {
@@ -58,6 +61,13 @@ export class SupabaseDmpGuardianAuditStore {
       throw error;
     }
     return response.json();
+  }
+
+  async probe() {
+    const records = await this.getRecords("dmp-readiness-probe");
+    const verification = this.verifyRecords(records, "dmp-readiness-probe");
+    if (!verification.valid) throw new Error("DMP Guardian audit schema preflight failed integrity verification.");
+    return { available: true, recordsVerified: verification.count };
   }
 
   async getRecords(sprintId) {

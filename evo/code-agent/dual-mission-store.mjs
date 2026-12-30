@@ -30,7 +30,7 @@ export class DualMissionSprintStore {
       method: "POST",
       headers: {
         apikey: this.key,
-        authorization: "Bearer " + this.key,
+        ...(this.key.startsWith("sb_secret_") ? {} : { authorization: "Bearer " + this.key }),
         "content-type": "application/json",
         accept: "application/json"
       },
@@ -52,6 +52,12 @@ export class DualMissionSprintStore {
       throw error;
     }
     return response.json();
+  }
+
+  async probe() {
+    const rows = await this.listActive(1);
+    if (!Array.isArray(rows)) throw new Error("DMP sprint schema preflight returned an invalid result.");
+    return { available: true, activeRowsObserved: rows.length };
   }
 
   async create(snapshot) {

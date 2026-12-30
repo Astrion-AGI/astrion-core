@@ -1,0 +1,52 @@
+name: DMP Parallel Workstream Tests
+on:
+  pull_request:
+    paths:
+      - "evo/code-agent/dual-mission-runtime.mjs"
+      - "evo/code-agent/dual-mission-runtime.test.mjs"
+      - "evo/browser-agent/dmp-control-bridge.mjs"
+      - "evo/browser-agent/dmp-control-bridge.test.mjs"
+      - "evo/browser-agent/dmp-mission-b-workstreams.mjs"
+      - "evo/browser-agent/dmp-mission-b-workstreams.test.mjs"
+      - "evo/browser-agent/control-protocol.mjs"
+      - "evo/browser-agent/control-protocol.test.mjs"
+      - "evo/browser-agent/control-worker.mjs"
+      - "evo/browser-agent/data-factory.mjs"
+      - "evo/browser-agent/data-factory.test.mjs"
+      - "evo/browser-agent/research-session.mjs"
+      - "evo/browser-agent/research-session.test.mjs"
+      - "evo/code-agent/knowledge-skill-engine.mjs"
+      - "evo/code-agent/knowledge-skill-engine.test.mjs"
+      - "evo/code-agent/astrion-agent-registry.mjs"
+      - "evo/code-agent/astrion-agent-registry.test.mjs"
+      - "evo/browser-agent/package.json"
+      - ".github/workflows/dmp-parallel-tests.yml"
+  push:
+    branches: [main, feat/dmp-four-workstreams]
+    paths:
+      - "evo/code-agent/dual-mission-runtime.mjs"
+      - "evo/code-agent/dual-mission-runtime.test.mjs"
+      - "evo/browser-agent/dmp-control-bridge.mjs"
+      - "evo/browser-agent/dmp-control-bridge.test.mjs"
+      - "evo/browser-agent/package.json"
+      - ".github/workflows/dmp-parallel-tests.yml"
+permissions:
+  contents: read
+jobs:
+  dmp-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: evo/browser-agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22"
+      - name: Install pinned browser-agent dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Test DMP runtime and control bridge
+        run: node --test ../code-agent/dual-mission-runtime.test.mjs ../code-agent/knowledge-skill-engine.test.mjs ../code-agent/astrion-agent-registry.test.mjs dmp-control-bridge.test.mjs dmp-mission-b-workstreams.test.mjs data-factory.test.mjs research-session.test.mjs control-protocol.test.mjs

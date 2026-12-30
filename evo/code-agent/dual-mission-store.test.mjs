@@ -27,6 +27,57 @@ function initialSprint() {
   });
 }
 
+
+test("DMP store supports Supabase secret API keys without an invalid Bearer header", async () => {
+  let observed;
+  const store = new DualMissionSprintStore({
+    supabaseUrl: "https://example.supabase.co",
+    serviceKey: "sb_secret_test-secret",
+    fetchImpl: async (_url, options) => {
+      observed = options.headers;
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200, headers: { "content-type": "application/json" }
+      });
+    }
+  });
+  await store.rpc("evo_get_dmp_sprint", { p_sprint_id: "dmp-store-sprint-001" });
+  assert.equal(observed.apikey, "sb_secret_test-secret");
+  assert.equal(Object.hasOwn(observed, "authorization"), false);
+});
+
+test("DMP store retains Bearer authorization for legacy service-role JWT keys", async () => {
+  let observed;
+  const store = new DualMissionSprintStore({
+    supabaseUrl: "https://example.supabase.co",
+    serviceKey: "legacy-service-role-jwt",
+    fetchImpl: async (_url, options) => {
+      observed = options.headers;
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200, headers: { "content-type": "application/json" }
+      });
+    }
+  });
+  await store.rpc("evo_get_dmp_sprint", { p_sprint_id: "dmp-store-sprint-001" });
+  assert.equal(observed.authorization, "Bearer legacy-service-role-jwt");
+});
+
+test("DMP store schema preflight requires the real active-sprint RPC", async () => {
+  const store = new DualMissionSprintStore({
+    supabaseUrl: "https://example.supabase.co", serviceKey: "test-service-key",
+    fetchImpl: async (url, options) => {
+      assert.ok(String(url).endsWith("/rpc/evo_list_active_dmp_sprints"));
+      assert.deepEqual(JSON.parse(options.body), { p_limit: 1 });
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+  assert.deepEqual(await store.probe(), { available: true, activeRowsObserved: 0 });
+  const unavailable = new DualMissionSprintStore({
+    supabaseUrl: "https://example.supabase.co", serviceKey: "test-service-key",
+    fetchImpl: async () => new Response(JSON.stringify({ code: "PGRST202", message: "function not found" }), { status: 404 })
+  });
+  await assert.rejects(() => unavailable.probe(), /storage failed/);
+});
+
 test("DMP store accepts only HTTPS and a service credential", () => {
   assert.throws(() => new DualMissionSprintStore({ supabaseUrl: "http://example.supabase.co", serviceKey: "x" }), /HTTPS/);
   assert.throws(() => new DualMissionSprintStore({ supabaseUrl: "https://example.supabase.co", serviceKey: "" }), /credential/);
