@@ -63,7 +63,7 @@ test("signs and independently verifies a complete Git preservation package; reje
     alteredMetadata.head_commit = "f".repeat(40);
     await writeFile(metadataPath, JSON.stringify(alteredMetadata));
     const alteredHash = createHash("sha256").update(await readFile(metadataPath)).digest("hex");
-    const updatedSums = originalSums.replace(/^[a-f0-9]{64}(?=  metadata\\.json$)/m, alteredHash);
+    const updatedSums = originalSums.replace(/^[a-f0-9]{64}(?=  metadata\.json$)/m, alteredHash);
     await writeFile(join(pkg, "SHA256SUMS"), updatedSums);
     const mismatchedHead = run(["sign", pkg, privatePath, "guardian-test-2026"]);
     assert.notEqual(mismatchedHead.status, 0);
