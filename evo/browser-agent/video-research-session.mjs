@@ -568,7 +568,7 @@ export async function runVideoResearchSession({
       }
       const embedYoutube = target.platform === "youtube" ? parseYoutubePlayerResponse(initialSignals.playerResponse) : null;
       const embedHasDecodedFrame = Number(initialSignals.videoState?.readyState) >= 2;
-      if (target.platform === "youtube" && platformChallengeSeen && !embedYoutube?.title && !embedHasDecodedFrame) {
+      if (target.platform === "youtube" && platformChallengeSeen) {
         videos.push({
           ...target,
           url: target.canonicalUrl,
