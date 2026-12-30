@@ -36,14 +36,18 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
     bodyText: "Public racing gameplay video",
     videoState: { duration: 120, currentTime: 0, readyState: 4, paused: true }
   };
+  let currentTime = 0;
+  let playing = false;
   const frame = {
     locator() {
       return {
         first() { return this; },
         async count() { return 1; },
-        async evaluate(_fn, target) {
-          if (target === undefined) return { duration: 120, currentTime: 0, readyState: 4, seekableCount: 1, paused: true };
-          return target;
+        async evaluate(_fn, action) {
+          if (action === "start") { playing = true; return true; }
+          if (action === "frame") { currentTime += 1.5; return; }
+          if (action === "pause") { playing = false; return; }
+          return { duration: 120, currentTime, readyState: 4, networkState: 1, seekableCount: 1, paused: !playing, width: 1280, height: 720 };
         },
         async screenshot() { return Buffer.from("x".repeat(500)); }
       };
@@ -109,6 +113,9 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
   assert.equal(result.product, "ASTRION E.V.O. Video Intelligence Engine (VIE)");
   assert.equal(result.videoIntelligence.visualFramesCaptured, 6);
   assert.equal(result.videoIntelligence.continuousPlaybackVerified, false);
+  assert.equal(result.videoIntelligence.playbackObserved, true);
+  assert.equal(result.videoIntelligence.playbackSecondsObserved, 9);
+  assert.equal(result.videos[0].playbackObservation.status, "playback_observed");
   assert.equal(result.videoIntelligence.audioEvidence, "captions_or_subtitles");
   assert.equal(result.tasks.length, 0);
 });
