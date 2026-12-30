@@ -289,6 +289,47 @@ test("stops on YouTube verification challenge without attempting playback", asyn
   assert.match(result.errors[0].error, /did not bypass the challenge/);
 });
 
+test("marks incomplete YouTube metadata without claiming playback or frame evidence", async () => {
+  const targetUrl = "https://www.youtube.com/watch?v=abcDEF12345";
+  const page = {
+    url() { return targetUrl; },
+    async goto() { return { status: () => 200 }; },
+    async waitForTimeout() {},
+    async evaluate() {
+      return {
+        title: "",
+        description: "",
+        image: "",
+        siteName: "YouTube",
+        playerResponse: null,
+        tracks: [],
+        bodyText: "Watch this video",
+        playerErrorText: "",
+        videoState: null
+      };
+    },
+    frames() { return []; },
+    async close() {}
+  };
+  const result = await runVideoResearchSession({
+    context: { async newPage() { return page; } },
+    targetUrl,
+    maxVideos: 1,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {},
+    env: {},
+    discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
+  });
+  assert.equal(result.videos.length, 1);
+  assert.equal(result.videos[0].accessStatus, "metadata_incomplete");
+  assert.equal(result.videos[0].metadataStatus, "player_metadata_unavailable");
+  assert.equal(result.videos[0].playbackObservation, undefined);
+  assert.equal(result.videoIntelligence.playbackObserved, false);
+  assert.equal(result.videoIntelligence.visualFramesCaptured, 0);
+  assert.equal(result.analysis.status, "insufficient_media");
+});
+
 test("caption redirects stay within YouTube or Twitch platform domains", () => {
   assert.equal(isAllowedCaptionRedirect("www.youtube.com", "youtube.com"), true);
   assert.equal(isAllowedCaptionRedirect("youtube.com", "www.youtube.com"), true);
