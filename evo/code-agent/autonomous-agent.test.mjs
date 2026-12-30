@@ -168,3 +168,57 @@ test("binds model-proposed update hashes to the exact inspected source snapshot"
   });
   assert.equal(task.files[0].expectedSha, sha);
 });
+
+
+test("code generation selects Cloudflare only with explicit free-tier confirmation and valid credentials", async () => {
+  const proposal = {
+    objective: "Update example with Cloudflare",
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const cloudflareValue = true;\\n" }]
+  };
+  const cloudflareEnv = {
+    ...env,
+    ASTRION_EVO_CODE_PROVIDER: "cloudflare",
+    ASTRION_CLOUDFLARE_API_TOKEN: "test-cloudflare-token",
+    ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+    ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true",
+    ASTRION_CLOUDFLARE_MODEL: "@cf/zai-org/glm-4.7-flash"
+  };
+  const task = await generateCodeTask({
+    goal: "Update the example using the confirmed free provider",
+    files: source,
+    env: cloudflareEnv,
+    fetchImpl: async (url, options) => {
+      assert.equal(url, `https://api.cloudflare.com/client/v4/accounts/${"a".repeat(32)}/ai/v1/chat/completions`);
+      assert.equal(options.headers.authorization, "Bearer test-cloudflare-token");
+      const body = JSON.parse(options.body);
+      assert.equal(body.model, "@cf/zai-org/glm-4.7-flash");
+      return {
+        ok: true,
+        status: 200,
+        async json() { return { result: { response: JSON.stringify(proposal) } }; }
+      };
+    }
+  });
+  assert.equal(task.files[0].content, proposal.files[0].content);
+});
+
+test("code generation retains Groq when Cloudflare free-tier confirmation or credentials are missing", async () => {
+  const proposal = {
+    objective: "Update example with Groq fallback",
+    files: [{ path: source[0].path, operation: "update", expectedSha: sha, content: "export const groqFallback = true;\\n" }]
+  };
+  const unconfirmedEnv = {
+    ...env,
+    ASTRION_EVO_CODE_PROVIDER: "cloudflare",
+    ASTRION_CLOUDFLARE_API_TOKEN: "test-cloudflare-token",
+    ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+    ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false"
+  };
+  const task = await generateCodeTask({
+    goal: "Update the example with the safe fallback",
+    files: source,
+    env: unconfirmedEnv,
+    fetchImpl: fetchFor(proposal)
+  });
+  assert.equal(task.files[0].content, proposal.files[0].content);
+});
