@@ -10,6 +10,7 @@ on:
       - feat/evo-browser-agent-mainline
       - feat/evo-supabase-remote-bridge
       - feat/evo-browser-final-hardening
+      - feat/evo-authenticated-bridge-mainline
     paths:
       - "evo/browser-agent/**"
       - "evo/browser-extension/**"
