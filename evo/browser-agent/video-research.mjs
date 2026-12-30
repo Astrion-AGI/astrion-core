@@ -246,7 +246,7 @@ export function buildGameplayAnalysisPrompt({ query, videos, transcripts }) {
 
 const CLOUDFLARE_VISION_MODEL = "@cf/moondream/moondream3.1-9B-A2B";
 
-export async function requestFreeVisionAnalysis({ prompt, frames = [], env = process.env, fetchImpl = fetch } = {}) {
+export async function requestFreeVisionAnalysis({ prompt, frames = [], hasTranscript = false, env = process.env, fetchImpl = fetch } = {}) {
   if (env.ASTRION_EVO_TEST_MODE === "true") return { status: "disabled_in_test_mode", analysis: null, message: "Vision provider calls are disabled during automated tests." };
   if (!Array.isArray(frames) || frames.length > 6 ||
       frames.some(frame => typeof frame?.dataUrl !== "string" || frame.dataUrl.length > 1_400_000 ||
@@ -316,7 +316,7 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
   const raw = payload?.choices?.[0]?.message?.content;
   const analysis = normalizeGameplayAnalysis(typeof raw === "string" ? raw : Array.isArray(raw) ? raw.map(part => part?.text || "").join(" ") : "");
   return analysis
-    ? { status: "analyzed", analysis, model, mode: frames.length ? "frames_and_transcript" : "transcript_only" }
+    ? { status: "analyzed", analysis, model, mode: frames.length ? (hasTranscript ? "frames_and_transcript" : "frames_only_openrouter") : "transcript_only" }
     : { status: "invalid_model_output", analysis: null, message: "The vision provider returned no valid structured gameplay analysis." };
 }
 
