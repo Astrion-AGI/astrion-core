@@ -389,6 +389,7 @@ CREATE TABLE IF NOT EXISTS private.evo_continuum_performance_records (
   CHECK (verification_status <> 'verified' OR
     (coalesce(evidence->>'packageSha256','') ~ '^[a-f0-9]{64}$'
      AND coalesce(independent_review->>'status','')='passed'))
+);
 CREATE INDEX IF NOT EXISTS evo_continuum_performance_records_metric_idx
   ON private.evo_continuum_performance_records(metric, duration_ms DESC, recorded_at DESC);
 ALTER TABLE private.evo_continuum_performance_records ENABLE ROW LEVEL SECURITY;
@@ -486,10 +487,3 @@ GRANT EXECUTE ON FUNCTION public.evo_append_continuum_performance_record(jsonb) 
 GRANT EXECUTE ON FUNCTION public.evo_list_continuum_performance_records(text,integer) TO service_role;
 COMMENT ON TABLE private.evo_continuum_performance_records IS
   'Versioned, append-only CONTINUUM performance records with explicit measurement, resource use, limitations, evidence hash and independent review status.';
- AND coalesce(independent_review->>'status','')='passed'))
-);
-CREATE INDEX IF NOT EXISTS evo_continuum_performance_records_metric_idx
-  ON private.evo_continuum_performance_records(metric, duration_ms DESC, recorded_at DESC);
-ALTER TABLE private.evo_continuum_performance_records ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON private.evo_continuum_performance_records FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON private.evo_continuum_performance_records TO service_role;
