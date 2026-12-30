@@ -118,6 +118,7 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
     };
   });
   const complete = entries.length > 0 && entries.every(entry => entry.status === "analyzed");
+  const sourceOrder = new Map(videos.map((video, index) => [video.url, index]));
   const timeline = [
     ...entries.map(entry => ({
       type: "visual",
@@ -137,6 +138,12 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
       status: "transcribed"
     }))
   ].sort((a, b) => {
+    // Each source video has its own clock. Keep videos in requested order and
+    // sort timestamps only within the same source; cross-video timestamps are
+    // not comparable and must never be interleaved as one shared timeline.
+    const aSource = sourceOrder.has(a.videoUrl) ? sourceOrder.get(a.videoUrl) : videos.length;
+    const bSource = sourceOrder.has(b.videoUrl) ? sourceOrder.get(b.videoUrl) : videos.length;
+    if (aSource !== bSource) return aSource - bSource;
     const timeOrder = a.timestampSeconds - b.timestampSeconds;
     if (timeOrder !== 0) return timeOrder;
     if (a.type === b.type) return 0;
