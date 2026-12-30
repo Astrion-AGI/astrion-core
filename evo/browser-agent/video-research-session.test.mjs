@@ -3,6 +3,30 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { runVideoResearchSession, normalizeVideoResearchLimit, allocateVideoFrameBudget, isAllowedCaptionRedirect, buildFrameLecture, isPlausibleDecodedVideoFrame, isVerifiedFramePresentation, selectFramesForAnalysis } from "./video-research-session.mjs";
 
+
+test("keeps independent video clocks grouped by source instead of globally interleaving timestamps", () => {
+  const firstUrl = "https://www.youtube.com/watch?v=firstABCDE";
+  const secondUrl = "https://www.youtube.com/watch?v=secondABCD";
+  const videos = [
+    { url: firstUrl, title: "First source" },
+    { url: secondUrl, title: "Second source" }
+  ];
+  const frames = [
+    { videoUrl: firstUrl, timeSeconds: 12, width: 320, height: 180, sha256: "a".repeat(64) },
+    { videoUrl: secondUrl, timeSeconds: 1, width: 320, height: 180, sha256: "b".repeat(64) }
+  ];
+  const transcripts = [
+    { videoUrl: firstUrl, language: "en", segments: [{ startSeconds: 8, text: "First source eight seconds." }] },
+    { videoUrl: secondUrl, language: "en", segments: [{ startSeconds: 2, text: "Second source two seconds." }] }
+  ];
+  const lecture = buildFrameLecture({ videos, frames, transcripts });
+  assert.deepEqual(
+    lecture.timeline.map(event => [event.videoUrl, event.timestampSeconds]),
+    [[firstUrl, 8], [firstUrl, 12], [secondUrl, 1], [secondUrl, 2]]
+  );
+  assert.ok(lecture.text.indexOf("First source eight seconds.") < lecture.text.indexOf("Second source two seconds."));
+});
+
 test("builds a complete timestamped lecture only when every sampled frame has a verified observation", () => {
   const frames = [
     { videoUrl: "https://www.youtube.com/watch?v=abcDEF12345", videoTitle: "Racing demo", timeSeconds: 2.5, width: 1280, height: 720, sha256: "a".repeat(64) },
