@@ -400,7 +400,9 @@ export function createAgentImprovementMission({
     objective: required(task.objective, "Agent-improvement objective " + index),
     agentRole: selection.selected.role,
     kind: task.kind ?? "manual",
-    payload: task.payload ?? {}
+    payload: task.payload ?? {},
+    dependencies: uniqueStrings(task.dependencies ?? [], "Mission-B task dependencies"),
+    resourceClaims: uniqueStrings(task.resourceClaims ?? task.payload?.paths ?? [], "Mission-B resource claims")
   }));
   if (new Set(normalizedTasks.map(task => task.taskId)).size !== normalizedTasks.length) {
     throw new Error("Mission-B workstream task IDs must be unique.");
