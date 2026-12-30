@@ -275,7 +275,7 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
       method: "POST",
       headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
       body: JSON.stringify({ query: "Analyze this captured gameplay frame", targetUrl: "https://www.youtube.com/watch?v=abcDEF12345", frameEvidence: [{
-        videoTitle: "Mobile capture smoke test", timeSeconds: 3, sha256: frameSha,
+        videoTitle: "Mobile capture smoke test", timeSeconds: 3, width: 320, height: 180, sha256: frameSha,
         dataUrl: "data:image/png;base64," + frameBytes.toString("base64")
       }] })
     });
@@ -293,6 +293,9 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     assert.equal(frameResult.videoIntelligence.visualFramesCaptured, 1);
     assert.equal(frameResult.videos[0].timestampKind, "capture_offset");
     assert.equal(frameResult.tasks.length, 0, "test mode must not invent vision-generated task drafts");
+    assert.equal(frameResult.lecture.status, "partial", "without a vision provider, the capture lecture must remain partial");
+    assert.match(frameResult.lecture.text, /capture \+3\.00s/, "screen capture lecture timestamps must be labelled as capture offsets");
+    assert.match(frameResult.lecture.text, /shared tab not independently matched/, "the user-supplied URL must not be presented as independently verified provenance");
     assert.equal(frameResult.analysisStatus, "disabled_in_test_mode", "Mobile frame tests must never call an external AI provider.");
 
     assert.match(researchResult.pages[0].contentSha256, /^[a-f0-9]{64}$/);
