@@ -310,7 +310,7 @@ test("local Ollama rejects a frame when its independent caption is empty", async
       }
     })
   });
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
   assert.equal(result.status, "invalid_model_output");
   assert.equal(result.analysis, null);
 });
@@ -342,6 +342,40 @@ test("local Ollama captions every frame independently and preserves provenance",
   assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0, 1]);
   assert.match(result.analysis.visualObservations[0], /SHA-256 a{64}/);
   assert.match(result.analysis.visualObservations[1], /SHA-256 b{64}/);
+});
+
+test("local Ollama samples three spaced frames from six and preserves exact indexes", async () => {
+  const requests = [];
+  const frames = Array.from({ length: 6 }, (_, index) => ({
+    dataUrl: "data:image/jpeg;base64,AA==",
+    videoUrl: "https://www.dailymotion.com/video/xbxj4de",
+    videoTitle: "Asphalt Legends",
+    timeSeconds: index * 3,
+    sha256: String(index + 1).repeat(64)
+  }));
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Analyze visible racing footage.",
+    frames,
+    env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true" },
+    fetchImpl: async (_url, options) => {
+      requests.push(JSON.parse(options.body));
+      return {
+        ok: true,
+        async json() {
+          return { message: { content: "A racing car is visible on a paved circuit with track barriers." } };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.mode, "frames_only_ollama_sampled");
+  assert.equal(requests.length, 3);
+  assert.deepEqual(requests.map(item => item.messages[0].images.length), [1, 1, 1]);
+  assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0, 2, 5]);
+  assert.equal(result.analysis.visualObservations.length, 3);
+  assert.match(result.analysis.visualObservations[0], /SHA-256 1{64}/);
+  assert.match(result.analysis.visualObservations[1], /SHA-256 3{64}/);
+  assert.match(result.analysis.visualObservations[2], /SHA-256 6{64}/);
 });
 
 test("local Ollama requires explicit enablement and rejects non-loopback endpoints", async () => {
