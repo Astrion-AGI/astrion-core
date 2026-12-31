@@ -71,6 +71,7 @@ jobs:
             echo "Cloudflare free vision configuration: token=$([[ -n \"$ASTRION_CLOUDFLARE_API_TOKEN\" ]] && echo present || echo missing), account=$([[ -n \"$ASTRION_CLOUDFLARE_ACCOUNT_ID\" ]] && echo present || echo missing), free-tier-confirmed=$([[ \"$ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED\" = true ]] && echo yes || echo no)"
           targets=(
             "https://www.youtube.com/watch?v=bhJnVxo-0CY"
+            "https://m.twitch.tv/videos/2934635739"
               "https://www.youtube.com/watch?v=ZieW_OSkuiQ"
               "https://www.twitch.tv/videos/2191467766"
               "https://clips.twitch.tv/SmokyMotionlessTigerSeemsGood-QMvglNpUwJy0Za5P"
