@@ -489,6 +489,31 @@ test("Cloudflare Moondream quota exhaustion remains quota_limited without paid f
   assert.equal(cloudflareCalls, 1);
 });
 
+test("free vision fallback reports every provider failure instead of masking the first one", async () => {
+  const env = {
+    ...cloudflareVisionEnv,
+    ASTRION_GROQ_API_KEY: "groq-test-key",
+    ASTRION_GROQ_FREE_TIER_CONFIRMED: "true"
+  };
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible gameplay.",
+    frames: [cloudflareFrames[0]],
+    env,
+    fetchImpl: async (url) => {
+      if (url.includes("api.groq.com")) {
+        return { ok: true, status: 200, async json() {
+          return { choices: [{ message: { content: "not valid structured output" } }] };
+        } };
+      }
+      if (url.includes("openrouter.ai")) return { ok: false, status: 429 };
+      return { ok: true, status: 200, async json() { return { success: true, result: {} }; } };
+    }
+  });
+  assert.equal(result.status, "invalid_model_output");
+  assert.deepEqual(result.providerAttempts, ["groq:invalid_model_output", "cloudflare:invalid_model_output"]);
+  assert.match(result.message, /Provider attempts: groq:invalid_model_output, cloudflare:invalid_model_output/);
+});
+
 test("malformed Cloudflare Moondream output is rejected", async () => {
   const result = await requestFreeVisionAnalysis({
     prompt: "Describe visible gameplay.",
