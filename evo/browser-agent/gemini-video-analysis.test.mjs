@@ -65,3 +65,54 @@ test("normalizes malformed and oversized model content defensively", () => {
   const result = normalizeGeminiVideoReport({ summary: "ok", keyMoments: [{ timestamp: "00:01", observation: "event" }] });
   assert.equal(result.keyMoments[0].evidenceStatus, "model_attested");
 });
+
+
+test("retries one transient Gemini 503 and succeeds without changing providers", async () => {
+  let calls = 0;
+  const delays = [];
+  const result = await requestGeminiYoutubeAnalysis({
+    targetUrl: url, env,
+    sleepImpl: async ms => delays.push(ms),
+    fetchImpl: async () => {
+      calls++;
+      if (calls === 1) return { ok: false, status: 503 };
+      return {
+        ok: true,
+        async json() {
+          return { candidates: [{ content: { parts: [{ text: JSON.stringify({ title: "Recovered", summary: "Recovered report." }) }] } }] };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.attempts, 2);
+  assert.equal(calls, 2);
+  assert.deepEqual(delays, [1000]);
+});
+
+test("does not retry quota responses without a Retry-After instruction", async () => {
+  let calls = 0;
+  const result = await requestGeminiYoutubeAnalysis({
+    targetUrl: url, env,
+    sleepImpl: async () => assert.fail("must not sleep"),
+    fetchImpl: async () => { calls++; return { ok: false, status: 429 }; }
+  });
+  assert.equal(result.status, "quota_limited");
+  assert.equal(result.attempts, 1);
+  assert.equal(calls, 1);
+});
+
+test("does not keep a worker occupied when Retry-After exceeds five seconds", async () => {
+  let calls = 0;
+  const result = await requestGeminiYoutubeAnalysis({
+    targetUrl: url, env,
+    sleepImpl: async () => assert.fail("long provider wait must not occupy worker"),
+    fetchImpl: async () => {
+      calls++;
+      return { ok: false, status: 503, headers: { get: () => "30" } };
+    }
+  });
+  assert.equal(result.status, "provider_unavailable");
+  assert.equal(result.attempts, 1);
+  assert.equal(calls, 1);
+});
