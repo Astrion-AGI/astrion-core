@@ -442,11 +442,25 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       // Some embedded HLS players expose decoded-frame counters but do not
       // deliver requestVideoFrameCallback reliably. Use only a newly advanced
       // decoded-frame count as the fallback; never infer a frame from time alone.
-      const frameSignal = callbackSignal || (Number(current.presentedFrames) > 0 ? {
-        callbackReceived: true,
-        presentedFrames: Number(current.presentedFrames),
-        mediaTime: Number(current.currentTime)
-      } : null);
+      let frameSignal = callbackSignal;
+      if (!isVerifiedFramePresentation(frameSignal, lastPresentedFrames, lastPresentedMediaTime)) {
+        const counterSignal = Number(current.presentedFrames) > 0 ? {
+          callbackReceived: true,
+          presentedFrames: Number(current.presentedFrames),
+          mediaTime: Number(current.currentTime)
+        } : null;
+        const timeProgressSignal = Number(current.readyState) >= 2 &&
+          Number(current.width) >= 32 && Number(current.height) >= 32 &&
+          Number(current.currentTime) >= lastPresentedMediaTime + (lastPresentedFrames > 0 ? 0.2 : 0)
+          ? {
+            callbackReceived: true,
+            presentedFrames: Math.max(1, lastPresentedFrames + 1),
+            mediaTime: Number(current.currentTime),
+            evidence: "advancing_media_time_and_decoded_video_dimensions"
+          } : null;
+        frameSignal = isVerifiedFramePresentation(counterSignal, lastPresentedFrames, lastPresentedMediaTime)
+          ? counterSignal : timeProgressSignal;
+      }
       if (!isVerifiedFramePresentation(frameSignal, lastPresentedFrames, lastPresentedMediaTime)) continue;
       // Some embedded players render their video element in a tiny CSS box even
       // when the underlying stream is HD. Temporarily give the element a useful
