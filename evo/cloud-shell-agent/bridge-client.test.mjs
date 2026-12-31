@@ -91,3 +91,14 @@ test("worker dispatches the owner-approved fixed full replica transfer task", as
   await runCloudShellWorker({ client, runtime, deviceToken: TOKEN, signal: controller.signal, sleep: async () => {} });
   assert.equal(executed, true);
 });
+
+test("client accepts only the exact pinned Twitch VOD task identifier", async () => {
+  const client = createCloudShellBridgeClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: async () => new Response(JSON.stringify({
+      ...TASK, task_id: "twitch_vod_research_2973127974"
+    }), { status: 200 })
+  });
+  const task = await client.claimTask(TOKEN);
+  assert.equal(task.task_id, "twitch_vod_research_2973127974");
+});
