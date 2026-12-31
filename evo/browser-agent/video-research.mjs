@@ -613,8 +613,10 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
       const candidate = normalized?.visualObservations?.[0] || normalized?.summary || raw
         .replace(/^\s*["'`]+|["'`]+\s*$/g, "")
         .replace(/\s+/g, " ").trim();
+      const words = typeof candidate === "string" ? (candidate.match(/[A-Za-z][A-Za-z'-]*/g) || []) : [];
+      const uniqueWords = new Set(words.map(word => word.toLowerCase()));
       if (typeof candidate === "string" && candidate.length >= 12 && candidate.length <= 700 &&
-          !candidate.startsWith("{") && !candidate.startsWith("[")) {
+          words.length >= 3 && uniqueWords.size >= 3 && !candidate.startsWith("{") && !candidate.startsWith("[")) {
         caption = candidate;
         break;
       }
