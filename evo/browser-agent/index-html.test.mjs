@@ -8,7 +8,7 @@ test("VIE dashboard embeds a syntactically valid local-video extraction flow", a
   assert.match(html, /id="localVideoFile"/);
   assert.match(html, /id="localVideoAnalyze"/);
   assert.match(html, /Extract real frames and analyze/);
-  const scripts = [...html.matchAll(/<script>([\s\\S]*?)<\/script>/g)];
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert.ok(scripts.length > 0, "dashboard inline script exists");
   assert.doesNotThrow(() => new vm.Script(scripts.at(-1)[1]), "dashboard script parses");
 });
