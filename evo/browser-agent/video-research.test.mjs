@@ -248,7 +248,7 @@ test("local Ollama provides an independent no-API-quota vision route", async () 
   const payload = JSON.parse(request.options.body);
   assert.equal(payload.model, "moondream:latest");
   assert.deepEqual(payload.messages[0].images, ["AA=="]);
-  assert.match(payload.messages[0].content, /SHA-256 d{64}/);
+  assert.match(result.analysis.visualObservations[0], /SHA-256 d{64}/);
 });
 
 test("explicit local Ollama vision is preferred over quota-limited remote providers", async () => {
