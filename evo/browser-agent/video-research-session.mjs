@@ -656,7 +656,7 @@ export async function runVideoResearchSession({
       // This remains a bounded, browser-rendered capture; no stream is downloaded.
       let initialSignals = target.platform === "youtube"
         ? await waitForYouTubePlayerSignals(page)
-        : await waitForDecodedVideoSignals(page, target.platform === "twitch" || target.platform === "vimeo" ? 10000 : 0);
+        : await waitForDecodedVideoSignals(page, target.platform === "twitch" || target.platform === "vimeo" || target.platform === "dailymotion" ? 10000 : 0);
       const botChallenge = /sign in to confirm you(?:'|’)re not a bot|confirm you(?:'|’)re not a bot/i;
       let platformChallengeSeen = target.platform === "youtube" && botChallenge.test(initialSignals.bodyText || "");
       const originalYoutubeTitleCandidate = target.platform === "youtube"
@@ -668,7 +668,7 @@ export async function runVideoResearchSession({
         initialSignals.playerResponse?.microformat?.playerMicroformatRenderer?.title?.simpleText
       );
       const initialHasDecodedFrame = Number(initialSignals.videoState?.readyState) >= 2;
-      if ((target.platform === "twitch" || target.platform === "vimeo") && !initialHasDecodedFrame) {
+      if ((target.platform === "twitch" || target.platform === "vimeo" || target.platform === "dailymotion") && !initialHasDecodedFrame) {
         const embedHref = buildOfficialVideoEmbedUrl(target, safeUrl.hostname);
         if (embedHref) {
           const embedUrl = validateUrl(embedHref);
