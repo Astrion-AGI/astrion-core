@@ -17,7 +17,7 @@ import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
-import { buildGameplayAnalysisPrompt, requestFreeVisionAnalysis } from "./video-research.mjs";
+import { buildGameplayAnalysisPrompt, parseVideoTarget, requestFreeVisionAnalysis } from "./video-research.mjs";
 import { requestFreeSpeechTranscription } from "./video-speech-transcription.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 
@@ -54,6 +54,7 @@ const coordinatorRequests = [];
 const coordinatorStore = createCoordinatorStore();
 let context;
 let page;
+let supervisedVideoChallenge = null;
 let pinnedProxy;
 let stopped = false;
 let browserInitialization;
@@ -496,6 +497,43 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { workflowRuns: await client.listWorkflowRuns(owner, repo) });
     }
     if (req.url === "/csrf" && req.method === "GET") return json(res, 200, { csrfToken: createCsrfToken(TOKEN) });
+    if (req.url === "/video-research/supervised-challenge" && req.method === "GET") {
+      const active = Boolean(supervisedVideoChallenge?.active && supervisedVideoChallenge.page && !supervisedVideoChallenge.page.isClosed());
+      if (!active) return json(res, 200, { active: false });
+      const challenge = supervisedVideoChallenge;
+      const viewport = challenge.page.viewportSize?.();
+      if (!viewport?.width || !viewport?.height) return json(res, 200, { active: false });
+      try {
+        const screenshot = await challenge.page.screenshot({ type: "jpeg", quality: 55, fullPage: false, timeout: 3000 });
+        return json(res, 200, {
+          active: true,
+          targetUrl: challenge.targetUrl,
+          elapsedSeconds: Math.max(0, Math.floor((Date.now() - challenge.startedAt) / 1000)),
+          width: viewport.width,
+          height: viewport.height,
+          imageDataUrl: "data:image/jpeg;base64," + screenshot.toString("base64")
+        });
+      } catch {
+        return json(res, 200, { active: false });
+      }
+    }
+    if (req.url === "/video-research/supervised-challenge-action" && req.method === "POST") {
+      const input = await body(req, 1024);
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          Object.keys(input).some(key => !["action", "x", "y"].includes(key)) || input.action !== "click" ||
+          !Number.isFinite(input.x) || !Number.isFinite(input.y) || input.x < 0 || input.x > 1 || input.y < 0 || input.y > 1) {
+        throw new Error("Supervised challenge input accepts only a normalized manual click within the displayed browser viewport.");
+      }
+      const challenge = supervisedVideoChallenge;
+      if (!challenge?.active || !challenge.page || challenge.page.isClosed() || parseVideoTarget(challenge.targetUrl)?.platform !== "youtube") {
+        return json(res, 409, { error: "No active YouTube verification challenge is waiting for owner input." });
+      }
+      const viewport = challenge.page.viewportSize?.();
+      if (!viewport?.width || !viewport?.height) throw new Error("The supervised browser viewport is unavailable.");
+      await challenge.page.mouse.click(Math.min(viewport.width - 1, Math.round(input.x * viewport.width)),
+        Math.min(viewport.height - 1, Math.round(input.y * viewport.height)));
+      return json(res, 200, { accepted: true, action: "manual_click" });
+    }
     if (req.url === "/status" && req.method === "GET") {
       const planner = getProviderConfiguration();
       const groqReady = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" && Boolean(process.env.ASTRION_GROQ_API_KEY?.trim());
@@ -620,13 +658,14 @@ const server = http.createServer(async (req, res) => {
     if (req.url === "/video-research" && req.method === "POST") {
       const input = await body(req, 2_800_000);
       if (!input || typeof input !== "object" || Array.isArray(input) ||
-          Object.keys(input).some(key => !["query", "targetUrl", "maxVideos", "watchSeconds", "frameEvidence"].includes(key))) {
-        throw new Error("Video research accepts query, targetUrl, maxVideos, watchSeconds and bounded frameEvidence.");
+          Object.keys(input).some(key => !["query", "targetUrl", "maxVideos", "watchSeconds", "frameEvidence", "supervisedChallengeWaitSeconds"].includes(key))) {
+        throw new Error("Video research accepts query, targetUrl, maxVideos, watchSeconds, bounded frameEvidence and supervisedChallengeWaitSeconds.");
       }
       if (typeof (input.query ?? "") !== "string" || (input.query ?? "").length > 240 ||
           typeof (input.targetUrl ?? "") !== "string" || (input.targetUrl ?? "").length > 2048 ||
           (input.maxVideos !== undefined && (!Number.isInteger(input.maxVideos) || input.maxVideos < 1 || input.maxVideos > 5)) ||
-          (input.watchSeconds !== undefined && (!Number.isInteger(input.watchSeconds) || input.watchSeconds < 5 || input.watchSeconds > 600))) {
+          (input.watchSeconds !== undefined && (!Number.isInteger(input.watchSeconds) || input.watchSeconds < 5 || input.watchSeconds > 600)) ||
+          (input.supervisedChallengeWaitSeconds !== undefined && (!Number.isInteger(input.supervisedChallengeWaitSeconds) || input.supervisedChallengeWaitSeconds < 0 || input.supervisedChallengeWaitSeconds > 180))) {
         throw new Error("Video research inputs exceed their safe limits.");
       }
       if (input.frameEvidence !== undefined) {
@@ -694,7 +733,10 @@ const server = http.createServer(async (req, res) => {
         validateUrl: validatePublicUrl,
         assertPublicResolution,
         blockWebSockets: blockPageWebSockets,
-        env: process.env
+        env: { ...process.env, ASTRION_VIE_SUPERVISED_CHALLENGE_WAIT_SECONDS: String(input.supervisedChallengeWaitSeconds ?? 0) },
+        onSupervisedChallenge: challenge => {
+          supervisedVideoChallenge = challenge?.active ? challenge : null;
+        }
       });
       return json(res, 200, result);
     }

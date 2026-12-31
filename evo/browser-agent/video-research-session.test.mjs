@@ -340,6 +340,7 @@ test("stops on YouTube verification challenge without attempting playback", asyn
     async close() {}
   });
   const pages = [makePage(targetUrl), makePage("about:blank")];
+  const challengeEvents = [];
   const result = await runVideoResearchSession({
     context: { async newPage() { return pages.shift(); } },
     targetUrl,
@@ -347,7 +348,8 @@ test("stops on YouTube verification challenge without attempting playback", asyn
     validateUrl: value => new URL(value),
     assertPublicResolution: async () => {},
     blockWebSockets: () => {},
-    env: { ASTRION_GEMINI_API_KEY: "test-key", ASTRION_GEMINI_FREE_TIER_CONFIRMED: "true" },
+    env: { ASTRION_GEMINI_API_KEY: "test-key", ASTRION_GEMINI_FREE_TIER_CONFIRMED: "true", ASTRION_VIE_SUPERVISED_CHALLENGE_WAIT_SECONDS: "3" },
+    onSupervisedChallenge: event => challengeEvents.push({ active: event.active, page: event.page || null, targetUrl: event.targetUrl || "" }),
     fetchImpl: async endpoint => {
       assert.match(endpoint, /generativelanguage\.googleapis\.com/);
       return {
@@ -374,6 +376,11 @@ test("stops on YouTube verification challenge without attempting playback", asyn
   assert.equal(result.videos.length, 1);
   assert.equal(result.videos[0].accessStatus, "platform_verification_required");
   assert.equal(result.videos[0].frameCaptureStatus, "blocked_by_platform_challenge");
+  assert.equal(challengeEvents.length, 2, "the active challenge must be published and cleared around the supervised wait");
+  assert.equal(challengeEvents[0].active, true);
+  assert.equal(challengeEvents[0].targetUrl, targetUrl);
+  assert.ok(challengeEvents[0].page, "the dashboard must receive the same live page for screenshots and owner clicks");
+  assert.equal(challengeEvents[1].active, false);
   assert.equal(result.videos[0].playbackObservation, undefined);
   assert.equal(result.videoIntelligence.playbackObserved, false);
   assert.equal(result.videoIntelligence.visualFramesCaptured, 0);
