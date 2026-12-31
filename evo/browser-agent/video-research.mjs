@@ -32,6 +32,9 @@ export function parseVideoTarget(raw) {
   }
   if (DAILYMOTION_HOSTS.has(host)) {
     const parts = url.pathname.split("/").filter(Boolean);
+    if (host === "dai.ly" && /^[A-Za-z0-9]{5,20}$/.test(parts[0] || "")) {
+      return { platform: "dailymotion", kind: "video", id: parts[0], canonicalUrl: "https://www.dailymotion.com/video/" + parts[0] };
+    }
     const videoIndex = parts.findIndex((part, index) =>
       (part === "video" && /^[A-Za-z0-9]{5,20}$/.test(parts[index + 1] || "")) ||
       (part === "embed" && parts[index + 1] === "video" && /^[A-Za-z0-9]{5,20}$/.test(parts[index + 2] || "")));
