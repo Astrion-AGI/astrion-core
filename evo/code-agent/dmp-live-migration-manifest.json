@@ -230,6 +230,7 @@
     "20261229130000_evo_worker_presence_heartbeat.sql",
     "20261229170000_add_video_research_command_queue.sql",
     "20261230110000_restore_research_and_dmp_command_allowlist.sql",
-    "20261230180000_evo_engineering_task_lease_fencing.sql"
+    "20261230180000_evo_engineering_task_lease_fencing.sql",
+    "20261231090000_evo_cloud_shell_supervised_bridge.sql"
   ]
 }
