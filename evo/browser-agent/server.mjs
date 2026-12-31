@@ -17,7 +17,7 @@ import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
-import { buildGameplayAnalysisPrompt, requestFreeVisionAnalysis } from "./video-research.mjs";
+import { buildGameplayAnalysisPrompt, parseVideoTarget, requestFreeVisionAnalysis } from "./video-research.mjs";
 import { requestFreeSpeechTranscription } from "./video-speech-transcription.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 
