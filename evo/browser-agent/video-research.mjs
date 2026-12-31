@@ -548,8 +548,8 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
   } catch {
     return { status: "invalid_configuration", analysis: null, message: "The local Ollama base URL is invalid." };
   }
-  const model = String(env.ASTRION_OLLAMA_VISION_MODEL || "qwen2.5vl:3b");
-  if (!["qwen2.5vl:3b", "gemma3:4b"].includes(model)) {
+  const model = String(env.ASTRION_OLLAMA_VISION_MODEL || "moondream:latest");
+  if (!["moondream:latest", "qwen2.5vl:3b", "gemma3:4b"].includes(model)) {
     return { status: "blocked_model", analysis: null, message: "The local VIE fallback only permits the configured lightweight vision-model allowlist." };
   }
   const guarded = evaluateAiProposal({
