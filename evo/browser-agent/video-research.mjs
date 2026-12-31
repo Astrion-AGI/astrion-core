@@ -17,7 +17,7 @@ export function parseVideoTarget(raw) {
     else if (["/watch", "/live"].includes(url.pathname)) videoId = url.searchParams.get("v") || "";
     else if (/^\/(?:embed|shorts)\//.test(url.pathname)) videoId = url.pathname.split("/")[2] || "";
     if (videoId && /^[A-Za-z0-9_-]{6,20}$/.test(videoId)) {
-      const isEmbed = /^\\/embed\\//.test(url.pathname);
+      const isEmbed = url.pathname.startsWith("/embed/");
       if (isEmbed) {
         const embedUrl = new URL("https://" + host + "/embed/" + videoId);
         for (const parameter of ["autoplay", "playsinline", "controls"]) {
