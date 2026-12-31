@@ -555,7 +555,12 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       durationSeconds: Number.isFinite(Number(durationSeconds)) ? Number(durationSeconds) : Number(finalState?.duration || 0),
       frameIntervalSeconds: Number((frameIntervalMs / 1000).toFixed(2)),
       playbackWindowRequestedSeconds: Math.max(0, Number((frameIntervalMs * Math.max(0, frameLimit - 1) / 1000).toFixed(2))),
-      framesCaptured: frames.length
+      framesCaptured: frames.length,
+      captureDiagnostics: frames.length ? null : {
+        lastFrameSignal: lastFrameSignalDiagnostics,
+        lastScreenshot: lastScreenshotDiagnostics,
+        lastCaptureError
+      }
     }
   };
 }
@@ -833,6 +838,7 @@ export async function runVideoResearchSession({
       const capture = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget, watchSeconds);
       const frames = capture.frames;
       video.playbackObservation = capture.playbackObservation;
+      video.frameCaptureDiagnostics = capture.playbackObservation?.captureDiagnostics || null;
       if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames, playbackObservation: capture.playbackObservation });
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
       video.frameCaptureStatus = frames.length ? "captured_during_playback" : "no_decoded_frames";
