@@ -392,13 +392,45 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   if (maxFrames <= 0) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "not_attempted" } };
   let locator = null;
   let playerFrame = null;
+  let bestScore = -Infinity;
+  let inspectedVideos = 0;
+  // Player pages can contain hidden, unhydrated and active video elements in
+  // different nested frames. Select the decoded, visible candidate rather than
+  // allowing the first placeholder to mask the real player.
   for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 25)) {
-    const candidate = frame.locator("video").first();
-    if (await candidate.count().catch(() => 0) > 0) {
-      locator = candidate;
-      playerFrame = frame;
-      break;
+    const candidates = await frame.locator("video").all().catch(() => []);
+    for (const candidate of candidates) {
+      if (++inspectedVideos > 60) break;
+      const state = await candidate.evaluate(video => {
+        const rect = video.getBoundingClientRect();
+        const style = getComputedStyle(video);
+        const visible = style.display !== "none" && style.visibility !== "hidden" &&
+          rect.width > 1 && rect.height > 1;
+        return {
+          readyState: Number(video.readyState),
+          width: Number(video.videoWidth),
+          height: Number(video.videoHeight),
+          currentTime: Number(video.currentTime),
+          paused: Boolean(video.paused),
+          presentedFrames: Number(video.getVideoPlaybackQuality?.().totalVideoFrames || video.webkitDecodedFrameCount || 0),
+          visible,
+          area: Math.max(0, rect.width) * Math.max(0, rect.height)
+        };
+      }).catch(() => null);
+      if (!state) continue;
+      const decoded = state.readyState >= 2 && state.width > 0 && state.height > 0;
+      const score = (decoded ? 1_000_000 : 0) +
+        (state.visible ? 100_000 : 0) +
+        (!state.paused ? 10_000 : 0) +
+        Math.min(9_000, state.presentedFrames) +
+        Math.min(999, Math.round(state.area / 1000));
+      if (score > bestScore) {
+        bestScore = score;
+        locator = candidate;
+        playerFrame = frame;
+      }
     }
+    if (inspectedVideos > 60) break;
   }
   if (!locator) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "video_element_missing" } };
   const readState = () => locator.evaluate(video => ({
