@@ -502,6 +502,27 @@ test("Groq speech transcription is disabled in E.V.O. test mode", async () => {
   assert.equal(calls, 0);
 });
 
+test("Groq Whisper accepts supported video containers and transcribes their audio tracks", async () => {
+  let uploaded;
+  const result = await requestFreeSpeechTranscription({
+    audioBase64: Buffer.from("small video container").toString("base64"),
+    mimeType: "video/webm",
+    durationSeconds: 86.291,
+    env: { ASTRION_GROQ_API_KEY: "groq-free-test-key", ASTRION_GROQ_FREE_TIER_CONFIRMED: "true" },
+    fetchImpl: async (_url, options) => {
+      uploaded = options.body.get("file");
+      return {
+        ok: true, status: 200,
+        async json() { return { text: "The engine and NASCAR are both here.", language: "english", duration: 86.2, segments: [{ start: 1, end: 3, text: "The engine and NASCAR are both here." }] }; }
+      };
+    }
+  });
+  assert.equal(result.status, "transcribed");
+  assert.equal(uploaded.type, "video/webm");
+  assert.equal(uploaded.name, "vie-audio.webm");
+  assert.equal(result.transcript.segments[0].startSeconds, 1);
+});
+
 test("Groq speech transcription sends no audio without explicit free-tier confirmation", async () => {
   let calls = 0;
   const result = await requestFreeSpeechTranscription({
