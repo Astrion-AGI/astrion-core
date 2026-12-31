@@ -415,7 +415,7 @@ test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with f
         ok: true,
         status: 200,
         async json() {
-          return { success: true, result: { answer: "A racing car is visible on a paved circuit; the HUD appears near the top of the frame." } };
+          return { success: true, result: { caption: "A racing car is visible on a paved circuit; the HUD appears near the top of the frame." } };
         }
       };
     }
@@ -433,7 +433,8 @@ test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with f
     assert.match(request.url, /\/ai\/run\/@cf\/moondream\/moondream3\.1-9B-A2B$/);
     assert.equal(request.options.headers.authorization, "Bearer cloudflare-test-token");
     const body = JSON.parse(request.options.body);
-    assert.equal(body.task, "query");
+    assert.equal(body.task, "caption");
+    assert.equal(body.caption_length, "normal");
     assert.match(body.image, /^data:image\//);
     assert.match(body.question, /Do not infer speed/);
   }
@@ -516,8 +517,9 @@ test("Cloudflare can run when OpenRouter is not configured, but still requires i
     fetchImpl: async (url, options) => {
       assert.match(url, /api\.cloudflare\.com/);
       const body = JSON.parse(options.body);
-      assert.equal(body.task, "query");
-      return { ok: true, status: 200, async json() { return { success: true, result: { answer: "A vehicle is visible on a race track." } }; } };
+      assert.equal(body.task, "caption");
+    assert.equal(body.caption_length, "normal");
+      return { ok: true, status: 200, async json() { return { success: true, result: { caption: "A vehicle is visible on a race track." } }; } };
     }
   });
   assert.equal(result.status, "analyzed");
