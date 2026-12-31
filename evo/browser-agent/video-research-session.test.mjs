@@ -154,7 +154,7 @@ test("samples visual analysis frames evenly across the full extended playback wi
 });
 test("requires a research topic or a supported direct video URL", async () => {
   await assert.rejects(runVideoResearchSession({ context: { newPage() {} } }), /Enter a racing-game topic/);
-  await assert.rejects(runVideoResearchSession({ context: { newPage() {} }, targetUrl: "https://example.com" }), /supported public YouTube or Twitch/);
+  await assert.rejects(runVideoResearchSession({ context: { newPage() {} }, targetUrl: "https://example.com" }), /supported public YouTube, Twitch or Vimeo/);
 });
 
 test("checks the public network policy before opening a direct video page", async () => {
