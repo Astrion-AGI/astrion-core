@@ -172,7 +172,14 @@ test("sends six labeled visual evidence frames only through a confirmed free mod
         async json() {
           return { choices: [{ message: { content: JSON.stringify({
             summary: "Test visual analysis",
-            visualObservations: [],
+            visualObservations: [
+              "Frame 1 shows a racing vehicle on track.",
+              "Frame 2 shows a racing vehicle approaching a bend.",
+              "Frame 3 shows the track environment and race HUD.",
+              "Frame 4 shows a vehicle from a rear camera view.",
+              "Frame 5 shows a vehicle near track barriers.",
+              "Frame 6 shows the race scene from another sampled moment."
+            ],
             gameplayObservations: [],
             originalDesignLessons: [],
             tasks: []
