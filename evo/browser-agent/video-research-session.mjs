@@ -432,8 +432,8 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       const score = (decoded ? 1_000_000 : 0) +
         (state.visible ? 100_000 : 0) +
         (!state.paused ? 10_000 : 0) +
-        Math.min(9_000, state.presentedFrames) +
-        Math.min(999, Math.round(state.area / 1000));
+        Math.min(9_000, Math.max(0, Number(state.presentedFrames) || 0)) +
+        Math.min(999, Math.round(Math.max(0, Number(state.area) || 0) / 1000));
       if (score > bestScore) {
         bestScore = score;
         locator = candidate;
