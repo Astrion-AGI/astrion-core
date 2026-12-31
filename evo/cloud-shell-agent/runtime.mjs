@@ -6,6 +6,7 @@ import { realpath } from 'node:fs/promises';
 const execFileDefault = promisify(execFileCallback);
 const MAX_OUTPUT = 12_000;
 const TASKS = Object.freeze({
+  inspect: [],
   recovery_check: [
     ['git', ['rev-parse', '--show-toplevel']],
     ['git', ['status', '--short', '--branch']],
@@ -55,6 +56,7 @@ export function createCloudShellRuntime({ root, execFileImpl = execFileDefault, 
     },
     async runTask(taskId) {
       if (!Object.hasOwn(TASKS, taskId)) throw new Error('Unsupported Cloud Shell task.');
+      if (taskId === 'inspect') return { taskId, status: 'completed', inspection: await this.inspect(), externalWrites: false };
       if (taskId === 'recovery_check') {
         const cwd = await getRoot();
         const top = (await run('git', ['rev-parse', '--show-toplevel'])).trim();
