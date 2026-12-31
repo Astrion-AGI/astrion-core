@@ -46,6 +46,35 @@ export function normalizeGeminiVideoReport(raw) {
   };
 }
 
+async function readGeminiSse(response) {
+  if (!response.body) return { raw: "", modelVersion: null, usageMetadata: null };
+  const decoder = new TextDecoder();
+  let wire = "";
+  let byteCount = 0;
+  for await (const chunk of response.body) {
+    byteCount += Number(chunk?.byteLength || chunk?.length || 0);
+    if (byteCount > 2_000_000) throw new Error("Gemini video response exceeded the bounded stream size.");
+    wire += decoder.decode(chunk, { stream: true });
+  }
+  wire += decoder.decode();
+  let raw = "";
+  let modelVersion = null;
+  let usageMetadata = null;
+  for (const line of wire.split(/\r?\n/)) {
+    if (!line.startsWith("data:")) continue;
+    const value = line.slice(5).trim();
+    if (!value || value === "[DONE]") continue;
+    const event = JSON.parse(value);
+    modelVersion = event?.modelVersion || modelVersion;
+    usageMetadata = event?.usageMetadata || usageMetadata;
+    const parts = Array.isArray(event?.candidates?.[0]?.content?.parts)
+      ? event.candidates[0].content.parts
+      : [];
+    raw += parts.filter(part => typeof part?.text === "string").map(part => part.text).join("");
+  }
+  return { raw, modelVersion, usageMetadata };
+}
+
 export async function requestGeminiYoutubeAnalysis({
   targetUrl,
   query = "",
@@ -76,24 +105,28 @@ export async function requestGeminiYoutubeAnalysis({
     "Separate what is visibly/audio-observed from inference. Include uncertainty and any inaccessible or unclear portions in limitations.",
     "Research question: " + clean(query, 700)
   ].join("\n");
-  const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+  const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":streamGenerateContent?alt=sse";
   let response;
-  try {
-    response = await fetchImpl(endpoint, {
-      method: "POST",
-      headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [
-          { fileData: { mimeType: "video/mp4", fileUri: target.canonicalUrl } },
-          { text: instruction }
-        ] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 5000 }
-      }),
-      signal: AbortSignal.timeout(180000)
-    });
-  } catch (error) {
-    const timeout = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-    return { status: timeout ? "provider_timeout" : "provider_unavailable", analysis: null, message: timeout ? "Gemini video analysis exceeded the 180-second request window. No fallback provider was called." : "Gemini could not be reached. No fallback provider was called." };
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      response = await fetchImpl(endpoint, {
+        method: "POST",
+        headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [
+            { fileData: { mimeType: "video/mp4", fileUri: target.canonicalUrl } },
+            { text: instruction }
+          ] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 5000 }
+        }),
+        signal: AbortSignal.timeout(480000)
+      });
+      if (response.status !== 503 || attempt === 1) break;
+      await new Promise(resolve => setTimeout(resolve, 1500));
+    } catch (error) {
+      const timeout = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+      return { status: timeout ? "provider_timeout" : "provider_unavailable", analysis: null, message: timeout ? "Gemini video analysis exceeded the 480-second request window. No fallback provider was called." : "Gemini could not be reached. No paid fallback provider was called." };
+    }
   }
   if (!response.ok) {
     return {
@@ -102,13 +135,11 @@ export async function requestGeminiYoutubeAnalysis({
       message: "Gemini video request failed with HTTP " + response.status + ". No paid fallback provider was called."
     };
   }
-  let payload;
-  try { payload = await response.json(); } catch {
-    return { status: "invalid_model_output", analysis: null, message: "Gemini returned an unreadable response." };
+  let streamed;
+  try { streamed = await readGeminiSse(response); } catch {
+    return { status: "invalid_model_output", analysis: null, message: "Gemini returned an unreadable video-analysis stream." };
   }
-  const candidates = Array.isArray(payload?.candidates) ? payload.candidates : [];
-  const parts = Array.isArray(candidates[0]?.content?.parts) ? candidates[0].content.parts : [];
-  const raw = parts.filter(part => typeof part?.text === "string").map(part => part.text).join("\n");
+  const raw = streamed.raw;
   if (!raw || raw.length > MAX_RESPONSE_CHARS) {
     return { status: "invalid_model_output", analysis: null, message: "Gemini returned no usable structured video report." };
   }
@@ -119,7 +150,7 @@ export async function requestGeminiYoutubeAnalysis({
     source: "gemini_youtube_url",
     sourceUrl: target.canonicalUrl,
     provider: "gemini",
-    model: String(payload.modelVersion || model).slice(0, 120),
+    model: String(streamed.modelVersion || model).slice(0, 120),
     analysis,
     verification: {
       status: "model_attested",
@@ -127,10 +158,10 @@ export async function requestGeminiYoutubeAnalysis({
       independentVisualVerification: false,
       note: "These are Gemini observations, not independently verified frame-level findings."
     },
-    usage: payload.usageMetadata && typeof payload.usageMetadata === "object" ? {
-      promptTokenCount: Number(payload.usageMetadata.promptTokenCount) || 0,
-      candidatesTokenCount: Number(payload.usageMetadata.candidatesTokenCount) || 0,
-      totalTokenCount: Number(payload.usageMetadata.totalTokenCount) || 0
+    usage: streamed.usageMetadata && typeof streamed.usageMetadata === "object" ? {
+      promptTokenCount: Number(streamed.usageMetadata.promptTokenCount) || 0,
+      candidatesTokenCount: Number(streamed.usageMetadata.candidatesTokenCount) || 0,
+      totalTokenCount: Number(streamed.usageMetadata.totalTokenCount) || 0
     } : null,
     billing: "not_verified"
   };

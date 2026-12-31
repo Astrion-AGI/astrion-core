@@ -3,6 +3,11 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { runVideoResearchSession, normalizeVideoResearchLimit, allocateVideoFrameBudget, isAllowedCaptionRedirect, buildFrameLecture, isPlausibleDecodedVideoFrame, isVerifiedFramePresentation, selectFramesForAnalysis } from "./video-research-session.mjs";
 
+function streamResponse(payload) {
+  const encoded = new TextEncoder().encode("data: " + JSON.stringify(payload) + "\n\n");
+  return { ok: true, body: (async function* () { yield encoded; })() };
+}
+
 
 test("keeps independent video clocks grouped by source instead of globally interleaving timestamps", () => {
   const firstUrl = "https://www.youtube.com/watch?v=firstABCDE";
@@ -339,24 +344,19 @@ test("stops on YouTube verification challenge without attempting playback", asyn
     env: { ASTRION_GEMINI_API_KEY: "test-key", ASTRION_GEMINI_FREE_TIER_CONFIRMED: "true" },
     fetchImpl: async endpoint => {
       assert.match(endpoint, /generativelanguage\.googleapis\.com/);
-      return {
-        ok: true,
-        async json() {
-          return {
-            modelVersion: "gemini-test",
-            candidates: [{ content: { parts: [{ text: JSON.stringify({
-              title: "Public racing video",
-              summary: "A racing car approaches and exits a corner.",
-              keyMoments: [{ timestamp: "00:00:12", observation: "The car turns into a corner.", category: "action" }],
-              scenes: [{ start: "00:00:00", end: "00:00:30", description: "A race track." }],
-              spokenContent: [{ timestamp: "00:00:15", text: "Brake before turn-in.", speaker: "Narrator" }],
-              notableDetails: ["A racing car is visible."],
-              limitations: ["Timestamps are approximate."]
-            }) }] } }],
-            usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 50, totalTokenCount: 150 }
-          };
-        }
-      };
+      return streamResponse({
+        modelVersion: "gemini-test",
+        candidates: [{ content: { parts: [{ text: JSON.stringify({
+          title: "Public racing video",
+          summary: "A racing car approaches and exits a corner.",
+          keyMoments: [{ timestamp: "00:00:12", observation: "The car turns into a corner.", category: "action" }],
+          scenes: [{ start: "00:00:00", end: "00:00:30", description: "A race track." }],
+          spokenContent: [{ timestamp: "00:00:15", text: "Brake before turn-in.", speaker: "Narrator" }],
+          notableDetails: ["A racing car is visible."],
+          limitations: ["Timestamps are approximate."]
+        }) }] } }],
+        usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 50, totalTokenCount: 150 }
+      });
     },
     discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
   });
