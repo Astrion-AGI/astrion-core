@@ -120,7 +120,7 @@ export function isPlausibleDecodedVideoFrame(bytes, state = {}) {
       bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) return false;
   const image = readJpegDimensions(bytes);
   return Boolean(image && image.width >= 32 && image.height >= 32) &&
-    Number(state.readyState) >= 2 && Number(state.width) >= 32 && Number(state.height) >= 32 &&
+    Number(state.readyState) >= 2 && Number(state.width) >= 1 && Number(state.height) >= 1 &&
     state.paused === false && Number.isFinite(Number(state.currentTime)) &&
     state.framePresented === true && Number(state.presentedFrames) >= 1 &&
     Number.isFinite(Number(state.mediaTime));
@@ -450,7 +450,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
           mediaTime: Number(current.currentTime)
         } : null;
         const timeProgressSignal = Number(current.readyState) >= 2 &&
-          Number(current.width) >= 32 && Number(current.height) >= 32 &&
+          Number(current.width) > 0 && Number(current.height) > 0 &&
           Number(current.currentTime) >= lastPresentedMediaTime + (lastPresentedFrames > 0 ? 0.2 : 0)
           ? {
             callbackReceived: true,
