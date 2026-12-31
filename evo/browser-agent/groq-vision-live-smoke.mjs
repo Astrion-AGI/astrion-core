@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { requestFreeVisionAnalysis } from "./video-research.mjs";
 
 const apiKey = String(process.env.ASTRION_GROQ_API_KEY || "").trim();
@@ -13,25 +14,26 @@ if (!apiKey || !freeTierConfirmed) {
   process.exit(0);
 }
 
-// Use the small public JPEG referenced by Groq's official vision documentation.
-// This verifies image understanding only; it is not a video frame or playback test.
-const imageUrl = "https://console.groq.com/og_cloud.png";
-const imageResponse = await fetch(imageUrl, { signal: AbortSignal.timeout(20000) });
-if (!imageResponse.ok) throw new Error("Could not fetch the public vision smoke image (HTTP " + imageResponse.status + ").");
-const contentType = String(imageResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
-if (!["image/jpeg", "image/png"].includes(contentType)) throw new Error("The public smoke image did not have a supported JPEG/PNG content type.");
-const imageBytes = Buffer.from(await imageResponse.arrayBuffer());
-if (!imageBytes.length || imageBytes.length > 1_000_000) throw new Error("The public smoke image exceeded the one-megabyte bound or was empty.");
-const frame = {
-  dataUrl: "data:" + contentType + ";base64," + imageBytes.toString("base64"),
-  videoTitle: "Groq official vision documentation sample image (not video)",
-  videoUrl: imageUrl,
-  timeSeconds: 0,
-  sha256: createHash("sha256").update(imageBytes).digest("hex")
-};
+const videoUrl = "https://upload.wikimedia.org/wikipedia/commons/7/7f/Ken_Miles_Le_Mans_1966.webm";
+const videoTitle = "Ken Miles Le Mans 1966 (CC0)";
+const timestamps = [3, 12, 21];
+const frames = [];
+for (const timeSeconds of timestamps) {
+  const imageBytes = await readFile("./frames/frame-" + timeSeconds + ".jpg");
+  if (!imageBytes.length || imageBytes.length > 1_000_000) {
+    throw new Error("Extracted video frame at " + timeSeconds + "s exceeded the one-megabyte bound or was empty.");
+  }
+  frames.push({
+    dataUrl: "data:image/jpeg;base64," + imageBytes.toString("base64"),
+    videoTitle,
+    videoUrl,
+    timeSeconds,
+    sha256: createHash("sha256").update(imageBytes).digest("hex")
+  });
+}
 const result = await requestFreeVisionAnalysis({
-  prompt: "This is a provider connectivity smoke test using one public still image, not a video. Describe only directly visible objects and scene details. Return one visualObservations entry for this frame. Do not claim motion, video playback, dialogue or events.",
-  frames: [frame],
+  prompt: "Analyze these three timestamped frames extracted from the same public-domain racing video. Return exactly one visualObservations entry per frame, in timestamp order. Describe only directly visible vehicles, people, track, camera framing and environment. Do not infer motion or events between sampled frames, and do not invent audio or dialogue.",
+  frames,
   env: { ASTRION_GROQ_API_KEY: apiKey, ASTRION_GROQ_FREE_TIER_CONFIRMED: "true" }
 });
 const report = {
@@ -39,15 +41,18 @@ const report = {
   provider: result.provider || null,
   model: result.model || null,
   mode: result.mode || null,
+  sourceVideo: videoUrl,
+  sourceLicense: "CC0 1.0 Universal Public Domain Dedication (Wikimedia Commons)",
+  frameTimestampsSeconds: timestamps,
   visualObservations: result.analysis?.visualObservations || [],
-  evidenceType: "public-still-image-provider-smoke-not-video",
-  imageSha256: frame.sha256,
+  frameSha256: frames.map(frame => frame.sha256),
+  evidenceType: "three-real-frames-extracted-from-public-racing-video",
   billing: "free-tier-only-configured",
   message: result.message || null
 };
 console.log(JSON.stringify(report, null, 2));
 if (result.status !== "analyzed" || result.provider !== "groq_free" ||
     !Array.isArray(result.analysis?.visualObservations) ||
-    result.analysis.visualObservations.length !== 1) {
-  throw new Error("Live Groq free-tier visual provider verification failed: " + result.status + ". " + String(result.message || ""));
+    result.analysis.visualObservations.length !== frames.length) {
+  throw new Error("Live Groq free-tier video-frame analysis failed: " + result.status + ". " + String(result.message || ""));
 }
