@@ -94,6 +94,7 @@ jobs:
             else
               status=$?
               echo "=== Asphalt target ended with status $status: $target ==="
+              exit "$status"
             fi
           done
           fi
