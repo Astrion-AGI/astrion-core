@@ -73,3 +73,21 @@ test("worker never invokes the runtime for an unsupported task envelope", async 
   await runCloudShellWorker({ client, runtime, deviceToken: TOKEN, signal: controller.signal, sleep: async () => {} });
   assert.equal(executed, false);
 });
+
+
+test("worker dispatches the owner-approved fixed full replica transfer task", async () => {
+  const controller = new AbortController();
+  let executed = false;
+  const task = { ...TASK, task_id: "full_replica_transfer" };
+  const client = {
+    async heartbeat() {},
+    async claimTask() { controller.abort(); return task; },
+    async completeTask(token, claimed, result) {
+      assert.equal(claimed.task_id, "full_replica_transfer");
+      assert.equal(result.status, "verified");
+    }
+  };
+  const runtime = { async runTask(id) { executed = true; assert.equal(id, "full_replica_transfer"); return { status: "verified" }; } };
+  await runCloudShellWorker({ client, runtime, deviceToken: TOKEN, signal: controller.signal, sleep: async () => {} });
+  assert.equal(executed, true);
+});
