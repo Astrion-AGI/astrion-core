@@ -246,7 +246,7 @@ test("local Ollama provides an independent no-API-quota vision route", async () 
   assert.equal(result.mode, "frames_only_ollama");
   assert.equal(request.url, "http://127.0.0.1:11434/api/chat");
   const payload = JSON.parse(request.options.body);
-  assert.equal(payload.model, "qwen2.5vl:3b");
+  assert.equal(payload.model, "moondream:latest");
   assert.deepEqual(payload.messages[0].images, ["AA=="]);
   assert.match(payload.messages[0].content, /SHA-256 d{64}/);
 });
