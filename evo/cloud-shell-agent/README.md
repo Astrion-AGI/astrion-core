@@ -26,7 +26,7 @@ Only three fixed, read-only tasks can be queued: `inspect`, `recovery_check`, an
    node evo/cloud-shell-agent/cli.mjs run
    ```
 
-6. Return to the dashboard and queue one of the three fixed tasks. Results and errors are readable by the owner. Stop the worker with Ctrl+C; revoke the device in the dashboard when it should no longer connect.
+6. Return to the dashboard and queue one of the three fixed tasks. Results and errors are readable by the owner. Stop the worker with Ctrl+C; revoke the device in the dashboard when it should no longer connect. The worker never installs dependencies; the test task reports a bounded failure if the checked-out workspace lacks its existing test dependencies.
 
 ## Security design
 
