@@ -230,23 +230,30 @@ test("does not allow four-provider synthetic drafting without authentication", a
 
 
 
-test("queues authenticated E.V.O. code generation and repair commands", async () => {
+test("queues authenticated E.V.O. code generation, repair and hosted video research commands", async () => {
   const calls = [];
+  const queuedIds = [
+    "00000000-0000-4000-8000-000000000123",
+    "00000000-0000-4000-8000-000000000456",
+    "00000000-0000-4000-8000-000000000789"
+  ];
   let queued = 0;
   const client = createAuthClient({
     supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
     fetchImpl: mockFetch([
       ["/auth/v1/token?grant_type=password", "POST", { access_token: "owner-token", user: { id: "owner-1" } }],
-      ["/rest/v1/rpc/evo_enqueue_workspace_command", "POST", () => (++queued === 1 ? "00000000-0000-4000-8000-000000000123" : "00000000-0000-4000-8000-000000000456")],
-      ["/rest/v1/rpc/evo_get_workspace_command", "POST", { id: "00000000-0000-4000-8000-000000000123", command: "code_generate", status: "completed" }],
+      ["/rest/v1/rpc/evo_enqueue_workspace_command", "POST", () => queuedIds[queued++]],
+      ["/rest/v1/rpc/evo_get_workspace_command", "POST", { id: queuedIds[0], command: "code_generate", status: "completed" }],
     ], calls),
   });
   await client.signIn("owner@example.com", "password");
-  assert.equal(await client.enqueueWorkspaceCommand("code_generate", { goal: "Add a test", files: [] }), "00000000-0000-4000-8000-000000000123");
-  assert.equal(await client.enqueueWorkspaceCommand("code_repair", { goal: "Repair test", attempt: 1 }), "00000000-0000-4000-8000-000000000456");
-  assert.equal((await client.getWorkspaceCommand("00000000-0000-4000-8000-000000000123")).command, "code_generate");
+  assert.equal(await client.enqueueWorkspaceCommand("code_generate", { goal: "Add a test", files: [] }), queuedIds[0]);
+  assert.equal(await client.enqueueWorkspaceCommand("code_repair", { goal: "Repair test", attempt: 1 }), queuedIds[1]);
+  const videoPayload = { targetUrl: "https://www.youtube.com/watch?v=abcDEF12345", maxVideos: 1, watchSeconds: 60 };
+  assert.equal(await client.enqueueWorkspaceCommand("video_research", videoPayload), queuedIds[2]);
+  assert.equal((await client.getWorkspaceCommand(queuedIds[0])).command, "code_generate");
   assert.ok(calls.slice(1).every(call => call.options.headers.Authorization === "Bearer owner-token"));
-  assert.deepEqual(JSON.parse(calls[1].options.body), { p_command: "code_generate", p_payload: { goal: "Add a test", files: [] } });
+  assert.deepEqual(JSON.parse(calls[3].options.body), { p_command: "video_research", p_payload: videoPayload });
   await assert.rejects(client.enqueueWorkspaceCommand("arbitrary_shell", {}), /Unsupported/);
 });
 

@@ -336,7 +336,28 @@ test("stops on YouTube verification challenge without attempting playback", asyn
     validateUrl: value => new URL(value),
     assertPublicResolution: async () => {},
     blockWebSockets: () => {},
-    env: {},
+    env: { ASTRION_GEMINI_API_KEY: "test-key", ASTRION_GEMINI_FREE_TIER_CONFIRMED: "true" },
+    fetchImpl: async endpoint => {
+      assert.match(endpoint, /generativelanguage\.googleapis\.com/);
+      return {
+        ok: true,
+        async json() {
+          return {
+            modelVersion: "gemini-test",
+            candidates: [{ content: { parts: [{ text: JSON.stringify({
+              title: "Public racing video",
+              summary: "A racing car approaches and exits a corner.",
+              keyMoments: [{ timestamp: "00:00:12", observation: "The car turns into a corner.", category: "action" }],
+              scenes: [{ start: "00:00:00", end: "00:00:30", description: "A race track." }],
+              spokenContent: [{ timestamp: "00:00:15", text: "Brake before turn-in.", speaker: "Narrator" }],
+              notableDetails: ["A racing car is visible."],
+              limitations: ["Timestamps are approximate."]
+            }) }] } }],
+            usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 50, totalTokenCount: 150 }
+          };
+        }
+      };
+    },
     discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
   });
   assert.equal(result.videos.length, 1);
@@ -345,6 +366,11 @@ test("stops on YouTube verification challenge without attempting playback", asyn
   assert.equal(result.videos[0].playbackObservation, undefined);
   assert.equal(result.videoIntelligence.playbackObserved, false);
   assert.equal(result.videoIntelligence.visualFramesCaptured, 0);
+  assert.equal(result.geminiVideoAnalysis.status, "analyzed");
+  assert.equal(result.geminiVideoAnalysis.analysis.keyMoments[0].timestamp, "00:00:12");
+  assert.equal(result.videoIntelligence.directVideoAnalysisStatus, "analyzed");
+  assert.equal(result.videoIntelligence.directVideoAnalysisKeyMoments, 1);
+  assert.equal(result.geminiVideoAnalysis.verification.independentVisualVerification, false);
   assert.equal(result.analysis.status, "insufficient_media");
   assert.match(result.errors[0].error, /did not bypass the challenge/);
 });

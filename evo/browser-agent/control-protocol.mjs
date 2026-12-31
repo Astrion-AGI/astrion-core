@@ -239,7 +239,7 @@ export function validateControlCommand(row) {
     if (typeof payload.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(payload.taskId) ||
         !["code-agent", "browser-agent"].includes(payload.suite)) throw new Error("workspace_test requires a valid task ID and approved test suite.");
   } else if (row.command === "video_research") {
-    exact("query", "targetUrl", "maxVideos", "frameEvidence");
+    exact("query", "targetUrl", "maxVideos", "watchSeconds", "frameEvidence");
     const query = payload.query ?? "";
     const targetUrl = payload.targetUrl ?? "";
     if (typeof query !== "string" || query.length > 180 ||
@@ -256,6 +256,9 @@ export function validateControlCommand(row) {
     }
     if (payload.maxVideos !== undefined && (!Number.isInteger(payload.maxVideos) || payload.maxVideos < 1 || payload.maxVideos > 2)) {
       throw new Error("video_research maxVideos must be 1 or 2.");
+    }
+    if (payload.watchSeconds !== undefined && (!Number.isInteger(payload.watchSeconds) || payload.watchSeconds < 5 || payload.watchSeconds > 120)) {
+      throw new Error("video_research watchSeconds must be an integer from 5 to 120.");
     }
     let frameEvidence;
     if (payload.frameEvidence !== undefined) {
@@ -277,7 +280,7 @@ export function validateControlCommand(row) {
       });
       if (total > 2400000) throw new Error("video_research frame evidence exceeds the 2.4 MB limit.");
     }
-    return { query: query.trim(), targetUrl: targetUrl.trim(), ...(payload.maxVideos === undefined ? {} : { maxVideos: payload.maxVideos }), ...(frameEvidence ? { frameEvidence } : {}) };
+    return { query: query.trim(), targetUrl: targetUrl.trim(), ...(payload.maxVideos === undefined ? {} : { maxVideos: payload.maxVideos }), ...(payload.watchSeconds === undefined ? {} : { watchSeconds: payload.watchSeconds }), ...(frameEvidence ? { frameEvidence } : {}) };
   } else if (row.command === "research") {
     exact("query", "targetUrl", "maxPages", "maxTextChars");
     const query = payload.query ?? "";
