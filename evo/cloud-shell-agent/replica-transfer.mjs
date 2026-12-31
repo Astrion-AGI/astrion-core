@@ -49,11 +49,11 @@ export async function runFullReplicaTransfer({ root, execFileImpl = execDefault,
   const fsckOutput = integrity.trim();
   if (fsckOutput) throw new Error('Replica verification failed: git fsck reported object errors: ' + fsckOutput.slice(0, 1000));
   if (shallow.trim() !== 'false') throw new Error('Replica verification failed: the clone is shallow; full history is required.');
-  const advertised = advertisedRefs.trim().split('\\n').filter(Boolean).map(line => line.split('\\t')[1]);
+  const advertised = advertisedRefs.trim().split('\n').filter(Boolean).map(line => line.split('\t')[1]);
   const expectedBranches = advertised.filter(ref => ref.startsWith('refs/heads/')).map(ref => ref.slice('refs/heads/'.length)).sort();
   const actualBranches = branchNames.filter(name => name.startsWith('origin/') && name !== 'origin/HEAD').map(name => name.slice('origin/'.length)).sort();
   const expectedTags = advertised.filter(ref => ref.startsWith('refs/tags/') && !ref.endsWith('^{}')).map(ref => ref.slice('refs/tags/'.length)).sort();
-  const actualTags = tags.trim().split('\\n').filter(Boolean).sort();
+  const actualTags = tags.trim().split('\n').filter(Boolean).sort();
   if (JSON.stringify(expectedBranches) !== JSON.stringify(actualBranches) || JSON.stringify(expectedTags) !== JSON.stringify(actualTags)) {
     throw new Error('Replica verification failed: fetched branch or tag refs do not match the canonical remote advertisement.');
   }
