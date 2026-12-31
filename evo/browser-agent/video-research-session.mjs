@@ -727,7 +727,8 @@ export function selectFramesForAnalysis(frameSets, limit = 6) {
 
 export async function runVideoResearchSession({
   context, query = "", targetUrl = "", maxVideos = 5, watchSeconds = 15,
-  validateUrl, assertPublicResolution, blockWebSockets, env = process.env, fetchImpl = fetch, discover = runResearchSession
+  validateUrl, assertPublicResolution, blockWebSockets, env = process.env, fetchImpl = fetch, discover = runResearchSession,
+  onSupervisedChallenge = () => {}
 } = {}) {
   if (!context || typeof context.newPage !== "function") throw new Error("A live E.V.O. browser context is required.");
   const cleanQuery = String(query || "").trim().slice(0, 180);
@@ -859,11 +860,17 @@ export async function runVideoResearchSession({
         // interaction or credential import is performed.
         const supervisedWait = Math.max(0, Math.min(180,
           Number(env.ASTRION_VIE_SUPERVISED_CHALLENGE_WAIT_SECONDS) || 0));
+        if (supervisedWait > 0) {
+          try { onSupervisedChallenge({ active: true, page, targetUrl: target.canonicalUrl, startedAt: Date.now() }); } catch {}
+        }
         for (let elapsed = 0; elapsed < supervisedWait; elapsed += 3) {
           await page.waitForTimeout?.(3000);
           initialSignals = await readPageSignals(page);
           platformChallengeSeen = botChallenge.test(initialSignals.bodyText || "");
           if (!platformChallengeSeen && Number(initialSignals.videoState?.readyState) >= 2) break;
+        }
+        if (!platformChallengeSeen) {
+          try { onSupervisedChallenge({ active: false }); } catch {}
         }
       }
       if (target.platform === "youtube" && (platformChallengeSeen || !initialHasPlayerMetadata || !initialHasDecodedFrame)) {
@@ -1046,6 +1053,7 @@ export async function runVideoResearchSession({
     } catch (error) {
       errors.push({ url: safeUrl.href, error: String(error?.message || error).slice(0, 240) });
     } finally {
+      try { onSupervisedChallenge({ active: false }); } catch {}
       await page.close().catch(() => {});
     }
   }
