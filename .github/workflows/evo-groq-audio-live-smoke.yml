@@ -5,13 +5,13 @@ on:
     branches: [main]
     paths:
       - "evo/browser-agent/groq-audio-live-smoke.mjs"
-      - "evo/browser-agent/video-research.mjs"
+      - "evo/browser-agent/video-speech-transcription.mjs"
       - ".github/workflows/evo-groq-audio-live-smoke.yml"
   push:
     branches: [main]
     paths:
       - "evo/browser-agent/groq-audio-live-smoke.mjs"
-      - "evo/browser-agent/video-research.mjs"
+      - "evo/browser-agent/video-speech-transcription.mjs"
       - ".github/workflows/evo-groq-audio-live-smoke.yml"
   workflow_dispatch:
 
