@@ -34,7 +34,7 @@ export function createCloudShellBridgeClient({ supabaseUrl, anonKey, fetchImpl =
       const ok = await rpc("evo_cloud_shell_device_heartbeat", {
         p_device_token: deviceToken, p_status: status, p_details: details
       });
-      if (ok !== true) throw new Error("Cloud Shell device is revoked or its credential has expired.");
+      if (ok !== true) { const error = new Error("Cloud Shell device is revoked or its credential has expired."); error.code = "DEVICE_REVOKED"; throw error; }
       return true;
     },
     async claimTask(deviceToken) {
@@ -75,7 +75,8 @@ export async function runCloudShellWorker({
   }
   let lastHeartbeat = 0;
   let processed = 0;
-  while (!signal?.aborted) {
+  let revoked = false;
+  while (!signal?.aborted && !revoked) {
     try {
       if (Date.now() - lastHeartbeat >= 25_000) {
         await client.heartbeat(deviceToken, "idle", { worker: "evo-cloud-shell", version: 1 });
@@ -103,10 +104,15 @@ export async function runCloudShellWorker({
         onEvent({ type: "failed", taskId: task.task_id, id: task.id });
       }
     } catch (error) {
+      if (error?.code === "DEVICE_REVOKED") {
+        revoked = true;
+        onEvent({ type: "device_revoked" });
+        break;
+      }
       onEvent({ type: "bridge_error", message: String(error?.message || error).slice(0, 180) });
       await sleep(Math.min(15_000, pollIntervalMs * 2));
     }
   }
-  await client.heartbeat(deviceToken, "stopped", { worker: "evo-cloud-shell", processed });
-  return { status: "stopped", processed };
+  if (!revoked) await client.heartbeat(deviceToken, "stopped", { worker: "evo-cloud-shell", processed });
+  return { status: revoked ? "revoked" : "stopped", processed };
 }
