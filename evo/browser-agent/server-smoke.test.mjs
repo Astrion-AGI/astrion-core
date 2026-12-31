@@ -155,6 +155,25 @@ test("Codespaces dashboard accepts rewritten same-origin POSTs only with CSRF pr
     const csrfResponse = await fetch(base + "/csrf", { headers: { Cookie: `evo_session=${sessionCookie}` } });
     assert.equal(csrfResponse.status, 200);
     const sessionCsrf = (await csrfResponse.json()).csrfToken;
+    const challengeViewUnauthenticated = await fetch(base + "/video-research/supervised-challenge");
+    assert.equal(challengeViewUnauthenticated.status, 401, "the live YouTube challenge viewport must require an authenticated session");
+    const inactiveChallengeView = await fetch(base + "/video-research/supervised-challenge", { headers: { Cookie: `evo_session=${sessionCookie}` } });
+    assert.deepEqual(await inactiveChallengeView.json(), { active: false }, "the challenge viewport must stay closed when no owner-supervised challenge is active");
+    const challengeClickWithoutSession = await fetch(base + "/video-research/supervised-challenge-action", {
+      method: "POST", headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
+      body: JSON.stringify({ action: "click", x: 0.5, y: 0.5 })
+    });
+    assert.equal(challengeClickWithoutSession.status, 409, "manual clicks must be rejected unless a live YouTube challenge is active");
+    const challengeInvalidInput = await fetch(base + "/video-research/supervised-challenge-action", {
+      method: "POST", headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
+      body: JSON.stringify({ action: "type", text: "not allowed", x: 0.5, y: 0.5 })
+    });
+    assert.equal(challengeInvalidInput.status, 400, "supervised challenge input must reject typing and all non-click actions");
+    const excessiveChallengeWait = await fetch(base + "/video-research", {
+      method: "POST", headers: { Origin: rewrittenOrigin, Cookie: `evo_session=${sessionCookie}`, "Content-Type": "application/json", "x-evo-csrf": sessionCsrf },
+      body: JSON.stringify({ targetUrl: "https://www.youtube.com/watch?v=abcDEF12345", maxVideos: 1, supervisedChallengeWaitSeconds: 181 })
+    });
+    assert.equal(excessiveChallengeWait.status, 400, "owner-supervised challenge wait must be bounded to 180 seconds");
     const coordinatorStatusResponse = await fetch(base + "/coordinator/status", { headers: { Cookie: `evo_session=${sessionCookie}` } });
     assert.equal(coordinatorStatusResponse.status, 200);
     const coordinatorStatus = await coordinatorStatusResponse.json();
