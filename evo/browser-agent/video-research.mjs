@@ -298,13 +298,13 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
       signal: AbortSignal.timeout(30000)
     });
   } catch {
-    const fallback = await analyzeWithCloudflareMoondream({ prompt: guarded.content, frames, env, fetchImpl, originalStatus: "openrouter_network_error" });
+    const fallback = await runFreeVisionFallback({ prompt: guarded.content, frames, env, fetchImpl, originalStatus: "openrouter_network_error" });
     return fallback || { status: "provider_unavailable", analysis: null, message: "The free OpenRouter vision provider could not be reached; no paid fallback was attempted." };
   }
   if (!response.ok) {
     const status = response.status;
     if (status === 429 || status >= 500) {
-      const fallback = await analyzeWithCloudflareMoondream({ prompt: guarded.content, frames, env, fetchImpl, originalStatus: status });
+      const fallback = await runFreeVisionFallback({ prompt: guarded.content, frames, env, fetchImpl, originalStatus: status });
       if (fallback) return fallback;
     }
     return { status: status === 429 ? "quota_limited" : "provider_unavailable", analysis: null, message: "Free vision provider request failed (HTTP " + status + "); no paid fallback was attempted." };
