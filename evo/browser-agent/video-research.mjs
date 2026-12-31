@@ -20,7 +20,7 @@ export function parseVideoTarget(raw) {
       const isEmbed = url.pathname.startsWith("/embed/");
       if (isEmbed) {
         const embedUrl = new URL("https://" + host + "/embed/" + videoId);
-        for (const parameter of ["autoplay", "playsinline", "controls"]) {
+        for (const parameter of ["autoplay", "mute", "playsinline", "controls", "rel"]) {
           if (url.searchParams.get(parameter) === "1" || url.searchParams.get(parameter) === "0") {
             embedUrl.searchParams.set(parameter, url.searchParams.get(parameter));
           }
