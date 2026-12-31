@@ -22,7 +22,7 @@ export function parseVideoTarget(raw) {
   }
   if (VIMEO_HOSTS.has(host)) {
     const parts = url.pathname.split("/").filter(Boolean);
-    const videoIndex = parts.findIndex((part, index) => /^\\d{5,15}$/.test(part) && (index === parts.length - 1 || parts[index - 1] === "video"));
+    const videoIndex = parts.findIndex((part, index) => /^\d{5,15}$/.test(part) && (index === parts.length - 1 || parts[index - 1] === "video"));
     const videoId = videoIndex >= 0 ? parts[videoIndex] : "";
     if (!videoId) return null;
     const privacyHash = url.searchParams.get("h");
