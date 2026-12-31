@@ -338,7 +338,7 @@ async function loadCloudShellDevices() {
   const select = $("cloudShellDevice");
   const previous = select.value;
   select.innerHTML = cloudShellDevices.length
-    ? cloudShellDevices.map(device => '<option value="' + safe(device.device_id) + '">' +
+    ? cloudShellDevices.map(device => '<option value="' + safe(device.device_id) + '"' + (device.revoked ? ' disabled' : '') + '>' +
       safe(device.device_name) + ' · ' + safe(device.last_status) + (device.revoked ? ' · revoked' : '') + '</option>').join("")
     : '<option value="">No paired devices</option>';
   if (cloudShellDevices.some(device => device.device_id === previous && !device.revoked)) select.value = previous;
