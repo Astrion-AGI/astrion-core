@@ -251,6 +251,50 @@ test("local Ollama provides an independent no-API-quota vision route", async () 
   assert.match(payload.messages[0].content, /SHA-256 d{64}/);
 });
 
+test("explicit local Ollama vision is preferred over quota-limited remote providers", async () => {
+  let cloudflareCalls = 0;
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible racing-game evidence.",
+    frames: [{
+      dataUrl: "data:image/jpeg;base64,AA==",
+      videoUrl: "https://www.dailymotion.com/video/xbxj4de",
+      videoTitle: "Public racing footage",
+      timeSeconds: 4.5,
+      sha256: "e".repeat(64)
+    }],
+    env: {
+      ASTRION_OLLAMA_LOCAL_CONFIRMED: "true",
+      ASTRION_OPENROUTER_API_KEY: "openrouter-test-key",
+      ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
+      ASTRION_CLOUDFLARE_API_TOKEN: "cloudflare-test-token",
+      ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+      ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true"
+    },
+    fetchImpl: async (url, options) => {
+      if (url.includes("127.0.0.1:11434")) {
+        const payload = JSON.parse(options.body);
+        assert.equal(payload.model, "qwen2.5vl:3b");
+        return {
+          ok: true,
+          async json() {
+            return { message: { content: JSON.stringify({
+              summary: "A racing vehicle is visible.",
+              visualObservations: ["A racing vehicle is visible on a paved circuit."],
+              gameplayObservations: [], originalDesignLessons: [], tasks: []
+            }) } };
+          }
+        };
+      }
+      cloudflareCalls++;
+      throw new Error("remote providers must not be called when local vision succeeds");
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.provider, "ollama_local");
+  assert.equal(result.mode, "frames_only_ollama");
+  assert.equal(cloudflareCalls, 0);
+});
+
 test("local Ollama requires explicit enablement and rejects non-loopback endpoints", async () => {
   let calls = 0;
   const disabled = await requestFreeVisionAnalysis({
