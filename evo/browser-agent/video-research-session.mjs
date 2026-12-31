@@ -42,8 +42,15 @@ async function readPageSignals(page) {
     };
   });
   const childSignals = [];
-  for (const frame of (page.frames?.() || []).slice(1, 25)) {
+  for (const frame of (page.frames?.() || []).slice(1, 65)) {
+    const frameUrl = (() => { try { return frame.url?.() || ""; } catch { return ""; } })();
     const child = await frame.evaluate(() => {
+      const meta = key => document.querySelector('meta[property="' + key + '"],meta[name="' + key + '"]')?.content || "";
+      let playerResponse = window.ytInitialPlayerResponse || null;
+      if (!playerResponse) {
+        const player = document.querySelector("ytd-player");
+        try { playerResponse = player?.getPlayerResponse?.() || null; } catch {}
+      }
       const video = document.querySelector("video");
       const tracks = video ? [...video.querySelectorAll("track")].map(track => ({
         src: track.src || track.getAttribute("src") || "",
@@ -51,16 +58,44 @@ async function readPageSignals(page) {
         label: track.label || ""
       })).filter(track => track.src.startsWith("https://")).slice(0, 4) : [];
       return {
+        title: document.title || meta("og:title"),
+        playerResponse: playerResponse ? { videoDetails: playerResponse.videoDetails || {}, microformat: playerResponse.microformat || {}, captions: playerResponse.captions || {} } : null,
+        bodyText: (document.body?.innerText || "").replace(/\\s+/g, " ").slice(0, 800),
         tracks,
-        videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
+        videoState: video ? {
+          duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: Number(video.readyState),
+          paused: video.paused, videoWidth: Number(video.videoWidth), videoHeight: Number(video.videoHeight),
+          networkState: Number(video.networkState)
+        } : null
       };
     }).catch(() => null);
-    if (child) childSignals.push(child);
+    if (child) childSignals.push({ ...child, frameUrl });
   }
+  const playerResponse = mainSignals.playerResponse ||
+    childSignals.find(item => item.playerResponse?.videoDetails?.title || item.playerResponse?.microformat?.playerMicroformatRenderer?.title?.simpleText)?.playerResponse || null;
+  // YouTube can expose placeholder video elements before its actual player
+  // iframe hydrates. Prefer the most decoded child video instead of allowing
+  // an earlier readyState=0 element to mask it.
+  const videoCandidates = [mainSignals.videoState, ...childSignals.map(item => item.videoState)]
+    .filter(Boolean)
+    .sort((a, b) => (Number(b.readyState) - Number(a.readyState)) ||
+      ((Number(b.videoWidth) * Number(b.videoHeight)) - (Number(a.videoWidth) * Number(a.videoHeight))) ||
+      (Number(b.currentTime) - Number(a.currentTime)));
+  const childBodyText = childSignals.map(item => item.bodyText || "").filter(Boolean).join(" ").slice(0, 1600);
   return {
     ...mainSignals,
+    playerResponse,
+    bodyText: [mainSignals.bodyText, childBodyText].filter(Boolean).join(" ").slice(0, 2400),
     tracks: [...(mainSignals.tracks || []), ...childSignals.flatMap(item => item.tracks || [])].slice(0, 8),
-    videoState: mainSignals.videoState || childSignals.find(item => item.videoState)?.videoState || null
+    videoState: videoCandidates[0] || null,
+    childFrameDiagnostics: childSignals.map(item => ({
+      frameUrl: item.frameUrl,
+      title: item.title,
+      readyState: item.videoState?.readyState ?? null,
+      videoWidth: item.videoState?.videoWidth ?? null,
+      videoHeight: item.videoState?.videoHeight ?? null,
+      playerTitle: item.playerResponse?.videoDetails?.title || item.playerResponse?.microformat?.playerMicroformatRenderer?.title?.simpleText || ""
+    }))
   };
 }
 
