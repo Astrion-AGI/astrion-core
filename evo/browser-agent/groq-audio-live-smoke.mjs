@@ -34,7 +34,7 @@ const report = {
   audioEvidence: result.audioEvidence || null,
   language: result.transcript?.language || null,
   transcript: result.transcript?.text || "",
-  timestampedSegments: result.transcript?.segments || [],
+  timestampedSegments: result.transcript?.segments || [],\n  timestampWarnings: result.transcript?.timestampWarnings || [],\n  providerReportedDurationSeconds: result.transcript?.providerReportedDurationSeconds ?? null,
   billing: result.billing || "not_verified",
   message: result.message || null
 };
