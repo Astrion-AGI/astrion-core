@@ -36,7 +36,9 @@ test("video research commands accept bounded YouTube/Twitch topics and URLs", ()
   assert.throws(() => validateControlCommand({ command: "video_research", payload: { query: "x".repeat(181) } }), /topic/i);
   assert.throws(() => validateControlCommand({ command: "video_research", payload: { targetUrl: "https://example.com" } }), /YouTube or Twitch/i);
   assert.throws(() => validateControlCommand({ command: "video_research", payload: { targetUrl: "http://youtube.com/watch?v=abcDEF12345" } }), /YouTube or Twitch/i);
-  assert.throws(() => validateControlCommand({ command: "video_research", payload: { query: "racing", maxVideos: 3 } }), /maxVideos/i);\n  assert.throws(() => validateControlCommand({ command: "video_research", payload: { query: "racing", watchSeconds: 4 } }), /watchSeconds/i);\n  assert.throws(() => validateControlCommand({ command: "video_research", payload: { query: "racing", watchSeconds: 181 } }), /watchSeconds/i);
+  assert.throws(() => validateControlCommand({ command: "video_research", payload: { query: "racing", maxVideos: 3 } }), /maxVideos/i);
+  assert.throws(() => validateControlCommand({ command: "video_research", payload: { query: "racing", watchSeconds: 4 } }), /watchSeconds/i);
+  assert.throws(() => validateControlCommand({ command: "video_research", payload: { query: "racing", watchSeconds: 121 } }), /watchSeconds/i);
   assert.throws(() => validateControlCommand({ command: "video_research", payload: { query: "racing", method: "POST" } }), /unsupported payload/i);
   const frame = { timeSeconds: 3, sha256: "a".repeat(64), dataUrl: "data:image/jpeg;base64,aGVsbG8=", videoTitle: "Gameplay" };
   assert.deepEqual(validateControlCommand({ command: "video_research", payload: { frameEvidence: [frame] } }), {
