@@ -202,15 +202,18 @@ async function transcribeLocalVideoAudio(file) {
   if (!AudioContextClass || !window.MediaRecorder) {
     return { status: "unsupported", chunks: [], message: "This browser does not support local audio capture for transcription." };
   }
-  let providerStatus;
-  try { providerStatus = await call("/video-transcription/status"); }
-  catch (error) { return { status: "unavailable", chunks: [], message: error.message || String(error) }; }
-  if (!providerStatus.configured) {
-    return { status: "not_configured", chunks: [], message: "Groq free-tier speech transcription is not configured; no audio was sent." };
-  }
-
   const audioContext = new AudioContextClass();
   const resume = audioContext.resume();
+  let providerStatus;
+  try { providerStatus = await call("/video-transcription/status"); }
+  catch (error) {
+    await audioContext.close().catch(() => {});
+    return { status: "unavailable", chunks: [], message: error.message || String(error) };
+  }
+  if (!providerStatus.configured) {
+    await audioContext.close().catch(() => {});
+    return { status: "not_configured", chunks: [], message: "Groq free-tier speech transcription is not configured; no audio was sent." };
+  }
   const video = document.createElement("video");
   const objectUrl = URL.createObjectURL(file);
   video.preload = "auto";
