@@ -636,8 +636,8 @@ async function analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, 
         headers: { authorization: "Bearer " + token, "content-type": "application/json" },
         body: JSON.stringify({
           image: frame.dataUrl,
-          question: guardedQuestion.content,
-          task: "query",
+          task: "caption",
+          caption_length: "normal",
           reasoning: false,
           max_tokens: 180
         }),
@@ -657,9 +657,19 @@ async function analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, 
     try { result = await response.json(); } catch {
       return { status: "invalid_model_output", analysis: null, message: "Cloudflare Moondream 3.1 returned unreadable JSON." };
     }
-    const answer = result?.result?.answer ?? result?.answer;
+    const answer = result?.result?.caption ?? result?.caption ??
+      result?.result?.answer ?? result?.answer ??
+      result?.result?.description ?? result?.description;
     if (result?.success === false || typeof answer !== "string" || !answer.trim()) {
-      return { status: "invalid_model_output", analysis: null, message: "Cloudflare Moondream 3.1 returned no valid visual description." };
+      const errorCodes = Array.isArray(result?.errors)
+        ? result.errors.map(item => String(item?.code || "")).filter(Boolean).slice(0, 3).join(",")
+        : "";
+      return {
+        status: "invalid_model_output",
+        analysis: null,
+        message: "Cloudflare Moondream 3.1 returned no valid visual description" +
+          (errorCodes ? " (error codes: " + errorCodes + ")" : "") + "."
+      };
     }
     const guardedAnswer = evaluateAiProposal({
       provider: "cloudflare", action: "summarize", source: "document", content: answer.slice(0, 1800)
