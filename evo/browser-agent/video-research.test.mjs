@@ -36,6 +36,7 @@ test("recognizes Twitch channels, VODs and clips", () => {
   assert.deepEqual(parseVideoTarget("https://clips.twitch.tv/embed?clip=AbCdEfGh&parent=twitch.tv"), {
     platform: "twitch", kind: "clip", id: "AbCdEfGh", canonicalUrl: "https://clips.twitch.tv/AbCdEfGh"
   });
+  assert.equal(parseVideoTarget("https://clips.twitch.tv/embed?parent=twitch.tv"), null);
 });
 
 test("builds focused platform discovery queries without accepting blank goals", () => {
