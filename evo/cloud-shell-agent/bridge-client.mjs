@@ -87,6 +87,11 @@ export async function runCloudShellWorker({
         await sleep(pollIntervalMs);
         continue;
       }
+      if (!TASK_IDS.has(task.task_id)) {
+        onEvent({ type: "blocked", reason: "unsupported_task_id", id: task.id });
+        await sleep(pollIntervalMs);
+        continue;
+      }
       onEvent({ type: "claimed", taskId: task.task_id, id: task.id });
       try {
         const result = await runtime.runTask(task.task_id);
