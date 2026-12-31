@@ -1,0 +1,49 @@
+name: E.V.O. Groq Free Speech Live Smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "evo/browser-agent/groq-audio-live-smoke.mjs"
+      - "evo/browser-agent/video-speech-transcription.mjs"
+      - ".github/workflows/evo-groq-audio-live-smoke.yml"
+  push:
+    branches: [main]
+    paths:
+      - "evo/browser-agent/groq-audio-live-smoke.mjs"
+      - "evo/browser-agent/video-speech-transcription.mjs"
+      - ".github/workflows/evo-groq-audio-live-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  groq-free-speech:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    defaults:
+      run:
+        working-directory: evo/browser-agent
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Download public-domain NASA NASCAR interview video
+        run: |
+          set -euo pipefail
+          mkdir -p fixtures
+          curl --fail --location --max-filesize 6000000 --output fixtures/nasa-nascar-video.webm 'https://upload.wikimedia.org/wikipedia/commons/c/c2/KSC-04-S-00220_%28ksc_070704_nasacar%29.webm'
+          test -s fixtures/nasa-nascar-video.webm
+      - name: Validate smoke script
+        run: node --check groq-audio-live-smoke.mjs
+      - name: Transcribe real speech with Groq free Whisper (skips safely if not configured)
+        env:
+          ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY || secrets.GROQ_API_KEY }}
+          ASTRION_GROQ_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_GROQ_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_GROQ_FREE_TIER_CONFIRMED }}
+        run: node groq-audio-live-smoke.mjs

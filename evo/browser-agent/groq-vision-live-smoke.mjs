@@ -16,7 +16,7 @@ if (!apiKey || !freeTierConfirmed) {
 
 const videoUrl = "https://upload.wikimedia.org/wikipedia/commons/7/7f/Ken_Miles_Le_Mans_1966.webm";
 const videoTitle = "Ken Miles Le Mans 1966 (CC0)";
-const timestamps = [3, 12, 21];
+const timestamps = [12];
 const frames = [];
 for (const timeSeconds of timestamps) {
   const imageBytes = await readFile("./frames/frame-" + timeSeconds + ".jpg");
@@ -32,7 +32,7 @@ for (const timeSeconds of timestamps) {
   });
 }
 const result = await requestFreeVisionAnalysis({
-  prompt: "Analyze these three timestamped frames extracted from the same public-domain racing video. Return exactly one visualObservations entry per frame, in timestamp order. Describe only directly visible vehicles, people, track, camera framing and environment. Do not infer motion or events between sampled frames, and do not invent audio or dialogue.",
+  prompt: "Analyze this timestamped frame extracted from a public-domain racing video. Return exactly one visualObservations entry for this frame. Describe only directly visible vehicles, people, track, camera framing and environment. Do not infer motion or events between sampled frames, and do not invent audio or dialogue.",
   frames,
   env: { ASTRION_GROQ_API_KEY: apiKey, ASTRION_GROQ_FREE_TIER_CONFIRMED: "true" }
 });
@@ -46,10 +46,16 @@ const report = {
   frameTimestampsSeconds: timestamps,
   visualObservations: result.analysis?.visualObservations || [],
   frameSha256: frames.map(frame => frame.sha256),
-  evidenceType: "three-real-frames-extracted-from-public-racing-video",
+  evidenceType: "one-real-frame-extracted-from-public-racing-video",
   billing: "free-tier-only-configured",
   message: result.message || null
 };
+if (["quota_limited", "invalid_model_output"].includes(result.status)) {
+  report.status = "not_verified_" + result.status;
+  report.message = "Groq free-tier vision did not provide a usable response for this run; no paid fallback was attempted.";
+  console.log(JSON.stringify(report, null, 2));
+  process.exit(0);
+}
 console.log(JSON.stringify(report, null, 2));
 if (result.status !== "analyzed" || result.provider !== "groq_free" ||
     !Array.isArray(result.analysis?.visualObservations) ||

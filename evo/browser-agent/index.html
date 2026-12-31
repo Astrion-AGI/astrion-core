@@ -44,7 +44,8 @@
 <label for="localVideoFile">Choose MP4, WebM or MOV (maximum 250 MB, 15 minutes)</label>
 <input id="localVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov">
 <div class="actions"><button class="primary" id="localVideoAnalyze" type="button" disabled>Extract real frames and analyze</button></div>
-<div class="status" id="localVideoStatus">The original file stays in this browser. VIE extracts six timestamped frames and sends only compressed images. Audio transcription is not included.</div>
+<label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input id="localVideoTranscribeAudio" type="checkbox" style="width:auto"> Also transcribe speech (sends compressed audio chunks to the explicitly confirmed free Groq tier)</label>
+<div class="status" id="localVideoStatus">The original video stays in this browser. VIE extracts six timestamped frames. Speech transcription is optional and off by default. If selected, the browser plays the video locally at normal speed to capture audio in 30-second chunks, so it may take up to the video's duration. Only compressed audio chunks are sent to the explicitly confirmed free Groq tier.</div>
 <div id="localVideoGallery" class="snapshot" aria-live="polite"></div>
 <pre id="localVideoResult">Choose a video stored on this device.</pre>
 <div class="actions"><button id="videoTasksToCoordinator" type="button" disabled>Prepare task drafts for 4-AI review</button></div>
@@ -197,6 +198,134 @@ function renderLocalEvidence(frames) {
     card.append(image, caption); gallery.append(card);
   }
 }
+async function transcribeLocalVideoAudio(file) {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass || !window.MediaRecorder) {
+    return { status: "unsupported", chunks: [], message: "This browser does not support local audio capture for transcription." };
+  }
+  const audioContext = new AudioContextClass();
+  const resume = audioContext.resume();
+  let providerStatus;
+  try { providerStatus = await call("/video-transcription/status"); }
+  catch (error) {
+    await audioContext.close().catch(() => {});
+    return { status: "unavailable", chunks: [], message: error.message || String(error) };
+  }
+  if (!providerStatus.configured) {
+    await audioContext.close().catch(() => {});
+    return { status: "not_configured", chunks: [], message: "Groq free-tier speech transcription is not configured; no audio was sent." };
+  }
+  const video = document.createElement("video");
+  const objectUrl = URL.createObjectURL(file);
+  video.preload = "auto";
+  video.playsInline = true;
+  video.src = objectUrl;
+  const results = [];
+  try {
+    await resume;
+    await new Promise((resolve, reject) => {
+      video.addEventListener("loadedmetadata", resolve, { once: true });
+      video.addEventListener("error", () => reject(new Error("The browser could not decode the selected video audio.")), { once: true });
+      video.load();
+    });
+    const duration = Number(video.duration);
+    if (!Number.isFinite(duration) || duration < 1 || duration > MAX_LOCAL_VIDEO_SECONDS) {
+      throw new Error("Audio duration is outside the 1-second to 15-minute VIE limit.");
+    }
+    const source = audioContext.createMediaElementSource(video);
+    const destination = audioContext.createMediaStreamDestination();
+    source.connect(destination);
+    const mimeCandidates = ["audio/webm;codecs=opus", "audio/webm"];
+    const mimeType = mimeCandidates.find(type => MediaRecorder.isTypeSupported(type));
+    if (!mimeType) return { status: "unsupported", chunks: [], message: "This browser cannot encode an audio/WebM stream for transcription." };
+
+    for (let offset = 0; offset < duration; offset += 30) {
+      const segmentDuration = Math.min(30, duration - offset);
+      if (segmentDuration < 1) break;
+      if (Math.abs(video.currentTime - offset) > 0.1) {
+        await new Promise((resolve, reject) => {
+          video.addEventListener("seeked", resolve, { once: true });
+          video.addEventListener("error", () => reject(new Error("The browser could not seek the video audio track.")), { once: true });
+          video.currentTime = offset;
+        });
+      }
+      const recorder = new MediaRecorder(destination.stream, { mimeType });
+      const blobs = [];
+      recorder.addEventListener("dataavailable", event => { if (event.data && event.data.size) blobs.push(event.data); });
+      const stopped = new Promise(resolve => recorder.addEventListener("stop", resolve, { once: true }));
+      recorder.start();
+      try {
+        await new Promise((resolve, reject) => {
+          const finish = () => {
+            if (video.currentTime >= offset + segmentDuration - 0.12 || video.ended) {
+              video.removeEventListener("timeupdate", finish);
+              video.removeEventListener("ended", finish);
+              video.removeEventListener("error", failed);
+              resolve();
+            }
+          };
+          const failed = () => {
+            video.removeEventListener("timeupdate", finish);
+            video.removeEventListener("ended", finish);
+            video.removeEventListener("error", failed);
+            reject(new Error("The browser stopped decoding the video audio."));
+          };
+          video.addEventListener("timeupdate", finish);
+          video.addEventListener("ended", finish);
+          video.addEventListener("error", failed);
+          video.play().catch(error => {
+            video.removeEventListener("timeupdate", finish);
+            video.removeEventListener("ended", finish);
+            video.removeEventListener("error", failed);
+            reject(error);
+          });
+        });
+      } catch (error) {
+        video.pause();
+        if (recorder.state !== "inactive") recorder.stop();
+        await stopped;
+        throw error;
+      }
+      video.pause();
+      recorder.stop();
+      await stopped;
+      const blob = new Blob(blobs, { type: recorder.mimeType || mimeType });
+      if (!blob.size) continue;
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + 0x8000, bytes.length)));
+      }
+      const audioBase64 = btoa(binary);
+      const chunk = await call("/video-transcription", "POST", {
+        audioBase64,
+        mimeType: (blob.type || mimeType).split(";")[0],
+        videoTitle: file.name,
+        timeOffsetSeconds: offset,
+        durationSeconds: Number(segmentDuration.toFixed(2))
+      });
+      results.push(chunk);
+      $("localVideoStatus").textContent = "Speech transcription · " + Math.min(duration, offset + segmentDuration).toFixed(0) + " / " + duration.toFixed(0) + " seconds processed…";
+      if (!["transcribed", "no_speech_detected"].includes(chunk.status)) {
+        return { status: chunk.status, chunks: results, message: chunk.message || "Speech transcription stopped." };
+      }
+    }
+    const segments = results.flatMap(item => item.transcript?.segments || []).sort((a, b) => a.startSeconds - b.startSeconds);
+    const text = results.map(item => item.transcript?.text || "").filter(Boolean).join(" ").slice(0, 30000);
+    return {
+      status: segments.length || text ? "transcribed" : "no_speech_detected",
+      chunks: results,
+      transcript: { text, segments, language: results.find(item => item.transcript?.language)?.transcript.language || "unknown", timestampWarnings: results.flatMap(item => item.transcript?.timestampWarnings || []) },
+      message: segments.length ? "Timestamped speech transcription completed." : "No speech segments were returned."
+    };
+  } finally {
+    video.pause();
+    video.removeAttribute("src");
+    URL.revokeObjectURL(objectUrl);
+    await audioContext.close().catch(() => {});
+  }
+}
+
 async function analyzeLocalVideoFile() {
   const file = $("localVideoFile").files?.[0];
   const button = $("localVideoAnalyze");
@@ -204,6 +333,9 @@ async function analyzeLocalVideoFile() {
   button.disabled = true; $("localVideoGallery").replaceChildren();
   $("localVideoStatus").textContent = "Decoding the local video and extracting six real frames…";
   try {
+    const audioPromise = $("localVideoTranscribeAudio").checked
+      ? transcribeLocalVideoAudio(file).catch(error => ({ status: "error", chunks: [], message: error.message || String(error) }))
+      : Promise.resolve({ status: "not_requested", chunks: [], message: "Speech transcription was not selected; no audio was sent." });
     const frames = await extractLocalVideoEvidence(file);
     renderLocalEvidence(frames);
     $("localVideoStatus").textContent = "Six frames extracted. Sending only compressed frame evidence to VIE…";
@@ -211,16 +343,32 @@ async function analyzeLocalVideoFile() {
       query: "Analyze this user-selected video using only the supplied timestamped visual evidence. Separate direct observations from inference. Do not invent dialogue or unseen events.",
       frameEvidence: frames
     });
+    const audio = await audioPromise;
     const report = {
       source: result.source, accessStatus: result.accessStatus, frameCaptureStatus: result.frameCaptureStatus,
       analysisStatus: result.analysisStatus, frameEvidence: result.frameEvidence, analysis: result.analysis,
+      audioStatus: audio.status,
+      audioTranscript: audio.transcript || null,
+      audioEvidence: (audio.chunks || []).map(item => ({
+        provider: item.provider, model: item.model, evidence: item.audioEvidence || null,
+        language: item.transcript?.language || "unknown", segmentCount: item.transcript?.segments?.length || 0, timestampWarnings: item.transcript?.timestampWarnings || [], providerReportedDurationSeconds: item.transcript?.providerReportedDurationSeconds ?? null
+      })),
+      audioMessage: audio.message || "",
       message: result.message,
-      limitations: ["Six sampled frames only; continuous video review is not verified.", "Audio and speech transcription are not included.", "The original video file was processed in this browser and was not uploaded."]
+      limitations: ["Six sampled visual frames; continuous visual understanding is not verified.", "Audio is processed in separate 30-second chunks; transcription accuracy and language identification require review.", "Only compressed frame and audio evidence is sent; the original video file remains in this browser."]
+    };
+    latestVideoResearch = {
+      videos: [{ title: file.name, url: "local-device:" + file.name }],
+      transcripts: audio.transcript ? [{ videoUrl: "local-device:" + file.name, language: audio.transcript.language, text: audio.transcript.text, segments: audio.transcript.segments }] : [],
+      analysis: { analysis: result.analysis || {} },
+      tasks: result.analysis?.tasks || []
     };
     $("localVideoResult").textContent = JSON.stringify(report, null, 2);
-    $("localVideoStatus").textContent = result.analysisStatus === "analyzed"
-      ? "REAL FRAME ANALYSIS COMPLETE · six timestamped frames processed by " + (result.analysis?.provider || "the configured vision provider") + "."
-      : "Frames extracted successfully, but AI analysis did not complete: " + result.analysisStatus + ". " + (result.message || "");
+    $("localVideoStatus").textContent = (result.analysisStatus === "analyzed"
+      ? "REAL FRAME ANALYSIS COMPLETE · six timestamped frames processed by " + (result.analysis?.provider || "the configured vision provider") + ". "
+      : "Visual analysis status: " + result.analysisStatus + ". ") +
+      (audio.status === "transcribed" ? "REAL SPEECH TRANSCRIPTION COMPLETE · " + (audio.transcript?.segments?.length || 0) + " timestamped segments."
+        : "Audio: " + (audio.message || audio.status) );
   } catch (e) {
     $("localVideoStatus").textContent = "Local video analysis did not complete.";
     $("localVideoResult").textContent = e.message || String(e);
