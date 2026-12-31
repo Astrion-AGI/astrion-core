@@ -366,7 +366,7 @@ async function runFreeVisionFallback({ prompt, frames, env, fetchImpl, originalS
   if (cloudflare?.status === "analyzed") return cloudflare;
   const local = await analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, originalStatus });
   if (local?.status === "analyzed") return local;
-  return groq || alternative || cloudflare || local || null;
+  return local || cloudflare || alternative || groq || null;
 }
 
 async function analyzeWithOpenRouterAlternative({ prompt, frames, env, fetchImpl, originalStatus }) {
