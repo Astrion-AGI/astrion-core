@@ -410,6 +410,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
     }
     for (const candidate of candidates) {
       if (++inspectedVideos > 60) break;
+      if (typeof candidate?.evaluate !== "function") continue;
       const state = await candidate.evaluate(video => {
         const rect = video.getBoundingClientRect();
         const style = getComputedStyle(video);
