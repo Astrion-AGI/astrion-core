@@ -351,7 +351,7 @@ begin
     or (p_error is null and (p_result is null or jsonb_typeof(p_result) <> 'object' or octet_length(p_result::text) > 24000))
     or (p_error is not null and length(p_error) > 500) then return false; end if;
   select id into device_id_value from private.evo_cloud_shell_devices
-  where token_hash = encode(extensions.digest(convert_to(p_device_token, 'UTF8'), 'sha256'), 'hex')
+  where token_hash = private.evo_cloud_shell_hash(p_device_token)
     and revoked_at is null and token_expires_at > now();
   if device_id_value is null then return false; end if;
   update private.evo_cloud_shell_tasks set
