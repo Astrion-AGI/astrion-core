@@ -308,7 +308,7 @@ async function transcribeLocalVideoAudio(file) {
     return {
       status: segments.length || text ? "transcribed" : "no_speech_detected",
       chunks: results,
-      transcript: { text, segments, language: results.find(item => item.transcript?.language)?.transcript.language || "unknown" },
+      transcript: { text, segments, language: results.find(item => item.transcript?.language)?.transcript.language || "unknown", timestampWarnings: results.flatMap(item => item.transcript?.timestampWarnings || []) },
       message: segments.length ? "Timestamped speech transcription completed." : "No speech segments were returned."
     };
   } finally {
@@ -344,7 +344,7 @@ async function analyzeLocalVideoFile() {
       audioTranscript: audio.transcript || null,
       audioEvidence: (audio.chunks || []).map(item => ({
         provider: item.provider, model: item.model, evidence: item.audioEvidence || null,
-        language: item.transcript?.language || "unknown", segmentCount: item.transcript?.segments?.length || 0
+        language: item.transcript?.language || "unknown", segmentCount: item.transcript?.segments?.length || 0, timestampWarnings: item.transcript?.timestampWarnings || [], providerReportedDurationSeconds: item.transcript?.providerReportedDurationSeconds ?? null
       })),
       audioMessage: audio.message || "",
       message: result.message,
