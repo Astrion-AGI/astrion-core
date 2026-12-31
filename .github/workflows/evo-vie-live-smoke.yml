@@ -55,6 +55,6 @@ jobs:
         run: npm test
       - name: Test real public YouTube playback and evidence capture
         env:
-          ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url }}
+          ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.youtube.com/watch?v=ZieW_OSkuiQ' }}
           ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: ${{ github.event_name != 'workflow_dispatch' }}
         run: node video-research-live-smoke.mjs
