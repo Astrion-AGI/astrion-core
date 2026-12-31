@@ -93,7 +93,7 @@ export async function requestGeminiYoutubeAnalysis({
     });
   } catch (error) {
     const timeout = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-    return { status: timeout ? "provider_timeout" : "provider_unavailable", analysis: null, message: timeout ? "Gemini video analysis exceeded the 120-second request window. No fallback provider was called." : "Gemini could not be reached. No fallback provider was called." };
+    return { status: timeout ? "provider_timeout" : "provider_unavailable", analysis: null, message: timeout ? "Gemini video analysis exceeded the 180-second request window. No fallback provider was called." : "Gemini could not be reached. No fallback provider was called." };
   }
   if (!response.ok) {
     return {
