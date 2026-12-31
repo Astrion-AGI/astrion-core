@@ -32,6 +32,8 @@ test('bootstraps and verifies an empty independent mirror without leaking auth t
   assert.equal(result.destinationWasEmpty, true);
   assert.equal(result.mainCommit, 'a'.repeat(40));
   assert.equal(calls[0].args.at(-2), CANONICAL_SOURCE);
+  assert.ok(calls[0].args.includes('--bare'));
+  assert.ok(calls[0].args.includes('--no-single-branch'));
   assert.equal(calls[0].env.GIT_CONFIG_VALUE_0, undefined);
   assert.equal(calls.find(call => call.args[0] === 'ls-remote').env.GIT_CONFIG_VALUE_0, authHeader);
   assert.equal(calls.every(call => !('MIRROR_SECRET_SHOULD_NOT_PASS' in call.env)), true);
