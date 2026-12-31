@@ -124,13 +124,22 @@ test("builds a user-screen-capture lecture with capture offsets and claimed sour
 });
 
 test("rejects malformed, undersized, paused and dimensionless frame screenshots", () => {
-  const validBytes = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(494, 0x11), Buffer.from([0xff, 0xd9])]);
+  const jpegWithDimensions = (width, height) => Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08,
+      (height >> 8) & 0xff, height & 0xff, (width >> 8) & 0xff, width & 0xff,
+      0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00]),
+    Buffer.alloc(480, 0x11), Buffer.from([0xff, 0xd9])
+  ]);
+  const validBytes = jpegWithDimensions(320, 180);
   const validState = { readyState: 4, width: 1280, height: 720, paused: false, currentTime: 2.5, framePresented: true, presentedFrames: 1, mediaTime: 2.5 };
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, validState), true);
   assert.equal(isPlausibleDecodedVideoFrame(Buffer.from("x".repeat(500)), validState), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes.subarray(0, 80), validState), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, paused: true }), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, width: 0 }), false);
+  assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, width: 16, height: 9 }), true);
+  assert.equal(isPlausibleDecodedVideoFrame(jpegWithDimensions(24, 180), validState), false);
+  assert.equal(isPlausibleDecodedVideoFrame(jpegWithDimensions(320, 24), validState), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, readyState: 1 }), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, framePresented: false }), false);
 });
@@ -202,7 +211,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
           if (action === "pause") { playing = false; return; }
           return { duration: 120, currentTime, readyState: 4, networkState: 1, seekableCount: 1, paused: !playing, width: 1280, height: 720, presentedFrames };
         },
-        async screenshot() { return Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(494, 0x11), Buffer.from([0xff, 0xd9])]); }
+        async boundingBox() { return { x: 100, y: 100, width: 640, height: 360 }; }
       };
     }
   };
@@ -211,11 +220,13 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
     url() { return targetUrl; },
     async goto() { return { status: () => 200 }; },
     async waitForTimeout(ms) { if (playing) currentTime += Number(ms || 0) / 1000; },
-    async evaluate() {
+    async evaluate(fn) {
+      if (String(fn).includes("window.innerWidth")) return { width: 1280, height: 720 };
       pageReads++;
       // Simulate YouTube's delayed client-side player hydration after DOMContentLoaded.
       return pageReads < 3 ? { ...signals, title: "YouTube", playerResponse: null, videoState: null } : signals;
     },
+    async screenshot() { return Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xc0,0x00,0x11,0x08,0x02,0xd0,0x05,0x00,0x03,0x01,0x11,0x00,0x02,0x11,0x00,0x03,0x11,0x00]),Buffer.alloc(480,0x11),Buffer.from([0xff,0xd9])]); },
     frames() { return [frame]; },
     async close() {}
   };
@@ -478,7 +489,7 @@ test("selects a representative analysis subset across videos instead of over-sam
 });
 
 
-async function runMockedTwitchPlayback(targetUrl, expectedKind) {
+async function runMockedTwitchPlayback(targetUrl, expectedKind, frameSignalMode = "callback") {
   let currentTime = 0;
   let playing = false;
   let presentedFrames = 0;
@@ -503,7 +514,7 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind) {
           }
           if (action === "frame") {
             presentedFrames += 1;
-            return { callbackReceived: true, presentedFrames, mediaTime: currentTime };
+            return frameSignalMode === "callback" ? { callbackReceived: true, presentedFrames, mediaTime: currentTime } : null;
           }
           if (action === "pause") {
             playing = false;
@@ -512,16 +523,10 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind) {
           return {
             duration: 90, currentTime, readyState: 4, networkState: 1,
             seekableCount: 1, paused: !playing, width: 1280, height: 720,
-            presentedFrames
+            presentedFrames: frameSignalMode === "time-progress" ? 0 : presentedFrames
           };
         },
-        async screenshot() {
-          return Buffer.concat([
-            Buffer.from([0xff, 0xd8, 0xff]),
-            Buffer.alloc(494, 0x11),
-            Buffer.from([0xff, 0xd9])
-          ]);
-        }
+        async boundingBox() { return { x: 100, y: 100, width: 640, height: 360 }; }
       };
     }
   };
@@ -531,7 +536,8 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind) {
     async waitForTimeout(ms) {
       if (playing) currentTime += Number(ms || 0) / 1000;
     },
-    async evaluate() {
+    async evaluate(fn) {
+      if (String(fn).includes("window.innerWidth")) return { width: 1280, height: 720 };
       return {
         title: expectedKind === "vod" ? "Public Twitch VOD" : "Public Twitch clip",
         description: "Public racing gameplay",
@@ -548,6 +554,7 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind) {
         }
       };
     },
+    async screenshot() { return Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xc0,0x00,0x11,0x08,0x02,0xd0,0x05,0x00,0x03,0x01,0x11,0x00,0x02,0x11,0x00,0x03,0x11,0x00]),Buffer.alloc(480,0x11),Buffer.from([0xff,0xd9])]); },
     frames() {
       return [
         { locator() { return { first() { return this; }, async count() { return 0; } }; } },
@@ -585,6 +592,14 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind) {
 
 test("plays a public Twitch VOD and captures verified decoded frames", async () => {
   await runMockedTwitchPlayback("https://www.twitch.tv/videos/123456789", "vod");
+});
+
+test("falls back to newly decoded frame counters when requestVideoFrameCallback is unavailable", async () => {
+  await runMockedTwitchPlayback("https://www.twitch.tv/videos/123456789", "vod", "counter");
+});
+
+test("falls back to advancing media time and decoded dimensions when frame counters are unavailable", async () => {
+  await runMockedTwitchPlayback("https://www.twitch.tv/videos/123456789", "vod", "time-progress");
 });
 
 test("plays a public Twitch clip and captures verified decoded frames", async () => {

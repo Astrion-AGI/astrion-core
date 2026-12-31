@@ -9,7 +9,7 @@ import { parseVideoTarget } from "./video-research.mjs";
 const targetUrl = String(process.env.ASTRION_LIVE_VIDEO_TEST_URL || "https://www.youtube.com/watch?v=ZieW_OSkuiQ").trim();
 const target = parseVideoTarget(targetUrl);
 if (!target || !["video", "vod", "clip"].includes(target.kind)) {
-  throw new Error("Live VIE acceptance requires one supported public YouTube, Twitch or Vimeo video, VOD or clip URL.");
+  throw new Error("Live VIE acceptance requires one supported public YouTube, Twitch, Vimeo or Dailymotion video, VOD or clip URL.");
 }
 
 const proxy = createPinnedConnectProxy();
@@ -86,6 +86,7 @@ try {
     playerErrorText: video?.playerErrorText || "",
     networkFailures: video?.networkFailures || [],
     frameCaptureStatus: video?.frameCaptureStatus || "not_attempted",
+    frameCaptureDiagnostics: video?.frameCaptureDiagnostics || null,
     blockedRequests,
     errors: result.errors
   };

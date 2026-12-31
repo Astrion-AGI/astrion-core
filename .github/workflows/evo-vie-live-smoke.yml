@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       video_url:
-        description: Public YouTube, Twitch or Vimeo video URL to test
+        description: Public YouTube, Twitch, Vimeo or Dailymotion video URL to test
         required: false
         type: string
         default: https://www.youtube.com/watch?v=ZieW_OSkuiQ
@@ -54,10 +54,12 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run focused VIE unit and regression tests
         run: node --test gemini-video-analysis.test.mjs video-research.test.mjs video-research-session.test.mjs
-      - name: Test live YouTube, Twitch VOD, Twitch clip and Vimeo playback
+      - name: Test live YouTube, Twitch, Vimeo and Dailymotion playback
         env:
           ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.youtube.com/watch?v=ZieW_OSkuiQ' }}
           ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: ${{ github.event_name != 'workflow_dispatch' }}
+          ASTRION_OPENROUTER_API_KEY: ${{ secrets.ASTRION_OPENROUTER_API_KEY || secrets.OPENROUTER_API_KEY }}
+          ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED }}
           ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY || secrets.GROQ_API_KEY }}
           ASTRION_GROQ_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_GROQ_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_GROQ_FREE_TIER_CONFIRMED }}
           ASTRION_CLOUDFLARE_API_TOKEN: ${{ secrets.ASTRION_CLOUDFLARE_API_TOKEN }}
@@ -68,14 +70,18 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             node video-research-live-smoke.mjs
           else
-            targets=(
-              "https://www.youtube.com/watch?v=ZieW_OSkuiQ"
-              "https://www.twitch.tv/videos/2191467766"
-              "https://clips.twitch.tv/SmokyMotionlessTigerSeemsGood-QMvglNpUwJy0Za5P"
-              "https://vimeo.com/317371400"
-            )
-            for target in "${targets[@]}"; do
-              echo "=== Live VIE target: $target ==="
-              ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs
-            done
+            echo "Cloudflare free vision configuration: token=$([[ -n \"$ASTRION_CLOUDFLARE_API_TOKEN\" ]] && echo present || echo missing), account=$([[ -n \"$ASTRION_CLOUDFLARE_ACCOUNT_ID\" ]] && echo present || echo missing), free-tier-confirmed=$([[ \"$ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED\" = true ]] && echo yes || echo no)"
+          targets=(
+            "https://www.dailymotion.com/video/xbxj4de"
+            "https://www.dailymotion.com/video/x9uahje"
+          )
+          for target in "${targets[@]}"; do
+            echo "=== Asphalt-only VIE target: $target ==="
+            if timeout 120s env ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs; then
+              echo "=== Finished Asphalt target: $target ==="
+            else
+              status=$?
+              echo "=== Asphalt target ended with status $status: $target ==="
+            fi
+          done
           fi

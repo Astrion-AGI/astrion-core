@@ -17,6 +17,15 @@ test("recognizes supported YouTube video URL forms and rejects non-public URLs",
   assert.equal(parseVideoTarget("https://youtube.com/watch?v=bad"), null);
 });
 
+test("recognizes public Dailymotion videos and their official embed URLs", () => {
+  assert.deepEqual(parseVideoTarget("https://www.dailymotion.com/video/x9uahje"), {
+    platform: "dailymotion", kind: "video", id: "x9uahje", canonicalUrl: "https://www.dailymotion.com/video/x9uahje"
+  });
+  assert.equal(parseVideoTarget("https://www.dailymotion.com/embed/video/x9uahje")?.id, "x9uahje");
+  assert.equal(parseVideoTarget("https://dai.ly/x9uahje")?.platform, "dailymotion");
+  assert.equal(parseVideoTarget("http://dailymotion.com/video/x9uahje"), null);
+});
+
 test("recognizes public Vimeo videos and preserves valid unlisted hashes", () => {
   assert.deepEqual(parseVideoTarget("https://vimeo.com/317371400"), { platform: "vimeo", kind: "video", id: "317371400", canonicalUrl: "https://vimeo.com/317371400" });
   assert.deepEqual(parseVideoTarget("https://player.vimeo.com/video/317371400?h=AbCd1234"), { platform: "vimeo", kind: "video", id: "317371400", canonicalUrl: "https://vimeo.com/317371400?h=AbCd1234" });
@@ -41,6 +50,7 @@ test("recognizes Twitch channels, VODs and clips", () => {
 
 test("builds focused platform discovery queries without accepting blank goals", () => {
   assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:youtube\.com\/watch/);
+  assert.match(buildVideoResearchQuery("Asphalt Ferrari gameplay"), /site:dailymotion\.com\/video/);
   assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:twitch\.tv/);
   assert.throws(() => buildVideoResearchQuery("  "), /required/);
 });
@@ -162,7 +172,14 @@ test("sends six labeled visual evidence frames only through a confirmed free mod
         async json() {
           return { choices: [{ message: { content: JSON.stringify({
             summary: "Test visual analysis",
-            visualObservations: [],
+            visualObservations: [
+              "Frame 1 shows a racing vehicle on track.",
+              "Frame 2 shows a racing vehicle approaching a bend.",
+              "Frame 3 shows the track environment and race HUD.",
+              "Frame 4 shows a vehicle from a rear camera view.",
+              "Frame 5 shows a vehicle near track barriers.",
+              "Frame 6 shows the race scene from another sampled moment."
+            ],
             gameplayObservations: [],
             originalDesignLessons: [],
             tasks: []
@@ -340,6 +357,51 @@ const cloudflareFrames = [
   }
 ];
 
+test("empty primary vision output activates an independent free NVIDIA vision model", async () => {
+  const requests = [];
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible racing-game details.",
+    frames: cloudflareFrames,
+    env: { ...cloudflareVisionEnv, ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false" },
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      const body = JSON.parse(options.body);
+      if (requests.length === 1) {
+        assert.equal(body.model, "google/gemma-4-31b-it:free");
+        return {
+          ok: true, status: 200,
+          async json() {
+            return { choices: [{ message: { content: JSON.stringify({
+              summary: "A racing scene is visible.",
+              visualObservations: [], gameplayObservations: [], hypotheses: [],
+              originalDesignLessons: [], experimentProposals: [], tasks: []
+            }) } }] };
+          }
+        };
+      }
+      assert.equal(body.model, "nvidia/nemotron-3.5-super-vl:free");
+      assert.equal(body.messages[1].content.filter(part => part.type === "image_url").length, 2);
+      return {
+        ok: true, status: 200,
+        async json() {
+          return { choices: [{ message: { content: JSON.stringify({
+            summary: "Two racing frames were inspected.",
+            visualObservations: ["A sports car is centered on a paved track.", "A rival car follows through a bend."],
+            gameplayObservations: [], hypotheses: [], originalDesignLessons: [],
+            experimentProposals: [], tasks: []
+          }) } }] };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.provider, "openrouter_free_alternative");
+  assert.equal(result.model, "nvidia/nemotron-3.5-super-vl:free");
+  assert.equal(result.mode, "frames_only_openrouter");
+  assert.equal(result.analysis.visualObservations.length, 2);
+  assert.equal(requests.length, 2);
+});
+
 test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with frame provenance", async () => {
   const requests = [];
   const result = await requestFreeVisionAnalysis({
@@ -366,8 +428,8 @@ test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with f
   assert.match(result.analysis.visualObservations[0], /4\.40s/);
   assert.match(result.analysis.visualObservations[0], /SHA-256 b{64}/);
   assert.match(result.analysis.visualObservations[0], /racing car is visible/);
-  assert.equal(requests.length, 3, "one OpenRouter request and one sequential Moondream request per frame");
-  for (const request of requests.slice(1)) {
+  assert.equal(requests.length, 4, "primary and independent OpenRouter attempts, followed by one sequential Moondream request per frame");
+  for (const request of requests.slice(2)) {
     assert.match(request.url, /\/ai\/run\/@cf\/moondream\/moondream3\.1-9B-A2B$/);
     assert.equal(request.options.headers.authorization, "Bearer cloudflare-test-token");
     const body = JSON.parse(request.options.body);

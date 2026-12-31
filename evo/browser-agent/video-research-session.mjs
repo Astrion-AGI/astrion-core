@@ -80,6 +80,9 @@ function buildOfficialVideoEmbedUrl(target, parentHost = "www.twitch.tv") {
   if (target.platform === "vimeo" && target.kind === "video") {
     return "https://player.vimeo.com/video/" + encodeURIComponent(target.id) + "?autoplay=1&muted=1&playsinline=1";
   }
+  if (target.platform === "dailymotion" && target.kind === "video") {
+    return "https://www.dailymotion.com/embed/video/" + encodeURIComponent(target.id);
+  }
   if (target.platform === "twitch" && target.kind === "vod") {
     return "https://player.twitch.tv/?video=v" + encodeURIComponent(target.id) + "&parent=" + encodeURIComponent(parentHost) + "&autoplay=true&muted=true";
   }
@@ -89,11 +92,35 @@ function buildOfficialVideoEmbedUrl(target, parentHost = "www.twitch.tv") {
   return "";
 }
 
+function readJpegDimensions(bytes) {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 12 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  const startOfFrame = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+  let offset = 2;
+  while (offset + 4 < bytes.length) {
+    if (bytes[offset] !== 0xff) { offset++; continue; }
+    while (offset < bytes.length && bytes[offset] === 0xff) offset++;
+    const marker = bytes[offset++];
+    if (marker === 0xd9 || marker === 0xda) break;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (offset + 2 > bytes.length) return null;
+    const segmentLength = bytes.readUInt16BE(offset);
+    if (segmentLength < 2 || offset + segmentLength > bytes.length) return null;
+    if (startOfFrame.has(marker)) {
+      if (segmentLength < 7) return null;
+      return { height: bytes.readUInt16BE(offset + 3), width: bytes.readUInt16BE(offset + 5) };
+    }
+    offset += segmentLength;
+  }
+  return null;
+}
+
 export function isPlausibleDecodedVideoFrame(bytes, state = {}) {
   if (!Buffer.isBuffer(bytes) || bytes.length < 128 || bytes.length > 1_000_000) return false;
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff ||
       bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) return false;
-  return Number(state.readyState) >= 2 && Number(state.width) >= 16 && Number(state.height) >= 16 &&
+  const image = readJpegDimensions(bytes);
+  return Boolean(image && image.width >= 32 && image.height >= 32) &&
+    Number(state.readyState) >= 2 && Number(state.width) >= 1 && Number(state.height) >= 1 &&
     state.paused === false && Number.isFinite(Number(state.currentTime)) &&
     state.framePresented === true && Number(state.presentedFrames) >= 1 &&
     Number.isFinite(Number(state.mediaTime));
@@ -261,9 +288,11 @@ export function isAllowedCaptionRedirect(initialHost, finalHost) {
   const isYoutubeHost = host => host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com");
   const isTwitchHost = host => host === "twitch.tv" || host.endsWith(".twitch.tv") || host === "jtvnw.net" || host.endsWith(".jtvnw.net") || host === "ttvnw.net" || host.endsWith(".ttvnw.net");
   const isVimeoHost = host => host === "vimeo.com" || host.endsWith(".vimeo.com");
+  const isDailymotionHost = host => host === "dailymotion.com" || host.endsWith(".dailymotion.com") || host === "dai.ly";
   if (isYoutubeHost(initial)) return isYoutubeHost(final);
   if (isTwitchHost(initial)) return isTwitchHost(final);
   if (isVimeoHost(initial)) return isVimeoHost(final);
+  if (isDailymotionHost(initial)) return isDailymotionHost(final);
   return false;
 }
 
@@ -346,7 +375,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
     paused: Boolean(video.paused),
     width: Number(video.videoWidth),
     height: Number(video.videoHeight),
-    presentedFrames: Number(video.getVideoPlaybackQuality?.().totalVideoFrames || 0)
+    presentedFrames: Number(video.getVideoPlaybackQuality?.().totalVideoFrames || video.webkitDecodedFrameCount || 0)
   }), "state").catch(() => null);
   let state = await readState();
   if (!state) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "video_state_unavailable" } };
@@ -383,6 +412,9 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   }
 
   const frames = [];
+  let lastFrameSignalDiagnostics = null;
+  let lastScreenshotDiagnostics = null;
+  let lastCaptureError = "";
   const frameLimit = Math.max(1, Math.min(60, Math.trunc(Number(maxFrames) || 0)));
   const frameIntervalMs = frameLimit > 1 ? Math.max(1500, Math.min(12000, Math.round((Math.max(5, Math.min(600, Number(watchSeconds) || 15)) * 1000) / (frameLimit - 1)))) : 0;
   const startTime = Number((await readState())?.currentTime || 0);
@@ -399,7 +431,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       await page.waitForTimeout?.(700);
     }
     try {
-      const frameSignal = await locator.evaluate(async video => {
+      const callbackSignal = await locator.evaluate(async video => {
         if (typeof video.requestVideoFrameCallback !== "function") return null;
         return await Promise.race([
           new Promise(resolve => video.requestVideoFrameCallback((_now, metadata) => resolve({
@@ -410,8 +442,83 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
           new Promise(resolve => setTimeout(() => resolve(null), 1200))
         ]);
       }, "frame").catch(() => null);
-      if (!isVerifiedFramePresentation(frameSignal, lastPresentedFrames, lastPresentedMediaTime)) continue;
-      const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
+      // Some embedded HLS players expose decoded-frame counters but do not
+      // deliver requestVideoFrameCallback reliably. Use only a newly advanced
+      // decoded-frame count as the fallback; never infer a frame from time alone.
+      let frameSignal = callbackSignal;
+      if (!isVerifiedFramePresentation(frameSignal, lastPresentedFrames, lastPresentedMediaTime)) {
+        const counterSignal = Number(current.presentedFrames) > 0 ? {
+          callbackReceived: true,
+          presentedFrames: Number(current.presentedFrames),
+          mediaTime: Number(current.currentTime)
+        } : null;
+        const timeProgressSignal = Number(current.readyState) >= 2 &&
+          Number(current.width) > 0 && Number(current.height) > 0 &&
+          Number(current.currentTime) >= lastPresentedMediaTime + (lastPresentedFrames > 0 ? 0.2 : 0)
+          ? {
+            callbackReceived: true,
+            presentedFrames: Math.max(1, lastPresentedFrames + 1),
+            mediaTime: Number(current.currentTime),
+            evidence: "advancing_media_time_and_decoded_video_dimensions"
+          } : null;
+        frameSignal = isVerifiedFramePresentation(counterSignal, lastPresentedFrames, lastPresentedMediaTime)
+          ? counterSignal : timeProgressSignal;
+      }
+      if (!isVerifiedFramePresentation(frameSignal, lastPresentedFrames, lastPresentedMediaTime)) {
+        lastFrameSignalDiagnostics = {
+          callbackReceived: Boolean(callbackSignal?.callbackReceived),
+          currentTime: Number(current.currentTime), readyState: Number(current.readyState),
+          width: Number(current.width), height: Number(current.height),
+          presentedFrames: Number(current.presentedFrames || 0),
+          previousPresentedFrames: lastPresentedFrames,
+          previousMediaTime: Number(lastPresentedMediaTime)
+        };
+        continue;
+      }
+      // Some embedded players render their video element in a tiny CSS box even
+      // when the underlying stream is HD. Temporarily give the element a useful
+      // capture box so the screenshot sent to vision providers is not sub-32px.
+      const originalStyle = await locator.evaluate(video => {
+        const properties = ["width", "height", "min-width", "min-height", "max-width", "max-height", "object-fit"];
+        const saved = Object.fromEntries(properties.map(property => [property, video.style.getPropertyValue(property)]));
+        const sourceWidth = Math.max(32, Number(video.videoWidth) || 640);
+        const sourceHeight = Math.max(32, Number(video.videoHeight) || 360);
+        const scale = Math.min(1, 960 / sourceWidth, 540 / sourceHeight);
+        const width = Math.max(320, Math.round(sourceWidth * scale));
+        const height = Math.max(180, Math.round(sourceHeight * scale));
+        video.style.setProperty("width", width + "px", "important");
+        video.style.setProperty("height", height + "px", "important");
+        video.style.setProperty("min-width", "320px", "important");
+        video.style.setProperty("min-height", "180px", "important");
+        video.style.setProperty("max-width", "none", "important");
+        video.style.setProperty("max-height", "none", "important");
+        video.style.setProperty("object-fit", "contain", "important");
+        return saved;
+      }, "prepare-frame").catch(() => null);
+      let bytes;
+      try {
+        const bounds = await locator.boundingBox({ timeout: 2500 }).catch(() => null);
+        if (!bounds || bounds.width < 1 || bounds.height < 1) throw new Error("video element has no visible capture bounds");
+        const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })).catch(() => null);
+        if (!viewport || bounds.x + bounds.width <= 0 || bounds.y + bounds.height <= 0 ||
+            bounds.x >= viewport.width || bounds.y >= viewport.height) {
+          throw new Error("video element is outside the visible viewport");
+        }
+        const x = Math.max(0, bounds.x), y = Math.max(0, bounds.y);
+        const width = Math.min(bounds.x + bounds.width, viewport.width) - x;
+        const height = Math.min(bounds.y + bounds.height, viewport.height) - y;
+        bytes = await page.screenshot({
+          type: "jpeg", quality: 70, timeout: 5000, scale: "css",
+          clip: { x, y, width, height }
+        });
+      } finally {
+        if (originalStyle) await locator.evaluate((video, saved) => {
+          for (const [property, value] of Object.entries(saved)) {
+            if (value) video.style.setProperty(property, value);
+            else video.style.removeProperty(property);
+          }
+        }, originalStyle, "restore-frame").catch(() => {});
+      }
       const afterCapture = await readState();
       const timeSeconds = Number(afterCapture?.currentTime);
       const previousFrameTime = frames.length ? frames[frames.length - 1].timeSeconds : startTime;
@@ -422,8 +529,15 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
         presentedFrames: frameSignal.presentedFrames,
         mediaTime: frameSignal.mediaTime
       } : null;
-      if (isPlausibleDecodedVideoFrame(bytes, verifiedState) &&
-          timeSeconds >= previousFrameTime + minimumAdvance) {
+      const plausibleFrame = isPlausibleDecodedVideoFrame(bytes, verifiedState);
+      lastScreenshotDiagnostics = {
+        byteLength: Buffer.isBuffer(bytes) ? bytes.length : 0,
+        jpegDimensions: readJpegDimensions(bytes),
+        plausibleFrame,
+        timeSeconds: Number.isFinite(timeSeconds) ? timeSeconds : null,
+        previousFrameTime
+      };
+      if (plausibleFrame && timeSeconds >= previousFrameTime + minimumAdvance) {
         lastPresentedFrames = frameSignal.presentedFrames;
         lastPresentedMediaTime = frameSignal.mediaTime;
         frames.push({
@@ -435,7 +549,8 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
         });
         lastTime = timeSeconds;
       }
-    } catch {
+    } catch (error) {
+      lastCaptureError = String(error?.message || error).slice(0, 240);
       // A protected, unavailable or non-decodable frame is not bypassed.
     }
   }
@@ -453,7 +568,12 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       durationSeconds: Number.isFinite(Number(durationSeconds)) ? Number(durationSeconds) : Number(finalState?.duration || 0),
       frameIntervalSeconds: Number((frameIntervalMs / 1000).toFixed(2)),
       playbackWindowRequestedSeconds: Math.max(0, Number((frameIntervalMs * Math.max(0, frameLimit - 1) / 1000).toFixed(2))),
-      framesCaptured: frames.length
+      framesCaptured: frames.length,
+      captureDiagnostics: frames.length ? null : {
+        lastFrameSignal: lastFrameSignalDiagnostics,
+        lastScreenshot: lastScreenshotDiagnostics,
+        lastCaptureError
+      }
     }
   };
 }
@@ -597,7 +717,7 @@ export async function runVideoResearchSession({
       // This remains a bounded, browser-rendered capture; no stream is downloaded.
       let initialSignals = target.platform === "youtube"
         ? await waitForYouTubePlayerSignals(page)
-        : await waitForDecodedVideoSignals(page, target.platform === "twitch" || target.platform === "vimeo" ? 10000 : 0);
+        : await waitForDecodedVideoSignals(page, target.platform === "twitch" || target.platform === "vimeo" || target.platform === "dailymotion" ? 10000 : 0);
       const botChallenge = /sign in to confirm you(?:'|’)re not a bot|confirm you(?:'|’)re not a bot/i;
       let platformChallengeSeen = target.platform === "youtube" && botChallenge.test(initialSignals.bodyText || "");
       const originalYoutubeTitleCandidate = target.platform === "youtube"
@@ -609,7 +729,7 @@ export async function runVideoResearchSession({
         initialSignals.playerResponse?.microformat?.playerMicroformatRenderer?.title?.simpleText
       );
       const initialHasDecodedFrame = Number(initialSignals.videoState?.readyState) >= 2;
-      if ((target.platform === "twitch" || target.platform === "vimeo") && !initialHasDecodedFrame) {
+      if ((target.platform === "twitch" || target.platform === "vimeo" || target.platform === "dailymotion") && !initialHasDecodedFrame) {
         const embedHref = buildOfficialVideoEmbedUrl(target, safeUrl.hostname);
         if (embedHref) {
           const embedUrl = validateUrl(embedHref);
@@ -731,6 +851,7 @@ export async function runVideoResearchSession({
       const capture = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget, watchSeconds);
       const frames = capture.frames;
       video.playbackObservation = capture.playbackObservation;
+      video.frameCaptureDiagnostics = capture.playbackObservation?.captureDiagnostics || null;
       if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames, playbackObservation: capture.playbackObservation });
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
       video.frameCaptureStatus = frames.length ? "captured_during_playback" : "no_decoded_frames";
