@@ -100,7 +100,7 @@ export async function runPinnedYoutubeVideoResearch({ env = {}, logger = () => {
       report.blockedRequests = report.blockedRequests.slice(0, 5);
       report.errors = report.errors.slice(0, 3);
     }
-    logger({ type: "twitch_vod_report", status: report.playbackStatus, frameCount: report.frameCount });
+    logger({ type: "youtube_video_report", status: report.playbackStatus, frameCount: report.frameCount });
     return report;
   } finally {
     await context?.close().catch(() => {});
