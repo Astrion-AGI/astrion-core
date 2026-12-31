@@ -3,6 +3,7 @@ import { execFile as execFileCallback } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const execDefault = promisify(execFileCallback);
 export const CANONICAL_SOURCE = 'https://github.com/Astrion-AGI/astrion-core.git';
@@ -66,7 +67,7 @@ export async function bootstrapIndependentMirror({
     return output.slice(0, MAX_OUTPUT);
   }
   try {
-    await run(['clone', '--mirror', '--', CANONICAL_SOURCE, mirrorPath]);
+    await run(['clone', '--bare', '--no-single-branch', '--', CANONICAL_SOURCE, mirrorPath]);
     const integrity = await run(['-C', mirrorPath, 'fsck', '--full', '--strict'], { timeout: 120_000 });
     if (integrity.trim()) throw new Error('Source integrity check failed: ' + integrity.slice(0, 500));
     const local = parseRefs(await run(['-C', mirrorPath, 'for-each-ref', '--format=%(objectname)%09%(refname)']));
@@ -90,4 +91,13 @@ export async function bootstrapIndependentMirror({
   } finally {
     await rm(parent, { recursive: true, force: true });
   }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  bootstrapIndependentMirror().then(result => {
+    process.stdout.write(JSON.stringify(result, null, 2) + '\\n');
+  }).catch(error => {
+    process.stderr.write(JSON.stringify({ status: 'blocked', error: String(error?.message || error).slice(0, 500) }) + '\\n');
+    process.exitCode = 1;
+  });
 }
