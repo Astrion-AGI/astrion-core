@@ -68,8 +68,6 @@ export async function bootstrapIndependentMirror({
   const mirrorPath = path.join(parent, 'astrion-core.git');
   const keyPath = path.join(parent, 'deploy-key');
   const knownHostsPath = path.join(parent, 'known-hosts');
-  await writeFile(keyPath, privateKey.endsWith('\n') ? privateKey : privateKey + '\n', { mode: 0o600, flag: 'wx' });
-  await writeFile(knownHostsPath, pinnedHosts, { mode: 0o600, flag: 'wx' });
   const sshCommand = ['ssh', '-F', '/dev/null', '-i', keyPath, '-o IdentitiesOnly=yes', '-o StrictHostKeyChecking=yes', '-o BatchMode=yes', '-o PasswordAuthentication=no', '-o UserKnownHostsFile=' + knownHostsPath].join(' ');
   const baseEnv = safeEnv(env);
   const authEnv = safeEnv(env, sshCommand);
@@ -82,6 +80,8 @@ export async function bootstrapIndependentMirror({
     return output.slice(0, MAX_OUTPUT);
   }
   try {
+    await writeFile(keyPath, privateKey.endsWith('\n') ? privateKey : privateKey + '\n', { mode: 0o600, flag: 'wx' });
+    await writeFile(knownHostsPath, pinnedHosts, { mode: 0o600, flag: 'wx' });
     await run(['clone', '--bare', '--no-single-branch', '--', CANONICAL_SOURCE, mirrorPath]);
     const integrity = await run(['-C', mirrorPath, 'fsck', '--full', '--strict'], { timeout: 120_000 });
     if (integrity.trim()) throw new Error('Source integrity check failed: ' + integrity.slice(0, 500));
