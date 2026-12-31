@@ -21,7 +21,7 @@ permissions:
 jobs:
   groq-free-vision:
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 4
     defaults:
       run:
         working-directory: evo/browser-agent
@@ -34,9 +34,20 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
+      - name: Verify FFmpeg is available
+        run: ffmpeg -version
+      - name: Download and extract three timestamped frames from CC0 racing video
+        run: |
+          set -euo pipefail
+          curl --fail --location --max-filesize 6000000 --output ken-miles-le-mans.webm https://upload.wikimedia.org/wikipedia/commons/7/7f/Ken_Miles_Le_Mans_1966.webm
+          mkdir -p frames
+          for timestamp in 3 12 21; do
+            ffmpeg -hide_banner -loglevel error -ss "$timestamp" -i ken-miles-le-mans.webm -frames:v 1 -vf "scale=640:-2" -q:v 5 "frames/frame-$timestamp.jpg"
+            test -s "frames/frame-$timestamp.jpg"
+          done
       - name: Validate smoke script
         run: node --check groq-vision-live-smoke.mjs
-      - name: Run one-image live Groq free-tier smoke (skips safely if not configured)
+      - name: Analyze real video frames with Groq free vision (skips safely if not configured)
         env:
           ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY || secrets.GROQ_API_KEY }}
           ASTRION_GROQ_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_GROQ_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_GROQ_FREE_TIER_CONFIRMED }}
