@@ -311,6 +311,27 @@ test("local Ollama rejects an empty caption after one simple retry", async () =>
   assert.equal(result.status, "invalid_model_output");
 });
 
+test("local Ollama retries punctuation-only output instead of accepting it as a caption", async () => {
+  let calls = 0;
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible evidence.",
+    frames: [{ dataUrl: "data:image/jpeg;base64,AA==", timeSeconds: 1 }],
+    env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true" },
+    fetchImpl: async () => ({
+      ok: true,
+      async json() {
+        calls++;
+        return { message: { content: calls === 1
+          ? "!!!!!!!!!!!!!!!!!!!!!!!!"
+          : "A blue sports car is visible on a paved racing circuit." } };
+      }
+    })
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.status, "analyzed");
+  assert.match(result.analysis.visualObservations[0], /blue sports car/);
+});
+
 test("local Ollama samples three spaced frames from six and preserves indexes", async () => {
   const requests = [];
   const frames = Array.from({ length: 6 }, (_, index) => ({
