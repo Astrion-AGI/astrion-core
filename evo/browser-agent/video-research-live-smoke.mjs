@@ -81,6 +81,12 @@ try {
     analysisStatus: result.analysis?.status || "not_run",
     analyzedFrameCount: Array.isArray(result.analysis?.analysis?.visualObservations)
       ? result.analysis.analysis.visualObservations.length : 0,
+    visualObservations: Array.isArray(result.analysis?.analysis?.visualObservations)
+      ? result.analysis.analysis.visualObservations.slice(0, 6).map(item => String(item).slice(0, 500)) : [],
+    visualObservationFrameIndexes: Array.isArray(result.analysis?.analysis?.visualObservationFrameIndexes)
+      ? result.analysis.analysis.visualObservationFrameIndexes.slice(0, 6) : [],
+    analysisProvider: String(result.analysis?.provider || ""),
+    analysisModel: String(result.analysis?.model || ""),
     analysisMessage: String(result.analysis?.message || "").slice(0, 300),
     mediaElementState: video?.playbackState || null,
     playerErrorText: video?.playerErrorText || "",
