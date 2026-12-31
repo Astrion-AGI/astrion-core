@@ -429,7 +429,7 @@ test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with f
   assert.match(result.analysis.visualObservations[0], /SHA-256 b{64}/);
   assert.match(result.analysis.visualObservations[0], /racing car is visible/);
   assert.equal(requests.length, 4, "primary and independent OpenRouter attempts, followed by one sequential Moondream request per frame");
-  for (const request of requests.slice(1)) {
+  for (const request of requests.slice(2)) {
     assert.match(request.url, /\/ai\/run\/@cf\/moondream\/moondream3\.1-9B-A2B$/);
     assert.equal(request.options.headers.authorization, "Bearer cloudflare-test-token");
     const body = JSON.parse(request.options.body);
