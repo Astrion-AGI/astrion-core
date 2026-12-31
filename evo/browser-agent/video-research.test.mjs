@@ -17,6 +17,15 @@ test("recognizes supported YouTube video URL forms and rejects non-public URLs",
   assert.equal(parseVideoTarget("https://youtube.com/watch?v=bad"), null);
 });
 
+test("recognizes public Dailymotion videos and their official embed URLs", () => {
+  assert.deepEqual(parseVideoTarget("https://www.dailymotion.com/video/x9uahje"), {
+    platform: "dailymotion", kind: "video", id: "x9uahje", canonicalUrl: "https://www.dailymotion.com/video/x9uahje"
+  });
+  assert.equal(parseVideoTarget("https://www.dailymotion.com/embed/video/x9uahje")?.id, "x9uahje");
+  assert.equal(parseVideoTarget("https://dai.ly/x9uahje")?.platform, "dailymotion");
+  assert.equal(parseVideoTarget("http://dailymotion.com/video/x9uahje"), null);
+});
+
 test("recognizes public Vimeo videos and preserves valid unlisted hashes", () => {
   assert.deepEqual(parseVideoTarget("https://vimeo.com/317371400"), { platform: "vimeo", kind: "video", id: "317371400", canonicalUrl: "https://vimeo.com/317371400" });
   assert.deepEqual(parseVideoTarget("https://player.vimeo.com/video/317371400?h=AbCd1234"), { platform: "vimeo", kind: "video", id: "317371400", canonicalUrl: "https://vimeo.com/317371400?h=AbCd1234" });
