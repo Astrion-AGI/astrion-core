@@ -113,7 +113,7 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
     ? analysis.analysis.visualObservations
     : [];
   const analyzedFrames = analysis?.status === "analyzed" &&
-    ["frames_only_cloudflare", "frames_only_openrouter", "frames_only_ollama", "frames_only_groq", "frames_and_transcript"].includes(analysis?.mode) &&
+    ["frames_only_cloudflare", "frames_only_openrouter", "frames_only_ollama", "frames_only_groq", "frames_only_groq_sampled", "frames_and_transcript"].includes(analysis?.mode) &&
     observations.length === frames.length && frames.length > 0;
   const transcriptSegments = transcripts.flatMap(transcript =>
     (transcript.segments || []).map(segment => ({
@@ -401,28 +401,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
         ]);
       }, "frame").catch(() => null);
       if (!isVerifiedFramePresentation(frameSignal, lastPresentedFrames, lastPresentedMediaTime)) continue;
-      const originalVideoStyle = await locator.evaluate(element => {
-        const previous = element.getAttribute("style");
-        const width = Number(element.videoWidth) || 16;
-        const height = Number(element.videoHeight) || 9;
-        const scale = Math.min(1, 640 / Math.max(width, height));
-        element.style.setProperty("width", Math.max(1, Math.round(width * scale)) + "px", "important");
-        element.style.setProperty("height", Math.max(1, Math.round(height * scale)) + "px", "important");
-        element.style.setProperty("max-width", "none", "important");
-        element.style.setProperty("object-fit", "contain", "important");
-        return previous;
-      }).catch(() => null);
-      let bytes;
-      try {
-        bytes = await locator.screenshot({ type: "jpeg", quality: 55, scale: "css", timeout: 5000 });
-      } finally {
-        if (originalVideoStyle !== null) {
-          await locator.evaluate((element, previous) => {
-            if (previous === null) element.removeAttribute("style");
-            else element.setAttribute("style", previous);
-          }, originalVideoStyle).catch(() => {});
-        }
-      }
+      const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
       const afterCapture = await readState();
       const timeSeconds = Number(afterCapture?.currentTime);
       const previousFrameTime = frames.length ? frames[frames.length - 1].timeSeconds : startTime;
