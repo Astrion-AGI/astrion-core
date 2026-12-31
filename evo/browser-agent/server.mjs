@@ -565,6 +565,16 @@ const server = http.createServer(async (req, res) => {
       });
       return json(res, 200, result);
     }
+    if (req.url === "/video-transcription/status" && req.method === "GET") {
+      return json(res, 200, {
+        configured: process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" &&
+          typeof process.env.ASTRION_GROQ_API_KEY === "string" && process.env.ASTRION_GROQ_API_KEY.trim().length > 0,
+        provider: "groq_free",
+        model: "whisper-large-v3-turbo",
+        maxChunkSeconds: 60,
+        maxVideoSeconds: 900
+      });
+    }
     if (req.url === "/video-transcription" && req.method === "POST") {
       const input = await body(req, 2_800_000);
       const allowedKeys = ["audioBase64", "mimeType", "videoTitle", "videoUrl", "timeOffsetSeconds", "durationSeconds", "language"];
