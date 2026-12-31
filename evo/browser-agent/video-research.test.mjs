@@ -523,6 +523,34 @@ test("Groq Whisper accepts supported video containers and transcribes their audi
   assert.equal(result.transcript.segments[0].startSeconds, 1);
 });
 
+test("Groq speech transcription excludes timestamps beyond the source duration", async () => {
+  const result = await requestFreeSpeechTranscription({
+    audioBase64: Buffer.from("audio").toString("base64"),
+    timeOffsetSeconds: 10,
+    durationSeconds: 20,
+    env: { ASTRION_GROQ_API_KEY: "groq-free-test-key", ASTRION_GROQ_FREE_TIER_CONFIRMED: "true" },
+    fetchImpl: async () => ({
+      ok: true, status: 200,
+      async json() {
+        return {
+          text: "Valid phrase. Unbounded tail.",
+          language: "english",
+          duration: 25,
+          segments: [
+            { start: 1, end: 2, text: "Valid phrase." },
+            { start: 18, end: 24, text: "Unbounded tail." }
+          ]
+        };
+      }
+    })
+  });
+  assert.equal(result.status, "transcribed");
+  assert.equal(result.transcript.durationSeconds, 20);
+  assert.equal(result.transcript.providerReportedDurationSeconds, 25);
+  assert.deepEqual(result.transcript.segments, [{ startSeconds: 11, endSeconds: 12, text: "Valid phrase." }]);
+  assert.equal(result.transcript.timestampWarnings.length, 2);
+});
+
 test("Groq speech transcription sends no audio without explicit free-tier confirmation", async () => {
   let calls = 0;
   const result = await requestFreeSpeechTranscription({
