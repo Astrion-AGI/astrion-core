@@ -812,7 +812,7 @@ export async function runVideoResearchSession({
       const youtube = target.platform === "youtube" ? parseYoutubePlayerResponse(signals.playerResponse) : null;
       const pageTitle = String(signals.title || "").trim().slice(0, 300);
       const extractedTitle = youtube?.title || originalYoutubeTitle || (target.platform === "youtube" && /^youtube$/i.test(pageTitle) ? "" : pageTitle);
-      if (target.platform === "youtube" && !extractedTitle && !initialHasDecodedFrame) {
+      if (target.platform === "youtube" && !extractedTitle && !embedHasDecodedFrame) {
         videos.push({
           ...target,
           url: finalVideoUrl.href,
