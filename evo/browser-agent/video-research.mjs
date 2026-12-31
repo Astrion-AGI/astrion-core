@@ -358,15 +358,29 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
 
 
 async function runFreeVisionFallback({ prompt, frames, env, fetchImpl, originalStatus }) {
-  const groq = await analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalStatus });
+  const attempts = [];
+  const record = (provider, result) => {
+    if (result?.status && result.status !== "not_configured") {
+      attempts.push(provider + ":" + result.status);
+    }
+    return result;
+  };
+  const groq = record("groq", await analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalStatus }));
   if (groq?.status === "analyzed") return groq;
-  const alternative = await analyzeWithOpenRouterAlternative({ prompt, frames, env, fetchImpl, originalStatus });
+  const alternative = record("openrouter_alternative", await analyzeWithOpenRouterAlternative({ prompt, frames, env, fetchImpl, originalStatus }));
   if (alternative?.status === "analyzed") return alternative;
-  const cloudflare = await analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, originalStatus });
+  const cloudflare = record("cloudflare", await analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, originalStatus }));
   if (cloudflare?.status === "analyzed") return cloudflare;
-  const local = await analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, originalStatus });
+  const local = record("ollama_local", await analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, originalStatus }));
   if (local?.status === "analyzed") return local;
-  return local || cloudflare || alternative || groq || null;
+  const failure = local || cloudflare || alternative || groq || null;
+  if (!failure) return null;
+  return {
+    ...failure,
+    providerAttempts: attempts,
+    message: (failure.message || "No configured free vision provider returned usable analysis.") +
+      " Provider attempts: " + (attempts.length ? attempts.join(", ") : "none configured") + "."
+  };
 }
 
 async function analyzeWithOpenRouterAlternative({ prompt, frames, env, fetchImpl, originalStatus }) {
