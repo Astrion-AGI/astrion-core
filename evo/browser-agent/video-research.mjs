@@ -366,7 +366,7 @@ async function analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalS
     const batch = frames.slice(offset, offset + 2);
     const content = [{
       type: "text",
-      text: guarded.content + "\n\nAnalyze only the following evidence frames. Return exactly one visualObservations string per frame, in the same order. Describe only what is directly visible; do not infer events between frames. Each frame includes its source, timestamp and SHA-256 fingerprint."
+      text: guarded.content + "\n\nAnalyze only the following evidence frames. Return exactly one JSON object with this shape: {\"summary\":\"short factual summary\",\"visualObservations\":[\"one concise observation per supplied frame, in order\"],\"gameplayObservations\":[],\"hypotheses\":[],\"originalDesignLessons\":[],\"experimentProposals\":[],\"tasks\":[]}. Every listed field is required; array items must be strings. Keep output concise and valid JSON without Markdown. Describe only what is directly visible; do not infer events between frames. Each frame includes its source, timestamp and SHA-256 fingerprint."
     }];
     for (let index = 0; index < batch.length; index++) {
       const frame = batch[index];
