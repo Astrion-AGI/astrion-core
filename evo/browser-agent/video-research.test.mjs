@@ -490,6 +490,18 @@ test("Groq free-tier speech transcription preserves language, segment timestamps
   assert.equal(request.options.body.get("file").type, "audio/webm");
 });
 
+test("Groq speech transcription is disabled in E.V.O. test mode", async () => {
+  let calls = 0;
+  const result = await requestFreeSpeechTranscription({
+    audioBase64: Buffer.from("audio").toString("base64"),
+    durationSeconds: 10,
+    env: { ASTRION_EVO_TEST_MODE: "true", ASTRION_GROQ_API_KEY: "test", ASTRION_GROQ_FREE_TIER_CONFIRMED: "true" },
+    fetchImpl: async () => { calls++; throw new Error("must not call provider"); }
+  });
+  assert.equal(result.status, "disabled_in_test_mode");
+  assert.equal(calls, 0);
+});
+
 test("Groq speech transcription sends no audio without explicit free-tier confirmation", async () => {
   let calls = 0;
   const result = await requestFreeSpeechTranscription({
