@@ -6,11 +6,13 @@ on:
       - main
       - feat/evo-video-intelligence-engine
     paths:
-      - "evo/browser-agent/control-protocol.mjs"\n      - "evo/browser-agent/video-research-session.mjs"
+      - "evo/browser-agent/control-protocol.mjs"
+      - "evo/browser-agent/video-research-session.mjs"
       - "evo/browser-agent/video-research-live-smoke.mjs"
       - ".github/workflows/evo-vie-live-smoke.yml"
   pull_request:
     paths:
+      - "evo/browser-agent/control-protocol.mjs"
       - "evo/browser-agent/video-research-session.mjs"
       - "evo/browser-agent/video-research-live-smoke.mjs"
       - ".github/workflows/evo-vie-live-smoke.yml"
