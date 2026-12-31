@@ -85,6 +85,7 @@ jobs:
             echo "Cloudflare free vision configuration: token=$([[ -n \"$ASTRION_CLOUDFLARE_API_TOKEN\" ]] && echo present || echo missing), account=$([[ -n \"$ASTRION_CLOUDFLARE_ACCOUNT_ID\" ]] && echo present || echo missing), free-tier-confirmed=$([[ \"$ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED\" = true ]] && echo yes || echo no)"
           targets=(
             "https://www.dailymotion.com/video/xbxj4de"
+            "https://www.youtube.com/watch?v=gikJf_2uX3I"
           )
           for target in "${targets[@]}"; do
             echo "=== Asphalt-only VIE target: $target ==="
