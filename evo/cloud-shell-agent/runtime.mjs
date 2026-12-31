@@ -3,6 +3,7 @@ import { execFile as execFileCallback } from 'node:child_process';
 import path from 'node:path';
 import { realpath } from 'node:fs/promises';
 import { runFullReplicaTransfer } from './replica-transfer.mjs';
+import { runPinnedTwitchVodResearch } from './twitch-vod-task.mjs';
 
 const execFileDefault = promisify(execFileCallback);
 const MAX_OUTPUT = 12_000;
@@ -18,7 +19,8 @@ const TASKS = Object.freeze({
     ['npm', ['--version']]
   ],
   browser_agent_tests: [['npm', ['test', '--prefix', 'evo/browser-agent']]],
-  full_replica_transfer: []
+  full_replica_transfer: [],
+  twitch_vod_research_2973127974: []
 });
 
 function safeEnv(source = process.env) {
@@ -60,6 +62,10 @@ export function createCloudShellRuntime({ root, execFileImpl = execFileDefault, 
     async runTask(taskId) {
       if (!Object.hasOwn(TASKS, taskId)) throw new Error('Unsupported Cloud Shell task.');
       if (taskId === 'inspect') return { taskId, status: 'completed', inspection: await this.inspect(), externalWrites: false };
+      if (taskId === 'twitch_vod_research_2973127974') {
+        const report = await runPinnedTwitchVodResearch({ env: process.env });
+        return { ...report, status: 'completed', executionMode: 'local-cloud-shell', externalWrites: false, commitsCreated: false, deployments: false };
+      }
       if (taskId === 'full_replica_transfer') {
         const transfer = await runFullReplicaTransfer({ root: await getRoot(), execFileImpl, env: childEnv });
         return { taskId, status: 'completed', ...transfer, executionMode: 'local-cloud-shell', externalWrites: false, commitsCreated: false, deployments: false, approvalRequiredForWriteTasks: true };
