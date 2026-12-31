@@ -211,11 +211,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
           if (action === "pause") { playing = false; return; }
           return { duration: 120, currentTime, readyState: 4, networkState: 1, seekableCount: 1, paused: !playing, width: 1280, height: 720, presentedFrames };
         },
-        async screenshot() { return Buffer.concat([
-          Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x02, 0xd0, 0x05, 0x00,
-            0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00]),
-          Buffer.alloc(480, 0x11), Buffer.from([0xff, 0xd9])
-        ]); }
+        async boundingBox() { return { x: 100, y: 100, width: 640, height: 360 }; }
       };
     }
   };
@@ -224,11 +220,13 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
     url() { return targetUrl; },
     async goto() { return { status: () => 200 }; },
     async waitForTimeout(ms) { if (playing) currentTime += Number(ms || 0) / 1000; },
-    async evaluate() {
+    async evaluate(fn) {
+      if (String(fn).includes("window.innerWidth")) return { width: 1280, height: 720 };
       pageReads++;
       // Simulate YouTube's delayed client-side player hydration after DOMContentLoaded.
       return pageReads < 3 ? { ...signals, title: "YouTube", playerResponse: null, videoState: null } : signals;
     },
+    async screenshot() { return Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xc0,0x00,0x11,0x08,0x02,0xd0,0x05,0x00,0x03,0x01,0x11,0x00,0x02,0x11,0x00,0x03,0x11,0x00]),Buffer.alloc(480,0x11),Buffer.from([0xff,0xd9])]); },
     frames() { return [frame]; },
     async close() {}
   };
@@ -528,13 +526,7 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind, frameSignalMode 
             presentedFrames: frameSignalMode === "time-progress" ? 0 : presentedFrames
           };
         },
-        async screenshot() {
-          return Buffer.concat([
-            Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x02, 0xd0, 0x05, 0x00,
-              0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00]),
-            Buffer.alloc(480, 0x11), Buffer.from([0xff, 0xd9])
-          ]);
-        }
+        async boundingBox() { return { x: 100, y: 100, width: 640, height: 360 }; }
       };
     }
   };
@@ -544,7 +536,8 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind, frameSignalMode 
     async waitForTimeout(ms) {
       if (playing) currentTime += Number(ms || 0) / 1000;
     },
-    async evaluate() {
+    async evaluate(fn) {
+      if (String(fn).includes("window.innerWidth")) return { width: 1280, height: 720 };
       return {
         title: expectedKind === "vod" ? "Public Twitch VOD" : "Public Twitch clip",
         description: "Public racing gameplay",
@@ -561,6 +554,7 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind, frameSignalMode 
         }
       };
     },
+    async screenshot() { return Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xc0,0x00,0x11,0x08,0x02,0xd0,0x05,0x00,0x03,0x01,0x11,0x00,0x02,0x11,0x00,0x03,0x11,0x00]),Buffer.alloc(480,0x11),Buffer.from([0xff,0xd9])]); },
     frames() {
       return [
         { locator() { return { first() { return this; }, async count() { return 0; } }; } },
