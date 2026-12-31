@@ -4,6 +4,7 @@ import path from 'node:path';
 import { realpath } from 'node:fs/promises';
 import { runFullReplicaTransfer } from './replica-transfer.mjs';
 import { runPinnedTwitchVodResearch } from '../browser-agent/pinned-twitch-vod-task.mjs';
+import { runPinnedYoutubeVideoResearch } from '../browser-agent/pinned-youtube-video-task.mjs';
 
 const execFileDefault = promisify(execFileCallback);
 const MAX_OUTPUT = 12_000;
@@ -20,7 +21,8 @@ const TASKS = Object.freeze({
   ],
   browser_agent_tests: [['npm', ['test', '--prefix', 'evo/browser-agent']]],
   full_replica_transfer: [],
-  twitch_vod_research_2973127974: []
+  twitch_vod_research_2973127974: [],
+  youtube_video_research_ZieW_OSkuiQ: []
 });
 
 function safeEnv(source = process.env) {

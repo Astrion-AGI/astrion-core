@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createCloudShellRuntime, CLOUD_SHELL_TASK_IDS } from './runtime.mjs';
 
 test('Cloud Shell runtime exposes only fixed read-only task identifiers', () => {
-  assert.deepEqual(CLOUD_SHELL_TASK_IDS, ['inspect', 'recovery_check', 'browser_agent_tests', 'full_replica_transfer', 'twitch_vod_research_2973127974']);
+  assert.deepEqual(CLOUD_SHELL_TASK_IDS, ['inspect', 'recovery_check', 'browser_agent_tests', 'full_replica_transfer', 'twitch_vod_research_2973127974', 'youtube_video_research_ZieW_OSkuiQ']);
 });
 
 test('Cloud Shell runtime rejects arbitrary shell commands and arguments', async () => {

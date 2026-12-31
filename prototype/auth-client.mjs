@@ -204,7 +204,7 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
     },
     async enqueueCloudShellTask(deviceId, taskId) {
       if (!session?.access_token) throw new Error("Sign in before queueing a Cloud Shell task.");
-      if (typeof deviceId !== "string" || !/^[0-9a-f-]{36}$/i.test(deviceId) || !["inspect","recovery_check","browser_agent_tests","full_replica_transfer"].includes(taskId)) throw new Error("Invalid Cloud Shell device or task.");
+      if (typeof deviceId !== "string" || !/^[0-9a-f-]{36}$/i.test(deviceId) || !["inspect","recovery_check","browser_agent_tests","full_replica_transfer","twitch_vod_research_2973127974","youtube_video_research_ZieW_OSkuiQ"].includes(taskId)) throw new Error("Invalid Cloud Shell device or task.");
       return request("/rest/v1/rpc/evo_cloud_shell_enqueue_task", { method: "POST", authenticated: true, body: { p_device_id: deviceId, p_task_id: taskId } });
     },
     async getCloudShellTask(taskId) {
