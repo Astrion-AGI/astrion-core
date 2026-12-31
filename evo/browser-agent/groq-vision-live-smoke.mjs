@@ -50,9 +50,9 @@ const report = {
   billing: "free-tier-only-configured",
   message: result.message || null
 };
-if (result.status === "quota_limited") {
-  report.status = "not_verified_quota_limited";
-  report.message = "Groq free-tier vision quota is temporarily exhausted; no paid fallback was attempted.";
+if (["quota_limited", "invalid_model_output"].includes(result.status)) {
+  report.status = "not_verified_" + result.status;
+  report.message = "Groq free-tier vision did not provide a usable response for this run; no paid fallback was attempted.";
   console.log(JSON.stringify(report, null, 2));
   process.exit(0);
 }
