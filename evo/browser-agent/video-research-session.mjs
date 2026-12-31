@@ -476,8 +476,8 @@ export async function runVideoResearchSession({
   if (!context || typeof context.newPage !== "function") throw new Error("A live E.V.O. browser context is required.");
   const cleanQuery = String(query || "").trim().slice(0, 180);
   const cleanTarget = String(targetUrl || "").trim().slice(0, 2048);
-  if (!cleanQuery && !cleanTarget) throw new Error("Enter a racing-game topic or a public YouTube/Twitch URL.");
-  if (cleanTarget && !parseVideoTarget(cleanTarget)) throw new Error("The direct URL must be a supported public YouTube or Twitch video, clip or channel.");
+  if (!cleanQuery && !cleanTarget) throw new Error("Enter a racing-game topic or a public YouTube, Twitch or Vimeo URL.");
+  if (cleanTarget && !parseVideoTarget(cleanTarget)) throw new Error("The direct URL must be a supported public YouTube, Twitch or Vimeo video, clip or channel.");
   const parsedDirectTarget = cleanTarget ? parseVideoTarget(cleanTarget) : null;
   const geminiVideoAnalysisPromise = parsedDirectTarget?.platform === "youtube" && parsedDirectTarget.kind === "video"
     ? requestGeminiYoutubeAnalysis({ targetUrl: cleanTarget, query: cleanQuery, env, fetchImpl })
@@ -553,7 +553,7 @@ export async function runVideoResearchSession({
       }
       if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) {
         const finalHost = finalVideoUrl?.hostname || "unavailable";
-        throw new Error("Video page redirected outside supported public YouTube/Twitch hosts: " + finalHost);
+        throw new Error("Video page redirected outside supported public video-platform hosts: " + finalHost);
       }
       await assertPublicResolution(finalVideoUrl.hostname);
       await page.waitForTimeout?.(900);
