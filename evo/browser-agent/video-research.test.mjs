@@ -293,6 +293,30 @@ test("explicit local Ollama vision is preferred over quota-limited remote provid
   assert.equal(cloudflareCalls, 0);
 });
 
+test("local Moondream accepts one grounded plain-text caption for a sampled video frame", async () => {
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible evidence.",
+    frames: [
+      { dataUrl: "data:image/jpeg;base64,AA==", timeSeconds: 1 },
+      { dataUrl: "data:image/jpeg;base64,AA==", timeSeconds: 2 }
+    ],
+    env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true", ASTRION_OLLAMA_SINGLE_FRAME_MODE: "true" },
+    fetchImpl: async (_url, options) => {
+      const payload = JSON.parse(options.body);
+      assert.equal(payload.model, "moondream:latest");
+      assert.equal(payload.messages[0].images.length, 1);
+      return {
+        ok: true,
+        async json() { return { message: { content: "A blue sports car is visible on a paved racing circuit." } }; }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.deepEqual(result.analysis.visualObservations, ["A blue sports car is visible on a paved racing circuit."]);
+  assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0]);
+  assert.equal(result.mode, "frames_only_ollama_sampled");
+});
+
 test("local Ollama rejects output that omits a supplied frame observation", async () => {
   const result = await requestFreeVisionAnalysis({
     prompt: "Describe visible evidence.",
