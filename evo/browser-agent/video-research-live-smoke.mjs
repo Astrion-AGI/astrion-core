@@ -59,7 +59,7 @@ try {
     validateUrl: validatePublicUrl,
     assertPublicResolution,
     blockWebSockets: blockPageWebSockets,
-    env: {},
+    env: process.env,
     discover: async () => ({ pages: [], limits: { pagesVisited: 0 } })
   });
   const video = result.videos?.[0];
@@ -79,6 +79,8 @@ try {
     frameTimestamps: frames.map(frame => frame.timeSeconds),
     transcriptStatus: video?.transcriptStatus || "not_available",
     analysisStatus: result.analysis?.status || "not_run",
+    analyzedFrameCount: Array.isArray(result.analysis?.analysis?.visualObservations)
+      ? result.analysis.analysis.visualObservations.length : 0,
     mediaElementState: video?.playbackState || null,
     playerErrorText: video?.playerErrorText || "",
     networkFailures: video?.networkFailures || [],
@@ -113,7 +115,16 @@ try {
     assert.ok(video.title, "The public video title must be extracted");
     assert.ok(frames.every((frame, index) => index === 0 || frame.timeSeconds >= frames[index - 1].timeSeconds),
       "Frame timestamps must be chronological");
-    console.log("VIE LIVE WATCH ACCEPTANCE PASSED — " + target.platform + " " + target.kind);
+    const freeVisionConfigured = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" &&
+      Boolean(String(process.env.ASTRION_GROQ_API_KEY || "").trim());
+    if (freeVisionConfigured) {
+      assert.equal(result.analysis?.status, "analyzed",
+        "Configured free Groq vision must analyze the captured live-video frames.");
+      assert.equal(result.analysis?.analysis?.visualObservations?.length, frames.length,
+        "Free vision must return one grounded observation for every captured frame.");
+    }
+    console.log("VIE LIVE WATCH ACCEPTANCE PASSED — " + target.platform + " " + target.kind +
+      (freeVisionConfigured ? " — FREE VISION ANALYSIS PASSED" : " — playback only; free vision not configured"));
   }
 } finally {
   await context?.close().catch(() => {});
