@@ -31,13 +31,13 @@ export async function runFullReplicaTransfer({ root, execFileImpl = execDefault,
     return (String(result?.stdout || '') + String(result?.stderr || '')).slice(0, MAX_OUTPUT);
   }
 
-  await run('git', ['clone', '--no-single-branch', '--origin', 'origin', '--', REPOSITORY_URL, destination], 300_000);
+  await run('git', ['clone', '--no-single-branch', '--origin', 'origin', '--', REPOSITORY_URL, destination], 180_000);
   const [remote, main, branches, tags, integrity] = await Promise.all([
     run('git', ['-C', destination, 'remote', 'get-url', 'origin']),
     run('git', ['-C', destination, 'rev-parse', 'refs/remotes/origin/main']),
     run('git', ['-C', destination, 'for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin']),
     run('git', ['-C', destination, 'tag', '--list']),
-    run('git', ['-C', destination, 'fsck', '--full', '--strict'], 120_000)
+    run('git', ['-C', destination, 'fsck', '--full', '--strict'], 90_000)
   ]);
   if (remote.trim() !== REPOSITORY_URL) throw new Error('Replica verification failed: origin URL does not match the canonical repository.');
   if (!/^[a-f0-9]{40}$/i.test(main.trim())) throw new Error('Replica verification failed: origin/main is missing or invalid.');
