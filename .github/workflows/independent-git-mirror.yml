@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   mirror:
-    name: Verify and update independent Git mirror
+    name: Verify and update independent GitLab mirror
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -26,58 +26,39 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Require configured destination credentials
+      - name: Configure pinned project-scoped SSH deploy key
         env:
-          MIRROR_URL: ${{ secrets.CODEBERG_MIRROR_URL }}
-          MIRROR_USERNAME: ${{ secrets.CODEBERG_USERNAME }}
-          MIRROR_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+          MIRROR_URL: ${{ secrets.ASTRION_MIRROR_URL }}
+          MIRROR_PRIVATE_KEY: ${{ secrets.ASTRION_MIRROR_SSH_PRIVATE_KEY }}
+          MIRROR_KNOWN_HOSTS: ${{ secrets.ASTRION_MIRROR_KNOWN_HOSTS }}
         run: |
           set -eu
-          test -n "$MIRROR_URL" || { echo "::error::CODEBERG_MIRROR_URL is not configured"; exit 1; }
-          test -n "$MIRROR_USERNAME" || { echo "::error::CODEBERG_USERNAME is not configured"; exit 1; }
-          test -n "$MIRROR_TOKEN" || { echo "::error::CODEBERG_TOKEN is not configured"; exit 1; }
+          test -n "$MIRROR_URL" || { echo "::error::ASTRION_MIRROR_URL is not configured"; exit 1; }
+          test -n "$MIRROR_PRIVATE_KEY" || { echo "::error::ASTRION_MIRROR_SSH_PRIVATE_KEY is not configured"; exit 1; }
+          test -n "$MIRROR_KNOWN_HOSTS" || { echo "::error::ASTRION_MIRROR_KNOWN_HOSTS is not configured"; exit 1; }
           case "$MIRROR_URL" in
-            https://codeberg.org/*/*.git) ;;
-            *) echo "::error::Mirror URL must be an HTTPS Codeberg repository URL"; exit 1 ;;
+            ssh://git@gitlab.com/astrion-group2/astrion-core-mirror.git) ;;
+            *) echo "::error::Mirror URL does not match the approved GitLab destination"; exit 1 ;;
           esac
+          umask 077
+          key="$RUNNER_TEMP/astrion-mirror-deploy-key"
+          known_hosts="$RUNNER_TEMP/astrion-mirror-known-hosts"
+          printf '%s\n' "$MIRROR_PRIVATE_KEY" > "$key"
+          printf '%s\n' "$MIRROR_KNOWN_HOSTS" > "$known_hosts"
+          chmod 600 "$key" "$known_hosts"
+          echo "GIT_SSH_COMMAND=ssh -F /dev/null -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o PasswordAuthentication=no -o UserKnownHostsFile=$known_hosts" >> "$GITHUB_ENV"
+          echo "MIRROR_URL=$MIRROR_URL" >> "$GITHUB_ENV"
 
       - name: Push branches and tags without deleting or force-updating remote refs
-        env:
-          MIRROR_URL: ${{ secrets.CODEBERG_MIRROR_URL }}
-          MIRROR_USERNAME: ${{ secrets.CODEBERG_USERNAME }}
-          MIRROR_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
         run: |
           set -eu
-          askpass="$RUNNER_TEMP/astrion-git-askpass"
-          umask 077
-          cat > "$askpass" <<'ASKPASS'
-          #!/bin/sh
-          case "$1" in
-            *Username*) printf '%s' "$MIRROR_USERNAME" ;;
-            *Password*) printf '%s' "$MIRROR_TOKEN" ;;
-            *) exit 1 ;;
-          esac
-          ASKPASS
-          chmod 700 "$askpass"
-          export GIT_ASKPASS="$askpass"
-          export GIT_TERMINAL_PROMPT=0
-
-          # Normal pushes are deliberately used: no --mirror, --force, or deletion.
           git push "$MIRROR_URL" 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
 
       - name: Verify every canonical branch and tag exists at the same object ID
-        env:
-          MIRROR_URL: ${{ secrets.CODEBERG_MIRROR_URL }}
-          MIRROR_USERNAME: ${{ secrets.CODEBERG_USERNAME }}
-          MIRROR_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
         run: |
           set -eu
-          askpass="$RUNNER_TEMP/astrion-git-askpass"
-          test -x "$askpass"
-          export GIT_ASKPASS="$askpass"
-          export GIT_TERMINAL_PROMPT=0
           remote_refs="$RUNNER_TEMP/astrion-mirror-refs"
-          git ls-remote "$MIRROR_URL" > "$remote_refs"
+          git ls-remote --heads --tags "$MIRROR_URL" > "$remote_refs"
           while read -r expected ref; do
             actual="$(awk -v wanted="$ref" '$2 == wanted {print $1; exit}' "$remote_refs")"
             if [ "$actual" != "$expected" ]; then
@@ -87,4 +68,4 @@ jobs:
           done <<EOF
           $(git for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags)
           EOF
-          echo "Verified all canonical branches and tags against the independent mirror."
+          echo "Verified all canonical branches and tags against the independent GitLab mirror."
