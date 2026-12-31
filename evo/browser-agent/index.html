@@ -43,8 +43,8 @@
 <h3>Analyze a video file from this device</h3>
 <label for="localVideoFile">Choose MP4, WebM or MOV (maximum 250 MB, 15 minutes)</label>
 <input id="localVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov">
-<div class="actions"><button class="primary" id="localVideoAnalyze" type="button" disabled>Extract real frames and analyze</button></div>
-<div class="status" id="localVideoStatus">The original video stays in this browser. VIE extracts six timestamped frames and, when supported and configured, records audio in 30-second chunks for timestamped speech transcription. Only compressed frames and audio chunks are sent.</div>
+<div class="actions"><button class="primary" id="localVideoAnalyze" type="button" disabled>Extract real frames and analyze</button></div>\n<label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input id="localVideoTranscribeAudio" type="checkbox" style="width:auto"> Also transcribe speech (sends compressed audio chunks to the explicitly confirmed free Groq tier)</label>
+<div class="status" id="localVideoStatus">The original video stays in this browser. VIE extracts six timestamped frames. Speech transcription is optional and off by default; when selected, only compressed 30-second audio chunks are sent to the explicitly confirmed free Groq tier.</div>
 <div id="localVideoGallery" class="snapshot" aria-live="polite"></div>
 <pre id="localVideoResult">Choose a video stored on this device.</pre>
 <div class="actions"><button id="videoTasksToCoordinator" type="button" disabled>Prepare task drafts for 4-AI review</button></div>
@@ -322,7 +322,7 @@ async function analyzeLocalVideoFile() {
   button.disabled = true; $("localVideoGallery").replaceChildren();
   $("localVideoStatus").textContent = "Decoding the local video and extracting six real frames…";
   try {
-    const audioPromise = transcribeLocalVideoAudio(file);
+    const audioPromise = $("localVideoTranscribeAudio").checked\n      ? transcribeLocalVideoAudio(file).catch(error => ({ status: "error", chunks: [], message: error.message || String(error) }))\n      : Promise.resolve({ status: "not_requested", chunks: [], message: "Speech transcription was not selected; no audio was sent." });
     const frames = await extractLocalVideoEvidence(file);
     renderLocalEvidence(frames);
     $("localVideoStatus").textContent = "Six frames extracted. Sending only compressed frame evidence to VIE…";
