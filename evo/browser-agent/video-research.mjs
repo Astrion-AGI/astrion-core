@@ -665,8 +665,8 @@ async function analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, 
       const summarizeProviderMessages = (items) => Array.isArray(items)
         ? items.slice(0, 3).map(item => {
             const value = typeof item === "string" ? item : item?.message || item?.code || item?.type || "";
-            return String(value).replace(/[\\r\\n\\t]+/g, " ").replace(/(bearer\\s+)[^\\s,;]+/gi, "$1[redacted]")
-              .replace(/(token|api[_ -]?key|secret)(\\s*[:=]\\s*)[^\\s,;]+/gi, "$1$2[redacted]").slice(0, 120);
+            return String(value).replace(/[\r\n\t]+/g, " ").replace(/(bearer\s+)[^\s,;]+/gi, "$1[redacted]")
+              .replace(/(token|api[_ -]?key|secret)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[redacted]").slice(0, 120);
           }).filter(Boolean).join("; ")
         : "";
       const providerErrors = summarizeProviderMessages(result?.errors);
