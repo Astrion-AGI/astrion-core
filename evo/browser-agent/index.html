@@ -72,8 +72,22 @@
 <div class="status" id="coordStatus">Checking all four free-tier workers…</div><pre id="coordResult">No coordination run yet.</pre></section>
 <section class="panel wide"><h2>08 / Operating boundary</h2><div class="snapshot"><section><div class="safe">ALLOWED IN THIS PROTOTYPE</div><p class="small">Open public HTTPS pages, inspect visible content, open visible public HTTPS links, click non-submit controls, fill ordinary text fields and select dropdown options after approval.</p></section><section><div class="blocked">BLOCKED BY DEFAULT</div><p class="small">Passwords, OTPs, payment and identity fields, submit buttons, sending, applications, purchases, deletion, publishing, payments, signatures, bookings and external commitments.</p></section></div><p class="small">AI suggestions use the configured server-side model provider. The selected provider and model appear in the planner status. E.V.O. proposes one step at a time; you must still prepare and approve every action. No task runs in the background. The E.V.O. service must be running in the same local machine or Codespace that serves this dashboard. Session cookies are stored in the Playwright profile inside the local machine or Codespace, not in this dashboard.</p></section>
 </div></main>
-<script type="module">
-import { sampleLocalVideoFrameTimes, validateLocalVideoFile, MAX_LOCAL_VIDEO_SECONDS } from "./video-file-evidence.mjs";
+<script>
+const MAX_LOCAL_VIDEO_SECONDS=900;
+function validateLocalVideoFile(file){
+  if(!file||typeof file!=="object")return {valid:false,reason:"Choose a video file."};
+  const name=String(file.name||"").toLowerCase(),type=String(file.type||"").toLowerCase();
+  if(!["video/mp4","video/webm","video/quicktime"].includes(type)&&! /\.(mp4|webm|mov)$/.test(name))return {valid:false,reason:"Choose an MP4, WebM or MOV video."};
+  if(!Number.isFinite(Number(file.size))||Number(file.size)<=0)return {valid:false,reason:"The selected video is empty or unreadable."};
+  if(Number(file.size)>250*1024*1024)return {valid:false,reason:"Video exceeds the 250 MB local processing limit."};
+  return {valid:true};
+}
+function sampleLocalVideoFrameTimes(durationSeconds,maxFrames=6){
+  const duration=Number(durationSeconds);
+  if(!Number.isFinite(duration)||duration<1||duration>MAX_LOCAL_VIDEO_SECONDS)return [];
+  const count=Math.max(1,Math.min(6,Math.floor(Number(maxFrames)||6)));
+  return Array.from({length:count},(_,index)=>Number((duration*(0.08+0.84*(count===1?0.5:index/(count-1)))).toFixed(2)));
+}
 const API=location.origin;const LOGIN_CSRF_TOKEN="__EVO_LOGIN_CSRF_TOKEN__";let csrfToken="";let approvalId="";let latestVideoResearch=null;
 const $=id=>document.getElementById(id), status=t=>$("connection").textContent=t;
 async function call(path,method="GET",data){const headers={"Content-Type":"application/json"};if(method==="POST")headers["x-evo-csrf"]=path==="/login"?LOGIN_CSRF_TOKEN:csrfToken;const r=await fetch(API+path,{method,credentials:"same-origin",headers,...(data?{body:JSON.stringify(data)}:{})});const j=await r.json();if(!r.ok){const details=[j.receivedOrigin?"Received origin: "+j.receivedOrigin:"",j.expectedOrigin?"Expected origin: "+j.expectedOrigin:""].filter(Boolean);throw Error([j.error||"Local agent error",...details].join("\\n"))}return j}
