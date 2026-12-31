@@ -124,7 +124,7 @@ try {
       process.env.ASTRION_OLLAMA_LOCAL_CONFIRMED === "true";
     if (freeVisionConfigured && result.analysis?.status === "analyzed") {
       const analyzedCount = result.analysis?.analysis?.visualObservations?.length || 0;
-      if (result.analysis?.mode === "frames_only_groq_sampled") {
+      if (["frames_only_groq_sampled", "frames_only_ollama_sampled"].includes(result.analysis?.mode)) {
         const sampledIndexes = result.analysis?.analysis?.visualObservationFrameIndexes || [];
         assert.ok(analyzedCount === 1 && sampledIndexes.length === 1 &&
           Number.isInteger(sampledIndexes[0]) && sampledIndexes[0] >= 0 && sampledIndexes[0] < frames.length,
