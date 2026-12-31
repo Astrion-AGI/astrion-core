@@ -427,6 +427,50 @@ test("marks incomplete YouTube metadata without claiming playback or frame evide
   assert.equal(result.analysis.status, "insufficient_media");
 });
 
+test("keeps decoded YouTube embed playback when the original page has no title or frame", async () => {
+  const targetUrl = "https://www.youtube-nocookie.com/embed/abcDEF12345?autoplay=1&mute=1";
+  const video = { duration: 30, currentTime: 1, readyState: 3, networkState: 1, paused: false, videoWidth: 1280, videoHeight: 720 };
+  const locator = {
+    first() { return this; },
+    async count() { return 1; },
+    async evaluate(fn, mode) { return mode === "state" ? {
+      duration: 30, currentTime: video.currentTime, readyState: 3, networkState: 1,
+      seekableCount: 1, paused: false, width: 1280, height: 720, presentedFrames: 10
+    } : true; }
+  };
+  const frame = { locator: () => locator };
+  const makePage = (hasDecodedFrame) => ({
+    url() { return targetUrl; },
+    async goto() { return { status: () => 200 }; },
+    async waitForTimeout() {},
+    async evaluate() { return {
+      title: "YouTube", description: "", image: "", siteName: "YouTube",
+      playerResponse: null, tracks: [], bodyText: "Watch this video",
+      playerErrorText: "", videoState: hasDecodedFrame ? {
+        duration: 30, currentTime: 1, readyState: 3, paused: false, videoWidth: 1280, videoHeight: 720
+      } : null
+    }; },
+    frames() { return [frame]; },
+    async close() {},
+    async screenshot() { return Buffer.from("frame"); }
+  });
+  const originalPage = makePage(false);
+  const embedPage = makePage(true);
+  let pageCount = 0;
+  const result = await runVideoResearchSession({
+    context: { async newPage() { return pageCount++ === 0 ? originalPage : embedPage; } },
+    targetUrl, maxVideos: 1,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {},
+    env: {},
+    discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
+  });
+  assert.equal(pageCount, 2, "the official privacy-enhanced embed should be opened after the empty initial page");
+  assert.equal(result.videos.length, 1);
+  assert.equal(result.videos[0].title, "YouTube video abcDEF12345");
+  assert.equal(result.videos[0].metadataStatus, "player_metadata_unavailable_title_fallback");
+});
 test("caption redirects stay within supported video platform domains", () => {
   assert.equal(isAllowedCaptionRedirect("www.youtube.com", "youtube.com"), true);
   assert.equal(isAllowedCaptionRedirect("youtube.com", "www.youtube.com"), true);

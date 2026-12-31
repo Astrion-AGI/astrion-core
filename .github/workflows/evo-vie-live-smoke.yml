@@ -52,7 +52,7 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Start local free vision model (Ollama Moondream 1.8B)
+      - name: Start local free vision model (Ollama Qwen2.5-VL 3B)
         run: |
           docker run -d --name astrion-vie-ollama -p 11434:11434 ollama/ollama:0.7.0
           for attempt in $(seq 1 30); do
@@ -60,7 +60,7 @@ jobs:
             sleep 2
           done
           curl --fail --silent http://127.0.0.1:11434/api/tags >/dev/null
-          docker exec astrion-vie-ollama ollama pull moondream:latest
+          docker exec astrion-vie-ollama ollama pull qwen2.5vl:3b
       - name: Run focused VIE unit and regression tests
         run: node --test gemini-video-analysis.test.mjs video-research.test.mjs video-research-session.test.mjs
       - name: Test live YouTube, Twitch, Vimeo and Dailymotion playback
@@ -75,9 +75,8 @@ jobs:
           ASTRION_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID }}
           ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED }}
           ASTRION_OLLAMA_LOCAL_CONFIRMED: "true"
-          ASTRION_OLLAMA_SINGLE_FRAME_MODE: "true"
           ASTRION_OLLAMA_BASE_URL: "http://127.0.0.1:11434"
-          ASTRION_OLLAMA_VISION_MODEL: "moondream:latest"
+          ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:3b"
         shell: bash
         run: |
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
@@ -86,6 +85,7 @@ jobs:
             echo "Cloudflare free vision configuration: token=$([[ -n \"$ASTRION_CLOUDFLARE_API_TOKEN\" ]] && echo present || echo missing), account=$([[ -n \"$ASTRION_CLOUDFLARE_ACCOUNT_ID\" ]] && echo present || echo missing), free-tier-confirmed=$([[ \"$ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED\" = true ]] && echo yes || echo no)"
           targets=(
             "https://www.dailymotion.com/video/xbxj4de"
+            "https://www.youtube-nocookie.com/embed/rH-eZd01NEQ?autoplay=1&mute=1&playsinline=1&controls=1&rel=0"
           )
           for target in "${targets[@]}"; do
             echo "=== Asphalt-only VIE target: $target ==="
@@ -94,6 +94,7 @@ jobs:
             else
               status=$?
               echo "=== Asphalt target ended with status $status: $target ==="
+              exit "$status"
             fi
           done
           fi

@@ -812,7 +812,7 @@ export async function runVideoResearchSession({
       const youtube = target.platform === "youtube" ? parseYoutubePlayerResponse(signals.playerResponse) : null;
       const pageTitle = String(signals.title || "").trim().slice(0, 300);
       const extractedTitle = youtube?.title || originalYoutubeTitle || (target.platform === "youtube" && /^youtube$/i.test(pageTitle) ? "" : pageTitle);
-      if (target.platform === "youtube" && !extractedTitle) {
+      if (target.platform === "youtube" && !extractedTitle && !embedHasDecodedFrame) {
         videos.push({
           ...target,
           url: finalVideoUrl.href,
@@ -823,10 +823,16 @@ export async function runVideoResearchSession({
         });
         continue;
       }
+      // Embedded-player pages may expose a decoded video frame without exposing
+      // the watch-page player response. Do not discard real playback solely
+      // because descriptive metadata is unavailable; the video ID remains the
+      // grounded identity and frame evidence is still independently verified.
+      const resolvedTitle = extractedTitle || (target.platform === "youtube" ? "YouTube video " + target.id : "");
       const video = {
         ...target,
         url: finalVideoUrl.href,
-        title: extractedTitle,
+        title: resolvedTitle,
+        ...(target.platform === "youtube" && !extractedTitle ? { metadataStatus: "player_metadata_unavailable_title_fallback" } : {}),
         channel: youtube?.channel || target.channel || String(signals.siteName || "").slice(0, 160),
         description: youtube?.description || String(signals.description || "").slice(0, 1200),
         durationSeconds: youtube?.durationSeconds || (Number.isFinite(Number(signals.videoState?.duration)) ? Number(signals.videoState.duration) : 0),
