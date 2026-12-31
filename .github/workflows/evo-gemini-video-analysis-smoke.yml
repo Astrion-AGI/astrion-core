@@ -9,6 +9,14 @@ on:
       - "evo/browser-agent/gemini-video-analysis-live-smoke.mjs"
       - "evo/browser-agent/video-research-session.mjs"
       - ".github/workflows/evo-gemini-video-analysis-smoke.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "evo/browser-agent/gemini-video-analysis.mjs"
+      - "evo/browser-agent/gemini-video-analysis-live-smoke.mjs"
+      - "evo/browser-agent/video-research-session.mjs"
+      - ".github/workflows/evo-gemini-video-analysis-smoke.yml"
 
 permissions:
   contents: read
