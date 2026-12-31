@@ -1,26 +1,29 @@
 # VIE independent free vision providers
 
-VIE can analyze sampled evidence frames captured by E.V.O. from a permitted public video session. These adapters analyze supplied frames and transcript context; they do not independently fetch or decode a YouTube URL.
+VIE analyzes sampled evidence frames captured by E.V.O. from a permitted public video session. Cloud providers analyze supplied frames and transcript context; they do not independently fetch or decode YouTube URLs.
 
 ## Provider order
 
 1. OpenRouter free vision model, when its key and free-tier confirmation are configured.
 2. Cloudflare Workers AI Moondream, when OpenRouter is absent/unavailable and Cloudflare's free-tier confirmation is configured.
-3. Groq Vision, when earlier routes are unavailable and Groq's free-tier confirmation is configured.
+3. Local Ollama vision model, when cloud routes are unavailable and a local Ollama service is running and explicitly enabled.
 4. If no confirmed provider succeeds, VIE reports the provider/quota failure. It never silently switches to a paid model.
 
 Gemini's direct public-YouTube URL route remains separate from this frame-based fallback chain.
 
-## Groq configuration
+## Local Ollama configuration
 
-- `ASTRION_GROQ_VISION_API_KEY` (or existing `GROQ_API_KEY`): server-side key.
-- `ASTRION_GROQ_FREE_TIER_CONFIRMED=true`: explicit owner confirmation that this key/model is to be used only under an available free allocation.
-- `ASTRION_GROQ_VISION_MODEL`: optional; currently allowlisted value is `qwen/qwen3.8-27b`.
+- Install Ollama locally and pull either `qwen2.5vl:3b` or `gemma3:4b`.
+- Set `ASTRION_OLLAMA_LOCAL_CONFIRMED=true` to explicitly enable the local route.
+- Optional `ASTRION_OLLAMA_BASE_URL` defaults to `http://127.0.0.1:11434`.
+- Optional `ASTRION_OLLAMA_VISION_MODEL` defaults to `qwen2.5vl:3b`.
 
-The Groq route accepts at most six validated JPEG/PNG evidence frames per analysis, sends them in batches of three to match Groq's current per-request image limit, attaches source URL, timestamp and SHA-256 provenance, and passes prompts through the ASTRION Guardian. It returns structured analysis and identifies the provider/model.
+The adapter accepts only loopback HTTP endpoints, so it cannot be pointed at arbitrary remote hosts. Local inference has no per-request API fee or provider quota, but requires local RAM/compute and may be slow. It is available only when the browser-agent process can reach Ollama on the same machine; a remote Cloud Shell worker cannot reach a user's phone or laptop localhost.
 
-## Important limits
+## Cloud provider configuration
 
-Free allocations, supported models and provider availability can change. A free-tier confirmation flag is a policy gate, not proof of a provider's current billing status or guaranteed quota. Confirm current allocation in the provider dashboard before enabling it. HTTP 429 is reported as quota-limited. No paid fallback is permitted.
+OpenRouter and Cloudflare each require their own server-side credentials and explicit free-tier confirmation flags. A confirmation flag is a policy gate, not proof of the provider's current billing status or guaranteed quota. Check current provider allocations before enabling. HTTP 429 is reported as quota-limited. No paid fallback is permitted.
 
-A successful frame-analysis response is not proof that the entire video was watched continuously. VIE must preserve sampling coverage, transcript availability, frame hashes and timestamp type in its final evidence report.
+## Evidence and limits
+
+The cloud and local frame routes accept at most six validated JPEG/PNG evidence frames, attach source URL, timestamp and SHA-256 provenance, and pass prompts through the ASTRION Guardian. A successful frame-analysis response is not proof that the entire video was watched continuously. VIE must preserve sampling coverage, transcript availability, frame hashes and timestamp type in its final evidence report.
