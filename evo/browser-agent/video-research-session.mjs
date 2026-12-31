@@ -402,9 +402,11 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
     let candidates = [];
     if (typeof videoLocator.all === "function") {
       candidates = await videoLocator.all().catch(() => []);
-    } else if (typeof videoLocator.count === "function" && typeof videoLocator.first === "function") {
-      const count = await videoLocator.count().catch(() => 0);
-      if (count > 0) candidates = [videoLocator.first()];
+    } else if (typeof videoLocator.first === "function") {
+      // Some test doubles and locator adapters expose first() but not all()
+      // or count(). Evaluate the first candidate and let its state decide;
+      // empty-frame candidates are discarded by the guarded evaluation below.
+      candidates = [videoLocator.first()];
     }
     for (const candidate of candidates) {
       if (++inspectedVideos > 60) break;
