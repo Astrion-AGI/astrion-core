@@ -16,68 +16,48 @@ concurrency:
 
 jobs:
   mirror:
-    name: Verify and update independent Git mirror
+    name: Verify and update independent GitLab mirror
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Check out complete canonical history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          persist-credentials: false
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Require configured destination credentials
+      - name: Configure scoped GitLab HTTPS credentials
         env:
-          MIRROR_URL: ${{ secrets.CODEBERG_MIRROR_URL }}
-          MIRROR_USERNAME: ${{ secrets.CODEBERG_USERNAME }}
-          MIRROR_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+          MIRROR_TOKEN: ${{ secrets.ASTRION_GITLAB_MIRROR_TOKEN }}
         run: |
           set -eu
-          test -n "$MIRROR_URL" || { echo "::error::CODEBERG_MIRROR_URL is not configured"; exit 1; }
-          test -n "$MIRROR_USERNAME" || { echo "::error::CODEBERG_USERNAME is not configured"; exit 1; }
-          test -n "$MIRROR_TOKEN" || { echo "::error::CODEBERG_TOKEN is not configured"; exit 1; }
-          case "$MIRROR_URL" in
-            https://codeberg.org/*/*.git) ;;
-            *) echo "::error::Mirror URL must be an HTTPS Codeberg repository URL"; exit 1 ;;
-          esac
+          test -n "$MIRROR_TOKEN" || { echo "::error::ASTRION_GITLAB_MIRROR_TOKEN is not configured"; exit 1; }
+          credentials="$RUNNER_TEMP/astrion-mirror-credentials"
+          umask 077
+          printf 'https://oauth2:%s@gitlab.com\n' "$MIRROR_TOKEN" > "$credentials"
+          chmod 600 "$credentials"
+          git config --global credential.helper "store --file=$credentials"
+          git config --global credential.useHttpPath true
+          echo "MIRROR_URL=https://gitlab.com/astrion-group2/astrion-core-mirror.git" >> "$GITHUB_ENV"
+          echo "MIRROR_CREDENTIALS=$credentials" >> "$GITHUB_ENV"
 
       - name: Push branches and tags without deleting or force-updating remote refs
         env:
-          MIRROR_URL: ${{ secrets.CODEBERG_MIRROR_URL }}
-          MIRROR_USERNAME: ${{ secrets.CODEBERG_USERNAME }}
-          MIRROR_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+          GIT_TERMINAL_PROMPT: "0"
         run: |
           set -eu
-          askpass="$RUNNER_TEMP/astrion-git-askpass"
-          umask 077
-          cat > "$askpass" <<'ASKPASS'
-          #!/bin/sh
-          case "$1" in
-            *Username*) printf '%s' "$MIRROR_USERNAME" ;;
-            *Password*) printf '%s' "$MIRROR_TOKEN" ;;
-            *) exit 1 ;;
-          esac
-          ASKPASS
-          chmod 700 "$askpass"
-          export GIT_ASKPASS="$askpass"
-          export GIT_TERMINAL_PROMPT=0
-
-          # Normal pushes are deliberately used: no --mirror, --force, or deletion.
+          trap 'rm -f "$MIRROR_CREDENTIALS"' EXIT
           git push "$MIRROR_URL" 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
 
       - name: Verify every canonical branch and tag exists at the same object ID
         env:
-          MIRROR_URL: ${{ secrets.CODEBERG_MIRROR_URL }}
-          MIRROR_USERNAME: ${{ secrets.CODEBERG_USERNAME }}
-          MIRROR_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+          GIT_TERMINAL_PROMPT: "0"
         run: |
           set -eu
-          askpass="$RUNNER_TEMP/astrion-git-askpass"
-          test -x "$askpass"
-          export GIT_ASKPASS="$askpass"
-          export GIT_TERMINAL_PROMPT=0
+          trap 'rm -f "$MIRROR_CREDENTIALS"' EXIT
           remote_refs="$RUNNER_TEMP/astrion-mirror-refs"
-          git ls-remote "$MIRROR_URL" > "$remote_refs"
+          git ls-remote --heads --tags "$MIRROR_URL" > "$remote_refs"
           while read -r expected ref; do
             actual="$(awk -v wanted="$ref" '$2 == wanted {print $1; exit}' "$remote_refs")"
             if [ "$actual" != "$expected" ]; then
@@ -87,4 +67,4 @@ jobs:
           done <<EOF
           $(git for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags)
           EOF
-          echo "Verified all canonical branches and tags against the independent mirror."
+          echo "Verified all canonical branches and tags against the independent GitLab mirror."
