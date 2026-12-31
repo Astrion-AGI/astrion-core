@@ -49,6 +49,38 @@ test("sends the YouTube URL as video file data to Gemini and returns model-attes
   assert.equal(result.billing, "not_verified");
 });
 
+test("retries one transient Gemini 503 and returns the video report", async () => {
+  let calls = 0;
+  const result = await requestGeminiYoutubeAnalysis({
+    targetUrl: url,
+    env,
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) return { ok: false, status: 503 };
+      return {
+        ok: true,
+        async json() {
+          return {
+            modelVersion: "gemini-test",
+            candidates: [{ content: { parts: [{ text: JSON.stringify({
+              title: "Recovered test video",
+              summary: "The video was analyzed after one transient provider outage.",
+              keyMoments: [{ timestamp: "00:00:05", observation: "A car accelerates.", category: "action" }],
+              scenes: [],
+              spokenContent: [],
+              notableDetails: [],
+              limitations: []
+            }) }] } }]
+          };
+        }
+      };
+    }
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.analysis.title, "Recovered test video");
+});
+
 test("does not call Gemini when free-tier confirmation is absent", async () => {
   let called = false;
   const result = await requestGeminiYoutubeAnalysis({
