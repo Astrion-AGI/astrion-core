@@ -178,6 +178,63 @@ test("sends six labeled visual evidence frames only through a confirmed free mod
 });
 
 
+
+test("Groq Vision provides an independently gated free-tier frame-analysis route", async () => {
+  let request = null;
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible video evidence and distinguish observation from inference.",
+    frames: [{
+      dataUrl: "data:image/jpeg;base64,AA==",
+      videoUrl: "https://www.youtube.com/watch?v=abcDEF12345",
+      videoTitle: "Public racing footage",
+      timeSeconds: 12.5,
+      sha256: "d".repeat(64)
+    }],
+    env: {
+      ASTRION_GROQ_VISION_API_KEY: "groq-test-key",
+      ASTRION_GROQ_FREE_TIER_CONFIRMED: "true",
+      ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false"
+    },
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { choices: [{ message: { content: JSON.stringify({
+            summary: "A vehicle is visible on a paved circuit.",
+            visualObservations: ["A vehicle is visible on a paved circuit."],
+            gameplayObservations: [],
+            originalDesignLessons: [],
+            tasks: []
+          }) } }] };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.provider, "groq");
+  assert.equal(result.mode, "frames_and_transcript");
+  assert.equal(request.url, "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(request.options.headers.authorization, "Bearer groq-test-key");
+  const payload = JSON.parse(request.options.body);
+  assert.equal(payload.model, "meta-llama/llama-4-scout-17b-16e-instruct");
+  assert.equal(payload.messages[1].content.filter(part => part.type === "image_url").length, 1);
+  assert.match(payload.messages[1].content[1].text, /SHA-256 d{64}/);
+});
+
+test("Groq Vision is never called without explicit free-tier confirmation", async () => {
+  let calls = 0;
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible evidence.",
+    frames: [{ dataUrl: "data:image/jpeg;base64,AA==", timeSeconds: 1 }],
+    env: { ASTRION_GROQ_VISION_API_KEY: "groq-test-key", ASTRION_GROQ_FREE_TIER_CONFIRMED: "false" },
+    fetchImpl: async () => { calls++; throw new Error("unexpected provider call"); }
+  });
+  assert.equal(result.status, "not_configured");
+  assert.equal(calls, 0);
+});
+
 const cloudflareVisionEnv = {
   ASTRION_OPENROUTER_API_KEY: "openrouter-test-key",
   ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
