@@ -21,7 +21,7 @@ permissions:
 jobs:
   groq-free-vision:
     runs-on: ubuntu-24.04
-    timeout-minutes: 4
+    timeout-minutes: 6
     defaults:
       run:
         working-directory: evo/browser-agent
@@ -34,8 +34,11 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
-      - name: Verify FFmpeg is available
-        run: ffmpeg -version
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version
       - name: Download and extract three timestamped frames from CC0 racing video
         run: |
           set -euo pipefail
