@@ -26,12 +26,10 @@ export function createCloudShellRuntime({ root, execFileImpl = execFileDefault, 
   if (typeof root !== 'string' || !root.trim()) throw new Error('A repository root is required.');
   const childEnv = safeEnv(env);
   let resolvedRoot;
-
   async function getRoot() {
     if (!resolvedRoot) resolvedRoot = await realpath(path.resolve(root));
     return resolvedRoot;
   }
-
   async function run(program, args, timeout = 20_000) {
     const cwd = await getRoot();
     const result = await execFileImpl(program, args, {
@@ -39,18 +37,14 @@ export function createCloudShellRuntime({ root, execFileImpl = execFileDefault, 
     });
     return String(result?.stdout || '') + String(result?.stderr || '');
   }
-
   return Object.freeze({
     async inspect() {
       const cwd = await getRoot();
       const top = (await run('git', ['rev-parse', '--show-toplevel'])).trim();
       if (path.resolve(top) !== cwd) throw new Error('Configured directory is not the Git repository root.');
       const [branch, commit, status, node, npm] = await Promise.all([
-        run('git', ['branch', '--show-current']),
-        run('git', ['rev-parse', 'HEAD']),
-        run('git', ['status', '--porcelain', '--branch']),
-        run('node', ['--version']),
-        run('npm', ['--version'])
+        run('git', ['branch', '--show-current']), run('git', ['rev-parse', 'HEAD']),
+        run('git', ['status', '--porcelain', '--branch']), run('node', ['--version']), run('npm', ['--version'])
       ]);
       return {
         repositoryRoot: cwd, branch: branch.trim(), commit: commit.trim(),
@@ -61,6 +55,13 @@ export function createCloudShellRuntime({ root, execFileImpl = execFileDefault, 
     },
     async runTask(taskId) {
       if (!Object.hasOwn(TASKS, taskId)) throw new Error('Unsupported Cloud Shell task.');
+      if (taskId === 'recovery_check') {
+        const cwd = await getRoot();
+        const top = (await run('git', ['rev-parse', '--show-toplevel'])).trim();
+        if (path.resolve(top) !== cwd) throw new Error('Configured directory is not the Git repository root.');
+        const status = (await run('git', ['status', '--porcelain', '--branch'])).trim();
+        if (status.split('\n').filter(Boolean).length > 1) throw new Error('Recovery check blocked: working tree is not clean.');
+      }
       const results = [];
       for (const [program, args] of TASKS[taskId]) {
         const output = await run(program, args, taskId === 'browser_agent_tests' ? 180_000 : 30_000);
@@ -74,5 +75,4 @@ export function createCloudShellRuntime({ root, execFileImpl = execFileDefault, 
     }
   });
 }
-
 export const CLOUD_SHELL_TASK_IDS = Object.freeze(Object.keys(TASKS));
