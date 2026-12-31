@@ -416,12 +416,12 @@ test("marks incomplete YouTube metadata without claiming playback or frame evide
   assert.equal(result.analysis.status, "insufficient_media");
 });
 
-test("caption redirects stay within YouTube or Twitch platform domains", () => {
+test("caption redirects stay within supported video platform domains", () => {
   assert.equal(isAllowedCaptionRedirect("www.youtube.com", "youtube.com"), true);
   assert.equal(isAllowedCaptionRedirect("youtube.com", "www.youtube.com"), true);
   assert.equal(isAllowedCaptionRedirect("youtube.com", "googlevideo.com"), false);
   assert.equal(isAllowedCaptionRedirect("www.twitch.tv", "static-cdn.jtvnw.net"), true);
-  assert.equal(isAllowedCaptionRedirect("clips.twitch.tv", "usher.ttvnw.net"), true);
+  assert.equal(isAllowedCaptionRedirect("clips.twitch.tv", "usher.ttvnw.net"), true);\n  assert.equal(isAllowedCaptionRedirect("player.vimeo.com", "vimeo.com"), true);\n  assert.equal(isAllowedCaptionRedirect("vimeo.com", "player.vimeo.com"), true);\n  assert.equal(isAllowedCaptionRedirect("vimeo.com", "vimeocdn.com"), false);
   assert.equal(isAllowedCaptionRedirect("media.example.org", "media.example.org"), false);
   assert.equal(isAllowedCaptionRedirect("media.example.org", "evil.example.org"), false);
 });
