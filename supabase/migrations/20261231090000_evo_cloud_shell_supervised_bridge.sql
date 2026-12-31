@@ -7,6 +7,49 @@ create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 grant usage on schema private to service_role;
 
+-- Resolve pgcrypto's installed schema from pg_extension instead of assuming
+-- whether a Supabase or plain PostgreSQL test instance installed it in public.
+create or replace function private.evo_cloud_shell_hash(p_value text)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $function$
+declare crypto_schema name; result_hash text;
+begin
+  select n.nspname into crypto_schema
+  from pg_extension e join pg_namespace n on n.oid = e.extnamespace
+  where e.extname = 'pgcrypto';
+  if crypto_schema is null then raise exception 'pgcrypto extension is required.'; end if;
+  execute format('select encode(%I.digest(convert_to($1, ''UTF8''), ''sha256''), ''hex'')', crypto_schema)
+    into result_hash using p_value;
+  return result_hash;
+end;
+$function$;
+
+create or replace function private.evo_cloud_shell_random_token()
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = pg_catalog
+as $function$
+declare crypto_schema name; result_token text;
+begin
+  select n.nspname into crypto_schema
+  from pg_extension e join pg_namespace n on n.oid = e.extnamespace
+  where e.extname = 'pgcrypto';
+  if crypto_schema is null then raise exception 'pgcrypto extension is required.'; end if;
+  execute format('select encode(%I.gen_random_bytes(32), ''hex'')', crypto_schema)
+    into result_token;
+  return result_token;
+end;
+$function$;
+
+revoke all on function private.evo_cloud_shell_hash(text) from public, anon, authenticated;
+revoke all on function private.evo_cloud_shell_random_token() from public, anon, authenticated;
+
 create table if not exists private.evo_cloud_shell_pairings (
   code_hash text primary key check (code_hash ~ '^[a-f0-9]{64}$'),
   owner_id uuid not null references auth.users(id) on delete cascade,
@@ -102,7 +145,7 @@ as $function$
 declare
   pairing_owner uuid;
   new_device_id uuid := gen_random_uuid();
-  raw_token text := encode(extensions.gen_random_bytes(32), 'hex');
+  raw_token text := private.evo_cloud_shell_random_token();
   safe_name text := coalesce(nullif(trim(p_device_name), ''), 'cloud-shell');
 begin
   if p_pairing_code is null or p_pairing_code !~ '^[a-f0-9]{48}$' then
@@ -113,7 +156,7 @@ begin
   end if;
   select owner_id into pairing_owner
   from private.evo_cloud_shell_pairings
-  where code_hash = encode(extensions.digest(convert_to(p_pairing_code, 'UTF8'), 'sha256'), 'hex')
+  where code_hash = private.evo_cloud_shell_hash(p_pairing_code)
     and consumed_at is null and expires_at > now()
   for update;
   if pairing_owner is null then
@@ -125,7 +168,7 @@ begin
     and consumed_at is null;
   insert into private.evo_cloud_shell_devices(id, owner_id, device_name, token_hash, token_expires_at)
   values (new_device_id, pairing_owner, safe_name,
-    encode(extensions.digest(convert_to(raw_token, 'UTF8'), 'sha256'), 'hex'),
+    private.evo_cloud_shell_hash(raw_token),
     now() + interval '30 days');
   return jsonb_build_object('device_id', new_device_id, 'device_token', raw_token,
     'token_expires_at', now() + interval '30 days');
@@ -241,7 +284,7 @@ begin
   update private.evo_cloud_shell_devices
   set last_seen_at = now(), last_status = p_status,
     last_details = p_details, token_expires_at = now() + interval '30 days'
-  where token_hash = encode(extensions.digest(convert_to(p_device_token, 'UTF8'), 'sha256'), 'hex')
+  where token_hash = private.evo_cloud_shell_hash(p_device_token)
     and revoked_at is null and token_expires_at > now();
   get diagnostics changed = row_count;
   return changed = 1;
