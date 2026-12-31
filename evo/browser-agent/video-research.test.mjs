@@ -436,7 +436,7 @@ test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with f
     assert.equal(body.task, "caption");
     assert.equal(body.caption_length, "normal");
     assert.match(body.image, /^data:image\//);
-    assert.match(body.question, /Do not infer speed/);
+    assert.equal(body.question, undefined, "caption mode uses the model's native caption contract");
   }
 });
 
@@ -518,7 +518,7 @@ test("Cloudflare can run when OpenRouter is not configured, but still requires i
       assert.match(url, /api\.cloudflare\.com/);
       const body = JSON.parse(options.body);
       assert.equal(body.task, "caption");
-    assert.equal(body.caption_length, "normal");
+      assert.equal(body.caption_length, "normal");
       return { ok: true, status: 200, async json() { return { success: true, result: { caption: "A vehicle is visible on a race track." } }; } };
     }
   });
