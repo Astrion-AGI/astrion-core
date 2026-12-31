@@ -33,7 +33,7 @@ jobs:
             .github/workflows/evo-codespace-regenerate-session.yml \
             .github/workflows/evo-emergency-log-cleanup.yml \
             .github/workflows/evo-create-browser-codespace.yml \
-            .github/workflows/evo-gemini-video-analysis-smoke.yml \\
+            .github/workflows/evo-gemini-video-analysis-smoke.yml \
             .github/workflows/independent-git-mirror.yml
   supabase-api-smoke-test:
     name: Supabase API smoke test
