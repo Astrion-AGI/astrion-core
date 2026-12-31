@@ -23,7 +23,7 @@ on:
         description: Public YouTube, Twitch, Vimeo or Dailymotion video URL to test
         required: false
         type: string
-        default: https://www.youtube.com/watch?v=ZieW_OSkuiQ
+        default: https://www.dailymotion.com/video/xbxj4de
 
 permissions:
   contents: read
@@ -56,7 +56,7 @@ jobs:
         run: node --test gemini-video-analysis.test.mjs video-research.test.mjs video-research-session.test.mjs
       - name: Test live YouTube, Twitch, Vimeo and Dailymotion playback
         env:
-          ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.youtube.com/watch?v=ZieW_OSkuiQ' }}
+          ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.dailymotion.com/video/xbxj4de' }}
           ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: ${{ github.event_name != 'workflow_dispatch' }}
           ASTRION_OPENROUTER_API_KEY: ${{ secrets.ASTRION_OPENROUTER_API_KEY || secrets.OPENROUTER_API_KEY }}
           ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED }}
