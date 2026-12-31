@@ -257,8 +257,8 @@ export function validateControlCommand(row) {
     if (payload.maxVideos !== undefined && (!Number.isInteger(payload.maxVideos) || payload.maxVideos < 1 || payload.maxVideos > 2)) {
       throw new Error("video_research maxVideos must be 1 or 2.");
     }
-    if (payload.watchSeconds !== undefined && (!Number.isInteger(payload.watchSeconds) || payload.watchSeconds < 5 || payload.watchSeconds > 180)) {
-      throw new Error("video_research watchSeconds must be an integer from 5 to 180.");
+    if (payload.watchSeconds !== undefined && (!Number.isInteger(payload.watchSeconds) || payload.watchSeconds < 5 || payload.watchSeconds > 120)) {
+      throw new Error("video_research watchSeconds must be an integer from 5 to 120.");
     }
     let frameEvidence;
     if (payload.frameEvidence !== undefined) {
