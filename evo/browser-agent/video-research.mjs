@@ -262,10 +262,10 @@ export async function requestFreeSpeechTranscription({
       audioBase64.length > 34_000_000) {
     return { status: "invalid_audio", provider: "groq_free", transcript: null, message: "Audio must be a bounded base64-encoded media chunk." };
   }
-  const allowedMimeTypes = new Set(["audio/webm", "audio/mp4", "audio/mpeg", "audio/wav", "audio/ogg", "audio/flac", "audio/mp4"]);
+  const allowedMimeTypes = new Set(["audio/webm", "audio/mp4", "audio/mpeg", "audio/wav", "audio/ogg", "audio/flac", "video/webm", "video/mp4"]);
   const cleanMimeType = String(mimeType || "").split(";")[0].toLowerCase();
   if (!allowedMimeTypes.has(cleanMimeType)) {
-    return { status: "unsupported_audio", provider: "groq_free", transcript: null, message: "Only WebM, MP4/M4A, MP3, WAV, OGG or FLAC audio is accepted." };
+    return { status: "unsupported_audio", provider: "groq_free", transcript: null, message: "Only supported WebM/MP4 video containers or WebM, MP4/M4A, MP3, WAV, OGG or FLAC audio is accepted." };
   }
   const offset = Number(timeOffsetSeconds);
   const duration = Number(durationSeconds);
