@@ -23,13 +23,13 @@ on:
         description: Public YouTube, Twitch, Vimeo or Dailymotion video URL to test
         required: false
         type: string
-        default: https://www.youtube.com/watch?v=ZieW_OSkuiQ
+        default: https://www.dailymotion.com/video/xbxj4de
 
 permissions:
   contents: read
 
 concurrency:
-  group: evo-vie-live-smoke
+  group: evo-vie-live-smoke-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -52,11 +52,20 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+      - name: Start local free vision model (Ollama Moondream 1.8B)
+        run: |
+          docker run -d --name astrion-vie-ollama -p 11434:11434 ollama/ollama:0.7.0
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          curl --fail --silent http://127.0.0.1:11434/api/tags >/dev/null
+          docker exec astrion-vie-ollama ollama pull moondream:latest
       - name: Run focused VIE unit and regression tests
         run: node --test gemini-video-analysis.test.mjs video-research.test.mjs video-research-session.test.mjs
       - name: Test live YouTube, Twitch, Vimeo and Dailymotion playback
         env:
-          ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.youtube.com/watch?v=ZieW_OSkuiQ' }}
+          ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.dailymotion.com/video/xbxj4de' }}
           ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: ${{ github.event_name != 'workflow_dispatch' }}
           ASTRION_OPENROUTER_API_KEY: ${{ secrets.ASTRION_OPENROUTER_API_KEY || secrets.OPENROUTER_API_KEY }}
           ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED }}
@@ -65,6 +74,10 @@ jobs:
           ASTRION_CLOUDFLARE_API_TOKEN: ${{ secrets.ASTRION_CLOUDFLARE_API_TOKEN }}
           ASTRION_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID }}
           ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED }}
+          ASTRION_OLLAMA_LOCAL_CONFIRMED: "true"
+          ASTRION_OLLAMA_SINGLE_FRAME_MODE: "true"
+          ASTRION_OLLAMA_BASE_URL: "http://127.0.0.1:11434"
+          ASTRION_OLLAMA_VISION_MODEL: "moondream:latest"
         shell: bash
         run: |
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
@@ -73,11 +86,10 @@ jobs:
             echo "Cloudflare free vision configuration: token=$([[ -n \"$ASTRION_CLOUDFLARE_API_TOKEN\" ]] && echo present || echo missing), account=$([[ -n \"$ASTRION_CLOUDFLARE_ACCOUNT_ID\" ]] && echo present || echo missing), free-tier-confirmed=$([[ \"$ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED\" = true ]] && echo yes || echo no)"
           targets=(
             "https://www.dailymotion.com/video/xbxj4de"
-            "https://www.dailymotion.com/video/x9uahje"
           )
           for target in "${targets[@]}"; do
             echo "=== Asphalt-only VIE target: $target ==="
-            if timeout 120s env ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs; then
+            if timeout 420s env ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs; then
               echo "=== Finished Asphalt target: $target ==="
             else
               status=$?

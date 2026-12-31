@@ -497,6 +497,19 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       }, "prepare-frame").catch(() => null);
       let bytes;
       try {
+        // Embedded players often append their iframe below the platform page's
+        // initial content. Use DOM scrolling rather than Playwright's
+        // scrollIntoViewIfNeeded: the latter waits for a playing video to become
+        // visually stable, which can never happen while frames are advancing.
+        await locator.evaluate(video => video.scrollIntoView({
+          behavior: "instant", block: "center", inline: "center"
+        }), "scroll-video").catch(() => {});
+        if (playerFrame && playerFrame !== page.mainFrame?.()) {
+          const iframeElement = await playerFrame.frameElement?.().catch(() => null);
+          await iframeElement?.evaluate(element => element.scrollIntoView({
+            behavior: "instant", block: "center", inline: "center"
+          })).catch(() => {});
+        }
         const bounds = await locator.boundingBox({ timeout: 2500 }).catch(() => null);
         if (!bounds || bounds.width < 1 || bounds.height < 1) throw new Error("video element has no visible capture bounds");
         const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })).catch(() => null);
