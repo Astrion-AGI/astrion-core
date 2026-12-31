@@ -373,7 +373,8 @@ async function analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalS
             { role: "user", content }
           ],
           response_format: { type: "json_object" },
-          max_completion_tokens: 2048,
+          max_completion_tokens: 512,
+          reasoning_effort: "none",
           temperature: 0.2,
           stream: false
         }),
