@@ -1,3 +1,7 @@
+-- Ensure pgcrypto is available in a predictable extension schema on fresh PostgreSQL test stacks.
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+
 -- Owner-paired, pull-based Cloud Shell lane.
 -- Cloud Shell uses only the public Supabase key plus a one-time pairing code;
 -- its durable device token is stored hashed here and locally with mode 0600.
@@ -164,7 +168,7 @@ begin
   end if;
   update private.evo_cloud_shell_pairings
   set consumed_at = now()
-  where code_hash = encode(extensions.digest(convert_to(p_pairing_code, 'UTF8'), 'sha256'), 'hex')
+  where code_hash = private.evo_cloud_shell_hash(p_pairing_code)
     and consumed_at is null;
   insert into private.evo_cloud_shell_devices(id, owner_id, device_name, token_hash, token_expires_at)
   values (new_device_id, pairing_owner, safe_name,
@@ -301,7 +305,7 @@ declare device_row private.evo_cloud_shell_devices%rowtype; task_row jsonb; targ
 begin
   if p_device_token is null or p_device_token !~ '^[a-f0-9]{64}$' then return null; end if;
   select * into device_row from private.evo_cloud_shell_devices
-  where token_hash = encode(extensions.digest(convert_to(p_device_token, 'UTF8'), 'sha256'), 'hex')
+  where token_hash = private.evo_cloud_shell_hash(p_device_token)
     and revoked_at is null and token_expires_at > now()
   for update;
   if not found then return null; end if;
