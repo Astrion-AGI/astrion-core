@@ -325,7 +325,9 @@ async function analyzeLocalVideoFile() {
   button.disabled = true; $("localVideoGallery").replaceChildren();
   $("localVideoStatus").textContent = "Decoding the local video and extracting six real frames…";
   try {
-    const audioPromise = $("localVideoTranscribeAudio").checked\n      ? transcribeLocalVideoAudio(file).catch(error => ({ status: "error", chunks: [], message: error.message || String(error) }))\n      : Promise.resolve({ status: "not_requested", chunks: [], message: "Speech transcription was not selected; no audio was sent." });
+    const audioPromise = $("localVideoTranscribeAudio").checked
+      ? transcribeLocalVideoAudio(file).catch(error => ({ status: "error", chunks: [], message: error.message || String(error) }))
+      : Promise.resolve({ status: "not_requested", chunks: [], message: "Speech transcription was not selected; no audio was sent." });
     const frames = await extractLocalVideoEvidence(file);
     renderLocalEvidence(frames);
     $("localVideoStatus").textContent = "Six frames extracted. Sending only compressed frame evidence to VIE…";
