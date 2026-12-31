@@ -314,6 +314,36 @@ test("local Ollama rejects a frame when its independent caption is empty", async
   assert.equal(result.status, "invalid_model_output");
   assert.equal(result.analysis, null);
 });
+test("local Ollama captions every frame independently and preserves provenance", async () => {
+  const requests = [];
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible racing-game evidence.",
+    frames: [
+      { dataUrl: "data:image/jpeg;base64,AA==", videoUrl: "https://www.dailymotion.com/video/xbxj4de", videoTitle: "Asphalt Legends", timeSeconds: 1.5, sha256: "a".repeat(64) },
+      { dataUrl: "data:image/jpeg;base64,Qg==", videoUrl: "https://www.dailymotion.com/video/xbxj4de", videoTitle: "Asphalt Legends", timeSeconds: 4.5, sha256: "b".repeat(64) }
+    ],
+    env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true" },
+    fetchImpl: async (_url, options) => {
+      requests.push(JSON.parse(options.body));
+      return {
+        ok: true,
+        async json() {
+          return { message: { content: requests.length === 1
+            ? "A blue sports car is centered on a paved desert circuit."
+            : "A racing vehicle approaches a bend with a small HUD visible." } };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.mode, "frames_only_ollama_per_frame");
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests.map(item => item.messages[0].images.length), [1, 1]);
+  assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0, 1]);
+  assert.match(result.analysis.visualObservations[0], /SHA-256 a{64}/);
+  assert.match(result.analysis.visualObservations[1], /SHA-256 b{64}/);
+});
+
 test("local Ollama requires explicit enablement and rejects non-loopback endpoints", async () => {
   let calls = 0;
   const disabled = await requestFreeVisionAnalysis({
