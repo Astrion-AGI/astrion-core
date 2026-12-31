@@ -165,14 +165,14 @@ begin
   update private.evo_cloud_shell_devices set revoked_at = coalesce(revoked_at, now()), last_status = 'stopped'
   where id = p_device_id and owner_id = caller and revoked_at is null;
   get diagnostics changed = row_count;
-  update private.evo_cloud_shell_tasks set status = 'cancelled', lease_token = null,
-    lease_expires_at = null, completed_at = now(), error = 'Cloud Shell device was revoked.'
-  where device_id = p_device_id and owner_id = caller and status in ('queued','running');
+  with cancelled as (
+    update private.evo_cloud_shell_tasks set status = 'cancelled', lease_token = null,
+      lease_expires_at = null, completed_at = now(), error = 'Cloud Shell device was revoked.'
+    where device_id = p_device_id and owner_id = caller and status in ('queued','running')
+    returning id, device_id
+  )
   insert into private.evo_cloud_shell_task_events(task_id, device_id, event_type, details)
-  select id, device_id, 'device_revoked', '{}'::jsonb
-  from private.evo_cloud_shell_tasks where device_id = p_device_id and owner_id = caller
-    and status = 'cancelled' and error = 'Cloud Shell device was revoked.'
-    and completed_at >= now() - interval '1 minute';
+  select id, device_id, 'device_revoked', '{}'::jsonb from cancelled;
   return changed = 1;
 end;
 $function$;
@@ -235,7 +235,7 @@ as $function$
 declare changed integer;
 begin
   if p_device_token is null or p_device_token !~ '^[a-f0-9]{64}$'
-    or p_status <> all(array['online','idle','running','stopped','error']::text[])
+    or p_status is null or p_status <> all(array['online','idle','running','stopped','error']::text[])
     or p_details is null or jsonb_typeof(p_details) <> 'object'
     or octet_length(p_details::text) > 1500 then return false; end if;
   update private.evo_cloud_shell_devices
@@ -262,11 +262,16 @@ begin
     and revoked_at is null and token_expires_at > now()
   for update;
   if not found then return null; end if;
-  update private.evo_cloud_shell_devices set last_seen_at = now(), last_status = 'online'
+  update private.evo_cloud_shell_devices set last_seen_at = now(), last_status = 'running'
     where id = device_row.id;
-  update private.evo_cloud_shell_tasks set status = 'failed', lease_token = null,
-    lease_expires_at = null, completed_at = now(), error = 'Cloud Shell task lease expired; task was not replayed.'
-  where device_id = device_row.id and status = 'running' and lease_expires_at < now();
+  with expired as (
+    update private.evo_cloud_shell_tasks set status = 'failed', lease_token = null,
+      lease_expires_at = null, completed_at = now(), error = 'Cloud Shell task lease expired; task was not replayed.'
+    where device_id = device_row.id and status = 'running' and lease_expires_at < now()
+    returning id, device_id
+  )
+  insert into private.evo_cloud_shell_task_events(task_id, device_id, event_type, details)
+  select id, device_id, 'lease_expired', '{}'::jsonb from expired;
   if exists(select 1 from private.evo_cloud_shell_tasks where device_id = device_row.id
       and status = 'running' and lease_expires_at >= now()) then return null; end if;
   select id into target_id from private.evo_cloud_shell_tasks
