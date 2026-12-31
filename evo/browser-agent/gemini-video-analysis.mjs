@@ -1,6 +1,23 @@
 import { parseVideoTarget } from "./video-research.mjs";
 
 const MAX_RESPONSE_CHARS = 24_000;
+const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 500, 502, 503, 504]);
+
+function retryDelayMs(response) {
+  const header = response?.headers?.get?.("retry-after");
+  if (header) {
+    const seconds = Number(header);
+    const delay = Number.isFinite(seconds)
+      ? seconds * 1000
+      : Math.max(0, Date.parse(header) - Date.now());
+    return Number.isFinite(delay) && delay >= 0 && delay <= 5000 ? Math.max(250, delay) : null;
+  }
+  return 1000;
+}
+
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
 
 function clean(value, max = 800) {
   return typeof value === "string"
@@ -50,7 +67,8 @@ export async function requestGeminiYoutubeAnalysis({
   targetUrl,
   query = "",
   env = process.env,
-  fetchImpl = fetch
+  fetchImpl = fetch,
+  sleepImpl = wait
 } = {}) {
   const target = parseVideoTarget(String(targetUrl || ""));
   if (!target || target.platform !== "youtube" || target.kind !== "video") {
@@ -77,29 +95,46 @@ export async function requestGeminiYoutubeAnalysis({
     "Research question: " + clean(query, 700)
   ].join("\n");
   const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+  const requestOptions = {
+    method: "POST",
+    headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [
+        { fileData: { mimeType: "video/mp4", fileUri: target.canonicalUrl } },
+        { text: instruction }
+      ] }],
+      generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 5000 }
+    }),
+    signal: AbortSignal.timeout(180000)
+  };
   let response;
-  try {
-    response = await fetchImpl(endpoint, {
-      method: "POST",
-      headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [
-          { fileData: { mimeType: "video/mp4", fileUri: target.canonicalUrl } },
-          { text: instruction }
-        ] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 5000 }
-      }),
-      signal: AbortSignal.timeout(180000)
-    });
-  } catch (error) {
-    const timeout = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-    return { status: timeout ? "provider_timeout" : "provider_unavailable", analysis: null, message: timeout ? "Gemini video analysis exceeded the 180-second request window. No fallback provider was called." : "Gemini could not be reached. No fallback provider was called." };
+  let attempts = 0;
+  for (; attempts < 2; attempts++) {
+    try {
+      response = await fetchImpl(endpoint, requestOptions);
+    } catch (error) {
+      const timeout = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+      return {
+        status: timeout ? "provider_timeout" : "provider_unavailable",
+        analysis: null,
+        attempts: attempts + 1,
+        message: timeout ? "Gemini video analysis exceeded the 180-second request window. No fallback provider was called." : "Gemini could not be reached. No fallback provider was called."
+      };
+    }
+    if (response.ok) break;
+    const retryable = RETRYABLE_HTTP_STATUSES.has(response.status) ||
+      (response.status === 429 && response.headers?.get?.("retry-after"));
+    if (!retryable || attempts > 0) break;
+    const delay = retryDelayMs(response);
+    if (delay === null) break;
+    await sleepImpl(delay);
   }
-  if (!response.ok) {
+  if (!response?.ok) {
     return {
-      status: response.status === 429 ? "quota_limited" : response.status === 403 ? "access_denied" : "provider_unavailable",
+      status: response?.status === 429 ? "quota_limited" : response?.status === 403 ? "access_denied" : "provider_unavailable",
       analysis: null,
-      message: "Gemini video request failed with HTTP " + response.status + ". No paid fallback provider was called."
+      attempts: attempts + 1,
+      message: "Gemini video request failed with HTTP " + (response?.status || "unknown") + " after " + (attempts + 1) + " attempt(s). No paid fallback provider was called."
     };
   }
   let payload;
@@ -116,6 +151,7 @@ export async function requestGeminiYoutubeAnalysis({
   if (!analysis) return { status: "invalid_model_output", analysis: null, message: "Gemini's response did not match the required video-report schema." };
   return {
     status: "analyzed",
+    attempts: attempts + 1,
     source: "gemini_youtube_url",
     sourceUrl: target.canonicalUrl,
     provider: "gemini",
