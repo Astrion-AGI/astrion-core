@@ -137,6 +137,7 @@ test("rejects malformed, undersized, paused and dimensionless frame screenshots"
   assert.equal(isPlausibleDecodedVideoFrame(validBytes.subarray(0, 80), validState), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, paused: true }), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, width: 0 }), false);
+  assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, width: 16, height: 9 }), true);
   assert.equal(isPlausibleDecodedVideoFrame(jpegWithDimensions(24, 180), validState), false);
   assert.equal(isPlausibleDecodedVideoFrame(jpegWithDimensions(320, 24), validState), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, readyState: 1 }), false);
