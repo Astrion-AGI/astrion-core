@@ -5,7 +5,7 @@
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
-grant usage on schema private to service_role;
+grant usage on schema private to authenticated, service_role;
 
 -- Resolve pgcrypto's installed schema from pg_extension instead of assuming
 -- whether a Supabase or plain PostgreSQL test instance installed it in public.
@@ -14,7 +14,7 @@ returns text
 language plpgsql
 stable
 security definer
-set search_path = pg_catalog
+set search_path = ''
 as $function$
 declare crypto_schema name; result_hash text;
 begin
@@ -33,7 +33,7 @@ returns text
 language plpgsql
 volatile
 security definer
-set search_path = pg_catalog
+set search_path = ''
 as $function$
 declare crypto_schema name; result_token text;
 begin
@@ -116,7 +116,7 @@ create or replace function public.evo_cloud_shell_create_pairing(p_code_hash tex
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog
+set search_path = ''
 as $function$
 declare
   caller uuid := auth.uid();
@@ -140,7 +140,7 @@ create or replace function public.evo_cloud_shell_pair_device(p_pairing_code tex
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog
+set search_path = ''
 as $function$
 declare
   pairing_owner uuid;
@@ -179,7 +179,7 @@ create or replace function public.evo_cloud_shell_list_devices()
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog
+set search_path = ''
 as $function$
 declare caller uuid := auth.uid();
 begin
@@ -198,7 +198,7 @@ create or replace function public.evo_cloud_shell_revoke_device(p_device_id uuid
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog
+set search_path = ''
 as $function$
 declare caller uuid := auth.uid(); changed integer;
 begin
@@ -224,7 +224,7 @@ create or replace function public.evo_cloud_shell_enqueue_task(p_device_id uuid,
 returns uuid
 language plpgsql
 security definer
-set search_path = pg_catalog
+set search_path = ''
 as $function$
 declare caller uuid := auth.uid(); new_id uuid;
 begin
@@ -250,7 +250,7 @@ create or replace function public.evo_cloud_shell_get_task(p_task_id uuid)
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog
+set search_path = ''
 as $function$
 declare caller uuid := auth.uid(); result_row jsonb;
 begin
@@ -273,7 +273,7 @@ create or replace function public.evo_cloud_shell_device_heartbeat(
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog
+set search_path = ''
 as $function$
 declare changed integer;
 begin
@@ -295,7 +295,7 @@ create or replace function public.evo_cloud_shell_claim_task(p_device_token text
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog
+set search_path = ''
 as $function$
 declare device_row private.evo_cloud_shell_devices%rowtype; task_row jsonb; target_id uuid; new_lease uuid := gen_random_uuid();
 begin
@@ -338,7 +338,7 @@ create or replace function public.evo_cloud_shell_complete_task(
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog
+set search_path = ''
 as $function$
 declare device_id_value uuid; changed integer; event_name text;
 begin
