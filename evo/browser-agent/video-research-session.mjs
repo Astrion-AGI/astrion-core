@@ -401,7 +401,28 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
         ]);
       }, "frame").catch(() => null);
       if (!isVerifiedFramePresentation(frameSignal, lastPresentedFrames, lastPresentedMediaTime)) continue;
-      const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
+      const originalVideoStyle = await locator.evaluate(element => {
+        const previous = element.getAttribute("style");
+        const width = Number(element.videoWidth) || 16;
+        const height = Number(element.videoHeight) || 9;
+        const scale = Math.min(1, 640 / Math.max(width, height));
+        element.style.setProperty("width", Math.max(1, Math.round(width * scale)) + "px", "important");
+        element.style.setProperty("height", Math.max(1, Math.round(height * scale)) + "px", "important");
+        element.style.setProperty("max-width", "none", "important");
+        element.style.setProperty("object-fit", "contain", "important");
+        return previous;
+      }).catch(() => null);
+      let bytes;
+      try {
+        bytes = await locator.screenshot({ type: "jpeg", quality: 55, scale: "css", timeout: 5000 });
+      } finally {
+        if (originalVideoStyle !== null) {
+          await locator.evaluate((element, previous) => {
+            if (previous === null) element.removeAttribute("style");
+            else element.setAttribute("style", previous);
+          }, originalVideoStyle).catch(() => {});
+        }
+      }
       const afterCapture = await readState();
       const timeSeconds = Number(afterCapture?.currentTime);
       const previousFrameTime = frames.length ? frames[frames.length - 1].timeSeconds : startTime;
