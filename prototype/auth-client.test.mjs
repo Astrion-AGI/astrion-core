@@ -290,7 +290,7 @@ test("queues authenticated persistent engineering tasks and Codespaces lifecycle
 });
 
 
-test("Cloud Shell queue allows only the fixed full replica transfer task", async () => {
+test("Cloud Shell queue allows only fixed replica and pinned video research tasks", async () => {
   const calls = [];
   const client = createAuthClient({
     supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
@@ -303,4 +303,6 @@ test("Cloud Shell queue allows only the fixed full replica transfer task", async
   await assert.rejects(client.enqueueCloudShellTask("11111111-1111-4111-8111-111111111111", "bash"), /Invalid Cloud Shell/);
   assert.equal(await client.enqueueCloudShellTask("11111111-1111-4111-8111-111111111111", "full_replica_transfer"), "task-id");
   assert.equal(JSON.parse(calls[1].options.body).p_task_id, "full_replica_transfer");
+  assert.equal(await client.enqueueCloudShellTask("11111111-1111-4111-8111-111111111111", "youtube_video_research_ZieW_OSkuiQ"), "task-id");
+  assert.equal(JSON.parse(calls[2].options.body).p_task_id, "youtube_video_research_ZieW_OSkuiQ");
 });
