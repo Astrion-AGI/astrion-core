@@ -80,6 +80,9 @@ function buildOfficialVideoEmbedUrl(target, parentHost = "www.twitch.tv") {
   if (target.platform === "vimeo" && target.kind === "video") {
     return "https://player.vimeo.com/video/" + encodeURIComponent(target.id) + "?autoplay=1&muted=1&playsinline=1";
   }
+  if (target.platform === "dailymotion" && target.kind === "video") {
+    return "https://www.dailymotion.com/embed/video/" + encodeURIComponent(target.id);
+  }
   if (target.platform === "twitch" && target.kind === "vod") {
     return "https://player.twitch.tv/?video=v" + encodeURIComponent(target.id) + "&parent=" + encodeURIComponent(parentHost) + "&autoplay=true&muted=true";
   }
@@ -285,9 +288,11 @@ export function isAllowedCaptionRedirect(initialHost, finalHost) {
   const isYoutubeHost = host => host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com");
   const isTwitchHost = host => host === "twitch.tv" || host.endsWith(".twitch.tv") || host === "jtvnw.net" || host.endsWith(".jtvnw.net") || host === "ttvnw.net" || host.endsWith(".ttvnw.net");
   const isVimeoHost = host => host === "vimeo.com" || host.endsWith(".vimeo.com");
+  const isDailymotionHost = host => host === "dailymotion.com" || host.endsWith(".dailymotion.com") || host === "dai.ly";
   if (isYoutubeHost(initial)) return isYoutubeHost(final);
   if (isTwitchHost(initial)) return isTwitchHost(final);
   if (isVimeoHost(initial)) return isVimeoHost(final);
+  if (isDailymotionHost(initial)) return isDailymotionHost(final);
   return false;
 }
 
