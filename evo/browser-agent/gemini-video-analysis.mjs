@@ -78,22 +78,26 @@ export async function requestGeminiYoutubeAnalysis({
   ].join("\n");
   const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
   let response;
-  try {
-    response = await fetchImpl(endpoint, {
-      method: "POST",
-      headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [
-          { fileData: { mimeType: "video/mp4", fileUri: target.canonicalUrl } },
-          { text: instruction }
-        ] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 5000 }
-      }),
-      signal: AbortSignal.timeout(480000)
-    });
-  } catch (error) {
-    const timeout = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-    return { status: timeout ? "provider_timeout" : "provider_unavailable", analysis: null, message: timeout ? "Gemini video analysis exceeded the 480-second request window. No fallback provider was called." : "Gemini could not be reached. No fallback provider was called." };
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      response = await fetchImpl(endpoint, {
+        method: "POST",
+        headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [
+            { fileData: { mimeType: "video/mp4", fileUri: target.canonicalUrl } },
+            { text: instruction }
+          ] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 5000 }
+        }),
+        signal: AbortSignal.timeout(480000)
+      });
+      if (response.status !== 503 || attempt === 1) break;
+      await new Promise(resolve => setTimeout(resolve, 1500));
+    } catch (error) {
+      const timeout = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+      return { status: timeout ? "provider_timeout" : "provider_unavailable", analysis: null, message: timeout ? "Gemini video analysis exceeded the 480-second request window. No fallback provider was called." : "Gemini could not be reached. No paid fallback provider was called." };
+    }
   }
   if (!response.ok) {
     return {
