@@ -605,3 +605,59 @@ test("falls back to advancing media time and decoded dimensions when frame count
 test("plays a public Twitch clip and captures verified decoded frames", async () => {
   await runMockedTwitchPlayback("https://clips.twitch.tv/ExampleClipSlug", "clip");
 });
+
+
+test("finds YouTube metadata and decoded playback in a nested player frame", async () => {
+  const targetUrl = "https://www.youtube.com/watch?v=abcDEF12345";
+  const playerResponse = { videoDetails: { title: "Nested-frame racing video", lengthSeconds: "90" } };
+  const makeFrame = (signals = null) => ({
+    locator() { return { first() { return this; }, async count() { return 0; } }; },
+    async evaluate() { return signals; }
+  });
+  const placeholder = makeFrame({
+    title: "YouTube placeholder",
+    playerResponse: null,
+    bodyText: "",
+    tracks: [],
+    videoState: { duration: 0, currentTime: 0, readyState: 0, paused: true, videoWidth: 0, videoHeight: 0 }
+  });
+  const decodedPlayer = makeFrame({
+    title: "Nested-frame racing video",
+    playerResponse,
+    bodyText: "Public racing video",
+    tracks: [],
+    videoState: { duration: 90, currentTime: 3, readyState: 4, paused: false, videoWidth: 1280, videoHeight: 720 }
+  });
+  const mainFrame = makeFrame(null);
+  const page = {
+    url() { return targetUrl; },
+    async goto() { return { status: () => 200 }; },
+    async waitForTimeout() {},
+    async evaluate() {
+      return {
+        title: "YouTube", description: "", image: "", siteName: "YouTube",
+        playerResponse: null, tracks: [], bodyText: "Public video page",
+        playerErrorText: "", videoState: null
+      };
+    },
+    frames() { return [mainFrame, placeholder, decodedPlayer]; },
+    async close() {}
+  };
+  const result = await runVideoResearchSession({
+    context: { async newPage() { return page; } },
+    targetUrl,
+    maxVideos: 1,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {},
+    env: {},
+    discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
+  });
+  assert.equal(result.videos.length, 1);
+  assert.equal(result.videos[0].title, "Nested-frame racing video");
+  assert.equal(result.videos[0].durationSeconds, 90);
+  assert.equal(result.videos[0].playbackState.readyState, 4);
+  assert.equal(result.videos[0].accessStatus, "accessible");
+  assert.equal(result.videos[0].metadataStatus, undefined);
+  assert.equal(result.videos[0].frameCaptureStatus, "no_decoded_frames");
+});

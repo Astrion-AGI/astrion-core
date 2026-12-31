@@ -8,11 +8,12 @@ import {
   requestFreeVisionAnalysis
 } from "./video-research.mjs";
 import { requestGeminiYoutubeAnalysis } from "./gemini-video-analysis.mjs";
+import { extractPublicYoutubeFrames } from "./youtube-playback-adapters.mjs";
 
 async function readPageSignals(page) {
   const mainSignals = await page.evaluate(() => {
     const meta = key => document.querySelector('meta[property="' + key + '"],meta[name="' + key + '"]')?.content || "";
-    let playerResponse = window.ytInitialPlayerResponse || null;
+    let playerResponse = window.ytInitialPlayerResponse || window.__astrionVIEPlayerData || null;
     if (!playerResponse) {
       const player = document.querySelector("ytd-player");
       try { playerResponse = player?.getPlayerResponse?.() || null; } catch {}
@@ -42,8 +43,15 @@ async function readPageSignals(page) {
     };
   });
   const childSignals = [];
-  for (const frame of (page.frames?.() || []).slice(1, 25)) {
+  for (const frame of (page.frames?.() || []).slice(1, 65)) {
+    const frameUrl = (() => { try { return frame.url?.() || ""; } catch { return ""; } })();
     const child = await frame.evaluate(() => {
+      const meta = key => document.querySelector('meta[property="' + key + '"],meta[name="' + key + '"]')?.content || "";
+      let playerResponse = window.ytInitialPlayerResponse || null;
+      if (!playerResponse) {
+        const player = document.querySelector("ytd-player");
+        try { playerResponse = player?.getPlayerResponse?.() || null; } catch {}
+      }
       const video = document.querySelector("video");
       const tracks = video ? [...video.querySelectorAll("track")].map(track => ({
         src: track.src || track.getAttribute("src") || "",
@@ -51,16 +59,44 @@ async function readPageSignals(page) {
         label: track.label || ""
       })).filter(track => track.src.startsWith("https://")).slice(0, 4) : [];
       return {
+        title: document.title || meta("og:title"),
+        playerResponse: playerResponse ? { videoDetails: playerResponse.videoDetails || {}, microformat: playerResponse.microformat || {}, captions: playerResponse.captions || {} } : null,
+        bodyText: (document.body?.innerText || "").replace(/\\s+/g, " ").slice(0, 800),
         tracks,
-        videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
+        videoState: video ? {
+          duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: Number(video.readyState),
+          paused: video.paused, videoWidth: Number(video.videoWidth), videoHeight: Number(video.videoHeight),
+          networkState: Number(video.networkState)
+        } : null
       };
     }).catch(() => null);
-    if (child) childSignals.push(child);
+    if (child) childSignals.push({ ...child, frameUrl });
   }
+  const playerResponse = mainSignals.playerResponse ||
+    childSignals.find(item => item.playerResponse?.videoDetails?.title || item.playerResponse?.microformat?.playerMicroformatRenderer?.title?.simpleText)?.playerResponse || null;
+  // YouTube can expose placeholder video elements before its actual player
+  // iframe hydrates. Prefer the most decoded child video instead of allowing
+  // an earlier readyState=0 element to mask it.
+  const videoCandidates = [mainSignals.videoState, ...childSignals.map(item => item.videoState)]
+    .filter(Boolean)
+    .sort((a, b) => (Number(b.readyState) - Number(a.readyState)) ||
+      ((Number(b.videoWidth) * Number(b.videoHeight)) - (Number(a.videoWidth) * Number(a.videoHeight))) ||
+      (Number(b.currentTime) - Number(a.currentTime)));
+  const childBodyText = childSignals.map(item => item.bodyText || "").filter(Boolean).join(" ").slice(0, 1600);
   return {
     ...mainSignals,
+    playerResponse,
+    bodyText: [mainSignals.bodyText, childBodyText].filter(Boolean).join(" ").slice(0, 2400),
     tracks: [...(mainSignals.tracks || []), ...childSignals.flatMap(item => item.tracks || [])].slice(0, 8),
-    videoState: mainSignals.videoState || childSignals.find(item => item.videoState)?.videoState || null
+    videoState: videoCandidates[0] || null,
+    childFrameDiagnostics: childSignals.map(item => ({
+      frameUrl: item.frameUrl,
+      title: item.title,
+      readyState: item.videoState?.readyState ?? null,
+      videoWidth: item.videoState?.videoWidth ?? null,
+      videoHeight: item.videoState?.videoHeight ?? null,
+      playerTitle: item.playerResponse?.videoDetails?.title || item.playerResponse?.microformat?.playerMicroformatRenderer?.title?.simpleText || ""
+    }))
   };
 }
 
@@ -357,13 +393,55 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   if (maxFrames <= 0) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "not_attempted" } };
   let locator = null;
   let playerFrame = null;
+  let bestScore = -Infinity;
+  let inspectedVideos = 0;
+  // Player pages can contain hidden, unhydrated and active video elements in
+  // different nested frames. Select the decoded, visible candidate rather than
+  // allowing the first placeholder to mask the real player.
   for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 25)) {
-    const candidate = frame.locator("video").first();
-    if (await candidate.count().catch(() => 0) > 0) {
-      locator = candidate;
-      playerFrame = frame;
-      break;
+    const videoLocator = frame.locator("video");
+    let candidates = [];
+    if (typeof videoLocator.all === "function") {
+      candidates = await videoLocator.all().catch(() => []);
+    } else if (typeof videoLocator.first === "function") {
+      // Some test doubles and locator adapters expose first() but not all()
+      // or count(). Evaluate the first candidate and let its state decide;
+      // empty-frame candidates are discarded by the guarded evaluation below.
+      candidates = [videoLocator.first()];
     }
+    for (const candidate of candidates) {
+      if (++inspectedVideos > 60) break;
+      if (typeof candidate?.evaluate !== "function") continue;
+      const state = await candidate.evaluate(video => {
+        const rect = video.getBoundingClientRect();
+        const style = getComputedStyle(video);
+        const visible = style.display !== "none" && style.visibility !== "hidden" &&
+          rect.width > 1 && rect.height > 1;
+        return {
+          readyState: Number(video.readyState),
+          width: Number(video.videoWidth),
+          height: Number(video.videoHeight),
+          currentTime: Number(video.currentTime),
+          paused: Boolean(video.paused),
+          presentedFrames: Number(video.getVideoPlaybackQuality?.().totalVideoFrames || video.webkitDecodedFrameCount || 0),
+          visible,
+          area: Math.max(0, rect.width) * Math.max(0, rect.height)
+        };
+      }).catch(() => null);
+      if (!state) continue;
+      const decoded = state.readyState >= 2 && state.width > 0 && state.height > 0;
+      const score = (decoded ? 1_000_000 : 0) +
+        (state.visible ? 100_000 : 0) +
+        (!state.paused ? 10_000 : 0) +
+        Math.min(9_000, Math.max(0, Number(state.presentedFrames) || 0)) +
+        Math.min(999, Math.round(Math.max(0, Number(state.area) || 0) / 1000));
+      if (score > bestScore) {
+        bestScore = score;
+        locator = candidate;
+        playerFrame = frame;
+      }
+    }
+    if (inspectedVideos > 60) break;
   }
   if (!locator) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "video_element_missing" } };
   const readState = () => locator.evaluate(video => ({
@@ -497,6 +575,29 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       }, "prepare-frame").catch(() => null);
       let bytes;
       try {
+        // A nested player's own video locator can scroll only inside its
+        // iframe. Scroll every ancestor iframe from the outer document inward
+        // before scrolling the video itself; otherwise the page screenshot
+        // clip can remain outside the top-level viewport.
+        const ancestorFrames = [];
+        let currentFrame = playerFrame;
+        while (currentFrame && typeof currentFrame.parentFrame === "function") {
+          const parentFrame = currentFrame.parentFrame();
+          if (!parentFrame) break;
+          if (typeof currentFrame.frameElement === "function") {
+            const frameElement = await currentFrame.frameElement().catch(() => null);
+            if (frameElement) ancestorFrames.push(frameElement);
+          }
+          currentFrame = parentFrame;
+        }
+        for (const frameElement of ancestorFrames.reverse()) {
+          if (typeof frameElement.scrollIntoViewIfNeeded === "function") {
+            await frameElement.scrollIntoViewIfNeeded({ timeout: 2500 }).catch(() => {});
+          }
+        }
+        if (typeof locator.scrollIntoViewIfNeeded === "function") {
+          await locator.scrollIntoViewIfNeeded({ timeout: 2500 }).catch(() => {});
+        }
         const bounds = await locator.boundingBox({ timeout: 2500 }).catch(() => null);
         if (!bounds || bounds.width < 1 || bounds.height < 1) throw new Error("video element has no visible capture bounds");
         const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })).catch(() => null);
@@ -751,27 +852,78 @@ export async function runVideoResearchSession({
           initialSignals = await waitForDecodedVideoSignals(page, 12000);
         }
       }
-      if (target.platform === "youtube" && (platformChallengeSeen || !initialHasPlayerMetadata || !initialHasDecodedFrame)) {
-        // Use YouTube's official privacy-enhanced embed when the watch page
-        // does not hydrate a usable player. This is not a challenge bypass:
-        // verification or unavailable media remains a safe stop condition.
-        await page.close().catch(() => {});
-        const embedUrl = validateUrl(
-          "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(target.id) +
-          "?autoplay=1&mute=1&playsinline=1&controls=1&rel=0"
-        );
-        await assertPublicResolution(embedUrl.hostname);
-        page = await context.newPage();
-        guardPage(page);
-        response = await page.goto(embedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
-        finalVideoUrl = validateUrl(page.url());
-        if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) {
-          throw new Error("Privacy-enhanced YouTube embed redirected outside supported public video hosts.");
+      if (target.platform === "youtube" && platformChallengeSeen &&
+          env.ASTRION_VIE_SUPERVISED_CHALLENGE_WAIT_SECONDS) {
+        // Visible, owner-supervised browser sessions may pause for the human
+        // to complete YouTube's own verification. No automated challenge
+        // interaction or credential import is performed.
+        const supervisedWait = Math.max(0, Math.min(180,
+          Number(env.ASTRION_VIE_SUPERVISED_CHALLENGE_WAIT_SECONDS) || 0));
+        for (let elapsed = 0; elapsed < supervisedWait; elapsed += 3) {
+          await page.waitForTimeout?.(3000);
+          initialSignals = await readPageSignals(page);
+          platformChallengeSeen = botChallenge.test(initialSignals.bodyText || "");
+          if (!platformChallengeSeen && Number(initialSignals.videoState?.readyState) >= 2) break;
         }
-        await assertPublicResolution(finalVideoUrl.hostname);
-        await page.waitForTimeout?.(900);
-        initialSignals = await waitForYouTubePlayerSignals(page);
-        platformChallengeSeen = platformChallengeSeen || botChallenge.test(initialSignals.bodyText || "");
+      }
+      if (target.platform === "youtube" && (platformChallengeSeen || !initialHasPlayerMetadata || !initialHasDecodedFrame)) {
+        // If the watch page does not hydrate, use the official YouTube IFrame
+        // Player API inside a neutral parent page. This is normal embed playback,
+        // not a challenge bypass; a detected challenge remains a hard stop.
+        if (!platformChallengeSeen &&
+            typeof page.addScriptTag === "function" &&
+            typeof page.waitForFunction === "function" &&
+            typeof page.evaluate === "function") {
+          const parentUrl = validateUrl("https://example.com/");
+          const apiUrl = validateUrl("https://www.youtube.com/iframe_api");
+          await assertPublicResolution(parentUrl.hostname);
+          await assertPublicResolution(apiUrl.hostname);
+          response = await page.goto(parentUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+          await page.addScriptTag({ url: apiUrl.href });
+          await page.waitForFunction(() => Boolean(window.YT?.Player), null, { timeout: 15000 });
+          await page.evaluate(videoId => new Promise((resolve, reject) => {
+            const host = "https://www.youtube-nocookie.com";
+            const container = document.createElement("div");
+            container.id = "astrion-vie-youtube-player";
+            container.style.cssText = "width:min(960px,100%);height:540px;margin:0 auto;background:#000";
+            document.body.replaceChildren(container);
+            window.__astrionVIEPlayerData = { videoDetails: { videoId, title: "" } };
+            const readyTimer = setTimeout(() => reject(new Error("Official YouTube IFrame API did not become ready.")), 15000);
+            const player = new YT.Player(container, {
+              width: "960", height: "540", videoId, host,
+              playerVars: { autoplay: 1, controls: 1, playsinline: 1, rel: 0, enablejsapi: 1, origin: location.origin },
+              events: {
+                onReady(event) {
+                  clearTimeout(readyTimer);
+                  try { event.target.mute(); event.target.playVideo(); } catch {}
+                  resolve(true);
+                },
+                onStateChange(event) {
+                  try {
+                    const data = event.target.getVideoData() || {};
+                    window.__astrionVIEPlayerData = {
+                      videoDetails: {
+                        videoId: data.video_id || videoId,
+                        title: data.title || "",
+                        lengthSeconds: String(event.target.getDuration() || 0)
+                      },
+                      currentTime: event.target.getCurrentTime(),
+                      playerState: event.data
+                    };
+                  } catch {}
+                },
+                onError(event) {
+                  window.__astrionVIEPlayerError = Number(event.data || 0);
+                }
+              }
+            });
+            window.__astrionVIEPlayer = player;
+          }), target.id);
+          finalVideoUrl = safeUrl;
+          await page.waitForTimeout?.(1500);
+          initialSignals = await waitForYouTubePlayerSignals(page, { attempts: 20, intervalMs: 750 });
+          platformChallengeSeen = botChallenge.test(initialSignals.bodyText || "");
+        }
       }
       const embedYoutube = target.platform === "youtube" ? parseYoutubePlayerResponse(initialSignals.playerResponse) : null;
       const embedHasDecodedFrame = Number(initialSignals.videoState?.readyState) >= 2;
@@ -849,12 +1001,48 @@ export async function runVideoResearchSession({
       const totalFrameBudget = requestedWatchSeconds > 60 ? 60 : 10;
       const frameBudget = allocateVideoFrameBudget(totalFrameBudget - capturedSoFar, remainingVideos);
       const capture = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget, watchSeconds);
-      const frames = capture.frames;
-      video.playbackObservation = capture.playbackObservation;
-      video.frameCaptureDiagnostics = capture.playbackObservation?.captureDiagnostics || null;
-      if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames, playbackObservation: capture.playbackObservation });
+      let frames = capture.frames;
+      let playbackObservation = capture.playbackObservation;
+      // Optional public-stream adapter: disabled by default, never runs after
+      // a YouTube verification challenge, and never reads browser credentials.
+      if (!frames.length && target.platform === "youtube" &&
+          env.ASTRION_VIE_ENABLE_YTDLP_FFMPEG === "true" &&
+          !platformChallengeSeen) {
+        const extracted = await extractPublicYoutubeFrames({
+          targetUrl: finalVideoUrl.href,
+          validateUrl,
+          assertPublicResolution,
+          maxFrames: Math.max(1, Math.min(6, frameBudget || 2)),
+          intervalSeconds: 3,
+          ytDlpPath: env.ASTRION_YTDLP_PATH || "yt-dlp",
+          ffmpegPath: env.ASTRION_FFMPEG_PATH || "ffmpeg",
+          env
+        });
+        if (extracted.frames?.length) {
+          frames = extracted.frames.map(frame => ({
+            ...frame,
+            videoUrl: finalVideoUrl.href,
+            videoTitle: video.title,
+            timestampKind: "capture_offset"
+          }));
+          playbackObservation = {
+            ...extracted.playbackObservation,
+            started: true,
+            advancedSeconds: 0,
+            status: "frames_extracted_from_public_stream"
+          };
+          video.frameExtractionAdapter = "yt_dlp_ffmpeg";
+        } else {
+          video.frameExtractionAdapterStatus = extracted.status;
+        }
+      }
+      video.playbackObservation = playbackObservation;
+      video.frameCaptureDiagnostics = playbackObservation?.captureDiagnostics || null;
+      if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames, playbackObservation });
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
-      video.frameCaptureStatus = frames.length ? "captured_during_playback" : "no_decoded_frames";
+      video.frameCaptureStatus = frames.length
+        ? (video.frameExtractionAdapter ? "captured_from_public_stream" : "captured_during_playback")
+        : "no_decoded_frames";
     } catch (error) {
       errors.push({ url: safeUrl.href, error: String(error?.message || error).slice(0, 240) });
     } finally {
