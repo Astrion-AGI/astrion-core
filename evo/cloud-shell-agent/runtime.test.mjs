@@ -66,6 +66,6 @@ test('recovery_check fails closed when the repository has uncommitted changes', 
 });
 
 test('pinned Twitch VOD task returns bounded evidence and never accepts a caller URL', async () => {
-  const { TWITCH_VOD_TARGET } = await import('./twitch-vod-task.mjs');
+  const { TWITCH_VOD_TARGET } = await import('../browser-agent/pinned-twitch-vod-task.mjs');
   assert.equal(TWITCH_VOD_TARGET, 'https://www.twitch.tv/videos/2973127974');
 });
