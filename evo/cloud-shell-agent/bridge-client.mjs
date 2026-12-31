@@ -46,6 +46,23 @@ export function createCloudShellBridgeClient({ supabaseUrl, anonKey, fetchImpl =
       }
       return row;
     },
+    async renewTaskLease(deviceToken, task) {
+      if (!/^[a-f0-9]{64}$/.test(deviceToken) || !task || typeof task.id !== "string" ||
+          typeof task.lease_token !== "string" || !TASK_IDS.has(task.task_id)) {
+        throw new Error("Cloud Shell task lease renewal envelope is invalid.");
+      }
+      const ok = await rpc("evo_cloud_shell_renew_task_lease", {
+        p_device_token: deviceToken,
+        p_task_id: task.id,
+        p_lease_token: task.lease_token
+      });
+      if (ok !== true) {
+        const error = new Error("Cloud Shell task lease renewal was rejected; task ownership is no longer valid.");
+        error.code = "LEASE_LOST";
+        throw error;
+      }
+      return true;
+    },
     async completeTask(deviceToken, task, result, error = null) {
       if (!/^[a-f0-9]{64}$/.test(deviceToken) || !task || typeof task.id !== "string" ||
           typeof task.lease_token !== "string" || !TASK_IDS.has(task.task_id)) {
@@ -66,12 +83,15 @@ export function createCloudShellBridgeClient({ supabaseUrl, anonKey, fetchImpl =
 
 export async function runCloudShellWorker({
   client, runtime, deviceToken, pollIntervalMs = 5000,
+  leaseRenewIntervalMs = 60_000,
   signal, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
+  setIntervalImpl = setInterval, clearIntervalImpl = clearInterval,
   onEvent = () => {}
 } = {}) {
   if (!client || !runtime || !/^[a-f0-9]{64}$/.test(deviceToken || "") ||
-      !Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 1000 || pollIntervalMs > 30_000) {
-    throw new Error("A valid paired client, runtime, device token and bounded poll interval are required.");
+      !Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 1000 || pollIntervalMs > 30_000 ||
+      !Number.isSafeInteger(leaseRenewIntervalMs) || leaseRenewIntervalMs < 10_000 || leaseRenewIntervalMs > 120_000) {
+    throw new Error("A valid paired client, runtime, device token and bounded polling/lease-renewal intervals are required.");
   }
   let lastHeartbeat = 0;
   let processed = 0;
@@ -79,7 +99,7 @@ export async function runCloudShellWorker({
   while (!signal?.aborted && !revoked) {
     try {
       if (Date.now() - lastHeartbeat >= 25_000) {
-        await client.heartbeat(deviceToken, "idle", { worker: "evo-cloud-shell", version: 1 });
+        await client.heartbeat(deviceToken, "idle", { worker: "evo-cloud-shell", version: 2 });
         lastHeartbeat = Date.now();
         onEvent({ type: "heartbeat", at: new Date().toISOString() });
       }
@@ -94,14 +114,37 @@ export async function runCloudShellWorker({
         continue;
       }
       onEvent({ type: "claimed", taskId: task.task_id, id: task.id });
+      let renewalError = null;
+      let renewalInFlight = false;
+      const renewalTimer = setIntervalImpl(async () => {
+        if (renewalInFlight || renewalError) return;
+        renewalInFlight = true;
+        try {
+          await client.renewTaskLease(deviceToken, task);
+          onEvent({ type: "lease_renewed", taskId: task.task_id, id: task.id, at: new Date().toISOString() });
+        } catch (error) {
+          renewalError = error;
+          onEvent({ type: "lease_lost", taskId: task.task_id, id: task.id });
+        } finally {
+          renewalInFlight = false;
+        }
+      }, leaseRenewIntervalMs);
+      renewalTimer?.unref?.();
       try {
         const result = await runtime.runTask(task.task_id);
+        if (renewalError) throw renewalError;
         await client.completeTask(deviceToken, task, result, null);
         processed += 1;
         onEvent({ type: "completed", taskId: task.task_id, id: task.id });
       } catch (error) {
-        await client.completeTask(deviceToken, task, null, String(error?.message || error).slice(0, 500));
-        onEvent({ type: "failed", taskId: task.task_id, id: task.id });
+        if (renewalError || error?.code === "LEASE_LOST") {
+          onEvent({ type: "task_abandoned", taskId: task.task_id, id: task.id, reason: "lease_lost" });
+        } else {
+          await client.completeTask(deviceToken, task, null, String(error?.message || error).slice(0, 500));
+          onEvent({ type: "failed", taskId: task.task_id, id: task.id });
+        }
+      } finally {
+        clearIntervalImpl(renewalTimer);
       }
     } catch (error) {
       if (error?.code === "DEVICE_REVOKED") {
