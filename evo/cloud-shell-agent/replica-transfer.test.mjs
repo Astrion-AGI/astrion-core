@@ -18,9 +18,11 @@ test('full replica transfer clones all branch history into a separate directory 
         calls.push({ program, args, options });
         if (args[0] === 'clone') await mkdir(args.at(-1));
         if (args[0] === '-C' && args[2] === 'remote') return { stdout: 'https://github.com/Astrion-AGI/astrion-core.git\n', stderr: '' };
+        if (args[0] === '-C' && args[2] === 'rev-parse' && args[3] === '--is-shallow-repository') return { stdout: 'false\n', stderr: '' };
         if (args[0] === '-C' && args[2] === 'rev-parse') return { stdout: 'a'.repeat(40) + '\n', stderr: '' };
         if (args[0] === '-C' && args[2] === 'for-each-ref') return { stdout: 'origin/main\norigin/feature\n', stderr: '' };
         if (args[0] === '-C' && args[2] === 'tag') return { stdout: 'v1.0.0\n', stderr: '' };
+        if (args[0] === '-C' && args[2] === 'ls-remote') return { stdout: 'a'.repeat(40) + '\trefs/heads/main\n' + 'b'.repeat(40) + '\trefs/heads/feature\n' + 'c'.repeat(40) + '\trefs/tags/v1.0.0\n', stderr: '' };
         return { stdout: '', stderr: '' };
       }
     });
