@@ -1,14 +1,18 @@
-import { chromium } from "playwright";
-import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
-import { validatePublicUrl, assertPublicResolution, isBrowserInternalUrl } from "./network-policy.mjs";
-import { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } from "./browser-guard.mjs";
-import { runVideoResearchSession } from "./video-research-session.mjs";
-
 // Deliberately pinned: this task cannot be repurposed to browse arbitrary URLs.
 export const TWITCH_VOD_TARGET = "https://www.twitch.tv/videos/2973127974";
 const MAX_RESULT_CHARS = 18_000;
 
 export async function runPinnedTwitchVodResearch({ env = {}, logger = () => {} } = {}) {
+  const [{ chromium }, { createPinnedConnectProxy }, network, guard, session] = await Promise.all([
+    import("playwright"),
+    import("./pinned-proxy.mjs"),
+    import("./network-policy.mjs"),
+    import("./browser-guard.mjs"),
+    import("./video-research-session.mjs")
+  ]);
+  const { validatePublicUrl, assertPublicResolution, isBrowserInternalUrl } = network;
+  const { INTERACTIVE_CONTEXT_POLICY, blockPageWebSockets } = guard;
+  const { runVideoResearchSession } = session;
   const proxy = createPinnedConnectProxy();
   let browser;
   let context;
