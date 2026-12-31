@@ -381,7 +381,7 @@ async function analyzeWithOpenRouterAlternative({ prompt, frames, env, fetchImpl
   if (guarded.decision !== "allow_untrusted_data" || typeof guarded.content !== "string") {
     return { status: "blocked_by_guardian", analysis: null, message: "The ASTRION Guardian blocked the alternate free vision route." };
   }
-  const content = [{ type: "text", text: guarded.content + "\\nReturn JSON with one visualObservations string for each supplied frame, in the same order. Describe only visible details; no assumptions about unseen motion." }];
+  const content = [{ type: "text", text: guarded.content + "\nReturn JSON with one visualObservations string for each supplied frame, in the same order. Describe only visible details; no assumptions about unseen motion." }];
   for (let index = 0; index < frames.length; index++) {
     const frame = frames[index];
     content.push({ type: "text", text: "Evidence frame " + (index + 1) + ": " +
