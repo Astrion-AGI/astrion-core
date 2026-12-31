@@ -96,7 +96,7 @@ export async function runCloudShellWorker({
       onEvent({ type: "claimed", taskId: task.task_id, id: task.id });
       try {
         const result = await runtime.runTask(task.task_id);
-        await client.completeTask(deviceToken, task, result);
+        await client.completeTask(deviceToken, task, result, null);
         processed += 1;
         onEvent({ type: "completed", taskId: task.task_id, id: task.id });
       } catch (error) {
