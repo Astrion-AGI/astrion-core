@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { mkdir, readFile, writeFile, chmod } from "node:fs/promises";
 import os from "node:os";
-import path from "node:path";
+import path from "node:path";\nimport { createInterface } from "node:readline/promises";
 import { createCloudShellRuntime } from "./runtime.mjs";
 import { createCloudShellBridgeClient, runCloudShellWorker } from "./bridge-client.mjs";
 
