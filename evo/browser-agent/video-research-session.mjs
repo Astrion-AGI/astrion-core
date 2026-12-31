@@ -398,7 +398,14 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   // different nested frames. Select the decoded, visible candidate rather than
   // allowing the first placeholder to mask the real player.
   for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 25)) {
-    const candidates = await frame.locator("video").all().catch(() => []);
+    const videoLocator = frame.locator("video");
+    let candidates = [];
+    if (typeof videoLocator.all === "function") {
+      candidates = await videoLocator.all().catch(() => []);
+    } else if (typeof videoLocator.count === "function" && typeof videoLocator.first === "function") {
+      const count = await videoLocator.count().catch(() => 0);
+      if (count > 0) candidates = [videoLocator.first()];
+    }
     for (const candidate of candidates) {
       if (++inspectedVideos > 60) break;
       const state = await candidate.evaluate(video => {
