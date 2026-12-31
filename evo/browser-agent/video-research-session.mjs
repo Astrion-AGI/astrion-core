@@ -574,6 +574,12 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       }, "prepare-frame").catch(() => null);
       let bytes;
       try {
+        // Player embeds can start below the fold or in a nested iframe. Bring
+        // the decoded video into the user-visible viewport before measuring it;
+        // boundingBox() alone does not scroll an off-screen element into view.
+        if (typeof locator.scrollIntoViewIfNeeded === "function") {
+          await locator.scrollIntoViewIfNeeded({ timeout: 2500 }).catch(() => {});
+        }
         const bounds = await locator.boundingBox({ timeout: 2500 }).catch(() => null);
         if (!bounds || bounds.width < 1 || bounds.height < 1) throw new Error("video element has no visible capture bounds");
         const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })).catch(() => null);
