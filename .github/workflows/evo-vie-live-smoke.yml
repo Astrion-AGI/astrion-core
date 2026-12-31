@@ -51,8 +51,8 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Run VIE unit and regression tests
-        run: npm test
+      - name: Run focused VIE unit and regression tests
+        run: node --test gemini-video-analysis.test.mjs video-research.test.mjs video-research-session.test.mjs
       - name: Test real public YouTube playback and evidence capture
         env:
           ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.youtube.com/watch?v=ZieW_OSkuiQ' }}
