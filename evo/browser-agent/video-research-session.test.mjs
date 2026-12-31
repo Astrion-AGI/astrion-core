@@ -421,7 +421,10 @@ test("caption redirects stay within supported video platform domains", () => {
   assert.equal(isAllowedCaptionRedirect("youtube.com", "www.youtube.com"), true);
   assert.equal(isAllowedCaptionRedirect("youtube.com", "googlevideo.com"), false);
   assert.equal(isAllowedCaptionRedirect("www.twitch.tv", "static-cdn.jtvnw.net"), true);
-  assert.equal(isAllowedCaptionRedirect("clips.twitch.tv", "usher.ttvnw.net"), true);\n  assert.equal(isAllowedCaptionRedirect("player.vimeo.com", "vimeo.com"), true);\n  assert.equal(isAllowedCaptionRedirect("vimeo.com", "player.vimeo.com"), true);\n  assert.equal(isAllowedCaptionRedirect("vimeo.com", "vimeocdn.com"), false);
+  assert.equal(isAllowedCaptionRedirect("clips.twitch.tv", "usher.ttvnw.net"), true);
+  assert.equal(isAllowedCaptionRedirect("player.vimeo.com", "vimeo.com"), true);
+  assert.equal(isAllowedCaptionRedirect("vimeo.com", "player.vimeo.com"), true);
+  assert.equal(isAllowedCaptionRedirect("vimeo.com", "vimeocdn.com"), false);
   assert.equal(isAllowedCaptionRedirect("media.example.org", "media.example.org"), false);
   assert.equal(isAllowedCaptionRedirect("media.example.org", "evil.example.org"), false);
 });
