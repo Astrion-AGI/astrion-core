@@ -296,7 +296,7 @@ test("Groq free-tier vision samples two frames to stay below the free input-toke
     assert.equal(request.url, "https://api.groq.com/openai/v1/chat/completions");
     assert.equal(request.payload.model, "qwen/qwen3.8-27b");
     assert.equal(request.payload.messages[1].content.filter(part => part.type === "image_url").length, 2);
-    assert.deepEqual(request.payload.response_format, { type: "json_object" });
+    assert.equal(request.payload.response_format, undefined);
     assert.equal(request.payload.max_completion_tokens, 512);
     assert.equal(request.payload.reasoning_effort, "none");
   }
