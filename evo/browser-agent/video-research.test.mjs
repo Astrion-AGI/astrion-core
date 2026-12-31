@@ -350,6 +350,51 @@ const cloudflareFrames = [
   }
 ];
 
+test("empty primary vision output activates an independent free NVIDIA vision model", async () => {
+  const requests = [];
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible racing-game details.",
+    frames: cloudflareFrames,
+    env: { ...cloudflareVisionEnv, ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false" },
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      const body = JSON.parse(options.body);
+      if (requests.length === 1) {
+        assert.equal(body.model, "google/gemma-4-31b-it:free");
+        return {
+          ok: true, status: 200,
+          async json() {
+            return { choices: [{ message: { content: JSON.stringify({
+              summary: "A racing scene is visible.",
+              visualObservations: [], gameplayObservations: [], hypotheses: [],
+              originalDesignLessons: [], experimentProposals: [], tasks: []
+            }) } }] };
+          }
+        };
+      }
+      assert.equal(body.model, "nvidia/nemotron-3.5-super-vl:free");
+      assert.equal(body.messages[1].content.filter(part => part.type === "image_url").length, 2);
+      return {
+        ok: true, status: 200,
+        async json() {
+          return { choices: [{ message: { content: JSON.stringify({
+            summary: "Two racing frames were inspected.",
+            visualObservations: ["A sports car is centered on a paved track.", "A rival car follows through a bend."],
+            gameplayObservations: [], hypotheses: [], originalDesignLessons: [],
+            experimentProposals: [], tasks: []
+          }) } }] };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.provider, "openrouter_free_alternative");
+  assert.equal(result.model, "nvidia/nemotron-3.5-super-vl:free");
+  assert.equal(result.mode, "frames_only_openrouter");
+  assert.equal(result.analysis.visualObservations.length, 2);
+  assert.equal(requests.length, 2);
+});
+
 test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with frame provenance", async () => {
   const requests = [];
   const result = await requestFreeVisionAnalysis({
