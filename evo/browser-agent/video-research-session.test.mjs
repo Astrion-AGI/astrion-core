@@ -205,7 +205,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
           if (action === "start") { playing = true; return true; }
           if (action === "frame") {
             presentedFrames += 1;
-            return { callbackReceived: true, presentedFrames, mediaTime: currentTime };
+            return useFrameCallback ? { callbackReceived: true, presentedFrames, mediaTime: currentTime } : null;
           }
           if (action === "pause") { playing = false; return; }
           return { duration: 120, currentTime, readyState: 4, networkState: 1, seekableCount: 1, paused: !playing, width: 1280, height: 720, presentedFrames };
@@ -490,7 +490,7 @@ test("selects a representative analysis subset across videos instead of over-sam
 });
 
 
-async function runMockedTwitchPlayback(targetUrl, expectedKind) {
+async function runMockedTwitchPlayback(targetUrl, expectedKind, useFrameCallback = true) {
   let currentTime = 0;
   let playing = false;
   let presentedFrames = 0;
@@ -597,6 +597,10 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind) {
 
 test("plays a public Twitch VOD and captures verified decoded frames", async () => {
   await runMockedTwitchPlayback("https://www.twitch.tv/videos/123456789", "vod");
+});
+
+test("falls back to newly decoded frame counters when requestVideoFrameCallback is unavailable", async () => {
+  await runMockedTwitchPlayback("https://www.twitch.tv/videos/123456789", "vod", false);
 });
 
 test("plays a public Twitch clip and captures verified decoded frames", async () => {
