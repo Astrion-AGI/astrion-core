@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import {
   buildGameplayAnalysisPrompt, buildVideoResearchQuery, normalizeGameplayAnalysis,
   parseVideoTarget, parseWebVttTranscript, parseYoutubePlayerResponse, selectPreferredCaptionTrack,
-  parseYoutubeTranscriptXml, requestFreeSpeechTranscription, requestFreeVisionAnalysis, sampleVideoFrameTimes
+  parseYoutubeTranscriptXml, requestFreeVisionAnalysis, sampleVideoFrameTimes
 } from "./video-research.mjs";
+import { requestFreeSpeechTranscription } from "./video-speech-transcription.mjs";
 
 test("recognizes supported YouTube video URL forms and rejects non-public URLs", () => {
   for (const url of ["https://www.youtube.com/watch?v=abcDEF12345", "https://youtu.be/abcDEF12345", "https://youtube.com/shorts/abcDEF12345", "https://www.youtube.com/embed/abcDEF12345"]) {
