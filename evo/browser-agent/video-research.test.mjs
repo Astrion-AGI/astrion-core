@@ -510,8 +510,8 @@ test("free vision fallback reports every provider failure instead of masking the
     }
   });
   assert.equal(result.status, "invalid_model_output");
-  assert.deepEqual(result.providerAttempts, ["groq:invalid_model_output", "cloudflare:invalid_model_output"]);
-  assert.match(result.message, /Provider attempts: groq:invalid_model_output, cloudflare:invalid_model_output/);
+  assert.deepEqual(result.providerAttempts, ["groq:invalid_model_output", "openrouter_alternative:quota_limited", "cloudflare:invalid_model_output"]);
+  assert.match(result.message, /Provider attempts: groq:invalid_model_output, openrouter_alternative:quota_limited, cloudflare:invalid_model_output/);
 });
 
 test("malformed Cloudflare Moondream output is rejected", async () => {
