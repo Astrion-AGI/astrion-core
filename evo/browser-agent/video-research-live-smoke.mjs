@@ -86,6 +86,7 @@ try {
     playerErrorText: video?.playerErrorText || "",
     networkFailures: video?.networkFailures || [],
     frameCaptureStatus: video?.frameCaptureStatus || "not_attempted",
+    frameCaptureDiagnostics: video?.frameCaptureDiagnostics || null,
     blockedRequests,
     errors: result.errors
   };
