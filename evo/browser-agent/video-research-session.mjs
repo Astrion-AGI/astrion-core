@@ -64,6 +64,31 @@ async function readPageSignals(page) {
   };
 }
 
+async function waitForDecodedVideoSignals(page, maxWaitMs = 10000, pollMs = 1000) {
+  let signals = await readPageSignals(page);
+  const maximum = Math.max(0, Math.min(15000, Number(maxWaitMs) || 0));
+  const interval = Math.max(250, Math.min(2000, Number(pollMs) || 1000));
+  for (let elapsed = 0; elapsed < maximum; elapsed += interval) {
+    if (Number(signals.videoState?.readyState) >= 2) return signals;
+    await page.waitForTimeout?.(interval);
+    signals = await readPageSignals(page);
+  }
+  return signals;
+}
+
+function buildOfficialVideoEmbedUrl(target) {
+  if (target.platform === "vimeo" && target.kind === "video") {
+    return "https://player.vimeo.com/video/" + encodeURIComponent(target.id) + "?autoplay=1&muted=1&playsinline=1";
+  }
+  if (target.platform === "twitch" && target.kind === "vod") {
+    return "https://player.twitch.tv/?video=v" + encodeURIComponent(target.id) + "&parent=player.twitch.tv&autoplay=true&muted=true";
+  }
+  if (target.platform === "twitch" && target.kind === "clip") {
+    return "https://clips.twitch.tv/embed?clip=" + encodeURIComponent(target.id) + "&parent=clips.twitch.tv&autoplay=true&muted=true";
+  }
+  return "";
+}
+
 export function isPlausibleDecodedVideoFrame(bytes, state = {}) {
   if (!Buffer.isBuffer(bytes) || bytes.length < 128 || bytes.length > 1_000_000) return false;
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff ||
@@ -562,7 +587,7 @@ export async function runVideoResearchSession({
       // This remains a bounded, browser-rendered capture; no stream is downloaded.
       let initialSignals = target.platform === "youtube"
         ? await waitForYouTubePlayerSignals(page)
-        : await readPageSignals(page);
+        : await waitForDecodedVideoSignals(page, target.platform === "twitch" || target.platform === "vimeo" ? 10000 : 0);
       const botChallenge = /sign in to confirm you(?:'|’)re not a bot|confirm you(?:'|’)re not a bot/i;
       let platformChallengeSeen = target.platform === "youtube" && botChallenge.test(initialSignals.bodyText || "");
       const originalYoutubeTitleCandidate = target.platform === "youtube"
@@ -574,6 +599,24 @@ export async function runVideoResearchSession({
         initialSignals.playerResponse?.microformat?.playerMicroformatRenderer?.title?.simpleText
       );
       const initialHasDecodedFrame = Number(initialSignals.videoState?.readyState) >= 2;
+      if ((target.platform === "twitch" || target.platform === "vimeo") && !initialHasDecodedFrame) {
+        const embedHref = buildOfficialVideoEmbedUrl(target);
+        if (embedHref) {
+          await page.close().catch(() => {});
+          const embedUrl = validateUrl(embedHref);
+          await assertPublicResolution(embedUrl.hostname);
+          page = await context.newPage();
+          guardPage(page);
+          response = await page.goto(embedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+          finalVideoUrl = validateUrl(page.url());
+          if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) {
+            throw new Error("Official video embed redirected outside supported public video-platform hosts.");
+          }
+          await assertPublicResolution(finalVideoUrl.hostname);
+          await page.waitForTimeout?.(900);
+          initialSignals = await waitForDecodedVideoSignals(page, 10000);
+        }
+      }
       if (target.platform === "youtube" && (platformChallengeSeen || !initialHasPlayerMetadata || !initialHasDecodedFrame)) {
         // Use YouTube's official privacy-enhanced embed when the watch page
         // does not hydrate a usable player. This is not a challenge bypass:
