@@ -15,7 +15,7 @@ if (!apiKey || !freeTierConfirmed) {
 // Synthetic racing scene: verifies the live provider connection and visual response.
 // It is NOT a video frame and does NOT verify video playback.
 const frame = {
-  dataUrl: "data:image/jpeg;base64,${jpeg64}",
+  dataUrl: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAsICAoIBwsKCQoNDAsNERwSEQ8PESIZGhQcKSQrKigkJyct",
   videoTitle: "ASTRION VIE provider smoke fixture (synthetic image, not video)",
   videoUrl: "https://astrion-agi.github.io/",
   timeSeconds: 0,
