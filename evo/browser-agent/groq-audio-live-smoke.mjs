@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { requestFreeSpeechTranscription } from "./video-research.mjs";
+import { requestFreeSpeechTranscription } from "./video-speech-transcription.mjs";
 
 const apiKey = String(process.env.ASTRION_GROQ_API_KEY || "").trim();
 const freeTierConfirmed = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true";
