@@ -264,8 +264,6 @@ test("explicit local Ollama vision is preferred over quota-limited remote provid
     }],
     env: {
       ASTRION_OLLAMA_LOCAL_CONFIRMED: "true",
-      ASTRION_OPENROUTER_API_KEY: "openrouter-test-key",
-      ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
       ASTRION_CLOUDFLARE_API_TOKEN: "cloudflare-test-token",
       ASTRION_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
       ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true"
