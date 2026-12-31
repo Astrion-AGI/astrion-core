@@ -22,7 +22,7 @@ The adapter accepts only loopback HTTP endpoints, so it cannot be pointed at arb
 
 ## Cloud provider configuration
 
-OpenRouter and Cloudflare each require their own server-side credentials and explicit free-tier confirmation flags. A confirmation flag is a policy gate, not proof of the provider's current billing status or guaranteed quota. Check current provider allocations before enabling. HTTP 429 is reported as quota-limited. No paid fallback is permitted.
+OpenRouter, Groq and Cloudflare require their server-side credentials and explicit free-tier confirmation flags. Groq reuses `ASTRION_GROQ_API_KEY` already used by the E.V.O. coordinator and is restricted to the documented free-plan Qwen vision model; it does not use paid-tier upgrades. A confirmation flag is a policy gate, not proof of the provider's current billing status or guaranteed quota. Check current provider allocations before enabling. HTTP 429 is reported as quota-limited. No paid fallback is permitted.
 
 ## Evidence and limits
 
