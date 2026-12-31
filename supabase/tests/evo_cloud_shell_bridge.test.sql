@@ -126,7 +126,7 @@ BEGIN
   claim := current_setting('test.cloud_shell_claim')::jsonb;
   IF claim->>'task_id' <> 'inspect'
      OR claim->>'id' <> current_setting('test.cloud_shell_task_id') THEN
-    RAISE EXCEPTION 'The paired Cloud Shell worker did not claim its owner's fixed task.';
+    RAISE EXCEPTION 'The paired Cloud Shell worker did not claim the owner-queued fixed task.';
   END IF;
   wrong_lease := public.evo_cloud_shell_complete_task(
     current_setting('test.cloud_shell_device_token'),
