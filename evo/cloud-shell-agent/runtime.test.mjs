@@ -32,7 +32,7 @@ test('Cloud Shell runtime uses execFile without a shell and strips credentials f
     });
     const result = await runtime.runTask('recovery_check');
     assert.equal(result.status, 'completed');
-    assert.equal(calls.length, 6);
+    assert.equal(calls.length, 8);
     assert.ok(calls.every(call => !('shell' in call.options) || call.options.shell === false));
     assert.ok(calls.every(call => !('ASTRION_SUPABASE_BACKEND_KEY' in call.options.env)));
     assert.ok(calls.every(call => !('GH_TOKEN' in call.options.env)));
@@ -48,5 +48,19 @@ test('inspect refuses a directory that is not the root of a Git repository', asy
       execFileImpl: async (program, args) => ({ stdout: program === 'git' && args[0] === 'rev-parse' ? '/different/repository\n' : '', stderr: '' })
     });
     await assert.rejects(runtime.inspect(), /not the Git repository root/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('recovery_check fails closed when the repository has uncommitted changes', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'astrion-cloud-shell-'));
+  try {
+    const runtime = createCloudShellRuntime({
+      root,
+      execFileImpl: async (program, args) => ({
+        stdout: program === 'git' && args[0] === 'rev-parse' ? root + '\n' : program === 'git' && args[0] === 'status' ? '## main\n?? untracked.txt\n' : '',
+        stderr: ''
+      })
+    });
+    await assert.rejects(runtime.runTask('recovery_check'), /working tree is not clean/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
