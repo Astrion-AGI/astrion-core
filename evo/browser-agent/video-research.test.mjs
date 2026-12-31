@@ -253,7 +253,7 @@ test("local Ollama requires explicit enablement and rejects non-loopback endpoin
   assert.equal(calls, 0);
 });
 
-test("Groq free-tier vision analyzes six frames in two supported three-image batches", async () => {
+test("Groq free-tier vision samples two frames to stay below the free input-token ceiling", async () => {
   const requests = [];
   const frames = Array.from({ length: 6 }, (_, index) => ({
     dataUrl: "data:image/jpeg;base64,AA==",
@@ -289,13 +289,13 @@ test("Groq free-tier vision analyzes six frames in two supported three-image bat
   });
   assert.equal(result.status, "analyzed");
   assert.equal(result.provider, "groq_free");
-  assert.equal(result.mode, "frames_only_groq");
-  assert.equal(result.analysis.visualObservations.length, 6);
-  assert.equal(requests.length, 2);
+  assert.equal(result.mode, "frames_only_groq_sampled");
+  assert.equal(result.analysis.visualObservations.length, 2);
+  assert.equal(requests.length, 1);
   for (const request of requests) {
     assert.equal(request.url, "https://api.groq.com/openai/v1/chat/completions");
     assert.equal(request.payload.model, "qwen/qwen3.8-27b");
-    assert.equal(request.payload.messages[1].content.filter(part => part.type === "image_url").length, 3);
+    assert.equal(request.payload.messages[1].content.filter(part => part.type === "image_url").length, 2);
     assert.deepEqual(request.payload.response_format, { type: "json_object" });
     assert.equal(request.payload.max_completion_tokens, 512);
     assert.equal(request.payload.reasoning_effort, "none");
