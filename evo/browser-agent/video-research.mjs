@@ -666,19 +666,24 @@ async function analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, 
       const errorCodes = Array.isArray(result?.errors)
         ? result.errors.map(item => String(item?.code || "")).filter(Boolean).slice(0, 3).join(",")
         : "";
-      const errorMessages = Array.isArray(result?.errors)
-        ? result.errors.map(item => String(item?.message || "")).filter(Boolean).slice(0, 2).join("; ").replace(/[^a-zA-Z0-9 _.,:;()/-]/g, "").slice(0, 180)
-        : "";
+      const safeMessages = [...(Array.isArray(result?.errors) ? result.errors : []),
+        ...(Array.isArray(result?.messages) ? result.messages : [])]
+        .map(item => typeof item === "string" ? item : String(item?.message || ""))
+        .filter(Boolean).slice(0, 2)
+        .join("; ").replace(/[^a-zA-Z0-9 _.,:;()/-]/g, "").slice(0, 180);
       const resultKeys = result?.result && typeof result.result === "object"
         ? Object.keys(result.result).slice(0, 12).join(",")
         : typeof result?.result;
+      const topLevelKeys = result && typeof result === "object" ? Object.keys(result).slice(0, 12).join(",") : typeof result;
       return {
         status: "invalid_model_output",
         analysis: null,
         message: "Cloudflare Moondream 3.1 returned no valid visual description" +
           (errorCodes ? " (error codes: " + errorCodes + ")" : "") +
-          (errorMessages ? " (provider: " + errorMessages + ")" : "") +
-          " (success=" + String(result?.success) + "; result_keys=" + String(resultKeys) + ")."
+          (safeMessages ? " (provider: " + safeMessages + ")" : "") +
+          " (success_flag_false=" + String(result?.success === false) +
+          "; top_level_keys=" + String(topLevelKeys) +
+          "; result_keys=" + String(resultKeys) + ")."
       };
     }
     const guardedAnswer = evaluateAiProposal({
