@@ -271,7 +271,7 @@ test("explicit local Ollama vision is preferred over quota-limited remote provid
     fetchImpl: async (url, options) => {
       if (url.includes("127.0.0.1:11434")) {
         const payload = JSON.parse(options.body);
-        assert.equal(payload.model, "qwen2.5vl:3b");
+        assert.equal(payload.model, "moondream:latest");
         return {
           ok: true,
           async json() {
