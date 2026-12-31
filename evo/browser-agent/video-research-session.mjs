@@ -42,7 +42,7 @@ async function readPageSignals(page) {
     };
   });
   const childSignals = [];
-  for (const frame of (page.frames?.() || []).slice(1, 7)) {
+  for (const frame of (page.frames?.() || []).slice(1, 25)) {
     const child = await frame.evaluate(() => {
       const video = document.querySelector("video");
       const tracks = video ? [...video.querySelectorAll("track")].map(track => ({
@@ -318,7 +318,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   if (maxFrames <= 0) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "not_attempted" } };
   let locator = null;
   let playerFrame = null;
-  for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 7)) {
+  for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 25)) {
     const candidate = frame.locator("video").first();
     if (await candidate.count().catch(() => 0) > 0) {
       locator = candidate;
@@ -602,19 +602,23 @@ export async function runVideoResearchSession({
       if ((target.platform === "twitch" || target.platform === "vimeo") && !initialHasDecodedFrame) {
         const embedHref = buildOfficialVideoEmbedUrl(target);
         if (embedHref) {
-          await page.close().catch(() => {});
           const embedUrl = validateUrl(embedHref);
           await assertPublicResolution(embedUrl.hostname);
-          page = await context.newPage();
-          guardPage(page);
-          response = await page.goto(embedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
-          finalVideoUrl = validateUrl(page.url());
-          if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) {
-            throw new Error("Official video embed redirected outside supported public video-platform hosts.");
-          }
-          await assertPublicResolution(finalVideoUrl.hostname);
+          await page.evaluate(src => {
+            const existing = document.querySelector("[data-astrion-vie-official-embed]");
+            if (existing) existing.remove();
+            const frame = document.createElement("iframe");
+            frame.dataset.astrionVieOfficialEmbed = "true";
+            frame.src = src;
+            frame.title = "Official video player";
+            frame.allow = "autoplay; fullscreen; picture-in-picture";
+            frame.allowFullscreen = true;
+            frame.referrerPolicy = "strict-origin-when-cross-origin";
+            frame.style.cssText = "display:block;width:100%;height:720px;border:0;position:relative;z-index:2147483000";
+            (document.body || document.documentElement).appendChild(frame);
+          }, embedUrl.href);
           await page.waitForTimeout?.(900);
-          initialSignals = await waitForDecodedVideoSignals(page, 10000);
+          initialSignals = await waitForDecodedVideoSignals(page, 12000);
         }
       }
       if (target.platform === "youtube" && (platformChallengeSeen || !initialHasPlayerMetadata || !initialHasDecodedFrame)) {
