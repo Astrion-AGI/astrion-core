@@ -76,15 +76,15 @@ async function waitForDecodedVideoSignals(page, maxWaitMs = 10000, pollMs = 1000
   return signals;
 }
 
-function buildOfficialVideoEmbedUrl(target) {
+function buildOfficialVideoEmbedUrl(target, parentHost = "www.twitch.tv") {
   if (target.platform === "vimeo" && target.kind === "video") {
     return "https://player.vimeo.com/video/" + encodeURIComponent(target.id) + "?autoplay=1&muted=1&playsinline=1";
   }
   if (target.platform === "twitch" && target.kind === "vod") {
-    return "https://player.twitch.tv/?video=v" + encodeURIComponent(target.id) + "&parent=www.twitch.tv&autoplay=true&muted=true";
+    return "https://player.twitch.tv/?video=v" + encodeURIComponent(target.id) + "&parent=" + encodeURIComponent(parentHost) + "&autoplay=true&muted=true";
   }
   if (target.platform === "twitch" && target.kind === "clip") {
-    return "https://clips.twitch.tv/embed?clip=" + encodeURIComponent(target.id) + "&parent=www.twitch.tv&autoplay=true&muted=true";
+    return "https://clips.twitch.tv/embed?clip=" + encodeURIComponent(target.id) + "&parent=" + encodeURIComponent(parentHost) + "&autoplay=true&muted=true";
   }
   return "";
 }
@@ -600,7 +600,7 @@ export async function runVideoResearchSession({
       );
       const initialHasDecodedFrame = Number(initialSignals.videoState?.readyState) >= 2;
       if ((target.platform === "twitch" || target.platform === "vimeo") && !initialHasDecodedFrame) {
-        const embedHref = buildOfficialVideoEmbedUrl(target);
+        const embedHref = buildOfficialVideoEmbedUrl(target, safeUrl.hostname);
         if (embedHref) {
           const embedUrl = validateUrl(embedHref);
           await assertPublicResolution(embedUrl.hostname);
