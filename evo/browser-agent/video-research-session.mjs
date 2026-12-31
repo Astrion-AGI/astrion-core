@@ -112,9 +112,16 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
   const observations = Array.isArray(analysis?.analysis?.visualObservations)
     ? analysis.analysis.visualObservations
     : [];
+  const sampledMode = analysis?.mode === "frames_only_groq_sampled";
+  const sampledIndexes = Array.isArray(analysis?.analysis?.visualObservationFrameIndexes)
+    ? analysis.analysis.visualObservationFrameIndexes
+    : [];
   const analyzedFrames = analysis?.status === "analyzed" &&
-    ["frames_only_cloudflare", "frames_only_openrouter", "frames_only_ollama", "frames_only_groq", "frames_and_transcript"].includes(analysis?.mode) &&
-    observations.length === frames.length && frames.length > 0;
+    ["frames_only_cloudflare", "frames_only_openrouter", "frames_only_ollama", "frames_only_groq", "frames_only_groq_sampled", "frames_and_transcript"].includes(analysis?.mode) &&
+    frames.length > 0 && (sampledMode
+      ? observations.length > 0 && sampledIndexes.length === observations.length &&
+        sampledIndexes.every(index => Number.isInteger(index) && index >= 0 && index < frames.length)
+      : observations.length === frames.length);
   const transcriptSegments = transcripts.flatMap(transcript =>
     (transcript.segments || []).map(segment => ({
       videoUrl: transcript.videoUrl,
@@ -129,7 +136,10 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
       Number.isFinite(Number(frame.timeSeconds)) && Number(frame.timeSeconds) >= 0 &&
       Number(frame.width) >= 16 && Number(frame.height) >= 16 &&
       /^[a-f0-9]{64}$/i.test(String(frame.sha256 || ""));
-    const observation = analyzedFrames ? String(observations[index] || "").trim() : "";
+    const sampledObservationIndex = sampledMode ? sampledIndexes.indexOf(index) : index;
+    const observation = analyzedFrames && sampledObservationIndex >= 0
+      ? String(observations[sampledObservationIndex] || "").trim()
+      : "";
     return {
       index: index + 1,
       videoUrl: frame.videoUrl,

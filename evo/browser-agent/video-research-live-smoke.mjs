@@ -27,7 +27,7 @@ try {
   });
   context = await browser.newContext({
     ...INTERACTIVE_CONTEXT_POLICY,
-    viewport: { width: 1280, height: 800 }
+    viewport: { width: 640, height: 400 }
   });
   const blockedRequests = [];
   await context.route("**/*", async route => {
@@ -59,7 +59,7 @@ try {
     validateUrl: validatePublicUrl,
     assertPublicResolution,
     blockWebSockets: blockPageWebSockets,
-    env: {},
+    env: process.env,
     discover: async () => ({ pages: [], limits: { pagesVisited: 0 } })
   });
   const video = result.videos?.[0];
@@ -79,6 +79,9 @@ try {
     frameTimestamps: frames.map(frame => frame.timeSeconds),
     transcriptStatus: video?.transcriptStatus || "not_available",
     analysisStatus: result.analysis?.status || "not_run",
+    analyzedFrameCount: Array.isArray(result.analysis?.analysis?.visualObservations)
+      ? result.analysis.analysis.visualObservations.length : 0,
+    analysisMessage: String(result.analysis?.message || "").slice(0, 300),
     mediaElementState: video?.playbackState || null,
     playerErrorText: video?.playerErrorText || "",
     networkFailures: video?.networkFailures || [],
@@ -113,7 +116,22 @@ try {
     assert.ok(video.title, "The public video title must be extracted");
     assert.ok(frames.every((frame, index) => index === 0 || frame.timeSeconds >= frames[index - 1].timeSeconds),
       "Frame timestamps must be chronological");
-    console.log("VIE LIVE WATCH ACCEPTANCE PASSED — " + target.platform + " " + target.kind);
+    const freeVisionConfigured = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" &&
+      Boolean(String(process.env.ASTRION_GROQ_API_KEY || "").trim());
+    if (freeVisionConfigured && result.analysis?.status === "analyzed") {
+      const analyzedCount = result.analysis?.analysis?.visualObservations?.length || 0;
+      const sampledIndexes = result.analysis?.analysis?.visualObservationFrameIndexes || [];
+      assert.ok(analyzedCount === 1 && sampledIndexes.length === 1 &&
+        Number.isInteger(sampledIndexes[0]) && sampledIndexes[0] >= 0 && sampledIndexes[0] < frames.length,
+        "Free vision must return one grounded observation mapped to its exact sampled captured frame.");
+    } else if (freeVisionConfigured && result.analysis?.status === "quota_limited") {
+      console.log("VIE LIVE VISION NOT VERIFIED — Groq free-tier quota is exhausted; no paid fallback was attempted.");
+    } else if (freeVisionConfigured) {
+      throw new Error("Configured free Groq vision returned " + String(result.analysis?.status || "no status") +
+        "; no paid fallback was attempted.");
+    }
+    console.log("VIE LIVE WATCH ACCEPTANCE PASSED — " + target.platform + " " + target.kind +
+      (freeVisionConfigured && result.analysis?.status === "analyzed" ? " — FREE VISION ANALYSIS PASSED (" + (result.analysis?.analysis?.visualObservations?.length || 0) + "/" + frames.length + " frames; exact frame index recorded)" : freeVisionConfigured ? " — playback passed; vision quota-limited and explicitly not verified" : " — playback only; free vision not configured"));
   }
 } finally {
   await context?.close().catch(() => {});
