@@ -573,7 +573,7 @@ const server = http.createServer(async (req, res) => {
       if (typeof (input.query ?? "") !== "string" || (input.query ?? "").length > 240 ||
           typeof (input.targetUrl ?? "") !== "string" || (input.targetUrl ?? "").length > 2048 ||
           (input.maxVideos !== undefined && (!Number.isInteger(input.maxVideos) || input.maxVideos < 1 || input.maxVideos > 5)) ||
-          (input.watchSeconds !== undefined && (!Number.isInteger(input.watchSeconds) || input.watchSeconds < 5 || input.watchSeconds > 60))) {
+          (input.watchSeconds !== undefined && (!Number.isInteger(input.watchSeconds) || input.watchSeconds < 5 || input.watchSeconds > 600))) {
         throw new Error("Video research inputs exceed their safe limits.");
       }
       if (input.frameEvidence !== undefined) {
