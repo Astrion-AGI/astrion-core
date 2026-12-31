@@ -195,6 +195,8 @@ jobs:
         run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_queue_reliability.test.sql
       - name: Verify owner-scoped E.V.O. task and command result access
         run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_owner_task_access.test.sql
+      - name: Verify owner-paired Cloud Shell device and task security
+        run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/evo_cloud_shell_bridge.test.sql
       - name: Verify tenant isolation and membership privileges
         run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/tenant_isolation.test.sql
 
@@ -221,11 +223,15 @@ jobs:
           node --check evo/code-agent/workspace-agent.mjs
           node --check evo/browser-agent/control-protocol.mjs
           node --check evo/browser-agent/control-worker.mjs
+          node --check evo/cloud-shell-agent/cli.mjs
+          node --check evo/cloud-shell-agent/bridge-client.mjs
+          node --check evo/cloud-shell-agent/runtime.mjs
+          node -e "JSON.parse(require('node:fs').readFileSync('evo/browser-agent/package.json', 'utf8'))"
           bash -n .devcontainer/start-evo.sh
           node --check prototype/auth-client.mjs
           python3 -c 'import re; s=open("evo/index.html").read(); m=re.findall(r"<script type=\"module\">(.*?)</script>", s, re.S); assert m; print(m[-1])' | node --check --input-type=module
-      - name: Run E.V.O. coding and Codespace protocol tests
-        run: node --test evo/security/*.test.mjs evo/code-agent/*.test.mjs evo/browser-agent/control-protocol.test.mjs evo/browser-agent/evo-codespaces-start-ui.test.mjs evo/browser-agent/model-review.test.mjs evo/browser-agent/model-providers.test.mjs evo/browser-agent/browser-guard.test.mjs
+      - name: Run E.V.O. coding, Codespace and Cloud Shell protocol tests
+        run: node --test evo/security/*.test.mjs evo/code-agent/*.test.mjs evo/cloud-shell-agent/*.test.mjs evo/browser-agent/control-protocol.test.mjs evo/browser-agent/evo-codespaces-start-ui.test.mjs evo/browser-agent/model-review.test.mjs evo/browser-agent/model-providers.test.mjs evo/browser-agent/browser-guard.test.mjs
 
   evo-multi-ai-coordinator-tests:
     name: E.V.O. multi-AI coordinator tests
