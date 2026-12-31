@@ -118,6 +118,8 @@ jobs:
           node-version: 22
       - name: Check prototype JavaScript and critical controls
         run: node --test prototype/*.test.mjs
+      - name: Test provider-independent Git mirror bootstrap
+        run: node --test evo/recovery/bootstrap-independent-mirror.test.mjs
 
   guardian-preservation-tests:
     name: Guardian preservation signature tests
