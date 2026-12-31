@@ -13,10 +13,10 @@ Only three fixed, read-only tasks can be queued: `inspect`, `recovery_check`, an
 1. Apply the additive migration `20261231090000_evo_cloud_shell_supervised_bridge.sql` to the existing ASTRION Supabase project after reviewing this PR.
 2. Deploy the updated E.V.O. dashboard (GitHub Pages).
 3. Sign in as an ASTRION workspace owner and create a Cloud Shell pairing code in the Cloud Shell panel. It expires after ten minutes and can be used once.
-4. In the checked-out `astrion-core` repository inside Google Cloud Shell, exchange the code once:
+4. In the checked-out `astrion-core` repository inside Google Cloud Shell, exchange the code once (the CLI prompts for it, so it is not placed in shell command history):
 
    ```bash
-   node evo/cloud-shell-agent/cli.mjs pair <one-time-code>
+   node evo/cloud-shell-agent/cli.mjs pair
    ```
 
    The public Supabase URL and publishable key are read from the repository's existing `prototype/backend-config.js`. The pairing credential is written to `~/.config/astrion-evo/cloud-shell-device.json` with directory mode 0700 and file mode 0600. It is never printed or committed.
