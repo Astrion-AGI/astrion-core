@@ -870,7 +870,10 @@ export async function runVideoResearchSession({
         // If the watch page does not hydrate, use the official YouTube IFrame
         // Player API inside a neutral parent page. This is normal embed playback,
         // not a challenge bypass; a detected challenge remains a hard stop.
-        if (!platformChallengeSeen) {
+        if (!platformChallengeSeen &&
+            typeof page.addScriptTag === "function" &&
+            typeof page.waitForFunction === "function" &&
+            typeof page.evaluate === "function") {
           const parentUrl = validateUrl("https://example.com/");
           const apiUrl = validateUrl("https://www.youtube.com/iframe_api");
           await assertPublicResolution(parentUrl.hostname);
