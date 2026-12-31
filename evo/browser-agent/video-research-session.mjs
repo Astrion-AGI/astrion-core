@@ -13,7 +13,7 @@ import { extractPublicYoutubeFrames } from "./youtube-playback-adapters.mjs";
 async function readPageSignals(page) {
   const mainSignals = await page.evaluate(() => {
     const meta = key => document.querySelector('meta[property="' + key + '"],meta[name="' + key + '"]')?.content || "";
-    let playerResponse = window.ytInitialPlayerResponse || null;
+    let playerResponse = window.ytInitialPlayerResponse || window.__astrionVIEPlayerData || null;
     if (!playerResponse) {
       const player = document.querySelector("ytd-player");
       try { playerResponse = player?.getPlayerResponse?.() || null; } catch {}
@@ -852,27 +852,75 @@ export async function runVideoResearchSession({
           initialSignals = await waitForDecodedVideoSignals(page, 12000);
         }
       }
-      if (target.platform === "youtube" && (platformChallengeSeen || !initialHasPlayerMetadata || !initialHasDecodedFrame)) {
-        // Use YouTube's official privacy-enhanced embed when the watch page
-        // does not hydrate a usable player. This is not a challenge bypass:
-        // verification or unavailable media remains a safe stop condition.
-        await page.close().catch(() => {});
-        const embedUrl = validateUrl(
-          "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(target.id) +
-          "?autoplay=1&mute=1&playsinline=1&controls=1&rel=0"
-        );
-        await assertPublicResolution(embedUrl.hostname);
-        page = await context.newPage();
-        guardPage(page);
-        response = await page.goto(embedUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
-        finalVideoUrl = validateUrl(page.url());
-        if (!finalVideoUrl || !parseVideoTarget(finalVideoUrl.href)) {
-          throw new Error("Privacy-enhanced YouTube embed redirected outside supported public video hosts.");
+      if (target.platform === "youtube" && platformChallengeSeen &&
+          env.ASTRION_VIE_SUPERVISED_CHALLENGE_WAIT_SECONDS) {
+        // Visible, owner-supervised browser sessions may pause for the human
+        // to complete YouTube's own verification. No automated challenge
+        // interaction or credential import is performed.
+        const supervisedWait = Math.max(0, Math.min(180,
+          Number(env.ASTRION_VIE_SUPERVISED_CHALLENGE_WAIT_SECONDS) || 0));
+        for (let elapsed = 0; elapsed < supervisedWait; elapsed += 3) {
+          await page.waitForTimeout?.(3000);
+          initialSignals = await readPageSignals(page);
+          platformChallengeSeen = botChallenge.test(initialSignals.bodyText || "");
+          if (!platformChallengeSeen && Number(initialSignals.videoState?.readyState) >= 2) break;
         }
-        await assertPublicResolution(finalVideoUrl.hostname);
-        await page.waitForTimeout?.(900);
-        initialSignals = await waitForYouTubePlayerSignals(page);
-        platformChallengeSeen = platformChallengeSeen || botChallenge.test(initialSignals.bodyText || "");
+      }
+      if (target.platform === "youtube" && (platformChallengeSeen || !initialHasPlayerMetadata || !initialHasDecodedFrame)) {
+        // If the watch page does not hydrate, use the official YouTube IFrame
+        // Player API inside a neutral parent page. This is normal embed playback,
+        // not a challenge bypass; a detected challenge remains a hard stop.
+        if (!platformChallengeSeen) {
+          const parentUrl = validateUrl("https://example.com/");
+          const apiUrl = validateUrl("https://www.youtube.com/iframe_api");
+          await assertPublicResolution(parentUrl.hostname);
+          await assertPublicResolution(apiUrl.hostname);
+          response = await page.goto(parentUrl.href, { waitUntil: "domcontentloaded", timeout: 20000 });
+          await page.addScriptTag({ url: apiUrl.href });
+          await page.waitForFunction(() => Boolean(window.YT?.Player), null, { timeout: 15000 });
+          await page.evaluate(videoId => new Promise((resolve, reject) => {
+            const host = "https://www.youtube-nocookie.com";
+            const container = document.createElement("div");
+            container.id = "astrion-vie-youtube-player";
+            container.style.cssText = "width:min(960px,100%);height:540px;margin:0 auto;background:#000";
+            document.body.replaceChildren(container);
+            window.__astrionVIEPlayerData = { videoDetails: { videoId, title: "" } };
+            const readyTimer = setTimeout(() => reject(new Error("Official YouTube IFrame API did not become ready.")), 15000);
+            const player = new YT.Player(container, {
+              width: "960", height: "540", videoId, host,
+              playerVars: { autoplay: 1, controls: 1, playsinline: 1, rel: 0, enablejsapi: 1, origin: location.origin },
+              events: {
+                onReady(event) {
+                  clearTimeout(readyTimer);
+                  try { event.target.mute(); event.target.playVideo(); } catch {}
+                  resolve(true);
+                },
+                onStateChange(event) {
+                  try {
+                    const data = event.target.getVideoData() || {};
+                    window.__astrionVIEPlayerData = {
+                      videoDetails: {
+                        videoId: data.video_id || videoId,
+                        title: data.title || "",
+                        lengthSeconds: String(event.target.getDuration() || 0)
+                      },
+                      currentTime: event.target.getCurrentTime(),
+                      playerState: event.data
+                    };
+                  } catch {}
+                },
+                onError(event) {
+                  window.__astrionVIEPlayerError = Number(event.data || 0);
+                }
+              }
+            });
+            window.__astrionVIEPlayer = player;
+          }), target.id);
+          finalVideoUrl = safeUrl;
+          await page.waitForTimeout?.(1500);
+          initialSignals = await waitForYouTubePlayerSignals(page, { attempts: 20, intervalMs: 750 });
+          platformChallengeSeen = botChallenge.test(initialSignals.bodyText || "");
+        }
       }
       const embedYoutube = target.platform === "youtube" ? parseYoutubePlayerResponse(initialSignals.playerResponse) : null;
       const embedHasDecodedFrame = Number(initialSignals.videoState?.readyState) >= 2;
