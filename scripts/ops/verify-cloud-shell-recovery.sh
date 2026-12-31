@@ -6,7 +6,7 @@ if [[ ! -d "$REPO_DIR/.git" ]]; then echo "Repository not found: $REPO_DIR" >&2;
 command -v git >/dev/null || { echo "git is required." >&2; exit 2; }
 cd "$REPO_DIR"
 REMOTE_URL="$(git remote get-url codeberg 2>/dev/null || true)"
-[[ "$REMOTE_URL" == "https://codeberg.org/Astrion/astrion-core.git" ]] || { echo "Expected read-only Codeberg remote 'codeberg'; found: ${REMOTE_URL:-<missing>}." >&2; exit 3; }
+[[ "$REMOTE_URL" == "https://codeberg.org/Astrian/astrion-core.git" ]] || { echo "Expected read-only Codeberg remote 'codeberg'; found: ${REMOTE_URL:-<missing>}." >&2; exit 3; }
 git fsck --full --strict
 MAIN_SHA="$(git rev-parse refs/remotes/codeberg/main)"
 HEAD_SHA="$(git rev-parse HEAD)"
