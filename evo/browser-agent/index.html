@@ -254,31 +254,38 @@ async function transcribeLocalVideoAudio(file) {
       recorder.addEventListener("dataavailable", event => { if (event.data && event.data.size) blobs.push(event.data); });
       const stopped = new Promise(resolve => recorder.addEventListener("stop", resolve, { once: true }));
       recorder.start();
-      await new Promise((resolve, reject) => {
-        const finish = () => {
-          if (video.currentTime >= offset + segmentDuration - 0.12 || video.ended) {
+      try {
+        await new Promise((resolve, reject) => {
+          const finish = () => {
+            if (video.currentTime >= offset + segmentDuration - 0.12 || video.ended) {
+              video.removeEventListener("timeupdate", finish);
+              video.removeEventListener("ended", finish);
+              video.removeEventListener("error", failed);
+              resolve();
+            }
+          };
+          const failed = () => {
             video.removeEventListener("timeupdate", finish);
             video.removeEventListener("ended", finish);
             video.removeEventListener("error", failed);
-            resolve();
-          }
-        };
-        const failed = () => {
-          video.removeEventListener("timeupdate", finish);
-          video.removeEventListener("ended", finish);
-          video.removeEventListener("error", failed);
-          reject(new Error("The browser stopped decoding the video audio."));
-        };
-        video.addEventListener("timeupdate", finish);
-        video.addEventListener("ended", finish);
-        video.addEventListener("error", failed);
-        video.play().catch(error => {
-          video.removeEventListener("timeupdate", finish);
-          video.removeEventListener("ended", finish);
-          video.removeEventListener("error", failed);
-          reject(error);
+            reject(new Error("The browser stopped decoding the video audio."));
+          };
+          video.addEventListener("timeupdate", finish);
+          video.addEventListener("ended", finish);
+          video.addEventListener("error", failed);
+          video.play().catch(error => {
+            video.removeEventListener("timeupdate", finish);
+            video.removeEventListener("ended", finish);
+            video.removeEventListener("error", failed);
+            reject(error);
+          });
         });
-      });
+      } catch (error) {
+        video.pause();
+        if (recorder.state !== "inactive") recorder.stop();
+        await stopped;
+        throw error;
+      }
       video.pause();
       recorder.stop();
       await stopped;
