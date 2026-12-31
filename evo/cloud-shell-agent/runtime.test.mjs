@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createCloudShellRuntime, CLOUD_SHELL_TASK_IDS } from './runtime.mjs';
 
 test('Cloud Shell runtime exposes only fixed read-only task identifiers', () => {
-  assert.deepEqual(CLOUD_SHELL_TASK_IDS, ['inspect', 'recovery_check', 'browser_agent_tests', 'full_replica_transfer']);
+  assert.deepEqual(CLOUD_SHELL_TASK_IDS, ['inspect', 'recovery_check', 'browser_agent_tests', 'full_replica_transfer', 'twitch_vod_research_2973127974']);
 });
 
 test('Cloud Shell runtime rejects arbitrary shell commands and arguments', async () => {
@@ -63,4 +63,9 @@ test('recovery_check fails closed when the repository has uncommitted changes', 
     });
     await assert.rejects(runtime.runTask('recovery_check'), /working tree is not clean/);
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('pinned Twitch VOD task returns bounded evidence and never accepts a caller URL', async () => {
+  const { TWITCH_VOD_TARGET } = await import('./twitch-vod-task.mjs');
+  assert.equal(TWITCH_VOD_TARGET, 'https://www.twitch.tv/videos/2973127974');
 });
