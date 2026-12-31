@@ -21,6 +21,7 @@ BEGIN
      OR NOT has_function_privilege('anon', 'public.evo_cloud_shell_pair_device(text,text)', 'EXECUTE')
      OR NOT has_function_privilege('anon', 'public.evo_cloud_shell_claim_task(text)', 'EXECUTE')
      OR NOT has_function_privilege('anon', 'public.evo_cloud_shell_device_heartbeat(text,text,jsonb)', 'EXECUTE')
+     OR NOT has_function_privilege('anon', 'public.evo_cloud_shell_renew_task_lease(text,uuid,uuid)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.evo_cloud_shell_enqueue_task(uuid,text)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.evo_cloud_shell_enqueue_task(uuid,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Cloud Shell RPC privileges are not correctly scoped.';
@@ -52,7 +53,6 @@ VALUES
   ('42222222-aaaa-4222-8222-222222222222', '42222222-2222-4222-8222-222222222222', 'owner')
 ON CONFLICT (tenant_id, user_id) DO NOTHING;
 
--- Compute a synthetic pairing hash using whichever schema owns pgcrypto.
 DO $pair_hash$
 DECLARE crypto_schema name; value_hash text;
 BEGIN
@@ -97,7 +97,6 @@ SELECT set_config('test.cloud_shell_device_token',
   (current_setting('test.cloud_shell_pair_result')::jsonb->>'device_token'), true);
 RESET ROLE;
 
--- Only the paired device token can heartbeat and claim the owner's task.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '41111111-1111-4111-8111-111111111111', true);
 SELECT set_config('test.cloud_shell_task_id',
@@ -122,7 +121,7 @@ SELECT set_config('test.cloud_shell_claim',
   public.evo_cloud_shell_claim_task(current_setting('test.cloud_shell_device_token'))::text, true);
 
 DO $lease_checks$
-DECLARE claim jsonb; wrong_lease boolean;
+DECLARE claim jsonb; wrong_lease boolean; wrong_renewal boolean; renewed boolean;
 BEGIN
   claim := current_setting('test.cloud_shell_claim')::jsonb;
   IF claim->>'task_id' <> 'inspect'
@@ -137,13 +136,28 @@ BEGIN
     null
   );
   IF wrong_lease THEN RAISE EXCEPTION 'A stale or incorrect lease token completed a task.'; END IF;
+
+  wrong_renewal := public.evo_cloud_shell_renew_task_lease(
+    current_setting('test.cloud_shell_device_token'),
+    (claim->>'id')::uuid,
+    '33333333-3333-4333-8333-333333333333'::uuid
+  );
+  IF wrong_renewal THEN RAISE EXCEPTION 'A stale or incorrect lease token renewed a task.'; END IF;
+
+  renewed := public.evo_cloud_shell_renew_task_lease(
+    current_setting('test.cloud_shell_device_token'),
+    (claim->>'id')::uuid,
+    (claim->>'lease_token')::uuid
+  );
+  IF NOT renewed THEN RAISE EXCEPTION 'The active lease could not be renewed.'; END IF;
+
   IF NOT public.evo_cloud_shell_complete_task(
     current_setting('test.cloud_shell_device_token'),
     (claim->>'id')::uuid,
     (claim->>'lease_token')::uuid,
     '{"task_id":"inspect","status":"completed","externalWrites":false}'::jsonb,
     null
-  ) THEN RAISE EXCEPTION 'The active lease could not complete its task.'; END IF;
+  ) THEN RAISE EXCEPTION 'The renewed active lease could not complete its task.'; END IF;
 END;
 $lease_checks$;
 RESET ROLE;
@@ -164,7 +178,6 @@ BEGIN
 END;
 $owner_read$;
 
--- A different owner cannot read or revoke the first owner's device/task.
 SELECT set_config('request.jwt.claim.sub', '42222222-2222-4222-8222-222222222222', true);
 DO $cross_owner$
 DECLARE result jsonb; devices jsonb; revoked boolean;
@@ -178,7 +191,6 @@ BEGIN
 END;
 $cross_owner$;
 
--- A signed-in non-owner cannot create a pairing.
 SELECT set_config('request.jwt.claim.sub', '43333333-3333-4333-8333-333333333333', true);
 DO $non_owner$
 DECLARE rejected boolean := false;
@@ -191,7 +203,6 @@ BEGIN
 END;
 $non_owner$;
 
--- Owner A revokes the device; the token is no longer accepted.
 SELECT set_config('request.jwt.claim.sub', '41111111-1111-4111-8111-111111111111', true);
 DO $revoke$
 DECLARE revoked boolean;
@@ -210,6 +221,13 @@ BEGIN
   END IF;
   IF public.evo_cloud_shell_claim_task(current_setting('test.cloud_shell_device_token')) IS NOT NULL THEN
     RAISE EXCEPTION 'A revoked device claimed a task.';
+  END IF;
+  IF public.evo_cloud_shell_renew_task_lease(
+    current_setting('test.cloud_shell_device_token'),
+    current_setting('test.cloud_shell_task_id')::uuid,
+    '22222222-2222-4222-8222-222222222222'::uuid
+  ) THEN
+    RAISE EXCEPTION 'A revoked device renewed a task lease.';
   END IF;
 END;
 $revoked_device$;
