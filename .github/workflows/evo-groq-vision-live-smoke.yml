@@ -1,0 +1,43 @@
+name: E.V.O. Groq Free Vision Live Smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "evo/browser-agent/groq-vision-live-smoke.mjs"
+      - "evo/browser-agent/video-research.mjs"
+      - ".github/workflows/evo-groq-vision-live-smoke.yml"
+  push:
+    branches: [main]
+    paths:
+      - "evo/browser-agent/groq-vision-live-smoke.mjs"
+      - "evo/browser-agent/video-research.mjs"
+      - ".github/workflows/evo-groq-vision-live-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  groq-free-vision:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    defaults:
+      run:
+        working-directory: evo/browser-agent
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Validate smoke script
+        run: node --check groq-vision-live-smoke.mjs
+      - name: Run one-image live Groq free-tier smoke (skips safely if not configured)
+        env:
+          ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY || secrets.GROQ_API_KEY }}
+          ASTRION_GROQ_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_GROQ_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_GROQ_FREE_TIER_CONFIRMED }}
+        run: node groq-vision-live-smoke.mjs
