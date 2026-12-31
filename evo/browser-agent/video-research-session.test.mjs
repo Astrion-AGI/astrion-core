@@ -564,8 +564,8 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind) {
   assert.equal(result.videoIntelligence.playbackObserved, true);
   assert.ok(result.videoIntelligence.playbackSecondsObserved > 0);
   assert.ok(result.videoIntelligence.visualFramesCaptured >= 2);
-  assert.equal(result.analysis.status, "analyzed");
-  assert.equal(result.analysis.mode, "frames_only_groq");
+  assert.equal(result.analysis.status, "not_configured");
+  assert.equal(result.videoIntelligence.frameAnalysisStatus, "not_configured");
   assert.equal(result.tasks.length, 0);
 }
 
