@@ -17,7 +17,7 @@ import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
 import { runVideoResearchSession } from "./video-research-session.mjs";
-import { buildGameplayAnalysisPrompt, requestFreeVisionAnalysis } from "./video-research.mjs";
+import { buildGameplayAnalysisPrompt, requestFreeSpeechTranscription, requestFreeVisionAnalysis } from "./video-research.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
@@ -48,6 +48,7 @@ const plannerRequests = [];
 const researchRequests = [];
 const videoResearchRequests = [];
 const frameAnalysisRequests = [];
+const audioTranscriptionRequests = [];
 const coordinatorRequests = [];
 const coordinatorStore = createCoordinatorStore();
 let context;
@@ -561,6 +562,47 @@ const server = http.createServer(async (req, res) => {
         validateUrl: validatePublicUrl,
         assertPublicResolution,
         blockWebSockets: blockPageWebSockets
+      });
+      return json(res, 200, result);
+    }
+    if (req.url === "/video-transcription" && req.method === "POST") {
+      const input = await body(req, 2_800_000);
+      const allowedKeys = ["audioBase64", "mimeType", "videoTitle", "videoUrl", "timeOffsetSeconds", "durationSeconds", "language"];
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          Object.keys(input).some(key => !allowedKeys.includes(key)) ||
+          typeof input.audioBase64 !== "string" || input.audioBase64.length > 2_400_000 ||
+          typeof input.mimeType !== "string" || input.mimeType.length > 64 ||
+          typeof input.timeOffsetSeconds !== "number" || !Number.isFinite(input.timeOffsetSeconds) ||
+          input.timeOffsetSeconds < 0 || input.timeOffsetSeconds > 900 ||
+          typeof input.durationSeconds !== "number" || !Number.isFinite(input.durationSeconds) ||
+          input.durationSeconds < 1 || input.durationSeconds > 60 ||
+          (input.videoTitle !== undefined && (typeof input.videoTitle !== "string" || input.videoTitle.length > 160)) ||
+          (input.videoUrl !== undefined && (typeof input.videoUrl !== "string" || input.videoUrl.length > 2048)) ||
+          (input.language !== undefined && (typeof input.language !== "string" || !/^[a-z]{2}$/i.test(input.language)))) {
+        throw new Error("Speech transcription requires one bounded audio chunk (up to 60 seconds), valid MIME type and timestamp offset.");
+      }
+      if (input.videoUrl) {
+        let source;
+        try { source = new URL(input.videoUrl); } catch { throw new Error("Video evidence URL is invalid."); }
+        if (source.protocol !== "https:" || source.username || source.password) throw new Error("Video evidence URL must be public HTTPS.");
+      }
+      const now = Date.now();
+      while (audioTranscriptionRequests.length && audioTranscriptionRequests[0] < now - 60_000) audioTranscriptionRequests.shift();
+      if (audioTranscriptionRequests.length >= 10) {
+        const error = new Error("E.V.O. speech transcription is limited to ten chunks per minute.");
+        error.statusCode = 429;
+        throw error;
+      }
+      audioTranscriptionRequests.push(now);
+      const result = await requestFreeSpeechTranscription({
+        audioBase64: input.audioBase64,
+        mimeType: input.mimeType,
+        videoTitle: input.videoTitle || "",
+        videoUrl: input.videoUrl || "",
+        timeOffsetSeconds: input.timeOffsetSeconds,
+        durationSeconds: input.durationSeconds,
+        language: input.language,
+        env: process.env
       });
       return json(res, 200, result);
     }
