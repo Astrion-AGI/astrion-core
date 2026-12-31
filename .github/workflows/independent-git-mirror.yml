@@ -27,29 +27,35 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Configure pinned project-scoped SSH deploy key
+      - name: Configure scoped GitLab HTTPS credentials
         env:
-          MIRROR_PRIVATE_KEY: ${{ secrets.ASTRION_MIRROR_SSH_PRIVATE_KEY }}
+          MIRROR_TOKEN: ${{ secrets.ASTRION_GITLAB_MIRROR_TOKEN }}
         run: |
           set -eu
-          test -n "$MIRROR_PRIVATE_KEY" || { echo "::error::ASTRION_MIRROR_SSH_PRIVATE_KEY is not configured"; exit 1; }
+          test -n "$MIRROR_TOKEN" || { echo "::error::ASTRION_GITLAB_MIRROR_TOKEN is not configured"; exit 1; }
+          credentials="$RUNNER_TEMP/astrion-mirror-credentials"
           umask 077
-          key="$RUNNER_TEMP/astrion-mirror-deploy-key"
-          known_hosts="$RUNNER_TEMP/astrion-mirror-known-hosts"
-          printf '%s\n' "$MIRROR_PRIVATE_KEY" > "$key"
-          printf '%s\n' 'gitlab.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAfuCHKVTjquxvt6CM6tdG4SLp1Btn/nOeHHE5UOzRdf' > "$known_hosts"
-          chmod 600 "$key" "$known_hosts"
-          echo "GIT_SSH_COMMAND=ssh -F /dev/null -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o PasswordAuthentication=no -o UserKnownHostsFile=$known_hosts" >> "$GITHUB_ENV"
-          echo "MIRROR_URL=ssh://git@gitlab.com/astrion-group2/astrion-core-mirror.git" >> "$GITHUB_ENV"
+          printf 'https://oauth2:%s@gitlab.com\n' "$MIRROR_TOKEN" > "$credentials"
+          chmod 600 "$credentials"
+          git config --global credential.helper "store --file=$credentials"
+          git config --global credential.useHttpPath true
+          echo "MIRROR_URL=https://gitlab.com/astrion-group2/astrion-core-mirror.git" >> "$GITHUB_ENV"
+          echo "MIRROR_CREDENTIALS=$credentials" >> "$GITHUB_ENV"
 
       - name: Push branches and tags without deleting or force-updating remote refs
+        env:
+          GIT_TERMINAL_PROMPT: "0"
         run: |
           set -eu
+          trap 'rm -f "$MIRROR_CREDENTIALS"' EXIT
           git push "$MIRROR_URL" 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
 
       - name: Verify every canonical branch and tag exists at the same object ID
+        env:
+          GIT_TERMINAL_PROMPT: "0"
         run: |
           set -eu
+          trap 'rm -f "$MIRROR_CREDENTIALS"' EXIT
           remote_refs="$RUNNER_TEMP/astrion-mirror-refs"
           git ls-remote --heads --tags "$MIRROR_URL" > "$remote_refs"
           while read -r expected ref; do
