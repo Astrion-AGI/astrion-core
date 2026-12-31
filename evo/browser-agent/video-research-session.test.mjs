@@ -493,6 +493,7 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind, frameSignalMode 
   let currentTime = 0;
   let playing = false;
   let presentedFrames = 0;
+  let scrolledIntoView = false;
   const videoFrame = {
     async evaluate() {
       return {
@@ -526,7 +527,8 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind, frameSignalMode 
             presentedFrames: frameSignalMode === "time-progress" ? 0 : presentedFrames
           };
         },
-        async boundingBox() { return { x: 100, y: 100, width: 640, height: 360 }; }
+        async scrollIntoViewIfNeeded() { scrolledIntoView = true; },
+        async boundingBox() { return { x: 100, y: scrolledIntoView ? 100 : 1800, width: 640, height: 360 }; }
       };
     }
   };
@@ -585,6 +587,7 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind, frameSignalMode 
   assert.equal(result.videoIntelligence.playbackObserved, true);
   assert.ok(result.videoIntelligence.playbackSecondsObserved > 0);
   assert.ok(result.videoIntelligence.visualFramesCaptured >= 2);
+  assert.equal(scrolledIntoView, true, "the embedded media element must be scrolled into the visible viewport before screenshot capture");
   assert.equal(result.analysis.status, "not_configured");
   assert.equal(result.videoIntelligence.frameAnalysisStatus, "not_configured");
   assert.equal(result.tasks.length, 0);
