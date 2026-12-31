@@ -494,6 +494,7 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind, frameSignalMode 
   let playing = false;
   let presentedFrames = 0;
   let scrolledIntoView = false;
+  let parentFrameScrolledIntoView = false;
   const videoFrame = {
     async evaluate() {
       return {
@@ -509,6 +510,7 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind, frameSignalMode 
         first() { return this; },
         async count() { return 1; },
         async evaluate(_fn, action) {
+          if (action === "scroll-video") { scrolledIntoView = true; return; }
           if (action === "start") {
             playing = true;
             return true;
@@ -528,8 +530,11 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind, frameSignalMode 
           };
         },
         async scrollIntoViewIfNeeded() { scrolledIntoView = true; },
-        async boundingBox() { return { x: 100, y: scrolledIntoView ? 100 : 1800, width: 640, height: 360 }; }
+        async boundingBox() { return { x: 100, y: scrolledIntoView && parentFrameScrolledIntoView ? 100 : 1800, width: 640, height: 360 }; }
       };
+    },
+    async frameElement() {
+      return { async evaluate() { parentFrameScrolledIntoView = true; } };
     }
   };
   const page = {
@@ -588,6 +593,7 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind, frameSignalMode 
   assert.ok(result.videoIntelligence.playbackSecondsObserved > 0);
   assert.ok(result.videoIntelligence.visualFramesCaptured >= 2);
   assert.equal(scrolledIntoView, true, "the embedded media element must be scrolled into the visible viewport before screenshot capture");
+  assert.equal(parentFrameScrolledIntoView, true, "the containing cross-origin iframe must also be scrolled into the visible viewport");
   assert.equal(result.analysis.status, "not_configured");
   assert.equal(result.videoIntelligence.frameAnalysisStatus, "not_configured");
   assert.equal(result.tasks.length, 0);
