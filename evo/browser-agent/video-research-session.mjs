@@ -497,7 +497,20 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       }, "prepare-frame").catch(() => null);
       let bytes;
       try {
-        bytes = await locator.screenshot({ type: "jpeg", quality: 70, timeout: 5000, scale: "css" });
+        const bounds = await locator.boundingBox({ timeout: 2500 }).catch(() => null);
+        if (!bounds || bounds.width < 1 || bounds.height < 1) throw new Error("video element has no visible capture bounds");
+        const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })).catch(() => null);
+        if (!viewport || bounds.x + bounds.width <= 0 || bounds.y + bounds.height <= 0 ||
+            bounds.x >= viewport.width || bounds.y >= viewport.height) {
+          throw new Error("video element is outside the visible viewport");
+        }
+        const x = Math.max(0, bounds.x), y = Math.max(0, bounds.y);
+        const width = Math.min(bounds.x + bounds.width, viewport.width) - x;
+        const height = Math.min(bounds.y + bounds.height, viewport.height) - y;
+        bytes = await page.screenshot({
+          type: "jpeg", quality: 70, timeout: 5000, scale: "css",
+          clip: { x, y, width, height }
+        });
       } finally {
         if (originalStyle) await locator.evaluate((video, saved) => {
           for (const [property, value] of Object.entries(saved)) {
