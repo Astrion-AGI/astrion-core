@@ -62,6 +62,7 @@ games/astrion-racing/tests/racing_regression.gd</textarea>
 <label for="hostedResearchUrl">Public YouTube or Twitch URL (optional if you provide a topic)</label><input id="hostedResearchUrl" class="field" maxlength="2048" inputmode="url" value="https://www.youtube.com/watch?v=ZieW_OSkuiQ" placeholder="https://www.youtube.com/watch?v=...">\n<label for="hostedResearchWatchSeconds">Watch window (seconds, 5–120)</label><input id="hostedResearchWatchSeconds" class="field" type="number" min="5" max="120" step="1" value="60">
 <div class="actions"><button id="hostedResearchRun" class="btn primary">Run hosted E.V.O. research</button><button id="hostedResearchRefresh" class="btn secondary" disabled>Refresh hosted result</button></div>
 <p id="hostedResearchStatus" class="muted" role="status" aria-live="polite">Ready. The hosted controller checks its private queue on its schedule; no Codespace is required.</p>
+<div id="hostedResearchGallery" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px"></div>
 <pre id="hostedResearchOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:#091827;padding:10px;border-radius:8px">No hosted research command has been queued.</pre></section>
 <section class="card" style="margin-top:13px"><h2>06 · Portability and control</h2><p class="muted">Export this workspace's E.V.O. records as JSON. Import adds new copies; it does not overwrite existing records.</p><div class="actions"><button id="exportData" class="btn primary">Export JSON</button><label class="btn secondary" for="importFile">Import JSON</label><input id="importFile" type="file" accept="application/json,.json" hidden></div><p id="appStatus" class="muted" role="status" aria-live="polite"></p></section>
 </section>
@@ -826,7 +827,31 @@ $("hostedResearchRefresh").onclick = async () => {
   try {
     const row = await auth.getWorkspaceCommand(lastHostedResearchCommandId);
     if (!row) throw new Error("The hosted command is not visible to this signed-in owner.");
-    $("hostedResearchOutput").textContent = JSON.stringify(row, null, 2);
+    const result = row.result && typeof row.result === "object" ? row.result : {};
+    const gallery = $("hostedResearchGallery");
+    gallery.replaceChildren();
+    const frames = Array.isArray(result.capturedFrames) ? result.capturedFrames.slice(0, 6) : [];
+    for (const frame of frames) {
+      if (typeof frame.dataUrl !== "string" || !/^data:image\/(?:jpeg|png);base64,/.test(frame.dataUrl)) continue;
+      const figure = document.createElement("figure");
+      figure.style.margin = "0";
+      const image = document.createElement("img");
+      image.src = frame.dataUrl;
+      image.alt = "Captured video frame at " + Number(frame.timeSeconds || 0).toFixed(1) + " seconds";
+      image.loading = "lazy";
+      image.style.width = "100%";
+      image.style.borderRadius = "8px";
+      const caption = document.createElement("figcaption");
+      caption.className = "muted";
+      caption.textContent = Number(frame.timeSeconds || 0).toFixed(1) + "s · " + String(frame.videoTitle || "Video frame").slice(0, 80);
+      figure.append(image, caption);
+      gallery.append(figure);
+    }
+    const displayRow = JSON.parse(JSON.stringify(row));
+    if (Array.isArray(displayRow.result?.capturedFrames)) {
+      displayRow.result.capturedFrames = displayRow.result.capturedFrames.map(({ dataUrl, ...frame }) => ({ ...frame, imageDisplayed: Boolean(dataUrl) }));
+    }
+    $("hostedResearchOutput").textContent = JSON.stringify(displayRow, null, 2);
     if (row.status === "completed") {
       status("hostedResearchStatus", "Hosted E.V.O. research completed. The result is shown below.");
     } else if (row.status === "failed" || row.status === "dead_letter") {
