@@ -4,6 +4,10 @@ BEGIN;
 
 DO $schema_acl$
 BEGIN
+  IF NOT has_schema_privilege('authenticated', 'private', 'USAGE')
+     OR has_schema_privilege('anon', 'private', 'USAGE') THEN
+    RAISE EXCEPTION 'Authenticated tenant helpers need private schema usage; anonymous callers must not receive it.';
+  END IF;
   IF has_table_privilege('anon', 'private.evo_cloud_shell_devices', 'SELECT')
      OR has_table_privilege('authenticated', 'private.evo_cloud_shell_devices', 'SELECT')
      OR has_table_privilege('anon', 'private.evo_cloud_shell_tasks', 'SELECT')
