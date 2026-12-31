@@ -48,11 +48,11 @@ games/astrion-racing/tests/racing_regression.gd</textarea>
 <div class="actions"><button id="workspaceApply" class="btn primary">Review and approve file changes</button><button id="workspaceTestCode" class="btn secondary" disabled>Run code-agent tests</button><button id="workspaceTestBrowser" class="btn secondary" disabled>Run browser-agent tests</button></div><p class="muted">Generated proposals are shown below. Nothing is written until you approve the exact change. Test failures can be sent back for up to two repair proposals.</p>
 <p id="workspaceCommandStatus" class="muted" role="status" aria-live="polite">Waiting for a Codespaces worker connection. The bridge needs its two server-only Supabase Codespaces secrets.</p><pre id="workspaceCommandOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:#091827;padding:10px;border-radius:8px">No workspace command has been sent.</pre></section>
 <section class="card" style="margin-top:13px"><h2>05 · Independent Cloud Shell worker</h2>
-<p class="muted">Pair an already-open Google Cloud Shell session as an independent E.V.O. worker. Cloud Shell connects outbound using a one-time code; no Google credentials, service-role key, inbound port, paid resource or billing activation is needed. The worker supports fixed read-only checks and one owner-approved full Git replica transfer into a separate directory; it never overwrites the existing checkout.</p>
+<p class="muted">Pair an already-open Google Cloud Shell session as an independent E.V.O. worker. Cloud Shell connects outbound using a one-time code; no Google credentials, service-role key, inbound port, paid resource or billing activation is needed. The worker supports fixed read-only checks, one owner-approved full Git replica transfer into a separate directory, and a pinned Twitch VOD research task; it never overwrites the existing checkout.</p>
 <div class="actions"><button id="cloudShellPair" class="btn primary">Create one-time pairing code</button><button id="cloudShellRefreshDevices" class="btn secondary">Refresh paired devices</button></div>
 <div id="cloudShellPairingPanel" hidden><p class="muted">This code expires in ten minutes and works once. Copy it, then exchange it in the checked-out repository inside Cloud Shell:</p><pre id="cloudShellPairingCode" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#091827;padding:10px;border-radius:8px"></pre><div class="actions"><button id="cloudShellCopyPairing" class="btn secondary">Copy pairing code</button></div><p class="muted">Run: <code id="cloudShellPairCommand"></code>. The device credential is stored locally by the CLI and is never displayed.</p></div>
 <label for="cloudShellDevice">Paired Cloud Shell device</label><select id="cloudShellDevice" class="field"><option value="">No paired device loaded</option></select>
-<div class="actions"><button id="cloudShellInspect" class="btn secondary">Inspect Cloud Shell</button><button id="cloudShellRecovery" class="btn secondary">Run recovery integrity check</button><button id="cloudShellTests" class="btn secondary">Run browser-agent tests</button><button id="cloudShellReplica" class="btn primary">Create full ASTRION replica</button><button id="cloudShellRevoke" class="btn secondary">Revoke selected device</button></div>
+<div class="actions"><button id="cloudShellInspect" class="btn secondary">Inspect Cloud Shell</button><button id="cloudShellRecovery" class="btn secondary">Run recovery integrity check</button><button id="cloudShellTests" class="btn secondary">Run browser-agent tests</button><button id="cloudShellTwitch" class="btn secondary">Analyze pinned Twitch VOD</button><button id="cloudShellReplica" class="btn primary">Create full ASTRION replica</button><button id="cloudShellRevoke" class="btn secondary">Revoke selected device</button></div>
 <div class="actions"><button id="cloudShellRefreshTask" class="btn secondary" disabled>Refresh task result</button></div>
 <p id="cloudShellStatus" class="muted" role="status" aria-live="polite">No Cloud Shell device is paired. Apply the bridge migration and deploy this dashboard before pairing.</p>
 <pre id="cloudShellOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:#091827;padding:10px;border-radius:8px">No Cloud Shell task has been queued.</pre></section>
@@ -367,7 +367,7 @@ async function createCloudShellPairing() {
 async function queueCloudShellTask(taskId) {
   const deviceId = $("cloudShellDevice").value;
   if (!deviceId) { status("cloudShellStatus", "Pair and select an active Cloud Shell device first.", true); return; }
-  const buttons = ["cloudShellInspect","cloudShellRecovery","cloudShellTests","cloudShellReplica"];
+  const buttons = ["cloudShellInspect","cloudShellRecovery","cloudShellTests","cloudShellTwitch","cloudShellReplica"];
   buttons.forEach(id => $(id).disabled = true);
   try {
     const id = await auth.enqueueCloudShellTask(deviceId, taskId);
@@ -412,6 +412,7 @@ $("cloudShellRefreshDevices").onclick = async () => {
 $("cloudShellInspect").onclick = () => queueCloudShellTask("inspect");
 $("cloudShellRecovery").onclick = () => queueCloudShellTask("recovery_check");
 $("cloudShellTests").onclick = () => queueCloudShellTask("browser_agent_tests");
+$("cloudShellTwitch").onclick = () => queueCloudShellTask("twitch_vod_research_2973127974");
 $("cloudShellReplica").onclick = () => {
   if (!confirm("Create a complete Git clone of Astrion-AGI/astrion-core, including full history, branches and tags, in a new sibling directory named astrion-core-full-replica? The existing checkout will not be modified. This uses outbound network access.")) return;
   queueCloudShellTask("full_replica_transfer");
