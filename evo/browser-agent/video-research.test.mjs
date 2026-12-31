@@ -282,6 +282,8 @@ test("Groq free-tier vision analyzes six frames in two supported three-image bat
     assert.equal(request.payload.model, "qwen/qwen3.8-27b");
     assert.equal(request.payload.messages[1].content.filter(part => part.type === "image_url").length, 3);
     assert.deepEqual(request.payload.response_format, { type: "json_object" });
+    assert.equal(request.payload.max_completion_tokens, 512);
+    assert.equal(request.payload.reasoning_effort, "none");
   }
 });
 
