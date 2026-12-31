@@ -18,6 +18,8 @@ test("recognizes supported YouTube video URL forms and rejects non-public URLs",
     "https://www.youtube.com/embed/abcDEF12345?autoplay=1&playsinline=1");
   assert.equal(parseVideoTarget("https://www.youtube-nocookie.com/embed/abcDEF12345")?.canonicalUrl,
     "https://www.youtube-nocookie.com/embed/abcDEF12345");
+  assert.equal(parseVideoTarget("https://www.youtube-nocookie.com/embed/abcDEF12345?autoplay=1&mute=1&playsinline=1&controls=1&rel=0")?.canonicalUrl,
+    "https://www.youtube-nocookie.com/embed/abcDEF12345?autoplay=1&mute=1&playsinline=1&controls=1&rel=0");
   assert.equal(parseVideoTarget("https://youtube.com/watch?v=bad"), null);
 });
 
