@@ -354,7 +354,7 @@ async function createCloudShellPairing() {
     const hash = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
     await auth.createCloudShellPairing(hash);
     $("cloudShellPairingCode").textContent = currentCloudShellPairingCode;
-    $("cloudShellPairCommand").textContent = "node evo/cloud-shell-agent/cli.mjs pair " + currentCloudShellPairingCode;
+    $("cloudShellPairCommand").textContent = "node evo/cloud-shell-agent/cli.mjs pair";
     $("cloudShellPairingPanel").hidden = false;
     status("cloudShellStatus", "One-time pairing code created. It expires in ten minutes and is not saved in ASTRION.");
   } catch (error) {
