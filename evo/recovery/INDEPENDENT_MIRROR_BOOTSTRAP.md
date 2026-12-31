@@ -4,17 +4,19 @@ This is a one-time, non-destructive bootstrap for a dedicated repository on a Gi
 
 ## Requirements
 
-- Create a **new, empty** repository on an independently operated Git host (for example Codeberg or GitLab). Do not import or mirror into a repository that already contains data.
-- Use a narrowly scoped repository-write token for that single destination repository. Prefer a token with repository contents write access only.
-- Store the destination URL and authorization header in the execution environment's secret manager. Never place a token in the URL, source code, command line, workflow output, or Git config committed to the repository.
+- Create a **new, empty** repository on an independently operated Git host (for example GitLab). Do not import or mirror into a repository that already contains data.
+- On the GitLab mirror project, add a **project-scoped SSH deploy key** with write access. Do not use a personal access token, account SSH key, or broad group credential.
+- Generate the deploy key specifically for this mirror. Store its private half only as the protected secret `ASTRION_MIRROR_SSH_PRIVATE_KEY` in the trusted execution environment. Add the public half to the GitLab project's deploy keys and enable write access.
+- Obtain the GitLab SSH host key from GitLab's official published SSH host-key fingerprints and verify its fingerprint independently before adding the matching known-hosts line as the protected secret `ASTRION_MIRROR_KNOWN_HOSTS`. Never trust an unverified `ssh-keyscan` result.
 - The destination host must not be GitHub or a GitHub subdomain.
 
 ## Environment
 
-- `ASTRION_MIRROR_URL`: HTTPS clone URL of the empty destination repository.
-- `ASTRION_MIRROR_AUTH_HEADER`: secret value such as `Authorization: Bearer <token>` or `Authorization: Basic <base64-credential>`. Do not paste the value into chat or a shell command. Configure it directly as a protected secret in the execution environment.
+- `ASTRION_MIRROR_URL`: SSH clone URL in the form `ssh://git@gitlab.com/group/project.git`.
+- `ASTRION_MIRROR_SSH_PRIVATE_KEY`: the dedicated project deploy key's private key, stored only as a secret.
+- `ASTRION_MIRROR_KNOWN_HOSTS`: a verified known-hosts entry for the destination host, stored only as a secret.
 
-The bootstrap implementation only passes the authorization header to the destination `ls-remote` and `push` processes. The public source clone and integrity check run without destination credentials. The script never logs the header and removes its temporary mirror checkout on exit.
+The public source clone and integrity check run without destination credentials. The SSH key is written only to a temporary file with owner-only permissions; SSH uses `IdentitiesOnly=yes`, `BatchMode=yes`, and `StrictHostKeyChecking=yes` with the pinned known-hosts file. The script never logs the key and removes its temporary files on exit.
 
 ## Run
 
@@ -24,7 +26,7 @@ From a trusted Linux shell with Node.js and Git installed:
 node evo/recovery/bootstrap-independent-mirror.mjs
 ```
 
-The command refuses a non-empty destination. It runs `git clone --mirror`, `git fsck --full --strict`, pushes all refs, then compares every advertised destination ref and object ID with the source. A mismatch fails the operation.
+The command refuses a non-empty destination. It runs `git clone --bare --no-single-branch`, `git fsck --full --strict`, pushes all refs, then compares every advertised destination ref and object ID with the local source mirror. A mismatch fails the operation.
 
 ## Scope and limitations
 
