@@ -38,7 +38,6 @@ jobs:
           printf 'https://oauth2:%s@gitlab.com\n' "$MIRROR_TOKEN" > "$credentials"
           chmod 600 "$credentials"
           git config --global credential.helper "store --file=$credentials"
-          git config --global credential.useHttpPath true
           echo "MIRROR_URL=https://gitlab.com/astrion-group2/astrion-core-mirror.git" >> "$GITHUB_ENV"
           echo "MIRROR_CREDENTIALS=$credentials" >> "$GITHUB_ENV"
 
