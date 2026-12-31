@@ -15,7 +15,7 @@ if (!apiKey || !freeTierConfirmed) {
 
 // Use the small public JPEG referenced by Groq's official vision documentation.
 // This verifies image understanding only; it is not a video frame or playback test.
-const imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/LPU-v1-die.jpg/320px-LPU-v1-die.jpg";
+const imageUrl = "https://console.groq.com/og_cloud.png";
 const imageResponse = await fetch(imageUrl, { signal: AbortSignal.timeout(20000) });
 if (!imageResponse.ok) throw new Error("Could not fetch the public vision smoke image (HTTP " + imageResponse.status + ").");
 const contentType = String(imageResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
