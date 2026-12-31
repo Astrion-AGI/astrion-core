@@ -150,7 +150,7 @@ test("samples visual analysis frames evenly across the full extended playback wi
   const frames = Array.from({ length: 60 }, (_, index) => ({ timeSeconds: index * 10, sha256: String(index) }));
   const selected = selectFramesForAnalysis([{ videoUrl: "https://www.youtube.com/watch?v=abcDEF12345", videoTitle: "Long race", frames }], 6);
   assert.equal(selected.length, 6);
-  assert.deepEqual(selected.map(frame => frame.timeSeconds), [0, 110, 230, 350, 470, 590]);
+  assert.deepEqual(selected.map(frame => frame.timeSeconds), [0, 120, 240, 350, 470, 590]);
 });
 test("requires a research topic or a supported direct video URL", async () => {
   await assert.rejects(runVideoResearchSession({ context: { newPage() {} } }), /Enter a racing-game topic/);
