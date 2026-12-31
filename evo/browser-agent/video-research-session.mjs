@@ -8,6 +8,7 @@ import {
   requestFreeVisionAnalysis
 } from "./video-research.mjs";
 import { requestGeminiYoutubeAnalysis } from "./gemini-video-analysis.mjs";
+import { extractPublicYoutubeFrames } from "./youtube-playback-adapters.mjs";
 
 async function readPageSignals(page) {
   const mainSignals = await page.evaluate(() => {
@@ -949,12 +950,48 @@ export async function runVideoResearchSession({
       const totalFrameBudget = requestedWatchSeconds > 60 ? 60 : 10;
       const frameBudget = allocateVideoFrameBudget(totalFrameBudget - capturedSoFar, remainingVideos);
       const capture = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget, watchSeconds);
-      const frames = capture.frames;
-      video.playbackObservation = capture.playbackObservation;
-      video.frameCaptureDiagnostics = capture.playbackObservation?.captureDiagnostics || null;
-      if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames, playbackObservation: capture.playbackObservation });
+      let frames = capture.frames;
+      let playbackObservation = capture.playbackObservation;
+      // Optional public-stream adapter: disabled by default, never runs after
+      // a YouTube verification challenge, and never reads browser credentials.
+      if (!frames.length && target.platform === "youtube" &&
+          env.ASTRION_VIE_ENABLE_YTDLP_FFMPEG === "true" &&
+          !platformChallengeSeen) {
+        const extracted = await extractPublicYoutubeFrames({
+          targetUrl: finalVideoUrl.href,
+          validateUrl,
+          assertPublicResolution,
+          maxFrames: Math.max(1, Math.min(6, frameBudget || 2)),
+          intervalSeconds: 3,
+          ytDlpPath: env.ASTRION_YTDLP_PATH || "yt-dlp",
+          ffmpegPath: env.ASTRION_FFMPEG_PATH || "ffmpeg",
+          env
+        });
+        if (extracted.frames?.length) {
+          frames = extracted.frames.map(frame => ({
+            ...frame,
+            videoUrl: finalVideoUrl.href,
+            videoTitle: video.title,
+            timestampKind: "capture_offset"
+          }));
+          playbackObservation = {
+            ...extracted.playbackObservation,
+            started: true,
+            advancedSeconds: 0,
+            status: "frames_extracted_from_public_stream"
+          };
+          video.frameExtractionAdapter = "yt_dlp_ffmpeg";
+        } else {
+          video.frameExtractionAdapterStatus = extracted.status;
+        }
+      }
+      video.playbackObservation = playbackObservation;
+      video.frameCaptureDiagnostics = playbackObservation?.captureDiagnostics || null;
+      if (frames.length) frameSets.push({ videoUrl: finalVideoUrl.href, frames, playbackObservation });
       video.frameTimestamps = frames.map(frame => frame.timeSeconds);
-      video.frameCaptureStatus = frames.length ? "captured_during_playback" : "no_decoded_frames";
+      video.frameCaptureStatus = frames.length
+        ? (video.frameExtractionAdapter ? "captured_from_public_stream" : "captured_during_playback")
+        : "no_decoded_frames";
     } catch (error) {
       errors.push({ url: safeUrl.href, error: String(error?.message || error).slice(0, 240) });
     } finally {
