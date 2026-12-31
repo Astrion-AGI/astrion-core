@@ -13,15 +13,15 @@ if (!apiKey || !freeTierConfirmed) {
   process.exit(0);
 }
 
-const audio = await readFile("./fixtures/nasa-nascar-speech.webm");
-if (!audio.length || audio.length > 25 * 1024 * 1024) throw new Error("The extracted public-domain audio exceeded Groq's 25 MB free-tier limit.");
+const audio = await readFile("./fixtures/nasa-nascar-video.webm");
+if (!audio.length || audio.length > 25 * 1024 * 1024) throw new Error("The public-domain video file exceeded Groq's 25 MB free-tier limit.");
 const result = await requestFreeSpeechTranscription({
   audioBase64: audio.toString("base64"),
-  mimeType: "audio/webm",
+  mimeType: "video/webm",
   videoTitle: "NASA: The Space Race — NASCAR and Kennedy Space Center",
   videoUrl: "https://commons.wikimedia.org/wiki/File:KSC-04-S-00220_(ksc_070704_nasacar).webm",
   timeOffsetSeconds: 0,
-  durationSeconds: 25,
+  durationSeconds: 86.291,
   language: "en",
   env: { ASTRION_GROQ_API_KEY: apiKey, ASTRION_GROQ_FREE_TIER_CONFIRMED: "true" }
 });
