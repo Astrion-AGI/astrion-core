@@ -132,9 +132,10 @@ try {
       const analyzedCount = result.analysis?.analysis?.visualObservations?.length || 0;
       if (["frames_only_groq_sampled", "frames_only_ollama_sampled"].includes(result.analysis?.mode)) {
         const sampledIndexes = result.analysis?.analysis?.visualObservationFrameIndexes || [];
-        assert.ok(analyzedCount === 1 && sampledIndexes.length === 1 &&
-          Number.isInteger(sampledIndexes[0]) && sampledIndexes[0] >= 0 && sampledIndexes[0] < frames.length,
-          "Sampled free vision must map its observation to the exact captured frame.");
+        assert.ok(analyzedCount === sampledIndexes.length && sampledIndexes.length >= 1 &&
+          sampledIndexes.every((value, index) => Number.isInteger(value) && value >= 0 && value < frames.length &&
+            (index === 0 || value > sampledIndexes[index - 1])),
+          "Sampled free vision must map every observation to a unique, chronological captured frame.");
       } else {
         assert.equal(analyzedCount, frames.length,
           "Free vision must return one grounded observation for every submitted captured frame.");
