@@ -373,7 +373,8 @@ async function analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalS
             { role: "user", content }
           ],
           response_format: { type: "json_object" },
-          max_completion_tokens: 2048,
+          max_completion_tokens: 512,
+          reasoning_effort: "none",
           temperature: 0.2,
           stream: false
         }),
@@ -383,10 +384,16 @@ async function analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalS
       return { status: "provider_unavailable", analysis: null, message: "Groq free vision could not be reached; other confirmed free routes may still be tried." };
     }
     if (!response.ok) {
+      let providerDetail = "";
+      try {
+        const errorPayload = await response.json();
+        providerDetail = String(errorPayload?.error?.message || errorPayload?.message || "").replace(/[\r\n\t]+/g, " ").slice(0, 240);
+      } catch {}
       return {
         status: response.status === 429 ? "quota_limited" : "provider_unavailable",
         analysis: null,
-        message: "Groq free vision failed (HTTP " + response.status + "). No paid model was attempted."
+        message: "Groq free vision failed (HTTP " + response.status + ")" +
+          (providerDetail ? ": " + providerDetail : "") + ". No paid model was attempted."
       };
     }
     let payload;
