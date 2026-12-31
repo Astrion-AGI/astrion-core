@@ -89,11 +89,35 @@ function buildOfficialVideoEmbedUrl(target, parentHost = "www.twitch.tv") {
   return "";
 }
 
+function readJpegDimensions(bytes) {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 12 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  const startOfFrame = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+  let offset = 2;
+  while (offset + 4 < bytes.length) {
+    if (bytes[offset] !== 0xff) { offset++; continue; }
+    while (offset < bytes.length && bytes[offset] === 0xff) offset++;
+    const marker = bytes[offset++];
+    if (marker === 0xd9 || marker === 0xda) break;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (offset + 2 > bytes.length) return null;
+    const segmentLength = bytes.readUInt16BE(offset);
+    if (segmentLength < 2 || offset + segmentLength > bytes.length) return null;
+    if (startOfFrame.has(marker)) {
+      if (segmentLength < 7) return null;
+      return { height: bytes.readUInt16BE(offset + 3), width: bytes.readUInt16BE(offset + 5) };
+    }
+    offset += segmentLength;
+  }
+  return null;
+}
+
 export function isPlausibleDecodedVideoFrame(bytes, state = {}) {
   if (!Buffer.isBuffer(bytes) || bytes.length < 128 || bytes.length > 1_000_000) return false;
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff ||
       bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) return false;
-  return Number(state.readyState) >= 2 && Number(state.width) >= 16 && Number(state.height) >= 16 &&
+  const image = readJpegDimensions(bytes);
+  return Boolean(image && image.width >= 32 && image.height >= 32) &&
+    Number(state.readyState) >= 2 && Number(state.width) >= 32 && Number(state.height) >= 32 &&
     state.paused === false && Number.isFinite(Number(state.currentTime)) &&
     state.framePresented === true && Number(state.presentedFrames) >= 1 &&
     Number.isFinite(Number(state.mediaTime));
@@ -411,7 +435,37 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
         ]);
       }, "frame").catch(() => null);
       if (!isVerifiedFramePresentation(frameSignal, lastPresentedFrames, lastPresentedMediaTime)) continue;
-      const bytes = await locator.screenshot({ type: "jpeg", quality: 48, timeout: 5000 });
+      // Some embedded players render their video element in a tiny CSS box even
+      // when the underlying stream is HD. Temporarily give the element a useful
+      // capture box so the screenshot sent to vision providers is not sub-32px.
+      const originalStyle = await locator.evaluate(video => {
+        const properties = ["width", "height", "min-width", "min-height", "max-width", "max-height", "object-fit"];
+        const saved = Object.fromEntries(properties.map(property => [property, video.style.getPropertyValue(property)]));
+        const sourceWidth = Math.max(32, Number(video.videoWidth) || 640);
+        const sourceHeight = Math.max(32, Number(video.videoHeight) || 360);
+        const scale = Math.min(1, 960 / sourceWidth, 540 / sourceHeight);
+        const width = Math.max(320, Math.round(sourceWidth * scale));
+        const height = Math.max(180, Math.round(sourceHeight * scale));
+        video.style.setProperty("width", width + "px", "important");
+        video.style.setProperty("height", height + "px", "important");
+        video.style.setProperty("min-width", "320px", "important");
+        video.style.setProperty("min-height", "180px", "important");
+        video.style.setProperty("max-width", "none", "important");
+        video.style.setProperty("max-height", "none", "important");
+        video.style.setProperty("object-fit", "contain", "important");
+        return saved;
+      }, "prepare-frame").catch(() => null);
+      let bytes;
+      try {
+        bytes = await locator.screenshot({ type: "jpeg", quality: 70, timeout: 5000, scale: "css" });
+      } finally {
+        if (originalStyle) await locator.evaluate((video, saved) => {
+          for (const [property, value] of Object.entries(saved)) {
+            if (value) video.style.setProperty(property, value);
+            else video.style.removeProperty(property);
+          }
+        }, originalStyle, "restore-frame").catch(() => {});
+      }
       const afterCapture = await readState();
       const timeSeconds = Number(afterCapture?.currentTime);
       const previousFrameTime = frames.length ? frames[frames.length - 1].timeSeconds : startTime;
