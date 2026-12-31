@@ -358,15 +358,17 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
 
 
 async function runFreeVisionFallback({ prompt, frames, env, fetchImpl, originalStatus }) {
+  // Prefer the explicitly enabled loopback model: it has no API quota and
+  // keeps frame evidence on the runner instead of sending it to another host.
+  const local = await analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, originalStatus });
+  if (local?.status === "analyzed") return local;
   const groq = await analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalStatus });
   if (groq?.status === "analyzed") return groq;
   const alternative = await analyzeWithOpenRouterAlternative({ prompt, frames, env, fetchImpl, originalStatus });
   if (alternative?.status === "analyzed") return alternative;
   const cloudflare = await analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, originalStatus });
   if (cloudflare?.status === "analyzed") return cloudflare;
-  const local = await analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, originalStatus });
-  if (local?.status === "analyzed") return local;
-  return local || cloudflare || alternative || groq || null;
+  return groq || alternative || cloudflare || local || null;
 }
 
 async function analyzeWithOpenRouterAlternative({ prompt, frames, env, fetchImpl, originalStatus }) {
