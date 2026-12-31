@@ -75,7 +75,6 @@ jobs:
           ASTRION_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID }}
           ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED }}
           ASTRION_OLLAMA_LOCAL_CONFIRMED: "true"
-          ASTRION_OLLAMA_SINGLE_FRAME_MODE: "true"
           ASTRION_OLLAMA_BASE_URL: "http://127.0.0.1:11434"
           ASTRION_OLLAMA_VISION_MODEL: "moondream:latest"
         shell: bash
@@ -94,6 +93,7 @@ jobs:
             else
               status=$?
               echo "=== Asphalt target ended with status $status: $target ==="
+              exit "$status"
             fi
           done
           fi
