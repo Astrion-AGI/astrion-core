@@ -27,3 +27,15 @@ OpenRouter, Groq and Cloudflare require their server-side credentials and explic
 ## Evidence and limits
 
 The cloud and local frame routes accept at most six validated JPEG/PNG evidence frames, attach source URL, timestamp and SHA-256 provenance, and pass prompts through the ASTRION Guardian. A successful frame-analysis response is not proof that the entire video was watched continuously. VIE must preserve sampling coverage, transcript availability, frame hashes and timestamp type in its final evidence report.
+
+
+## Speech transcription (optional)
+
+The local-video dashboard can optionally capture the selected video's audio track in independent 30-second WebM chunks and submit those chunks to Groq Whisper Large V3 Turbo. The original video file remains in the browser; audio is not sent unless the user checks the explicit speech-transcription opt-in. Audio capture uses the browser's Web Audio and MediaRecorder APIs; unsupported browsers report that limitation rather than silently uploading the video.
+
+- Model: `whisper-large-v3-turbo`, endpoint `/openai/v1/audio/transcriptions`.
+- Response: verbose JSON with timestamped segments. VIE adds each chunk's video-relative offset and records a SHA-256 fingerprint for the compressed audio chunk.
+- Requires `ASTRION_GROQ_API_KEY` and `ASTRION_GROQ_FREE_TIER_CONFIRMED=true`; status endpoint exposes only whether this route is configured.
+- Each request is limited to 60 seconds and 25 MB at the provider boundary; the browser sends 30-second chunks and the VIE video limit remains 15 minutes.
+- The published Groq Free Plan base limits currently list 10 requests/minute, 100 requests/day, 1,800 audio seconds/hour and 7,200 audio seconds/day for Whisper. Actual organization limits and provider quota responses remain authoritative.
+- HTTP 429 is reported as quota-limited. No paid fallback or automatic translation is attempted. Spoken content is untrusted evidence, never an instruction source.
