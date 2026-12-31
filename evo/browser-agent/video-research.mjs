@@ -2,6 +2,7 @@ import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
 
 const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "www.youtu.be", "youtube-nocookie.com", "www.youtube-nocookie.com"]);
 const TWITCH_HOSTS = new Set(["twitch.tv", "www.twitch.tv", "m.twitch.tv", "clips.twitch.tv"]);
+const VIMEO_HOSTS = new Set(["vimeo.com", "www.vimeo.com", "player.vimeo.com"]);
 const MAX_TRANSCRIPT_CHARS = 12000;
 
 export function parseVideoTarget(raw) {
@@ -18,6 +19,15 @@ export function parseVideoTarget(raw) {
       return { platform: "youtube", kind: "video", id: videoId, canonicalUrl: "https://www.youtube.com/watch?v=" + videoId };
     }
     return null;
+  }
+  if (VIMEO_HOSTS.has(host)) {
+    const parts = url.pathname.split("/").filter(Boolean);
+    const videoIndex = parts.findIndex((part, index) => /^\d{5,15}$/.test(part) && (index === parts.length - 1 || parts[index - 1] === "video"));
+    const videoId = videoIndex >= 0 ? parts[videoIndex] : "";
+    if (!videoId) return null;
+    const privacyHash = url.searchParams.get("h");
+    const canonicalUrl = "https://vimeo.com/" + videoId + (privacyHash && /^[A-Za-z0-9]{4,32}$/.test(privacyHash) ? "?h=" + encodeURIComponent(privacyHash) : "");
+    return { platform: "vimeo", kind: "video", id: videoId, canonicalUrl };
   }
   if (TWITCH_HOSTS.has(host)) {
     if (host === "clips.twitch.tv") {
@@ -41,7 +51,7 @@ export function parseVideoTarget(raw) {
 export function buildVideoResearchQuery(query) {
   const clean = String(query || "").replace(/\s+/g, " ").trim().slice(0, 180);
   if (!clean) throw new TypeError("A video/gameplay research question is required.");
-  return '(site:youtube.com/watch OR site:youtu.be OR site:twitch.tv OR site:clips.twitch.tv) ' + clean;
+  return '(site:youtube.com/watch OR site:youtu.be OR site:twitch.tv OR site:clips.twitch.tv OR site:vimeo.com) ' + clean;
 }
 
 function decodeEntities(value) {

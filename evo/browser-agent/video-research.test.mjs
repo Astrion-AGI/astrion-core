@@ -17,6 +17,13 @@ test("recognizes supported YouTube video URL forms and rejects non-public URLs",
   assert.equal(parseVideoTarget("https://youtube.com/watch?v=bad"), null);
 });
 
+test("recognizes public Vimeo videos and preserves valid unlisted hashes", () => {
+  assert.deepEqual(parseVideoTarget("https://vimeo.com/317371400"), { platform: "vimeo", kind: "video", id: "317371400", canonicalUrl: "https://vimeo.com/317371400" });
+  assert.deepEqual(parseVideoTarget("https://player.vimeo.com/video/317371400?h=AbCd1234"), { platform: "vimeo", kind: "video", id: "317371400", canonicalUrl: "https://vimeo.com/317371400?h=AbCd1234" });
+  assert.equal(parseVideoTarget("http://vimeo.com/317371400"), null);
+  assert.equal(parseVideoTarget("https://vimeo.com/123"), null);
+});
+
 test("recognizes Twitch channels, VODs and clips", () => {
   assert.deepEqual(parseVideoTarget("https://www.twitch.tv/videos/123456789"), {
     platform: "twitch", kind: "vod", id: "123456789", canonicalUrl: "https://www.twitch.tv/videos/123456789"
