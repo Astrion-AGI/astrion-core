@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildGameplayAnalysisPrompt, buildVideoResearchQuery, normalizeGameplayAnalysis,
   parseVideoTarget, parseWebVttTranscript, parseYoutubePlayerResponse, selectPreferredCaptionTrack,
-  parseYoutubeTranscriptXml, requestFreeVisionAnalysis, sampleVideoFrameTimes
+  parseYoutubeTranscriptXml, requestFreeSpeechTranscription, requestFreeVisionAnalysis, sampleVideoFrameTimes
 } from "./video-research.mjs";
 
 test("recognizes supported YouTube video URL forms and rejects non-public URLs", () => {
@@ -444,4 +444,87 @@ test("Cloudflare can run when OpenRouter is not configured, but still requires i
   });
   assert.equal(result.status, "analyzed");
   assert.equal(result.mode, "frames_only_cloudflare");
+});
+
+
+test("Groq free-tier speech transcription preserves language, segment timestamps and audio provenance", async () => {
+  let request;
+  const result = await requestFreeSpeechTranscription({
+    audioBase64: Buffer.from("synthetic audio bytes").toString("base64"),
+    mimeType: "audio/webm",
+    videoTitle: "CC0 racing clip",
+    videoUrl: "https://upload.wikimedia.org/example.webm",
+    timeOffsetSeconds: 30,
+    durationSeconds: 20,
+    language: "en",
+    env: { ASTRION_GROQ_API_KEY: "groq-free-test-key", ASTRION_GROQ_FREE_TIER_CONFIRMED: "true" },
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return {
+        ok: true, status: 200,
+        async json() {
+          return {
+            text: "The cars are approaching the corner.",
+            language: "english",
+            duration: 18.4,
+            segments: [{ start: 1.25, end: 3.75, text: " The cars are approaching the corner. " }]
+          };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "transcribed");
+  assert.equal(result.provider, "groq_free");
+  assert.equal(result.model, "whisper-large-v3-turbo");
+  assert.equal(result.transcript.language, "english");
+  assert.deepEqual(result.transcript.segments, [{
+    startSeconds: 31.25, endSeconds: 33.75, text: "The cars are approaching the corner."
+  }]);
+  assert.match(result.audioEvidence.sha256, /^[a-f0-9]{64}$/);
+  assert.equal(request.url, "https://api.groq.com/openai/v1/audio/transcriptions");
+  assert.equal(request.options.headers.authorization, "Bearer groq-free-test-key");
+  assert.equal(request.options.body.get("model"), "whisper-large-v3-turbo");
+  assert.equal(request.options.body.get("response_format"), "verbose_json");
+  assert.equal(request.options.body.get("timestamp_granularities[]"), "segment");
+  assert.equal(request.options.body.get("language"), "en");
+  assert.equal(request.options.body.get("file").type, "audio/webm");
+});
+
+test("Groq speech transcription sends no audio without explicit free-tier confirmation", async () => {
+  let calls = 0;
+  const result = await requestFreeSpeechTranscription({
+    audioBase64: Buffer.from("audio").toString("base64"),
+    durationSeconds: 10,
+    env: { ASTRION_GROQ_API_KEY: "test-key" },
+    fetchImpl: async () => { calls++; throw new Error("must not call provider"); }
+  });
+  assert.equal(result.status, "not_configured");
+  assert.equal(calls, 0);
+});
+
+test("Groq speech transcription rejects invalid media and timing before provider access", async () => {
+  let calls = 0;
+  const env = { ASTRION_GROQ_API_KEY: "test-key", ASTRION_GROQ_FREE_TIER_CONFIRMED: "true" };
+  const fetchImpl = async () => { calls++; throw new Error("must not call provider"); };
+  const badMime = await requestFreeSpeechTranscription({
+    audioBase64: Buffer.from("audio").toString("base64"), mimeType: "application/octet-stream",
+    durationSeconds: 10, env, fetchImpl
+  });
+  const badOffset = await requestFreeSpeechTranscription({
+    audioBase64: Buffer.from("audio").toString("base64"), timeOffsetSeconds: -1,
+    durationSeconds: 10, env, fetchImpl
+  });
+  assert.equal(badMime.status, "unsupported_audio");
+  assert.equal(badOffset.status, "invalid_audio_timing");
+  assert.equal(calls, 0);
+});
+
+test("Groq speech transcription reports quota limits without paid fallback", async () => {
+  const result = await requestFreeSpeechTranscription({
+    audioBase64: Buffer.from("audio").toString("base64"), durationSeconds: 10,
+    env: { ASTRION_GROQ_API_KEY: "test-key", ASTRION_GROQ_FREE_TIER_CONFIRMED: "true" },
+    fetchImpl: async () => ({ ok: false, status: 429 })
+  });
+  assert.equal(result.status, "quota_limited");
+  assert.match(result.message, /no paid fallback/);
 });
