@@ -318,16 +318,27 @@ export async function requestFreeSpeechTranscription({
   if (typeof payload?.text !== "string" || !payload.text.trim()) {
     return { status: "no_speech_detected", provider: "groq_free", transcript: { text: "", segments: [] }, message: "No speech was returned for this audio chunk." };
   }
+  const timestampWarnings = [];
   const segments = Array.isArray(payload.segments) ? payload.segments.slice(0, 500).flatMap(segment => {
     const start = Number(segment?.start), end = Number(segment?.end);
     const text = String(segment?.text || "").replace(/\s+/g, " ").trim().slice(0, 1200);
     if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start || !text) return [];
+    if (start > duration + 2 || end > duration + 2) {
+      timestampWarnings.push("A provider segment exceeded the supplied source-chunk duration and was excluded from timestamped evidence.");
+      return [];
+    }
     return [{ startSeconds: Number((offset + start).toFixed(3)), endSeconds: Number((offset + end).toFixed(3)), text }];
   }) : [];
+  const providerDuration = Number(payload.duration);
+  if (Number.isFinite(providerDuration) && Math.abs(providerDuration - duration) > 2) {
+    timestampWarnings.push("Provider-reported media duration differed from the verified source-chunk duration; source duration is retained.");
+  }
   const transcript = {
     text: payload.text.replace(/\s+/g, " ").trim().slice(0, 12000),
     language: String(payload.language || language || "unknown").slice(0, 24),
-    durationSeconds: Number.isFinite(Number(payload.duration)) ? Number(payload.duration) : duration,
+    durationSeconds: duration,
+    providerReportedDurationSeconds: Number.isFinite(providerDuration) ? providerDuration : null,
+    timestampWarnings,
     segments
   };
   return {
