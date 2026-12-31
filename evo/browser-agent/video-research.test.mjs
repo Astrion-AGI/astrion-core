@@ -243,7 +243,7 @@ test("local Ollama provides an independent no-API-quota vision route", async () 
   });
   assert.equal(result.status, "analyzed");
   assert.equal(result.provider, "ollama_local");
-  assert.equal(result.mode, "frames_only_ollama");
+  assert.equal(result.mode, "frames_only_ollama_per_frame");
   assert.equal(request.url, "http://127.0.0.1:11434/api/chat");
   const payload = JSON.parse(request.options.body);
   assert.equal(payload.model, "moondream:latest");
@@ -289,55 +289,60 @@ test("explicit local Ollama vision is preferred over quota-limited remote provid
   });
   assert.equal(result.status, "analyzed");
   assert.equal(result.provider, "ollama_local");
-  assert.equal(result.mode, "frames_only_ollama");
+  assert.equal(result.mode, "frames_only_ollama_per_frame");
   assert.equal(cloudflareCalls, 0);
 });
 
-test("local Moondream accepts one grounded plain-text caption for a sampled video frame", async () => {
+test("local Ollama rejects an empty caption after one simple retry", async () => {
+  let calls = 0;
   const result = await requestFreeVisionAnalysis({
     prompt: "Describe visible evidence.",
-    frames: [
-      { dataUrl: "data:image/jpeg;base64,AA==", timeSeconds: 1 },
-      { dataUrl: "data:image/jpeg;base64,AA==", timeSeconds: 2 }
-    ],
-    env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true", ASTRION_OLLAMA_SINGLE_FRAME_MODE: "true" },
-    fetchImpl: async (_url, options) => {
-      const payload = JSON.parse(options.body);
-      assert.equal(payload.model, "moondream:latest");
-      assert.equal(payload.messages[0].images.length, 1);
-      return {
-        ok: true,
-        async json() { return { message: { content: "A blue sports car is visible on a paved racing circuit." } }; }
-      };
-    }
-  });
-  assert.equal(result.status, "analyzed");
-  assert.deepEqual(result.analysis.visualObservations, ["A blue sports car is visible on a paved racing circuit."]);
-  assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0]);
-  assert.equal(result.mode, "frames_only_ollama_sampled");
-});
-
-test("local Ollama rejects output that omits a supplied frame observation", async () => {
-  const result = await requestFreeVisionAnalysis({
-    prompt: "Describe visible evidence.",
-    frames: [
-      { dataUrl: "data:image/jpeg;base64,AA==", timeSeconds: 1 },
-      { dataUrl: "data:image/jpeg;base64,AA==", timeSeconds: 2 }
-    ],
+    frames: [{ dataUrl: "data:image/jpeg;base64,AA==", timeSeconds: 1 }],
     env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true" },
     fetchImpl: async () => ({
       ok: true,
       async json() {
-        return { message: { content: JSON.stringify({
-          summary: "A vehicle is visible.",
-          visualObservations: ["A vehicle is visible on a circuit."],
-          gameplayObservations: [], originalDesignLessons: [], tasks: []
-        }) } };
+        calls++;
+        return { message: { content: "" } };
       }
     })
   });
+  assert.equal(calls, 2);
   assert.equal(result.status, "invalid_model_output");
-  assert.equal(result.analysis, null);
+});
+
+test("local Ollama samples three spaced frames from six and preserves indexes", async () => {
+  const requests = [];
+  const frames = Array.from({ length: 6 }, (_, index) => ({
+    dataUrl: "data:image/jpeg;base64,AA==",
+    videoUrl: "https://www.dailymotion.com/video/xbxj4de",
+    videoTitle: "Asphalt Legends",
+    timeSeconds: index * 3,
+    sha256: String(index + 1).repeat(64)
+  }));
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Analyze visible racing footage.",
+    frames,
+    env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true" },
+    fetchImpl: async (_url, options) => {
+      requests.push(JSON.parse(options.body));
+      return {
+        ok: true,
+        async json() {
+          return { message: { content: "A racing car is visible on a paved circuit with track barriers." } };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.mode, "frames_only_ollama_sampled");
+  assert.equal(requests.length, 3);
+  assert.deepEqual(requests.map(item => item.messages[0].images.length), [1, 1, 1]);
+  assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0, 2, 5]);
+  assert.equal(result.analysis.visualObservations.length, 3);
+  assert.match(result.analysis.visualObservations[0], /SHA-256 1{64}/);
+  assert.match(result.analysis.visualObservations[1], /SHA-256 3{64}/);
+  assert.match(result.analysis.visualObservations[2], /SHA-256 6{64}/);
 });
 
 test("local Ollama requires explicit enablement and rejects non-loopback endpoints", async () => {
