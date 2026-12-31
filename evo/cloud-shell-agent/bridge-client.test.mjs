@@ -102,3 +102,15 @@ test("client accepts the exact pinned Twitch VOD task identifier", async () => {
   const task = await client.claimTask(TOKEN);
   assert.equal(task.task_id, "twitch_vod_research_2973127974");
 });
+
+
+test("client accepts only the exact pinned YouTube video task identifier", async () => {
+  const client = createCloudShellBridgeClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: async () => new Response(JSON.stringify({
+      ...TASK, task_id: "youtube_video_research_ZieW_OSkuiQ"
+    }), { status: 200 })
+  });
+  const task = await client.claimTask(TOKEN);
+  assert.equal(task.task_id, "youtube_video_research_ZieW_OSkuiQ");
+});
