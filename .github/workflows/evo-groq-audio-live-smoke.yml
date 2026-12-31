@@ -34,18 +34,12 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
-      - name: Install FFmpeg
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg
-          ffmpeg -version
-      - name: Download public-domain NASA NASCAR interview clip and extract 25 seconds of speech audio
+      - name: Download public-domain NASA NASCAR interview video
         run: |
           set -euo pipefail
           mkdir -p fixtures
-          curl --fail --location --max-filesize 6000000 --output nasa-nascar.webm 'https://upload.wikimedia.org/wikipedia/commons/c/c2/KSC-04-S-00220_%28ksc_070704_nasacar%29.webm'
-          ffmpeg -hide_banner -loglevel error -i nasa-nascar.webm -t 25 -map 0:a:0 -vn -ac 1 -ar 16000 -c:a libopus -b:a 48k fixtures/nasa-nascar-speech.webm
-          test -s fixtures/nasa-nascar-speech.webm
+          curl --fail --location --max-filesize 6000000 --output fixtures/nasa-nascar-video.webm 'https://upload.wikimedia.org/wikipedia/commons/c/c2/KSC-04-S-00220_%28ksc_070704_nasacar%29.webm'
+          test -s fixtures/nasa-nascar-video.webm
       - name: Validate smoke script
         run: node --check groq-audio-live-smoke.mjs
       - name: Transcribe real speech with Groq free Whisper (skips safely if not configured)
