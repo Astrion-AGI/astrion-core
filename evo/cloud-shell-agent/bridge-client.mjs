@@ -116,22 +116,23 @@ export async function runCloudShellWorker({
       onEvent({ type: "claimed", taskId: task.task_id, id: task.id });
       let renewalError = null;
       let renewalInFlight = false;
-      const renewalTimer = setIntervalImpl(async () => {
+      let renewalPromise = Promise.resolve();
+      const renewalTimer = setIntervalImpl(() => {
         if (renewalInFlight || renewalError) return;
         renewalInFlight = true;
-        try {
-          await client.renewTaskLease(deviceToken, task);
+        renewalPromise = Promise.resolve().then(() => client.renewTaskLease(deviceToken, task)).then(() => {
           onEvent({ type: "lease_renewed", taskId: task.task_id, id: task.id, at: new Date().toISOString() });
-        } catch (error) {
+        }).catch(error => {
           renewalError = error;
           onEvent({ type: "lease_lost", taskId: task.task_id, id: task.id });
-        } finally {
+        }).finally(() => {
           renewalInFlight = false;
-        }
+        });
       }, leaseRenewIntervalMs);
       renewalTimer?.unref?.();
       try {
         const result = await runtime.runTask(task.task_id);
+        await renewalPromise;
         if (renewalError) throw renewalError;
         await client.completeTask(deviceToken, task, result, null);
         processed += 1;
