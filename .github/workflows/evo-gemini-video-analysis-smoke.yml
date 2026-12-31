@@ -31,7 +31,7 @@ jobs:
           node-version: 22
       - name: Analyze a public YouTube video with the confirmed free Gemini route
         env:
-          ASTRION_GEMINI_API_KEY: ${{ secrets.ASTRION_GEMINI_API_KEY }}
+          ASTRION_GEMINI_API_KEY: ${{ secrets.ASTRION_GEMINI_API_KEY || secrets.GEMINI_API_KEY }}
           ASTRION_GEMINI_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_GEMINI_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_GEMINI_FREE_TIER_CONFIRMED }}
           ASTRION_GEMINI_VIDEO_MODEL: gemini-3.8-flash
           ASTRION_LIVE_VIDEO_TEST_URL: https://www.youtube.com/watch?v=ZieW_OSkuiQ
