@@ -122,11 +122,13 @@ try {
       assert.equal(result.analysis?.status, "analyzed",
         "Configured free Groq vision must analyze the captured live-video frames.");
       const analyzedCount = result.analysis?.analysis?.visualObservations?.length || 0;
-      assert.ok(analyzedCount > 0 && analyzedCount <= frames.length,
-        "Free vision must return grounded observations for its explicitly sampled captured frames.");
+      const sampledIndexes = result.analysis?.analysis?.visualObservationFrameIndexes || [];
+      assert.ok(analyzedCount === 1 && sampledIndexes.length === 1 &&
+        Number.isInteger(sampledIndexes[0]) && sampledIndexes[0] >= 0 && sampledIndexes[0] < frames.length,
+        "Free vision must return one grounded observation mapped to its exact sampled captured frame.");
     }
     console.log("VIE LIVE WATCH ACCEPTANCE PASSED — " + target.platform + " " + target.kind +
-      (freeVisionConfigured ? " — FREE VISION ANALYSIS PASSED (" + (result.analysis?.analysis?.visualObservations?.length || 0) + "/" + frames.length + " sampled frames)" : " — playback only; free vision not configured"));
+      (freeVisionConfigured ? " — FREE VISION ANALYSIS PASSED (" + (result.analysis?.analysis?.visualObservations?.length || 0) + "/" + frames.length + " frames; exact frame index recorded)" : " — playback only; free vision not configured"));
   }
 } finally {
   await context?.close().catch(() => {});
