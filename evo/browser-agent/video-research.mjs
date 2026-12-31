@@ -362,8 +362,8 @@ async function analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalS
     return { status: "blocked_by_guardian", analysis: null, message: "The ASTRION Guardian blocked the Groq vision-analysis prompt." };
   }
   const batchResults = [];
-  for (let offset = 0; offset < Math.min(frames.length, 2); offset += 2) {
-    const batch = frames.slice(offset, offset + 2);
+  for (let offset = 0; offset < Math.min(frames.length, 1); offset += 1) {
+    const batch = frames.slice(offset, offset + 1);
     const content = [{
       type: "text",
       text: guarded.content + "\n\nAnalyze only the following evidence frames. Return exactly one JSON object with this shape: {\"summary\":\"short factual summary\",\"visualObservations\":[\"one concise observation per supplied frame, in order\"],\"gameplayObservations\":[],\"hypotheses\":[],\"originalDesignLessons\":[],\"experimentProposals\":[],\"tasks\":[]}. Every listed field is required; array items must be strings. Keep output concise and valid JSON without Markdown. Describe only what is directly visible; do not infer events between frames. Each frame includes its source, timestamp and SHA-256 fingerprint."
@@ -424,11 +424,12 @@ async function analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalS
       const diagnostic = String(raw || "").replace(/\s+/g, " ").slice(0, 420);
       return { status: "invalid_model_output", analysis: null, message: "Groq response did not normalize to one observation per submitted frame. Excerpt: " + (diagnostic || "[empty]") };
     }
-    batchResults.push(parsed);
+    batchResults.push({ ...parsed, visualObservationFrameIndexes: batch.map(frame => frames.indexOf(frame)) });
   }
   const merged = {
     summary: batchResults.map(item => item.summary).filter(Boolean).join(" ").slice(0, 800),
     visualObservations: batchResults.flatMap(item => item.visualObservations),
+    visualObservationFrameIndexes: batchResults.flatMap(item => item.visualObservationFrameIndexes),
     gameplayObservations: batchResults.flatMap(item => item.gameplayObservations).slice(0, 8),
     hypotheses: batchResults.flatMap(item => item.hypotheses).slice(0, 8),
     originalDesignLessons: batchResults.flatMap(item => item.originalDesignLessons).slice(0, 8),
