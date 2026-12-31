@@ -124,13 +124,21 @@ test("builds a user-screen-capture lecture with capture offsets and claimed sour
 });
 
 test("rejects malformed, undersized, paused and dimensionless frame screenshots", () => {
-  const validBytes = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(494, 0x11), Buffer.from([0xff, 0xd9])]);
+  const jpegWithDimensions = (width, height) => Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08,
+      (height >> 8) & 0xff, height & 0xff, (width >> 8) & 0xff, width & 0xff,
+      0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00]),
+    Buffer.alloc(480, 0x11), Buffer.from([0xff, 0xd9])
+  ]);
+  const validBytes = jpegWithDimensions(320, 180);
   const validState = { readyState: 4, width: 1280, height: 720, paused: false, currentTime: 2.5, framePresented: true, presentedFrames: 1, mediaTime: 2.5 };
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, validState), true);
   assert.equal(isPlausibleDecodedVideoFrame(Buffer.from("x".repeat(500)), validState), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes.subarray(0, 80), validState), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, paused: true }), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, width: 0 }), false);
+  assert.equal(isPlausibleDecodedVideoFrame(jpegWithDimensions(24, 180), validState), false);
+  assert.equal(isPlausibleDecodedVideoFrame(jpegWithDimensions(320, 24), validState), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, readyState: 1 }), false);
   assert.equal(isPlausibleDecodedVideoFrame(validBytes, { ...validState, framePresented: false }), false);
 });
