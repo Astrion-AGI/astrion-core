@@ -338,7 +338,7 @@ test("stops on YouTube verification challenge without attempting playback", asyn
     blockWebSockets: () => {},
     env: { ASTRION_GEMINI_API_KEY: "test-key", ASTRION_GEMINI_FREE_TIER_CONFIRMED: "true" },
     fetchImpl: async endpoint => {
-      assert.match(endpoint, /generativelanguage\\.googleapis\\.com/);
+      assert.match(endpoint, /generativelanguage\.googleapis\.com/);
       return {
         ok: true,
         async json() {
