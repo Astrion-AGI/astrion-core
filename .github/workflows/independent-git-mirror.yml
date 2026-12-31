@@ -36,8 +36,8 @@ jobs:
           umask 077
           key="$RUNNER_TEMP/astrion-mirror-deploy-key"
           known_hosts="$RUNNER_TEMP/astrion-mirror-known-hosts"
-          printf '%s\\n' "$MIRROR_PRIVATE_KEY" > "$key"
-          printf '%s\\n' 'gitlab.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAfuCHKVTjquxvt6CM6tdG4SLp1Btn/nOeHHE5UOzRdf' > "$known_hosts"
+          printf '%s\n' "$MIRROR_PRIVATE_KEY" > "$key"
+          printf '%s\n' 'gitlab.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAfuCHKVTjquxvt6CM6tdG4SLp1Btn/nOeHHE5UOzRdf' > "$known_hosts"
           chmod 600 "$key" "$known_hosts"
           echo "GIT_SSH_COMMAND=ssh -F /dev/null -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o PasswordAuthentication=no -o UserKnownHostsFile=$known_hosts" >> "$GITHUB_ENV"
           echo "MIRROR_URL=ssh://git@gitlab.com/astrion-group2/astrion-core-mirror.git" >> "$GITHUB_ENV"
