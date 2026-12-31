@@ -420,6 +420,9 @@ async function analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalS
     }
     const raw = payload?.choices?.[0]?.message?.content;
     const parsed = normalizeGameplayAnalysis(typeof raw === "string" ? raw : "");
+    if (parsed && batch.length === 1 && parsed.visualObservations.length === 0 && parsed.summary) {
+      parsed.visualObservations = [parsed.summary];
+    }
     if (!parsed || parsed.visualObservations.length !== batch.length) {
       const diagnostic = String(raw || "").replace(/\s+/g, " ").slice(0, 420);
       return { status: "invalid_model_output", analysis: null, message: "Groq response did not normalize to one observation per submitted frame. Excerpt: " + (diagnostic || "[empty]") };
