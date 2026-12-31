@@ -29,7 +29,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: evo-vie-live-smoke
+  group: evo-vie-live-smoke-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
