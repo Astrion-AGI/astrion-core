@@ -497,6 +497,12 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       }, "prepare-frame").catch(() => null);
       let bytes;
       try {
+        // Embedded players often append their iframe below the platform page's
+        // initial content. A playing video can therefore advance while its
+        // actual video element remains outside the viewport. Scroll the real
+        // media element (including its containing frame) into view before
+        // measuring and screenshotting it.
+        await locator.scrollIntoViewIfNeeded?.({ timeout: 2500 });
         const bounds = await locator.boundingBox({ timeout: 2500 }).catch(() => null);
         if (!bounds || bounds.width < 1 || bounds.height < 1) throw new Error("video element has no visible capture bounds");
         const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })).catch(() => null);
