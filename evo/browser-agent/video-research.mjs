@@ -662,14 +662,26 @@ async function analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, 
     if (result?.success === false || typeof answer !== "string" || !answer.trim()) {
       const envelopeKeys = Object.keys(result || {}).slice(0, 12).join(",");
       const resultKeys = Object.keys(result?.result || {}).slice(0, 12).join(",");
-      const providerErrors = Array.isArray(result?.errors)
-        ? result.errors.map(item => String(item?.message || item?.code || item).replace(/[\r\n\t]+/g, " ").slice(0, 100)).slice(0, 3).join("; ")
+      const summarizeProviderMessages = (items) => Array.isArray(items)
+        ? items.slice(0, 3).map(item => {
+            const value = typeof item === "string" ? item : item?.message || item?.code || item?.type || "";
+            return String(value).replace(/[\\r\\n\\t]+/g, " ").replace(/(bearer\\s+)[^\\s,;]+/gi, "$1[redacted]")
+              .replace(/(token|api[_ -]?key|secret)(\\s*[:=]\\s*)[^\\s,;]+/gi, "$1$2[redacted]").slice(0, 120);
+          }).filter(Boolean).join("; ")
         : "";
+      const providerErrors = summarizeProviderMessages(result?.errors);
+      const providerMessages = summarizeProviderMessages(result?.messages);
+      const resultType = result?.result === null ? "null" : Array.isArray(result?.result) ? "array" : typeof result?.result;
+      const finishReason = String(result?.result?.finish_reason || result?.result?.finishReason || "").slice(0, 80);
+      const metricsKeys = Object.keys(result?.result?.metrics || {}).slice(0, 8).join(",");
       return {
         status: "invalid_model_output", analysis: null,
         message: "Cloudflare Moondream 3.1 returned no usable answer (success=" + String(result?.success) +
-          "; envelopeKeys=" + envelopeKeys + "; resultKeys=" + resultKeys +
-          (providerErrors ? "; errors=" + providerErrors : "") + ")."
+          "; envelopeKeys=" + envelopeKeys + "; resultType=" + resultType + "; resultKeys=" + resultKeys +
+          (finishReason ? "; finishReason=" + finishReason : "") +
+          (metricsKeys ? "; metricsKeys=" + metricsKeys : "") +
+          (providerErrors ? "; errors=" + providerErrors : "") +
+          (providerMessages ? "; messages=" + providerMessages : "") + ")."
       };
     }
     const guardedAnswer = evaluateAiProposal({
