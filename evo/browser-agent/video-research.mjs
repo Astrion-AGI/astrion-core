@@ -39,6 +39,7 @@ export function parseVideoTarget(raw) {
     }
     if (host === "clips.twitch.tv") {
       const embedSlug = url.pathname === "/embed" ? url.searchParams.get("clip") || "" : "";
+      if (url.pathname === "/embed" && !embedSlug) return null;
       const slug = embedSlug || url.pathname.split("/").filter(Boolean)[0] || "";
       return /^[A-Za-z0-9_-]{4,80}$/.test(slug) ? { platform: "twitch", kind: "clip", id: slug, canonicalUrl: "https://clips.twitch.tv/" + slug } : null;
     }
