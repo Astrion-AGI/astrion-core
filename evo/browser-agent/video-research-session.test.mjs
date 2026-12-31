@@ -490,7 +490,7 @@ test("selects a representative analysis subset across videos instead of over-sam
 });
 
 
-async function runMockedTwitchPlayback(targetUrl, expectedKind, useFrameCallback = true) {
+async function runMockedTwitchPlayback(targetUrl, expectedKind, frameSignalMode = "callback") {
   let currentTime = 0;
   let playing = false;
   let presentedFrames = 0;
@@ -515,7 +515,7 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind, useFrameCallback
           }
           if (action === "frame") {
             presentedFrames += 1;
-            return useFrameCallback ? { callbackReceived: true, presentedFrames, mediaTime: currentTime } : null;
+            return frameSignalMode === "callback" ? { callbackReceived: true, presentedFrames, mediaTime: currentTime } : null;
           }
           if (action === "pause") {
             playing = false;
@@ -524,7 +524,7 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind, useFrameCallback
           return {
             duration: 90, currentTime, readyState: 4, networkState: 1,
             seekableCount: 1, paused: !playing, width: 1280, height: 720,
-            presentedFrames
+            presentedFrames: frameSignalMode === "time-progress" ? 0 : presentedFrames
           };
         },
         async screenshot() {
@@ -600,7 +600,11 @@ test("plays a public Twitch VOD and captures verified decoded frames", async () 
 });
 
 test("falls back to newly decoded frame counters when requestVideoFrameCallback is unavailable", async () => {
-  await runMockedTwitchPlayback("https://www.twitch.tv/videos/123456789", "vod", false);
+  await runMockedTwitchPlayback("https://www.twitch.tv/videos/123456789", "vod", "counter");
+});
+
+test("falls back to advancing media time and decoded dimensions when frame counters are unavailable", async () => {
+  await runMockedTwitchPlayback("https://www.twitch.tv/videos/123456789", "vod", "time-progress");
 });
 
 test("plays a public Twitch clip and captures verified decoded frames", async () => {
