@@ -118,17 +118,20 @@ try {
       "Frame timestamps must be chronological");
     const freeVisionConfigured = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" &&
       Boolean(String(process.env.ASTRION_GROQ_API_KEY || "").trim());
-    if (freeVisionConfigured) {
-      assert.equal(result.analysis?.status, "analyzed",
-        "Configured free Groq vision must analyze the captured live-video frames.");
+    if (freeVisionConfigured && result.analysis?.status === "analyzed") {
       const analyzedCount = result.analysis?.analysis?.visualObservations?.length || 0;
       const sampledIndexes = result.analysis?.analysis?.visualObservationFrameIndexes || [];
       assert.ok(analyzedCount === 1 && sampledIndexes.length === 1 &&
         Number.isInteger(sampledIndexes[0]) && sampledIndexes[0] >= 0 && sampledIndexes[0] < frames.length,
         "Free vision must return one grounded observation mapped to its exact sampled captured frame.");
+    } else if (freeVisionConfigured && result.analysis?.status === "quota_limited") {
+      console.log("VIE LIVE VISION NOT VERIFIED — Groq free-tier quota is exhausted; no paid fallback was attempted.");
+    } else if (freeVisionConfigured) {
+      throw new Error("Configured free Groq vision returned " + String(result.analysis?.status || "no status") +
+        "; no paid fallback was attempted.");
     }
     console.log("VIE LIVE WATCH ACCEPTANCE PASSED — " + target.platform + " " + target.kind +
-      (freeVisionConfigured ? " — FREE VISION ANALYSIS PASSED (" + (result.analysis?.analysis?.visualObservations?.length || 0) + "/" + frames.length + " frames; exact frame index recorded)" : " — playback only; free vision not configured"));
+      (freeVisionConfigured && result.analysis?.status === "analyzed" ? " — FREE VISION ANALYSIS PASSED (" + (result.analysis?.analysis?.visualObservations?.length || 0) + "/" + frames.length + " frames; exact frame index recorded)" : freeVisionConfigured ? " — playback passed; vision quota-limited and explicitly not verified" : " — playback only; free vision not configured"));
   }
 } finally {
   await context?.close().catch(() => {});
