@@ -1,6 +1,6 @@
 import { promisify } from 'node:util';
 import { execFile as execFileCallback } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,29 +9,37 @@ const execDefault = promisify(execFileCallback);
 export const CANONICAL_SOURCE = 'https://github.com/Astrion-AGI/astrion-core.git';
 const MAX_OUTPUT = 2000;
 
-function safeEnv(source = process.env, authHeader) {
+function safeEnv(source = process.env, sshCommand) {
   const allowed = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'CI'];
   const result = Object.fromEntries(allowed.filter(key => typeof source[key] === 'string').map(key => [key, source[key]]));
-  if (authHeader) {
-    result.GIT_CONFIG_COUNT = '1';
-    result.GIT_CONFIG_KEY_0 = 'http.extraheader';
-    result.GIT_CONFIG_VALUE_0 = authHeader;
-  }
+  if (sshCommand) result.GIT_SSH_COMMAND = sshCommand;
   return result;
 }
 
 function validateDestination(value) {
   if (typeof value !== 'string' || !value.trim()) throw new Error('ASTRION_MIRROR_URL is required.');
   let url;
-  try { url = new URL(value); } catch { throw new Error('Mirror URL must be a valid HTTPS URL.'); }
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
-    throw new Error('Mirror URL must use HTTPS and must not embed credentials, query parameters, or fragments.');
+  try { url = new URL(value); } catch { throw new Error('Mirror URL must be an ssh:// URL.'); }
+  if (url.protocol !== 'ssh:' || url.username !== 'git' || url.password || url.search || url.hash || (url.port && url.port !== '22')) {
+    throw new Error('Mirror URL must use ssh://git@host/path, port 22, without embedded credentials, query parameters, or fragments.');
   }
+  if (!url.hostname || !url.pathname || url.pathname === '/') throw new Error('Mirror URL must identify a repository path.');
   const host = url.hostname.toLowerCase();
   if (host === 'github.com' || host.endsWith('.github.com') || host === 'githubusercontent.com' || host.endsWith('.githubusercontent.com')) {
     throw new Error('The recovery mirror must be hosted independently of GitHub.');
   }
   return url.toString().replace(/\/$/, '');
+}
+
+function validateKnownHosts(value, hostname) {
+  if (typeof value !== 'string' || !value.trim()) throw new Error('ASTRION_MIRROR_KNOWN_HOSTS is required; host keys must be pinned and verified from the host provider.');
+  const lines = value.split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('#'));
+  const matches = lines.some(line => {
+    const fields = line.split(/\s+/);
+    return fields.length >= 3 && fields[0].split(',').includes(hostname) && /^(ssh-|ecdsa-|sk-)/.test(fields[1]) && /^[A-Za-z0-9+/]+={0,2}$/.test(fields[2]);
+  });
+  if (!matches) throw new Error('ASTRION_MIRROR_KNOWN_HOSTS must contain a verified host-key entry for ' + hostname + '.');
+  return lines.join('\n') + '\n';
 }
 
 function parseRefs(value) {
@@ -44,20 +52,27 @@ function parseRefs(value) {
 
 export async function bootstrapIndependentMirror({
   destinationUrl = process.env.ASTRION_MIRROR_URL,
-  authHeader = process.env.ASTRION_MIRROR_AUTH_HEADER,
+  privateKey = process.env.ASTRION_MIRROR_SSH_PRIVATE_KEY,
+  knownHosts = process.env.ASTRION_MIRROR_KNOWN_HOSTS,
   execFileImpl = execDefault,
   env = process.env
 } = {}) {
   const destination = validateDestination(destinationUrl);
-  if (typeof authHeader !== 'string' || !/^Authorization:\s+(Basic|Bearer)\s+\S+$/i.test(authHeader)) {
-    throw new Error('ASTRION_MIRROR_AUTH_HEADER must be an Authorization Basic or Bearer header stored as a secret.');
+  if (typeof privateKey !== 'string' || !privateKey.includes('-----BEGIN') || !privateKey.includes('PRIVATE KEY-----')) {
+    throw new Error('ASTRION_MIRROR_SSH_PRIVATE_KEY must contain the project-scoped SSH deploy private key stored as a secret.');
   }
-  const source = new URL(CANONICAL_SOURCE);
-  if (new URL(destination).hostname === source.hostname) throw new Error('The mirror host must be independent.');
+  const hostname = new URL(destination).hostname;
+  if (hostname === new URL(CANONICAL_SOURCE).hostname) throw new Error('The mirror host must be independent.');
+  const pinnedHosts = validateKnownHosts(knownHosts, hostname);
   const parent = await mkdtemp(path.join(os.tmpdir(), 'astrion-independent-mirror-'));
   const mirrorPath = path.join(parent, 'astrion-core.git');
+  const keyPath = path.join(parent, 'deploy-key');
+  const knownHostsPath = path.join(parent, 'known-hosts');
+  await writeFile(keyPath, privateKey.endsWith('\n') ? privateKey : privateKey + '\n', { mode: 0o600, flag: 'wx' });
+  await writeFile(knownHostsPath, pinnedHosts, { mode: 0o600, flag: 'wx' });
+  const sshCommand = ['ssh', '-F', '/dev/null', '-i', keyPath, '-o IdentitiesOnly=yes', '-o StrictHostKeyChecking=yes', '-o BatchMode=yes', '-o PasswordAuthentication=no', '-o UserKnownHostsFile=' + knownHostsPath].join(' ');
   const baseEnv = safeEnv(env);
-  const authEnv = safeEnv(env, authHeader);
+  const authEnv = safeEnv(env, sshCommand);
   async function run(args, { authenticated = false, timeout = 180_000 } = {}) {
     const result = await execFileImpl('git', args, {
       cwd: parent, env: authenticated ? authEnv : baseEnv,
@@ -80,7 +95,7 @@ export async function bootstrapIndependentMirror({
     return {
       status: 'verified',
       source: 'Astrion-AGI/astrion-core',
-      destinationHost: new URL(destination).hostname,
+      destinationHost: hostname,
       refsVerified: verified.length,
       mainCommit: local.find(([ref]) => ref === 'refs/heads/main')?.[1],
       integrity: 'git fsck --full --strict passed',
