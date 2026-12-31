@@ -3,7 +3,7 @@ import { execFile as execFileCallback } from 'node:child_process';
 import path from 'node:path';
 import { realpath } from 'node:fs/promises';
 import { runFullReplicaTransfer } from './replica-transfer.mjs';
-import { runPinnedTwitchVodResearch } from './twitch-vod-task.mjs';
+import { runPinnedTwitchVodResearch } from '../browser-agent/pinned-twitch-vod-task.mjs';
 
 const execFileDefault = promisify(execFileCallback);
 const MAX_OUTPUT = 12_000;
