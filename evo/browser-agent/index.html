@@ -39,6 +39,14 @@
 <div class="actions"><button class="primary" id="videoResearchRun" disabled>Watch and analyze with VIE</button></div>
 <div class="status" id="videoResearchStatus">Uses E.V.O.’s persistent browser profile and plays a muted excerpt for up to 10 minutes (5–600 seconds). Captures up to 60 timestamped frames across the playback window and sends six evenly spaced representative frames for vision analysis and reads available captions/subtitles. If YouTube requests sign-in verification, VIE stops safely; it never bypasses the challenge. Raw audio transcription is not yet implemented; available captions/subtitles are used. This is extended sampled review, not frame-by-frame continuous analysis.</div>
 <div id="videoFrameGallery" class="snapshot" aria-live="polite"></div><pre id="videoResearchResult">Enter a racing-game topic or a public YouTube/Twitch URL.</pre>
+<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+<h3>Analyze a video file from this device</h3>
+<label for="localVideoFile">Choose MP4, WebM or MOV (maximum 250 MB, 15 minutes)</label>
+<input id="localVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov">
+<div class="actions"><button class="primary" id="localVideoAnalyze" type="button" disabled>Extract real frames and analyze</button></div>
+<div class="status" id="localVideoStatus">The original file stays in this browser. VIE extracts six timestamped frames and sends only compressed images. Audio transcription is not included.</div>
+<div id="localVideoGallery" class="snapshot" aria-live="polite"></div>
+<pre id="localVideoResult">Choose a video stored on this device.</pre>
 <div class="actions"><button id="videoTasksToCoordinator" type="button" disabled>Prepare task drafts for 4-AI review</button></div>
 </section>
 <section class="panel wide"><h2>04 / Live page inspection</h2><div class="status" id="pageStatus">No browser page inspected yet.</div><pre id="snapshot">Connect E.V.O., then navigate to a public HTTPS website.</pre></section>
@@ -65,6 +73,21 @@
 <section class="panel wide"><h2>08 / Operating boundary</h2><div class="snapshot"><section><div class="safe">ALLOWED IN THIS PROTOTYPE</div><p class="small">Open public HTTPS pages, inspect visible content, open visible public HTTPS links, click non-submit controls, fill ordinary text fields and select dropdown options after approval.</p></section><section><div class="blocked">BLOCKED BY DEFAULT</div><p class="small">Passwords, OTPs, payment and identity fields, submit buttons, sending, applications, purchases, deletion, publishing, payments, signatures, bookings and external commitments.</p></section></div><p class="small">AI suggestions use the configured server-side model provider. The selected provider and model appear in the planner status. E.V.O. proposes one step at a time; you must still prepare and approve every action. No task runs in the background. The E.V.O. service must be running in the same local machine or Codespace that serves this dashboard. Session cookies are stored in the Playwright profile inside the local machine or Codespace, not in this dashboard.</p></section>
 </div></main>
 <script>
+const MAX_LOCAL_VIDEO_SECONDS=900;
+function validateLocalVideoFile(file){
+  if(!file||typeof file!=="object")return {valid:false,reason:"Choose a video file."};
+  const name=String(file.name||"").toLowerCase(),type=String(file.type||"").toLowerCase();
+  if(!["video/mp4","video/webm","video/quicktime"].includes(type)&&! /\.(mp4|webm|mov)$/.test(name))return {valid:false,reason:"Choose an MP4, WebM or MOV video."};
+  if(!Number.isFinite(Number(file.size))||Number(file.size)<=0)return {valid:false,reason:"The selected video is empty or unreadable."};
+  if(Number(file.size)>250*1024*1024)return {valid:false,reason:"Video exceeds the 250 MB local processing limit."};
+  return {valid:true};
+}
+function sampleLocalVideoFrameTimes(durationSeconds,maxFrames=6){
+  const duration=Number(durationSeconds);
+  if(!Number.isFinite(duration)||duration<1||duration>MAX_LOCAL_VIDEO_SECONDS)return [];
+  const count=Math.max(1,Math.min(6,Math.floor(Number(maxFrames)||6)));
+  return Array.from({length:count},(_,index)=>Number((duration*(0.08+0.84*(count===1?0.5:index/(count-1)))).toFixed(2)));
+}
 const API=location.origin;const LOGIN_CSRF_TOKEN="__EVO_LOGIN_CSRF_TOKEN__";let csrfToken="";let approvalId="";let latestVideoResearch=null;
 const $=id=>document.getElementById(id), status=t=>$("connection").textContent=t;
 async function call(path,method="GET",data){const headers={"Content-Type":"application/json"};if(method==="POST")headers["x-evo-csrf"]=path==="/login"?LOGIN_CSRF_TOKEN:csrfToken;const r=await fetch(API+path,{method,credentials:"same-origin",headers,...(data?{body:JSON.stringify(data)}:{})});const j=await r.json();if(!r.ok){const details=[j.receivedOrigin?"Received origin: "+j.receivedOrigin:"",j.expectedOrigin?"Expected origin: "+j.expectedOrigin:""].filter(Boolean);throw Error([j.error||"Local agent error",...details].join("\\n"))}return j}
@@ -109,6 +132,108 @@ function prepareVideoTaskReview(){
 async function runResearch(){const query=$("researchQuery").value.trim();const targetUrl=$("researchUrl").value.trim();if(!query&&!targetUrl){$("researchStatus").textContent="Enter a research question or a start URL.";return}const button=$("researchRun");button.disabled=true;$("researchStatus").textContent="E.V.O. is searching, inspecting accessible sources and preserving evidence…";try{const result=await call("/research","POST",{query,targetUrl,maxPages:12,maxTextChars:12000});$("researchResult").textContent=JSON.stringify(result,null,2);$("researchStatus").textContent="Research complete · "+result.limits.pagesVisited+" pages · "+result.limits.totalTextChars+" text characters · "+result.errors.length+" access/navigation errors."}catch(e){$("researchStatus").textContent="Research did not complete";$("researchResult").textContent=e.message||String(e)}finally{button.disabled=false}}
 function renderVideoFrames(result){const gallery=$("videoFrameGallery");gallery.replaceChildren();for(const frame of (result.capturedFrames||[])){const card=document.createElement("section");const image=document.createElement("img");image.src=frame.dataUrl;image.alt=(frame.videoTitle||"Video")+" at "+Number(frame.timeSeconds).toFixed(2)+" seconds";image.loading="lazy";image.style.width="100%";image.style.borderRadius="8px";const caption=document.createElement("div");caption.className="small";caption.textContent=(frame.videoTitle||"Video")+" · "+Number(frame.timeSeconds).toFixed(2)+"s · "+frame.width+"×"+frame.height;card.append(image,caption);gallery.append(card)}}
 async function runVideoResearch(){const query=$("videoQuery").value.trim();const targetUrl=$("videoUrl").value.trim();const watchSeconds=Number($("videoWatchSeconds").value)||120;if(!query&&!targetUrl){$("videoResearchStatus").textContent="Enter a racing-game topic or direct video URL.";return}if(!Number.isInteger(watchSeconds)||watchSeconds<5||watchSeconds>600){$("videoResearchStatus").textContent="Watch duration must be between 5 and 600 seconds.";return}const button=$("videoResearchRun");button.disabled=true;$("videoFrameGallery").replaceChildren();$("videoResearchStatus").textContent="Watching the selected excerpt for up to "+watchSeconds+" seconds; sampling frames across the timeline…";try{const result=await call("/video-research","POST",{query,targetUrl,maxVideos:1,watchSeconds});latestVideoResearch=result;renderVideoFrames(result);$("videoTasksToCoordinator").disabled=!(result.tasks?.length);const {capturedFrames,...report}=result;$("videoResearchResult").textContent=JSON.stringify(report,null,2);const watched=result.videoIntelligence?.playbackSecondsObserved||0;const blocked=result.videos?.some(video=>video.accessStatus==="platform_verification_required");$("videoResearchStatus").textContent=blocked?"Platform verification blocked playback; no challenge was bypassed.": "VIE complete · "+watched+" seconds actually watched · "+result.videoIntelligence.visualFramesCaptured+" frames captured · "+result.videoIntelligence.visualFramesSubmittedForAnalysis+" representative frames analyzed · "+result.transcripts.length+" caption tracks · "+(result.analysis?.status||"no analysis");}catch(e){$("videoResearchStatus").textContent="Video research did not complete";$("videoResearchResult").textContent=e.message||String(e)}finally{button.disabled=false}}
+function waitForMediaEvent(media, eventName, timeoutMs = 20000) {
+  return new Promise((resolve, reject) => {
+    const cleanup = () => { clearTimeout(timer); media.removeEventListener(eventName, onReady); media.removeEventListener("error", onError); };
+    const onReady = () => { cleanup(); resolve(); };
+    const onError = () => { cleanup(); reject(Error("The browser could not decode this video file.")); };
+    const timer = setTimeout(() => { cleanup(); reject(Error("Timed out while decoding the selected video.")); }, timeoutMs);
+    media.addEventListener(eventName, onReady, { once: true });
+    media.addEventListener("error", onError, { once: true });
+  });
+}
+async function extractLocalVideoEvidence(file) {
+  const check = validateLocalVideoFile(file);
+  if (!check.valid) throw Error(check.reason);
+  const objectUrl = URL.createObjectURL(file);
+  const video = document.createElement("video");
+  video.preload = "auto"; video.muted = true; video.playsInline = true;
+  video.style.position = "fixed"; video.style.left = "-10000px"; video.style.width = "1px";
+  document.body.append(video);
+  try {
+    const metadata = waitForMediaEvent(video, "loadedmetadata");
+    video.src = objectUrl;
+    await metadata;
+    if (!Number.isFinite(video.duration) || video.duration < 1 || video.duration > MAX_LOCAL_VIDEO_SECONDS) throw Error("Video duration must be between 1 second and 15 minutes.");
+    if (!video.videoWidth || !video.videoHeight) throw Error("The selected file has no decodable video track.");
+    const timestamps = sampleLocalVideoFrameTimes(video.duration, 6);
+    const frames = [];
+    for (const timeSeconds of timestamps) {
+      const seeked = waitForMediaEvent(video, "seeked");
+      video.currentTime = timeSeconds;
+      await seeked;
+      const scale = Math.min(1, 640 / video.videoWidth, 640 / video.videoHeight);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+      const context = canvas.getContext("2d", { alpha: false });
+      if (!context) throw Error("This browser cannot extract video frames.");
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.68);
+      if (dataUrl.length > 600000) throw Error("A compressed frame exceeded the safe upload limit. Try a lower-resolution video.");
+      const binary = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const sha256 = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
+      frames.push({ videoTitle: file.name.slice(0, 180), timeSeconds, sha256, dataUrl });
+    }
+    if (frames.reduce((sum, frame) => sum + frame.dataUrl.length, 0) > 2400000) throw Error("Extracted evidence exceeds the safe request limit. Try a shorter or lower-resolution video.");
+    return frames;
+  } finally {
+    video.pause(); video.removeAttribute("src"); video.load(); video.remove();
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+function renderLocalEvidence(frames) {
+  const gallery = $("localVideoGallery"); gallery.replaceChildren();
+  for (const frame of frames) {
+    const card = document.createElement("section");
+    const image = document.createElement("img");
+    image.src = frame.dataUrl; image.alt = frame.videoTitle + " at " + frame.timeSeconds + " seconds";
+    image.style.width = "100%"; image.style.borderRadius = "8px";
+    const caption = document.createElement("div"); caption.className = "small";
+    caption.textContent = frame.videoTitle + " · " + frame.timeSeconds.toFixed(2) + "s · SHA-256 " + frame.sha256.slice(0, 16) + "…";
+    card.append(image, caption); gallery.append(card);
+  }
+}
+async function analyzeLocalVideoFile() {
+  const file = $("localVideoFile").files?.[0];
+  const button = $("localVideoAnalyze");
+  if (!file) { $("localVideoStatus").textContent = "Choose a video file first."; return; }
+  button.disabled = true; $("localVideoGallery").replaceChildren();
+  $("localVideoStatus").textContent = "Decoding the local video and extracting six real frames…";
+  try {
+    const frames = await extractLocalVideoEvidence(file);
+    renderLocalEvidence(frames);
+    $("localVideoStatus").textContent = "Six frames extracted. Sending only compressed frame evidence to VIE…";
+    const result = await call("/video-research", "POST", {
+      query: "Analyze this user-selected video using only the supplied timestamped visual evidence. Separate direct observations from inference. Do not invent dialogue or unseen events.",
+      frameEvidence: frames
+    });
+    const report = {
+      source: result.source, accessStatus: result.accessStatus, frameCaptureStatus: result.frameCaptureStatus,
+      analysisStatus: result.analysisStatus, frameEvidence: result.frameEvidence, analysis: result.analysis,
+      message: result.message,
+      limitations: ["Six sampled frames only; continuous video review is not verified.", "Audio and speech transcription are not included.", "The original video file was processed in this browser and was not uploaded."]
+    };
+    $("localVideoResult").textContent = JSON.stringify(report, null, 2);
+    $("localVideoStatus").textContent = result.analysisStatus === "analyzed"
+      ? "REAL FRAME ANALYSIS COMPLETE · six timestamped frames processed by " + (result.analysis?.provider || "the configured vision provider") + "."
+      : "Frames extracted successfully, but AI analysis did not complete: " + result.analysisStatus + ". " + (result.message || "");
+  } catch (e) {
+    $("localVideoStatus").textContent = "Local video analysis did not complete.";
+    $("localVideoResult").textContent = e.message || String(e);
+  } finally { button.disabled = !$("localVideoFile").files?.length; }
+}
+$("localVideoFile").addEventListener("change", () => {
+  const file = $("localVideoFile").files?.[0];
+  const check = validateLocalVideoFile(file);
+  $("localVideoAnalyze").disabled = !check.valid;
+  $("localVideoStatus").textContent = check.valid ? "Ready · " + file.name + " · " + (file.size / 1048576).toFixed(1) + " MB" : check.reason;
+});
+$("localVideoAnalyze").addEventListener("click", analyzeLocalVideoFile);
+
 async function refreshDiagnostics(){try{const d=await call("/diagnostics");$("diagStatus").textContent="Server diagnostics refreshed · "+d.status;$("diagnostics").textContent=JSON.stringify(d,null,2)}catch(e){$("diagStatus").textContent="Diagnostics unavailable";$("diagnostics").textContent=e.message||String(e)}}
 async function connect(){try{const c=await call("/csrf");csrfToken=c.csrfToken;await refreshDiagnostics();await refreshCodespaces();await refreshCoordinator();const s=await call("/status");status("Secure session connected · "+s.status);$("planStatus").textContent=s.aiPlannerConfigured?"AI planner ready · "+s.aiProvider+" / "+s.aiModel:("AI planner inactive · "+(s.aiProviderSupported===false?"unsupported provider: "+s.aiProvider:"missing "+(s.aiCredentialVariable||"server API key")));["navigate","inspect","stop","prepare","plan","researchRun","videoResearchRun","refreshDiagnostics","coordHistory"].forEach(x=>$(x).disabled=false)}catch(e){status("Sign in required");$("login").hidden=false;err(e,"connection")}}
 $("signin").onclick=async()=>{try{const pairingToken=$("signin").dataset.pairingToken;const credentials=pairingToken?{pairingToken}:{key:$("key").value};const result=await call("/login","POST",credentials);delete $("signin").dataset.pairingToken;csrfToken=result.csrfToken;$("key").value="";$("login").hidden=true;await connect()}catch(e){delete $("signin").dataset.pairingToken;err(e,"connection")}};

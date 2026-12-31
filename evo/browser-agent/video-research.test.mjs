@@ -178,6 +178,125 @@ test("sends six labeled visual evidence frames only through a confirmed free mod
 });
 
 
+
+
+test("local Ollama provides an independent no-API-quota vision route", async () => {
+  let request = null;
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible video evidence and distinguish observation from inference.",
+    frames: [{
+      dataUrl: "data:image/jpeg;base64,AA==",
+      videoUrl: "https://www.youtube.com/watch?v=abcDEF12345",
+      videoTitle: "Public racing footage",
+      timeSeconds: 12.5,
+      sha256: "d".repeat(64)
+    }],
+    env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true" },
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { message: { content: JSON.stringify({
+            summary: "A vehicle is visible on a paved circuit.",
+            visualObservations: ["A vehicle is visible on a paved circuit."],
+            gameplayObservations: [],
+            originalDesignLessons: [],
+            tasks: []
+          }) } };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.provider, "ollama_local");
+  assert.equal(result.mode, "frames_only_ollama");
+  assert.equal(request.url, "http://127.0.0.1:11434/api/chat");
+  const payload = JSON.parse(request.options.body);
+  assert.equal(payload.model, "qwen2.5vl:3b");
+  assert.deepEqual(payload.messages[0].images, ["AA=="]);
+  assert.match(payload.messages[0].content, /SHA-256 d{64}/);
+});
+
+test("local Ollama requires explicit enablement and rejects non-loopback endpoints", async () => {
+  let calls = 0;
+  const disabled = await requestFreeVisionAnalysis({
+    prompt: "Describe visible evidence.",
+    frames: [{ dataUrl: "data:image/jpeg;base64,AA==", timeSeconds: 1 }],
+    env: {},
+    fetchImpl: async () => { calls++; throw new Error("unexpected provider call"); }
+  });
+  assert.equal(disabled.status, "not_configured");
+  const blocked = await requestFreeVisionAnalysis({
+    prompt: "Describe visible evidence.",
+    frames: [{ dataUrl: "data:image/jpeg;base64,AA==", timeSeconds: 1 }],
+    env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true", ASTRION_OLLAMA_BASE_URL: "http://example.com:11434" },
+    fetchImpl: async () => { calls++; throw new Error("unexpected provider call"); }
+  });
+  assert.equal(blocked.status, "invalid_configuration");
+  assert.equal(calls, 0);
+});
+
+test("Groq free-tier vision analyzes six frames in two supported three-image batches", async () => {
+  const requests = [];
+  const frames = Array.from({ length: 6 }, (_, index) => ({
+    dataUrl: "data:image/jpeg;base64,AA==",
+    videoTitle: "Local racing clip",
+    timeSeconds: index * 10 + 1,
+    sha256: String(index + 1).repeat(64)
+  }));
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Return grounded observations for each supplied frame.",
+    frames,
+    env: {
+      ASTRION_GROQ_API_KEY: "groq-free-test-key",
+      ASTRION_GROQ_FREE_TIER_CONFIRMED: "true"
+    },
+    fetchImpl: async (url, options) => {
+      const payload = JSON.parse(options.body);
+      requests.push({ url, payload });
+      const frameCount = payload.messages[1].content.filter(part => part.type === "image_url").length;
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { choices: [{ message: { content: JSON.stringify({
+            summary: "Observed frames.",
+            visualObservations: Array.from({ length: frameCount }, (_, index) => "Visible evidence " + index + "."),
+            gameplayObservations: [],
+            originalDesignLessons: [],
+            tasks: []
+          }) } }] };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.provider, "groq_free");
+  assert.equal(result.mode, "frames_only_groq");
+  assert.equal(result.analysis.visualObservations.length, 6);
+  assert.equal(requests.length, 2);
+  for (const request of requests) {
+    assert.equal(request.url, "https://api.groq.com/openai/v1/chat/completions");
+    assert.equal(request.payload.model, "qwen/qwen3.8-27b");
+    assert.equal(request.payload.messages[1].content.filter(part => part.type === "image_url").length, 3);
+    assert.deepEqual(request.payload.response_format, { type: "json_object" });
+  }
+});
+
+test("Groq vision requires explicit free-tier confirmation and never sends frames otherwise", async () => {
+  let calls = 0;
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe evidence.",
+    frames: [{ dataUrl: "data:image/jpeg;base64,AA==" }],
+    env: { ASTRION_GROQ_API_KEY: "test-key" },
+    fetchImpl: async () => { calls++; throw Error("must not call provider"); }
+  });
+  assert.equal(result.status, "not_configured");
+  assert.equal(calls, 0);
+});
+
 const cloudflareVisionEnv = {
   ASTRION_OPENROUTER_API_KEY: "openrouter-test-key",
   ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "true",
