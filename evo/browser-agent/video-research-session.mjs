@@ -375,7 +375,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
     paused: Boolean(video.paused),
     width: Number(video.videoWidth),
     height: Number(video.videoHeight),
-    presentedFrames: Number(video.getVideoPlaybackQuality?.().totalVideoFrames || 0)
+    presentedFrames: Number(video.getVideoPlaybackQuality?.().totalVideoFrames || video.webkitDecodedFrameCount || 0)
   }), "state").catch(() => null);
   let state = await readState();
   if (!state) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "video_state_unavailable" } };
@@ -428,7 +428,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       await page.waitForTimeout?.(700);
     }
     try {
-      const frameSignal = await locator.evaluate(async video => {
+      const callbackSignal = await locator.evaluate(async video => {
         if (typeof video.requestVideoFrameCallback !== "function") return null;
         return await Promise.race([
           new Promise(resolve => video.requestVideoFrameCallback((_now, metadata) => resolve({
@@ -439,6 +439,14 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
           new Promise(resolve => setTimeout(() => resolve(null), 1200))
         ]);
       }, "frame").catch(() => null);
+      // Some embedded HLS players expose decoded-frame counters but do not
+      // deliver requestVideoFrameCallback reliably. Use only a newly advanced
+      // decoded-frame count as the fallback; never infer a frame from time alone.
+      const frameSignal = callbackSignal || (Number(current.presentedFrames) > 0 ? {
+        callbackReceived: true,
+        presentedFrames: Number(current.presentedFrames),
+        mediaTime: Number(current.currentTime)
+      } : null);
       if (!isVerifiedFramePresentation(frameSignal, lastPresentedFrames, lastPresentedMediaTime)) continue;
       // Some embedded players render their video element in a tiny CSS box even
       // when the underlying stream is HD. Temporarily give the element a useful
