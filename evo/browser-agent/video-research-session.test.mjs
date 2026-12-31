@@ -476,3 +476,103 @@ test("selects a representative analysis subset across videos instead of over-sam
   assert.deepEqual(selected.slice(0, 5).map(frame => frame.videoTitle), ["Video 0", "Video 1", "Video 2", "Video 3", "Video 4"]);
   assert.equal(selected[5].videoTitle, "Video 0");
 });
+
+
+async function runMockedTwitchPlayback(targetUrl, expectedKind) {
+  let currentTime = 0;
+  let playing = false;
+  let presentedFrames = 0;
+  const videoFrame = {
+    locator() {
+      return {
+        first() { return this; },
+        async count() { return 1; },
+        async evaluate(_fn, action) {
+          if (action === "start") {
+            playing = true;
+            return true;
+          }
+          if (action === "frame") {
+            presentedFrames += 1;
+            return { callbackReceived: true, presentedFrames, mediaTime: currentTime };
+          }
+          if (action === "pause") {
+            playing = false;
+            return;
+          }
+          return {
+            duration: 90, currentTime, readyState: 4, networkState: 1,
+            seekableCount: 1, paused: !playing, width: 1280, height: 720,
+            presentedFrames
+          };
+        },
+        async screenshot() {
+          return Buffer.concat([
+            Buffer.from([0xff, 0xd8, 0xff]),
+            Buffer.alloc(494, 0x11),
+            Buffer.from([0xff, 0xd9])
+          ]);
+        }
+      };
+    }
+  };
+  const page = {
+    url() { return targetUrl; },
+    async goto() { return { status: () => 200 }; },
+    async waitForTimeout(ms) {
+      if (playing) currentTime += Number(ms || 0) / 1000;
+    },
+    async evaluate() {
+      return {
+        title: expectedKind === "vod" ? "Public Twitch VOD" : "Public Twitch clip",
+        description: "Public racing gameplay",
+        image: "",
+        siteName: "Twitch",
+        playerResponse: null,
+        tracks: [],
+        bodyText: "Public Twitch video player",
+        playerErrorText: "",
+        videoState: {
+          duration: 90, currentTime, readyState: 4, paused: !playing,
+          networkState: 1, videoWidth: 1280, videoHeight: 720,
+          seekableCount: 1, bufferedCount: 1
+        }
+      };
+    },
+    frames() { return [videoFrame]; },
+    async close() {}
+  };
+  const result = await runVideoResearchSession({
+    context: { async newPage() { return page; } },
+    targetUrl,
+    maxVideos: 1,
+    watchSeconds: 5,
+    validateUrl: value => new URL(value),
+    assertPublicResolution: async () => {},
+    blockWebSockets: () => {},
+    env: {},
+    discover: async () => ({ pages: [{ url: targetUrl, discoveredLinks: [] }], limits: { pagesVisited: 1 } })
+  });
+  assert.equal(result.videos.length, 1);
+  assert.equal(result.videos[0].platform, "twitch");
+  assert.equal(result.videos[0].kind, expectedKind);
+  assert.equal(result.videos[0].title, expectedKind === "vod" ? "Public Twitch VOD" : "Public Twitch clip");
+  assert.equal(result.videos[0].playbackObservation.status, "playback_observed");
+  assert.ok(result.videos[0].playbackObservation.advancedSeconds > 0);
+  assert.ok(result.videos[0].frameTimestamps.length >= 2);
+  assert.ok(result.videos[0].frameTimestamps.every(Number.isFinite));
+  assert.equal(result.videoIntelligence.playbackObserved, true);
+  assert.ok(result.videoIntelligence.playbackSecondsObserved > 0);
+  assert.ok(result.videoIntelligence.visualFramesCaptured >= 2);
+  assert.equal(result.analysis.status, "analyzed");
+  assert.equal(result.analysis.mode, "frames_only_groq");
+  assert.equal(result.tasks.length, 0);
+}
+
+test("plays a public Twitch VOD and captures verified decoded frames", async () => {
+  await runMockedTwitchPlayback("https://www.twitch.tv/videos/123456789", "vod");
+});
+
+test("plays a public Twitch clip and captures verified decoded frames", async () => {
+  await runMockedTwitchPlayback("https://clips.twitch.tv/ExampleClipSlug", "clip");
+});
