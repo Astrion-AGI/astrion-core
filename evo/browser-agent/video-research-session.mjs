@@ -345,8 +345,8 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   }
 
   const frames = [];
-  const frameLimit = Math.max(1, Math.min(6, Math.trunc(Number(maxFrames) || 0)));
-  const frameIntervalMs = frameLimit > 1 ? Math.max(1500, Math.min(12000, Math.round((Math.max(5, Math.min(60, Number(watchSeconds) || 15)) * 1000) / (frameLimit - 1)))) : 0;
+  const frameLimit = Math.max(1, Math.min(60, Math.trunc(Number(maxFrames) || 0)));
+  const frameIntervalMs = frameLimit > 1 ? Math.max(1500, Math.min(12000, Math.round((Math.max(5, Math.min(600, Number(watchSeconds) || 15)) * 1000) / (frameLimit - 1)))) : 0;
   const startTime = Number((await readState())?.currentTime || 0);
   let lastTime = startTime;
   let lastPresentedFrames = 0;
@@ -426,28 +426,24 @@ export function normalizeVideoResearchLimit(value = 5) {
 }
 
 export function allocateVideoFrameBudget(remainingBudget, remainingVideos) {
-  const budget = Math.max(0, Math.min(10, Math.trunc(Number(remainingBudget) || 0)));
+  const budget = Math.max(0, Math.min(60, Math.trunc(Number(remainingBudget) || 0)));
   const videos = Math.max(0, Math.min(5, Math.trunc(Number(remainingVideos) || 0)));
   if (budget === 0 || videos === 0 || budget < videos * 2) return 0;
-  return Math.min(6, budget, Math.max(2, Math.floor(budget / videos)));
+  return Math.min(60, budget, Math.max(2, Math.floor(budget / videos)));
 }
 
 export function selectFramesForAnalysis(frameSets, limit = 6) {
-  const selected = [];
+  const candidates = (frameSets || []).flatMap(item => (item.frames || []).map(frame => ({
+    ...frame, videoUrl: item.videoUrl, videoTitle: item.videoTitle || ""
+  })));
   const maximum = Math.max(0, Math.min(6, Math.trunc(Number(limit) || 0)));
-  for (let frameIndex = 0; frameIndex < 6 && selected.length < maximum; frameIndex++) {
-    for (const item of frameSets || []) {
-      const frame = item.frames?.[frameIndex];
-      if (!frame) continue;
-      selected.push({
-        ...frame,
-        videoUrl: item.videoUrl,
-        videoTitle: item.videoTitle || ""
-      });
-      if (selected.length >= maximum) break;
-    }
-  }
-  return selected;
+  if (!maximum || !candidates.length) return [];
+  if (candidates.length <= maximum) return candidates;
+  // Select evenly across the entire watched window instead of analyzing only
+  // the opening seconds. Preserve the first and final observed moments.
+  return Array.from({ length: maximum }, (_, index) =>
+    candidates[Math.round(index * (candidates.length - 1) / Math.max(1, maximum - 1))]
+  );
 }
 
 export async function runVideoResearchSession({
@@ -645,7 +641,7 @@ export async function runVideoResearchSession({
       });
       const capturedSoFar = frameSets.reduce((sum, item) => sum + item.frames.length, 0);
       const remainingVideos = selectedCandidates.length - videoIndex;
-      const frameBudget = allocateVideoFrameBudget(10 - capturedSoFar, remainingVideos);
+      const frameBudget = allocateVideoFrameBudget(60 - capturedSoFar, remainingVideos);
       const capture = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget, watchSeconds);
       const frames = capture.frames;
       video.playbackObservation = capture.playbackObservation;
@@ -707,20 +703,24 @@ export async function runVideoResearchSession({
     transcripts,
     lecture,
     frameEvidence: frameSets.map(item => ({ videoUrl: item.videoUrl, timestampsSeconds: item.frames.map(frame => frame.timeSeconds), frameCount: item.frames.length, frames: item.frames.map(frame => ({ timeSeconds: frame.timeSeconds, width: frame.width, height: frame.height, sha256: frame.sha256 })) })),
+    capturedFrames: frames.filter(frame => typeof frame.dataUrl === "string" && frame.dataUrl.length <= 400000).map(frame => ({
+      videoUrl: frame.videoUrl, videoTitle: frame.videoTitle, timeSeconds: frame.timeSeconds,
+      width: frame.width, height: frame.height, sha256: frame.sha256, dataUrl: frame.dataUrl
+    })),
     videoIntelligence: {
-      observationMode: "bounded_live_playback_sampling",
+      observationMode: "extended_live_playback_sampling",
       playbackObserved: videos.some(video => video.playbackObservation?.status === "playback_observed"),
       playbackSecondsObserved: Number(videos.reduce((sum, video) => sum + Number(video.playbackObservation?.advancedSeconds || 0), 0).toFixed(2)),
       playbackWindowRequestedSeconds: Number(videos.reduce((sum, video) => sum + Number(video.playbackObservation?.playbackWindowRequestedSeconds || 0), 0).toFixed(2)),
       continuousPlaybackVerified: false,
       visualFramesCaptured: allFrames.length,
-      visualFrameLimit: 10,
+      visualFrameLimit: 60,
       visualFramesSubmittedForAnalysis: frames.length,
       analysisCoverage: allFrames.length > frames.length ? "representative_subset_of_captured_frames" : "all_captured_frames_submitted",
       visualCoverage: frames.length ? "sequential_frames_captured_during_playback" : "no_visual_frames",
       audioEvidence: transcripts.length ? "captions_or_subtitles" : "not_available",
       analysisStatus: analysis.status,
-      limitation: "VIE plays a bounded segment and samples decoded frames while playback advances; it does not claim to watch the entire video continuously."
+      limitation: "VIE can observe up to ten minutes of live playback and sample up to 60 decoded frames. This is extended sampled review, not frame-by-frame continuous understanding; only six representative frames are sent to the vision model. Raw audio transcription is not implemented; available captions/subtitles are used."
     },
     evidenceManifest,
     analysis,
