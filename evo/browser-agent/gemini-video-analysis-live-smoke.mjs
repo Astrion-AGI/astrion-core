@@ -10,7 +10,7 @@ if (!process.env.ASTRION_GEMINI_API_KEY || process.env.ASTRION_GEMINI_FREE_TIER_
     reason: "Gemini API key or explicit free-tier confirmation is unavailable; no request was sent.",
     targetUrl
   }, null, 2));
-  process.exit(0);
+  process.exit(2);
 }
 
 const result = await requestGeminiYoutubeAnalysis({
