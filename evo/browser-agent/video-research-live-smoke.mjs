@@ -27,7 +27,7 @@ try {
   });
   context = await browser.newContext({
     ...INTERACTIVE_CONTEXT_POLICY,
-    viewport: { width: 1280, height: 800 }
+    viewport: { width: 640, height: 400 }
   });
   const blockedRequests = [];
   await context.route("**/*", async route => {
