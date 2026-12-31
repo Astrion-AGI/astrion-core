@@ -22,7 +22,7 @@ Cloud Shell uses Google-managed compute separate from GitHub Codespaces, but sti
 1. Open https://shell.cloud.google.com/ using an existing Google account. Do not create a billing account or enable paid services.
 2. Confirm Cloud Shell starts and inspect its displayed weekly quota. If billing activation is requested, stop.
 3. In the terminal run:
-   `git clone https://codeberg.org/Astrion/astrion-core.git ~/astrion-core`
+   `git clone https://codeberg.org/Astrian/astrion-core.git ~/astrion-core`
 4. Run:
    `bash ~/astrion-core/scripts/ops/verify-cloud-shell-recovery.sh ~/astrion-core`
 5. Confirm `ASTRION_CLOUD_SHELL_RECOVERY=PASS`, record the commit SHA, and open the cloned folder in Cloud Shell Editor.
@@ -34,10 +34,10 @@ The verifier checks the exact Codeberg remote, Git object integrity, HEAD equali
 | Gate | Required evidence | Status |
 |---|---|---|
 | Cost | Free status, visible quota, no billing activation | Official limits checked; account unchecked |
-| Independent compute | Cloud Shell launched separately from Codespaces | Pending owner sign-in |
-| Source recovery | Fresh Codeberg clone and Git integrity check | Script implemented; live drill pending |
+| Independent compute | Cloud Shell launched separately from Codespaces | Owner launched Cloud Shell |
+| Source recovery | Fresh Codeberg clone and Git integrity check | Live clone, checkout, remote tracking, clean worktree, and fsck passed; verifier script pending owner run |
 | Workspace usability | Repository opened in Cloud Shell Editor | Pending |
 | Task continuation | One bounded non-destructive test | Pending |
 | Exit/recovery | Checkpoint retained after session close | Pending |
 
-**Fail closed:** if Cloud Shell is unavailable, quota is exhausted/unclear, or billing activation is requested, do not switch to a paid product. Layer 2 remains unverified until the live gates pass.
+**Fail closed:** if Cloud Shell is unavailable, quota is exhausted/unclear, or billing activation is requested, do not switch to a paid product. Layer 2 remains unverified until the remaining live gates pass.
