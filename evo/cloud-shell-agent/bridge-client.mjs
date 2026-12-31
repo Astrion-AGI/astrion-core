@@ -1,4 +1,4 @@
-const TASK_IDS = new Set(["inspect", "recovery_check", "browser_agent_tests"]);
+const TASK_IDS = new Set(["inspect", "recovery_check", "browser_agent_tests", "full_replica_transfer"]);
 
 export function createCloudShellBridgeClient({ supabaseUrl, anonKey, fetchImpl = fetch } = {}) {
   const base = String(supabaseUrl || "").replace(/\/+$/, "");

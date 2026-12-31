@@ -6,7 +6,7 @@ The hosted controller never receives the user's Google login, browser cookies, C
 
 ## Current task boundary
 
-Only three fixed, read-only tasks can be queued: `inspect`, `recovery_check`, and `browser_agent_tests`. The payload is always empty. There is no arbitrary shell, caller-supplied executable, package installation, file write, commit, push, merge, deployment, account mutation, or secret access. A device can hold one six-minute lease at a time; completion is accepted only for the same unexpired lease. Owner revocation cancels queued/running tasks.
+Three fixed, read-only tasks can be queued: `inspect`, `recovery_check`, and `browser_agent_tests`. A fourth fixed task, `full_replica_transfer`, is separately owner-confirmed in the dashboard and creates a full-history clone of the public canonical repository at `../astrion-core-full-replica`. It refuses to run if that destination already exists, so the existing checkout and any uncommitted work are preserved. The payload is always empty. There is no arbitrary shell, caller-supplied executable, package installation, commit, push, merge, deployment, account mutation, or secret access. The transfer uses outbound HTTPS to GitHub and verifies the remote URL, fetched branches, main commit and `git fsck --full --strict`. Git LFS payloads and external secrets are not included. A device can hold one six-minute lease at a time; completion is accepted only for the same unexpired lease. Owner revocation cancels queued/running tasks.
 
 ## Pairing and operation
 
@@ -26,7 +26,7 @@ Only three fixed, read-only tasks can be queued: `inspect`, `recovery_check`, an
    node evo/cloud-shell-agent/cli.mjs run
    ```
 
-6. Return to the dashboard and queue one of the three fixed tasks. Results and errors are readable by the owner. Stop the worker with Ctrl+C; revoke the device in the dashboard when it should no longer connect. The worker never installs dependencies; the test task reports a bounded failure if the checked-out workspace lacks its existing test dependencies.
+6. Return to the dashboard and queue one of the fixed tasks, including the owner-confirmed full replica transfer. Results and errors are readable by the owner. Stop the worker with Ctrl+C; revoke the device in the dashboard when it should no longer connect. The worker never installs dependencies. The full replica transfer writes only to the new sibling directory and fails closed if it already exists.
 
 ## Security design
 
@@ -34,7 +34,7 @@ Only three fixed, read-only tasks can be queued: `inspect`, `recovery_check`, an
 - Device credential: 256-bit random, returned once; only its SHA-256 hash is stored. It expires after 30 days without a successful heartbeat and can be revoked immediately by the owner.
 - Device authentication: public publishable key plus the device token; no backend/service-role credential.
 - Queue: private schema, RLS enabled, no direct anon/authenticated table access; narrow SECURITY DEFINER RPCs validate owner identity or the device-token hash.
-- Worker: fixed task ID allowlist, no caller-provided task arguments, no shell, bounded subprocesses, stripped child environment.
+- Worker: fixed task ID allowlist, no caller-provided task arguments, no shell, bounded subprocesses, stripped child environment; replica transfer uses fixed Git arguments and a fixed destination.
 - Lease fencing: six-minute lease token required for completion; stale or revoked workers cannot complete a task.
 - Audit: task events contain identifiers and bounded metadata, never device tokens or pairing codes.
 

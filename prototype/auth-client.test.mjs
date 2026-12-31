@@ -281,3 +281,19 @@ test("queues authenticated persistent engineering tasks and Codespaces lifecycle
   assert.deepEqual(JSON.parse(calls[6].options.body), { p_command: "codespaces_status", p_payload: {} });
   await assert.rejects(client.enqueueWorkspaceCommand("workspace_shell", {}), /Unsupported/);
 });
+
+
+test("Cloud Shell queue allows only the fixed full replica transfer task", async () => {
+  const calls = [];
+  const client = createAuthClient({
+    supabaseUrl: "https://example.supabase.co", anonKey: "public-key",
+    fetchImpl: mockFetch([
+      ["/auth/v1/token?grant_type=password", "POST", { access_token: "access-secret", user: { id: "u1" } }],
+      ["/rest/v1/rpc/evo_cloud_shell_enqueue_task", "POST", "task-id"],
+    ], calls),
+  });
+  await client.signIn("founder@example.com", "password");
+  await assert.rejects(client.enqueueCloudShellTask("11111111-1111-4111-8111-111111111111", "bash"), /Invalid Cloud Shell/);
+  assert.equal(await client.enqueueCloudShellTask("11111111-1111-4111-8111-111111111111", "full_replica_transfer"), "task-id");
+  assert.equal(JSON.parse(calls[1].options.body).p_task_id, "full_replica_transfer");
+});

@@ -113,6 +113,7 @@ BEGIN
   IF NOT rejected THEN RAISE EXCEPTION 'An arbitrary Cloud Shell task ID was accepted.'; END IF;
 END;
 $owner_enqueue_checks$;
+SELECT public.evo_cloud_shell_enqueue_task(current_setting('test.cloud_shell_device_id')::uuid, 'full_replica_transfer');
 RESET ROLE;
 
 SET LOCAL ROLE anon;
