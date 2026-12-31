@@ -5,7 +5,9 @@ import { realpath } from 'node:fs/promises';
 
 const execFileDefault = promisify(execFileCallback);
 const MAX_OUTPUT = 12_000;
+const MAX_TASK_RESULT_OUTPUT = 16_000;
 const TASKS = Object.freeze({
+  inspect: [],
   recovery_check: [
     ['git', ['rev-parse', '--show-toplevel']],
     ['git', ['status', '--short', '--branch']],
@@ -55,6 +57,7 @@ export function createCloudShellRuntime({ root, execFileImpl = execFileDefault, 
     },
     async runTask(taskId) {
       if (!Object.hasOwn(TASKS, taskId)) throw new Error('Unsupported Cloud Shell task.');
+      if (taskId === 'inspect') return { taskId, status: 'completed', inspection: await this.inspect(), externalWrites: false };
       if (taskId === 'recovery_check') {
         const cwd = await getRoot();
         const top = (await run('git', ['rev-parse', '--show-toplevel'])).trim();
@@ -63,9 +66,12 @@ export function createCloudShellRuntime({ root, execFileImpl = execFileDefault, 
         if (status.split('\n').filter(Boolean).length > 1) throw new Error('Recovery check blocked: working tree is not clean.');
       }
       const results = [];
+      let remainingOutput = MAX_TASK_RESULT_OUTPUT;
       for (const [program, args] of TASKS[taskId]) {
         const output = await run(program, args, taskId === 'browser_agent_tests' ? 180_000 : 30_000);
-        results.push({ program, args, output: output.slice(0, MAX_OUTPUT) });
+        const boundedOutput = output.slice(0, Math.min(MAX_OUTPUT, remainingOutput));
+        remainingOutput -= boundedOutput.length;
+        results.push({ program, args, output: boundedOutput, truncated: boundedOutput.length < output.length });
       }
       return {
         taskId, status: 'completed', results, executionMode: 'local-cloud-shell',

@@ -1,31 +1,43 @@
-# E.V.O. Cloud Shell execution adapter
+# E.V.O. owner-paired Cloud Shell worker
 
-## Purpose
+A Cloud Shell session can become a separately paired, pull-based E.V.O. worker. The signed-in ASTRION dashboard creates a one-use pairing code; Cloud Shell exchanges it for a revocable device credential and polls a private task queue over HTTPS.
 
-This is the first local execution component for using an already-open Google Cloud Shell as an alternate ASTRION workspace. It uses the Cloud Shell session's existing filesystem and tools; it does not create Google Cloud resources, enable APIs, activate billing, or provision compute.
+The hosted controller never receives the user's Google login, browser cookies, Cloud Shell OAuth state, or terminal session. Cloud Shell initiates outbound HTTPS requests, so no public inbound port, tunnel, Google Cloud resource, billing activation, paid API, or service-role key is needed.
 
-## Current capability
+## Current task boundary
 
-- Inspect the checked-out repository, branch, commit, worktree state, Node.js and npm versions.
-- Run a fixed Git recovery/integrity check.
-- Run the existing E.V.O. browser-agent test suite through its npm script.
-- Invoke subprocesses with `execFile` (never a shell), fixed task identifiers, bounded timeouts/output, and a credential-stripped environment.
-- No arbitrary command, shell string, remote push, commit, merge, deployment, account mutation, or secret access is supported.
+Only three fixed, read-only tasks can be queued: `inspect`, `recovery_check`, and `browser_agent_tests`. The payload is always empty. There is no arbitrary shell, caller-supplied executable, package installation, file write, commit, push, merge, deployment, account mutation, or secret access. A device can hold one six-minute lease at a time; completion is accepted only for the same unexpired lease. Owner revocation cancels queued/running tasks.
 
-From the repository root:
+## Pairing and operation
 
-```bash
-node evo/cloud-shell-agent/cli.mjs inspect
-node evo/cloud-shell-agent/cli.mjs recovery_check
-node evo/cloud-shell-agent/cli.mjs browser_agent_tests
-```
+1. Apply the additive migration `20261231090000_evo_cloud_shell_supervised_bridge.sql` to the existing ASTRION Supabase project after reviewing this PR.
+2. Deploy the updated E.V.O. dashboard (GitHub Pages).
+3. Sign in as an ASTRION workspace owner and create a Cloud Shell pairing code in the Cloud Shell panel. It expires after ten minutes and can be used once.
+4. In the checked-out `astrion-core` repository inside Google Cloud Shell, exchange the code once (the CLI prompts for it, so it is not placed in shell command history):
 
-## Important boundary — not yet remotely orchestrated
+   ```bash
+   node evo/cloud-shell-agent/cli.mjs pair
+   ```
 
-This adapter executes locally only when started inside the user's authenticated Cloud Shell session. It does not yet poll E.V.O.'s Supabase queue or accept remote commands. The hosted E.V.O. worker cannot inherit the user's Google login, Cloud Shell terminal session, or OAuth state. A later bridge must use an owner-paired, short-lived, narrowly scoped channel and independently verify GUARDIAN approval, lease fencing, audit evidence, and session shutdown before remote dispatch is enabled.
+   The public Supabase URL and publishable key are read from the repository's existing `prototype/backend-config.js`. The pairing credential is written to `~/.config/astrion-evo/cloud-shell-device.json` with directory mode 0700 and file mode 0600. It is never printed or committed.
+5. Start the worker:
 
-Do not copy Google credentials, browser cookies, access tokens, service-role keys, or other secrets into chat, repository files, or command arguments. Do not enable billing or create paid resources to complete the bridge.
+   ```bash
+   node evo/cloud-shell-agent/cli.mjs run
+   ```
+
+6. Return to the dashboard and queue one of the three fixed tasks. Results and errors are readable by the owner. Stop the worker with Ctrl+C; revoke the device in the dashboard when it should no longer connect. The worker never installs dependencies; the test task reports a bounded failure if the checked-out workspace lacks its existing test dependencies.
+
+## Security design
+
+- Pairing code: 192-bit random, ten-minute expiry, one use; only its SHA-256 hash is stored.
+- Device credential: 256-bit random, returned once; only its SHA-256 hash is stored. It expires after 30 days without a successful heartbeat and can be revoked immediately by the owner.
+- Device authentication: public publishable key plus the device token; no backend/service-role credential.
+- Queue: private schema, RLS enabled, no direct anon/authenticated table access; narrow SECURITY DEFINER RPCs validate owner identity or the device-token hash.
+- Worker: fixed task ID allowlist, no caller-provided task arguments, no shell, bounded subprocesses, stripped child environment.
+- Lease fencing: six-minute lease token required for completion; stale or revoked workers cannot complete a task.
+- Audit: task events contain identifiers and bounded metadata, never device tokens or pairing codes.
 
 ## Verification status
 
-Unit tests validate the fixed task allowlist, rejection of arbitrary commands, execution without a shell, removal of common credential environment variables, and repository-root validation. These tests do not demonstrate a live Cloud Shell session or remote E.V.O. control.
+The adapter in PR #560 is merged and CI-tested. This bridge implementation is proposed in this PR and must pass its own CI. It is not active until the migration and dashboard deployment are applied. A live Cloud Shell pairing and task round-trip remain separate acceptance tests; no claim of live operation is made before those tests pass.

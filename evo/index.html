@@ -47,6 +47,15 @@ games/astrion-racing/tests/racing_regression.gd</textarea>
 <label for="workspaceFiles">Proposed file changes (JSON array)</label><textarea id="workspaceFiles" class="field" rows="7" placeholder='[{"path":"evo/code-agent/example.mjs","operation":"create","content":"export const answer = 42;\n"}]'></textarea>
 <div class="actions"><button id="workspaceApply" class="btn primary">Review and approve file changes</button><button id="workspaceTestCode" class="btn secondary" disabled>Run code-agent tests</button><button id="workspaceTestBrowser" class="btn secondary" disabled>Run browser-agent tests</button></div><p class="muted">Generated proposals are shown below. Nothing is written until you approve the exact change. Test failures can be sent back for up to two repair proposals.</p>
 <p id="workspaceCommandStatus" class="muted" role="status" aria-live="polite">Waiting for a Codespaces worker connection. The bridge needs its two server-only Supabase Codespaces secrets.</p><pre id="workspaceCommandOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:#091827;padding:10px;border-radius:8px">No workspace command has been sent.</pre></section>
+<section class="card" style="margin-top:13px"><h2>05 · Independent Cloud Shell worker</h2>
+<p class="muted">Pair an already-open Google Cloud Shell session as an independent E.V.O. worker. Cloud Shell connects outbound using a one-time code; no Google credentials, service-role key, inbound port, paid resource or billing activation is needed. The first release supports only fixed read-only inspection and test tasks.</p>
+<div class="actions"><button id="cloudShellPair" class="btn primary">Create one-time pairing code</button><button id="cloudShellRefreshDevices" class="btn secondary">Refresh paired devices</button></div>
+<div id="cloudShellPairingPanel" hidden><p class="muted">This code expires in ten minutes and works once. Copy it, then exchange it in the checked-out repository inside Cloud Shell:</p><pre id="cloudShellPairingCode" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#091827;padding:10px;border-radius:8px"></pre><div class="actions"><button id="cloudShellCopyPairing" class="btn secondary">Copy pairing code</button></div><p class="muted">Run: <code id="cloudShellPairCommand"></code>. The device credential is stored locally by the CLI and is never displayed.</p></div>
+<label for="cloudShellDevice">Paired Cloud Shell device</label><select id="cloudShellDevice" class="field"><option value="">No paired device loaded</option></select>
+<div class="actions"><button id="cloudShellInspect" class="btn secondary">Inspect Cloud Shell</button><button id="cloudShellRecovery" class="btn secondary">Run recovery integrity check</button><button id="cloudShellTests" class="btn secondary">Run browser-agent tests</button><button id="cloudShellRevoke" class="btn secondary">Revoke selected device</button></div>
+<div class="actions"><button id="cloudShellRefreshTask" class="btn secondary" disabled>Refresh task result</button></div>
+<p id="cloudShellStatus" class="muted" role="status" aria-live="polite">No Cloud Shell device is paired. Apply the bridge migration and deploy this dashboard before pairing.</p>
+<pre id="cloudShellOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:#091827;padding:10px;border-radius:8px">No Cloud Shell task has been queued.</pre></section>
 <section class="card" style="margin-top:13px"><h2>Hosted E.V.O. fallback · no Codespace required</h2>
 <p class="muted">Run one-shot public YouTube/Twitch research on the existing GitHub-hosted E.V.O. controller. This uses the existing authenticated command queue and free hosted runner; it does not start, wake, or depend on a Codespace. Results remain in the private queue. It is not a persistent interactive browser session, and public-video verification challenges still fail closed.</p>
 <label for="hostedResearchQuery">Research topic (optional if you provide a video URL)</label><input id="hostedResearchQuery" class="field" maxlength="180" placeholder="e.g. summarize the main engineering lessons">
@@ -109,6 +118,7 @@ function showWorkspace() {
  }).join("");
  activeTenantId = select.value;
  loadRecords();
+ loadCloudShellDevices().catch(error => status('cloudShellStatus', error.message, true));
 }
 async function loadMemberships() {
  memberships = await auth.listMemberships();
@@ -219,6 +229,9 @@ $("saveEvaluation").onclick = async () => {
 };
 
 let lastWorkspaceCommandId = null;
+let cloudShellDevices = [];
+let lastCloudShellTaskId = null;
+let currentCloudShellPairingCode = null;
 let lastEngineeringTaskId = null;
 let lastEngineeringTaskState = null;
 let lastEngineeringTaskObjective = "";
@@ -318,6 +331,96 @@ async function runCodespacesStopOrRestart(command) {
     status("workspaceCommandStatus", "Codespace " + action + " command queued. This session may disconnect; reconnect after GitHub completes the request.");
   } catch (e) { status("workspaceCommandStatus", e.message, true); }
 }
+
+async function loadCloudShellDevices() {
+  const rows = await auth.listCloudShellDevices();
+  cloudShellDevices = Array.isArray(rows) ? rows : [];
+  const select = $("cloudShellDevice");
+  const previous = select.value;
+  select.innerHTML = cloudShellDevices.length
+    ? cloudShellDevices.map(device => '<option value="' + safe(device.device_id) + '"' + (device.revoked ? ' disabled' : '') + '>' +
+      safe(device.device_name) + ' · ' + safe(device.last_status) + (device.revoked ? ' · revoked' : '') + '</option>').join("")
+    : '<option value="">No paired devices</option>';
+  if (cloudShellDevices.some(device => device.device_id === previous && !device.revoked)) select.value = previous;
+  else if (cloudShellDevices.length) select.value = cloudShellDevices.find(device => !device.revoked)?.device_id || "";
+}
+async function createCloudShellPairing() {
+  const button = $("cloudShellPair");
+  button.disabled = true;
+  try {
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+    currentCloudShellPairingCode = Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(currentCloudShellPairingCode));
+    const hash = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
+    await auth.createCloudShellPairing(hash);
+    $("cloudShellPairingCode").textContent = currentCloudShellPairingCode;
+    $("cloudShellPairCommand").textContent = "node evo/cloud-shell-agent/cli.mjs pair";
+    $("cloudShellPairingPanel").hidden = false;
+    status("cloudShellStatus", "One-time pairing code created. It expires in ten minutes and is not saved in ASTRION.");
+  } catch (error) {
+    status("cloudShellStatus", error.message, true);
+    currentCloudShellPairingCode = null;
+  } finally { button.disabled = false; }
+}
+async function queueCloudShellTask(taskId) {
+  const deviceId = $("cloudShellDevice").value;
+  if (!deviceId) { status("cloudShellStatus", "Pair and select an active Cloud Shell device first.", true); return; }
+  const buttons = ["cloudShellInspect","cloudShellRecovery","cloudShellTests"];
+  buttons.forEach(id => $(id).disabled = true);
+  try {
+    const id = await auth.enqueueCloudShellTask(deviceId, taskId);
+    lastCloudShellTaskId = id;
+    $("cloudShellRefreshTask").disabled = false;
+    $("cloudShellOutput").textContent = JSON.stringify({ id, task_id: taskId, status: "queued" }, null, 2);
+    status("cloudShellStatus", "Task queued. Keep the paired Cloud Shell worker running; waiting for its result…");
+    const deadline = Date.now() + 300000;
+    while (Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 2500));
+      const result = await auth.getCloudShellTask(id);
+      if (result) {
+        $("cloudShellOutput").textContent = JSON.stringify(result, null, 2);
+        if (["completed","failed","cancelled"].includes(result.status)) {
+          status("cloudShellStatus", result.status === "completed" ? "Cloud Shell task completed." : "Cloud Shell task " + result.status + ": " + (result.error || "No further detail."), result.status !== "completed");
+          return;
+        }
+      }
+    }
+    status("cloudShellStatus", "Task is still pending or running. Use Refresh task result; the Cloud Shell worker may be disconnected.");
+  } catch (error) { status("cloudShellStatus", error.message, true); }
+  finally { buttons.forEach(id => $(id).disabled = false); }
+}
+async function refreshCloudShellTask() {
+  if (!lastCloudShellTaskId) return;
+  try {
+    const result = await auth.getCloudShellTask(lastCloudShellTaskId);
+    $("cloudShellOutput").textContent = JSON.stringify(result, null, 2);
+    status("cloudShellStatus", result?.status === "completed" ? "Cloud Shell task completed." : "Cloud Shell task status: " + (result?.status || "not found"), result?.status === "failed" || result?.status === "cancelled");
+  } catch (error) { status("cloudShellStatus", error.message, true); }
+}
+$("cloudShellPair").onclick = createCloudShellPairing;
+$("cloudShellCopyPairing").onclick = async () => {
+  if (!currentCloudShellPairingCode) return;
+  try { await navigator.clipboard.writeText(currentCloudShellPairingCode); status("cloudShellStatus", "Pairing code copied. Exchange it in Cloud Shell before it expires."); }
+  catch { status("cloudShellStatus", "Copy was blocked by the browser. Select and copy the code shown above.", true); }
+};
+$("cloudShellRefreshDevices").onclick = async () => {
+  try { await loadCloudShellDevices(); status("cloudShellStatus", "Paired Cloud Shell devices refreshed."); }
+  catch (error) { status("cloudShellStatus", error.message, true); }
+};
+$("cloudShellInspect").onclick = () => queueCloudShellTask("inspect");
+$("cloudShellRecovery").onclick = () => queueCloudShellTask("recovery_check");
+$("cloudShellTests").onclick = () => queueCloudShellTask("browser_agent_tests");
+$("cloudShellRefreshTask").onclick = refreshCloudShellTask;
+$("cloudShellRevoke").onclick = async () => {
+  const deviceId = $("cloudShellDevice").value;
+  if (!deviceId || !confirm("Revoke this paired Cloud Shell device and cancel its queued/running tasks?")) return;
+  try {
+    const ok = await auth.revokeCloudShellDevice(deviceId);
+    await loadCloudShellDevices();
+    status("cloudShellStatus", ok ? "Cloud Shell device revoked. Its queued/running tasks were cancelled." : "Device was already revoked or not found.");
+  } catch (error) { status("cloudShellStatus", error.message, true); }
+};
+
 $("codespacesStatus").onclick = runCodespacesStatus;
 $("browserHealth").onclick = runBrowserHealth;
 $("codespacesStart").onclick = runCodespacesStart;

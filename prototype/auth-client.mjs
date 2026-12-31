@@ -186,6 +186,32 @@ export function createAuthClient({ supabaseUrl, anonKey, fetchImpl = fetch }) {
         body: { p_id: commandId },
       });
     },
+    async createCloudShellPairing(codeHash) {
+      if (!session?.access_token) throw new Error("Sign in before pairing Cloud Shell.");
+      if (typeof codeHash !== "string" || !/^[a-f0-9]{64}$/.test(codeHash)) throw new Error("Invalid Cloud Shell pairing-code hash.");
+      return request("/rest/v1/rpc/evo_cloud_shell_create_pairing", {
+        method: "POST", authenticated: true, body: { p_code_hash: codeHash },
+      });
+    },
+    async listCloudShellDevices() {
+      if (!session?.access_token) throw new Error("Sign in before listing paired Cloud Shell devices.");
+      return request("/rest/v1/rpc/evo_cloud_shell_list_devices", { method: "POST", authenticated: true, body: {} });
+    },
+    async revokeCloudShellDevice(deviceId) {
+      if (!session?.access_token) throw new Error("Sign in before revoking a Cloud Shell device.");
+      if (typeof deviceId !== "string" || !/^[0-9a-f-]{36}$/i.test(deviceId)) throw new Error("Invalid Cloud Shell device ID.");
+      return request("/rest/v1/rpc/evo_cloud_shell_revoke_device", { method: "POST", authenticated: true, body: { p_device_id: deviceId } });
+    },
+    async enqueueCloudShellTask(deviceId, taskId) {
+      if (!session?.access_token) throw new Error("Sign in before queueing a Cloud Shell task.");
+      if (typeof deviceId !== "string" || !/^[0-9a-f-]{36}$/i.test(deviceId) || !["inspect","recovery_check","browser_agent_tests"].includes(taskId)) throw new Error("Invalid Cloud Shell device or task.");
+      return request("/rest/v1/rpc/evo_cloud_shell_enqueue_task", { method: "POST", authenticated: true, body: { p_device_id: deviceId, p_task_id: taskId } });
+    },
+    async getCloudShellTask(taskId) {
+      if (!session?.access_token) throw new Error("Sign in before reading Cloud Shell task results.");
+      if (typeof taskId !== "string" || !/^[0-9a-f-]{36}$/i.test(taskId)) throw new Error("Invalid Cloud Shell task ID.");
+      return request("/rest/v1/rpc/evo_cloud_shell_get_task", { method: "POST", authenticated: true, body: { p_task_id: taskId } });
+    },
     async getApiHealth() {
       return request("/functions/v1/api/health");
     },
