@@ -158,10 +158,10 @@ export async function requestGeminiYoutubeAnalysis({
       independentVisualVerification: false,
       note: "These are Gemini observations, not independently verified frame-level findings."
     },
-    usage: payload.usageMetadata && typeof payload.usageMetadata === "object" ? {
-      promptTokenCount: Number(payload.usageMetadata.promptTokenCount) || 0,
-      candidatesTokenCount: Number(payload.usageMetadata.candidatesTokenCount) || 0,
-      totalTokenCount: Number(payload.usageMetadata.totalTokenCount) || 0
+    usage: streamed.usageMetadata && typeof streamed.usageMetadata === "object" ? {
+      promptTokenCount: Number(streamed.usageMetadata.promptTokenCount) || 0,
+      candidatesTokenCount: Number(streamed.usageMetadata.candidatesTokenCount) || 0,
+      totalTokenCount: Number(streamed.usageMetadata.totalTokenCount) || 0
     } : null,
     billing: "not_verified"
   };
