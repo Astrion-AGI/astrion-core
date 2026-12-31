@@ -46,6 +46,11 @@ test("sends the YouTube URL as video file data to Gemini and returns model-attes
   assert.ok(request.endpoint.endsWith("/models/gemini-3.8-flash:streamGenerateContent?alt=sse"));
   assert.equal(request.body.contents[0].parts[0].fileData.fileUri, url);
   assert.equal(request.options.headers["x-goog-api-key"], "test-key");
+  assert.deepEqual(result.usage, {
+    promptTokenCount: 100,
+    candidatesTokenCount: 50,
+    totalTokenCount: 150
+  });
   assert.equal(result.billing, "not_verified");
 });
 
