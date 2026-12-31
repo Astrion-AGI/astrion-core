@@ -81,10 +81,10 @@ function buildOfficialVideoEmbedUrl(target) {
     return "https://player.vimeo.com/video/" + encodeURIComponent(target.id) + "?autoplay=1&muted=1&playsinline=1";
   }
   if (target.platform === "twitch" && target.kind === "vod") {
-    return "https://player.twitch.tv/?video=v" + encodeURIComponent(target.id) + "&parent=player.twitch.tv&autoplay=true&muted=true";
+    return "https://player.twitch.tv/?video=v" + encodeURIComponent(target.id) + "&parent=www.twitch.tv&autoplay=true&muted=true";
   }
   if (target.platform === "twitch" && target.kind === "clip") {
-    return "https://clips.twitch.tv/embed?clip=" + encodeURIComponent(target.id) + "&parent=clips.twitch.tv&autoplay=true&muted=true";
+    return "https://clips.twitch.tv/embed?clip=" + encodeURIComponent(target.id) + "&parent=www.twitch.tv&autoplay=true&muted=true";
   }
   return "";
 }
