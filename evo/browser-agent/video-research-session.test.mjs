@@ -205,7 +205,7 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
           if (action === "start") { playing = true; return true; }
           if (action === "frame") {
             presentedFrames += 1;
-            return useFrameCallback ? { callbackReceived: true, presentedFrames, mediaTime: currentTime } : null;
+            return { callbackReceived: true, presentedFrames, mediaTime: currentTime };
           }
           if (action === "pause") { playing = false; return; }
           return { duration: 120, currentTime, readyState: 4, networkState: 1, seekableCount: 1, paused: !playing, width: 1280, height: 720, presentedFrames };
@@ -515,7 +515,7 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind, useFrameCallback
           }
           if (action === "frame") {
             presentedFrames += 1;
-            return { callbackReceived: true, presentedFrames, mediaTime: currentTime };
+            return useFrameCallback ? { callbackReceived: true, presentedFrames, mediaTime: currentTime } : null;
           }
           if (action === "pause") {
             playing = false;
