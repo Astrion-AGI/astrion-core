@@ -81,6 +81,7 @@ try {
     analysisStatus: result.analysis?.status || "not_run",
     analyzedFrameCount: Array.isArray(result.analysis?.analysis?.visualObservations)
       ? result.analysis.analysis.visualObservations.length : 0,
+    analysisMessage: String(result.analysis?.message || "").slice(0, 300),
     mediaElementState: video?.playbackState || null,
     playerErrorText: video?.playerErrorText || "",
     networkFailures: video?.networkFailures || [],
