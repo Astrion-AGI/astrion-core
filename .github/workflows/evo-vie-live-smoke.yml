@@ -87,13 +87,19 @@ jobs:
               "https://www.dailymotion.com/video/xbxj4de"
               "https://www.dailymotion.com/video/x9uahje"
             )
+            failed=0
             for target in "${targets[@]}"; do
               echo "=== VIE live target: $target ==="
               if timeout 120s env ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs; then
                 echo "=== Finished VIE target: $target ==="
               else
                 status=$?
-                echo "=== VIE target ended with status $status: $target ==="
+                echo "=== VIE target FAILED with status $status: $target ==="
+                failed=1
               fi
             done
+            if [ "$failed" -ne 0 ]; then
+              echo "VIE live acceptance failed: at least one accessible target did not complete its required playback/vision checks."
+              exit 1
+            fi
           fi
