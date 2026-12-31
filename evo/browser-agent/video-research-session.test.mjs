@@ -483,6 +483,15 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind) {
   let playing = false;
   let presentedFrames = 0;
   const videoFrame = {
+    async evaluate() {
+      return {
+        tracks: [],
+        videoState: {
+          duration: 90, currentTime, readyState: 4, paused: !playing,
+          videoWidth: 1280, videoHeight: 720
+        }
+      };
+    },
     locator() {
       return {
         first() { return this; },
@@ -539,7 +548,12 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind) {
         }
       };
     },
-    frames() { return [videoFrame]; },
+    frames() {
+      return [
+        { locator() { return { first() { return this; }, async count() { return 0; } }; } },
+        videoFrame
+      ];
+    },
     async close() {}
   };
   const result = await runVideoResearchSession({
