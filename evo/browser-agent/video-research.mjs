@@ -362,8 +362,8 @@ async function analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalS
     return { status: "blocked_by_guardian", analysis: null, message: "The ASTRION Guardian blocked the Groq vision-analysis prompt." };
   }
   const batchResults = [];
-  for (let offset = 0; offset < frames.length; offset += 3) {
-    const batch = frames.slice(offset, offset + 3);
+  for (let offset = 0; offset < Math.min(frames.length, 2); offset += 2) {
+    const batch = frames.slice(offset, offset + 2);
     const content = [{
       type: "text",
       text: guarded.content + "\n\nAnalyze only the following evidence frames. Return exactly one visualObservations string per frame, in the same order. Describe only what is directly visible; do not infer events between frames. Each frame includes its source, timestamp and SHA-256 fingerprint."
@@ -440,7 +440,7 @@ async function analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalS
     analysis: merged,
     model: "qwen/qwen3.8-27b",
     provider: "groq_free",
-    mode: "frames_only_groq",
+    mode: frames.length > 2 ? "frames_only_groq_sampled" : "frames_only_groq",
     originalProviderStatus: originalStatus
   };
 }
