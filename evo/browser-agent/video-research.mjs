@@ -3,6 +3,7 @@ import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
 const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "www.youtu.be", "youtube-nocookie.com", "www.youtube-nocookie.com"]);
 const TWITCH_HOSTS = new Set(["twitch.tv", "www.twitch.tv", "m.twitch.tv", "clips.twitch.tv", "player.twitch.tv"]);
 const VIMEO_HOSTS = new Set(["vimeo.com", "www.vimeo.com", "player.vimeo.com"]);
+const DAILYMOTION_HOSTS = new Set(["dailymotion.com", "www.dailymotion.com", "geo.dailymotion.com", "m.dailymotion.com", "dai.ly"]);
 const MAX_TRANSCRIPT_CHARS = 12000;
 
 export function parseVideoTarget(raw) {
@@ -28,6 +29,15 @@ export function parseVideoTarget(raw) {
     const privacyHash = url.searchParams.get("h");
     const canonicalUrl = "https://vimeo.com/" + videoId + (privacyHash && /^[A-Za-z0-9]{4,32}$/.test(privacyHash) ? "?h=" + encodeURIComponent(privacyHash) : "");
     return { platform: "vimeo", kind: "video", id: videoId, canonicalUrl };
+  }
+  if (DAILYMOTION_HOSTS.has(host)) {
+    const parts = url.pathname.split("/").filter(Boolean);
+    const videoIndex = parts.findIndex((part, index) =>
+      (part === "video" && /^[A-Za-z0-9]{5,20}$/.test(parts[index + 1] || "")) ||
+      (part === "embed" && parts[index + 1] === "video" && /^[A-Za-z0-9]{5,20}$/.test(parts[index + 2] || "")));
+    const videoId = videoIndex < 0 ? "" : parts[videoIndex] === "embed" ? parts[videoIndex + 2] : parts[videoIndex + 1];
+    if (videoId) return { platform: "dailymotion", kind: "video", id: videoId, canonicalUrl: "https://www.dailymotion.com/video/" + videoId };
+    return null;
   }
   if (TWITCH_HOSTS.has(host)) {
     if (host === "player.twitch.tv") {
@@ -60,7 +70,7 @@ export function parseVideoTarget(raw) {
 export function buildVideoResearchQuery(query) {
   const clean = String(query || "").replace(/\s+/g, " ").trim().slice(0, 180);
   if (!clean) throw new TypeError("A video/gameplay research question is required.");
-  return '(site:youtube.com/watch OR site:youtu.be OR site:twitch.tv OR site:clips.twitch.tv OR site:vimeo.com) ' + clean;
+  return '(site:youtube.com/watch OR site:youtu.be OR site:twitch.tv OR site:clips.twitch.tv OR site:vimeo.com OR site:dailymotion.com/video) ' + clean;
 }
 
 function decodeEntities(value) {
