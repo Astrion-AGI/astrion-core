@@ -251,6 +251,9 @@ export async function requestFreeSpeechTranscription({
   audioBase64, mimeType = "audio/webm", videoTitle = "", videoUrl = "",
   timeOffsetSeconds = 0, durationSeconds = 0, language, env = process.env, fetchImpl = fetch
 } = {}) {
+  if (env.ASTRION_EVO_TEST_MODE === "true") {
+    return { status: "disabled_in_test_mode", provider: null, transcript: null, message: "Speech provider calls are disabled during automated tests." };
+  }
   const key = typeof env.ASTRION_GROQ_API_KEY === "string" ? env.ASTRION_GROQ_API_KEY.trim() : "";
   if (env.ASTRION_GROQ_FREE_TIER_CONFIRMED !== "true" || !key) {
     return { status: "not_configured", provider: null, transcript: null, message: "Groq speech transcription is disabled until its free-tier route is explicitly confirmed and configured." };
