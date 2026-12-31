@@ -33,7 +33,7 @@ export function parseVideoTarget(raw) {
     if (host === "player.twitch.tv") {
       const rawVideoId = url.searchParams.get("video") || "";
       const videoId = rawVideoId.replace(/^v/i, "");
-      return /^\\d{5,20}$/.test(videoId)
+      return /^\d{5,20}$/.test(videoId)
         ? { platform: "twitch", kind: "vod", id: videoId, canonicalUrl: "https://www.twitch.tv/videos/" + videoId }
         : null;
     }
