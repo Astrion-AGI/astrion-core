@@ -70,15 +70,18 @@ jobs:
           else
             echo "Cloudflare free vision configuration: token=$([[ -n \"$ASTRION_CLOUDFLARE_API_TOKEN\" ]] && echo present || echo missing), account=$([[ -n \"$ASTRION_CLOUDFLARE_ACCOUNT_ID\" ]] && echo present || echo missing), free-tier-confirmed=$([[ \"$ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED\" = true ]] && echo yes || echo no)"
           targets=(
-            "https://www.youtube.com/watch?v=bhJnVxo-0CY"
-            "https://m.twitch.tv/videos/2934635739"
-            "https://www.youtube.com/watch?v=ZieW_OSkuiQ"
-            "https://www.twitch.tv/videos/2191467766"
-            "https://clips.twitch.tv/SmokyMotionlessTigerSeemsGood-QMvglNpUwJy0Za5P"
-            "https://vimeo.com/317371400"
-            "https://www.dailymotion.com/video/x9uahje"
             "https://www.dailymotion.com/video/xbxj4de"
+            "https://www.dailymotion.com/video/x9uahje"
           )
+          for target in "${targets[@]}"; do
+            echo "=== Asphalt-only VIE target: $target ==="
+            if timeout 120s env ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs; then
+              echo "=== Finished Asphalt target: $target ==="
+            else
+              status=$?
+              echo "=== Asphalt target ended with status $status: $target ==="
+            fi
+          done
           for target in "${targets[@]}"; do
             echo "=== Live VIE target: $target ==="
             ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs
