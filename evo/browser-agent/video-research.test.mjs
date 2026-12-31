@@ -243,7 +243,7 @@ test("local Ollama provides an independent no-API-quota vision route", async () 
   });
   assert.equal(result.status, "analyzed");
   assert.equal(result.provider, "ollama_local");
-  assert.equal(result.mode, "frames_only_ollama");
+  assert.equal(result.mode, "frames_only_ollama_per_frame");
   assert.equal(request.url, "http://127.0.0.1:11434/api/chat");
   const payload = JSON.parse(request.options.body);
   assert.equal(payload.model, "moondream:latest");
@@ -289,35 +289,41 @@ test("explicit local Ollama vision is preferred over quota-limited remote provid
   });
   assert.equal(result.status, "analyzed");
   assert.equal(result.provider, "ollama_local");
-  assert.equal(result.mode, "frames_only_ollama");
+  assert.equal(result.mode, "frames_only_ollama_per_frame");
   assert.equal(cloudflareCalls, 0);
 });
 
-test("local Moondream accepts one grounded plain-text caption for a sampled video frame", async () => {
+test("local Moondream captions every sampled video frame independently", async () => {
+  const requests = [];
   const result = await requestFreeVisionAnalysis({
     prompt: "Describe visible evidence.",
     frames: [
-      { dataUrl: "data:image/jpeg;base64,AA==", timeSeconds: 1 },
-      { dataUrl: "data:image/jpeg;base64,AA==", timeSeconds: 2 }
+      { dataUrl: "data:image/jpeg;base64,AA==", timeSeconds: 1, sha256: "a".repeat(64) },
+      { dataUrl: "data:image/jpeg;base64,Qg==", timeSeconds: 2, sha256: "b".repeat(64) }
     ],
-    env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true", ASTRION_OLLAMA_SINGLE_FRAME_MODE: "true" },
+    env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true" },
     fetchImpl: async (_url, options) => {
       const payload = JSON.parse(options.body);
+      requests.push(payload);
       assert.equal(payload.model, "moondream:latest");
       assert.equal(payload.messages[0].images.length, 1);
       return {
         ok: true,
-        async json() { return { message: { content: "A blue sports car is visible on a paved racing circuit." } }; }
+        async json() { return { message: { content: requests.length === 1
+          ? "A blue sports car is visible on a paved racing circuit."
+          : "A second racing vehicle is visible near the track edge." } }; }
       };
     }
   });
   assert.equal(result.status, "analyzed");
-  assert.deepEqual(result.analysis.visualObservations, ["A blue sports car is visible on a paved racing circuit."]);
-  assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0]);
-  assert.equal(result.mode, "frames_only_ollama_sampled");
+  assert.equal(requests.length, 2);
+  assert.equal(result.mode, "frames_only_ollama_per_frame");
+  assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0, 1]);
+  assert.equal(result.analysis.visualObservations.length, 2);
 });
 
-test("local Ollama rejects output that omits a supplied frame observation", async () => {
+test("local Ollama rejects a frame when its independent caption is empty", async () => {
+  let calls = 0;
   const result = await requestFreeVisionAnalysis({
     prompt: "Describe visible evidence.",
     frames: [
@@ -328,18 +334,15 @@ test("local Ollama rejects output that omits a supplied frame observation", asyn
     fetchImpl: async () => ({
       ok: true,
       async json() {
-        return { message: { content: JSON.stringify({
-          summary: "A vehicle is visible.",
-          visualObservations: ["A vehicle is visible on a circuit."],
-          gameplayObservations: [], originalDesignLessons: [], tasks: []
-        }) } };
+        calls++;
+        return { message: { content: calls === 1 ? "A racing vehicle is visible on a paved circuit." : "" } };
       }
     })
   });
+  assert.equal(calls, 2);
   assert.equal(result.status, "invalid_model_output");
   assert.equal(result.analysis, null);
 });
-
 test("local Ollama requires explicit enablement and rejects non-loopback endpoints", async () => {
   let calls = 0;
   const disabled = await requestFreeVisionAnalysis({
