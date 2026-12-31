@@ -412,6 +412,9 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   }
 
   const frames = [];
+  let lastFrameSignalDiagnostics = null;
+  let lastScreenshotDiagnostics = null;
+  let lastCaptureError = "";
   const frameLimit = Math.max(1, Math.min(60, Math.trunc(Number(maxFrames) || 0)));
   const frameIntervalMs = frameLimit > 1 ? Math.max(1500, Math.min(12000, Math.round((Math.max(5, Math.min(600, Number(watchSeconds) || 15)) * 1000) / (frameLimit - 1)))) : 0;
   const startTime = Number((await readState())?.currentTime || 0);
@@ -461,7 +464,17 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
         frameSignal = isVerifiedFramePresentation(counterSignal, lastPresentedFrames, lastPresentedMediaTime)
           ? counterSignal : timeProgressSignal;
       }
-      if (!isVerifiedFramePresentation(frameSignal, lastPresentedFrames, lastPresentedMediaTime)) continue;
+      if (!isVerifiedFramePresentation(frameSignal, lastPresentedFrames, lastPresentedMediaTime)) {
+        lastFrameSignalDiagnostics = {
+          callbackReceived: Boolean(callbackSignal?.callbackReceived),
+          currentTime: Number(current.currentTime), readyState: Number(current.readyState),
+          width: Number(current.width), height: Number(current.height),
+          presentedFrames: Number(current.presentedFrames || 0),
+          previousPresentedFrames: lastPresentedFrames,
+          previousMediaTime: Number(lastPresentedMediaTime)
+        };
+        continue;
+      }
       // Some embedded players render their video element in a tiny CSS box even
       // when the underlying stream is HD. Temporarily give the element a useful
       // capture box so the screenshot sent to vision providers is not sub-32px.
@@ -503,8 +516,15 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
         presentedFrames: frameSignal.presentedFrames,
         mediaTime: frameSignal.mediaTime
       } : null;
-      if (isPlausibleDecodedVideoFrame(bytes, verifiedState) &&
-          timeSeconds >= previousFrameTime + minimumAdvance) {
+      const plausibleFrame = isPlausibleDecodedVideoFrame(bytes, verifiedState);
+      lastScreenshotDiagnostics = {
+        byteLength: Buffer.isBuffer(bytes) ? bytes.length : 0,
+        jpegDimensions: readJpegDimensions(bytes),
+        plausibleFrame,
+        timeSeconds: Number.isFinite(timeSeconds) ? timeSeconds : null,
+        previousFrameTime
+      };
+      if (plausibleFrame && timeSeconds >= previousFrameTime + minimumAdvance) {
         lastPresentedFrames = frameSignal.presentedFrames;
         lastPresentedMediaTime = frameSignal.mediaTime;
         frames.push({
@@ -516,7 +536,8 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
         });
         lastTime = timeSeconds;
       }
-    } catch {
+    } catch (error) {
+      lastCaptureError = String(error?.message || error).slice(0, 240);
       // A protected, unavailable or non-decodable frame is not bypassed.
     }
   }
