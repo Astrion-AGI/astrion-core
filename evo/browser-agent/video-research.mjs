@@ -1,7 +1,7 @@
 import { evaluateAiProposal } from "../security/ai-security-guardian.mjs";
 
 const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "www.youtu.be", "youtube-nocookie.com", "www.youtube-nocookie.com"]);
-const TWITCH_HOSTS = new Set(["twitch.tv", "www.twitch.tv", "m.twitch.tv", "clips.twitch.tv"]);
+const TWITCH_HOSTS = new Set(["twitch.tv", "www.twitch.tv", "m.twitch.tv", "clips.twitch.tv", "player.twitch.tv"]);
 const VIMEO_HOSTS = new Set(["vimeo.com", "www.vimeo.com", "player.vimeo.com"]);
 const MAX_TRANSCRIPT_CHARS = 12000;
 
@@ -30,8 +30,16 @@ export function parseVideoTarget(raw) {
     return { platform: "vimeo", kind: "video", id: videoId, canonicalUrl };
   }
   if (TWITCH_HOSTS.has(host)) {
+    if (host === "player.twitch.tv") {
+      const rawVideoId = url.searchParams.get("video") || "";
+      const videoId = rawVideoId.replace(/^v/i, "");
+      return /^\\d{5,20}$/.test(videoId)
+        ? { platform: "twitch", kind: "vod", id: videoId, canonicalUrl: "https://www.twitch.tv/videos/" + videoId }
+        : null;
+    }
     if (host === "clips.twitch.tv") {
-      const slug = url.pathname.split("/").filter(Boolean)[0] || "";
+      const embedSlug = url.pathname === "/embed" ? url.searchParams.get("clip") || "" : "";
+      const slug = embedSlug || url.pathname.split("/").filter(Boolean)[0] || "";
       return /^[A-Za-z0-9_-]{4,80}$/.test(slug) ? { platform: "twitch", kind: "clip", id: slug, canonicalUrl: "https://clips.twitch.tv/" + slug } : null;
     }
     const parts = url.pathname.split("/").filter(Boolean);
