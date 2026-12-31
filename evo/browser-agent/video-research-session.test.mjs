@@ -210,7 +210,11 @@ test("runs the full public YouTube metadata, caption and frame evidence pipeline
           if (action === "pause") { playing = false; return; }
           return { duration: 120, currentTime, readyState: 4, networkState: 1, seekableCount: 1, paused: !playing, width: 1280, height: 720, presentedFrames };
         },
-        async screenshot() { return Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(494, 0x11), Buffer.from([0xff, 0xd9])]); }
+        async screenshot() { return Buffer.concat([
+          Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x02, 0xd0, 0x05, 0x00,
+            0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00]),
+          Buffer.alloc(480, 0x11), Buffer.from([0xff, 0xd9])
+        ]); }
       };
     }
   };
@@ -525,9 +529,9 @@ async function runMockedTwitchPlayback(targetUrl, expectedKind) {
         },
         async screenshot() {
           return Buffer.concat([
-            Buffer.from([0xff, 0xd8, 0xff]),
-            Buffer.alloc(494, 0x11),
-            Buffer.from([0xff, 0xd9])
+            Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x02, 0xd0, 0x05, 0x00,
+              0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00]),
+            Buffer.alloc(480, 0x11), Buffer.from([0xff, 0xd9])
           ]);
         }
       };
