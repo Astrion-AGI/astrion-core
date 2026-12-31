@@ -806,7 +806,8 @@ $("hostedResearchRun").onclick = async () => {
     const id = await auth.enqueueWorkspaceCommand("video_research", {
       query,
       targetUrl,
-      maxVideos: 1
+      maxVideos: 1,
+      watchSeconds: Number($("hostedResearchWatchSeconds").value || 60)
     });
     lastHostedResearchCommandId = id;
     try { localStorage.setItem("astrion-evo-last-hosted-research-command-id", id); } catch {}
