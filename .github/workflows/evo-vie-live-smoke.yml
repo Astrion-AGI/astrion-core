@@ -77,6 +77,7 @@ jobs:
             "https://clips.twitch.tv/SmokyMotionlessTigerSeemsGood-QMvglNpUwJy0Za5P"
             "https://vimeo.com/317371400"
             "https://www.dailymotion.com/video/x9uahje"
+            "https://www.dailymotion.com/video/xbxj4de"
           )
           for target in "${targets[@]}"; do
             echo "=== Live VIE target: $target ==="
