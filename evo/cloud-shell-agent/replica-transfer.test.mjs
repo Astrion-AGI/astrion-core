@@ -22,7 +22,7 @@ test('full replica transfer clones all branch history into a separate directory 
         if (args[0] === '-C' && args[2] === 'rev-parse') return { stdout: 'a'.repeat(40) + '\n', stderr: '' };
         if (args[0] === '-C' && args[2] === 'for-each-ref') return { stdout: 'origin/main\norigin/feature\n', stderr: '' };
         if (args[0] === '-C' && args[2] === 'tag') return { stdout: 'v1.0.0\n', stderr: '' };
-        if (args[0] === '-C' && args[2] === 'ls-remote') return { stdout: 'a'.repeat(40) + '\trefs/heads/main\n' + 'b'.repeat(40) + '\trefs/heads/feature\n' + 'c'.repeat(40) + '\trefs/tags/v1.0.0\n', stderr: '' };
+        if (args[0] === '-C' && args[2] === 'ls-remote') return { stdout: [['a'.repeat(40), 'refs/heads/main'], ['b'.repeat(40), 'refs/heads/feature'], ['c'.repeat(40), 'refs/tags/v1.0.0']].map(parts => parts.join(String.fromCharCode(9))).join(String.fromCharCode(10)), stderr: '' };
         return { stdout: '', stderr: '' };
       }
     });
