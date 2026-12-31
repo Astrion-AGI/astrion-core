@@ -736,7 +736,9 @@ export async function runVideoResearchSession({
       width: frame.width, height: frame.height, sha256: frame.sha256, dataUrl: frame.dataUrl
     })),
     videoIntelligence: {
-      observationMode: "extended_live_playback_sampling",
+      observationMode: geminiVideoAnalysis?.status === "analyzed"
+        ? "extended_live_playback_sampling_plus_direct_gemini"
+        : "extended_live_playback_sampling",
       playbackObserved: videos.some(video => video.playbackObservation?.status === "playback_observed"),
       playbackSecondsObserved: Number(videos.reduce((sum, video) => sum + Number(video.playbackObservation?.advancedSeconds || 0), 0).toFixed(2)),
       playbackWindowRequestedSeconds: Number(videos.reduce((sum, video) => sum + Number(video.playbackObservation?.playbackWindowRequestedSeconds || 0), 0).toFixed(2)),
@@ -744,16 +746,23 @@ export async function runVideoResearchSession({
       visualFramesCaptured: allFrames.length,
       visualFrameLimit: allFrames.length > 6 ? 60 : 6,
       visualFramesSubmittedForAnalysis: frames.length,
-      analysisCoverage: allFrames.length > frames.length ? "representative_subset_of_captured_frames" : "all_captured_frames_submitted",
-      visualCoverage: frames.length ? "sequential_frames_captured_during_playback" : "no_visual_frames",
-      audioEvidence: transcripts.length ? "captions_or_subtitles" : "not_available",
-      analysisStatus: analysis.status,
+      analysisCoverage: frames.length
+        ? (allFrames.length > frames.length ? "representative_subset_of_captured_frames" : "all_captured_frames_submitted")
+        : (geminiVideoAnalysis?.status === "analyzed" ? "direct_gemini_model_attested_video_analysis" : "no_visual_frames_submitted"),
+      visualCoverage: frames.length
+        ? "sequential_frames_captured_during_playback"
+        : (geminiVideoAnalysis?.status === "analyzed" ? "gemini_model_attested_video_analysis_without_independent_frame_capture" : "no_visual_frames"),
+      audioEvidence: transcripts.length
+        ? "captions_or_subtitles"
+        : (geminiVideoAnalysis?.analysis?.spokenContent?.length ? "gemini_model_attested_spoken_content" : "not_available"),
+      analysisStatus: geminiVideoAnalysis?.status === "analyzed" ? "analyzed" : analysis.status,
+      frameAnalysisStatus: analysis.status,
       directVideoAnalysisStatus: geminiVideoAnalysis?.status || "not_attempted",
       directVideoAnalysisKeyMoments: geminiVideoAnalysis?.analysis?.keyMoments?.length || 0,
       directVideoAnalysisScenes: geminiVideoAnalysis?.analysis?.scenes?.length || 0,
       directVideoAnalysisSpeechSegments: geminiVideoAnalysis?.analysis?.spokenContent?.length || 0,
       directVideoAnalysisVerification: geminiVideoAnalysis?.verification || null,
-      limitation: "VIE can observe up to ten minutes of live playback and sample up to 60 decoded frames in extended single-video sessions. Standard and multi-video sessions retain a bounded six-frame-per-video capture budget. This is extended sampled review, not frame-by-frame continuous understanding; up to six representative frames are sent to the vision model. Raw audio transcription is not implemented; available captions/subtitles are used."
+      limitation: "VIE can observe up to ten minutes of browser playback and sample up to 60 decoded frames in extended single-video sessions; hosted queue requests are bounded to 120 seconds. Standard and multi-video sessions retain a bounded six-frame-per-video capture budget. This is sampled review, not frame-by-frame continuous understanding. For direct public YouTube URLs, an explicitly confirmed free Gemini route can separately analyze video and audio and return model-attested approximate timestamps. Those observations are not independently verified frame captures. The browser frame pipeline itself does not transcribe raw audio; it uses captions/subtitles when available."
     },
     evidenceManifest,
     analysis,
