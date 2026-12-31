@@ -46,7 +46,6 @@ jobs:
           GIT_TERMINAL_PROMPT: "0"
         run: |
           set -eu
-          trap 'rm -f "$MIRROR_CREDENTIALS"' EXIT
           git push "$MIRROR_URL" 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
 
       - name: Verify every canonical branch and tag exists at the same object ID
@@ -54,7 +53,6 @@ jobs:
           GIT_TERMINAL_PROMPT: "0"
         run: |
           set -eu
-          trap 'rm -f "$MIRROR_CREDENTIALS"' EXIT
           remote_refs="$RUNNER_TEMP/astrion-mirror-refs"
           git ls-remote --heads --tags "$MIRROR_URL" > "$remote_refs"
           while read -r expected ref; do
@@ -67,3 +65,8 @@ jobs:
           $(git for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags)
           EOF
           echo "Verified all canonical branches and tags against the independent GitLab mirror."
+
+      - name: Remove temporary GitLab credentials
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/astrion-mirror-credentials"
