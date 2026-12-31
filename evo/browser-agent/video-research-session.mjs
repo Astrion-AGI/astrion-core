@@ -574,9 +574,26 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
       }, "prepare-frame").catch(() => null);
       let bytes;
       try {
-        // Player embeds can start below the fold or in a nested iframe. Bring
-        // the decoded video into the user-visible viewport before measuring it;
-        // boundingBox() alone does not scroll an off-screen element into view.
+        // A nested player's own video locator can scroll only inside its
+        // iframe. Scroll every ancestor iframe from the outer document inward
+        // before scrolling the video itself; otherwise the page screenshot
+        // clip can remain outside the top-level viewport.
+        const ancestorFrames = [];
+        let currentFrame = playerFrame;
+        while (currentFrame && typeof currentFrame.parentFrame === "function") {
+          const parentFrame = currentFrame.parentFrame();
+          if (!parentFrame) break;
+          if (typeof currentFrame.frameElement === "function") {
+            const frameElement = await currentFrame.frameElement().catch(() => null);
+            if (frameElement) ancestorFrames.push(frameElement);
+          }
+          currentFrame = parentFrame;
+        }
+        for (const frameElement of ancestorFrames.reverse()) {
+          if (typeof frameElement.scrollIntoViewIfNeeded === "function") {
+            await frameElement.scrollIntoViewIfNeeded({ timeout: 2500 }).catch(() => {});
+          }
+        }
         if (typeof locator.scrollIntoViewIfNeeded === "function") {
           await locator.scrollIntoViewIfNeeded({ timeout: 2500 }).catch(() => {});
         }
