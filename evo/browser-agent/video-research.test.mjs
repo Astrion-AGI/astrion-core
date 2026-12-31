@@ -50,6 +50,7 @@ test("recognizes Twitch channels, VODs and clips", () => {
 
 test("builds focused platform discovery queries without accepting blank goals", () => {
   assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:youtube\.com\/watch/);
+  assert.match(buildVideoResearchQuery("Asphalt Ferrari gameplay"), /site:dailymotion\.com\/video/);
   assert.match(buildVideoResearchQuery("Asphalt 8 car handling"), /site:twitch\.tv/);
   assert.throws(() => buildVideoResearchQuery("  "), /required/);
 });
