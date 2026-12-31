@@ -30,6 +30,13 @@ test("recognizes Twitch channels, VODs and clips", () => {
   });
   assert.equal(parseVideoTarget("https://www.twitch.tv/Trackmania")?.kind, "channel");
   assert.equal(parseVideoTarget("https://clips.twitch.tv/AbCdEfGh")?.kind, "clip");
+  assert.deepEqual(parseVideoTarget("https://player.twitch.tv/?video=v123456789&parent=twitch.tv"), {
+    platform: "twitch", kind: "vod", id: "123456789", canonicalUrl: "https://www.twitch.tv/videos/123456789"
+  });
+  assert.deepEqual(parseVideoTarget("https://clips.twitch.tv/embed?clip=AbCdEfGh&parent=twitch.tv"), {
+    platform: "twitch", kind: "clip", id: "AbCdEfGh", canonicalUrl: "https://clips.twitch.tv/AbCdEfGh"
+  });
+  assert.equal(parseVideoTarget("https://clips.twitch.tv/embed?parent=twitch.tv"), null);
 });
 
 test("builds focused platform discovery queries without accepting blank goals", () => {

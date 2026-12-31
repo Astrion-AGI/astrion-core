@@ -42,7 +42,7 @@ async function readPageSignals(page) {
     };
   });
   const childSignals = [];
-  for (const frame of (page.frames?.() || []).slice(1, 7)) {
+  for (const frame of (page.frames?.() || []).slice(1, 25)) {
     const child = await frame.evaluate(() => {
       const video = document.querySelector("video");
       const tracks = video ? [...video.querySelectorAll("track")].map(track => ({
@@ -62,6 +62,31 @@ async function readPageSignals(page) {
     tracks: [...(mainSignals.tracks || []), ...childSignals.flatMap(item => item.tracks || [])].slice(0, 8),
     videoState: mainSignals.videoState || childSignals.find(item => item.videoState)?.videoState || null
   };
+}
+
+async function waitForDecodedVideoSignals(page, maxWaitMs = 10000, pollMs = 1000) {
+  let signals = await readPageSignals(page);
+  const maximum = Math.max(0, Math.min(15000, Number(maxWaitMs) || 0));
+  const interval = Math.max(250, Math.min(2000, Number(pollMs) || 1000));
+  for (let elapsed = 0; elapsed < maximum; elapsed += interval) {
+    if (Number(signals.videoState?.readyState) >= 2) return signals;
+    await page.waitForTimeout?.(interval);
+    signals = await readPageSignals(page);
+  }
+  return signals;
+}
+
+function buildOfficialVideoEmbedUrl(target, parentHost = "www.twitch.tv") {
+  if (target.platform === "vimeo" && target.kind === "video") {
+    return "https://player.vimeo.com/video/" + encodeURIComponent(target.id) + "?autoplay=1&muted=1&playsinline=1";
+  }
+  if (target.platform === "twitch" && target.kind === "vod") {
+    return "https://player.twitch.tv/?video=v" + encodeURIComponent(target.id) + "&parent=" + encodeURIComponent(parentHost) + "&autoplay=true&muted=true";
+  }
+  if (target.platform === "twitch" && target.kind === "clip") {
+    return "https://clips.twitch.tv/embed?clip=" + encodeURIComponent(target.id) + "&parent=" + encodeURIComponent(parentHost) + "&autoplay=true&muted=true";
+  }
+  return "";
 }
 
 export function isPlausibleDecodedVideoFrame(bytes, state = {}) {
@@ -293,7 +318,7 @@ async function captureFrames(page, durationSeconds, isLive = false, maxFrames = 
   if (maxFrames <= 0) return { frames: [], playbackObservation: { started: false, advancedSeconds: 0, status: "not_attempted" } };
   let locator = null;
   let playerFrame = null;
-  for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 7)) {
+  for (const frame of (page.frames?.() || [page.mainFrame()]).slice(0, 25)) {
     const candidate = frame.locator("video").first();
     if (await candidate.count().catch(() => 0) > 0) {
       locator = candidate;
@@ -562,7 +587,7 @@ export async function runVideoResearchSession({
       // This remains a bounded, browser-rendered capture; no stream is downloaded.
       let initialSignals = target.platform === "youtube"
         ? await waitForYouTubePlayerSignals(page)
-        : await readPageSignals(page);
+        : await waitForDecodedVideoSignals(page, target.platform === "twitch" || target.platform === "vimeo" ? 10000 : 0);
       const botChallenge = /sign in to confirm you(?:'|’)re not a bot|confirm you(?:'|’)re not a bot/i;
       let platformChallengeSeen = target.platform === "youtube" && botChallenge.test(initialSignals.bodyText || "");
       const originalYoutubeTitleCandidate = target.platform === "youtube"
@@ -574,6 +599,28 @@ export async function runVideoResearchSession({
         initialSignals.playerResponse?.microformat?.playerMicroformatRenderer?.title?.simpleText
       );
       const initialHasDecodedFrame = Number(initialSignals.videoState?.readyState) >= 2;
+      if ((target.platform === "twitch" || target.platform === "vimeo") && !initialHasDecodedFrame) {
+        const embedHref = buildOfficialVideoEmbedUrl(target, safeUrl.hostname);
+        if (embedHref) {
+          const embedUrl = validateUrl(embedHref);
+          await assertPublicResolution(embedUrl.hostname);
+          await page.evaluate(src => {
+            const existing = document.querySelector("[data-astrion-vie-official-embed]");
+            if (existing) existing.remove();
+            const frame = document.createElement("iframe");
+            frame.dataset.astrionVieOfficialEmbed = "true";
+            frame.src = src;
+            frame.title = "Official video player";
+            frame.allow = "autoplay; fullscreen; picture-in-picture";
+            frame.allowFullscreen = true;
+            frame.referrerPolicy = "strict-origin-when-cross-origin";
+            frame.style.cssText = "display:block;width:100%;height:720px;border:0;position:relative;z-index:2147483000";
+            (document.body || document.documentElement).appendChild(frame);
+          }, embedUrl.href);
+          await page.waitForTimeout?.(900);
+          initialSignals = await waitForDecodedVideoSignals(page, 12000);
+        }
+      }
       if (target.platform === "youtube" && (platformChallengeSeen || !initialHasPlayerMetadata || !initialHasDecodedFrame)) {
         // Use YouTube's official privacy-enhanced embed when the watch page
         // does not hydrate a usable player. This is not a challenge bypass:

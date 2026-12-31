@@ -1,4 +1,4 @@
-name: E.V.O. VIE Live YouTube Smoke Test
+name: E.V.O. VIE Multi-platform Live Smoke Test
 
 on:
   push:
@@ -7,19 +7,20 @@ on:
       - feat/evo-video-intelligence-engine
     paths:
       - "evo/browser-agent/control-protocol.mjs"
+      - "evo/browser-agent/video-research.mjs"
       - "evo/browser-agent/video-research-session.mjs"
       - "evo/browser-agent/video-research-live-smoke.mjs"
       - ".github/workflows/evo-vie-live-smoke.yml"
   pull_request:
     paths:
-      - "evo/browser-agent/control-protocol.mjs"
+      - "evo/browser-agent/video-research.mjs"
       - "evo/browser-agent/video-research-session.mjs"
       - "evo/browser-agent/video-research-live-smoke.mjs"
       - ".github/workflows/evo-vie-live-smoke.yml"
   workflow_dispatch:
     inputs:
       video_url:
-        description: Public YouTube video URL to test
+        description: Public YouTube, Twitch or Vimeo video URL to test
         required: false
         type: string
         default: https://www.youtube.com/watch?v=ZieW_OSkuiQ
@@ -32,9 +33,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  live-youtube-smoke:
+  live-video-smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     defaults:
       run:
         working-directory: evo/browser-agent
@@ -53,8 +54,23 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run focused VIE unit and regression tests
         run: node --test gemini-video-analysis.test.mjs video-research.test.mjs video-research-session.test.mjs
-      - name: Test real public YouTube playback and evidence capture
+      - name: Test live YouTube, Twitch VOD, Twitch clip and Vimeo playback
         env:
           ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.youtube.com/watch?v=ZieW_OSkuiQ' }}
           ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: ${{ github.event_name != 'workflow_dispatch' }}
-        run: node video-research-live-smoke.mjs
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            node video-research-live-smoke.mjs
+          else
+            targets=(
+              "https://www.youtube.com/watch?v=ZieW_OSkuiQ"
+              "https://www.twitch.tv/videos/2191467766"
+              "https://clips.twitch.tv/SmokyMotionlessTigerSeemsGood-QMvglNpUwJy0Za5P"
+              "https://vimeo.com/317371400"
+            )
+            for target in "${targets[@]}"; do
+              echo "=== Live VIE target: $target ==="
+              ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs
+            done
+          fi
