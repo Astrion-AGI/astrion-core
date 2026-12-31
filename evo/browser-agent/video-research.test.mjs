@@ -218,7 +218,7 @@ test("Groq Vision provides an independently gated free-tier frame-analysis route
   assert.equal(request.url, "https://api.groq.com/openai/v1/chat/completions");
   assert.equal(request.options.headers.authorization, "Bearer groq-test-key");
   const payload = JSON.parse(request.options.body);
-  assert.equal(payload.model, "meta-llama/llama-4-scout-17b-16e-instruct");
+  assert.equal(payload.model, "qwen/qwen3.8-27b");
   assert.equal(payload.messages[1].content.filter(part => part.type === "image_url").length, 1);
   assert.match(payload.messages[1].content[1].text, /SHA-256 d{64}/);
 });
