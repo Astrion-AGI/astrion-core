@@ -429,18 +429,38 @@ export function allocateVideoFrameBudget(remainingBudget, remainingVideos) {
   const budget = Math.max(0, Math.min(60, Math.trunc(Number(remainingBudget) || 0)));
   const videos = Math.max(0, Math.min(5, Math.trunc(Number(remainingVideos) || 0)));
   if (budget === 0 || videos === 0 || budget < videos * 2) return 0;
-  return Math.min(60, budget, Math.max(2, Math.floor(budget / videos)));
+  // Keep the historical multi-video evidence budget bounded. A single-video
+  // extended session may use the full 60-frame capture allowance.
+  if (videos === 1 && budget >= 60) return 60;
+  return Math.min(6, budget, Math.max(2, Math.floor(budget / videos)));
 }
 
 export function selectFramesForAnalysis(frameSets, limit = 6) {
-  const candidates = (frameSets || []).flatMap(item => (item.frames || []).map(frame => ({
-    ...frame, videoUrl: item.videoUrl, videoTitle: item.videoTitle || ""
-  })));
+  const sets = (frameSets || []).map(item => ({
+    videoUrl: item.videoUrl,
+    videoTitle: item.videoTitle || "",
+    frames: (item.frames || []).map(frame => ({ ...frame, videoUrl: item.videoUrl, videoTitle: item.videoTitle || "" }))
+  })).filter(item => item.frames.length);
+  const candidates = sets.flatMap(item => item.frames);
   const maximum = Math.max(0, Math.min(6, Math.trunc(Number(limit) || 0)));
   if (!maximum || !candidates.length) return [];
   if (candidates.length <= maximum) return candidates;
-  // Select evenly across the entire watched window instead of analyzing only
-  // the opening seconds. Preserve the first and final observed moments.
+  // For one long video, distribute vision samples across the complete watch
+  // window. For multiple videos, round-robin so every source is represented.
+  if (sets.length > 1) {
+    const selected = [];
+    for (let index = 0; selected.length < maximum; index++) {
+      let added = false;
+      for (const set of sets) {
+        if (set.frames[index] && selected.length < maximum) {
+          selected.push(set.frames[index]);
+          added = true;
+        }
+      }
+      if (!added) break;
+    }
+    return selected;
+  }
   return Array.from({ length: maximum }, (_, index) =>
     candidates[Math.round(index * (candidates.length - 1) / Math.max(1, maximum - 1))]
   );
@@ -641,7 +661,9 @@ export async function runVideoResearchSession({
       });
       const capturedSoFar = frameSets.reduce((sum, item) => sum + item.frames.length, 0);
       const remainingVideos = selectedCandidates.length - videoIndex;
-      const frameBudget = allocateVideoFrameBudget(60 - capturedSoFar, remainingVideos);
+      const requestedWatchSeconds = Math.max(5, Math.min(600, Number(watchSeconds) || 15));
+      const totalFrameBudget = requestedWatchSeconds > 60 ? 60 : 10;
+      const frameBudget = allocateVideoFrameBudget(totalFrameBudget - capturedSoFar, remainingVideos);
       const capture = await captureFrames(page, video.durationSeconds, video.isLive, frameBudget, watchSeconds);
       const frames = capture.frames;
       video.playbackObservation = capture.playbackObservation;
@@ -714,13 +736,13 @@ export async function runVideoResearchSession({
       playbackWindowRequestedSeconds: Number(videos.reduce((sum, video) => sum + Number(video.playbackObservation?.playbackWindowRequestedSeconds || 0), 0).toFixed(2)),
       continuousPlaybackVerified: false,
       visualFramesCaptured: allFrames.length,
-      visualFrameLimit: 60,
+      visualFrameLimit: allFrames.length > 6 ? 60 : 6,
       visualFramesSubmittedForAnalysis: frames.length,
       analysisCoverage: allFrames.length > frames.length ? "representative_subset_of_captured_frames" : "all_captured_frames_submitted",
       visualCoverage: frames.length ? "sequential_frames_captured_during_playback" : "no_visual_frames",
       audioEvidence: transcripts.length ? "captions_or_subtitles" : "not_available",
       analysisStatus: analysis.status,
-      limitation: "VIE can observe up to ten minutes of live playback and sample up to 60 decoded frames. This is extended sampled review, not frame-by-frame continuous understanding; only six representative frames are sent to the vision model. Raw audio transcription is not implemented; available captions/subtitles are used."
+      limitation: "VIE can observe up to ten minutes of live playback and sample up to 60 decoded frames in extended single-video sessions. Standard and multi-video sessions retain a bounded six-frame-per-video capture budget. This is extended sampled review, not frame-by-frame continuous understanding; up to six representative frames are sent to the vision model. Raw audio transcription is not implemented; available captions/subtitles are used."
     },
     evidenceManifest,
     analysis,
