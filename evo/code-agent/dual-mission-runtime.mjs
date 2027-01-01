@@ -392,8 +392,8 @@ export function createAgentImprovementMission({
     throw new Error("No implemented and runnable ASTRION agent is available for Mission B; documented-only roles were skipped.");
   }
   const requestedTasks = tasks ?? [{ taskId, objective, kind, payload }];
-  if (!Array.isArray(requestedTasks) || requestedTasks.length < 1 || requestedTasks.length > 4) {
-    throw new Error("Mission B requires one to four bounded workstream tasks.");
+  if (!Array.isArray(requestedTasks) || requestedTasks.length < 1 || requestedTasks.length > 16) {
+    throw new Error("Mission B requires one to sixteen bounded workstream tasks.");
   }
   const normalizedTasks = requestedTasks.map((task, index) => ({
     taskId: required(task.taskId, "Agent-improvement task ID " + index, 64),
