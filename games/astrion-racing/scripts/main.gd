@@ -2492,8 +2492,8 @@ func _subdivide_spectral_body_mesh(source_mesh: ArrayMesh) -> ArrayMesh:
 		refined_arrays.resize(Mesh.ARRAY_MAX)
 		refined_arrays[Mesh.ARRAY_VERTEX] = refined_vertices
 		refined_arrays[Mesh.ARRAY_INDEX] = refined_indices
-		var source_uvs: PackedVector2Array = source_arrays[Mesh.ARRAY_TEX_UV]
-		if source_uvs.size() == vertices.size():
+		var source_uvs = source_arrays[Mesh.ARRAY_TEX_UV]
+		if source_uvs is PackedVector2Array and source_uvs.size() == vertices.size():
 			var refined_uvs := PackedVector2Array()
 			refined_uvs.resize(refined_vertices.size())
 			for vertex_index in range(source_uvs.size()):
