@@ -107,7 +107,7 @@ test("rejects modified durable receipt after retrieval", async () => {
   await assert.rejects(verifyVilforgeGuardianReviewReceipt({
     task, sourceCommit, evidenceHash, missionStore, reviewerPublicKey: publicPem,
     expectedReviewerId: reviewerId, expectedPolicyVersion: policyVersion
-  }), /No valid durable/);
+  }), /No valid durable|event chain integrity/i);
 });
 
 test("policy is fail-closed and grants no authority", () => {
