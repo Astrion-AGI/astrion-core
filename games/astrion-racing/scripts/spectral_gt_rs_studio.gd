@@ -73,11 +73,11 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = studio_sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.92
-	environment.ambient_light_sky_contribution = 0.78
+	environment.ambient_light_energy = 1.08
+	environment.ambient_light_sky_contribution = 0.86
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 0.98
+	environment.tonemap_exposure = 1.06
 	environment.tonemap_white = 6.0
 	world.environment = environment
 	add_child(world)
@@ -86,15 +86,15 @@ func _build_environment() -> void:
 	key.name = "Softbox_Key"
 	key.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	key.light_color = Color(0.88, 0.90, 1.0)
-	key.light_energy = 1.25
+	key.light_energy = 1.48
 	key.shadow_enabled = true
 	key.directional_shadow_max_distance = 22.0
 	add_child(key)
 
 	_add_area_light("Cool_Rim", Vector3(-4.0, 3.2, -2.8), Color(0.24, 0.43, 0.72), 1.65, 8.0)
-	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.28, 0.22), 1.75, 8.0)
-	_add_area_light("Front_Fill", Vector3(-3.2, 2.0, 2.4), Color(1.0, 0.34, 0.28), 1.35, 7.5)
-	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.78, 0.84, 0.94), 1.35, 9.0)
+	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.28, 0.22), 2.0, 8.0)
+	_add_area_light("Front_Fill", Vector3(-3.2, 2.0, 2.4), Color(1.0, 0.34, 0.28), 1.62, 7.5)
+	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.78, 0.84, 0.94), 1.58, 9.0)
 
 func _add_area_light(light_name: String, at: Vector3, tint: Color, energy: float, radius: float) -> void:
 	var light := OmniLight3D.new()
