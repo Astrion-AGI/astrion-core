@@ -1,0 +1,43 @@
+name: ASTRION LBD ingestion validation
+
+on:
+  pull_request:
+    paths:
+      - "games/astrion-racing/research/lbd-*.schema.json"
+      - "games/astrion-racing/scripts/research/**"
+      - "games/astrion-racing/tests/lbd_observation_validator_regression.gd"
+      - "games/astrion-racing/tests/vie_lbd_importer_regression.gd"
+      - ".github/workflows/astrion-lbd-ingestion.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: astrion-lbd-ingestion-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-vie-lbd-ingestion:
+    name: Validate VIE to LBD ingestion
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Set up Godot 4.5.2
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.5.2
+          use-dotnet: false
+          include-templates: false
+
+      - name: Import project and parse GDScript
+        run: godot --headless --editor --path games/astrion-racing --quit
+
+      - name: Validate LBD observation records
+        run: godot --headless --path games/astrion-racing --script res://tests/lbd_observation_validator_regression.gd
+
+      - name: Validate VIE lecture importer
+        run: godot --headless --path games/astrion-racing --script res://tests/vie_lbd_importer_regression.gd
