@@ -714,38 +714,10 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
           model,
           messages: [{ role: "user", content: guarded.content + "\n\n" + outputContract, images: [image] }],
           stream: false,
-          format: {
-            type: "object",
-            properties: {
-              summary: { type: "string" },
-              visualObservations: { type: "array", minItems: 1, maxItems: 1, items: { type: "string" } },
-              automotiveObservations: {
-                type: "array", maxItems: 1,
-                items: {
-                  type: "object",
-                  properties: {
-                    frameIndex: { type: "integer" },
-                    category: { type: "string" },
-                    statement: { type: "string" },
-                    confidence: { type: "number" },
-                    measurements: { type: "array", items: { type: "object" } },
-                    unknowns: { type: "array", items: { type: "string" } }
-                  },
-                  required: ["frameIndex", "category", "statement", "confidence", "measurements", "unknowns"]
-                }
-              },
-              gameplayObservations: { type: "array", items: { type: "object" } },
-              hypotheses: { type: "array", items: { type: "object" } },
-              originalDesignLessons: { type: "array", items: { type: "object" } },
-              experimentProposals: { type: "array", items: { type: "object" } },
-              tasks: { type: "array", items: { type: "object" } }
-            },
-            required: ["summary", "visualObservations", "automotiveObservations", "gameplayObservations", "hypotheses", "originalDesignLessons", "experimentProposals", "tasks"],
-            additionalProperties: false
-          },
+          format: "json",
           options: {
-            num_ctx: 2048,
-            num_predict: 256,
+            num_ctx: 8192,
+            num_predict: 384,
             temperature: 0
           }
         }),
@@ -793,8 +765,11 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
     if (normalized.visualObservations.length === 0 && normalized.summary) {
       normalized.visualObservations = [normalized.summary];
     }
+    if (normalized.visualObservations.length > 1) {
+      normalized.visualObservations = [normalized.visualObservations[0]];
+    }
     if (normalized.visualObservations.length !== 1) {
-      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": expected exactly one visual observation.");
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": expected one usable visual observation.");
       continue;
     }
     observations.push(normalized.visualObservations[0]);
