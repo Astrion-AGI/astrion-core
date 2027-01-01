@@ -65,6 +65,16 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
   assert.match(complete.text, /AI visual observation — Racing demo \(1280×720\)/);
   assert.equal(complete.frameCount, 2);
   assert.equal(complete.analyzedFrameCount, 2);
+  const localOllamaMultiFrame = buildFrameLecture({
+    videos, transcripts, frames,
+    analysis: { status: "analyzed", mode: "frames_only_ollama_multi_frame", analysis: {
+      summary: "The local vision model described both supplied frames.",
+      visualObservations: ["A blue car approaches a right-hand corner.", "The car is now positioned near the inside kerb."]
+    } }
+  });
+  assert.equal(localOllamaMultiFrame.status, "complete_for_samples");
+  assert.equal(localOllamaMultiFrame.analyzedFrameCount, 2);
+
   const combinedVision = buildFrameLecture({
     videos, transcripts, frames,
     analysis: { status: "analyzed", mode: "frames_and_transcript", analysis: {
