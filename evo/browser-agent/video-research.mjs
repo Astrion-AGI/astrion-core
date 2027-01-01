@@ -218,7 +218,7 @@ export function normalizeGameplayAnalysis(raw) {
   })).filter(task => task.title && task.originalImplementation && task.acceptanceCriteria.length) : [];
   const automotiveCategories = ["vehicle_identity", "body_configuration", "aero_configuration", "wheel_tire", "braking", "steering", "suspension_response", "body_dynamics", "powertrain_cue", "driver_behavior", "track_context", "other"];
   const automotiveObservations = Array.isArray(value.automotiveObservations) ? value.automotiveObservations.slice(0, 8).map(item => ({
-    frameTimestampSeconds: Number.isFinite(Number(item?.frameTimestampSeconds)) && Number(item?.frameTimestampSeconds) >= 0 ? Number(item.frameTimestampSeconds) : null,
+    frameTimestampSeconds: typeof item?.frameTimestampSeconds === "number" && Number.isFinite(item.frameTimestampSeconds) && item.frameTimestampSeconds >= 0 ? item.frameTimestampSeconds : null,
     frameSha256: /^[a-f0-9]{64}$/i.test(String(item?.frameSha256 || "")) ? String(item.frameSha256).toLowerCase() : "",
     category: automotiveCategories.includes(item?.category) ? item.category : "other",
     statement: clean(item?.statement, 700),
@@ -226,7 +226,7 @@ export function normalizeGameplayAnalysis(raw) {
     confidence: Number.isFinite(Number(item?.confidence)) ? Math.max(0, Math.min(1, Number(item.confidence))) : 0.5,
     measurements: Array.isArray(item?.measurements) ? item.measurements.slice(0, 10).map(measurement => ({
       metric: clean(measurement?.metric, 120),
-      value: Number.isFinite(Number(measurement?.value)) ? Number(measurement.value) : null,
+      value: typeof measurement?.value === "number" && Number.isFinite(measurement.value) ? measurement.value : null,
       unit: clean(measurement?.unit, 40),
       method: clean(measurement?.method, 500),
       uncertainty: Number.isFinite(Number(measurement?.uncertainty)) && Number(measurement.uncertainty) >= 0 ? Number(measurement.uncertainty) : null
@@ -267,7 +267,7 @@ export function detectVideoAnalysisProfile(query, requested = "auto") {
   if (requested === "automotive" || requested === "gameplay") return requested;
   const text = String(query || "").toLowerCase();
   const gameContext = /\b(game|gameplay|video game|racing game|asphalt 8|godot|hud)\b/.test(text);
-  const automotiveContext = /\b(automotive|real car|race car|racing car|vehicle test|vehicle dynamics|motorsport|track day|onboard telemetry|engine|gearbox|drivetrain|suspension|chassis|tyre|tire|braking system|aerodynamics)\b/.test(text);
+  const automotiveContext = /\b(automotive|car video|car footage|real car|race car|racing car|vehicle footage|vehicle test|vehicle dynamics|motorsport|track day|onboard telemetry|engine|gearbox|drivetrain|suspension|chassis|tyre|tire|braking system|aerodynamics)\b/.test(text);
   return automotiveContext && !gameContext ? "automotive" : "gameplay";
 }
 
