@@ -70,7 +70,7 @@ test("blocks INFERNO R work before workspace writes when the canonical CONTINUUM
   const h = harness({ snapshot });
   let executed = 0;
   const result = await processOneLeasedEngineeringTask({
-    store: h.store, workerId, workspace, runTests, resolveBaseSha: async () => baseSha,
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests, resolveBaseSha: async () => baseSha,
     missionStore: { async probe() { return false; } },
     executeTask: async () => { executed++; return { status: "ready_for_review" }; },
     startHeartbeat: h.startHeartbeat,
@@ -90,7 +90,7 @@ test("passes the canonical CONTINUUM store into approved INFERNO R execution", a
   const missionStore = { async probe() { return true; } };
   let received = false;
   const result = await processOneLeasedEngineeringTask({
-    store: h.store, workerId, workspace, runTests, resolveBaseSha: async () => baseSha,
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests, resolveBaseSha: async () => baseSha,
     missionStore,
     executeTask: async args => {
       received = args.store.missionStore === missionStore;
