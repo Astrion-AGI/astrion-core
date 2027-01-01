@@ -309,6 +309,51 @@ test("local Ollama samples spaced frames through single-image requests and binds
   assert.equal(result.analysis.automotiveObservations[2].frameSha256, "6".repeat(64));
 });
 
+test("local Moondream uses two bounded, provenance-bound automotive samples", async () => {
+  const requests = [];
+  const frames = Array.from({ length: 6 }, (_, index) => ({
+    dataUrl: "data:image/jpeg;base64,AA==",
+    videoUrl: "https://www.dailymotion.com/video/x8sue50",
+    videoTitle: "GT3 onboard",
+    timeSeconds: index * 3 + 1,
+    sha256: String(index + 1).repeat(64)
+  }));
+  const result = await requestFreeVisionAnalysis({
+    prompt: "ASTRION AUTOMOTIVE VIDEO ANALYSIS: Describe visible automotive evidence.",
+    frames,
+    env: {
+      ASTRION_OLLAMA_LOCAL_CONFIRMED: "true",
+      ASTRION_OLLAMA_VISION_MODEL: "moondream:1.8b",
+      ASTRION_OLLAMA_SAMPLE_COUNT: "2"
+    },
+    fetchImpl: async (_url, options) => {
+      requests.push(JSON.parse(options.body));
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { message: { content: JSON.stringify({
+            summary: "A GT race car is visible on circuit.",
+            visualObservations: ["A race car is visible on the track."],
+            automotiveObservations: [{
+              frameIndex: 0, category: "body_configuration",
+              statement: "A rear aerofoil is visible.", confidence: 0.75,
+              measurements: [], unknowns: []
+            }],
+            gameplayObservations: [], originalDesignLessons: [], tasks: []
+          }) } };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(requests.length, 2);
+  assert.ok(requests.every(request => request.model === "moondream:1.8b"));
+  assert.deepEqual(result.visualObservationFrameIndexes, [0, 5]);
+  assert.equal(result.analysis.automotiveObservations[1].frameTimestampSeconds, 16);
+  assert.equal(result.analysis.automotiveObservations[1].frameSha256, "6".repeat(64));
+});
+
 test("local Ollama retains successful frame samples when one request fails", async () => {
   let calls = 0;
   const frames = Array.from({ length: 6 }, (_, index) => ({
