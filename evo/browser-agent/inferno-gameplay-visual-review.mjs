@@ -83,7 +83,7 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
         ASTRION_GROQ_FREE_TIER_CONFIRMED: "false",
         ASTRION_OLLAMA_LOCAL_CONFIRMED: "true",
         ASTRION_OLLAMA_BASE_URL: "http://127.0.0.1:11434",
-        ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:7b",
+        ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:3b",
         ASTRION_OLLAMA_SAMPLE_COUNT: "3",
         ASTRION_OLLAMA_TIMEOUT_MS: "180000"
       }
