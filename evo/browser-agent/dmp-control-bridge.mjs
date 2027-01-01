@@ -8,7 +8,9 @@ import { parsePublicHttpsUrl } from "./remote-policy.mjs";
 const ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const OWNER = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MISSION_B_WORKSTREAM_KEYS = new Set([
-  "evo-orchestrator", "data-factory", "kse", "vie",
+  "evo-orchestrator", "dmp-runtime", "data-factory", "kse", "vie",
+  "quadra-coordination", "continuum-ledger", "guardian-integrity",
+  "capability-registry", "vilforge-specialists",
   "vilforge-aero-dynamics", "vilforge-power-structure",
   "vilforge-telemetry-simulation", "vilforge-visual-validation"
 ]);
@@ -283,10 +285,16 @@ export function createDmpControlBridge({
   }
 
   const missionBPolicies = {
-    "evo-orchestrator": { suite: "code-agent", paths: ["evo/code-agent/engineering-orchestrator.mjs", "evo/code-agent/dual-mission-worker.mjs"] },
+    "evo-orchestrator": { suite: "code-agent", paths: ["evo/code-agent/engineering-orchestrator.mjs", "evo/code-agent/orchestrator-agent.mjs"] },
+    "dmp-runtime": { suite: "code-agent", paths: ["evo/code-agent/dual-mission-runtime.mjs", "evo/code-agent/dual-mission-worker.mjs"] },
     "data-factory": { suite: "browser-agent", paths: ["evo/browser-agent/data-factory.mjs", "evo/browser-agent/research-session.mjs"] },
-    "kse": { suite: "code-agent", paths: ["evo/code-agent/knowledge-skill-engine.mjs", "evo/code-agent/astrion-agent-registry.mjs"] },
+    "kse": { suite: "code-agent", paths: ["evo/code-agent/knowledge-skill-engine.mjs", "evo/code-agent/knowledge-skill-engine.test.mjs"] },
     "vie": { suite: "browser-agent", paths: ["evo/browser-agent/video-research-session.mjs", "evo/browser-agent/video-research.mjs"] },
+    "quadra-coordination": { suite: "code-agent", paths: ["evo/code-agent/vilforge-quadra.mjs", "evo/code-agent/vilforge-quadra.test.mjs"] },
+    "continuum-ledger": { suite: "code-agent", paths: ["evo/code-agent/vilforge-continuum.mjs", "evo/code-agent/vilforge-continuum-store.mjs"] },
+    "guardian-integrity": { suite: "code-agent", paths: ["evo/code-agent/vilforge-guardian-review.mjs", "evo/security/dmp-guardian-worker.mjs"] },
+    "capability-registry": { suite: "code-agent", paths: ["evo/code-agent/astrion-agent-registry.mjs"] },
+    "vilforge-specialists": { suite: "code-agent", paths: ["evo/code-agent/vilforge-specialist-team.mjs", "evo/code-agent/vilforge-specialist-team.test.mjs"] },
     "vilforge-aero-dynamics": { suite: "code-agent", paths: ["games/astrion-racing/scripts/lab/bicycle_dynamics.gd", "games/astrion-racing/scripts/research/lbd_vehicle_candidate_builder.gd", "games/astrion-racing/tests/bicycle_dynamics_regression.gd"] },
     "vilforge-power-structure": { suite: "code-agent", paths: ["games/astrion-racing/scripts/main.gd", "games/astrion-racing/tests/racing_regression.gd"] },
     "vilforge-telemetry-simulation": { suite: "code-agent", paths: ["games/astrion-racing/tests/racing_simulation.gd", "games/astrion-racing/tests/vehiclebody_benchmark.gd"] },
@@ -323,7 +331,7 @@ export function createDmpControlBridge({
       capabilityRegistry,
       guardianAuditStore,
       guardianReviewer,
-      maxClaims: 5,
+      maxClaims: 8,
       leaseMs: 120_000,
       conflictRetries: 5
     });
@@ -334,13 +342,13 @@ export function createDmpControlBridge({
       if (!ownerId) throw new Error("DMP start requires an authenticated owner UUID.");
       const founderTask = validateDescriptor(founder, "founder");
       const requestedImprovements = agentImprovements ?? [agentImprovement];
-      if (!Array.isArray(requestedImprovements) || requestedImprovements.length < 1 ||
-          requestedImprovements.length > 4 || (agentImprovements !== null && requestedImprovements.length !== 4)) {
-        throw new Error("DMP accepts the legacy single-workstream form or exactly four Mission-B workstream descriptors.");
+      if (!Array.isArray(requestedImprovements) || requestedImprovements.length < 1 || requestedImprovements.length > 16) {
+        throw new Error("DMP accepts one legacy improvement task or up to sixteen registered Mission-B workstreams.");
       }
       const improvementTasks = requestedImprovements.map((item, index) => validateDescriptor(item, "agent-improvement-" + index));
-      if (requestedImprovements.length === 4 && (maxConcurrency < 5 || maxConcurrency > 16)) {
-        throw new Error("Four Mission-B workstreams plus reserved founder delivery require maxConcurrency between 5 and 16.");
+      if (requestedImprovements.length > 1 &&
+          (!Number.isInteger(maxConcurrency) || maxConcurrency < requestedImprovements.length + 1 || maxConcurrency > 16)) {
+        throw new Error("The Mission-B portfolio requires one reserved founder slot plus capacity for every registered workstream (maximum concurrency 16).");
       }
       if ((founderTask.repository && founderTask.repository !== repository) ||
           improvementTasks.some(task => task.repository !== repository)) {
