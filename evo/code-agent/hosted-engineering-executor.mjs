@@ -149,7 +149,7 @@ async function saveTransition(store, task, to, message, evidence, revision, at) 
   if (isVilforgeEngineeringTask(next)) {
     const hosted = evidence?.hostedExecution || next.result?.hostedExecution || null;
     const baseSha = hosted?.baseSha || next.proposalBaseSha || next.baseSha;
-    if (next.vilforgeContinuum) assertVilforgeContinuumIntegrity(next.vilforgeContinuum);
+    if (next.vilforgeContinuum?.events) assertVilforgeContinuumIntegrity(next.vilforgeContinuum);
     const stageUpdates = [];
     const vieEvidence = getVilforgeVIEEvidencePackage(next.evolutionaryResearchRun, { taskId: next.taskId, ownerId: next.requestedBy });
     if (vieEvidence) {
@@ -221,9 +221,18 @@ async function saveTransition(store, task, to, message, evidence, revision, at) 
       });
     }
     if (store.missionStore) {
-      next.vilforgeContinuum = await store.missionStore.appendStageUpdates({
+      const mission = await store.missionStore.appendStageUpdates({
         taskId: next.taskId, baseSha, stageUpdates, at
       });
+      next.vilforgeContinuum = {
+        schemaVersion: 1,
+        missionId: mission.missionId,
+        vehicleId: mission.vehicleId,
+        baselineCommit: mission.baselineCommit,
+        revision: mission.revision,
+        headHash: mission.events.at(-1)?.hash || null,
+        stages: mission.stages
+      };
     } else if (stageUpdates.length || !next.vilforgeContinuum) {
       next = updateVilforgeContinuumForTask(next, { baseSha, stageUpdates, at });
     }
