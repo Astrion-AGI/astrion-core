@@ -2375,7 +2375,6 @@ func _sculpt_spectral_body_surfaces(model: Node3D) -> void:
 					point.y -= 0.035 * clampf((point.y - 1.12) / 0.31, 0.0, 1.0)
 				sculpted[vertex_index] = point
 			arrays[Mesh.ARRAY_VERTEX] = sculpted
-			arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array()
 			sculpted_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), arrays)
 			var source_material := source_mesh.surface_get_material(surface_index)
 			if source_material != null:
