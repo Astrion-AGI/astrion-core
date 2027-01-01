@@ -606,6 +606,7 @@ func _build_interface() -> void:
 	layer.add_child(showcase_button)
 
 	var back_button := Button.new()
+	back_button.name = "RaceButton"
 	back_button.text = "RACE  ▶"
 	back_button.position = Vector2(24.0, 144.0)
 	back_button.custom_minimum_size = Vector2(132.0, 42.0)
