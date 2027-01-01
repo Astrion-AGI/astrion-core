@@ -97,6 +97,8 @@ func _build_environment() -> void:
 	reflection_probe.intensity = 0.82
 	reflection_probe.blend_distance = 2.0
 	reflection_probe.box_projection = true
+	# Capture the dedicated softbox layer while keeping those panels invisible to the inspection camera.
+	reflection_probe.cull_mask = 3
 	reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	add_child(reflection_probe)
 
@@ -132,6 +134,7 @@ func _add_reflection_softbox(panel_name: String, at: Vector3, panel_size: Vector
 	material.emission_energy_multiplier = energy
 	material.roughness = 1.0
 	panel.material_override = material
+	panel.layers = 2
 	panel.position = at
 	panel.rotation_degrees = rotation_degrees
 	add_child(panel)
@@ -605,6 +608,7 @@ func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.name = "Inspection_Camera"
 	camera.current = true
+	camera.cull_mask = 1
 	camera.fov = 38.0
 	add_child(camera)
 
