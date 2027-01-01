@@ -368,6 +368,25 @@ func _run_regressions() -> void:
 		_assert(rival_emitters.size() == 2, "Each AI rival must have one spray emitter per rear tyre.")
 		for emitter in rival_emitters:
 			_assert(emitter is GPUParticles3D and emitter.amount == 8, "AI tyre spray must use lightweight GPU particles with a bounded eight-particle budget.")
+	var hero_model := race_scene.find_child("ASTRION_SPECTRAL_GT_RS", true, false) as Node3D
+	_assert(hero_model != null, "The playable race must instantiate the actual INFERNO R hero vehicle.")
+	if hero_model != null:
+		var refined_shell := hero_model.find_child("BODY_Shell_Hero", true, false) as MeshInstance3D
+		_assert(refined_shell != null and refined_shell.mesh is ArrayMesh, "The playable hero must retain its refined body-shell mesh.")
+		if refined_shell != null and refined_shell.mesh is ArrayMesh:
+			var shell_mesh := refined_shell.mesh as ArrayMesh
+			var shell_triangle_count := 0
+			for surface_index in range(shell_mesh.get_surface_count()):
+				var shell_arrays := shell_mesh.surface_get_surface_arrays(surface_index)
+				var shell_vertices: PackedVector3Array = shell_arrays[Mesh.ARRAY_VERTEX]
+				var shell_indices: PackedInt32Array = shell_arrays[Mesh.ARRAY_INDEX]
+				var shell_normals: PackedVector3Array = shell_arrays[Mesh.ARRAY_NORMAL]
+				var shell_uvs: PackedVector2Array = shell_arrays[Mesh.ARRAY_TEX_UV]
+				_assert(shell_indices.size() >= 12 and shell_indices.size() % 12 == 0, "Each refined body surface must contain four valid triangles for every source triangle.")
+				_assert(shell_normals.size() == shell_vertices.size(), "Refined body geometry must rebuild a complete normal for every vertex.")
+				_assert(shell_uvs.is_empty() or shell_uvs.size() == shell_vertices.size(), "Refined body geometry must preserve a complete UV set when the source surface has UVs.")
+				shell_triangle_count += shell_indices.size() / 3
+			_assert(shell_triangle_count > 0, "The refined INFERNO R body shell must contain renderable triangles.")
 	var camera := race_scene.find_child("PlayerChaseCamera", true, false) as Camera3D
 	_assert(camera != null, "Race scene must create its chase camera.")
 	_assert(camera.current, "Chase camera must be the active camera.")
