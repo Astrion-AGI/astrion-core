@@ -3589,7 +3589,7 @@ func _build_hud() -> void:
 	info_column.add_child(track_selector)
 	var car_studio_button := Button.new()
 	car_studio_button.name = "InspectSpectralGTRS"
-	car_studio_button.text = "INSPECT HERO CAR  •  360°"
+	car_studio_button.text = "INSPECT INFERNO R  •  360°"
 	car_studio_button.custom_minimum_size = Vector2(224.0, 36.0)
 	car_studio_button.pressed.connect(_open_spectral_car_studio)
 	_style_hud_button(car_studio_button, Color(0.24, 0.72, 1.0))
