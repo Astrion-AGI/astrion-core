@@ -53,7 +53,9 @@ static func validate_record(record: Dictionary) -> Dictionary:
 				errors.append("frame.mimeType is unsupported.")
 			for dimension in ["width", "height"]:
 				var size: Variant = frame.get(dimension)
-				if not (size is int) or int(size) < 64 or int(size) > 16384:
+				var numeric_size := size is int or size is float
+				var whole_size := numeric_size and is_finite(float(size)) and is_equal_approx(float(size), roundf(float(size)))
+				if not whole_size or int(size) < 64 or int(size) > 16384:
 					errors.append("frame.%s must be an integer between 64 and 16384." % dimension)
 
 	var observation: Variant = record.get("observation")
