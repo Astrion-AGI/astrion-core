@@ -299,7 +299,7 @@ test("local Ollama samples spaced frames through single-image requests and binds
   assert.ok(requests.every(request => request.url === "http://127.0.0.1:11434/api/chat"));
   assert.ok(requests.every(request => request.payload.model === "gemma3:4b"));
   assert.ok(requests.every(request => request.payload.messages[0].images.length === 1));
-  assert.ok(requests.every(request => /visualObservations must be a JSON array containing exactly TWO separate strings/.test(request.payload.messages[0].content)));
+  assert.ok(requests.every(request => /Return only compact JSON/.test(request.payload.messages[0].content)));
   assert.match(requests[2].payload.messages[0].content, /SHA-256 666666/);
   assert.deepEqual(result.visualObservationFrameIndexes, [0, 2, 5]);
   assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0, 2, 5]);
@@ -393,7 +393,7 @@ test("local Moondream uses two bounded, provenance-bound automotive samples", as
   assert.equal(result.status, "analyzed");
   assert.equal(requests.length, 2);
   assert.ok(requests.every(request => request.model === "moondream:1.8b"));
-  assert.ok(requests.every(request => request.options.num_ctx === 8192 && request.options.num_predict === 768));
+  assert.ok(requests.every(request => request.options.num_ctx === 4096 && request.options.num_predict === 256));
   assert.ok(requests.every(request => request.format === "json"));
   assert.deepEqual(result.visualObservationFrameIndexes, [0, 5]);
   assert.equal(result.analysis.automotiveObservations[1].frameTimestampSeconds, 16);
