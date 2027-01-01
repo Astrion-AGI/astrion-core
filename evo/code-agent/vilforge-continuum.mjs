@@ -1,3 +1,4 @@
+import { assertEvolutionaryResearchIntegrity } from "./evolutionary-research-engine.mjs";
 import { createHash } from "node:crypto";
 
 const MISSION_ID = "astrion-inferno-r";
@@ -118,6 +119,45 @@ export function appendVilforgeMissionEvent(mission, {
   if (stage) next.stages[stage] = { status, artifactHash };
   assertVilforgeContinuumIntegrity(next);
   return next;
+}
+
+export function getVilforgeVIEEvidencePackage(researchRun) {
+  if (!researchRun) return null;
+  assertEvolutionaryResearchIntegrity(researchRun);
+  const visualSource = /(?:video|footage|frame|clip|image|camera|telemetry|youtube|youtu\\.be|\\.(?:mp4|mov|webm|mkv|jpg|jpeg|png|webp)(?:$|[?#]))/i;
+  const eligible = researchRun.evidence.filter(item =>
+    ["external_source", "internal_artifact"].includes(item.kind) &&
+    visualSource.test(item.sourceRef || "") &&
+    SHA256.test(item.sha256 || "") &&
+    validTime(item.observedAt)
+  );
+  if (!eligible.length) return null;
+  const evidenceById = new Map(eligible.map(item => [item.id, item]));
+  const observations = researchRun.observations.filter(observation =>
+    Array.isArray(observation.evidenceIds) &&
+    observation.evidenceIds.some(id => evidenceById.has(id)) &&
+    typeof observation.statement === "string" && observation.statement.trim()
+  );
+  if (!observations.length) return null;
+  const evidenceIds = [...new Set(observations.flatMap(item => item.evidenceIds))]
+    .filter(id => evidenceById.has(id)).sort();
+  const evidence = evidenceIds.map(id => {
+    const item = evidenceById.get(id);
+    return { id: item.id, sourceRef: item.sourceRef, sha256: item.sha256, observedAt: item.observedAt };
+  });
+  const observed = observations.map(item => ({
+    id: item.id, statement: item.statement, confidence: item.confidence,
+    evidenceIds: item.evidenceIds.filter(id => evidenceById.has(id)).sort()
+  }));
+  const packagePayload = { runId: researchRun.runId, missionId: researchRun.missionId, evidence, observations: observed };
+  return {
+    artifactHash: digest(packagePayload),
+    researchRunId: researchRun.runId,
+    evidenceIds,
+    observationIds: observed.map(item => item.id),
+    evidenceCount: evidence.length,
+    observationCount: observed.length
+  };
 }
 
 export function updateVilforgeContinuumForTask(task, {
