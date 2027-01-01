@@ -136,17 +136,23 @@ async function processOneHostedEngineeringTask() {
   // A signed independent review is eligible only after a durable rendered
   // inspection artifact exists for this exact task/source. Automated tests
   // alone are never promoted into rendered evidence.
-  const completedTask = result?.execution?.snapshot;
+  const completedTask = result?.execution?.snapshot || result?.snapshot;
   if (result?.processed && result.status === "ready_for_review" &&
       completedTask && isVilforgeEngineeringTask(completedTask) &&
       VILFORGE_GUARDIAN_REVIEW) {
     try {
       const mission = await vilforgeContinuumStore.get();
       const rendered = mission?.stages?.RENDERED_INSPECTION;
-      if (rendered?.status === "completed" && /^[a-f0-9]{64}$/i.test(rendered.artifactHash || "")) {
+      const sourceCommit = completedTask.proposalBaseSha || completedTask.baseSha;
+      const renderedEvent = mission?.events?.findLast(event =>
+        event.stage === "RENDERED_INSPECTION" && event.status === "completed" &&
+        event.artifactHash === rendered?.artifactHash && event.sourceCommit === sourceCommit
+      );
+      if (rendered?.status === "completed" && renderedEvent &&
+          /^[a-f0-9]{64}$/i.test(rendered.artifactHash || "")) {
         const receipt = await requestVilforgeGuardianReview({
           task: completedTask,
-          sourceCommit: completedTask.proposalBaseSha || completedTask.baseSha,
+          sourceCommit,
           evidenceHash: rendered.artifactHash,
           reviewer: VILFORGE_GUARDIAN_REVIEW.reviewer,
           reviewerPublicKey: VILFORGE_GUARDIAN_REVIEW.publicKey,
