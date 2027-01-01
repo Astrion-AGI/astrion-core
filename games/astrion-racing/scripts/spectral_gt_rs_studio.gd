@@ -370,12 +370,12 @@ func _tune_paint(model: Node3D) -> void:
 				# at phone scale. Raise red pigment and reduce metallic absorption so
 				# the signature finish remains unmistakably red without clipped glints.
 				tuned.albedo_color = Color(0.82, 0.018, 0.038, material.albedo_color.a)
-				tuned.metallic = 0.44
-				tuned.roughness = 0.205
+				tuned.metallic = 0.42
+				tuned.roughness = 0.23
 				tuned.clearcoat_enabled = true
-				tuned.clearcoat = 0.82
-				tuned.clearcoat_roughness = 0.14
-				tuned.metallic_specular = 0.62
+				tuned.clearcoat = 0.68
+				tuned.clearcoat_roughness = 0.2
+				tuned.metallic_specular = 0.5
 				tuned.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_DISABLED
 				mesh_instance.set_surface_override_material(surface_index, tuned)
 				paint_surfaces_tuned += 1
