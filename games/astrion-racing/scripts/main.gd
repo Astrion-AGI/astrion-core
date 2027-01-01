@@ -3135,7 +3135,7 @@ func _build_inferno_red_signature_package() -> void:
 		canard.name = "ASTRIONInfernoFrontCanard"
 		for wheel_z in [-1.38, 1.38]:
 			var flare := MeshInstance3D.new()
-			flare.name = "ASTRIONInfernoSculptedWheelArch"
+			flare.name = "ASTRIONInfernoSculptedWheelArch_%s_%s" % ["L" if side < 0.0 else "R", "Front" if wheel_z < 0.0 else "Rear"]
 			flare.mesh = _make_inferno_fender_arch_mesh(wheel_z, side)
 			flare.material_override = _inferno_body_material()
 			car.add_child(flare)
