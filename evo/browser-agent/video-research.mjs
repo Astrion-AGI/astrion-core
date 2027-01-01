@@ -658,6 +658,27 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
     if (!Array.isArray(rawAnalysis.visualObservationFrameIndexes) || rawAnalysis.visualObservationFrameIndexes.length === 0) {
       rawAnalysis.visualObservationFrameIndexes = [0];
     }
+    if (automotiveMode && (!Array.isArray(rawAnalysis.automotiveObservations) || rawAnalysis.automotiveObservations.length === 0)) {
+      const visibleStatement = Array.isArray(rawAnalysis.visualObservations)
+        ? String(rawAnalysis.visualObservations[0] || "").trim()
+        : "";
+      if (visibleStatement) {
+        const normalizedStatement = visibleStatement.toLowerCase();
+        let category = "other";
+        if (/(wing|splitter|diffuser|canard|air curtain|aero)/.test(normalizedStatement)) category = "aero_configuration";
+        else if (/(body|fender|intake|hood|roof|silhouette|panel)/.test(normalizedStatement)) category = "body_configuration";
+        else if (/(wheel|tire|tyre)/.test(normalizedStatement)) category = "wheel_tire";
+        else if (/(brake|braking)/.test(normalizedStatement)) category = "braking";
+        else if (/(suspension|body roll|compression)/.test(normalizedStatement)) category = "suspension_response";
+        rawAnalysis.automotiveObservations = [{
+          category,
+          statement: visibleStatement,
+          confidence: 0.45,
+          measurements: [],
+          unknowns: ["Generic visual observation only; confirm the feature against the original frame before design use."]
+        }];
+      }
+    }
     if (automotiveMode && Array.isArray(rawAnalysis.automotiveObservations) && rawAnalysis.automotiveObservations.length > 0) {
       const sourceFrame = selectedFrames[0];
       rawAnalysis.automotiveObservations = rawAnalysis.automotiveObservations.map(observation => ({
