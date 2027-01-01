@@ -128,9 +128,15 @@ func _save_view(camera: Camera3D, car: Node3D, view_name: String, capture_prefix
 	if save_error != OK:
 		push_error("ASTRION in-game vehicle capture could not save " + view_name + ": " + error_string(save_error))
 		return save_error
+	var analysis_image_path := capture_prefix + "-" + view_name + ".jpg"
+	var analysis_save_error := image.save_jpg(analysis_image_path, 0.82)
+	if analysis_save_error != OK:
+		push_error("ASTRION in-game vehicle capture could not save analysis JPEG " + view_name + ": " + error_string(analysis_save_error))
+		return analysis_save_error
 	views.append({
-			"view": view_name,
+		"view": view_name,
 		"image": image_path.get_file(),
+		"analysis_image": analysis_image_path.get_file(),
 		"width": image.get_width(),
 		"height": image.get_height(),
 		"visible_ratio": snappedf(visible_ratio, 0.001),
