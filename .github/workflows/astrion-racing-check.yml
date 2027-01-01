@@ -129,6 +129,22 @@ jobs:
           fi
           grep -F "ASTRION VIE-to-LBD importer regression passed" /tmp/godot-vie-lbd-importer.log
 
+      - name: Validate evidence-backed vehicle parameter candidates
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/lbd_vehicle_candidate_builder_regression.gd 2>&1 | tee /tmp/godot-lbd-candidates.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::LBD vehicle candidate builder regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|LBD candidate builder regression failed' /tmp/godot-lbd-candidates.log; then
+            echo "::error::Godot reported an LBD vehicle candidate builder failure"
+            exit 1
+          fi
+          grep -F "ASTRION LBD vehicle candidate builder regression passed" /tmp/godot-lbd-candidates.log
+
       - name: Validate interactive ASTRION hero-car studio
         shell: bash
         run: |
