@@ -85,3 +85,15 @@ test("recognizes two numbered component statements preserved in one frame string
   assert.equal(result.passed, true);
   assert.equal(result.views[0].statementCount, 2);
 });
+
+
+test("accepts concise two-part evidence when both components are specifically described", () => {
+  const result = evaluateInfernoObservationQuality([
+    { view: "front_three_quarter", observation: ["1. front headlight, round and white", "2. hood edge, angled and red"] },
+    good[1],
+    good[2]
+  ], { requiredViews: ["front_three_quarter", "side", "rear_three_quarter"] });
+  assert.equal(result.passed, true);
+  assert.equal(result.views[0].characterCount, 58);
+  assert.equal(result.views[0].separateComponentStatements, 2);
+});
