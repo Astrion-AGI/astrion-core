@@ -4,6 +4,7 @@ const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com"
 const TWITCH_HOSTS = new Set(["twitch.tv", "www.twitch.tv", "m.twitch.tv", "clips.twitch.tv", "player.twitch.tv"]);
 const VIMEO_HOSTS = new Set(["vimeo.com", "www.vimeo.com", "player.vimeo.com"]);
 const DAILYMOTION_HOSTS = new Set(["dailymotion.com", "www.dailymotion.com", "geo.dailymotion.com", "m.dailymotion.com", "dai.ly"]);
+const INTERNET_ARCHIVE_HOSTS = new Set(["archive.org", "www.archive.org"]);
 const MAX_TRANSCRIPT_CHARS = 12000;
 
 export function parseVideoTarget(raw) {
@@ -11,6 +12,21 @@ export function parseVideoTarget(raw) {
   try { url = new URL(raw); } catch { return null; }
   if (url.protocol !== "https:" || url.username || url.password) return null;
   const host = url.hostname.toLowerCase();
+  if (INTERNET_ARCHIVE_HOSTS.has(host)) {
+    const parts = url.pathname.split("/").filter(Boolean);
+    let itemId = "";
+    if (parts[0] === "details" && /^[A-Za-z0-9][A-Za-z0-9._-]{1,99}$/.test(parts[1] || "")) itemId = parts[1];
+    else if (parts[0] === "download" &&
+      /^[A-Za-z0-9][A-Za-z0-9._-]{1,99}$/.test(parts[1] || "") &&
+      /\.(?:mp4|webm|ogv|mpeg)$/i.test(parts[2] || "")) itemId = parts[1];
+    if (itemId) return {
+      platform: "internet_archive",
+      kind: "video",
+      id: itemId,
+      canonicalUrl: "https://archive.org/details/" + encodeURIComponent(itemId)
+    };
+    return null;
+  }
   if (YOUTUBE_HOSTS.has(host)) {
     let videoId = "";
     if (host.endsWith("youtu.be")) videoId = url.pathname.split("/").filter(Boolean)[0] || "";
