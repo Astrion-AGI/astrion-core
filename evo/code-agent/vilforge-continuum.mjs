@@ -25,13 +25,6 @@ function hasExactStageReceipt(mission, update, taskId) {
     previous.status === update.status && previous.artifactHash === (update.artifactHash || null) &&
     previous.sourceCommit === (update.sourceCommit ? update.sourceCommit.toLowerCase() : null));
 }
-function hasExactStageReceipt(mission, update, taskId) {
-  if (!update.stage) return false;
-  const previous = mission.events.findLast(event => event.stage === update.stage);
-  return Boolean(previous && previous.taskId === taskId && previous.type === update.type &&
-    previous.status === update.status && previous.artifactHash === (update.artifactHash || null) &&
-    previous.sourceCommit === (update.sourceCommit ? update.sourceCommit.toLowerCase() : null));
-}
 function validTime(value) { return typeof value === "string" && Number.isFinite(Date.parse(value)); }
 
 function eventHash(event) {
