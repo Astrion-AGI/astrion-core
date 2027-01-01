@@ -350,7 +350,7 @@ test("Groq free-tier vision analyzes one frame and records its exact source inde
   assert.equal(result.provider, "groq_free");
   assert.equal(result.mode, "frames_only_groq_sampled");
   assert.equal(result.analysis.visualObservations.length, 1);
-  assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0]);
+  assert.deepEqual(result.visualObservationFrameIndexes, [0]);
   assert.equal(requests.length, 1);
   for (const request of requests) {
     assert.equal(request.url, "https://api.groq.com/openai/v1/chat/completions");
