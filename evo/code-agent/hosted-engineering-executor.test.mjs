@@ -129,6 +129,20 @@ test("persists CONTINUUM VIE/LBD/FORGE/validation/review gates for INFERNO R car
     objective: "Build ASTRION INFERNO R through VILFORGE.",
     proposal: carProposal,
     proposalHash: carProposalHash,
+    quadraReview: {
+      reviewRecordId: "quadra-fixture-review",
+      reviewedArtifactHash: "b".repeat(64),
+      sourceSnapshotHash: "c".repeat(64),
+      evidenceHash: "d".repeat(64),
+      planHash: "e".repeat(64),
+      proposalHash: carProposalHash,
+      baseSha: "a".repeat(40),
+      unanimousModelVote: true,
+      requiredProviders: ["groq", "openrouter", "clod", "cloudflare"],
+      contributions: ["groq", "openrouter", "clod", "cloudflare"].map(provider => ({
+        provider, status: "completed", model: "fixture-model", outputHash: "f".repeat(64)
+      }))
+    },
     approvals: [{
       scope: "exact-code-task", approvedBy: owner, taskHash: carProposalHash,
       baseRef: "feat/astrion-racing-foundation", baseSha: "a".repeat(40),
