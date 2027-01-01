@@ -3,6 +3,29 @@ extends RefCounted
 ## Shared INFERNO R shell sculpting, subdivision and normal rebuilding.
 ## Both the playable race car and the 360° studio use this exact geometry path.
 
+static func _orient_surface_outward(arrays: Array) -> void:
+	# The source GLB's body and roof shells have inward-facing triangle winding.
+	# Normalize closed-shell orientation before subdivision; rebuilt normals then
+	# face the studio lights and exterior camera instead of shading the cabin side.
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	if vertices.size() < 4 or indices.size() < 12 or indices.size() % 3 != 0:
+		return
+	var signed_volume := 0.0
+	for face_index in range(0, indices.size(), 3):
+		var a := indices[face_index]
+		var b := indices[face_index + 1]
+		var c := indices[face_index + 2]
+		if a < 0 or b < 0 or c < 0 or a >= vertices.size() or b >= vertices.size() or c >= vertices.size():
+			return
+		signed_volume += vertices[a].dot(vertices[b].cross(vertices[c])) / 6.0
+	if signed_volume < -0.000001:
+		for face_index in range(0, indices.size(), 3):
+			var swap_index := indices[face_index + 1]
+			indices[face_index + 1] = indices[face_index + 2]
+			indices[face_index + 2] = swap_index
+		arrays[Mesh.ARRAY_INDEX] = indices
+
 static func sculpt_body_surfaces(model: Node3D) -> void:
 	# Reshape the actual shell geometry: a tapered low nose, tighter tail,
 	# narrower upper shoulders and fuller wheel-arch haunches. Source GLB
@@ -40,7 +63,9 @@ static func sculpt_body_surfaces(model: Node3D) -> void:
 					point.y -= 0.035 * clampf((point.y - 1.12) / 0.31, 0.0, 1.0)
 				sculpted[vertex_index] = point
 			arrays[Mesh.ARRAY_VERTEX] = sculpted
-			sculpted_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), arrays)
+			if source_mesh.surface_get_primitive_type(surface_index) == Mesh.PRIMITIVE_TRIANGLES:
+				_orient_surface_outward(arrays)
+				sculpted_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), arrays)
 			var source_material := source_mesh.surface_get_material(surface_index)
 			if source_material != null:
 				sculpted_mesh.surface_set_material(sculpted_mesh.get_surface_count() - 1, source_material)
