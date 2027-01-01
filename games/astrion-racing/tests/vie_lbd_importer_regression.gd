@@ -8,7 +8,8 @@ func _initialize() -> void:
 		"entries": [
 			{
 				"videoUrl": "https://www.youtube.com/watch?v=sample123",
-				"videoTitle": "ASTRION INFERNO R in-game camera angle: rear_three_quarter",
+				"videoTitle": "ASTRION INFERNO R in-game camera angle: front",
+				"cameraView": "rear_three_quarter",
 				"timestampSeconds": 14.25,
 				"timestampKind": "capture_offset",
 				"width": 1280,
@@ -63,6 +64,20 @@ func _initialize() -> void:
 		_assert(transcript.timestamp.kind == "transcript_time", "Transcript timestamps must remain distinct.")
 		_assert(transcript.observation.evidenceType == "transcript_claim", "Transcript claims must remain separate from visual evidence.")
 		_assert(visual.recordId != transcript.recordId, "Records must have distinct stable IDs.")
+
+	var missing_camera := lecture.duplicate(true)
+	missing_camera.entries[0].erase("cameraView")
+	var missing_camera_result := Importer.import_lecture(missing_camera)
+	_assert(missing_camera_result.records.size() == 2, "Missing camera metadata must not block otherwise valid evidence.")
+	if missing_camera_result.records.size() > 0:
+		_assert(missing_camera_result.records[0].context.cameraView == "unknown", "Camera angle must remain unknown when structured provenance is absent, even if the title contains a camera-angle phrase.")
+
+	var invalid_camera := lecture.duplicate(true)
+	invalid_camera.entries[0].cameraView = "front-ish"
+	var invalid_camera_result := Importer.import_lecture(invalid_camera)
+	_assert(invalid_camera_result.records.size() == 2, "Unsupported camera labels must not discard otherwise valid evidence.")
+	if invalid_camera_result.records.size() > 0:
+		_assert(invalid_camera_result.records[0].context.cameraView == "unknown", "Unsupported camera labels must fail closed to unknown.")
 
 	var invalid := lecture.duplicate(true)
 	invalid.entries[0].sha256 = "broken"
