@@ -226,7 +226,8 @@
           "enum": [
             "directly_observed",
             "inferred_hypothesis",
-            "transcript_claim"
+            "transcript_claim",
+            "ai_visual_interpretation"
           ]
         },
         "confidence": {
