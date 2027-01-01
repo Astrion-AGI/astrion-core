@@ -711,7 +711,12 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
           model,
           messages: [{ role: "user", content: guarded.content + "\n\n" + outputContract, images: [image] }],
           stream: false,
-          format: "json"
+          format: "json",
+          options: {
+            num_ctx: 4096,
+            num_predict: 384,
+            temperature: 0
+          }
         }),
         signal: AbortSignal.timeout(Math.max(30000, Math.min(Number(env.ASTRION_OLLAMA_TIMEOUT_MS) || 120000, 180000)))
       });
