@@ -21,7 +21,7 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
     !Array.isArray(manifest.views)) {
   fail("capture manifest is not a verified playable-scene evidence manifest.");
 } else {
-  const wantedViews = ["gameplay_chase", "side", "rear_three_quarter"];
+  const wantedViews = ["front_three_quarter", "side", "rear_three_quarter"];
   const chaseView = manifest.views.find(view => view.view === "gameplay_chase");
   if (chaseView?.hud_visible !== true || wantedViews.slice(1).some(name =>
     manifest.views.find(view => view.view === name)?.hud_visible !== false)) {
@@ -155,7 +155,7 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
       reviewOnly: true,
       lbdIngestion: false
     }));
-    if (result.status !== "analyzed" || observations.every(item => item.status !== "ai_visual_interpretation")) {
+    if (successfulReviews.length !== inspectionViews.length || observations.every(item => item.status !== "ai_visual_interpretation")) {
       fail("local VIE did not produce a grounded observation for any selected game view.");
     } else if (!observationQualityPassed) {
       fail("local VIE observations are too generic: each selected view must name at least two distinct visible components in a specific observation.");
