@@ -6,8 +6,15 @@ const STATUSES = new Set(["pending", "awaiting_evidence", "in_progress", "comple
 const SHA256 = /^[a-f0-9]{64}$/i;
 const SHA1 = /^[a-f0-9]{40}$/i;
 
+function stableJson(value) {
+  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + stableJson(value[key])).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
 function digest(value) {
-  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+  return createHash("sha256").update(stableJson(value)).digest("hex");
 }
 function clone(value) { return JSON.parse(JSON.stringify(value)); }
 function validTime(value) { return typeof value === "string" && Number.isFinite(Date.parse(value)); }
