@@ -513,7 +513,7 @@ jobs:
             echo "Local Ollama did not become ready for INFERNO R VIE review."
             exit 1
           fi
-          ollama pull qwen2.5vl:3b
+          ollama pull gemma3:4b
       - name: Review in-game INFERNO R views with local VIE
         shell: bash
         env:
