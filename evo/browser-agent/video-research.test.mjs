@@ -377,7 +377,7 @@ test("Cloudflare can run when OpenRouter is not configured, but still requires i
     ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true"
   };
   const result = await requestFreeVisionAnalysis({
-    prompt: "Describe visible gameplay.",
+    prompt: buildAutomotiveAnalysisPrompt({ query: "GT3 car onboard", videos: [], transcripts: [] }),
     frames: [cloudflareFrames[0]],
     env,
     fetchImpl: async (url, options) => {
