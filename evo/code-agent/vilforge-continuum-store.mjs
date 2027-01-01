@@ -4,6 +4,14 @@ import {
   assertVilforgeContinuumIntegrity
 } from "./vilforge-continuum.mjs";
 
+function hasExactStageReceipt(mission, update, taskId) {
+  if (!update.stage) return false;
+  const previous = mission.events.findLast(event => event.stage === update.stage);
+  return Boolean(previous && previous.taskId === taskId && previous.type === update.type &&
+    previous.status === update.status && previous.artifactHash === (update.artifactHash || null) &&
+    previous.sourceCommit === (update.sourceCommit ? update.sourceCommit.toLowerCase() : null));
+}
+
 function cleanOrigin(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error("VILFORGE CONTINUUM Supabase URL is invalid."); }
@@ -125,9 +133,7 @@ export class VilforgeContinuumStore {
         // succeeded but its response was lost.
         if (attempt > 0) mission = await this.get();
         if (!mission) throw new Error("VILFORGE mission disappeared during stage recovery.");
-        const current = update.stage ? mission.stages[update.stage] : null;
-        const targetHash = update.artifactHash || null;
-        if (current && current.status === update.status && current.artifactHash === targetHash) {
+        if (hasExactStageReceipt(mission, update, taskId)) {
           appended = true;
           break;
         }
