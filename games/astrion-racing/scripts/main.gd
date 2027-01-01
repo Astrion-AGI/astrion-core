@@ -2734,6 +2734,7 @@ func _build_car() -> void:
 		_build_spectral_nitro_flames()
 		_build_vehicle_headlights()
 		_build_spectral_active_aero()
+		_build_inferno_red_signature_package()
 		# A dedicated clear-coated metallic hood blade keeps the hero livery consistent
 		# across GLTF importer/material variants while adding a readable specular accent.
 		var hood_livery := _add_ellipsoid_part(car, "ASTRIONMetallicHoodLivery", Vector3(0.72, 0.045, 1.05), Vector3(0.0, 0.49, -1.12), Color(0.82, 0.018, 0.038), 0.2, 0.78)
@@ -3016,6 +3017,73 @@ func _build_spectral_active_aero() -> void:
 		endplate.position = Vector3(x, 0.075, 0.0)
 		endplate.material_override = support_material
 		hero_active_aero_pivot.add_child(endplate)
+
+func _build_inferno_red_signature_package() -> void:
+	# ASTRION's original flagship aero identity: deep carbon, Inferno-red
+	# body accents and thin ice-white/red light blades. Shared materials keep
+	# the added geometry inexpensive on mobile.
+	var carbon := Color(0.012, 0.018, 0.027)
+	var dark_red := Color(0.16, 0.008, 0.018)
+	var splitter := _add_box_part(car, Vector3(2.08, 0.075, 0.48), Vector3(0.0, -0.105, -1.98), carbon, 0.38, 0.62)
+	splitter.name = "ASTRIONInfernoFrontCarbonSplitter"
+	var splitter_edge := _add_box_part(car, Vector3(1.86, 0.018, 0.035), Vector3(0.0, -0.062, -2.205), Color(0.88, 0.018, 0.035), 0.22, 0.68)
+	splitter_edge.name = "ASTRIONInfernoSplitterRedEdge"
+	for side in [-1.0, 1.0]:
+		var canard := _add_box_part(car, Vector3(0.42, 0.045, 0.19), Vector3(side * 0.91, -0.015, -1.78), carbon, 0.34, 0.7, Vector3(0.0, side * -13.0, side * 3.0))
+		canard.name = "ASTRIONInfernoFrontCanard"
+		var skirt := _add_box_part(car, Vector3(0.13, 0.16, 2.62), Vector3(side * 0.94, -0.075, 0.02), carbon, 0.42, 0.58)
+		skirt.name = "ASTRIONInfernoCarbonSideSkirt"
+		var skirt_pinstripe := _add_box_part(car, Vector3(0.025, 0.022, 2.18), Vector3(side * 1.005, -0.035, 0.04), Color(0.76, 0.012, 0.03), 0.24, 0.56)
+		skirt_pinstripe.name = "ASTRIONInfernoSideSkirtRedPinstripe"
+		var intake := _add_box_part(car, Vector3(0.045, 0.19, 0.54), Vector3(side * 0.895, 0.31, -0.54), dark_red, 0.3, 0.48)
+		intake.name = "ASTRIONInfernoSideIntake"
+		var hood_vent := _add_box_part(car, Vector3(0.12, 0.018, 0.43), Vector3(side * 0.34, 0.548, -1.12), carbon, 0.48, 0.42, Vector3(-8.0, 0.0, side * -5.0))
+		hood_vent.name = "ASTRIONInfernoHoodHeatExtractor"
+	var diffuser := _add_box_part(car, Vector3(1.78, 0.12, 0.46), Vector3(0.0, -0.125, 1.94), carbon, 0.48, 0.62)
+	diffuser.name = "ASTRIONInfernoRearDiffuser"
+	for fin_index in range(5):
+		var fin_x := -0.62 + float(fin_index) * 0.31
+		var fin := _add_box_part(car, Vector3(0.035, 0.16, 0.48), Vector3(fin_x, -0.19, 1.94), carbon, 0.4, 0.58)
+		fin.name = "ASTRIONInfernoDiffuserFin"
+	var light_material := _material(Color(0.82, 0.92, 1.0), 0.18)
+	light_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	light_material.emission_enabled = true
+	light_material.emission = Color(0.48, 0.78, 1.0)
+	light_material.emission_energy_multiplier = 2.2
+	for side in [-1.0, 1.0]:
+		var headlight_blade := _add_box_part(car, Vector3(0.42, 0.028, 0.026), Vector3(side * 0.57, 0.365, -1.99), Color.WHITE, 0.2)
+		headlight_blade.name = "ASTRIONInfernoIceBladeHeadlight"
+		headlight_blade.material_override = light_material
+	var tail_material := _material(Color(1.0, 0.025, 0.045), 0.18)
+	tail_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tail_material.emission_enabled = true
+	tail_material.emission = Color(1.0, 0.012, 0.025)
+	tail_material.emission_energy_multiplier = 2.6
+	var tail_blade := _add_box_part(car, Vector3(1.48, 0.032, 0.026), Vector3(0.0, 0.43, 2.025), Color.WHITE, 0.2)
+	tail_blade.name = "ASTRIONInfernoFullWidthTailLight"
+	tail_blade.material_override = tail_material
+	var badge := Label3D.new()
+	badge.name = "ASTRIONInfernoRearIdentity"
+	badge.text = "ASTRION  /  INFERNO R"
+	badge.font_size = 22
+	badge.pixel_size = 0.0045
+	badge.modulate = Color(1.0, 0.72, 0.72)
+	badge.outline_size = 5
+	badge.outline_modulate = Color(0.025, 0.008, 0.012)
+	badge.position = Vector3(0.0, 0.52, 2.035)
+	badge.rotation.y = PI
+	car.add_child(badge)
+	# Fail visibly if any defining INFERNO R feature is lost during a later refactor.
+	var signature_parts: Array[String] = [
+		"ASTRIONInfernoFrontCarbonSplitter",
+		"ASTRIONInfernoSplitterRedEdge",
+		"ASTRIONInfernoRearDiffuser",
+		"ASTRIONInfernoFullWidthTailLight",
+		"ASTRIONInfernoRearIdentity"
+	]
+	for part_name in signature_parts:
+		if car.find_child(part_name, true, false) == null:
+			push_error("ASTRION INFERNO R signature component missing: " + part_name)
 
 func _build_vehicle_headlights() -> void:
 	# Twin forward-facing, shadowless spotlights illuminate nearby road geometry
