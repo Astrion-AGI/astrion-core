@@ -207,6 +207,10 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
       index: index + 1,
       videoUrl: frame.videoUrl,
       videoTitle: frame.videoTitle,
+      // Preserve camera provenance only when the frame producer supplied a supported label.
+      cameraView: ["onboard", "chase", "trackside", "pit", "studio", "gameplay_chase", "front", "front_three_quarter", "side", "opposite_side", "rear_three_quarter", "rear", "top"].includes(String(frame.cameraView || "").trim().toLowerCase())
+        ? String(frame.cameraView).trim().toLowerCase()
+        : "unknown",
       timestampSeconds: frame.timeSeconds,
       timestampKind: frame.timestampKind === "capture_offset" ? "capture_offset" : "player_time",
       width: frame.width || null,
@@ -224,6 +228,8 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
       videoUrl: entry.videoUrl,
       timestampSeconds: Number(entry.timestampSeconds),
       timestampKind: entry.timestampKind,
+      // Keep view provenance attached to visual events as well as frame entries.
+      cameraView: entry.cameraView,
       text: entry.observation || "No verified visual description is available for this sampled frame.",
       sha256: entry.sha256,
       status: entry.status

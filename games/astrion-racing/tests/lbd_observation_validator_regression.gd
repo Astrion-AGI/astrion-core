@@ -31,6 +31,24 @@ func _initialize() -> void:
 	}
 	_assert(Validator.validate_record(valid_record).get("valid", false), "A provenance-complete observation should validate.")
 
+	var supported_camera_views := [
+		"onboard", "chase", "trackside", "pit", "studio",
+		"gameplay_chase", "front", "front_three_quarter", "side",
+		"opposite_side", "rear_three_quarter", "rear", "top", "unknown"
+	]
+	for camera_label in supported_camera_views:
+		var camera_view: Dictionary = valid_record.duplicate(true)
+		camera_view["context"] = {"cameraView": camera_label}
+		_assert(Validator.validate_record(camera_view).get("valid", false), "Every schema-supported VIE camera view must validate: " + camera_label)
+
+	var invalid_camera_view: Dictionary = valid_record.duplicate(true)
+	invalid_camera_view["context"] = {"cameraView": "frontish"}
+	_assert(not Validator.validate_record(invalid_camera_view).get("valid", true), "Unknown camera-view labels must be rejected.")
+
+	var malformed_camera_context: Dictionary = valid_record.duplicate(true)
+	malformed_camera_context["context"] = "side"
+	_assert(not Validator.validate_record(malformed_camera_context).get("valid", true), "Camera provenance context must be an object when present.")
+
 	var missing_provenance: Dictionary = valid_record.duplicate(true)
 	missing_provenance["source"]["url"] = "http://example.org/track-test"
 	_assert(not Validator.validate_record(missing_provenance).get("valid", true), "Non-HTTPS source URLs must be rejected.")
