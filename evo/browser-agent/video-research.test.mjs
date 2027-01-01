@@ -477,7 +477,7 @@ test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with f
     const body = JSON.parse(request.options.body);
     assert.equal(body.task, "query");
     assert.match(body.image, /^data:image\//);
-    assert.match(body.question, /Do not infer speed/);
+    assert.match(body.question, /Do not infer exact speed/);
   }
 });
 
