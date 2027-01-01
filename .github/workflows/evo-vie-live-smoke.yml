@@ -91,29 +91,30 @@ jobs:
           ASTRION_OLLAMA_BASE_URL: "http://127.0.0.1:11434"
           ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:3b"
           ASTRION_OLLAMA_LOCAL_CONFIRMED: "true"
+          ASTRION_OLLAMA_SAMPLE_COUNT: "1"
+          ASTRION_OLLAMA_TIMEOUT_MS: "180000"
           ASTRION_CLOUDFLARE_API_TOKEN: ""
           ASTRION_CLOUDFLARE_ACCOUNT_ID: ""
           ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false"
         shell: bash
         run: |
           if [ "$ASTRION_OLLAMA_LOCAL_CONFIRMED" = "true" ]; then
-            # GitHub Actions may reap background processes between steps. Start
-            # Ollama in this same step as the actual VIE requests, not only in
-            # the earlier model-install step.
-            if ! curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
-              ollama serve > "$RUNNER_TEMP/ollama-live.log" 2>&1 &
-              OLLAMA_LIVE_PID=$!
-              trap 'kill "$OLLAMA_LIVE_PID" 2>/dev/null || true' EXIT
-            fi
+            # Re-establish the service in the same step as the real VIE
+            # requests. A prior step's background daemon can be reaped or
+            # restarted between GitHub Actions steps even when its earlier
+            # health check succeeded.
+            sudo systemctl restart ollama || true
             ready=0
             for attempt in $(seq 1 60); do
-              if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+              if curl -fsS http://127.0.0.1:11434/api/tags > "$RUNNER_TEMP/ollama-live-tags.json"; then
                 ready=1
                 break
               fi
               sleep 2
             done
             if [ "$ready" -ne 1 ]; then
+              sudo systemctl status ollama --no-pager || true
+              sudo journalctl -u ollama -n 100 --no-pager || true
               cat "$RUNNER_TEMP/ollama-live.log" || true
               echo "Local Ollama did not become ready in the live VIE step."
               exit 1
@@ -122,6 +123,7 @@ jobs:
               ollama pull qwen2.5vl:3b
             fi
             ollama list
+            curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
           fi
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             node video-research-live-smoke.mjs

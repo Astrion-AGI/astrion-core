@@ -299,7 +299,7 @@ test("local Ollama samples spaced frames through single-image requests and binds
   assert.ok(requests.every(request => request.url === "http://127.0.0.1:11434/api/chat"));
   assert.ok(requests.every(request => request.payload.model === "qwen2.5vl:3b"));
   assert.ok(requests.every(request => request.payload.messages[0].images.length === 1));
-  assert.ok(requests.every(request => /exactly one concise directly visible observation/.test(request.payload.messages[0].content)));
+  assert.ok(requests.every(request => /visualObservations must contain exactly one short observation visible in this image/.test(request.payload.messages[0].content)));
   assert.match(requests[2].payload.messages[0].content, /SHA-256 666666/);
   assert.deepEqual(result.visualObservationFrameIndexes, [0, 2, 5]);
   assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0, 2, 5]);
@@ -307,6 +307,53 @@ test("local Ollama samples spaced frames through single-image requests and binds
   assert.equal(result.analysis.automotiveObservations.length, 3);
   assert.equal(result.analysis.automotiveObservations[2].frameTimestampSeconds, 22.5);
   assert.equal(result.analysis.automotiveObservations[2].frameSha256, "6".repeat(64));
+});
+
+test("local Moondream uses two bounded, provenance-bound automotive samples", async () => {
+  const requests = [];
+  const frames = Array.from({ length: 6 }, (_, index) => ({
+    dataUrl: "data:image/jpeg;base64,AA==",
+    videoUrl: "https://www.dailymotion.com/video/x8sue50",
+    videoTitle: "GT3 onboard",
+    timeSeconds: index * 3 + 1,
+    sha256: String(index + 1).repeat(64)
+  }));
+  const result = await requestFreeVisionAnalysis({
+    prompt: "ASTRION AUTOMOTIVE VIDEO ANALYSIS: Describe visible automotive evidence.",
+    frames,
+    env: {
+      ASTRION_OLLAMA_LOCAL_CONFIRMED: "true",
+      ASTRION_OLLAMA_VISION_MODEL: "moondream:1.8b",
+      ASTRION_OLLAMA_SAMPLE_COUNT: "2"
+    },
+    fetchImpl: async (_url, options) => {
+      requests.push(JSON.parse(options.body));
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { message: { content: JSON.stringify({
+            summary: "A GT race car is visible on circuit.",
+            visualObservations: ["A race car is visible on the track."],
+            automotiveObservations: [{
+              frameIndex: 0, category: "body_configuration",
+              statement: "A rear aerofoil is visible.", confidence: 0.75,
+              measurements: [], unknowns: []
+            }],
+            gameplayObservations: [], originalDesignLessons: [], tasks: []
+          }) } };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(requests.length, 2);
+  assert.ok(requests.every(request => request.model === "moondream:1.8b"));
+  assert.ok(requests.every(request => request.options.num_ctx === 8192 && request.options.num_predict === 384));
+  assert.ok(requests.every(request => request.format === "json"));
+  assert.deepEqual(result.visualObservationFrameIndexes, [0, 5]);
+  assert.equal(result.analysis.automotiveObservations[1].frameTimestampSeconds, 16);
+  assert.equal(result.analysis.automotiveObservations[1].frameSha256, "6".repeat(64));
 });
 
 test("local Ollama retains successful frame samples when one request fails", async () => {
@@ -389,7 +436,7 @@ test("local Ollama extracts a valid JSON object wrapped in model commentary or M
   });
   assert.equal(result.status, "analyzed");
   assert.equal(result.provider, "ollama_local");
-  assert.match(JSON.parse(requestBody).messages[0].content, /exactly one valid JSON object/);
+  assert.match(JSON.parse(requestBody).messages[0].content, /Return only one valid JSON object/);
   assert.deepEqual(result.analysis.visualObservations, ["A race car is visible on a paved circuit."]);
 });
 
