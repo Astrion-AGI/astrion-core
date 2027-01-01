@@ -649,7 +649,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
   // Keep rendered-game inspection distinct from real-world automotive evidence.
   // The model may assess the pixels and design presentation, never physical performance.
   const localPrompt = inGameVisualReview
-    ? "ASTRION IN-GAME VISUAL REVIEW. This is a synthetic real-time 3D render from the playable ASTRION INFERNO R game, not a photograph of a physical car. Inspect only visible rendered design: vehicle silhouette and proportions, front/rear identity, body-panel continuity, hood, roof and glass, lighting, wheel fitment, visible splitter/wing/diffuser, and camera framing. Identify specific visible strengths, defects, asymmetries, clipping, occlusion or rendering artifacts. Describe only what this single camera angle actually shows. Do not infer real materials, physical dimensions, mass, stiffness, aerodynamics, grip, speed, handling or any real-world performance. Treat uncertain or hidden features as unknown."
+    ? "ASTRION IN-GAME VISUAL REVIEW. This is a synthetic real-time 3D render from the playable ASTRION INFERNO R game, not a photograph of a physical car. Inspect only this camera angle and write 2-3 concrete sentences. Name at least two distinct components that are actually visible (for example headlights, grille, hood, roof/glass, front splitter, wheels/tires, wheel arches, side intake, rear wing, rear lamps, exhaust outlets or diffuser); describe their visible shape, position, proportions and integration. Identify specific strengths, defects, asymmetries, clipping, occlusion or rendering artifacts. Do not guess hidden components or repeat generic phrases such as sleek or aerodynamic. If fewer than two components can be distinguished, explicitly state that the image lacks sufficient detail. Do not infer real materials, physical dimensions, mass, stiffness, aerodynamics, grip, speed, handling or any real-world performance. Treat uncertain or hidden features as unknown."
     : automotiveMode
       ? "ASTRION AUTOMOTIVE VIDEO ANALYSIS. Inspect this single motorsport frame for directly visible vehicle design evidence: body shape, aero surfaces, wheel and tire configuration, brake or cooling details, ride height, and visible track conditions. Report only what is clearly visible. Do not infer motion, performance, dimensions, materials, or hidden construction."
       : String(prompt || "").slice(0, 3000);
@@ -701,7 +701,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
       " — SHA-256 " + fingerprint;
     const outputContract = [
       "Return only one valid JSON object with keys summary, visualObservations, automotiveObservations, gameplayObservations, hypotheses, originalDesignLessons, experimentProposals and tasks.",
-      "visualObservations must contain exactly one short observation visible in this image.",
+      "visualObservations must contain exactly one substantive observation of 2-3 concrete sentences for this image, naming at least two distinct visible vehicle components and describing their visible shape, placement or integration. Do not use generic appearance-only language; if two components cannot be distinguished, explicitly state that detail is insufficient.",
       automotiveMode
         ? "automotiveObservations must contain at most one item with frameIndex 0, category, statement, confidence, measurements as an empty array, and unknowns."
         : "automotiveObservations must be an empty array.",

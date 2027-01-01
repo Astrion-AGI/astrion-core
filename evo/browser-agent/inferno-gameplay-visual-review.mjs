@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { requestFreeVisionAnalysis } from "./video-research.mjs";
+import { evaluateInfernoObservationQuality } from "./inferno-visual-quality.mjs";
 
 const manifestPath = path.resolve(process.env.ASTRION_INFERNO_GAMEPLAY_MANIFEST ||
   "build/astrion-inferno-r-gameplay-manifest.json");
@@ -29,23 +30,23 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
   const selected = [];
   for (const name of wantedViews) {
     const entry = manifest.views.find(view => view.view === name);
-    if (!entry || typeof entry.analysis_image !== "string" ||
-        path.basename(entry.analysis_image) !== entry.analysis_image ||
-        !entry.analysis_image.endsWith(".jpg")) {
+    if (!entry || typeof entry.image !== "string" ||
+        path.basename(entry.image) !== entry.image ||
+        !entry.image.endsWith(".png")) {
       fail("required in-game camera view is missing or unsafe: " + name);
       break;
     }
-    const imagePath = path.join(path.dirname(manifestPath), entry.analysis_image);
+    const imagePath = path.join(path.dirname(manifestPath), entry.image);
     const bytes = await readFile(imagePath);
-    const dataUrl = "data:image/jpeg;base64," + bytes.toString("base64");
-    if (dataUrl.length > 1_400_000) {
-      fail("compressed analysis frame exceeds the VIE image-size limit: " + name);
+    const dataUrl = "data:image/png;base64," + bytes.toString("base64");
+    if (dataUrl.length > 2_000_000) {
+      fail("full-resolution PNG exceeds the VIE image-size limit: " + name);
       break;
     }
     selected.push({
       view: name,
       image: entry.image,
-      analysisImage: entry.analysis_image,
+      analysisImage: entry.image,
       sha256: createHash("sha256").update(bytes).digest("hex"),
       dataUrl
     });
@@ -57,7 +58,7 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
       "ASTRION IN-GAME VISUAL REVIEW.",
       "These images are synthetic real-time 3D renders captured from the actual playable ASTRION INFERNO R game scene.",
       "Review only the visible in-game design and image quality. This is not a physical prototype or real-world vehicle evidence.",
-      "Describe specific visible strengths, defects, proportion issues, body-panel continuity, cabin/glass, wheel fitment, lights, visible aero shapes, clipping, occlusion, camera framing and rendering artifacts.",
+      "For each camera angle, write 2-3 concrete sentences and identify at least two separate visible components from body panels, wheels/tires, roof/glass, lights, splitter, wing, diffuser, mirrors, fenders, intakes or exhausts. Describe their visible shape, placement or integration; do not repeat one generic sentence across views. If two components cannot be distinguished, explicitly say the image lacks sufficient detail.",
       "Do not infer physical materials, dimensions, mass, stiffness, aerodynamic performance, grip, speed, handling or other real-world engineering properties.",
       "Treat each camera angle independently and mark hidden or uncertain features as unknown. These are review observations only; do not propose or apply code changes."
     ].join(" ");
@@ -102,6 +103,9 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
           : null
       };
     });
+    const qualityGate = evaluateInfernoObservationQuality(observations, { requiredViews: wantedViews });
+    const specificity = qualityGate.views;
+    const observationQualityPassed = qualityGate.passed;
     const report = {
       schema: "astrion.inferno.gameplay-visual-review.v1",
       vehicle: manifest.vehicle,
@@ -117,6 +121,7 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
       summary: result.analysis?.summary || null,
       observations,
       hypotheses: result.analysis?.hypotheses || [],
+      observation_quality_gate: qualityGate,
       limitations: [
         "AI observations describe synthetic game-render pixels, not a physical vehicle.",
         "Visual appearance cannot establish real aerodynamic performance, dimensions, materials, mass, stiffness or handling.",
@@ -135,6 +140,8 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
     }));
     if (result.status !== "analyzed" || observations.every(item => item.status !== "ai_visual_interpretation")) {
       fail("local VIE did not produce a grounded observation for any selected game view.");
+    } else if (!observationQualityPassed) {
+      fail("local VIE observations are too generic: each selected view must name at least two distinct visible components in a specific observation.");
     } else {
       console.log("ASTRION IN-GAME VIE VISUAL REVIEW PASSED.");
     }
