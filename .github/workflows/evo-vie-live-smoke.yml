@@ -22,10 +22,10 @@ on:
   workflow_dispatch:
     inputs:
       video_url:
-        description: Public YouTube, Twitch, Vimeo or Dailymotion video URL to test
+        description: Public racing-game video URL for VIE playback and frame-capture validation
         required: false
         type: string
-        default: https://www.youtube.com/watch?v=ZieW_OSkuiQ
+        default: https://www.dailymotion.com/video/xa755po
       enable_ytdlp_ffmpeg:
         description: Enable optional public-stream frame extraction (yt-dlp + FFmpeg)
         required: false
@@ -66,7 +66,7 @@ jobs:
         run: node --test gemini-video-analysis.test.mjs video-research.test.mjs video-research-session.test.mjs youtube-playback-adapters.test.mjs
       - name: Test live YouTube, Twitch, Vimeo and Dailymotion playback
         env:
-          ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.youtube.com/watch?v=ZieW_OSkuiQ' }}
+          ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.dailymotion.com/video/xa755po' }}
           ASTRION_VIE_ENABLE_YTDLP_FFMPEG: ${{ inputs.enable_ytdlp_ffmpeg == true && 'true' || 'false' }}
           ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: ${{ github.event_name != 'workflow_dispatch' }}
           ASTRION_OPENROUTER_API_KEY: ${{ secrets.ASTRION_OPENROUTER_API_KEY || secrets.OPENROUTER_API_KEY }}

@@ -73,11 +73,11 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = studio_sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.92
-	environment.ambient_light_sky_contribution = 0.78
+	environment.ambient_light_energy = 1.08
+	environment.ambient_light_sky_contribution = 0.86
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 0.98
+	environment.tonemap_exposure = 1.06
 	environment.tonemap_white = 6.0
 	world.environment = environment
 	add_child(world)
@@ -86,15 +86,15 @@ func _build_environment() -> void:
 	key.name = "Softbox_Key"
 	key.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	key.light_color = Color(0.88, 0.90, 1.0)
-	key.light_energy = 1.25
+	key.light_energy = 1.48
 	key.shadow_enabled = true
 	key.directional_shadow_max_distance = 22.0
 	add_child(key)
 
 	_add_area_light("Cool_Rim", Vector3(-4.0, 3.2, -2.8), Color(0.24, 0.43, 0.72), 1.65, 8.0)
-	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.28, 0.22), 1.75, 8.0)
-	_add_area_light("Front_Fill", Vector3(-3.2, 2.0, 2.4), Color(1.0, 0.34, 0.28), 1.35, 7.5)
-	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.78, 0.84, 0.94), 1.35, 9.0)
+	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.28, 0.22), 2.0, 8.0)
+	_add_area_light("Front_Fill", Vector3(-3.2, 2.0, 2.4), Color(1.0, 0.34, 0.28), 1.62, 7.5)
+	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.78, 0.84, 0.94), 1.58, 9.0)
 
 func _add_area_light(light_name: String, at: Vector3, tint: Color, energy: float, radius: float) -> void:
 	var light := OmniLight3D.new()
@@ -206,6 +206,7 @@ func _build_car() -> void:
 	right_door_ctrl = model.find_child("DOOR_R_CTRL", true, false) as Node3D
 	hood_service_ctrl = model.find_child("HOOD_SERVICE_CTRL", true, false) as Node3D
 	_center_model(model)
+	_build_inferno_signature_package()
 	model_loaded = true
 
 func _tune_paint(model: Node3D) -> void:
@@ -287,6 +288,143 @@ func _center_model(model: Node3D) -> void:
 		detail_restore_radius = default_orbit_radius
 		camera_target = default_camera_target
 
+func _build_inferno_signature_package() -> void:
+	# Match the race-car INFERNO R visual package in the 360-degree studio.
+	var carbon := StandardMaterial3D.new()
+	carbon.albedo_color = Color(0.012, 0.018, 0.027)
+	carbon.metallic = 0.62
+	carbon.roughness = 0.38
+	carbon.clearcoat_enabled = true
+	carbon.clearcoat = 0.48
+	carbon.clearcoat_roughness = 0.3
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color(0.88, 0.012, 0.035)
+	red.metallic = 0.68
+	red.roughness = 0.22
+	var ice := StandardMaterial3D.new()
+	ice.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ice.albedo_color = Color(0.82, 0.94, 1.0)
+	ice.emission_enabled = true
+	ice.emission = Color(0.48, 0.78, 1.0)
+	ice.emission_energy_multiplier = 2.0
+	var tail := StandardMaterial3D.new()
+	tail.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tail.albedo_color = Color(1.0, 0.02, 0.035)
+	tail.emission_enabled = true
+	tail.emission = Color(1.0, 0.012, 0.025)
+	tail.emission_energy_multiplier = 2.5
+	_add_inferno_box("INFERNO_Front_Carbon_Splitter", Vector3(2.08, 0.075, 0.48), Vector3(0.0, 0.045, -1.98), carbon)
+	_add_inferno_box("INFERNO_Front_Red_Splitter_Edge", Vector3(1.86, 0.018, 0.035), Vector3(0.0, 0.088, -2.205), red)
+	_add_inferno_box("INFERNO_Rear_Diffuser", Vector3(1.78, 0.12, 0.46), Vector3(0.0, 0.02, 1.94), carbon)
+	for fin_index in range(5):
+		_add_inferno_box("INFERNO_Diffuser_Fin_%d" % fin_index, Vector3(0.035, 0.16, 0.48), Vector3(-0.62 + float(fin_index) * 0.31, -0.045, 1.94), carbon)
+	for side in [-1.0, 1.0]:
+		_add_inferno_box("INFERNO_Carbon_Side_Skirt", Vector3(0.13, 0.16, 2.62), Vector3(side * 0.94, 0.075, 0.02), carbon)
+		_add_inferno_box("INFERNO_Red_Side_Pinstripe", Vector3(0.025, 0.022, 2.18), Vector3(side * 1.005, 0.115, 0.04), red)
+		_add_inferno_box("INFERNO_Front_Canard", Vector3(0.42, 0.045, 0.19), Vector3(side * 0.91, 0.135, -1.78), carbon)
+		_add_inferno_box("INFERNO_Hood_Extractor", Vector3(0.12, 0.018, 0.43), Vector3(side * 0.34, 0.60, -1.12), carbon)
+		_add_inferno_box("INFERNO_Ice_Headlight_Blade", Vector3(0.42, 0.028, 0.026), Vector3(side * 0.57, 0.415, -1.99), ice)
+		if side > 0.0:
+			for vent_index in range(3):
+				_add_inferno_box("INFERNO_Rear_Haunch_Vent_%d" % vent_index, Vector3(0.018, 0.018, 0.22), Vector3(side * 1.035, 0.57, 1.02 + float(vent_index) * 0.13), carbon, Vector3(-12.0, 0.0, 0.0))
+	for wheel_name in ["Front_Left_Tire", "Front_Right_Tire", "Rear_Left_Tire", "Rear_Right_Tire"]:
+		var tire := inspection_root.find_child(wheel_name, true, false) as Node3D
+		if tire == null:
+			continue
+		var wheel_center := inspection_root.to_local(tire.global_position)
+		var wheel_side := signf(wheel_center.x)
+		var flare := MeshInstance3D.new()
+		flare.name = "INFERNO_Sculpted_Wheel_Arch_" + wheel_name
+		flare.mesh = _make_inferno_fender_arch_mesh(wheel_center, wheel_side)
+		var body_red := StandardMaterial3D.new()
+		body_red.albedo_color = Color(0.82, 0.018, 0.038)
+		body_red.metallic = 0.38
+		body_red.roughness = 0.24
+		body_red.clearcoat_enabled = true
+		body_red.clearcoat = 0.78
+		body_red.clearcoat_roughness = 0.16
+		flare.material_override = body_red
+		inspection_root.add_child(flare)
+	_add_inferno_box("INFERNO_Full_Width_Red_Tail_Light", Vector3(1.48, 0.032, 0.026), Vector3(0.0, 0.48, 2.025), tail)
+	# Two-element active rear wing, matching the race vehicle's deployable aero.
+	var wing_support := carbon
+	for side in [-1.0, 1.0]:
+		_add_inferno_box("INFERNO_Active_Wing_Swan_Neck", Vector3(0.075, 0.34, 0.11), Vector3(side * 0.62, 0.72, 1.76), wing_support)
+	var wing_pivot := Node3D.new()
+	wing_pivot.name = "INFERNO_Active_Wing_Pivot"
+	wing_pivot.position = Vector3(0.0, 0.91, 1.76)
+	inspection_root.add_child(wing_pivot)
+	_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Main_Element", Vector3(1.9, 0.075, 0.31), Vector3(0.0, 0.015, 0.0), carbon)
+	_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Gurney_Flap", Vector3(1.62, 0.045, 0.16), Vector3(0.0, 0.075, 0.185), carbon, Vector3(-9.0, 0.0, 0.0))
+	_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Red_Trailing_Edge", Vector3(1.74, 0.018, 0.032), Vector3(0.0, 0.058, 0.132), red)
+	_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Brake_Light", Vector3(1.34, 0.012, 0.018), Vector3(0.0, 0.044, 0.154), tail)
+	for side in [-1.0, 1.0]:
+		_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Endplate", Vector3(0.045, 0.22, 0.34), Vector3(side * 0.91, 0.075, 0.0), carbon)
+		_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Endplate_Red_Slash", Vector3(0.012, 0.11, 0.018), Vector3(side * 0.938, 0.08, -0.075), red, Vector3(-18.0, 0.0, 0.0))
+
+func _make_inferno_fender_arch_mesh(wheel_center: Vector3, side: float) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segments := 24
+	var inner_x := wheel_center.x - side * 0.10
+	var outer_x := wheel_center.x + side * 0.12
+	var inner_radius := 0.42
+	var outer_radius := 0.54
+	var center_y := wheel_center.y
+	var center_z := wheel_center.z
+	for segment_index in range(segments):
+		var a0 := PI * float(segment_index) / float(segments)
+		var a1 := PI * float(segment_index + 1) / float(segments)
+		var p00 := Vector3(inner_x, center_y + inner_radius * sin(a0), center_z + inner_radius * cos(a0))
+		var p01 := Vector3(inner_x, center_y + inner_radius * sin(a1), center_z + inner_radius * cos(a1))
+		var p10 := Vector3(outer_x, center_y + inner_radius * sin(a0), center_z + inner_radius * cos(a0))
+		var p11 := Vector3(outer_x, center_y + inner_radius * sin(a1), center_z + inner_radius * cos(a1))
+		var q00 := Vector3(inner_x, center_y + outer_radius * sin(a0), center_z + outer_radius * cos(a0))
+		var q01 := Vector3(inner_x, center_y + outer_radius * sin(a1), center_z + outer_radius * cos(a1))
+		var q10 := Vector3(outer_x, center_y + outer_radius * sin(a0), center_z + outer_radius * cos(a0))
+		var q11 := Vector3(outer_x, center_y + outer_radius * sin(a1), center_z + outer_radius * cos(a1))
+		for quad in [[q00, q10, q11, q01], [p00, p01, p11, p10], [p00, q00, q01, p01], [p10, p11, q11, q10]]:
+			var v0: Vector3 = quad[0]
+			var v1: Vector3 = quad[1]
+			var v2: Vector3 = quad[2]
+			var v3: Vector3 = quad[3]
+			surface.add_vertex(v0)
+			surface.add_vertex(v1)
+			surface.add_vertex(v2)
+			surface.add_vertex(v0)
+			surface.add_vertex(v2)
+			surface.add_vertex(v3)
+			surface.add_vertex(v2)
+			surface.add_vertex(v1)
+			surface.add_vertex(v0)
+			surface.add_vertex(v3)
+			surface.add_vertex(v2)
+			surface.add_vertex(v0)
+	surface.generate_normals()
+	return surface.commit()
+
+func _add_inferno_box_to(parent: Node3D, part_name: String, size: Vector3, at: Vector3, material: Material, rotation_degrees: Vector3 = Vector3.ZERO) -> void:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	part.mesh = mesh
+	part.position = at
+	part.rotation_degrees = rotation_degrees
+	part.material_override = material
+	parent.add_child(part)
+
+func _add_inferno_box(part_name: String, size: Vector3, at: Vector3, material: Material, rotation_degrees: Vector3 = Vector3.ZERO) -> void:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	part.mesh = mesh
+	part.position = at
+	part.rotation_degrees = rotation_degrees
+	part.material_override = material
+	inspection_root.add_child(part)
+
 func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.name = "Inspection_Camera"
@@ -301,7 +439,7 @@ func _build_interface() -> void:
 	var focus_x: float = maxf(24.0, float(get_viewport().size.x) - 170.0)
 
 	var title := Label.new()
-	title.text = "ASTRION  /  SPECTRAL GT RS"
+	title.text = "ASTRION  /  INFERNO R"
 	title.position = Vector2(24.0, 20.0)
 	title.add_theme_font_size_override("font_size", 21)
 	title.add_theme_color_override("font_color", Color(1.0, 0.78, 0.80))
