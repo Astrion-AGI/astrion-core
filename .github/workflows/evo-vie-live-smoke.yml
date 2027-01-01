@@ -69,13 +69,13 @@ jobs:
           ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.dailymotion.com/video/xa755po' }}
           ASTRION_VIE_ENABLE_YTDLP_FFMPEG: ${{ inputs.enable_ytdlp_ffmpeg == true && 'true' || 'false' }}
           ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: ${{ github.event_name != 'workflow_dispatch' }}
-          ASTRION_OPENROUTER_API_KEY: ${{ secrets.ASTRION_OPENROUTER_API_KEY || secrets.OPENROUTER_API_KEY }}
-          ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED }}
+          ASTRION_OPENROUTER_API_KEY: ""
+          ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "false"
           ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY || secrets.GROQ_API_KEY }}
           ASTRION_GROQ_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_GROQ_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_GROQ_FREE_TIER_CONFIRMED }}
-          ASTRION_CLOUDFLARE_API_TOKEN: ${{ secrets.ASTRION_CLOUDFLARE_API_TOKEN }}
-          ASTRION_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID }}
-          ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED }}
+          ASTRION_CLOUDFLARE_API_TOKEN: ""
+          ASTRION_CLOUDFLARE_ACCOUNT_ID: ""
+          ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false"
         shell: bash
         run: |
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
@@ -94,20 +94,34 @@ jobs:
             for target in "${targets[@]}"; do
               echo "=== VIE live target: $target ==="
               output_file="$(mktemp)"
-              if timeout 120s env ASTRION_ALLOW_FREE_VISION_PROVIDER_FAILURE=true ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs >"$output_file" 2>&1; then
-                cat "$output_file"
-                if grep -q "FREE VISION ANALYSIS PASSED" "$output_file"; then
-                  free_vision_successes=$((free_vision_successes + 1))
+              if [[ "$target" == *"/x8sue50" ]]; then
+                # Spend the single free vision call on the real GT3 onboard source.
+                if timeout 120s env ASTRION_ALLOW_FREE_VISION_PROVIDER_FAILURE=true ASTRION_GROQ_API_KEY="$ASTRION_GROQ_API_KEY" ASTRION_GROQ_FREE_TIER_CONFIRMED="$ASTRION_GROQ_FREE_TIER_CONFIRMED" ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs >"$output_file" 2>&1; then
+                  cat "$output_file"
+                  if grep -q "FREE VISION ANALYSIS PASSED" "$output_file"; then
+                    free_vision_successes=$((free_vision_successes + 1))
+                  fi
+                  if grep -q "VIE AUTOMOTIVE EVIDENCE ANALYSIS PASSED" "$output_file"; then
+                    automotive_successes=$((automotive_successes + 1))
+                  fi
+                  echo "=== Finished VIE target: $target ==="
+                else
+                  status=$?
+                  cat "$output_file"
+                  echo "=== VIE target FAILED with status $status: $target ==="
+                  failed=1
                 fi
-                if grep -q "VIE AUTOMOTIVE EVIDENCE ANALYSIS PASSED" "$output_file"; then
-                  automotive_successes=$((automotive_successes + 1))
-                fi
-                echo "=== Finished VIE target: $target ==="
               else
-                status=$?
-                cat "$output_file"
-                echo "=== VIE target FAILED with status $status: $target ==="
-                failed=1
+                # Other sources prove public playback and frame capture without consuming the shared vision quota.
+                if timeout 120s env ASTRION_GROQ_API_KEY="" ASTRION_GROQ_FREE_TIER_CONFIRMED=false ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs >"$output_file" 2>&1; then
+                  cat "$output_file"
+                  echo "=== Finished VIE playback-only target: $target ==="
+                else
+                  status=$?
+                  cat "$output_file"
+                  echo "=== VIE target FAILED with status $status: $target ==="
+                  failed=1
+                fi
               fi
               rm -f "$output_file"
             done
