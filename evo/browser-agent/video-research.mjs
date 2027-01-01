@@ -700,7 +700,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
       String(frame.videoUrl || "").slice(0, 1000) + " — " + timestamp +
       " — SHA-256 " + fingerprint;
     const viewName = inGameVisualReview
-      ? String(frame.videoTitle || "").match(/camera angle:\\s*([a-z_]+)/i)?.[1]?.toLowerCase() || "unknown"
+      ? String(frame.videoTitle || "").match(/camera angle:\s*([a-z_]+)/i)?.[1]?.toLowerCase() || "unknown"
       : "unknown";
     const viewGuidance = {
       gameplay_chase: "This is the normal gameplay chase-camera view. Describe only components actually visible from this perspective.",
