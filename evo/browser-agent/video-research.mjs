@@ -640,7 +640,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
   } catch {
     return { status: "invalid_configuration", analysis: null, message: "The local Ollama base URL is invalid." };
   }
-  const model = String(env.ASTRION_OLLAMA_VISION_MODEL || "qwen2.5vl:3b");
+  const model = String(env.ASTRION_OLLAMA_VISION_MODEL || "gemma3:4b");
   if (!["qwen2.5vl:3b", "gemma3:4b", "moondream:1.8b"].includes(model)) {
     return { status: "blocked_model", analysis: null, message: "The local VIE fallback only permits the configured lightweight vision-model allowlist." };
   }
@@ -712,7 +712,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
       rear: "This is a straight-on REAR view. Focus on rear wing, rear lamps, rear bumper, diffuser and exhaust outlets. Do not describe front-only components.",
       top: "This is a TOP-DOWN view. Focus on roof/glass, hood outline, rear deck, overall body outline and left/right symmetry; do not claim hidden side details."
     }[viewName] || "The camera angle is not classified; describe only directly visible components without guessing orientation.";
-    const framePrompt = inGameVisualReview ? localPrompt + "\\nREVIEW TASK: " + String(prompt || "").slice(0, 3000) + "\\nCAMERA-SPECIFIC INSTRUCTIONS (" + viewName + "): " + viewGuidance : localPrompt;
+    const framePrompt = inGameVisualReview ? localPrompt + "\nREVIEW TASK: " + String(prompt || "").slice(0, 3000) + "\nCAMERA-SPECIFIC INSTRUCTIONS (" + viewName + "): " + viewGuidance : localPrompt;
     const frameGuarded = evaluateAiProposal({
       provider: "ollama", action: "summarize", source: "document", content: framePrompt
     });
