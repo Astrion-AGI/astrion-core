@@ -55,6 +55,7 @@ try {
   const result = await runVideoResearchSession({
     context,
     targetUrl,
+    analysisProfile: "automotive",
     maxVideos: 1,
     watchSeconds: 15,
     validateUrl: validatePublicUrl,
