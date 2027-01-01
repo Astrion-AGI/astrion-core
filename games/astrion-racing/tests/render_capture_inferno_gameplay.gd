@@ -56,13 +56,13 @@ func _capture_gameplay_vehicle() -> void:
 	# Orbit the real gameplay camera around the real player car; the race scene, lighting,
 	# materials, scenery and HUD remain the same as the playable game.
 	var camera_views := [
-		{"name": "front", "offset": Vector3(0.0, 2.25, -5.8), "fov": 48.0},
-		{"name": "front_three_quarter", "offset": Vector3(4.6, 2.3, -5.0), "fov": 48.0},
-		{"name": "side", "offset": Vector3(6.2, 2.15, 0.0), "fov": 48.0},
-		{"name": "opposite_side", "offset": Vector3(-6.2, 2.15, 0.0), "fov": 48.0},
-		{"name": "rear_three_quarter", "offset": Vector3(4.6, 2.3, 5.0), "fov": 48.0},
-		{"name": "rear", "offset": Vector3(0.0, 2.25, 5.8), "fov": 48.0},
-		{"name": "top", "offset": Vector3(0.0, 8.2, 0.15), "fov": 52.0}
+		{"name": "front", "offset": Vector3(0.0, 2.25, -5.8), "fov": 38.0},
+		{"name": "front_three_quarter", "offset": Vector3(4.6, 2.3, -5.0), "fov": 38.0},
+		{"name": "side", "offset": Vector3(6.2, 2.15, 0.0), "fov": 38.0},
+		{"name": "opposite_side", "offset": Vector3(-6.2, 2.15, 0.0), "fov": 38.0},
+		{"name": "rear_three_quarter", "offset": Vector3(4.6, 2.3, 5.0), "fov": 38.0},
+		{"name": "rear", "offset": Vector3(0.0, 2.25, 5.8), "fov": 38.0},
+		{"name": "top", "offset": Vector3(0.0, 8.2, 0.15), "fov": 42.0}
 	]
 	for view in camera_views:
 		camera.global_position = car.global_position + view["offset"]
