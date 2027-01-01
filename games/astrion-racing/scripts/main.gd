@@ -4298,10 +4298,13 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		var tire_grip := calculate_tire_compound_grip(calculate_tire_condition_grip(tire_wear, tire_temperature), player_tire_compound) * calculate_tire_compound_temperature_factor(tire_temperature, player_tire_compound)
 		var combined_surface_grip := wet_grip * tire_grip
 		draft_multiplier = _calculate_player_slipstream_multiplier() if throttle > 0.0 and brake_input <= 0.0 else 1.0
+		var active_aero_deployment := calculate_active_aero_deployment(speed, brake_input)
+		var active_aero_drag := 1.0 + 0.3 * clampf(brake_input, 0.0, 1.0)
 		physics_state = BicycleDynamics.step(physics_state, {
 			"throttle": throttle * calculate_traction_control_factor(throttle, speed, lateral_velocity, drift),
 			"surface_grip": combined_surface_grip,
-			"drag_multiplier": 1.0 / draft_multiplier / calculate_damage_drag_multiplier(damage),
+			"aero_deployment": active_aero_deployment,
+			"drag_multiplier": active_aero_drag / draft_multiplier / calculate_damage_drag_multiplier(damage),
 			"brake": brake_input * calculate_abs_brake_factor(brake_input, speed, lateral_velocity),
 			"steer": 0.0,
 			"drift": false
