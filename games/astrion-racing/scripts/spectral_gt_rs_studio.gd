@@ -77,7 +77,7 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = studio_sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 1.38
+	environment.ambient_light_energy = 1.9
 	environment.ambient_light_sky_contribution = 1.0
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -94,7 +94,7 @@ func _build_environment() -> void:
 	reflection_probe.size = Vector3(15.0, 7.0, 15.0)
 	reflection_probe.origin_offset = Vector3(0.0, 1.0, 0.0)
 	reflection_probe.max_distance = 18.0
-	reflection_probe.intensity = 0.82
+	reflection_probe.intensity = 0.68
 	reflection_probe.blend_distance = 2.0
 	reflection_probe.box_projection = true
 	# Capture the dedicated softbox layer while keeping those panels invisible to the inspection camera.
@@ -110,8 +110,8 @@ func _build_environment() -> void:
 	key.name = "Softbox_Key"
 	key.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	key.light_color = Color(0.88, 0.90, 1.0)
-	key.light_energy = 1.82
-	key.shadow_enabled = true
+	key.light_energy = 1.55
+	key.shadow_enabled = false
 	key.directional_shadow_max_distance = 18.0
 	add_child(key)
 
