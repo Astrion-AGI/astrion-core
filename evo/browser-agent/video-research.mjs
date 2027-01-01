@@ -692,7 +692,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
   }
   const analysis = normalizeGameplayAnalysis(rawAnalysis);
   return analysis
-    ? { status: "analyzed", analysis, model, provider: "ollama_local", mode: "frames_only_ollama", originalProviderStatus: originalStatus }
+    ? { status: "analyzed", analysis, visualObservationFrameIndexes: [0], model, provider: "ollama_local", mode: "frames_only_ollama", originalProviderStatus: originalStatus }
     : { status: "invalid_model_output", analysis: null, message: "Local Ollama returned no valid structured video analysis." };
 }
 
