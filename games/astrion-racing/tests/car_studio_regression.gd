@@ -156,9 +156,9 @@ func _run_regressions() -> void:
 	_assert(evo_side_material != null and evo_side_material.emission_enabled, "The INFERNO R EVO side light blade must remain emissive.");
 	var model: Node3D = studio.inspection_root.get_node("Spectral_GT_RS_Model")
 	for exhaust_part in [
-		"ASTRIONInfernoRTitaniumExhaust",
-		"ASTRIONInfernoRExhaustCeramicThroat",
-		"ASTRIONInfernoRExhaustRedInnerRing"
+		"ASTRIONInfernoRTitaniumExhaust*",
+		"ASTRIONInfernoRExhaustCeramicThroat*",
+		"ASTRIONInfernoRExhaustRedInnerRing*"
 	]:
 		var exhaust_nodes: Array[Node] = model.find_children(exhaust_part, "MeshInstance3D", true, false)
 		_assert(exhaust_nodes.size() == 2, "The 360 studio must show paired INFERNO R exhaust details: " + exhaust_part)
