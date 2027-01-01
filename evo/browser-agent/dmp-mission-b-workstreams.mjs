@@ -101,7 +101,7 @@ export function createMissionBWorkstreamDescriptors({
   evidence = []
 } = {}) {
   if (typeof sprintId !== "string" || !ID.test(sprintId)) throw new Error("Mission-B plan requires a stable DMP sprint ID.");
-  if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repository)) throw new Error("Mission-B plan repository is invalid.");
+  if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) throw new Error("Mission-B plan repository is invalid.");
   if (typeof baseRef !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(baseRef) || baseRef.includes("..") || baseRef.startsWith("-")) throw new Error("Mission-B plan base ref is invalid.");
   if (typeof context !== "string" || !context.trim() || context.length > 2500) throw new Error("Mission-B plan context is invalid.");
   if (!Array.isArray(evidence) || evidence.length > 12 || evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 700)) throw new Error("Mission-B plan evidence is invalid.");
