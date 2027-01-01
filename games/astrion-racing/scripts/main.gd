@@ -2380,6 +2380,54 @@ func _configure_spectral_vehicle_wheels(model: Node3D) -> void:
 	_group_spectral_wheel(model, "FrontRightWheelPivot", "Front_Right_", true)
 	_group_spectral_wheel(model, "RearLeftWheelPivot", "Rear_Left_", false)
 	_group_spectral_wheel(model, "RearRightWheelPivot", "Rear_Right_", false)
+	_build_inferno_forged_turbine_wheels()
+
+func _build_inferno_forged_turbine_wheels() -> void:
+	# Lightweight forged aero blades and centre-lock hardware spin with each wheel.
+	var blade_material := _material(Color(0.018, 0.025, 0.038), 0.24)
+	blade_material.metallic = 0.88
+	blade_material.clearcoat_enabled = true
+	blade_material.clearcoat = 0.82
+	var lock_material := _material(Color(0.82, 0.018, 0.038), 0.2)
+	lock_material.metallic = 0.76
+	var cap_material := _material(Color(0.52, 0.58, 0.66), 0.18)
+	cap_material.metallic = 0.96
+	for pivot in player_wheel_spin_pivots:
+		var outward := 0.17 if pivot.name.contains("Left") else -0.17
+		for blade_index in range(10):
+			var blade := MeshInstance3D.new()
+			blade.name = "ASTRIONInfernoForgedTurbineBlade"
+			var blade_mesh := BoxMesh.new()
+			blade_mesh.size = Vector3(0.035, 0.205, 0.052)
+			blade.mesh = blade_mesh
+			blade.position = Vector3(outward, 0.0, 0.0)
+			blade.rotation.x = TAU * float(blade_index) / 10.0 + 0.12
+			blade.material_override = blade_material
+			pivot.add_child(blade)
+		var centre_lock := MeshInstance3D.new()
+		centre_lock.name = "ASTRIONInfernoRedCentreLock"
+		var lock_mesh := CylinderMesh.new()
+		lock_mesh.top_radius = 0.075
+		lock_mesh.bottom_radius = 0.075
+		lock_mesh.height = 0.065
+		lock_mesh.radial_segments = 12
+		centre_lock.mesh = lock_mesh
+		centre_lock.rotation.z = PI * 0.5
+		centre_lock.position.x = outward * 1.04
+		centre_lock.material_override = lock_material
+		pivot.add_child(centre_lock)
+		var centre_cap := MeshInstance3D.new()
+		centre_cap.name = "ASTRIONInfernoTitaniumWheelCap"
+		var cap_mesh := CylinderMesh.new()
+		cap_mesh.top_radius = 0.045
+		cap_mesh.bottom_radius = 0.045
+		cap_mesh.height = 0.07
+		cap_mesh.radial_segments = 16
+		centre_cap.mesh = cap_mesh
+		centre_cap.rotation.z = PI * 0.5
+		centre_cap.position.x = outward * 1.12
+		centre_cap.material_override = cap_material
+		pivot.add_child(centre_cap)
 
 func _configure_spectral_brake_rotors(model: Node3D) -> void:
 	player_brake_rotor_materials.clear()
