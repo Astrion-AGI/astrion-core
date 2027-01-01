@@ -793,7 +793,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
       sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": VIE must identify two distinct visible components; the model returned fewer than two.");
       continue;
     }
-    const frameObservation = normalized.visualObservations.join(" ");
+    const frameObservation = normalized.visualObservations.map((statement, index) => (index + 1) + ". " + statement).join(" ");
     if (!frameObservation) {
       sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": expected usable visual observations.");
       continue;
