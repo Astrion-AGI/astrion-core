@@ -3068,6 +3068,27 @@ func _build_inferno_r_exhaust_signature() -> void:
 		inner_ring.position = Vector3(side * 0.55, 0.055, 2.225)
 		inner_ring.material_override = hot_edge
 		car.add_child(inner_ring)
+		# The paired afterburner jets are driven by the existing nitro state, so
+		# the exhaust lights only when the player activates boost.
+		var afterburner_material := _material(Color(0.12, 0.58, 1.0), 0.2)
+		afterburner_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		afterburner_material.emission_enabled = true
+		afterburner_material.emission = Color(0.08, 0.42, 1.0)
+		afterburner_material.emission_energy_multiplier = 3.2
+		var afterburner := MeshInstance3D.new()
+		afterburner.name = "ASTRIONInfernoR_NitroAfterburner"
+		var afterburner_mesh := CylinderMesh.new()
+		afterburner_mesh.top_radius = 0.012
+		afterburner_mesh.bottom_radius = 0.105
+		afterburner_mesh.height = 0.46
+		afterburner_mesh.radial_segments = 12
+		afterburner.mesh = afterburner_mesh
+		afterburner.rotation.x = PI * 0.5
+		afterburner.position = Vector3(side * 0.55, 0.055, 2.48)
+		afterburner.material_override = afterburner_material
+		afterburner.visible = false
+		car.add_child(afterburner)
+		nitro_flames.append(afterburner)
 
 func _build_spectral_active_aero() -> void:
 	# INFERNO R active aero: a two-element carbon wing with a red illuminated
