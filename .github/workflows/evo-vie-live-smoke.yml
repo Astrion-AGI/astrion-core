@@ -86,9 +86,11 @@ jobs:
               "$ASTRION_LIVE_VIDEO_TEST_URL"
               "https://www.dailymotion.com/video/xbxj4de"
               "https://www.dailymotion.com/video/x9uahje"
+              "https://www.dailymotion.com/video/x8sue50"
             )
             failed=0
             free_vision_successes=0
+            automotive_successes=0
             for target in "${targets[@]}"; do
               echo "=== VIE live target: $target ==="
               output_file="$(mktemp)"
@@ -96,6 +98,9 @@ jobs:
                 cat "$output_file"
                 if grep -q "FREE VISION ANALYSIS PASSED" "$output_file"; then
                   free_vision_successes=$((free_vision_successes + 1))
+                fi
+                if grep -q "VIE AUTOMOTIVE EVIDENCE ANALYSIS PASSED" "$output_file"; then
+                  automotive_successes=$((automotive_successes + 1))
                 fi
                 echo "=== Finished VIE target: $target ==="
               else
@@ -110,8 +115,12 @@ jobs:
               echo "VIE live acceptance failed: playback may pass, but no target produced a verified free-vision observation."
               failed=1
             fi
+            if [ "$ASTRION_GROQ_FREE_TIER_CONFIRMED" = "true" ] && [ "$automotive_successes" -lt 1 ]; then
+              echo "VIE live acceptance failed: real motorsport footage did not produce a frame-grounded automotive observation."
+              failed=1
+            fi
             if [ "$failed" -ne 0 ]; then
-              echo "VIE live acceptance failed: playback failed for a target or the batch produced no verified free-vision analysis."
+              echo "VIE live acceptance failed: playback failed, free vision produced no grounded result, or automotive evidence was not verified."
               exit 1
             fi
           fi
