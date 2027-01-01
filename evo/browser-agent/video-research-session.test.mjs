@@ -750,3 +750,27 @@ test("finds YouTube metadata and decoded playback in a nested player frame", asy
   assert.equal(result.videos[0].metadataStatus, undefined);
   assert.equal(result.videos[0].frameCaptureStatus, "no_decoded_frames");
 });
+
+
+test("preserves explicit camera provenance in VIE lecture frame entries", () => {
+  const makeLecture = cameraView => buildFrameLecture({
+    videos: [{ url: "https://www.youtube.com/watch?v=sample123", title: "Sample" }],
+    frames: [{
+      videoUrl: "https://www.youtube.com/watch?v=sample123",
+      videoTitle: "Camera angle: front",
+      timeSeconds: 12,
+      width: 1280,
+      height: 720,
+      sha256: "a".repeat(64),
+      ...(cameraView === undefined ? {} : { cameraView })
+    }],
+    analysis: {
+      status: "analyzed",
+      mode: "frames_only_ollama",
+      analysis: { visualObservations: ["A red vehicle is visible."] }
+    }
+  });
+  assert.equal(makeLecture("rear_three_quarter").entries[0].cameraView, "rear_three_quarter");
+  assert.equal(makeLecture(undefined).entries[0].cameraView, "unknown");
+  assert.equal(makeLecture("front-ish").entries[0].cameraView, "unknown");
+});
