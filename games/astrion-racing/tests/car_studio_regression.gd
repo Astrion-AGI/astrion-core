@@ -155,13 +155,18 @@ func _run_regressions() -> void:
 	var evo_side_material := evo_side_light.material_override as StandardMaterial3D if evo_side_light != null else null
 	_assert(evo_side_material != null and evo_side_material.emission_enabled, "The INFERNO R EVO side light blade must remain emissive.");
 	var model: Node3D = studio.inspection_root.get_node("Spectral_GT_RS_Model")
-	for exhaust_part in [
-		"ASTRIONInfernoRTitaniumExhaust*",
-		"ASTRIONInfernoRExhaustCeramicThroat*",
-		"ASTRIONInfernoRExhaustRedInnerRing*"
+	for exhaust_prefix in [
+		"ASTRIONInfernoRTitaniumExhaust",
+		"ASTRIONInfernoRExhaustCeramicThroat",
+		"ASTRIONInfernoRExhaustRedInnerRing"
 	]:
-		var exhaust_nodes: Array[Node] = model.find_children(exhaust_part, "MeshInstance3D", true, false)
-		_assert(exhaust_nodes.size() == 2, "The 360 studio must show paired INFERNO R exhaust details: " + exhaust_part)
+		var exhaust_count := _count_mesh_nodes_with_prefix(model, exhaust_prefix)
+		_assert(exhaust_count == 2, "The 360 studio must show paired INFERNO R exhaust details: " + exhaust_prefix)
+	var left_exhaust := model.get_node_or_null("ASTRIONInfernoRTitaniumExhaust_L") as MeshInstance3D
+	var right_exhaust := model.get_node_or_null("ASTRIONInfernoRTitaniumExhaust_R") as MeshInstance3D
+	_assert(left_exhaust != null and right_exhaust != null, "The studio must expose named left/right exhaust outlets.")
+	if left_exhaust != null and right_exhaust != null:
+		_assert(left_exhaust.position.x < -1.5 and right_exhaust.position.x < -1.5 and left_exhaust.position.z < 0.0 and right_exhaust.position.z > 0.0, "Studio exhaust outlets must sit at the GLB rear on opposite sides, not float beside or beneath the car.")
 	var world_environment := studio.get_node_or_null("Premium_Reflection_Environment") as WorldEnvironment
 	_assert(world_environment != null and world_environment.environment != null, "The hero studio must provide its dedicated reflection environment.")
 	_assert(world_environment.environment.background_mode == Environment.BG_SKY and world_environment.environment.sky != null, "Metallic body paint must receive a continuous studio-sky reflection field.")
@@ -228,3 +233,11 @@ func _assert(condition: bool, message: String) -> void:
 	if not condition:
 		_failed = true
 		push_error("CAR STUDIO REGRESSION: " + message)
+
+func _count_mesh_nodes_with_prefix(root: Node, prefix: String) -> int:
+	var count := 0
+	for child in root.get_children():
+		if child is MeshInstance3D and child.name.begins_with(prefix):
+			count += 1
+		count += _count_mesh_nodes_with_prefix(child, prefix)
+	return count

@@ -57,6 +57,21 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Install local free vision model
+        if: github.event_name != 'workflow_dispatch'
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          if ! curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+            nohup ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          fi
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          ollama pull qwen2.5vl:3b
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Install optional public-stream tools
@@ -67,17 +82,33 @@ jobs:
       - name: Test live YouTube, Twitch, Vimeo and Dailymotion playback
         env:
           ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.dailymotion.com/video/xa755po' }}
+          ASTRION_VIE_LECTURE_OUTPUT: ${{ runner.temp }}/vie-gt3-lecture.json
           ASTRION_VIE_ENABLE_YTDLP_FFMPEG: ${{ inputs.enable_ytdlp_ffmpeg == true && 'true' || 'false' }}
           ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: ${{ github.event_name != 'workflow_dispatch' }}
-          ASTRION_OPENROUTER_API_KEY: ${{ secrets.ASTRION_OPENROUTER_API_KEY || secrets.OPENROUTER_API_KEY }}
-          ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_OPENROUTER_FREE_TIER_CONFIRMED }}
-          ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY || secrets.GROQ_API_KEY }}
-          ASTRION_GROQ_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_GROQ_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_GROQ_FREE_TIER_CONFIRMED }}
-          ASTRION_CLOUDFLARE_API_TOKEN: ${{ secrets.ASTRION_CLOUDFLARE_API_TOKEN }}
-          ASTRION_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ASTRION_CLOUDFLARE_ACCOUNT_ID }}
-          ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED }}
+          ASTRION_OPENROUTER_API_KEY: ""
+          ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "false"
+          ASTRION_GROQ_API_KEY: ""
+          ASTRION_GROQ_FREE_TIER_CONFIRMED: "false"
+          ASTRION_OLLAMA_BASE_URL: "http://127.0.0.1:11434"
+          ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:3b"
+          ASTRION_OLLAMA_LOCAL_CONFIRMED: "true"
+          ASTRION_CLOUDFLARE_API_TOKEN: ""
+          ASTRION_CLOUDFLARE_ACCOUNT_ID: ""
+          ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false"
         shell: bash
         run: |
+          if [ "$ASTRION_OLLAMA_LOCAL_CONFIRMED" = "true" ]; then
+            if ! curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+              nohup ollama serve > "$RUNNER_TEMP/ollama-live.log" 2>&1 &
+            fi
+            for attempt in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+                break
+              fi
+              sleep 2
+            done
+            curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          fi
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             node video-research-live-smoke.mjs
           else
@@ -86,20 +117,97 @@ jobs:
               "$ASTRION_LIVE_VIDEO_TEST_URL"
               "https://www.dailymotion.com/video/xbxj4de"
               "https://www.dailymotion.com/video/x9uahje"
+              "https://www.dailymotion.com/video/x8sue50"
             )
             failed=0
+            free_vision_successes=0
+            automotive_successes=0
             for target in "${targets[@]}"; do
               echo "=== VIE live target: $target ==="
-              if timeout 120s env ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs; then
-                echo "=== Finished VIE target: $target ==="
+              output_file="$(mktemp)"
+              if [[ "$target" == *"/x8sue50" ]]; then
+                # Spend the single free vision call on the real GT3 onboard source.
+                if timeout 360s env ASTRION_ALLOW_FREE_VISION_PROVIDER_FAILURE=true ASTRION_GROQ_API_KEY="" ASTRION_GROQ_FREE_TIER_CONFIRMED=false ASTRION_OLLAMA_LOCAL_CONFIRMED=true ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs >"$output_file" 2>&1; then
+                  cat "$output_file"
+                  if grep -q "FREE VISION ANALYSIS PASSED" "$output_file"; then
+                    free_vision_successes=$((free_vision_successes + 1))
+                  fi
+                  if grep -q "VIE AUTOMOTIVE EVIDENCE ANALYSIS PASSED" "$output_file"; then
+                    automotive_successes=$((automotive_successes + 1))
+                  fi
+                  echo "=== Finished VIE target: $target ==="
+                else
+                  status=$?
+                  cat "$output_file"
+                  echo "=== VIE target FAILED with status $status: $target ==="
+                  failed=1
+                fi
               else
-                status=$?
-                echo "=== VIE target FAILED with status $status: $target ==="
-                failed=1
+                # Other sources prove public playback and frame capture without consuming the shared vision quota.
+                if timeout 120s env ASTRION_GROQ_API_KEY="" ASTRION_GROQ_FREE_TIER_CONFIRMED=false ASTRION_OLLAMA_LOCAL_CONFIRMED=false ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs >"$output_file" 2>&1; then
+                  cat "$output_file"
+                  echo "=== Finished VIE playback-only target: $target ==="
+                else
+                  status=$?
+                  cat "$output_file"
+                  echo "=== VIE target FAILED with status $status: $target ==="
+                  failed=1
+                fi
               fi
+              rm -f "$output_file"
             done
+            if [ "$ASTRION_OLLAMA_LOCAL_CONFIRMED" = "true" ] && [ "$free_vision_successes" -lt 1 ]; then
+              echo "VIE live acceptance failed: playback may pass, but no target produced a verified free-vision observation."
+              failed=1
+            fi
+            if [ "$ASTRION_OLLAMA_LOCAL_CONFIRMED" = "true" ] && [ "$automotive_successes" -lt 1 ]; then
+              echo "VIE live acceptance failed: real motorsport footage did not produce a frame-grounded automotive observation."
+              failed=1
+            fi
             if [ "$failed" -ne 0 ]; then
-              echo "VIE live acceptance failed: at least one accessible target did not complete its required playback/vision checks."
+              echo "VIE live acceptance failed: playback failed, free vision produced no grounded result, or automotive evidence was not verified."
               exit 1
             fi
           fi
+      - name: Upload validated VIE automotive lecture
+        if: success() && github.event_name != 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: vie-automotive-lecture
+          path: ${{ runner.temp }}/vie-gt3-lecture.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Set up Godot for LBD ingestion
+        if: success() && github.event_name != 'workflow_dispatch'
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.5.2
+          use-dotnet: false
+          include-templates: false
+      - name: Prepare racing project resources
+        if: success() && github.event_name != 'workflow_dispatch'
+        working-directory: ${{ github.workspace }}
+        run: |
+          bash games/astrion-racing/scripts/prepare_sentry_sdk.sh
+          bash games/astrion-racing/scripts/prepare_cc0_assets.sh
+      - name: Import VIE lecture into local-first LBD
+        if: success() && github.event_name != 'workflow_dispatch'
+        working-directory: ${{ github.workspace }}
+        env:
+          ASTRION_VIE_LECTURE_INPUT: ${{ runner.temp }}/vie-gt3-lecture.json
+          ASTRION_LBD_OUTPUT: ${{ runner.temp }}/lbd-pending-review.jsonl
+        run: |
+          godot --headless --editor --path games/astrion-racing --quit
+          godot --headless --path games/astrion-racing --script res://tools/vie_lbd_ingest_cli.gd -- "$ASTRION_VIE_LECTURE_INPUT" "$ASTRION_LBD_OUTPUT" 2>&1 | tee "$RUNNER_TEMP/lbd-ingest.log"
+          test -s "$ASTRION_LBD_OUTPUT"
+          grep -q '"ok":true' "$RUNNER_TEMP/lbd-ingest.log"
+          grep -Eq '"pendingReviewCount":[1-9]' "$RUNNER_TEMP/lbd-ingest.log"
+          grep -q '"acceptedCount":0' "$RUNNER_TEMP/lbd-ingest.log"
+      - name: Upload pending-review LBD records
+        if: success() && github.event_name != 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: astrion-lbd-pending-review-records
+          path: ${{ runner.temp }}/lbd-pending-review.jsonl
+          if-no-files-found: error
+          retention-days: 30

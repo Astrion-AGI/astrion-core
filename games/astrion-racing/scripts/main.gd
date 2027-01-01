@@ -957,38 +957,46 @@ func _build_world() -> void:
 	world_environment.background_mode = Environment.BG_SKY
 	world_environment.sky = Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.012, 0.022, 0.055)
-	sky_material.sky_horizon_color = Color(0.075, 0.115, 0.18)
-	sky_material.ground_bottom_color = Color(0.008, 0.012, 0.022)
-	sky_material.ground_horizon_color = Color(0.025, 0.045, 0.07)
-	sky_material.sun_angle_max = 24.0
-	sky_material.sun_curve = 0.18
+	# Brighter blue-hour horizon keeps the red hero car readable while preserving
+	# the original night-city identity and warm/cyan circuit lighting.
+	sky_material.sky_top_color = Color(0.018, 0.032, 0.075)
+	sky_material.sky_horizon_color = Color(0.24, 0.19, 0.22)
+	sky_material.ground_bottom_color = Color(0.012, 0.016, 0.026)
+	sky_material.ground_horizon_color = Color(0.075, 0.065, 0.085)
+	sky_material.sun_angle_max = 18.0
+	sky_material.sun_curve = 0.24
 	world_environment.sky.sky_material = sky_material
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	world_environment.ambient_light_color = Color(0.52, 0.61, 0.78)
-	world_environment.ambient_light_energy = 0.92
-	# Restrained glow and non-volumetric haze deepen the night scene without heavy mobile effects.
+	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	world_environment.ambient_light_color = Color(0.72, 0.76, 0.9)
+	world_environment.ambient_light_energy = 0.82
+	# Keep emissive signs crisp; avoid the broad bloom that washes out body edges.
 	world_environment.glow_enabled = true
-	world_environment.glow_intensity = 0.42
-	world_environment.glow_strength = 0.72
-	world_environment.glow_bloom = 0.08
-	world_environment.glow_hdr_threshold = 1.35
+	world_environment.glow_intensity = 0.34
+	world_environment.glow_strength = 0.58
+	world_environment.glow_bloom = 0.045
+	world_environment.glow_hdr_threshold = 1.65
 	world_environment.adjustment_enabled = true
-	world_environment.adjustment_contrast = 1.08
-	world_environment.adjustment_saturation = 1.16
+	world_environment.adjustment_contrast = 1.12
+	world_environment.adjustment_saturation = 1.12
 	world_environment.fog_enabled = true
-	world_environment.fog_light_color = Color(0.16, 0.23, 0.34)
-	world_environment.fog_density = 0.0011
-	world_environment.fog_sky_affect = 0.24
+	world_environment.fog_light_color = Color(0.19, 0.23, 0.34)
+	world_environment.fog_density = 0.00055
+	world_environment.fog_sky_affect = 0.18
 	world.environment = world_environment
 	add_child(world)
 
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-24.0, -28.0, 0.0)
-	sun.light_energy = 0.48
-	sun.light_color = Color(0.48, 0.59, 0.82)
-	sun.shadow_enabled = false
+	sun.rotation_degrees = Vector3(-34.0, -28.0, 0.0)
+	sun.light_energy = 1.18
+	sun.light_color = Color(1.0, 0.78, 0.66)
+	# Real directional shadows give the car, kerbs and trackside structures shape.
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 155.0
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_bias = 0.035
+	sun.shadow_normal_bias = 1.35
 	add_child(sun)
 
 func _build_track() -> void:
@@ -2330,6 +2338,90 @@ func _load_spectral_vehicle() -> Node3D:
 		return null
 	return document.generate_scene(state) as Node3D
 
+func _sculpt_spectral_body_surfaces(model: Node3D) -> void:
+	# Reshape the actual shell geometry: a tapered low nose, tighter tail,
+	# narrower upper shoulders and fuller wheel-arch haunches. Source GLB
+	# longitudinal axis is +X; these coordinates are shared with the studio.
+	for node_name in ["BODY_Shell_Hero", "CABIN_Roof_Shell"]:
+		var body_part := model.find_child(node_name, true, false) as MeshInstance3D
+		if body_part == null or body_part.mesh == null:
+			continue
+		var source_mesh := body_part.mesh
+		var sculpted_mesh := ArrayMesh.new()
+		for surface_index in range(source_mesh.get_surface_count()):
+			var arrays := source_mesh.surface_get_arrays(surface_index)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			if vertices.is_empty():
+				continue
+			var sculpted := PackedVector3Array()
+			sculpted.resize(vertices.size())
+			for vertex_index in range(vertices.size()):
+				var point := vertices[vertex_index]
+				var longitudinal := clampf((absf(point.x) - 0.48) / 1.98, 0.0, 1.0)
+				var taper := longitudinal * longitudinal * (3.0 - 2.0 * longitudinal)
+				var end_taper := 0.19 if point.x > 0.0 else 0.115
+				var width_factor := 1.0 - end_taper * taper
+				var front_haunch := exp(-pow((point.x - 1.34) / 0.38, 2.0))
+				var rear_haunch := exp(-pow((point.x + 1.34) / 0.42, 2.0))
+				width_factor += 0.075 * front_haunch + 0.085 * rear_haunch
+				var upper_ratio := clampf((point.y - 0.62) / 0.78, 0.0, 1.0)
+				width_factor *= 1.0 - 0.075 * upper_ratio * upper_ratio
+				point.z *= width_factor
+				if node_name == "BODY_Shell_Hero":
+					var nose_drop := 0.065 * smoothstep(0.78, 2.42, point.x)
+					var tail_drop := 0.025 * smoothstep(0.85, 2.42, -point.x)
+					point.y -= (nose_drop + tail_drop) * clampf((point.y - 0.64) / 0.30, 0.0, 1.0)
+				else:
+					point.y -= 0.035 * clampf((point.y - 1.12) / 0.31, 0.0, 1.0)
+				sculpted[vertex_index] = point
+			arrays[Mesh.ARRAY_VERTEX] = sculpted
+			sculpted_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), arrays)
+			var source_material := source_mesh.surface_get_material(surface_index)
+			if source_material != null:
+				sculpted_mesh.surface_set_material(sculpted_mesh.get_surface_count() - 1, source_material)
+		if sculpted_mesh.get_surface_count() > 0:
+			body_part.mesh = sculpted_mesh
+
+func _smooth_spectral_body_surfaces(model: Node3D) -> void:
+	# The hero shell and canopy carry the silhouette. Rebuild their vertex normals
+	# by welding coincident positions so broad paint panels shade continuously,
+	# while leaving the deliberately sharp aero, glass and carbon details untouched.
+	for node_name in ["BODY_Shell_Hero", "CABIN_Roof_Shell"]:
+		var body_part := model.find_child(node_name, true, false) as MeshInstance3D
+		if body_part == null or body_part.mesh == null:
+			continue
+		var source_mesh := body_part.mesh
+		var smooth_mesh := ArrayMesh.new()
+		for surface_index in range(source_mesh.get_surface_count()):
+			var arrays := source_mesh.surface_get_arrays(surface_index)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			if vertices.is_empty() or indices.size() < 3:
+				continue
+			var accumulated: Dictionary = {}
+			for triangle_index in range(0, indices.size(), 3):
+				var ia := indices[triangle_index]
+				var ib := indices[triangle_index + 1]
+				var ic := indices[triangle_index + 2]
+				var face_normal := (vertices[ib] - vertices[ia]).cross(vertices[ic] - vertices[ia]).normalized()
+				for vertex_index in [ia, ib, ic]:
+					var vertex := vertices[vertex_index]
+					var key := Vector3i(roundi(vertex.x * 10000.0), roundi(vertex.y * 10000.0), roundi(vertex.z * 10000.0))
+					accumulated[key] = accumulated.get(key, Vector3.ZERO) + face_normal
+			var normals := PackedVector3Array()
+			normals.resize(vertices.size())
+			for vertex_index in range(vertices.size()):
+				var vertex := vertices[vertex_index]
+				var key := Vector3i(roundi(vertex.x * 10000.0), roundi(vertex.y * 10000.0), roundi(vertex.z * 10000.0))
+				normals[vertex_index] = (accumulated.get(key, Vector3.UP) as Vector3).normalized()
+			arrays[Mesh.ARRAY_NORMAL] = normals
+			smooth_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), arrays)
+			var source_material := source_mesh.surface_get_material(surface_index)
+			if source_material != null:
+				smooth_mesh.surface_set_material(smooth_mesh.get_surface_count() - 1, source_material)
+		if smooth_mesh.get_surface_count() > 0:
+			body_part.mesh = smooth_mesh
+
 func _tune_spectral_paint_materials(model: Node3D) -> void:
 	# The source car uses near-black blue PBR factors. Refinish both paint families
 	# in ASTRION INFERNO RED while preserving glass, carbon, rubber, brake
@@ -2604,27 +2696,6 @@ func _build_spectral_brake_lights() -> void:
 		car.add_child(lamp)
 		player_brake_lights.append(lamp)
 
-func _build_spectral_nitro_flames() -> void:
-	var flame_material := _material(Color(0.12, 0.62, 1.0), 0.22)
-	flame_material.emission_enabled = true
-	flame_material.emission = Color(0.08, 0.48, 1.0)
-	flame_material.emission_energy_multiplier = 3.0
-	for x in [-0.44, 0.44]:
-		var flame := MeshInstance3D.new()
-		flame.name = "NitroFlame"
-		var flame_mesh := CylinderMesh.new()
-		flame_mesh.top_radius = 0.015
-		flame_mesh.bottom_radius = 0.16
-		flame_mesh.height = 0.72
-		flame_mesh.radial_segments = 10
-		flame.mesh = flame_mesh
-		flame.rotation_degrees.x = 90.0
-		flame.position = Vector3(x, 0.28, 2.55)
-		flame.material_override = flame_material
-		flame.visible = false
-		car.add_child(flame)
-		nitro_flames.append(flame)
-
 func _make_hypercar_canopy_mesh() -> ArrayMesh:
 	# Cross-sections shape the low windscreen, wide shoulder, roof and tapered rear.
 	var profile: Array[Vector3] = [
@@ -2703,6 +2774,8 @@ func _build_car() -> void:
 	if spectral_model != null:
 		spectral_model.name = "ASTRION_SPECTRAL_GT_RS"
 		_tune_spectral_paint_materials(spectral_model)
+		_sculpt_spectral_body_surfaces(spectral_model)
+		_smooth_spectral_body_surfaces(spectral_model)
 		# The source asset faces +X; ASTRION's driving convention is -Z.
 		spectral_model.rotation.y = PI * 0.5
 		# The source GLB's long axis is +X and its width axis is Z. Parent the
@@ -2732,7 +2805,6 @@ func _build_car() -> void:
 			push_error("ASTRION Spectral GT RS is missing its animated cockpit steering controller.")
 		else:
 			player_steering_wheel_rest_rotation = player_steering_wheel_control.rotation
-		_build_spectral_nitro_flames()
 		_build_vehicle_headlights()
 		_build_spectral_active_aero()
 		_build_inferno_red_signature_package()
@@ -3075,7 +3147,7 @@ func _build_inferno_r_exhaust_signature() -> void:
 		afterburner_material.emission = Color(0.08, 0.42, 1.0)
 		afterburner_material.emission_energy_multiplier = 3.2
 		var afterburner := MeshInstance3D.new()
-		afterburner.name = "ASTRIONInfernoR_NitroAfterburner"
+		afterburner.name = "ASTRIONInfernoR_NitroAfterburner_Left" if side < 0.0 else "ASTRIONInfernoR_NitroAfterburner_Right"
 		var afterburner_mesh := CylinderMesh.new()
 		afterburner_mesh.top_radius = 0.012
 		afterburner_mesh.bottom_radius = 0.105
@@ -4154,19 +4226,22 @@ static func resolve_auto_quality_for_platform(is_android: bool) -> int:
 	# Android starts on Balanced; Performance remains selectable if profiling needs it.
 	return 2
 
+static func should_enable_directional_shadows(is_android: bool, is_desktop_forward: bool, selected_profile: int) -> bool:
+	# Directional shadows are reserved for desktop Forward+; Android and compatibility rendering stay shadowless.
+	return not is_android and is_desktop_forward and selected_profile >= 2
+
 func _resolve_auto_quality() -> int:
 	return resolve_auto_quality_for_platform(OS.get_name() == "Android")
 
 func _apply_quality(profile: int) -> void:
-	# Tiered visual effects: keep the Android Compatibility path conservative,
-	# while the desktop Forward+ target receives the full cinematic treatment.
+	# Tiered visual effects: keep Android and Compatibility rendering conservative,
+	# while desktop Forward+ receives the cinematic treatment.
 	var is_android := OS.get_name() == "Android"
-	var is_desktop_forward := not is_android
+	var is_desktop_forward := not is_android and RenderingServer.get_current_rendering_method() == "forward_plus"
 	var selected_profile := clampi(profile, 1, 3)
 
-	# The night circuit is lit by practical shadowless floodlights; directional moon
-	# shadows create broad black bands across the racing surface and waste mobile GPU time.
-	sun.shadow_enabled = false
+	# Balanced/Ultra desktop Forward+ receives real directional shadows; Android and Compatibility stay shadowless.
+	sun.shadow_enabled = should_enable_directional_shadows(is_android, is_desktop_forward, selected_profile)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if selected_profile >= 3 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.shadow_bias = 0.035 if selected_profile >= 3 else 0.06
 	sun.shadow_normal_bias = 1.2 if selected_profile >= 3 else 1.8

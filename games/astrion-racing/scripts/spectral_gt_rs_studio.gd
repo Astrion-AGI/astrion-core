@@ -8,6 +8,7 @@ const MODEL_PART_PREFIX := "res://assets/vehicles/spectral_gt_rs_game_ready.part
 const MODEL_PART_SUFFIX := ".b64"
 
 var inspection_root: Node3D
+var turntable_root: Node3D
 var camera: Camera3D
 var default_camera_target := Vector3(0.0, 0.25, 0.0)
 var camera_target := Vector3(0.0, 0.25, 0.0)
@@ -49,6 +50,9 @@ const HOOD_OPEN_ANGLE := 0.61
 
 func _ready() -> void:
 	_build_environment()
+	turntable_root = Node3D.new()
+	turntable_root.name = "INFERNO_360_ROTATING_TURNTABLE"
+	add_child(turntable_root)
 	_build_stage()
 	_build_car()
 	_build_camera()
@@ -135,7 +139,7 @@ func _build_stage() -> void:
 	plinth_material.roughness = 0.24
 	plinth.material_override = plinth_material
 	plinth.position.y = -0.045
-	add_child(plinth)
+	turntable_root.add_child(plinth)
 
 	var accent_ring := MeshInstance3D.new()
 	accent_ring.name = "Inferno_Stage_Accent_Ring"
@@ -154,7 +158,7 @@ func _build_stage() -> void:
 	ring_material.roughness = 0.22
 	accent_ring.material_override = ring_material
 	accent_ring.position.y = 0.045
-	add_child(accent_ring)
+	turntable_root.add_child(accent_ring)
 
 func _load_vehicle_model() -> Node3D:
 	var encoded := ""
@@ -177,15 +181,60 @@ func _load_vehicle_model() -> Node3D:
 		return null
 	return document.generate_scene(state) as Node3D
 
+func _sculpt_studio_body_surfaces(model: Node3D) -> void:
+	# Reshape the actual shell geometry: a tapered low nose, tighter tail,
+	# narrower upper shoulders and fuller wheel-arch haunches. Source GLB
+	# longitudinal axis is +X; these coordinates are shared with the studio.
+	for node_name in ["BODY_Shell_Hero", "CABIN_Roof_Shell"]:
+		var body_part := model.find_child(node_name, true, false) as MeshInstance3D
+		if body_part == null or body_part.mesh == null:
+			continue
+		var source_mesh := body_part.mesh
+		var sculpted_mesh := ArrayMesh.new()
+		for surface_index in range(source_mesh.get_surface_count()):
+			var arrays := source_mesh.surface_get_arrays(surface_index)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			if vertices.is_empty():
+				continue
+			var sculpted := PackedVector3Array()
+			sculpted.resize(vertices.size())
+			for vertex_index in range(vertices.size()):
+				var point := vertices[vertex_index]
+				var longitudinal := clampf((absf(point.x) - 0.48) / 1.98, 0.0, 1.0)
+				var taper := longitudinal * longitudinal * (3.0 - 2.0 * longitudinal)
+				var end_taper := 0.19 if point.x > 0.0 else 0.115
+				var width_factor := 1.0 - end_taper * taper
+				var front_haunch := exp(-pow((point.x - 1.34) / 0.38, 2.0))
+				var rear_haunch := exp(-pow((point.x + 1.34) / 0.42, 2.0))
+				width_factor += 0.075 * front_haunch + 0.085 * rear_haunch
+				var upper_ratio := clampf((point.y - 0.62) / 0.78, 0.0, 1.0)
+				width_factor *= 1.0 - 0.075 * upper_ratio * upper_ratio
+				point.z *= width_factor
+				if node_name == "BODY_Shell_Hero":
+					var nose_drop := 0.065 * smoothstep(0.78, 2.42, point.x)
+					var tail_drop := 0.025 * smoothstep(0.85, 2.42, -point.x)
+					point.y -= (nose_drop + tail_drop) * clampf((point.y - 0.64) / 0.30, 0.0, 1.0)
+				else:
+					point.y -= 0.035 * clampf((point.y - 1.12) / 0.31, 0.0, 1.0)
+				sculpted[vertex_index] = point
+			arrays[Mesh.ARRAY_VERTEX] = sculpted
+			sculpted_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), arrays)
+			var source_material := source_mesh.surface_get_material(surface_index)
+			if source_material != null:
+				sculpted_mesh.surface_set_material(sculpted_mesh.get_surface_count() - 1, source_material)
+		if sculpted_mesh.get_surface_count() > 0:
+			body_part.mesh = sculpted_mesh
+
 func _build_car() -> void:
 	inspection_root = Node3D.new()
-	inspection_root.name = "ASTRION_SPECTRAL_GT_RS_360"
-	add_child(inspection_root)
+	inspection_root.name = "ASTRION_INFERNO_R_360"
+	turntable_root.add_child(inspection_root)
 	var model := _load_vehicle_model()
 	if model == null:
 		return
 	model.name = "Spectral_GT_RS_Model"
 	model.rotation.y = PI * 0.5
+	_sculpt_studio_body_surfaces(model)
 	inspection_root.add_child(model)
 	_tune_paint(model)
 	_tune_signature_details(model)
@@ -207,40 +256,68 @@ func _build_car() -> void:
 	right_door_ctrl = model.find_child("DOOR_R_CTRL", true, false) as Node3D
 	hood_service_ctrl = model.find_child("HOOD_SERVICE_CTRL", true, false) as Node3D
 	_center_model(model)
+	_build_inferno_exhaust_details(model)
 	_build_inferno_signature_package()
 	model_loaded = true
 
 func _build_inferno_exhaust_details(model: Node3D) -> void:
-	var titanium := StandardMaterial3D.new()
-	titanium.albedo_color = Color(0.34, 0.39, 0.46)
-	titanium.metallic = 0.94
-	titanium.roughness = 0.2
-	var ceramic := StandardMaterial3D.new()
-	ceramic.albedo_color = Color(0.008, 0.01, 0.014)
-	ceramic.metallic = 0.35
-	ceramic.roughness = 0.32
-	var hot_edge := StandardMaterial3D.new()
-	hot_edge.albedo_color = Color(0.72, 0.018, 0.035)
-	hot_edge.metallic = 0.68
-	hot_edge.roughness = 0.22
-	for side in [-1.0, 1.0]:
-		for detail in [
-			{"name": "ASTRIONInfernoRTitaniumExhaust", "radius": 0.17, "height": 0.28, "z": 2.08, "material": titanium},
-			{"name": "ASTRIONInfernoRExhaustCeramicThroat", "radius": 0.112, "height": 0.286, "z": 2.105, "material": ceramic},
-			{"name": "ASTRIONInfernoRExhaustRedInnerRing", "radius": 0.116, "height": 0.018, "z": 2.225, "material": hot_edge}
-		]:
-			var outlet := MeshInstance3D.new()
-			outlet.name = detail["name"]
-			var mesh := CylinderMesh.new()
-			mesh.top_radius = detail["radius"]
-			mesh.bottom_radius = detail["radius"]
-			mesh.height = detail["height"]
-			mesh.radial_segments = 16
-			outlet.mesh = mesh
-			outlet.rotation.x = PI * 0.5
-			outlet.position = Vector3(side * 0.55, 0.055, detail["z"])
-			outlet.material_override = detail["material"]
-			model.add_child(outlet)
+	# Build each outlet explicitly so the studio's actual GLTF model owns the
+	# same twin titanium/ceramic/red-ring exhaust package as the race car.
+	var titanium_material := StandardMaterial3D.new()
+	titanium_material.albedo_color = Color(0.34, 0.39, 0.46)
+	titanium_material.metallic = 0.94
+	titanium_material.roughness = 0.2
+	var ceramic_material := StandardMaterial3D.new()
+	ceramic_material.albedo_color = Color(0.008, 0.01, 0.014)
+	ceramic_material.metallic = 0.35
+	ceramic_material.roughness = 0.32
+	var red_ring_material := StandardMaterial3D.new()
+	red_ring_material.albedo_color = Color(0.72, 0.018, 0.035)
+	red_ring_material.metallic = 0.68
+	red_ring_material.roughness = 0.22
+
+	for side_index in range(2):
+		var side := -1.0 if side_index == 0 else 1.0
+		var suffix := "_L" if side_index == 0 else "_R"
+
+		var titanium_outlet := MeshInstance3D.new()
+		titanium_outlet.name = "ASTRIONInfernoRTitaniumExhaust" + suffix
+		var titanium_mesh := CylinderMesh.new()
+		titanium_mesh.top_radius = 0.17
+		titanium_mesh.bottom_radius = 0.17
+		titanium_mesh.height = 0.28
+		titanium_mesh.radial_segments = 24
+		titanium_outlet.mesh = titanium_mesh
+		titanium_outlet.rotation.z = PI * 0.5
+		titanium_outlet.position = Vector3(-2.08, 0.055, side * 0.55)
+		titanium_outlet.material_override = titanium_material
+		model.add_child(titanium_outlet)
+
+		var ceramic_throat := MeshInstance3D.new()
+		ceramic_throat.name = "ASTRIONInfernoRExhaustCeramicThroat" + suffix
+		var ceramic_mesh := CylinderMesh.new()
+		ceramic_mesh.top_radius = 0.112
+		ceramic_mesh.bottom_radius = 0.112
+		ceramic_mesh.height = 0.286
+		ceramic_mesh.radial_segments = 24
+		ceramic_throat.mesh = ceramic_mesh
+		ceramic_throat.rotation.z = PI * 0.5
+		ceramic_throat.position = Vector3(-2.105, 0.055, side * 0.55)
+		ceramic_throat.material_override = ceramic_material
+		model.add_child(ceramic_throat)
+
+		var red_inner_ring := MeshInstance3D.new()
+		red_inner_ring.name = "ASTRIONInfernoRExhaustRedInnerRing" + suffix
+		var ring_mesh := CylinderMesh.new()
+		ring_mesh.top_radius = 0.116
+		ring_mesh.bottom_radius = 0.116
+		ring_mesh.height = 0.018
+		ring_mesh.radial_segments = 24
+		red_inner_ring.mesh = ring_mesh
+		red_inner_ring.rotation.z = PI * 0.5
+		red_inner_ring.position = Vector3(-2.225, 0.055, side * 0.55)
+		red_inner_ring.material_override = red_ring_material
+		model.add_child(red_inner_ring)
 
 func _tune_paint(model: Node3D) -> void:
 	for node in model.find_children("*", "MeshInstance3D", true, false):
@@ -508,14 +585,14 @@ func _build_interface() -> void:
 	layer.add_child(title)
 
 	status_label = Label.new()
-	status_label.text = ("INFERNO RED  •  %d RED PARTS  •  %d CARBON AERO" % [paint_surfaces_tuned, aero_surfaces_tuned]) if model_loaded and paint_surfaces_tuned > 0 else ("MODEL LOADED  •  PAINT SLOT NOT FOUND" if model_loaded else "MODEL LOAD FAILED  •  CHECK VEHICLE ASSET")
+	status_label.text = ("INFERNO R EVO  •  %d PAINT SURFACES  •  %d CARBON AERO" % [paint_surfaces_tuned, aero_surfaces_tuned]) if model_loaded and paint_surfaces_tuned > 0 else ("MODEL LOADED  •  PAINT SLOT NOT FOUND" if model_loaded else "MODEL LOAD FAILED  •  CHECK VEHICLE ASSET")
 	status_label.position = Vector2(26.0, 51.0)
 	status_label.add_theme_font_size_override("font_size", 12)
 	status_label.add_theme_color_override("font_color", Color(1.0, 0.24, 0.30))
 	layer.add_child(status_label)
 
 	auto_button = Button.new()
-	auto_button.text = "AUTO ROTATE"
+	auto_button.text = "STOP ROTATION"
 	auto_button.position = Vector2(24.0, 92.0)
 	auto_button.custom_minimum_size = Vector2(132.0, 42.0)
 	auto_button.pressed.connect(_toggle_auto_rotate)
@@ -526,10 +603,11 @@ func _build_interface() -> void:
 	showcase_button.position = Vector2(focus_x, 20.0)
 	showcase_button.custom_minimum_size = Vector2(150.0, 42.0)
 	showcase_button.pressed.connect(_toggle_showcase)
+	auto_rotate = true
 	layer.add_child(showcase_button)
 
 	var back_button := Button.new()
-	back_button.text = "BACK TO RACE"
+	back_button.text = "RACE  ▶"
 	back_button.position = Vector2(24.0, 144.0)
 	back_button.custom_minimum_size = Vector2(132.0, 42.0)
 	back_button.pressed.connect(_return_to_race)
@@ -850,7 +928,8 @@ func _process(delta: float) -> void:
 	if showcase_active:
 		_update_camera()
 	elif auto_rotate and not dragging:
-		yaw = fposmod(yaw + delta * 0.24, TAU)
+		if turntable_root != null:
+			turntable_root.rotate_y(delta * 0.20)
 		_update_camera()
 	elif not dragging and orbit_velocity.length_squared() > 0.00001:
 		yaw = fposmod(yaw + orbit_velocity.x * delta, TAU)

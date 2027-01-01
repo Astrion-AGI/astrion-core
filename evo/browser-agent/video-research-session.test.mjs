@@ -95,6 +95,45 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
 });
 
 
+test("preserves sparse Groq frame observations and automotive evidence for LBD ingestion", () => {
+  const videoUrl = "https://www.dailymotion.com/video/xbxj4de";
+  const frames = Array.from({ length: 6 }, (_, index) => ({
+    videoUrl, videoTitle: "Asphalt Legends reference", timeSeconds: 2 + index * 2,
+    width: 360, height: 640, sha256: String(index + 1).repeat(64)
+  }));
+  const selectedHash = frames[4].sha256;
+  const lecture = buildFrameLecture({
+    videos: [{ url: videoUrl, title: "Asphalt Legends reference", frameTimestamps: frames.map(frame => frame.timeSeconds) }],
+    frames,
+    analysis: {
+      status: "analyzed",
+      mode: "frames_only_groq_sampled",
+      analysis: {
+        visualObservations: ["A red performance car rotates through the corner."],
+        visualObservationFrameIndexes: [4],
+        automotiveObservations: [{
+          frameTimestampSeconds: frames[4].timeSeconds,
+          frameSha256: selectedHash,
+          category: "body_dynamics",
+          statement: "The car shows visible rotation through the corner.",
+          evidenceType: "ai_visual_interpretation",
+          confidence: 0.72,
+          measurements: [],
+          unknowns: ["Exact yaw angle", "Tire slip angle"]
+        }]
+      }
+    }
+  });
+  assert.equal(lecture.status, "partial");
+  assert.equal(lecture.frameCount, 6);
+  assert.equal(lecture.analyzedFrameCount, 1);
+  assert.equal(lecture.entries[4].status, "analyzed");
+  assert.match(lecture.entries[4].observation, /red performance car/);
+  assert.equal(lecture.entries[0].status, "not_individually_verified");
+  assert.equal(lecture.automotiveObservations.length, 1);
+  assert.equal(lecture.automotiveObservations[0].frameSha256, selectedHash);
+});
+
 test("builds a user-screen-capture lecture with capture offsets and claimed source provenance", () => {
   const videoUrl = "https://www.youtube.com/watch?v=abcDEF12345";
   const frames = [{
