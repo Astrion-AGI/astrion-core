@@ -3,6 +3,7 @@ import { validateCodeTask, validateCodeBranch } from "./write-policy.mjs";
 import { transitionEngineeringTask } from "./engineering-orchestrator.mjs";
 import { createAutonomyMission, evaluateAutonomyAction } from "./autonomy-kernel.mjs";
 import { isVilforgeEngineeringTask, updateVilforgeContinuumForTask, assertVilforgeContinuumIntegrity, getVilforgeVIEEvidencePackage } from "./vilforge-continuum.mjs";
+import { assertVilforgeQuadraReview } from "./vilforge-quadra.mjs";
 
 const MAX_TEST_OUTPUT_BYTES = 24_000;
 const MAX_TEST_SUITES = 4;
@@ -339,6 +340,7 @@ export async function executeApprovedEngineeringTask({
     throw new Error("Only an owner-approved task in executing state can enter hosted execution.");
   }
 
+  if (isVilforgeEngineeringTask(task)) assertVilforgeQuadraReview(task);
   const proposal = validateCodeTask(task.proposal);
   const approval = approvalFor(task);
   const mission = taskMission(task);
