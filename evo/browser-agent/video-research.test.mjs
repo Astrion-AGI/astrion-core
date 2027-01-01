@@ -297,7 +297,7 @@ test("local Ollama samples spaced frames through single-image requests and binds
   assert.equal(result.mode, "frames_only_ollama_sampled");
   assert.equal(requests.length, 3);
   assert.ok(requests.every(request => request.url === "http://127.0.0.1:11434/api/chat"));
-  assert.ok(requests.every(request => request.payload.model === "qwen2.5vl:3b"));
+  assert.ok(requests.every(request => request.payload.model === "gemma3:4b"));
   assert.ok(requests.every(request => request.payload.messages[0].images.length === 1));
   assert.ok(requests.every(request => /visualObservations must contain exactly one observation for this image, formatted as two numbered component statements/.test(request.payload.messages[0].content)));
   assert.match(requests[2].payload.messages[0].content, /SHA-256 666666/);
@@ -324,7 +324,7 @@ test("local VIE gives each INFERNO game camera an angle-specific inspection brie
     frames,
     env: {
       ASTRION_OLLAMA_LOCAL_CONFIRMED: "true",
-      ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:3b",
+      ASTRION_OLLAMA_VISION_MODEL: "gemma3:4b",
       ASTRION_OLLAMA_SAMPLE_COUNT: "3"
     },
     fetchImpl: async (_url, options) => {
@@ -620,7 +620,7 @@ test("local Ollama vision returns frame-linked automotive evidence without an ex
     env: {
       ASTRION_OLLAMA_LOCAL_CONFIRMED: "true",
       ASTRION_OLLAMA_BASE_URL: "http://127.0.0.1:11434",
-      ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:3b"
+      ASTRION_OLLAMA_VISION_MODEL: "gemma3:4b"
     },
     fetchImpl: async (_url, options) => {
       requestPayload = JSON.parse(options.body);
@@ -652,7 +652,7 @@ test("local Ollama vision returns frame-linked automotive evidence without an ex
   assert.deepEqual(result.visualObservationFrameIndexes, [0]);
   assert.equal(requestPayload.messages[0].images.length, 1);
   assert.match(requestPayload.messages[0].content, /SHA-256/);
-  assert.equal(requestPayload.model, "qwen2.5vl:3b");
+  assert.equal(requestPayload.model, "gemma3:4b");
 });
 
 test("Groq vision requires explicit free-tier confirmation and never sends frames otherwise", async () => {
