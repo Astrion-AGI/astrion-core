@@ -377,7 +377,7 @@ func _run_regressions() -> void:
 			var shell_mesh := refined_shell.mesh as ArrayMesh
 			var shell_triangle_count := 0
 			for surface_index in range(shell_mesh.get_surface_count()):
-				var shell_arrays := shell_mesh.surface_get_surface_arrays(surface_index)
+				var shell_arrays := shell_mesh.surface_surface_get_arrays(surface_index)
 				var shell_vertices: PackedVector3Array = shell_arrays[Mesh.ARRAY_VERTEX]
 				var shell_indices: PackedInt32Array = shell_arrays[Mesh.ARRAY_INDEX]
 				var shell_normals: PackedVector3Array = shell_arrays[Mesh.ARRAY_NORMAL]
