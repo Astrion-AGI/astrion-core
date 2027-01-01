@@ -40,7 +40,7 @@ static func import_lecture(lecture: Dictionary) -> Dictionary:
 			"height": int(entry.get("height", 0))
 		}
 		var record := _base_record(source_url, str(entry.get("videoTitle", "")), timestamp_kind, float(raw_timestamp), "visual")
-		record["recordId"] = _stable_id(source_url, timestamp_kind, float(entry.get("timestampSeconds", -1.0)), frame_hash)
+		record["recordId"] = _stable_id(source_url, timestamp_kind, float(raw_timestamp), frame_hash)
 		record["frame"] = frame
 		record["observation"] = {
 			"category": "other",
