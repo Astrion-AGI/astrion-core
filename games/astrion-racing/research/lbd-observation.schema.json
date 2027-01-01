@@ -1,0 +1,344 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astrion-agi.github.io/schemas/lbd-observation.schema.json",
+  "title": "ASTRION LBD Automotive Observation",
+  "description": "One small, provenance-preserving observation extracted from a VIE automotive video lecture.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "recordId",
+    "source",
+    "timestamp",
+    "observation",
+    "review"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "recordId": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "title",
+        "platform",
+        "captureMode"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "videoId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "captureMode": {
+          "enum": [
+            "automated_public_playback",
+            "owner_screen_share",
+            "transcript_only",
+            "other_permitted_capture"
+          ]
+        },
+        "capturedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "timestamp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "valueSeconds",
+        "kind"
+      ],
+      "properties": {
+        "valueSeconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "kind": {
+          "enum": [
+            "player_time",
+            "capture_offset",
+            "transcript_time"
+          ]
+        },
+        "playbackAdvancementVerified": {
+          "type": "boolean"
+        }
+      }
+    },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sha256",
+        "mimeType",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "mimeType": {
+          "enum": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 16384
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 16384
+        }
+      }
+    },
+    "vehicle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "make": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "year": {
+          "type": "integer",
+          "minimum": 1886,
+          "maximum": 2100
+        },
+        "class": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "identityConfidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maneuver": {
+          "enum": [
+            "straight",
+            "braking",
+            "corner_entry",
+            "corner_apex",
+            "corner_exit",
+            "acceleration",
+            "drift",
+            "jump",
+            "collision",
+            "pit",
+            "static_inspection",
+            "unknown"
+          ]
+        },
+        "surface": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "weather": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "cameraView": {
+          "enum": [
+            "onboard",
+            "chase",
+            "trackside",
+            "pit",
+            "studio",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "statement",
+        "evidenceType",
+        "confidence"
+      ],
+      "properties": {
+        "category": {
+          "enum": [
+            "vehicle_identity",
+            "body_configuration",
+            "aero_configuration",
+            "wheel_tire",
+            "braking",
+            "steering",
+            "suspension_response",
+            "body_dynamics",
+            "powertrain_cue",
+            "driver_behavior",
+            "track_context",
+            "other"
+          ]
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "evidenceType": {
+          "enum": [
+            "directly_observed",
+            "inferred_hypothesis",
+            "transcript_claim"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "measurements": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "metric",
+              "value",
+              "unit",
+              "method"
+            ],
+            "properties": {
+              "metric": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "method": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "uncertainty": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "unknowns": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      }
+    },
+    "transcript": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "source": {
+          "enum": [
+            "platform_caption",
+            "provided_transcript",
+            "speech_recognition",
+            "none"
+          ]
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "notes"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "pending",
+            "accepted",
+            "rejected",
+            "blocked_no_evidence"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "frame"
+        ]
+      },
+      "then": {
+        "required": [
+          "frame"
+        ]
+      }
+    }
+  ]
+}
