@@ -138,7 +138,11 @@ test("persists CONTINUUM VIE/LBD/FORGE/validation/review gates for INFERNO R car
   const store = createStore(task);
   const result = await executeApprovedEngineeringTask({
     stored: { snapshot: task, revision: task.revision },
-    store, workspace,
+    store,
+    workspace: {
+      async createWorkspaceTask(args) { return { changedFiles: args.task.files.map(file => file.path), diffStat: "1 file changed" }; },
+      async removeWorkspaceTask({ taskId }) { return { removed: true, taskId }; }
+    },
     runTests: async ({ suite }) => ({ suite, passed: true, durationMs: 12, output: "ok", ...sandboxEvidence }),
     baseSha: "a".repeat(40), now,
     nonceFactory: () => "a".repeat(32)
