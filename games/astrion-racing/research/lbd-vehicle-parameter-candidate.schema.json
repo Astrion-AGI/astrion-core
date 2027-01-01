@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astrion-agi.github.io/schemas/lbd-vehicle-parameter-candidate.schema.json",
+  "title": "ASTRION LBD Vehicle Parameter Candidate",
+  "description": "An auditable proposed vehicle-parameter value derived from accepted Little Big Data records.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "candidateId",
+    "parameter",
+    "candidateValue",
+    "unit",
+    "evidenceRecordIds",
+    "evidenceBasis",
+    "uncertainty",
+    "status"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "candidateId": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "parameter": {
+      "type": "string",
+      "enum": [
+        "mass",
+        "yaw_inertia",
+        "wheelbase",
+        "front_axle",
+        "rear_axle",
+        "front_cornering_stiffness",
+        "rear_cornering_stiffness",
+        "friction_coefficient",
+        "max_engine_force",
+        "max_brake_force",
+        "drag_coefficient",
+        "max_speed",
+        "max_steering_angle",
+        "high_speed_steering_scale",
+        "drift_rear_grip",
+        "front_brake_bias",
+        "other"
+      ]
+    },
+    "candidateValue": {
+      "type": "number"
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "baselineValue": {
+      "type": "number"
+    },
+    "evidenceRecordIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 128
+      }
+    },
+    "evidenceBasis": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3000
+    },
+    "estimationMethod": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "uncertainty": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "value"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "standard_deviation",
+            "confidence_interval_half_width",
+            "bounded_range",
+            "qualitative",
+            "unknown"
+          ]
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "lowerBound": {
+          "type": "number"
+        },
+        "upperBound": {
+          "type": "number"
+        }
+      }
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "simulatorMapping": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "status": {
+      "enum": [
+        "proposed",
+        "needs_more_evidence",
+        "simulation_passed",
+        "simulation_failed",
+        "accepted_for_game",
+        "rejected"
+      ]
+    },
+    "validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "baselineRunId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "candidateRunId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "regressionsPassed": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      }
+    }
+  }
+}
