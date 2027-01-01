@@ -564,6 +564,7 @@ async function analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalS
     visualObservations: batchResults.flatMap(item => item.visualObservations),
     visualObservationFrameIndexes: batchResults.flatMap(item => item.visualObservationFrameIndexes),
     gameplayObservations: batchResults.flatMap(item => item.gameplayObservations).slice(0, 8),
+    automotiveObservations: batchResults.flatMap(item => item.automotiveObservations).slice(0, 8),
     hypotheses: batchResults.flatMap(item => item.hypotheses).slice(0, 8),
     originalDesignLessons: batchResults.flatMap(item => item.originalDesignLessons).slice(0, 8),
     experimentProposals: batchResults.flatMap(item => item.experimentProposals).slice(0, 8),
