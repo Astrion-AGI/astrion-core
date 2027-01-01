@@ -159,7 +159,7 @@ async function saveTransition(store, task, to, message, evidence, revision, at) 
         details: vieEvidence
       });
     }
-    if (next.vilforgeContinuum?.stages?.LBD?.status !== "completed" && Array.isArray(next.plan) && next.plan.length > 0 &&
+    if (next.vilforgeContinuum?.stages?.LBD?.artifactHash !== next.proposalHash && Array.isArray(next.plan) && next.plan.length > 0 &&
         approvalFor(next) && /^[a-f0-9]{64}$/i.test(next.proposalHash || "")) {
       stageUpdates.push({
         type: "lbd_design_bound", stage: "LBD", status: "completed",
@@ -172,6 +172,23 @@ async function saveTransition(store, task, to, message, evidence, revision, at) 
       });
     }
     if (hosted?.status === "execution_started") {
+      stageUpdates.push(
+        {
+          type: "validation_reset_for_task", stage: "VALIDATION", status: "pending",
+          sourceCommit: hosted.baseSha || baseSha,
+          details: { taskId: next.taskId, reason: "A new approved FORGE attempt requires fresh regression evidence." }
+        },
+        {
+          type: "rendered_inspection_reset_for_task", stage: "RENDERED_INSPECTION", status: "pending",
+          sourceCommit: hosted.baseSha || baseSha,
+          details: { taskId: next.taskId, freshDesktopAndMobileCapturesRequired: true }
+        },
+        {
+          type: "independent_review_reset_for_task", stage: "INDEPENDENT_REVIEW", status: "pending",
+          sourceCommit: hosted.baseSha || baseSha,
+          details: { taskId: next.taskId, previousReviewDoesNotCarryForward: true }
+        }
+      );
       stageUpdates.push({
         type: "forge_execution_started", stage: "FORGE", status: "in_progress",
         artifactHash: next.proposalHash, sourceCommit: hosted.baseSha || baseSha,
