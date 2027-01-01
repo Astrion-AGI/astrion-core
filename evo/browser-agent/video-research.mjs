@@ -717,7 +717,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
       });
     } catch (error) {
       const reason = String(error?.cause?.code || error?.message || "network error")
-        .replace(/[\\r\\n\\t]+/g, " ").slice(0, 160);
+        .replace(/[\r\n\t]+/g, " ").slice(0, 160);
       sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": local Ollama request failed (" + reason + ").");
       continue;
     }
