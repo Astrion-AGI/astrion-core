@@ -347,6 +347,8 @@ test("local VIE gives each INFERNO game camera an angle-specific inspection brie
   assert.match(requests[1].messages[0].content, /true SIDE PROFILE inspection view/);
   assert.match(requests[1].messages[0].content, /Do NOT say the front faces the camera/);
   assert.match(requests[2].messages[0].content, /REAR THREE-QUARTER view/);
+  assert.ok(result.analysis.visualObservations[0].startsWith("1. "));
+  assert.ok(result.analysis.visualObservations[0].includes("2. "));
 });
 
 test("local Moondream uses two bounded, provenance-bound automotive samples", async () => {
