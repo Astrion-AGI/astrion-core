@@ -299,7 +299,7 @@ test("local Ollama samples spaced frames through single-image requests and binds
   assert.ok(requests.every(request => request.url === "http://127.0.0.1:11434/api/chat"));
   assert.ok(requests.every(request => request.payload.model === "gemma3:4b"));
   assert.ok(requests.every(request => request.payload.messages[0].images.length === 1));
-  assert.ok(requests.every(request => /Return only one valid JSON object/.test(request.payload.messages[0].content)));
+  assert.ok(requests.every(request => /Return exactly one compact valid JSON object/.test(request.payload.messages[0].content)));
   assert.match(requests[2].payload.messages[0].content, /SHA-256 666666/);
   assert.deepEqual(result.visualObservationFrameIndexes, [0, 2, 5]);
   assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0, 2, 5]);
@@ -480,7 +480,7 @@ test("local Ollama extracts a valid JSON object wrapped in model commentary or M
   });
   assert.equal(result.status, "analyzed");
   assert.equal(result.provider, "ollama_local");
-  assert.match(JSON.parse(requestBody).messages[0].content, /Return only one valid JSON object/);
+  assert.match(JSON.parse(requestBody).messages[0].content, /Return exactly one compact valid JSON object/);
   assert.deepEqual(result.analysis.visualObservations, ["A race car is visible on a paved circuit."]);
 });
 
