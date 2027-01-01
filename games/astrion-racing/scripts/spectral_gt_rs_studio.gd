@@ -8,6 +8,7 @@ const MODEL_PART_PREFIX := "res://assets/vehicles/spectral_gt_rs_game_ready.part
 const MODEL_PART_SUFFIX := ".b64"
 
 var inspection_root: Node3D
+var turntable_root: Node3D
 var camera: Camera3D
 var default_camera_target := Vector3(0.0, 0.25, 0.0)
 var camera_target := Vector3(0.0, 0.25, 0.0)
@@ -49,6 +50,9 @@ const HOOD_OPEN_ANGLE := 0.61
 
 func _ready() -> void:
 	_build_environment()
+	turntable_root = Node3D.new()
+	turntable_root.name = "INFERNO_360_ROTATING_TURNTABLE"
+	add_child(turntable_root)
 	_build_stage()
 	_build_car()
 	_build_camera()
@@ -135,7 +139,7 @@ func _build_stage() -> void:
 	plinth_material.roughness = 0.24
 	plinth.material_override = plinth_material
 	plinth.position.y = -0.045
-	add_child(plinth)
+	turntable_root.add_child(plinth)
 
 	var accent_ring := MeshInstance3D.new()
 	accent_ring.name = "Inferno_Stage_Accent_Ring"
@@ -154,7 +158,7 @@ func _build_stage() -> void:
 	ring_material.roughness = 0.22
 	accent_ring.material_override = ring_material
 	accent_ring.position.y = 0.045
-	add_child(accent_ring)
+	turntable_root.add_child(accent_ring)
 
 func _load_vehicle_model() -> Node3D:
 	var encoded := ""
@@ -223,8 +227,8 @@ func _sculpt_studio_body_surfaces(model: Node3D) -> void:
 
 func _build_car() -> void:
 	inspection_root = Node3D.new()
-	inspection_root.name = "ASTRION_SPECTRAL_GT_RS_360"
-	add_child(inspection_root)
+	inspection_root.name = "ASTRION_INFERNO_R_360"
+	turntable_root.add_child(inspection_root)
 	var model := _load_vehicle_model()
 	if model == null:
 		return
@@ -581,14 +585,14 @@ func _build_interface() -> void:
 	layer.add_child(title)
 
 	status_label = Label.new()
-	status_label.text = ("INFERNO RED  •  %d RED PARTS  •  %d CARBON AERO" % [paint_surfaces_tuned, aero_surfaces_tuned]) if model_loaded and paint_surfaces_tuned > 0 else ("MODEL LOADED  •  PAINT SLOT NOT FOUND" if model_loaded else "MODEL LOAD FAILED  •  CHECK VEHICLE ASSET")
+	status_label.text = ("INFERNO R EVO  •  %d PAINT SURFACES  •  %d CARBON AERO" % [paint_surfaces_tuned, aero_surfaces_tuned]) if model_loaded and paint_surfaces_tuned > 0 else ("MODEL LOADED  •  PAINT SLOT NOT FOUND" if model_loaded else "MODEL LOAD FAILED  •  CHECK VEHICLE ASSET")
 	status_label.position = Vector2(26.0, 51.0)
 	status_label.add_theme_font_size_override("font_size", 12)
 	status_label.add_theme_color_override("font_color", Color(1.0, 0.24, 0.30))
 	layer.add_child(status_label)
 
 	auto_button = Button.new()
-	auto_button.text = "AUTO ROTATE"
+	auto_button.text = "STOP ROTATION"
 	auto_button.position = Vector2(24.0, 92.0)
 	auto_button.custom_minimum_size = Vector2(132.0, 42.0)
 	auto_button.pressed.connect(_toggle_auto_rotate)
@@ -599,10 +603,11 @@ func _build_interface() -> void:
 	showcase_button.position = Vector2(focus_x, 20.0)
 	showcase_button.custom_minimum_size = Vector2(150.0, 42.0)
 	showcase_button.pressed.connect(_toggle_showcase)
+	auto_rotate = true
 	layer.add_child(showcase_button)
 
 	var back_button := Button.new()
-	back_button.text = "BACK TO RACE"
+	back_button.text = "RACE  ▶"
 	back_button.position = Vector2(24.0, 144.0)
 	back_button.custom_minimum_size = Vector2(132.0, 42.0)
 	back_button.pressed.connect(_return_to_race)
@@ -923,7 +928,8 @@ func _process(delta: float) -> void:
 	if showcase_active:
 		_update_camera()
 	elif auto_rotate and not dragging:
-		yaw = fposmod(yaw + delta * 0.24, TAU)
+		if turntable_root != null:
+			turntable_root.rotate_y(delta * 0.20)
 		_update_camera()
 	elif not dragging and orbit_velocity.length_squared() > 0.00001:
 		yaw = fposmod(yaw + orbit_velocity.x * delta, TAU)
