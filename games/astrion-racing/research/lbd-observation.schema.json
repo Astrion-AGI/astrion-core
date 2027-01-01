@@ -186,6 +186,14 @@
             "trackside",
             "pit",
             "studio",
+            "gameplay_chase",
+            "front",
+            "front_three_quarter",
+            "side",
+            "opposite_side",
+            "rear_three_quarter",
+            "rear",
+            "top",
             "unknown"
           ]
         }
