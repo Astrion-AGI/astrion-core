@@ -37,6 +37,9 @@ func _run_simulation() -> void:
 	_assert(is_zero_approx(RacingAudio.calculate_tire_scrub_mix(40.0, 0.0, true)) and RacingAudio.calculate_tire_scrub_mix(40.0, 4.0, true) > 0.0, "Tire scrub audio must scale with actual lateral slip during a high-speed drift.")
 	_assert(RacingMain.resolve_auto_quality_for_platform(true) == 2, "Android Auto quality must start on Balanced rather than the reduced Performance preset.")
 	_assert(RacingMain.resolve_auto_quality_for_platform(false) == 2, "Desktop Auto quality must retain the Balanced baseline.")
+	_assert(not RacingMain.should_enable_directional_shadows(true, true, 3), "Android must remain shadowless even at Ultra quality.")
+	_assert(RacingMain.should_enable_directional_shadows(false, true, 2), "Desktop Forward+ Balanced quality may use directional shadows.")
+	_assert(not RacingMain.should_enable_directional_shadows(false, false, 3), "Desktop Compatibility rendering must remain shadowless.")
 	_assert(is_equal_approx(RacingMain.calculate_camera_lookahead(0.0, false), 9.0), "The chase camera must retain a stable baseline road preview at rest.")
 	_assert(RacingMain.calculate_camera_lookahead(75.0, false) > RacingMain.calculate_camera_lookahead(20.0, false), "The chase camera must reveal more road as vehicle speed rises.")
 	_assert(RacingMain.calculate_camera_lookahead(75.0, true) > RacingMain.calculate_camera_lookahead(75.0, false), "Nitro must extend the chase camera horizon for high-speed visibility.")
@@ -408,7 +411,10 @@ func _run_simulation() -> void:
 	_assert(ai_splitters == 1 and ai_side_skirts == 2, "Every AI car must include a front splitter and paired side skirts.")
 	_assert(race.speed_label != null and race.lap_label != null, "Race HUD must be constructed.")
 	_assert(race.world_environment != null and race.sun != null, "World lighting must be constructed.")
-	_assert(race.world_environment.ambient_light_energy >= 0.55 and (race.is_desktop_forward or not race.sun.shadow_enabled), "The night circuit must retain readable ambient fill while keeping mobile shadow rendering disabled.")
+	_assert(race.world_environment.ambient_light_energy >= 0.55, "The night circuit must retain readable ambient fill.")
+	var test_is_android := OS.get_name() == "Android"
+	var test_is_desktop_forward := not test_is_android and RenderingServer.get_current_rendering_method() == "forward_plus"
+	_assert(race.sun.shadow_enabled == RacingMain.should_enable_directional_shadows(test_is_android, test_is_desktop_forward, RacingMain.resolve_auto_quality_for_platform(test_is_android)), "Runtime directional shadows must match the desktop Forward+/mobile quality policy.")
 	var city := race.find_child("ASTRIONCityBuildings", true, false) as MultiMeshInstance3D
 	var warm_windows := race.find_child("CityWindowsWarm", true, false) as MultiMeshInstance3D
 	var cool_windows := race.find_child("CityWindowsCool", true, false) as MultiMeshInstance3D
