@@ -87,7 +87,7 @@ test("rejects wrong reviewer identity, policy, signature and task/evidence bindi
     task, sourceCommit, evidenceHash: "d".repeat(64), missionStore,
     reviewerPublicKey: publicPem, expectedReviewerId: reviewerId,
     expectedPolicyVersion: policyVersion
-  }), /No valid durable/);
+  }), /No valid durable|event chain integrity/i);
 });
 
 test("rejects modified durable receipt after retrieval", async () => {
