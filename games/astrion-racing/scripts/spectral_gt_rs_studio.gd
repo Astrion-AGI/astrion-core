@@ -398,6 +398,23 @@ func _tune_signature_details(model: Node3D) -> void:
 	carbon_aero_material.clearcoat_enabled = true
 	carbon_aero_material.clearcoat = 0.38
 	carbon_aero_material.clearcoat_roughness = 0.34
+	# Distinct physically based finishes keep the wheel assembly readable:
+	# low-gloss rubber, satin forged alloy, and a darker ventilated rotor face.
+	var tire_rubber := StandardMaterial3D.new()
+	tire_rubber.albedo_color = Color(0.018, 0.021, 0.026)
+	tire_rubber.metallic = 0.0
+	tire_rubber.roughness = 0.92
+	var forged_alloy := StandardMaterial3D.new()
+	forged_alloy.albedo_color = Color(0.38, 0.43, 0.50)
+	forged_alloy.metallic = 0.88
+	forged_alloy.roughness = 0.27
+	forged_alloy.clearcoat_enabled = true
+	forged_alloy.clearcoat = 0.24
+	forged_alloy.clearcoat_roughness = 0.22
+	var brake_rotor := StandardMaterial3D.new()
+	brake_rotor.albedo_color = Color(0.22, 0.25, 0.29)
+	brake_rotor.metallic = 0.91
+	brake_rotor.roughness = 0.38
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance.mesh == null:
@@ -405,6 +422,12 @@ func _tune_signature_details(model: Node3D) -> void:
 		if "Brake_Caliper" in mesh_instance.name:
 			mesh_instance.material_override = caliper_material
 			paint_surfaces_tuned += 1
+		elif "Brake_Disc" in mesh_instance.name:
+			mesh_instance.material_override = brake_rotor
+		elif "Tire" in mesh_instance.name:
+			mesh_instance.material_override = tire_rubber
+		elif "Rim" in mesh_instance.name or "Wheel_Face" in mesh_instance.name:
+			mesh_instance.material_override = forged_alloy
 		elif (mesh_instance.name == "Active_Wing_Blade" or mesh_instance.name.begins_with("Wing_") or
 			mesh_instance.name.begins_with("Hood_Vent_") or mesh_instance.name in ["Front_Splitter", "Rear_Diffuser", "L_Side_Skirt", "R_Side_Skirt"]):
 			mesh_instance.material_override = carbon_aero_material
