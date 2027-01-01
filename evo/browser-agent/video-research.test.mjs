@@ -333,7 +333,7 @@ test("local VIE gives each INFERNO game camera an angle-specific inspection brie
         ok: true, status: 200,
         async json() {
           return { message: { content: JSON.stringify({
-            visualObservations: ["The visible hood and front splitter have distinct shapes and meet at the front bumper."],
+            visualObservations: ["The hood edge forms the upper contour above the front grille.", "The front splitter projects below the lower bumper edge."],
             automotiveObservations: [], gameplayObservations: [], hypotheses: [],
             originalDesignLessons: [], experimentProposals: [], tasks: []
           }) } };
