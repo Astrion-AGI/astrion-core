@@ -97,7 +97,7 @@ static func build_candidates(records: Array, baseline_values: Dictionary = {}) -
 			"candidateValue": median,
 			"unit": str(definition.unit),
 			"evidenceRecordIds": record_ids,
-			"evidenceBasis": "Median of %d accepted directly observed readings from %d independent sources; observed range %.6g to %.6g %s." % [values.size(), independent_sources.size(), lower, upper, str(definition.unit)],
+			"evidenceBasis": "Median of %d accepted directly observed readings from %d independent sources; observed range %.6f to %.6f %s." % [values.size(), independent_sources.size(), lower, upper, str(definition.unit)],
 			"estimationMethod": "Median aggregation; uncertainty is half the observed range. Measurement methods: " + ", ".join(methods.keys()),
 			"uncertainty": {
 				"kind": "bounded_range",
