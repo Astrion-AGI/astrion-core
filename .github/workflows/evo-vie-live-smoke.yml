@@ -57,6 +57,21 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Install local free vision model
+        if: github.event_name != 'workflow_dispatch'
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          if ! curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+            nohup ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          fi
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          ollama pull qwen2.5vl:3b
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Install optional public-stream tools
@@ -72,8 +87,11 @@ jobs:
           ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: ${{ github.event_name != 'workflow_dispatch' }}
           ASTRION_OPENROUTER_API_KEY: ""
           ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "false"
-          ASTRION_GROQ_API_KEY: ${{ secrets.ASTRION_GROQ_API_KEY || secrets.GROQ_API_KEY }}
-          ASTRION_GROQ_FREE_TIER_CONFIRMED: ${{ secrets.ASTRION_GROQ_FREE_TIER_CONFIRMED == 'true' && 'true' || vars.ASTRION_GROQ_FREE_TIER_CONFIRMED }}
+          ASTRION_GROQ_API_KEY: ""
+          ASTRION_GROQ_FREE_TIER_CONFIRMED: "false"
+          ASTRION_OLLAMA_BASE_URL: "http://127.0.0.1:11434"
+          ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:3b"
+          ASTRION_OLLAMA_LOCAL_CONFIRMED: "false"
           ASTRION_CLOUDFLARE_API_TOKEN: ""
           ASTRION_CLOUDFLARE_ACCOUNT_ID: ""
           ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false"
@@ -97,7 +115,7 @@ jobs:
               output_file="$(mktemp)"
               if [[ "$target" == *"/x8sue50" ]]; then
                 # Spend the single free vision call on the real GT3 onboard source.
-                if timeout 120s env ASTRION_ALLOW_FREE_VISION_PROVIDER_FAILURE=true ASTRION_GROQ_API_KEY="$ASTRION_GROQ_API_KEY" ASTRION_GROQ_FREE_TIER_CONFIRMED="$ASTRION_GROQ_FREE_TIER_CONFIRMED" ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs >"$output_file" 2>&1; then
+                if timeout 240s env ASTRION_ALLOW_FREE_VISION_PROVIDER_FAILURE=true ASTRION_GROQ_API_KEY="" ASTRION_GROQ_FREE_TIER_CONFIRMED=false ASTRION_OLLAMA_LOCAL_CONFIRMED=true ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs >"$output_file" 2>&1; then
                   cat "$output_file"
                   if grep -q "FREE VISION ANALYSIS PASSED" "$output_file"; then
                     free_vision_successes=$((free_vision_successes + 1))
@@ -114,7 +132,7 @@ jobs:
                 fi
               else
                 # Other sources prove public playback and frame capture without consuming the shared vision quota.
-                if timeout 120s env ASTRION_GROQ_API_KEY="" ASTRION_GROQ_FREE_TIER_CONFIRMED=false ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs >"$output_file" 2>&1; then
+                if timeout 120s env ASTRION_GROQ_API_KEY="" ASTRION_GROQ_FREE_TIER_CONFIRMED=false ASTRION_OLLAMA_LOCAL_CONFIRMED=false ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs >"$output_file" 2>&1; then
                   cat "$output_file"
                   echo "=== Finished VIE playback-only target: $target ==="
                 else
