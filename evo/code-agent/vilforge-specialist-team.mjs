@@ -47,7 +47,7 @@ export function createVilforgeSpecialistWorkstreams({
   context = "ASTRION INFERNO R specialist workstream coordinated by DMP through VILFORGE. VIE supplies provenance-checked observations; QUADRA reviews source-bound proposals; LBD records engineering decisions; FORGE requires exact owner approval; CONTINUUM records durable receipts; GUARDIAN remains independent and fail-closed. Do not claim a specialist is independently runnable unless its handler is registered."
 } = {}) {
   if (typeof sprintId !== "string" || !ID.test(sprintId)) throw new Error("A stable DMP sprint ID is required.");
-  if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repository)) throw new Error("Repository is invalid.");
+  if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) throw new Error("Repository is invalid.");
   if (typeof baseRef !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(baseRef) || baseRef.includes("..") || baseRef.startsWith("-")) throw new Error("Base ref is invalid.");
   if (typeof context !== "string" || !context.trim() || context.length > 2500) throw new Error("DMP context is invalid.");
   const suffix = createHash("sha256").update(sprintId, "utf8").digest("hex").slice(0, 10);
