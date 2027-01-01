@@ -110,7 +110,7 @@ test("adds durable VILFORGE checkpoints to racing tasks without altering unrelat
   assert.equal(isVilforgeEngineeringTask(task), true);
   const next = updateVilforgeContinuumForTask(task, { baseSha: sha1, at });
   assert.equal(next.vilforgeContinuum.missionId, "astrion-inferno-r");
-  assert.equal(next.vilforgeContinuum.taskId, task.taskId);
+  assert.equal(next.vilforgeContinuum.events[0].taskId, task.taskId);
   const unrelated = { ...task, objective: "Improve a website", proposal: { files: [{ path: "web/app.js" }] } };
   assert.equal(updateVilforgeContinuumForTask(unrelated, { baseSha: sha1 }), unrelated);
 });
