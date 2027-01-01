@@ -77,6 +77,8 @@ static func import_lecture(lecture: Dictionary) -> Dictionary:
 		var record := _base_record(source_url, str(entry.get("videoTitle", "")), timestamp_kind, float(raw_timestamp), "visual")
 		record["recordId"] = _stable_id(source_url, timestamp_kind, float(raw_timestamp), frame_hash)
 		record["frame"] = frame
+		var camera_view := _camera_view_from_title(str(entry.get("videoTitle", "")))
+		record["context"] = {"cameraView": camera_view}
 		record["observation"] = {
 			"category": observation_category,
 			"statement": observation_statement,
@@ -186,3 +188,19 @@ static func _host_from_url(source_url: String) -> String:
 
 static func _valid_timestamp(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value) >= 0.0
+
+
+static func _camera_view_from_title(title: String) -> String:
+	var marker := "camera angle:"
+	var marker_index := title.to_lower().find(marker)
+	if marker_index < 0:
+		return "unknown"
+	var raw_view := title.substr(marker_index + marker.length()).strip_edges().to_lower()
+	var allowed_views := [
+		"gameplay_chase", "front", "front_three_quarter", "side",
+		"opposite_side", "rear_three_quarter", "rear", "top"
+	]
+	for view in allowed_views:
+		if raw_view == view or raw_view.begins_with(view + " "):
+			return view
+	return "unknown"
