@@ -65,7 +65,7 @@ static func sculpt_body_surfaces(model: Node3D) -> void:
 			arrays[Mesh.ARRAY_VERTEX] = sculpted
 			if source_mesh.surface_get_primitive_type(surface_index) == Mesh.PRIMITIVE_TRIANGLES:
 				_orient_surface_outward(arrays)
-				sculpted_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), arrays)
+			sculpted_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), arrays)
 			var source_material := source_mesh.surface_get_material(surface_index)
 			if source_material != null:
 				sculpted_mesh.surface_set_material(sculpted_mesh.get_surface_count() - 1, source_material)
