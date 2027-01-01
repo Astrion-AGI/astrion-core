@@ -39,5 +39,8 @@ jobs:
       - name: Validate LBD observation records
         run: godot --headless --path games/astrion-racing --script res://tests/lbd_observation_validator_regression.gd
 
+      - name: Validate local LBD dataset storage
+        run: godot --headless --path games/astrion-racing --script res://tests/lbd_dataset_store_regression.gd
+
       - name: Validate VIE lecture importer
         run: godot --headless --path games/astrion-racing --script res://tests/vie_lbd_importer_regression.gd
