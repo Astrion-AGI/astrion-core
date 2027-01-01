@@ -2604,27 +2604,6 @@ func _build_spectral_brake_lights() -> void:
 		car.add_child(lamp)
 		player_brake_lights.append(lamp)
 
-func _build_spectral_nitro_flames() -> void:
-	var flame_material := _material(Color(0.12, 0.62, 1.0), 0.22)
-	flame_material.emission_enabled = true
-	flame_material.emission = Color(0.08, 0.48, 1.0)
-	flame_material.emission_energy_multiplier = 3.0
-	for x in [-0.44, 0.44]:
-		var flame := MeshInstance3D.new()
-		flame.name = "NitroFlame"
-		var flame_mesh := CylinderMesh.new()
-		flame_mesh.top_radius = 0.015
-		flame_mesh.bottom_radius = 0.16
-		flame_mesh.height = 0.72
-		flame_mesh.radial_segments = 10
-		flame.mesh = flame_mesh
-		flame.rotation_degrees.x = 90.0
-		flame.position = Vector3(x, 0.28, 2.55)
-		flame.material_override = flame_material
-		flame.visible = false
-		car.add_child(flame)
-		nitro_flames.append(flame)
-
 func _make_hypercar_canopy_mesh() -> ArrayMesh:
 	# Cross-sections shape the low windscreen, wide shoulder, roof and tapered rear.
 	var profile: Array[Vector3] = [
@@ -2732,7 +2711,6 @@ func _build_car() -> void:
 			push_error("ASTRION Spectral GT RS is missing its animated cockpit steering controller.")
 		else:
 			player_steering_wheel_rest_rotation = player_steering_wheel_control.rotation
-		_build_spectral_nitro_flames()
 		_build_vehicle_headlights()
 		_build_spectral_active_aero()
 		_build_inferno_red_signature_package()
@@ -3075,7 +3053,7 @@ func _build_inferno_r_exhaust_signature() -> void:
 		afterburner_material.emission = Color(0.08, 0.42, 1.0)
 		afterburner_material.emission_energy_multiplier = 3.2
 		var afterburner := MeshInstance3D.new()
-		afterburner.name = "ASTRIONInfernoR_NitroAfterburner"
+		afterburner.name = "ASTRIONInfernoR_NitroAfterburner_Left" if side < 0.0 else "ASTRIONInfernoR_NitroAfterburner_Right"
 		var afterburner_mesh := CylinderMesh.new()
 		afterburner_mesh.top_radius = 0.012
 		afterburner_mesh.bottom_radius = 0.105
