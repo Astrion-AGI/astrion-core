@@ -257,7 +257,17 @@ func _sculpt_studio_body_surfaces(model: Node3D) -> void:
 					point.y -= 0.035 * clampf((point.y - 1.12) / 0.31, 0.0, 1.0)
 				sculpted[vertex_index] = point
 			arrays[Mesh.ARRAY_VERTEX] = sculpted
-			sculpted_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), arrays)
+			# Vertex deformation invalidates the GLB's original normals. Rebuild
+			# smooth normals from the sculpted positions to prevent black facets
+			# and lighting seams across the hood, shoulders, and roof.
+			arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array()
+			arrays[Mesh.ARRAY_TANGENT] = PackedFloat32Array()
+			var rebuilt_surface := SurfaceTool.new()
+			rebuilt_surface.create_from_arrays(arrays, source_mesh.surface_get_primitive_type(surface_index))
+			rebuilt_surface.generate_normals()
+			var rebuilt_mesh := rebuilt_surface.commit()
+			var rebuilt_arrays := rebuilt_mesh.surface_get_arrays(0)
+			sculpted_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), rebuilt_arrays)
 			var source_material := source_mesh.surface_get_material(surface_index)
 			if source_material != null:
 				sculpted_mesh.surface_set_material(sculpted_mesh.get_surface_count() - 1, source_material)
@@ -398,6 +408,42 @@ func _tune_signature_details(model: Node3D) -> void:
 	carbon_aero_material.clearcoat_enabled = true
 	carbon_aero_material.clearcoat = 0.38
 	carbon_aero_material.clearcoat_roughness = 0.34
+	# Distinct physically based finishes keep the wheel assembly readable:
+	# low-gloss rubber, satin forged alloy, and a darker ventilated rotor face.
+	var tire_rubber := StandardMaterial3D.new()
+	tire_rubber.albedo_color = Color(0.018, 0.021, 0.026)
+	tire_rubber.metallic = 0.0
+	tire_rubber.roughness = 0.92
+	var forged_alloy := StandardMaterial3D.new()
+	forged_alloy.albedo_color = Color(0.38, 0.43, 0.50)
+	forged_alloy.metallic = 0.88
+	forged_alloy.roughness = 0.27
+	forged_alloy.clearcoat_enabled = true
+	forged_alloy.clearcoat = 0.24
+	forged_alloy.clearcoat_roughness = 0.22
+	var brake_rotor := StandardMaterial3D.new()
+	brake_rotor.albedo_color = Color(0.22, 0.25, 0.29)
+	brake_rotor.metallic = 0.91
+	brake_rotor.roughness = 0.38
+	var glass_finish := StandardMaterial3D.new()
+	glass_finish.albedo_color = Color(0.018, 0.034, 0.052, 0.42)
+	glass_finish.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass_finish.metallic = 0.28
+	glass_finish.roughness = 0.12
+	glass_finish.clearcoat_enabled = true
+	glass_finish.clearcoat = 1.0
+	glass_finish.clearcoat_roughness = 0.08
+	var wheel_detail_alloy := StandardMaterial3D.new()
+	wheel_detail_alloy.albedo_color = Color(0.56, 0.61, 0.68)
+	wheel_detail_alloy.metallic = 0.92
+	wheel_detail_alloy.roughness = 0.2
+	wheel_detail_alloy.clearcoat_enabled = true
+	wheel_detail_alloy.clearcoat = 0.3
+	wheel_detail_alloy.clearcoat_roughness = 0.16
+	var sidewall_rubber := StandardMaterial3D.new()
+	sidewall_rubber.albedo_color = Color(0.032, 0.036, 0.042)
+	sidewall_rubber.metallic = 0.0
+	sidewall_rubber.roughness = 0.96
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance.mesh == null:
@@ -405,6 +451,18 @@ func _tune_signature_details(model: Node3D) -> void:
 		if "Brake_Caliper" in mesh_instance.name:
 			mesh_instance.material_override = caliper_material
 			paint_surfaces_tuned += 1
+		elif "Brake_Disc" in mesh_instance.name:
+			mesh_instance.material_override = brake_rotor
+		elif "Brake_Hat" in mesh_instance.name or "Spoke_" in mesh_instance.name or "Hub" in mesh_instance.name:
+			mesh_instance.material_override = wheel_detail_alloy
+		elif "Sidewall_Bead" in mesh_instance.name:
+			mesh_instance.material_override = sidewall_rubber
+		elif "Tire" in mesh_instance.name:
+			mesh_instance.material_override = tire_rubber
+		elif "Rim" in mesh_instance.name or "Wheel_Face" in mesh_instance.name:
+			mesh_instance.material_override = forged_alloy
+		elif ("Glass" in mesh_instance.name or "Windshield" in mesh_instance.name) and not mesh_instance.name.contains("Display"):
+			mesh_instance.material_override = glass_finish
 		elif (mesh_instance.name == "Active_Wing_Blade" or mesh_instance.name.begins_with("Wing_") or
 			mesh_instance.name.begins_with("Hood_Vent_") or mesh_instance.name in ["Front_Splitter", "Rear_Diffuser", "L_Side_Skirt", "R_Side_Skirt"]):
 			mesh_instance.material_override = carbon_aero_material
