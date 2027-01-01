@@ -720,7 +720,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
           format: "json",
           options: {
             num_ctx: 8192,
-            num_predict: 384,
+            num_predict: 768,
             temperature: 0
           }
         }),
