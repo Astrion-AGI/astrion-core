@@ -63,7 +63,7 @@ export function evaluateInfernoObservationQuality(observations, options = {}) {
         // The local vision adapter currently joins the model's two numbered
         // component strings into one frame-level string. Recover those explicit
         // statement boundaries so one sentence cannot satisfy the two-part gate.
-        const numbered = text.split(/(?:^|\\s)\\d+[.)]\\s*/).filter(Boolean);
+        const numbered = text.split(/(?:^|\s)\d+[.)]\s*/).filter(Boolean);
         return numbered.length > 1 ? numbered : [text];
       })
       .map(value => value.trim().toLowerCase())
