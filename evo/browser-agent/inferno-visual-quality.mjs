@@ -4,9 +4,6 @@ export const INFERNO_VIE_REQUIRED_VIEWS = Object.freeze([
   "rear_three_quarter"
 ]);
 
-// Count actual component families, not orientation words or synonyms for the
-// same assembly. This prevents "front bumper" or "wheel and tire" from passing
-// as two separate visible components.
 const VISIBLE_COMPONENTS = Object.freeze([
   ["wheel_assembly", /\b(?:wheels?|tires?|rims?)\b/],
   ["roof", /\broof\b/],
@@ -23,8 +20,34 @@ const VISIBLE_COMPONENTS = Object.freeze([
   ["wheel_arch", /\b(?:wheel )?arches\b|\barch\b/],
   ["intake", /\bintakes?\b/],
   ["exhaust", /\b(?:exhausts?|exhaust outlets?|tailpipes?)\b/],
-  ["grille", /\bgrilles?\b/]
+  ["grille", /\bgrilles?\b/],
+  ["side_body", /\b(?:door|side panel|side body|side skirt|rocker panel)\b/]
 ]);
+
+const VIEW_REQUIREMENTS = Object.freeze({
+  gameplay_chase: {
+    features: ["wheel_assembly", "roof", "glass", "hood", "splitter", "headlights", "bumper", "grille", "wing", "diffuser", "rear_lamps", "exhaust"],
+    minimum: 2,
+    contradictions: []
+  },
+  front_three_quarter: {
+    features: ["hood", "splitter", "headlights", "bumper", "grille", "fender", "wheel_assembly"],
+    minimum: 2,
+    contradictions: [/\b(?:rear diffuser|tail lamps|rear wing)\b/]
+  },
+  side: {
+    features: ["wheel_assembly", "roof", "glass", "mirror", "fender", "wheel_arch", "intake", "side_body"],
+    minimum: 2,
+    requiredAny: ["side_body", "wheel_arch", "intake", "mirror", "roof", "glass"],
+    contradictions: [/\bfront facing (?:the )?camera\b/, /\b(?:head-on|directly facing the camera)\b/]
+  },
+  rear_three_quarter: {
+    features: ["wing", "diffuser", "rear_lamps", "exhaust", "bumper", "wheel_assembly"],
+    minimum: 2,
+    requiredAny: ["wing", "diffuser", "rear_lamps", "exhaust"],
+    contradictions: [/\bfront splitter\b/, /\bfront grille\b/]
+  }
+});
 
 export function evaluateInfernoObservationQuality(observations, options = {}) {
   const requiredViews = options.requiredViews || INFERNO_VIE_REQUIRED_VIEWS;
@@ -37,19 +60,37 @@ export function evaluateInfernoObservationQuality(observations, options = {}) {
     const features = VISIBLE_COMPONENTS
       .filter(([, pattern]) => pattern.test(observation))
       .map(([name]) => name);
+    const requirement = VIEW_REQUIREMENTS[view];
+    const viewFeatures = requirement
+      ? features.filter(name => requirement.features.includes(name))
+      : features;
+    const contradictions = requirement
+      ? requirement.contradictions.filter(pattern => pattern.test(observation)).map(pattern => pattern.source)
+      : [];
+    const hasRequiredViewFeature = !requirement?.requiredAny ||
+      requirement.requiredAny.some(name => viewFeatures.includes(name));
     return {
       view,
       characterCount: observation.length,
-      distinctVisibleFeatures: features
+      distinctVisibleFeatures: features,
+      viewSpecificFeatures: viewFeatures,
+      hasRequiredViewFeature,
+      contradictions
     };
   });
-  const passed = views.length === requiredViews.length && views.every(item =>
-    item.characterCount >= minimumCharacters &&
-    item.distinctVisibleFeatures.length >= minimumDistinctFeatures);
+  const passed = views.length === requiredViews.length && views.every(item => {
+    const requirement = VIEW_REQUIREMENTS[item.view];
+    return item.characterCount >= minimumCharacters &&
+      item.distinctVisibleFeatures.length >= minimumDistinctFeatures &&
+      item.viewSpecificFeatures.length >= (requirement?.minimum ?? minimumDistinctFeatures) &&
+      item.hasRequiredViewFeature &&
+      item.contradictions.length === 0;
+  });
   return {
     passed,
     minimumCharactersPerView: minimumCharacters,
     minimumDistinctVisibleFeaturesPerView: minimumDistinctFeatures,
+    viewSpecificRequirements: true,
     views
   };
 }
