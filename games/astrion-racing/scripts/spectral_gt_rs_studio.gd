@@ -257,7 +257,17 @@ func _sculpt_studio_body_surfaces(model: Node3D) -> void:
 					point.y -= 0.035 * clampf((point.y - 1.12) / 0.31, 0.0, 1.0)
 				sculpted[vertex_index] = point
 			arrays[Mesh.ARRAY_VERTEX] = sculpted
-			sculpted_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), arrays)
+			# Vertex deformation invalidates the GLB's original normals. Rebuild
+			# smooth normals from the sculpted positions to prevent black facets
+			# and lighting seams across the hood, shoulders, and roof.
+			arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array()
+			arrays[Mesh.ARRAY_TANGENT] = PackedFloat32Array()
+			var rebuilt_surface := SurfaceTool.new()
+			rebuilt_surface.create_from_arrays(arrays, source_mesh.surface_get_primitive_type(surface_index))
+			rebuilt_surface.generate_normals()
+			var rebuilt_mesh := rebuilt_surface.commit()
+			var rebuilt_arrays := rebuilt_mesh.surface_get_arrays(0)
+			sculpted_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), rebuilt_arrays)
 			var source_material := source_mesh.surface_get_material(surface_index)
 			if source_material != null:
 				sculpted_mesh.surface_set_material(sculpted_mesh.get_surface_count() - 1, source_material)
