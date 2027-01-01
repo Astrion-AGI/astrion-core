@@ -408,13 +408,14 @@ func _add_inferno_box_to(parent: Node3D, part_name: String, size: Vector3, at: V
 	part.material_override = material
 	parent.add_child(part)
 
-func _add_inferno_box(part_name: String, size: Vector3, at: Vector3, material: Material) -> void:
+func _add_inferno_box(part_name: String, size: Vector3, at: Vector3, material: Material, rotation_degrees: Vector3 = Vector3.ZERO) -> void:
 	var part := MeshInstance3D.new()
 	part.name = part_name
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	part.mesh = mesh
 	part.position = at
+	part.rotation_degrees = rotation_degrees
 	part.material_override = material
 	inspection_root.add_child(part)
 
