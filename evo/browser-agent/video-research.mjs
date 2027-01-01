@@ -267,7 +267,7 @@ export function detectVideoAnalysisProfile(query, requested = "auto") {
   if (requested === "automotive" || requested === "gameplay") return requested;
   const text = String(query || "").toLowerCase();
   const gameContext = /\b(game|gameplay|video game|racing game|asphalt 8|godot|hud)\b/.test(text);
-  const automotiveContext = /\b(automotive|car video|car footage|real car|race car|racing car|vehicle footage|vehicle test|vehicle dynamics|motorsport|track day|onboard telemetry|engine|gearbox|drivetrain|suspension|chassis|tyre|tire|braking system|aerodynamics)\b/.test(text);
+  const automotiveContext = /\b(automotive|car video|car footage|real car|race car|racing car|vehicle footage|vehicle test|vehicle dynamics|motorsport|track day|track test|track-test|onboard footage|racing footage|gt[1-4]|onboard telemetry|engine|gearbox|drivetrain|suspension|chassis|tyre|tire|braking system|aerodynamics)\b/.test(text);
   return automotiveContext && !gameContext ? "automotive" : "gameplay";
 }
 
