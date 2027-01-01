@@ -58,7 +58,10 @@ func _capture_gameplay_vehicle() -> void:
 	var camera_views := [
 		{"name": "front", "offset": Vector3(0.0, 2.25, -5.8), "fov": 38.0},
 		{"name": "front_three_quarter", "offset": Vector3(4.6, 2.3, -5.0), "fov": 38.0},
-		{"name": "side", "offset": Vector3(5.6, 1.9, 0.0), "fov": 26.0},
+		# The previous 26-degree side view cropped both ends of the car, making
+		# component-level VIE inspection unreliable. Back the camera off and use
+		# the same moderate lens as the other views so both axles and body panels fit.
+		{"name": "side", "offset": Vector3(7.6, 2.1, 0.0), "fov": 38.0},
 		{"name": "opposite_side", "offset": Vector3(-6.2, 2.15, 0.0), "fov": 38.0},
 		{"name": "rear_three_quarter", "offset": Vector3(4.6, 2.3, 5.0), "fov": 38.0},
 		{"name": "rear", "offset": Vector3(0.0, 2.25, 5.8), "fov": 38.0},
