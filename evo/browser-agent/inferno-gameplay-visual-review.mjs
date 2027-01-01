@@ -73,7 +73,7 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
       return [
         "ASTRION IN-GAME VISUAL REVIEW — COMPONENT INSPECTION. One still image from the playable ASTRION INFERNO R game.",
         "Do not summarize the car. Identify actual parts visible in the pixels.",
-        "Return exactly two separate component observations in the visualObservations array. Each must name one specific part and describe its visible shape plus its precise position relative to another visible feature. Each observation must be a complete, specific sentence; together they must contain at least 70 characters. Do not combine components or use generic appearance adjectives.",
+        "Return exactly two separate component observations in the visualObservations array. Each must name one specific part and describe its visible shape plus its precise position relative to another visible feature. Each observation must be a complete, specific sentence; together they must contain at least 50 characters. Do not combine components or use generic appearance adjectives.",
         "Camera: " + view + ". " + checks[view],
         "Only name a part after visually verifying it. If fewer than two parts are identifiable, state that evidence is insufficient instead of guessing.",
         "This is a synthetic render. Do not infer physical materials, dimensions, mass, stiffness, aerodynamics, grip, speed or handling. Do not propose code changes."
