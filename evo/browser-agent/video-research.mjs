@@ -661,6 +661,8 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
   const selectedFrames = selectedIndexes.map(index => frames[index]);
   const automotiveMode = String(prompt || "").includes("ASTRION AUTOMOTIVE VIDEO ANALYSIS");
   const observations = [];
+  const observedFrameIndexes = [];
+  const sampleErrors = [];
   const gameplayObservations = [];
   const automotiveObservations = [];
   const hypotheses = [];
@@ -672,7 +674,8 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
     const frame = selectedFrames[sampleIndex];
     const image = String(frame.dataUrl).slice(String(frame.dataUrl).indexOf(",") + 1);
     if (!/^[A-Za-z0-9+/=]+$/.test(image)) {
-      return { status: "invalid_frame", analysis: null, message: "A local vision frame was not valid base64 image data." };
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": invalid base64 image data.");
+      continue;
     }
     const timestamp = Number.isFinite(frame.timeSeconds) ? frame.timeSeconds.toFixed(2) + "s" : "unknown time";
     const fingerprint = /^[a-f0-9]{64}$/i.test(String(frame.sha256 || "")) ? frame.sha256.toLowerCase() : "not available";
@@ -705,7 +708,8 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
         signal: AbortSignal.timeout(100000)
       });
     } catch {
-      return { status: "provider_unavailable", analysis: null, message: "The local Ollama service could not be reached; no paid fallback was attempted." };
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": local Ollama could not be reached.");
+      continue;
     }
     if (!response.ok) {
       let detail = "";
@@ -713,29 +717,30 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
         const errorPayload = await response.json();
         detail = String(errorPayload?.error || errorPayload?.message || "").replace(/[\r\n\t]+/g, " ").slice(0, 220);
       } catch {}
-      return {
-        status: response.status === 429 ? "quota_limited" : "provider_unavailable",
-        analysis: null,
-        message: "Local Ollama failed (HTTP " + response.status + ")" + (detail ? ": " + detail : "") + "."
-      };
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": HTTP " + response.status + (detail ? " — " + detail : ""));
+      continue;
     }
     let payload;
     try { payload = await response.json(); } catch {
-      return { status: "invalid_model_output", analysis: null, message: "Local Ollama returned unreadable JSON." };
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": Ollama returned unreadable JSON.");
+      continue;
     }
     let rawAnalysis = payload?.message?.content || "";
     if (typeof rawAnalysis === "string") {
       rawAnalysis = parseJsonObjectFromModelText(rawAnalysis);
       if (!rawAnalysis) {
-        return { status: "invalid_model_output", analysis: null, message: "Local Ollama returned no extractable JSON object." };
+        sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": no extractable JSON object.");
+        continue;
       }
     }
     if (!rawAnalysis || typeof rawAnalysis !== "object" || Array.isArray(rawAnalysis)) {
-      return { status: "invalid_model_output", analysis: null, message: "Local Ollama returned no structured video analysis." };
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": no structured video analysis.");
+      continue;
     }
     const normalized = normalizeGameplayAnalysis(rawAnalysis);
     if (!normalized) {
-      return { status: "invalid_model_output", analysis: null, message: "Local Ollama returned no valid structured video analysis." };
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": invalid structured video analysis.");
+      continue;
     }
     if (normalized.visualObservations.length === 0 && normalized.summary) {
       normalized.visualObservations = [normalized.summary];
@@ -744,6 +749,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
       return { status: "invalid_model_output", analysis: null, message: "Local Ollama must return exactly one visual observation per sampled frame." };
     }
     observations.push(normalized.visualObservations[0]);
+    observedFrameIndexes.push(selectedIndexes[sampleIndex]);
     gameplayObservations.push(...normalized.gameplayObservations);
     hypotheses.push(...normalized.hypotheses);
     originalDesignLessons.push(...normalized.originalDesignLessons);
@@ -782,6 +788,14 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
     }
   }
 
+  if (observations.length === 0) {
+    const detail = sampleErrors.slice(0, 3).join(" ");
+    return {
+      status: sampleErrors.some(error => error.includes("HTTP 429")) ? "quota_limited" : "provider_unavailable",
+      analysis: null,
+      message: "Local Ollama did not analyze any sampled frame. " + detail
+    };
+  }
   const analysis = normalizeGameplayAnalysis({
     summary: observations.join(" ").slice(0, 800),
     visualObservations: observations,
@@ -792,16 +806,17 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
     experimentProposals: experimentProposals.slice(0, 4),
     tasks: tasks.slice(0, 5)
   });
-  if (analysis) analysis.visualObservationFrameIndexes = selectedIndexes;
+  if (analysis) analysis.visualObservationFrameIndexes = observedFrameIndexes;
   return analysis
     ? {
         status: "analyzed",
         analysis,
-        visualObservationFrameIndexes: selectedIndexes,
+        visualObservationFrameIndexes: observedFrameIndexes,
         model,
         provider: "ollama_local",
         mode: "frames_only_ollama_sampled",
-        originalProviderStatus: originalStatus
+        originalProviderStatus: originalStatus,
+        message: sampleErrors.length ? "Analyzed " + observations.length + " of " + selectedFrames.length + " sampled frames. " + sampleErrors.slice(0, 3).join(" ") : ""
       }
     : { status: "invalid_model_output", analysis: null, message: "Local Ollama returned no valid structured video analysis." };
 }
