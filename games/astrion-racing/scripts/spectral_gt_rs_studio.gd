@@ -238,7 +238,6 @@ func _build_car() -> void:
 	inspection_root.add_child(model)
 	_tune_paint(model)
 	_tune_signature_details(model)
-	_build_inferno_exhaust_details(model)
 	var headrest_trim := StandardMaterial3D.new()
 	headrest_trim.albedo_color = Color(0.045, 0.052, 0.065)
 	headrest_trim.metallic = 0.12
