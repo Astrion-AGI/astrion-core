@@ -194,6 +194,7 @@ static func _camera_view_from_entry(entry: Dictionary) -> String:
 	# Camera provenance must come from VIE's structured frame metadata, never a title guess.
 	var raw_view := str(entry.get("cameraView", "")).strip_edges().to_lower()
 	var allowed_views := [
+		"onboard", "chase", "trackside", "pit", "studio",
 		"gameplay_chase", "front", "front_three_quarter", "side",
 		"opposite_side", "rear_three_quarter", "rear", "top"
 	]
