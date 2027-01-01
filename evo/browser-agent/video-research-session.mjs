@@ -175,12 +175,12 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
   const observations = Array.isArray(analysis?.analysis?.visualObservations)
     ? analysis.analysis.visualObservations
     : [];
-  const sampledMode = analysis?.mode === "frames_only_groq_sampled";
+  const sampledMode = ["frames_only_groq_sampled", "frames_only_ollama_sampled"].includes(analysis?.mode);
   const sampledIndexes = Array.isArray(analysis?.analysis?.visualObservationFrameIndexes)
     ? analysis.analysis.visualObservationFrameIndexes
     : [];
   const analyzedFrames = analysis?.status === "analyzed" &&
-    ["frames_only_cloudflare", "frames_only_openrouter", "frames_only_ollama", "frames_only_ollama_multi_frame", "frames_only_groq", "frames_only_groq_sampled", "frames_and_transcript"].includes(analysis?.mode) &&
+    ["frames_only_cloudflare", "frames_only_openrouter", "frames_only_ollama", "frames_only_ollama_multi_frame", "frames_only_ollama_sampled", "frames_only_groq", "frames_only_groq_sampled", "frames_and_transcript"].includes(analysis?.mode) &&
     frames.length > 0 && (sampledMode
       ? observations.length > 0 && sampledIndexes.length === observations.length &&
         sampledIndexes.every(index => Number.isInteger(index) && index >= 0 && index < frames.length)
