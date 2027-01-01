@@ -5,8 +5,10 @@ import {
   appendVilforgeMissionEvent,
   assertVilforgeContinuumIntegrity,
   isVilforgeEngineeringTask,
-  updateVilforgeContinuumForTask
+  updateVilforgeContinuumForTask,
+  getVilforgeVIEEvidencePackage
 } from "./vilforge-continuum.mjs";
+import { createEvolutionaryResearchRun, recordResearchEvidence, advanceEvolutionaryResearchStage, recordResearchObservation } from "./evolutionary-research-engine.mjs";
 
 const sha1 = "a".repeat(40);
 const sha256 = "b".repeat(64);
@@ -17,6 +19,39 @@ const task = {
   objective: "Improve ASTRION INFERNO R bodywork",
   proposal: { files: [{ path: "games/astrion-racing/scripts/main.gd" }] }
 };
+
+test("VIE completes only from audited footage evidence with a linked observation", () => {
+  let run = createEvolutionaryResearchRun({
+    runId: "eirp-vie-001", missionId: task.taskId,
+    objective: "Observe INFERNO R real-world reference footage.",
+    ownerId: "owner-001", createdAt: at
+  });
+  run = recordResearchEvidence(run, {
+    id: "video-001", kind: "external_source",
+    sourceRef: "https://example.test/inferno-onboard.mp4",
+    summary: "Reference onboard footage for visual and dynamic analysis.",
+    sha256, observedAt: at
+  }, { actor: "owner-001", at });
+  run = advanceEvolutionaryResearchStage(run, { to: "understand", actor: "owner-001", at });
+  run = recordResearchObservation(run, {
+    id: "obs-001",
+    statement: "The reference footage shows progressive body pitch under acceleration.",
+    evidenceIds: ["video-001"], confidence: "medium"
+  }, { actor: "owner-001", at });
+  const evidence = getVilforgeVIEEvidencePackage(run);
+  assert.ok(evidence);
+  assert.match(evidence.artifactHash, /^[a-f0-9]{64}$/);
+  assert.deepEqual(evidence.evidenceIds, ["video-001"]);
+  assert.deepEqual(evidence.observationIds, ["obs-001"]);
+});
+
+test("VIE does not treat owner-request text or unattached media as visual evidence", () => {
+  const run = createEvolutionaryResearchRun({
+    runId: "eirp-vie-002", missionId: task.taskId,
+    objective: "Await actual visual evidence.", ownerId: "owner-001", createdAt: at
+  });
+  assert.equal(getVilforgeVIEEvidencePackage(run), null);
+});
 
 test("creates a stable INFERNO R mission with explicit evidence and review gates", () => {
   const mission = createVilforgeContinuumMission({ taskId: task.taskId, baseSha: sha1, at });
