@@ -56,8 +56,10 @@ export function buildVilforgeQuadraReceipt({
       reviewRecord.baseSha !== sourceSnapshot.baseSha) {
     throw new Error("QUADRA review is not bound to the exact VILFORGE source commit.");
   }
-  if (codeTask?.ownerId !== engineeringTask.requestedBy ||
-      reviewRecord.evidenceHash !== digest(codeTask?.evidence || []) ||
+  if (codeTask?.ownerId !== engineeringTask.requestedBy) {
+    throw new Error("QUADRA owner binding does not match the engineering task.");
+  }
+  if (reviewRecord.evidenceHash !== digest(codeTask?.evidence || []) ||
       reviewRecord.objective !== codeTask?.objective) {
     throw new Error("QUADRA review evidence or objective does not match the engineering task.");
   }
