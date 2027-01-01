@@ -57,7 +57,7 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
       "ASTRION IN-GAME VISUAL REVIEW.",
       "These images are synthetic real-time 3D renders captured from the actual playable ASTRION INFERNO R game scene.",
       "Review only the visible in-game design and image quality. This is not a physical prototype or real-world vehicle evidence.",
-      "Describe specific visible strengths, defects, proportion issues, body-panel continuity, cabin/glass, wheel fitment, lights, visible aero shapes, clipping, occlusion, camera framing and rendering artifacts.",
+      "For each camera angle, write 2-3 concrete sentences and identify at least two separate visible components from body panels, wheels/tires, roof/glass, lights, splitter, wing, diffuser, mirrors, fenders, intakes or exhausts. Describe their visible shape, placement or integration; do not repeat one generic sentence across views. If two components cannot be distinguished, explicitly say the image lacks sufficient detail.",
       "Do not infer physical materials, dimensions, mass, stiffness, aerodynamic performance, grip, speed, handling or other real-world engineering properties.",
       "Treat each camera angle independently and mark hidden or uncertain features as unknown. These are review observations only; do not propose or apply code changes."
     ].join(" ");
@@ -102,6 +102,14 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
           : null
       };
     });
+    const visibleFeatureTerms = ["wheel", "tire", "roof", "glass", "cabin", "hood", "bonnet", "splitter", "wing", "diffuser", "headlight", "lamp", "body", "panel", "bumper", "mirror", "fender", "arch", "side", "rear", "front", "windshield", "window", "intake", "exhaust", "grille"];
+    const specificity = observations.map(item => {
+      const text = String(item.observation || "").toLowerCase();
+      const features = visibleFeatureTerms.filter(term => new RegExp("\\b" + term + "\\b").test(text));
+      return { view: item.view, characterCount: text.length, distinctVisibleFeatures: [...new Set(features)] };
+    });
+    const observationQualityPassed = specificity.length === wantedViews.length && specificity.every(item =>
+      item.characterCount >= 70 && item.distinctVisibleFeatures.length >= 2);
     const report = {
       schema: "astrion.inferno.gameplay-visual-review.v1",
       vehicle: manifest.vehicle,
@@ -117,6 +125,7 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
       summary: result.analysis?.summary || null,
       observations,
       hypotheses: result.analysis?.hypotheses || [],
+      observation_quality_gate: { passed: observationQualityPassed, minimumCharactersPerView: 70, minimumDistinctVisibleFeaturesPerView: 2, views: specificity },
       limitations: [
         "AI observations describe synthetic game-render pixels, not a physical vehicle.",
         "Visual appearance cannot establish real aerodynamic performance, dimensions, materials, mass, stiffness or handling.",
@@ -135,6 +144,8 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
     }));
     if (result.status !== "analyzed" || observations.every(item => item.status !== "ai_visual_interpretation")) {
       fail("local VIE did not produce a grounded observation for any selected game view.");
+    } else if (!observationQualityPassed) {
+      fail("local VIE observations are too generic: each selected view must name at least two distinct visible components in a specific observation.");
     } else {
       console.log("ASTRION IN-GAME VIE VISUAL REVIEW PASSED.");
     }
