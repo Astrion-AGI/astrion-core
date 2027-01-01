@@ -58,7 +58,15 @@ export function evaluateInfernoObservationQuality(observations, options = {}) {
   const views = requiredViews.map(view => {
     const raw = byView.get(view)?.observation;
     const statements = (Array.isArray(raw) ? raw : [raw])
-      .map(value => String(value || "").trim().toLowerCase())
+      .flatMap(value => {
+        const text = String(value || "").trim();
+        // The local vision adapter currently joins the model's two numbered
+        // component strings into one frame-level string. Recover those explicit
+        // statement boundaries so one sentence cannot satisfy the two-part gate.
+        const numbered = text.split(/(?:^|\\s)\\d+[.)]\\s*/).filter(Boolean);
+        return numbered.length > 1 ? numbered : [text];
+      })
+      .map(value => value.trim().toLowerCase())
       .filter(Boolean);
     const observation = statements.join(" ");
     const featuresByStatement = statements.map(statement => VISIBLE_COMPONENTS
