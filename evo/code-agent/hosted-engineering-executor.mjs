@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { validateCodeTask, validateCodeBranch } from "./write-policy.mjs";
 import { transitionEngineeringTask } from "./engineering-orchestrator.mjs";
 import { createAutonomyMission, evaluateAutonomyAction } from "./autonomy-kernel.mjs";
-import { isVilforgeEngineeringTask, updateVilforgeContinuumForTask, assertVilforgeContinuumIntegrity } from "./vilforge-continuum.mjs";
+import { isVilforgeEngineeringTask, updateVilforgeContinuumForTask, assertVilforgeContinuumIntegrity, getVilforgeVIEEvidencePackage } from "./vilforge-continuum.mjs";
 
 const MAX_TEST_OUTPUT_BYTES = 24_000;
 const MAX_TEST_SUITES = 4;
@@ -151,11 +151,24 @@ async function saveTransition(store, task, to, message, evidence, revision, at) 
     const baseSha = hosted?.baseSha || next.proposalBaseSha || next.baseSha;
     if (next.vilforgeContinuum) assertVilforgeContinuumIntegrity(next.vilforgeContinuum);
     const stageUpdates = [];
-    if (!next.vilforgeContinuum && /^[a-f0-9]{64}$/i.test(next.proposalHash || "")) {
+    const vieEvidence = getVilforgeVIEEvidencePackage(next.evolutionaryResearchRun);
+    if (vieEvidence) {
+      stageUpdates.push({
+        type: "vie_visual_evidence_verified", stage: "VIE", status: "completed",
+        artifactHash: vieEvidence.artifactHash, sourceCommit: baseSha,
+        details: vieEvidence
+      });
+    }
+    if (!next.vilforgeContinuum && Array.isArray(next.plan) && next.plan.length > 0 &&
+        approvalFor(next) && /^[a-f0-9]{64}$/i.test(next.proposalHash || "")) {
       stageUpdates.push({
         type: "lbd_design_bound", stage: "LBD", status: "completed",
         artifactHash: next.proposalHash, sourceCommit: baseSha,
-        details: { proposalHash: next.proposalHash, ownerApprovalRequiredForForge: true }
+        details: {
+          proposalHash: next.proposalHash,
+          approvedPlanStepIds: next.plan.map(step => step.id),
+          ownerApprovalRequiredForForge: true
+        }
       });
     }
     if (hosted?.status === "execution_started") {
