@@ -2,7 +2,7 @@ import { assertEvolutionaryResearchIntegrity } from "./evolutionary-research-eng
 import { createHash } from "node:crypto";
 
 const MISSION_ID = "astrion-inferno-r";
-const STAGES = Object.freeze(["VIE", "LBD", "FORGE", "VALIDATION", "INDEPENDENT_REVIEW"]);
+const STAGES = Object.freeze(["VIE", "LBD", "FORGE", "VALIDATION", "RENDERED_INSPECTION", "INDEPENDENT_REVIEW"]);
 const STATUSES = new Set(["pending", "awaiting_evidence", "in_progress", "completed", "blocked"]);
 const SHA256 = /^[a-f0-9]{64}$/i;
 const SHA1 = /^[a-f0-9]{40}$/i;
@@ -48,6 +48,7 @@ export function createVilforgeContinuumMission({ taskId, baseSha, at = new Date(
       LBD: { status: "awaiting_evidence", artifactHash: null },
       FORGE: { status: "pending", artifactHash: null },
       VALIDATION: { status: "pending", artifactHash: null },
+      RENDERED_INSPECTION: { status: "pending", artifactHash: null },
       INDEPENDENT_REVIEW: { status: "pending", artifactHash: null }
     },
     events: []
@@ -121,9 +122,12 @@ export function appendVilforgeMissionEvent(mission, {
   return next;
 }
 
-export function getVilforgeVIEEvidencePackage(researchRun) {
+export function getVilforgeVIEEvidencePackage(researchRun, { taskId, ownerId } = {}) {
   if (!researchRun) return null;
   assertEvolutionaryResearchIntegrity(researchRun);
+  if ((taskId && researchRun.missionId !== taskId) || (ownerId && researchRun.ownerId !== ownerId)) {
+    throw new Error("VIE evidence is bound to a different engineering mission or owner.");
+  }
   const visualSource = /(?:video|footage|frame|clip|image|camera|telemetry|youtube|youtu\\.be|\\.(?:mp4|mov|webm|mkv|jpg|jpeg|png|webp)(?:$|[?#]))/i;
   const eligible = researchRun.evidence.filter(item =>
     ["external_source", "internal_artifact"].includes(item.kind) &&
@@ -156,7 +160,9 @@ export function getVilforgeVIEEvidencePackage(researchRun) {
     evidenceIds,
     observationIds: observed.map(item => item.id),
     evidenceCount: evidence.length,
-    observationCount: observed.length
+    observationCount: observed.length,
+    sourceBytesIndependentlyVerified: false,
+    observationLinked: true
   };
 }
 
