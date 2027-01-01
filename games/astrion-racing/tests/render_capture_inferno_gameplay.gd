@@ -66,12 +66,12 @@ func _capture_gameplay_vehicle() -> void:
 		{"name": "opposite_side", "offset": Vector3(-6.2, 2.15, 0.0), "fov": 38.0},
 		{"name": "rear_three_quarter", "offset": Vector3(4.6, 2.3, 5.0), "fov": 38.0},
 		{"name": "rear", "offset": Vector3(0.0, 2.25, 5.8), "fov": 38.0},
-		{"name": "top", "offset": Vector3(0.0, 8.2, 0.15), "fov": 42.0}
+		{"name": "top", "offset": Vector3(0.0, 7.4, -3.6), "fov": 48.0}
 	]
 	for view in camera_views:
 		camera.global_position = car.global_position + car.global_transform.basis * view["offset"]
 		camera.fov = float(view["fov"])
-		var view_up: Vector3 = Vector3.FORWARD if String(view["name"]) == "top" else Vector3.UP
+		var view_up: Vector3 = Vector3.UP
 		camera.look_at(car.global_position + Vector3.UP * 0.72, view_up)
 		await process_frame
 		await process_frame
