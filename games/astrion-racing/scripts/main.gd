@@ -3142,7 +3142,7 @@ func _build_inferno_red_signature_package() -> void:
 		if side > 0.0:
 			for vent_index in range(3):
 				var vent := _add_box_part(car, Vector3(0.018, 0.018, 0.22), Vector3(side * 1.035, 0.57, 1.02 + float(vent_index) * 0.13), carbon, 0.38, 0.72, Vector3(-12.0, 0.0, 0.0))
-				vent.name = "ASTRIONInfernoRearHaunchVent"
+				vent.name = "ASTRIONInfernoRearHaunchVent_%d" % vent_index
 		var skirt := _add_box_part(car, Vector3(0.13, 0.16, 2.62), Vector3(side * 0.94, -0.075, 0.02), carbon, 0.42, 0.58)
 		skirt.name = "ASTRIONInfernoCarbonSideSkirt"
 		var skirt_pinstripe := _add_box_part(car, Vector3(0.025, 0.022, 2.18), Vector3(side * 1.005, -0.035, 0.04), Color(0.76, 0.012, 0.03), 0.24, 0.56)
