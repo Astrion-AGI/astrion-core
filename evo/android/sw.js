@@ -38,6 +38,26 @@ async function saveSharedPackage(item){
   transaction.onabort=()=>reject(transaction.error||new Error("Local evidence storage was aborted."));
  });}finally{db.close()}
 }
+async function readBoundedMultipartForm(request, contentType){
+ if(!request.body)throw new Error("request body is missing");
+ const reader=request.body.getReader();
+ const chunks=[];
+ let total=0;
+ try{
+  while(true){
+   const part=await reader.read();
+   if(part.done)break;
+   total+=part.value.byteLength;
+   if(total>1_100_000){
+    await reader.cancel();
+    throw new Error("request body exceeds the share limit");
+   }
+   chunks.push(part.value);
+  }
+ }finally{reader.releaseLock()}
+ const boundedBody=new Blob(chunks,{type:contentType});
+ return new Response(boundedBody).formData();
+}
 function shareRedirect(requestUrl, query){
  const target=new URL("./",self.registration.scope);
  target.searchParams.set("shareError",query);
@@ -51,7 +71,7 @@ async function receiveAndroidEvidence(request){
      (declaredLength!==null&&(!/^\d+$/.test(declaredLength)||Number(declaredLength)>1_100_000))){
    return shareRedirect(request.url,"request-size");
   }
-  const form=await request.formData();
+  const form=await readBoundedMultipartForm(request,contentType);
   const files=form.getAll("evidence").filter(item=>item&&typeof item.arrayBuffer==="function"&&typeof item.name==="string");
   if(files.length<2||files.length>MAX_FILES)return shareRedirect(request.url,"file-count");
   const names=files.map(file=>file.name);
@@ -77,7 +97,7 @@ async function receiveAndroidEvidence(request){
   target.searchParams.set("sharedFiles","1");
   return Response.redirect(target.href,303);
  }catch(error){
-  return shareRedirect(request.url,error?.message?.includes("capacity reached")?"storage-quota":"storage");
+  return shareRedirect(request.url,error?.message?.includes("request body exceeds")?"request-size":error?.message?.includes("capacity reached")?"storage-quota":"storage");
  }
 }
 
