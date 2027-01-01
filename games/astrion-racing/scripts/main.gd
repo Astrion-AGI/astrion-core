@@ -957,38 +957,46 @@ func _build_world() -> void:
 	world_environment.background_mode = Environment.BG_SKY
 	world_environment.sky = Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.012, 0.022, 0.055)
-	sky_material.sky_horizon_color = Color(0.075, 0.115, 0.18)
-	sky_material.ground_bottom_color = Color(0.008, 0.012, 0.022)
-	sky_material.ground_horizon_color = Color(0.025, 0.045, 0.07)
-	sky_material.sun_angle_max = 24.0
-	sky_material.sun_curve = 0.18
+	# Brighter blue-hour horizon keeps the red hero car readable while preserving
+	# the original night-city identity and warm/cyan circuit lighting.
+	sky_material.sky_top_color = Color(0.018, 0.032, 0.075)
+	sky_material.sky_horizon_color = Color(0.24, 0.19, 0.22)
+	sky_material.ground_bottom_color = Color(0.012, 0.016, 0.026)
+	sky_material.ground_horizon_color = Color(0.075, 0.065, 0.085)
+	sky_material.sun_angle_max = 18.0
+	sky_material.sun_curve = 0.24
 	world_environment.sky.sky_material = sky_material
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	world_environment.ambient_light_color = Color(0.52, 0.61, 0.78)
-	world_environment.ambient_light_energy = 0.92
-	# Restrained glow and non-volumetric haze deepen the night scene without heavy mobile effects.
+	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	world_environment.ambient_light_color = Color(0.72, 0.76, 0.9)
+	world_environment.ambient_light_energy = 0.82
+	# Keep emissive signs crisp; avoid the broad bloom that washes out body edges.
 	world_environment.glow_enabled = true
-	world_environment.glow_intensity = 0.42
-	world_environment.glow_strength = 0.72
-	world_environment.glow_bloom = 0.08
-	world_environment.glow_hdr_threshold = 1.35
+	world_environment.glow_intensity = 0.34
+	world_environment.glow_strength = 0.58
+	world_environment.glow_bloom = 0.045
+	world_environment.glow_hdr_threshold = 1.65
 	world_environment.adjustment_enabled = true
-	world_environment.adjustment_contrast = 1.08
-	world_environment.adjustment_saturation = 1.16
+	world_environment.adjustment_contrast = 1.12
+	world_environment.adjustment_saturation = 1.12
 	world_environment.fog_enabled = true
-	world_environment.fog_light_color = Color(0.16, 0.23, 0.34)
-	world_environment.fog_density = 0.0011
-	world_environment.fog_sky_affect = 0.24
+	world_environment.fog_light_color = Color(0.19, 0.23, 0.34)
+	world_environment.fog_density = 0.00055
+	world_environment.fog_sky_affect = 0.18
 	world.environment = world_environment
 	add_child(world)
 
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-24.0, -28.0, 0.0)
-	sun.light_energy = 0.48
-	sun.light_color = Color(0.48, 0.59, 0.82)
-	sun.shadow_enabled = false
+	sun.rotation_degrees = Vector3(-34.0, -28.0, 0.0)
+	sun.light_energy = 1.18
+	sun.light_color = Color(1.0, 0.78, 0.66)
+	# Real directional shadows give the car, kerbs and trackside structures shape.
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 155.0
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_bias = 0.035
+	sun.shadow_normal_bias = 1.35
 	add_child(sun)
 
 func _build_track() -> void:
@@ -4144,7 +4152,8 @@ func _apply_quality(profile: int) -> void:
 
 	# The night circuit is lit by practical shadowless floodlights; directional moon
 	# shadows create broad black bands across the racing surface and waste mobile GPU time.
-	sun.shadow_enabled = false
+	# Desktop Balanced/Ultra receives real directional shadows; Android stays shadowless until device profiling confirms the cost is safe.
+	sun.shadow_enabled = is_desktop_forward and selected_profile >= 2
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if selected_profile >= 3 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.shadow_bias = 0.035 if selected_profile >= 3 else 0.06
 	sun.shadow_normal_bias = 1.2 if selected_profile >= 3 else 1.8
