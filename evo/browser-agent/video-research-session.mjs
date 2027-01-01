@@ -12,11 +12,24 @@ import { requestGeminiYoutubeAnalysis } from "./gemini-video-analysis.mjs";
 async function readPageSignals(page) {
   const mainSignals = await page.evaluate(() => {
     const meta = key => document.querySelector('meta[property="' + key + '"],meta[name="' + key + '"]')?.content || "";
-    let playerResponse = window.ytInitialPlayerResponse || null;
-    if (!playerResponse) {
-      const player = document.querySelector("ytd-player");
-      try { playerResponse = player?.getPlayerResponse?.() || null; } catch {}
+    const normalizePlayerResponse = value => {
+      try {
+        const parsed = typeof value === "string" ? JSON.parse(value) : value;
+        return parsed ? {
+          videoDetails: parsed.videoDetails || {},
+          microformat: parsed.microformat || {},
+          captions: parsed.captions || {}
+        } : null;
+      } catch { return null; }
+    };
+    let rawPlayerResponse = window.ytInitialPlayerResponse || null;
+    const player = document.querySelector("ytd-player, #movie_player");
+    try { rawPlayerResponse = player?.getPlayerResponse?.() || rawPlayerResponse; } catch {}
+    if (!rawPlayerResponse) {
+      const args = window.ytplayer?.config?.args || {};
+      rawPlayerResponse = args.player_response || args.raw_player_response || null;
     }
+    const playerResponse = normalizePlayerResponse(rawPlayerResponse);
     const video = document.querySelector("video");
     const tracks = video ? [...video.querySelectorAll('track[kind="captions"],track[kind="subtitles"],track')].map(track => ({
       src: track.src || track.getAttribute("src") || "",
@@ -50,15 +63,43 @@ async function readPageSignals(page) {
         language: track.srclang || "",
         label: track.label || ""
       })).filter(track => track.src.startsWith("https://")).slice(0, 4) : [];
+      const meta = key => document.querySelector('meta[property="' + key + '"],meta[name="' + key + '"]')?.content || "";
+      const normalizePlayerResponse = value => {
+        try {
+          const parsed = typeof value === "string" ? JSON.parse(value) : value;
+          return parsed ? {
+            videoDetails: parsed.videoDetails || {},
+            microformat: parsed.microformat || {},
+            captions: parsed.captions || {}
+          } : null;
+        } catch { return null; }
+      };
+      let rawPlayerResponse = window.ytInitialPlayerResponse || null;
+      const player = document.querySelector("ytd-player, #movie_player");
+      try { rawPlayerResponse = player?.getPlayerResponse?.() || rawPlayerResponse; } catch {}
+      if (!rawPlayerResponse) {
+        const args = window.ytplayer?.config?.args || {};
+        rawPlayerResponse = args.player_response || args.raw_player_response || null;
+      }
       return {
+        title: document.title || meta("og:title"),
+        playerResponse: normalizePlayerResponse(rawPlayerResponse),
         tracks,
         videoState: video ? { duration: Number(video.duration), currentTime: Number(video.currentTime), readyState: video.readyState, paused: video.paused } : null
       };
     }).catch(() => null);
     if (child) childSignals.push(child);
   }
+  const childPlayer = childSignals.find(item => item.playerResponse);
+  const playerResponse = mainSignals.playerResponse || childPlayer?.playerResponse || null;
+  const childTitle = childSignals.find(item => item.title && !/^youtube$/i.test(item.title))?.title || "";
+  const title = mainSignals.title && !/^youtube$/i.test(mainSignals.title)
+    ? mainSignals.title
+    : playerResponse?.videoDetails?.title || childTitle || mainSignals.title;
   return {
     ...mainSignals,
+    title,
+    playerResponse,
     tracks: [...(mainSignals.tracks || []), ...childSignals.flatMap(item => item.tracks || [])].slice(0, 8),
     videoState: mainSignals.videoState || childSignals.find(item => item.videoState)?.videoState || null
   };
