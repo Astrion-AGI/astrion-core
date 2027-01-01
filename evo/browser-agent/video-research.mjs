@@ -707,8 +707,10 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
         }),
         signal: AbortSignal.timeout(100000)
       });
-    } catch {
-      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": local Ollama could not be reached.");
+    } catch (error) {
+      const reason = String(error?.cause?.code || error?.message || "network error")
+        .replace(/[\\r\\n\\t]+/g, " ").slice(0, 160);
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": local Ollama request failed (" + reason + ").");
       continue;
     }
     if (!response.ok) {
