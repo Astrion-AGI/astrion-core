@@ -636,7 +636,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
         stream: false,
         format: "json"
       }),
-      signal: AbortSignal.timeout(120000)
+      signal: AbortSignal.timeout(300000)
     });
   } catch {
     return { status: "provider_unavailable", analysis: null, message: "The local Ollama service could not be reached; no paid fallback was attempted." };
