@@ -582,6 +582,49 @@ async function analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalS
 }
 
 
+function parseJsonObjectFromModelText(raw) {
+  if (typeof raw !== "string") return null;
+  const text = raw.trim().replace(/^\u0060\u0060\u0060(?:json)?\s*/i, "").replace(/\s*\u0060\u0060\u0060$/, "");
+  try {
+    const parsed = JSON.parse(text);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch {}
+  let start = -1;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
+    if (start < 0) {
+      if (character === "{") {
+        start = index;
+        depth = 1;
+      }
+      continue;
+    }
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === '"') inString = false;
+      continue;
+    }
+    if (character === '"') inString = true;
+    else if (character === "{") depth++;
+    else if (character === "}") {
+      depth--;
+      if (depth === 0) {
+        try {
+          const parsed = JSON.parse(text.slice(start, index + 1));
+          return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, originalStatus }) {
   if (env.ASTRION_OLLAMA_LOCAL_CONFIRMED !== "true" ||
       !Array.isArray(frames) || frames.length === 0 || frames.length > 6) return null;
@@ -651,8 +694,9 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
   const automotiveMode = String(prompt || "").includes("ASTRION AUTOMOTIVE VIDEO ANALYSIS");
   let rawAnalysis = payload?.message?.content || "";
   if (typeof rawAnalysis === "string") {
-    try { rawAnalysis = JSON.parse(rawAnalysis); } catch {
-      return { status: "invalid_model_output", analysis: null, message: "Local Ollama returned invalid JSON." };
+    rawAnalysis = parseJsonObjectFromModelText(rawAnalysis);
+    if (!rawAnalysis) {
+      return { status: "invalid_model_output", analysis: null, message: "Local Ollama returned no extractable JSON object." };
     }
   }
   if (rawAnalysis && typeof rawAnalysis === "object" && !Array.isArray(rawAnalysis)) {
