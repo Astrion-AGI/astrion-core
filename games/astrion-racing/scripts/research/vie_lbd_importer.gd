@@ -24,6 +24,10 @@ static func import_lecture(lecture: Dictionary) -> Dictionary:
 			skipped_unverified += 1
 			continue
 		var timestamp_kind := str(entry.get("timestampKind", ""))
+		var raw_timestamp: Variant = entry.get("timestampSeconds", null)
+		if not _valid_timestamp(raw_timestamp):
+			rejected.append({"reason": "VIE frame timestamp must be a finite non-negative number", "source": str(entry.get("videoUrl", ""))})
+			continue
 		if not ["player_time", "capture_offset"].has(timestamp_kind):
 			rejected.append({"reason": "unsupported VIE frame timestamp kind", "source": str(entry.get("videoUrl", ""))})
 			continue
@@ -35,7 +39,7 @@ static func import_lecture(lecture: Dictionary) -> Dictionary:
 			"width": int(entry.get("width", 0)),
 			"height": int(entry.get("height", 0))
 		}
-		var record := _base_record(source_url, str(entry.get("videoTitle", "")), timestamp_kind, float(entry.get("timestampSeconds", -1.0)), "visual")
+		var record := _base_record(source_url, str(entry.get("videoTitle", "")), timestamp_kind, float(raw_timestamp), "visual")
 		record["recordId"] = _stable_id(source_url, timestamp_kind, float(entry.get("timestampSeconds", -1.0)), frame_hash)
 		record["frame"] = frame
 		record["observation"] = {
@@ -67,8 +71,12 @@ static func import_lecture(lecture: Dictionary) -> Dictionary:
 			if transcript_text.is_empty() or str(event.get("status", "")) != "transcribed":
 				continue
 			var transcript_url := str(event.get("videoUrl", ""))
-			var transcript_record := _base_record(transcript_url, "", "transcript_time", float(event.get("timestampSeconds", -1.0)), "transcript")
-			transcript_record["recordId"] = _stable_id(transcript_url, "transcript_time", float(event.get("timestampSeconds", -1.0)), transcript_text)
+			var transcript_timestamp: Variant = event.get("timestampSeconds", null)
+			if not _valid_timestamp(transcript_timestamp):
+				rejected.append({"reason": "VIE transcript timestamp must be a finite non-negative number", "source": transcript_url})
+				continue
+			var transcript_record := _base_record(transcript_url, "", "transcript_time", float(transcript_timestamp), "transcript")
+			transcript_record["recordId"] = _stable_id(transcript_url, "transcript_time", float(transcript_timestamp), transcript_text)
 			transcript_record["observation"] = {
 				"category": "other",
 				"statement": transcript_text,
@@ -123,3 +131,7 @@ static func _host_from_url(source_url: String) -> String:
 		return ""
 	var without_scheme := url.trim_prefix("https://")
 	return without_scheme.get_slice("/", 0).get_slice("?", 0).get_slice("#", 0).to_lower()
+
+
+static func _valid_timestamp(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value) >= 0.0
