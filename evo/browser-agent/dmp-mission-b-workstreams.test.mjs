@@ -6,9 +6,9 @@ test("creates four stable and independently scoped Mission-B workstream descript
   const options = { sprintId: "dmp-mission-b-plan-001", repository: "Astrion-AGI/astrion-core", baseRef: "main" };
   const first = createMissionBWorkstreamDescriptors(options);
   const second = createMissionBWorkstreamDescriptors(options);
-  assert.equal(first.length, 4);
+  assert.equal(first.length, 14);
   assert.deepEqual(first, second);
-  assert.deepEqual(DMP_MISSION_B_WORKSTREAM_KEYS, ["evo-orchestrator", "data-factory", "kse", "vie"]);
+  assert.deepEqual(DMP_MISSION_B_WORKSTREAM_KEYS, ["evo-orchestrator", "dmp-runtime", "data-factory", "kse", "vie", "quadra-coordination", "continuum-ledger", "guardian-integrity", "capability-registry", "vilforge-specialists", "vilforge-aero-dynamics", "vilforge-power-structure", "vilforge-telemetry-simulation", "vilforge-visual-validation"]);
   assert.equal(new Set(first.map(task => task.sprintTaskId)).size, 4);
   assert.equal(new Set(first.map(task => task.engineeringTaskId)).size, 4);
   assert.ok(first.every(task => task.kind === "engineering_task" && task.domain === "engineering"));
@@ -17,7 +17,13 @@ test("creates four stable and independently scoped Mission-B workstream descript
   assert.ok(first.every(task => task.paths.length > 0 && task.suite));
   const allPaths = first.flatMap(task => task.paths);
   assert.equal(new Set(allPaths).size, allPaths.length, "independent workstreams must not claim the same file");
-  assert.ok(first[2].paths.includes("evo/code-agent/knowledge-skill-engine.mjs"));
+  assert.ok(first[2].paths.includes("evo/browser-agent/data-factory.mjs"));
+  assert.ok(first.some(task => task.workstreamKey === "quadra-coordination"));
+  assert.ok(first.some(task => task.workstreamKey === "continuum-ledger"));
+  assert.ok(first.some(task => task.workstreamKey === "guardian-integrity"));
+  assert.ok(first.some(task => task.workstreamKey === "vilforge-aero-dynamics"));
+  assert.ok(first.some(task => task.workstreamKey === "vilforge-visual-validation"));
+  assert.ok(first.every(task => task.kind === "engineering_task" && task.domain === "engineering"));
 });
 
 test("rejects unsafe Mission-B plan identity, repository, base ref and evidence", () => {
