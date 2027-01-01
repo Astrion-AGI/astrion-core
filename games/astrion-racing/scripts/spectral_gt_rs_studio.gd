@@ -322,6 +322,22 @@ func _build_inferno_signature_package() -> void:
 		_add_inferno_box("INFERNO_Carbon_Side_Skirt", Vector3(0.13, 0.16, 2.62), Vector3(side * 0.94, 0.075, 0.02), carbon)
 		_add_inferno_box("INFERNO_Red_Side_Pinstripe", Vector3(0.025, 0.022, 2.18), Vector3(side * 1.005, 0.115, 0.04), red)
 		_add_inferno_box("INFERNO_Front_Canard", Vector3(0.42, 0.045, 0.19), Vector3(side * 0.91, 0.135, -1.78), carbon)
+		for wheel_z in [-1.38, 1.38]:
+			var flare := MeshInstance3D.new()
+			flare.name = "INFERNO_Sculpted_Wheel_Arch_%s_%s" % ["L" if side < 0.0 else "R", "Front" if wheel_z < 0.0 else "Rear"]
+			flare.mesh = _make_inferno_fender_arch_mesh(wheel_z, side)
+			var body_red := StandardMaterial3D.new()
+			body_red.albedo_color = Color(0.82, 0.018, 0.038)
+			body_red.metallic = 0.38
+			body_red.roughness = 0.24
+			body_red.clearcoat_enabled = true
+			body_red.clearcoat = 0.78
+			body_red.clearcoat_roughness = 0.16
+			flare.material_override = body_red
+			inspection_root.add_child(flare)
+		if side > 0.0:
+			for vent_index in range(3):
+				_add_inferno_box("INFERNO_Rear_Haunch_Vent", Vector3(0.018, 0.018, 0.22), Vector3(side * 1.035, 0.57, 1.02 + float(vent_index) * 0.13), carbon, Vector3(-12.0, 0.0, 0.0))
 		_add_inferno_box("INFERNO_Hood_Extractor", Vector3(0.12, 0.018, 0.43), Vector3(side * 0.34, 0.60, -1.12), carbon)
 		_add_inferno_box("INFERNO_Ice_Headlight_Blade", Vector3(0.42, 0.028, 0.026), Vector3(side * 0.57, 0.415, -1.99), ice)
 	_add_inferno_box("INFERNO_Full_Width_Red_Tail_Light", Vector3(1.48, 0.032, 0.026), Vector3(0.0, 0.48, 2.025), tail)
@@ -340,6 +356,46 @@ func _build_inferno_signature_package() -> void:
 	for side in [-1.0, 1.0]:
 		_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Endplate", Vector3(0.045, 0.22, 0.34), Vector3(side * 0.91, 0.075, 0.0), carbon)
 		_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Endplate_Red_Slash", Vector3(0.012, 0.11, 0.018), Vector3(side * 0.938, 0.08, -0.075), red, Vector3(-18.0, 0.0, 0.0))
+
+func _make_inferno_fender_arch_mesh(center_z: float, side: float) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segments := 24
+	var inner_x := side * 0.91
+	var outer_x := side * 1.10
+	var inner_radius := 0.45
+	var outer_radius := 0.57
+	var center_y := 0.08
+	for segment_index in range(segments):
+		var a0 := PI * float(segment_index) / float(segments)
+		var a1 := PI * float(segment_index + 1) / float(segments)
+		var p00 := Vector3(inner_x, center_y + inner_radius * sin(a0), center_z + inner_radius * cos(a0))
+		var p01 := Vector3(inner_x, center_y + inner_radius * sin(a1), center_z + inner_radius * cos(a1))
+		var p10 := Vector3(outer_x, center_y + inner_radius * sin(a0), center_z + inner_radius * cos(a0))
+		var p11 := Vector3(outer_x, center_y + inner_radius * sin(a1), center_z + inner_radius * cos(a1))
+		var q00 := Vector3(inner_x, center_y + outer_radius * sin(a0), center_z + outer_radius * cos(a0))
+		var q01 := Vector3(inner_x, center_y + outer_radius * sin(a1), center_z + outer_radius * cos(a1))
+		var q10 := Vector3(outer_x, center_y + outer_radius * sin(a0), center_z + outer_radius * cos(a0))
+		var q11 := Vector3(outer_x, center_y + outer_radius * sin(a1), center_z + outer_radius * cos(a1))
+		for quad in [[q00, q10, q11, q01], [p00, p01, p11, p10], [p00, q00, q01, p01], [p10, p11, q11, q10]]:
+			var v0: Vector3 = quad[0]
+			var v1: Vector3 = quad[1]
+			var v2: Vector3 = quad[2]
+			var v3: Vector3 = quad[3]
+			surface.add_vertex(v0)
+			surface.add_vertex(v1)
+			surface.add_vertex(v2)
+			surface.add_vertex(v0)
+			surface.add_vertex(v2)
+			surface.add_vertex(v3)
+			surface.add_vertex(v2)
+			surface.add_vertex(v1)
+			surface.add_vertex(v0)
+			surface.add_vertex(v3)
+			surface.add_vertex(v2)
+			surface.add_vertex(v0)
+	surface.generate_normals()
+	return surface.commit()
 
 func _add_inferno_box_to(parent: Node3D, part_name: String, size: Vector3, at: Vector3, material: Material, rotation_degrees: Vector3 = Vector3.ZERO) -> void:
 	var part := MeshInstance3D.new()
