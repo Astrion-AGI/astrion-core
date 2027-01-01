@@ -122,7 +122,8 @@ export function appendVilforgeMissionEvent(mission, {
 } = {}) {
   assertVilforgeContinuumIntegrity(mission);
   if (typeof type !== "string" || !/^[a-z][a-z0-9_]{2,63}$/.test(type) ||
-      typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId) ||\n      (stage !== null && !STAGES.includes(stage)) || !STATUSES.has(status) ||
+      typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId) ||
+      (stage !== null && !STAGES.includes(stage)) || !STATUSES.has(status) ||
       !validTime(at) || (artifactHash !== null && !SHA256.test(artifactHash)) ||
       (sourceCommit !== null && !SHA1.test(sourceCommit)) ||
       !details || typeof details !== "object" || Array.isArray(details)) {
