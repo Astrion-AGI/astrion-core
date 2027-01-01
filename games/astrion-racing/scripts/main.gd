@@ -240,12 +240,13 @@ static func calculate_camera_lateral_offset(steer_input: float, lateral_velocity
 	return clampf(clampf(steer_input, -1.0, 1.0) * 0.28 + lateral_velocity_input * 0.018, -0.48, 0.48)
 
 static func calculate_camera_follow_height(vehicle_speed: float) -> float:
-	# Lower the chase camera to keep the hero body, cockpit and wheel stance readable.
-	return 3.55 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.3
+	# A lower chase angle reveals more of the rear haunches, wheel stance and wing
+	# instead of letting the roof dominate the mobile gameplay composition.
+	return 3.15 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.24
 
 static func calculate_camera_follow_distance(vehicle_speed: float, nitro_active: bool) -> float:
-	# A closer chase framing gives the hero car more screen presence without hiding the road.
-	return 5.25 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.75 + (0.3 if nitro_active else 0.0)
+	# Bring the hero car closer in frame while preserving a forward road preview.
+	return 4.8 + clampf(vehicle_speed / MAX_SPEED, 0.0, 1.0) * 0.62 + (0.24 if nitro_active else 0.0)
 
 static func calculate_player_nitro_charge(current_charge: float, nitro_active: bool, drift_active: bool, vehicle_speed: float, steering_input: float, lateral_velocity_input: float, delta: float) -> float:
 	var charge := clampf(current_charge, 0.0, 100.0)
