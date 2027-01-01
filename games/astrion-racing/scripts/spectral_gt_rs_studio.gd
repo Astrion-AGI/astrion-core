@@ -77,8 +77,8 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = studio_sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 1.08
-	environment.ambient_light_sky_contribution = 0.86
+	environment.ambient_light_energy = 1.58
+	environment.ambient_light_sky_contribution = 1.0
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 1.06
@@ -86,19 +86,58 @@ func _build_environment() -> void:
 	world.environment = environment
 	add_child(world)
 
+	# A one-shot local probe captures the studio softboxes and stage into a
+	# reflection cubemap. It improves metallic paint response without a costly
+	# continuously-updated probe on mobile hardware.
+	var reflection_probe := ReflectionProbe.new()
+	reflection_probe.name = "INFERNO_R_Studio_Reflection_Probe"
+	reflection_probe.size = Vector3(15.0, 7.0, 15.0)
+	reflection_probe.origin_offset = Vector3(0.0, 1.0, 0.0)
+	reflection_probe.max_distance = 18.0
+	reflection_probe.intensity = 0.82
+	reflection_probe.blend_distance = 2.0
+	reflection_probe.box_projection = true
+	# Capture the dedicated softbox layer while keeping those panels invisible to the inspection camera.
+	reflection_probe.cull_mask = 3
+	reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	add_child(reflection_probe)
+
+	_add_reflection_softbox("Overhead_Softbox_Reflection", Vector3(0.0, 4.8, -0.2), Vector2(5.6, 2.2), Color(0.72, 0.82, 1.0), 1.4, Vector3(-90.0, 0.0, 0.0))
+	_add_reflection_softbox("Left_Strip_Softbox_Reflection", Vector3(-3.0, 2.2, 0.0), Vector2(3.8, 0.72), Color(0.45, 0.62, 1.0), 1.05, Vector3(0.0, 0.0, -90.0))
+	_add_reflection_softbox("Right_Strip_Softbox_Reflection", Vector3(3.0, 2.1, 0.0), Vector2(3.8, 0.72), Color(1.0, 0.32, 0.26), 1.0, Vector3(0.0, 0.0, 90.0))
+
 	var key := DirectionalLight3D.new()
 	key.name = "Softbox_Key"
 	key.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	key.light_color = Color(0.88, 0.90, 1.0)
-	key.light_energy = 1.48
-	key.shadow_enabled = true
-	key.directional_shadow_max_distance = 22.0
+	key.light_energy = 2.05
+	key.shadow_enabled = false
+	key.directional_shadow_max_distance = 18.0
 	add_child(key)
 
-	_add_area_light("Cool_Rim", Vector3(-4.0, 3.2, -2.8), Color(0.24, 0.43, 0.72), 1.65, 8.0)
-	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.28, 0.22), 2.0, 8.0)
-	_add_area_light("Front_Fill", Vector3(-3.2, 2.0, 2.4), Color(1.0, 0.34, 0.28), 1.62, 7.5)
-	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.78, 0.84, 0.94), 1.58, 9.0)
+	_add_area_light("Cool_Rim", Vector3(-4.0, 3.2, -2.8), Color(0.42, 0.54, 0.72), 1.2, 8.0)
+	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.48, 0.42), 1.15, 8.0)
+	_add_area_light("Front_Fill", Vector3(-3.2, 2.0, 2.4), Color(1.0, 0.68, 0.62), 1.35, 7.5)
+	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.88, 0.91, 1.0), 1.42, 9.0)
+
+func _add_reflection_softbox(panel_name: String, at: Vector3, panel_size: Vector2, tint: Color, energy: float, rotation_degrees: Vector3) -> void:
+	var panel := MeshInstance3D.new()
+	panel.name = panel_name
+	var quad := QuadMesh.new()
+	quad.size = panel_size
+	panel.mesh = quad
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = tint
+	material.emission_enabled = true
+	material.emission = tint
+	material.emission_energy_multiplier = energy
+	material.roughness = 1.0
+	panel.material_override = material
+	panel.layers = 2
+	panel.position = at
+	panel.rotation_degrees = rotation_degrees
+	add_child(panel)
 
 func _add_area_light(light_name: String, at: Vector3, tint: Color, energy: float, radius: float) -> void:
 	var light := OmniLight3D.new()
@@ -334,11 +373,13 @@ func _tune_paint(model: Node3D) -> void:
 				# at phone scale. Raise red pigment and reduce metallic absorption so
 				# the signature finish remains unmistakably red without clipped glints.
 				tuned.albedo_color = Color(0.82, 0.018, 0.038, material.albedo_color.a)
-				tuned.metallic = 0.38
+				tuned.metallic = 0.36
 				tuned.roughness = 0.24
 				tuned.clearcoat_enabled = true
-				tuned.clearcoat = 0.66
+				tuned.clearcoat = 0.68
 				tuned.clearcoat_roughness = 0.2
+				tuned.metallic_specular = 0.5
+				tuned.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_DISABLED
 				mesh_instance.set_surface_override_material(surface_index, tuned)
 				paint_surfaces_tuned += 1
 
@@ -357,6 +398,23 @@ func _tune_signature_details(model: Node3D) -> void:
 	carbon_aero_material.clearcoat_enabled = true
 	carbon_aero_material.clearcoat = 0.38
 	carbon_aero_material.clearcoat_roughness = 0.34
+	# Distinct physically based finishes keep the wheel assembly readable:
+	# low-gloss rubber, satin forged alloy, and a darker ventilated rotor face.
+	var tire_rubber := StandardMaterial3D.new()
+	tire_rubber.albedo_color = Color(0.018, 0.021, 0.026)
+	tire_rubber.metallic = 0.0
+	tire_rubber.roughness = 0.92
+	var forged_alloy := StandardMaterial3D.new()
+	forged_alloy.albedo_color = Color(0.38, 0.43, 0.50)
+	forged_alloy.metallic = 0.88
+	forged_alloy.roughness = 0.27
+	forged_alloy.clearcoat_enabled = true
+	forged_alloy.clearcoat = 0.24
+	forged_alloy.clearcoat_roughness = 0.22
+	var brake_rotor := StandardMaterial3D.new()
+	brake_rotor.albedo_color = Color(0.22, 0.25, 0.29)
+	brake_rotor.metallic = 0.91
+	brake_rotor.roughness = 0.38
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance.mesh == null:
@@ -364,6 +422,12 @@ func _tune_signature_details(model: Node3D) -> void:
 		if "Brake_Caliper" in mesh_instance.name:
 			mesh_instance.material_override = caliper_material
 			paint_surfaces_tuned += 1
+		elif "Brake_Disc" in mesh_instance.name:
+			mesh_instance.material_override = brake_rotor
+		elif "Tire" in mesh_instance.name:
+			mesh_instance.material_override = tire_rubber
+		elif "Rim" in mesh_instance.name or "Wheel_Face" in mesh_instance.name:
+			mesh_instance.material_override = forged_alloy
 		elif (mesh_instance.name == "Active_Wing_Blade" or mesh_instance.name.begins_with("Wing_") or
 			mesh_instance.name.begins_with("Hood_Vent_") or mesh_instance.name in ["Front_Splitter", "Rear_Diffuser", "L_Side_Skirt", "R_Side_Skirt"]):
 			mesh_instance.material_override = carbon_aero_material
@@ -503,7 +567,8 @@ func _build_inferno_signature_package() -> void:
 func _make_inferno_fender_arch_mesh(wheel_center: Vector3, side: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segments := 24
+	# Higher angular resolution removes visible faceting around the tire opening.
+	var segments := 48
 	var inner_x := wheel_center.x - side * 0.10
 	var outer_x := wheel_center.x + side * 0.12
 	var inner_radius := 0.42
@@ -538,6 +603,9 @@ func _make_inferno_fender_arch_mesh(wheel_center: Vector3, side: float) -> Array
 			surface.add_vertex(v3)
 			surface.add_vertex(v2)
 			surface.add_vertex(v0)
+	# Weld coincident vertices before normal generation so adjacent arch facets
+	# share smooth normals instead of reading as individually flat polygons.
+	surface.index()
 	surface.generate_normals()
 	return surface.commit()
 
@@ -567,6 +635,7 @@ func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.name = "Inspection_Camera"
 	camera.current = true
+	camera.cull_mask = 1
 	camera.fov = 38.0
 	add_child(camera)
 
