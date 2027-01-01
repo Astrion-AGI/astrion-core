@@ -73,6 +73,7 @@ try {
     kind: target.kind,
     title: video?.title || "",
     analysisProfile: result.analysisProfile || "gameplay",
+    analysisProvider: result.analysis?.provider || null,
     automotiveObservationCount: Array.isArray(result.analysis?.analysis?.automotiveObservations) ? result.analysis.analysis.automotiveObservations.length : 0,
     lectureStatus: result.lecture?.status || "not_created",
     lectureEntryCount: Array.isArray(result.lecture?.entries) ? result.lecture.entries.length : 0,
