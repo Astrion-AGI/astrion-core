@@ -78,11 +78,11 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = studio_sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 1.9
+	environment.ambient_light_energy = 2.2
 	environment.ambient_light_sky_contribution = 1.0
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 1.06
+	environment.tonemap_exposure = 1.16
 	environment.tonemap_white = 6.0
 	world.environment = environment
 	add_child(world)
@@ -120,6 +120,10 @@ func _build_environment() -> void:
 	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.28, 0.22), 2.0, 8.0)
 	_add_area_light("Front_Fill", Vector3(-3.2, 2.0, 2.4), Color(1.0, 0.34, 0.28), 1.62, 7.5)
 	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.78, 0.84, 0.94), 1.58, 9.0)
+	# A neutral camera-side fill keeps the red body panels readable from
+	# front, side and rear presets on phone displays without relying on GI.
+	_add_area_light("Neutral_Body_Fill", Vector3(0.0, 3.4, 5.0), Color(1.0, 0.88, 0.82), 3.2, 11.0)
+	_add_area_light("Upper_Side_Fill", Vector3(4.5, 2.8, -1.0), Color(0.82, 0.88, 1.0), 2.6, 10.0)
 
 func _add_reflection_softbox(panel_name: String, at: Vector3, panel_size: Vector2, tint: Color, energy: float, rotation_degrees: Vector3) -> void:
 	var panel := MeshInstance3D.new()
