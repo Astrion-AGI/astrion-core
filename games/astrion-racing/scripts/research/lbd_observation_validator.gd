@@ -8,6 +8,7 @@ const TIMESTAMP_KINDS := ["player_time", "capture_offset", "transcript_time"]
 const REVIEW_STATUSES := ["pending", "accepted", "rejected", "blocked_no_evidence"]
 const EVIDENCE_TYPES := ["directly_observed", "inferred_hypothesis", "transcript_claim", "ai_visual_interpretation"]
 const FRAME_MIME_TYPES := ["image/jpeg", "image/png", "image/webp"]
+const CAMERA_VIEWS := ["onboard", "chase", "trackside", "pit", "studio", "gameplay_chase", "front", "front_three_quarter", "side", "opposite_side", "rear_three_quarter", "rear", "top", "unknown"]
 
 static func validate_record(record: Dictionary) -> Dictionary:
 	var errors: Array[String] = []
@@ -57,6 +58,13 @@ static func validate_record(record: Dictionary) -> Dictionary:
 				var whole_size := numeric_size and is_finite(float(size)) and is_equal_approx(float(size), roundf(float(size)))
 				if not whole_size or int(size) < 64 or int(size) > 16384:
 					errors.append("frame.%s must be an integer between 64 and 16384." % dimension)
+
+	if record.has("context"):
+		var context: Variant = record["context"]
+		if not context is Dictionary:
+			errors.append("context must be an object when present.")
+		elif context.has("cameraView") and not CAMERA_VIEWS.has(str(context.get("cameraView", ""))):
+			errors.append("context.cameraView must identify a supported VIE camera view.")
 
 	var observation: Variant = record.get("observation")
 	if not observation is Dictionary:
