@@ -699,6 +699,27 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
       String(frame.videoTitle || "Video").slice(0, 100) + " — " +
       String(frame.videoUrl || "").slice(0, 1000) + " — " + timestamp +
       " — SHA-256 " + fingerprint;
+    const viewName = inGameVisualReview
+      ? String(frame.videoTitle || "").match(/camera angle:\\s*([a-z_]+)/i)?.[1]?.toLowerCase() || "unknown"
+      : "unknown";
+    const viewGuidance = {
+      gameplay_chase: "This is the normal gameplay chase-camera view. Describe only components actually visible from this perspective.",
+      front: "This is a straight-on FRONT view. Focus on headlights, grille, front bumper, hood edge and splitter. Do not describe rear components.",
+      front_three_quarter: "This is a FRONT THREE-QUARTER view. Focus on the front corner, headlight, hood, front bumper/splitter and the near-side front wheel. Distinguish the nose from the side.",
+      side: "This is a true SIDE PROFILE inspection view: the car is seen broadside, with its long side body and both near-side wheels visible. Do NOT say the front faces the camera. Inspect the door/side body panel, side intake, mirror, roofline, wheel arches and both wheel assemblies; state which are clearly visible.",
+      opposite_side: "This is the OPPOSITE SIDE PROFILE inspection view: the car is seen broadside from the other side. Do NOT say the front faces the camera. Inspect the opposite door/side body panel, side intake, mirror, roofline, wheel arches and both wheel assemblies; state which are clearly visible.",
+      rear_three_quarter: "This is a REAR THREE-QUARTER view. Focus on the rear corner, rear wing, rear lamps, diffuser, exhaust outlets and near-side rear wheel. Do not describe front-only components.",
+      rear: "This is a straight-on REAR view. Focus on rear wing, rear lamps, rear bumper, diffuser and exhaust outlets. Do not describe front-only components.",
+      top: "This is a TOP-DOWN view. Focus on roof/glass, hood outline, rear deck, overall body outline and left/right symmetry; do not claim hidden side details."
+    }[viewName] || "The camera angle is not classified; describe only directly visible components without guessing orientation.";
+    const framePrompt = inGameVisualReview ? localPrompt + "\\nCAMERA-SPECIFIC INSTRUCTIONS (" + viewName + "): " + viewGuidance : localPrompt;
+    const frameGuarded = evaluateAiProposal({
+      provider: "ollama", action: "summarize", source: "document", content: framePrompt
+    });
+    if (frameGuarded.decision !== "allow_untrusted_data" || typeof frameGuarded.content !== "string") {
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": Guardian blocked the camera-specific visual prompt.");
+      continue;
+    }
     const outputContract = [
       "Return only one valid JSON object with keys summary, visualObservations, automotiveObservations, gameplayObservations, hypotheses, originalDesignLessons, experimentProposals and tasks.",
       "visualObservations must contain exactly one substantive observation of 2-3 concrete sentences for this image, naming at least two distinct visible vehicle components and describing their visible shape, placement or integration. Do not use generic appearance-only language; if two components cannot be distinguished, explicitly state that detail is insufficient.",
@@ -715,7 +736,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           model,
-          messages: [{ role: "user", content: guarded.content + "\n\n" + outputContract, images: [image] }],
+          messages: [{ role: "user", content: frameGuarded.content + "\n\n" + outputContract, images: [image] }],
           stream: false,
           format: "json",
           options: {
