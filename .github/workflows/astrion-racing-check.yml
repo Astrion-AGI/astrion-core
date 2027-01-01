@@ -463,6 +463,30 @@ jobs:
           grep -F "ASTRION INFERNO RED car studio visual smoke test passed" /tmp/godot-car-studio-mobile-render.log
           test -s build/astrion-inferno-red-car-studio-mobile.png
 
+      - name: Capture INFERNO R from the playable game scene
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          ASTRION_INFERNO_GAMEPLAY_CAPTURE_PREFIX="$GITHUB_WORKSPACE/build/astrion-inferno-r-gameplay" \\
+            xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" \\
+              env LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \\
+              godot --verbose --audio-driver Dummy --path games/astrion-racing --rendering-method gl_compatibility \\
+                --resolution 1280x720 --windowed --script res://tests/render_capture_inferno_gameplay.gd \\
+                2>&1 | tee /tmp/godot-inferno-gameplay-capture.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::INFERNO R playable-scene capture exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|in-game vehicle capture failed' /tmp/godot-inferno-gameplay-capture.log; then
+            echo "::error::Godot reported an INFERNO R playable-scene capture failure"
+            exit 1
+          fi
+          grep -F "ASTRION IN-GAME VEHICLE VISUAL CAPTURE PASSED." /tmp/godot-inferno-gameplay-capture.log
+          test -s build/astrion-inferno-r-gameplay-manifest.json
+          test -s build/astrion-inferno-r-gameplay-gameplay_chase.png
+
       - name: Capture Harbourline preview with software OpenGL
         shell: bash
         run: |
@@ -492,6 +516,16 @@ jobs:
           path: |
             build/astrion-inferno-red-car-studio*.png
             build/astrion-inferno-red-car-studio*-manifest.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload INFERNO R playable-game visual evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: astrion-inferno-r-gameplay-visual-evidence
+          path: |
+            build/astrion-inferno-r-gameplay-*.png
+            build/astrion-inferno-r-gameplay-manifest.json
           if-no-files-found: error
           retention-days: 7
 
