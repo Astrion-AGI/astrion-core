@@ -168,8 +168,11 @@ jobs:
           ASTRION_LBD_OUTPUT: ${{ runner.temp }}/lbd-pending-review.jsonl
         run: |
           godot --headless --editor --path games/astrion-racing --quit
-          godot --headless --path games/astrion-racing --script res://tools/vie_lbd_ingest_cli.gd -- "$ASTRION_VIE_LECTURE_INPUT" "$ASTRION_LBD_OUTPUT"
+          godot --headless --path games/astrion-racing --script res://tools/vie_lbd_ingest_cli.gd -- "$ASTRION_VIE_LECTURE_INPUT" "$ASTRION_LBD_OUTPUT" 2>&1 | tee "$RUNNER_TEMP/lbd-ingest.log"
           test -s "$ASTRION_LBD_OUTPUT"
+          grep -q '"ok":true' "$RUNNER_TEMP/lbd-ingest.log"
+          grep -Eq '"pendingReviewCount":[1-9]' "$RUNNER_TEMP/lbd-ingest.log"
+          grep -q '"acceptedCount":0' "$RUNNER_TEMP/lbd-ingest.log"
       - name: Upload pending-review LBD records
         if: success() && github.event_name != 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
