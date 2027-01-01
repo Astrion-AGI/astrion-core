@@ -746,7 +746,8 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
       normalized.visualObservations = [normalized.summary];
     }
     if (normalized.visualObservations.length !== 1) {
-      return { status: "invalid_model_output", analysis: null, message: "Local Ollama must return exactly one visual observation per sampled frame." };
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": expected exactly one visual observation.");
+      continue;
     }
     observations.push(normalized.visualObservations[0]);
     observedFrameIndexes.push(selectedIndexes[sampleIndex]);
