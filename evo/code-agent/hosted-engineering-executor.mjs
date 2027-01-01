@@ -220,7 +220,11 @@ async function saveTransition(store, task, to, message, evidence, revision, at) 
         details: { ownerReviewRequired: true, guardianReviewVerified: false, baselinePromotionAllowed: false }
       });
     }
-    if (stageUpdates.length || !next.vilforgeContinuum) {
+    if (store.missionStore) {
+      next.vilforgeContinuum = await store.missionStore.appendStageUpdates({
+        taskId: next.taskId, baseSha, stageUpdates, at
+      });
+    } else if (stageUpdates.length || !next.vilforgeContinuum) {
       next = updateVilforgeContinuumForTask(next, { baseSha, stageUpdates, at });
     }
   }
