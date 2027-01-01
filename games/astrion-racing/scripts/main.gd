@@ -2973,17 +2973,18 @@ func _inferno_body_material() -> StandardMaterial3D:
 	material.clearcoat_roughness = 0.16
 	return material
 
-func _make_inferno_fender_arch_mesh(center_z: float, side: float) -> ArrayMesh:
+func _make_inferno_fender_arch_mesh(wheel_center: Vector3, side: float) -> ArrayMesh:
 	# A continuous, curved fender lip follows the tire's upper half instead of
 	# the square bolt-on look. The four surfaces form one lightweight mesh.
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segments := 24
-	var inner_x := side * 0.91
-	var outer_x := side * 1.10
-	var inner_radius := 0.45
-	var outer_radius := 0.57
-	var center_y := 0.08
+	var inner_x := wheel_center.x - side * 0.10
+	var outer_x := wheel_center.x + side * 0.12
+	var inner_radius := 0.42
+	var outer_radius := 0.54
+	var center_y := wheel_center.y
+	var center_z := wheel_center.z
 	for segment_index in range(segments):
 		var a0 := PI * float(segment_index) / float(segments)
 		var a1 := PI * float(segment_index + 1) / float(segments)
@@ -3133,12 +3134,17 @@ func _build_inferno_red_signature_package() -> void:
 	for side in [-1.0, 1.0]:
 		var canard := _add_box_part(car, Vector3(0.42, 0.045, 0.19), Vector3(side * 0.91, -0.015, -1.78), carbon, 0.34, 0.7, Vector3(0.0, side * -13.0, side * 3.0))
 		canard.name = "ASTRIONInfernoFrontCanard"
-		for wheel_z in [-1.38, 1.38]:
-			var flare := MeshInstance3D.new()
-			flare.name = "ASTRIONInfernoSculptedWheelArch_%s_%s" % ["L" if side < 0.0 else "R", "Front" if wheel_z < 0.0 else "Rear"]
-			flare.mesh = _make_inferno_fender_arch_mesh(wheel_z, side)
-			flare.material_override = _inferno_body_material()
-			car.add_child(flare)
+	for wheel_name in ["FrontLeftWheelPivot", "FrontRightWheelPivot", "RearLeftWheelPivot", "RearRightWheelPivot"]:
+		var wheel_pivot := car.find_child(wheel_name, true, false) as Node3D
+		if wheel_pivot == null:
+			continue
+		var wheel_center := car.to_local(wheel_pivot.global_position)
+		var wheel_side := signf(wheel_center.x)
+		var flare := MeshInstance3D.new()
+		flare.name = "ASTRIONInfernoSculptedWheelArch_" + wheel_name
+		flare.mesh = _make_inferno_fender_arch_mesh(wheel_center, wheel_side)
+		flare.material_override = _inferno_body_material()
+		car.add_child(flare)
 		if side > 0.0:
 			for vent_index in range(3):
 				var vent := _add_box_part(car, Vector3(0.018, 0.018, 0.22), Vector3(side * 1.035, 0.57, 1.02 + float(vent_index) * 0.13), carbon, 0.38, 0.72, Vector3(-12.0, 0.0, 0.0))
