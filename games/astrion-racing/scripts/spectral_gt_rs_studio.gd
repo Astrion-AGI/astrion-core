@@ -325,6 +325,32 @@ func _build_inferno_signature_package() -> void:
 		_add_inferno_box("INFERNO_Hood_Extractor", Vector3(0.12, 0.018, 0.43), Vector3(side * 0.34, 0.60, -1.12), carbon)
 		_add_inferno_box("INFERNO_Ice_Headlight_Blade", Vector3(0.42, 0.028, 0.026), Vector3(side * 0.57, 0.415, -1.99), ice)
 	_add_inferno_box("INFERNO_Full_Width_Red_Tail_Light", Vector3(1.48, 0.032, 0.026), Vector3(0.0, 0.48, 2.025), tail)
+	# Two-element active rear wing, matching the race vehicle's deployable aero.
+	var wing_support := carbon
+	for side in [-1.0, 1.0]:
+		_add_inferno_box("INFERNO_Active_Wing_Swan_Neck", Vector3(0.075, 0.34, 0.11), Vector3(side * 0.62, 0.72, 1.76), wing_support)
+	var wing_pivot := Node3D.new()
+	wing_pivot.name = "INFERNO_Active_Wing_Pivot"
+	wing_pivot.position = Vector3(0.0, 0.91, 1.76)
+	inspection_root.add_child(wing_pivot)
+	_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Main_Element", Vector3(1.9, 0.075, 0.31), Vector3(0.0, 0.015, 0.0), carbon)
+	_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Gurney_Flap", Vector3(1.62, 0.045, 0.16), Vector3(0.0, 0.075, 0.185), carbon, Vector3(-9.0, 0.0, 0.0))
+	_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Red_Trailing_Edge", Vector3(1.74, 0.018, 0.032), Vector3(0.0, 0.058, 0.132), red)
+	_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Brake_Light", Vector3(1.34, 0.012, 0.018), Vector3(0.0, 0.044, 0.154), tail)
+	for side in [-1.0, 1.0]:
+		_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Endplate", Vector3(0.045, 0.22, 0.34), Vector3(side * 0.91, 0.075, 0.0), carbon)
+		_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Endplate_Red_Slash", Vector3(0.012, 0.11, 0.018), Vector3(side * 0.938, 0.08, -0.075), red, Vector3(-18.0, 0.0, 0.0))
+
+func _add_inferno_box_to(parent: Node3D, part_name: String, size: Vector3, at: Vector3, material: Material, rotation_degrees: Vector3 = Vector3.ZERO) -> void:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	part.mesh = mesh
+	part.position = at
+	part.rotation_degrees = rotation_degrees
+	part.material_override = material
+	parent.add_child(part)
 
 func _add_inferno_box(part_name: String, size: Vector3, at: Vector3, material: Material) -> void:
 	var part := MeshInstance3D.new()
