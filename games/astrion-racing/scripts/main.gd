@@ -2338,6 +2338,46 @@ func _load_spectral_vehicle() -> Node3D:
 		return null
 	return document.generate_scene(state) as Node3D
 
+func _smooth_spectral_body_surfaces(model: Node3D) -> void:
+	# The hero shell and canopy carry the silhouette. Rebuild their vertex normals
+	# by welding coincident positions so broad paint panels shade continuously,
+	# while leaving the deliberately sharp aero, glass and carbon details untouched.
+	for node_name in ["BODY_Shell_Hero", "CABIN_Roof_Shell"]:
+		var body_part := model.find_child(node_name, true, false) as MeshInstance3D
+		if body_part == null or body_part.mesh == null:
+			continue
+		var source_mesh := body_part.mesh
+		var smooth_mesh := ArrayMesh.new()
+		for surface_index in range(source_mesh.get_surface_count()):
+			var arrays := source_mesh.surface_get_arrays(surface_index)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			if vertices.is_empty() or indices.size() < 3:
+				continue
+			var accumulated: Dictionary = {}
+			for triangle_index in range(0, indices.size(), 3):
+				var ia := indices[triangle_index]
+				var ib := indices[triangle_index + 1]
+				var ic := indices[triangle_index + 2]
+				var face_normal := (vertices[ib] - vertices[ia]).cross(vertices[ic] - vertices[ia]).normalized()
+				for vertex_index in [ia, ib, ic]:
+					var vertex := vertices[vertex_index]
+					var key := Vector3i(roundi(vertex.x * 10000.0), roundi(vertex.y * 10000.0), roundi(vertex.z * 10000.0))
+					accumulated[key] = accumulated.get(key, Vector3.ZERO) + face_normal
+			var normals := PackedVector3Array()
+			normals.resize(vertices.size())
+			for vertex_index in range(vertices.size()):
+				var vertex := vertices[vertex_index]
+				var key := Vector3i(roundi(vertex.x * 10000.0), roundi(vertex.y * 10000.0), roundi(vertex.z * 10000.0))
+				normals[vertex_index] = (accumulated.get(key, Vector3.UP) as Vector3).normalized()
+			arrays[Mesh.ARRAY_NORMAL] = normals
+			smooth_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), arrays)
+			var source_material := source_mesh.surface_get_material(surface_index)
+			if source_material != null:
+				smooth_mesh.surface_set_material(smooth_mesh.get_surface_count() - 1, source_material)
+		if smooth_mesh.get_surface_count() > 0:
+			body_part.mesh = smooth_mesh
+
 func _tune_spectral_paint_materials(model: Node3D) -> void:
 	# The source car uses near-black blue PBR factors. Refinish both paint families
 	# in ASTRION INFERNO RED while preserving glass, carbon, rubber, brake
@@ -2690,6 +2730,7 @@ func _build_car() -> void:
 	if spectral_model != null:
 		spectral_model.name = "ASTRION_SPECTRAL_GT_RS"
 		_tune_spectral_paint_materials(spectral_model)
+		_smooth_spectral_body_surfaces(spectral_model)
 		# The source asset faces +X; ASTRION's driving convention is -Z.
 		spectral_model.rotation.y = PI * 0.5
 		# The source GLB's long axis is +X and its width axis is Z. Parent the
