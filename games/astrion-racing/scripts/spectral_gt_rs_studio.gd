@@ -77,8 +77,8 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = studio_sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 1.08
-	environment.ambient_light_sky_contribution = 0.86
+	environment.ambient_light_energy = 1.38
+	environment.ambient_light_sky_contribution = 1.0
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 1.06
@@ -110,9 +110,9 @@ func _build_environment() -> void:
 	key.name = "Softbox_Key"
 	key.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	key.light_color = Color(0.88, 0.90, 1.0)
-	key.light_energy = 1.48
+	key.light_energy = 1.82
 	key.shadow_enabled = true
-	key.directional_shadow_max_distance = 22.0
+	key.directional_shadow_max_distance = 18.0
 	add_child(key)
 
 	_add_area_light("Cool_Rim", Vector3(-4.0, 3.2, -2.8), Color(0.24, 0.43, 0.72), 1.65, 8.0)
