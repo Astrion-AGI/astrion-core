@@ -17,7 +17,7 @@ import { GitHubAppReadOnlyClient } from "./github-app-client.mjs";
 import { CodespacesLifecycleClient } from "./codespaces-client.mjs";
 import { runResearchSession } from "./research-session.mjs";
 import { buildFrameLecture, runVideoResearchSession } from "./video-research-session.mjs";
-import { buildGameplayAnalysisPrompt, parseVideoTarget, requestFreeVisionAnalysis } from "./video-research.mjs";
+import { buildAutomotiveAnalysisPrompt, buildGameplayAnalysisPrompt, detectVideoAnalysisProfile, parseVideoTarget, requestFreeVisionAnalysis } from "./video-research.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 
 const REMOTE_MODE = process.env.ASTRION_BROWSER_REMOTE === "1" || process.env.CODESPACES === "true";
@@ -570,13 +570,14 @@ const server = http.createServer(async (req, res) => {
     if (req.url === "/video-research" && req.method === "POST") {
       const input = await body(req, 2_800_000);
       if (!input || typeof input !== "object" || Array.isArray(input) ||
-          Object.keys(input).some(key => !["query", "targetUrl", "maxVideos", "watchSeconds", "frameEvidence"].includes(key))) {
-        throw new Error("Video research accepts query, targetUrl, maxVideos, watchSeconds and bounded frameEvidence.");
+          Object.keys(input).some(key => !["query", "targetUrl", "maxVideos", "watchSeconds", "analysisProfile", "frameEvidence"].includes(key))) {
+        throw new Error("Video research accepts query, targetUrl, maxVideos, watchSeconds, analysisProfile and bounded frameEvidence.");
       }
       if (typeof (input.query ?? "") !== "string" || (input.query ?? "").length > 240 ||
           typeof (input.targetUrl ?? "") !== "string" || (input.targetUrl ?? "").length > 2048 ||
           (input.maxVideos !== undefined && (!Number.isInteger(input.maxVideos) || input.maxVideos < 1 || input.maxVideos > 5)) ||
-          (input.watchSeconds !== undefined && (!Number.isInteger(input.watchSeconds) || input.watchSeconds < 5 || input.watchSeconds > 60))) {
+          (input.watchSeconds !== undefined && (!Number.isInteger(input.watchSeconds) || input.watchSeconds < 5 || input.watchSeconds > 60)) ||
+          (input.analysisProfile !== undefined && !["auto", "automotive", "gameplay"].includes(input.analysisProfile))) {
         throw new Error("Video research inputs exceed their safe limits.");
       }
       if (input.frameEvidence !== undefined) {
@@ -629,8 +630,12 @@ const server = http.createServer(async (req, res) => {
           videoUrl: sourceUrl || frame.videoUrl,
           timestampKind: "capture_offset"
         }));
-        const prompt = buildGameplayAnalysisPrompt({
-          query: input.query || "Analyze the gameplay shown in the user-consented shared browser screen. Frame times are elapsed capture offsets, not verified player timestamps.",
+        const selectedProfile = detectVideoAnalysisProfile([input.query || "", videoTitle].join(" "), input.analysisProfile || "auto");
+        const promptBuilder = selectedProfile === "automotive" ? buildAutomotiveAnalysisPrompt : buildGameplayAnalysisPrompt;
+        const prompt = promptBuilder({
+          query: input.query || (selectedProfile === "automotive"
+            ? "Analyze the vehicle dynamics shown in the user-consented shared browser screen. Frame times are elapsed capture offsets, not verified player timestamps."
+            : "Analyze the gameplay shown in the user-consented shared browser screen. Frame times are elapsed capture offsets, not verified player timestamps."),
           videos: [{ url: sourceUrl || "user-consented screen capture", title: videoTitle }],
           transcripts: []
         });
@@ -665,6 +670,7 @@ const server = http.createServer(async (req, res) => {
         const lecture = buildFrameLecture({ videos: [captureVideo], transcripts: [], frames: captureFrames, analysis });
         return json(res, 200, {
           product: "ASTRION E.V.O. Video Intelligence Engine (VIE)",
+          analysisProfile: selectedProfile,
           source: "android_screen_capture",
           accessStatus: "user_captured_frames",
           frameCaptureStatus: "user_screen_capture",
@@ -710,6 +716,7 @@ const server = http.createServer(async (req, res) => {
         targetUrl: input.targetUrl ?? "",
         maxVideos: input.maxVideos ?? 5,
         watchSeconds: input.watchSeconds ?? 15,
+        analysisProfile: input.analysisProfile ?? "auto",
         validateUrl: validatePublicUrl,
         assertPublicResolution,
         blockWebSockets: blockPageWebSockets,

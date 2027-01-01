@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { runResearchSession } from "./research-session.mjs";
 import { classifyResearchAccess } from "./research-crawler.mjs";
 import {
-  buildGameplayAnalysisPrompt, buildVideoResearchQuery, parseVideoTarget, parseYoutubePlayerResponse,
+  buildAutomotiveAnalysisPrompt, buildGameplayAnalysisPrompt, buildVideoResearchQuery, detectVideoAnalysisProfile, parseVideoTarget, parseYoutubePlayerResponse,
   selectPreferredCaptionTrack,
   parseYoutubeTranscriptXml, parseWebVttTranscript,
   requestFreeVisionAnalysis
@@ -151,6 +151,7 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
     ? analysisContent.originalDesignLessons.filter(item => typeof item === "string" && item.trim())
     : [];
   const hypotheses = Array.isArray(analysisContent.hypotheses) ? analysisContent.hypotheses : [];
+  const automotiveObservations = Array.isArray(analysisContent.automotiveObservations) ? analysisContent.automotiveObservations : [];
   const experiments = Array.isArray(analysisContent.experimentProposals) ? analysisContent.experimentProposals : [];
   const coverageRecords = videos.map(video => {
     const timestamps = Array.isArray(video.frameTimestamps) ? video.frameTimestamps : [];
@@ -207,6 +208,7 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
     entries,
     timeline,
     transcriptSegmentCount: transcriptSegments.length,
+    automotiveObservations,
     text: lecture
   };
 }
@@ -426,7 +428,7 @@ export function allocateVideoFrameBudget(remainingBudget, remainingVideos) {
 }
 
 export async function runVideoResearchSession({
-  context, query = "", targetUrl = "", maxVideos = 5, watchSeconds = 15,
+  context, query = "", targetUrl = "", maxVideos = 5, watchSeconds = 15, analysisProfile = "auto",
   validateUrl, assertPublicResolution, blockWebSockets, env = process.env, fetchImpl = fetch, discover = runResearchSession
 } = {}) {
   if (!context || typeof context.newPage !== "function") throw new Error("A live E.V.O. browser context is required.");
@@ -634,7 +636,10 @@ export async function runVideoResearchSession({
     }
   }
 
-  const prompt = buildGameplayAnalysisPrompt({ query: cleanQuery || "Analyze this selected racing-game reference", videos, transcripts });
+  const selectedProfile = detectVideoAnalysisProfile([cleanQuery, ...videos.map(video => video.title || "")].join(" "), analysisProfile);
+  const prompt = selectedProfile === "automotive"
+    ? buildAutomotiveAnalysisPrompt({ query: cleanQuery || "Analyze this selected automotive reference", videos, transcripts })
+    : buildGameplayAnalysisPrompt({ query: cleanQuery || "Analyze this selected racing-game reference", videos, transcripts });
   const frames = frameSets.flatMap(item => item.frames.map(frame => ({ ...frame, videoUrl: item.videoUrl, videoTitle: videos.find(video => video.url === item.videoUrl)?.title || "" }))).slice(0, 6);
   const analysis = videos.length && (transcripts.length || frames.length)
     ? await requestFreeVisionAnalysis({ prompt, frames, hasTranscript: transcripts.length > 0, env, fetchImpl })
@@ -673,6 +678,7 @@ export async function runVideoResearchSession({
     product: "ASTRION E.V.O. Video Intelligence Engine (VIE)",
     completedAt: new Date().toISOString(),
     query: cleanQuery,
+    analysisProfile: selectedProfile,
     discovery: { pagesVisited: discovery.limits?.pagesVisited || 0, candidateVideos: candidateUrls.length, selectedVideos: videos.length },
     videos,
     transcripts,

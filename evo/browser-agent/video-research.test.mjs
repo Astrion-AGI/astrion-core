@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildGameplayAnalysisPrompt, buildVideoResearchQuery, normalizeGameplayAnalysis,
+  buildAutomotiveAnalysisPrompt, buildGameplayAnalysisPrompt, buildVideoResearchQuery, detectVideoAnalysisProfile, normalizeGameplayAnalysis,
   parseVideoTarget, parseWebVttTranscript, parseYoutubePlayerResponse, selectPreferredCaptionTrack,
   parseYoutubeTranscriptXml, requestFreeVisionAnalysis, sampleVideoFrameTimes
 } from "./video-research.mjs";
@@ -102,6 +102,49 @@ test("converts structured model output into bounded original engineering tasks",
   assert.equal(invalid.hypotheses.length, 0);
   assert.equal(invalid.experimentProposals.length, 0);
   assert.equal(invalid.tasks.length, 0);
+});
+
+test("detects automotive footage and keeps racing-game footage on the gameplay profile", () => {
+  assert.equal(detectVideoAnalysisProfile("analyse real car suspension and braking from onboard telemetry"), "automotive");
+  assert.equal(detectVideoAnalysisProfile("watch and analyse car video"), "automotive");
+  assert.equal(detectVideoAnalysisProfile("GT3 track-test onboard footage"), "automotive");
+  assert.equal(detectVideoAnalysisProfile("Asphalt 8 gameplay car handling"), "gameplay");
+  assert.equal(detectVideoAnalysisProfile("ordinary video", "automotive"), "automotive");
+});
+
+test("automotive analysis prompt requests traceable vehicle observations without inventing physics", () => {
+  const prompt = buildAutomotiveAnalysisPrompt({ query: "GT3 onboard cornering", videos: [{ title: "Track test" }], transcripts: [] });
+  assert.match(prompt, /ASTRION AUTOMOTIVE VIDEO ANALYSIS/);
+  assert.match(prompt, /frameSha256/);
+  assert.match(prompt, /calibrated instrument/);
+  assert.match(prompt, /Never infer exact engine torque/);
+  assert.match(prompt, /capture offsets/);
+});
+
+test("normalizes automotive observations only when exact frame provenance is supplied", () => {
+  const result = normalizeGameplayAnalysis({
+    automotiveObservations: [
+      {
+        frameTimestampSeconds: 12.5,
+        frameSha256: "a".repeat(64),
+        category: "suspension_response",
+        statement: "The body visibly compresses during braking.",
+        confidence: 0.8,
+        measurements: [{ metric: "brake_pressure_bar", value: 8.2, unit: "bar", method: "Read clearly visible telemetry overlay." }],
+        unknowns: ["Exact damper coefficient"]
+      },
+      {
+        frameTimestampSeconds: 14,
+        frameSha256: "invalid",
+        category: "braking",
+        statement: "Unsupported frame reference.",
+        measurements: [{ metric: "braking_force", value: 5000, unit: "N", method: "pixel guess" }]
+      }
+    ]
+  });
+  assert.equal(result.automotiveObservations.length, 1);
+  assert.equal(result.automotiveObservations[0].evidenceType, "ai_visual_interpretation");
+  assert.equal(result.automotiveObservations[0].measurements[0].unit, "bar");
 });
 
 test("analysis prompt explicitly blocks copying protected game content and requires traceable evidence", () => {
@@ -230,7 +273,7 @@ test("labels OpenRouter analysis as transcript-backed only when captions exist",
 test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with frame provenance", async () => {
   const requests = [];
   const result = await requestFreeVisionAnalysis({
-    prompt: "Describe only visible racing-game elements.",
+    prompt: buildAutomotiveAnalysisPrompt({ query: "GT3 automotive vehicle dynamics", videos: [], transcripts: [] }),
     frames: cloudflareFrames,
     env: cloudflareVisionEnv,
     fetchImpl: async (url, options) => {
@@ -249,6 +292,8 @@ test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with f
   assert.equal(result.model, "@cf/moondream/moondream3.1-9B-A2B");
   assert.equal(result.mode, "frames_only_cloudflare");
   assert.equal(result.analysis.visualObservations.length, 2);
+  assert.equal(result.analysis.automotiveObservations.length, 2);
+  assert.equal(result.analysis.automotiveObservations[0].evidenceType, "ai_visual_interpretation");
   assert.match(result.analysis.visualObservations[0], /twitch\.tv\/videos\/43000206/);
   assert.match(result.analysis.visualObservations[0], /4\.40s/);
   assert.match(result.analysis.visualObservations[0], /SHA-256 b{64}/);
@@ -260,7 +305,7 @@ test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with f
     const body = JSON.parse(request.options.body);
     assert.equal(body.task, "query");
     assert.match(body.image, /^data:image\//);
-    assert.match(body.question, /Do not infer speed/);
+    assert.match(body.question, /Do not infer exact speed/);
   }
 });
 
@@ -335,7 +380,7 @@ test("Cloudflare can run when OpenRouter is not configured, but still requires i
     ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "true"
   };
   const result = await requestFreeVisionAnalysis({
-    prompt: "Describe visible gameplay.",
+    prompt: buildAutomotiveAnalysisPrompt({ query: "GT3 car onboard", videos: [], transcripts: [] }),
     frames: [cloudflareFrames[0]],
     env,
     fetchImpl: async (url, options) => {
