@@ -8,7 +8,7 @@ func _initialize() -> void:
 		"entries": [
 			{
 				"videoUrl": "https://www.youtube.com/watch?v=sample123",
-				"videoTitle": "Track test",
+				"videoTitle": "ASTRION INFERNO R in-game camera angle: rear_three_quarter",
 				"timestampSeconds": 14.25,
 				"timestampKind": "capture_offset",
 				"width": 1280,
@@ -53,6 +53,7 @@ func _initialize() -> void:
 		var visual: Dictionary = records[0]
 		var transcript: Dictionary = records[1]
 		_assert(visual.timestamp.kind == "capture_offset", "Capture offsets must remain explicitly labelled.")
+		_assert(visual.context.cameraView == "rear_three_quarter", "The exact VIE inspection camera angle must be retained in LBD provenance.")
 		_assert(visual.source.captureMode == "owner_screen_share", "Screen-share provenance must be preserved.")
 		_assert(visual.observation.evidenceType == "ai_visual_interpretation", "AI descriptions must not be mislabeled as human direct observations.")
 		_assert(visual.observation.category == "body_dynamics", "Structured VIE automotive categories must be preserved.")
