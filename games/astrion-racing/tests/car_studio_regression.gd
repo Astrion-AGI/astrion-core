@@ -138,9 +138,9 @@ func _run_regressions() -> void:
 	var wing_brake_light := studio.inspection_root.find_child("INFERNO_Active_Wing_Brake_Light", true, false) as MeshInstance3D
 	var wing_brake_material := wing_brake_light.material_override as StandardMaterial3D if wing_brake_light != null else null
 	_assert(wing_brake_material != null and wing_brake_material.emission_enabled, "The active rear wing must carry an emissive brake-light signature.")
-	var fender_arches := studio.inspection_root.find_children("INFERNO_Sculpted_Wheel_Arch_*", "MeshInstance3D", true, false)
+	var fender_arches: Array[Node] = studio.inspection_root.find_children("INFERNO_Sculpted_Wheel_Arch_*", "MeshInstance3D", true, false)
 	_assert(fender_arches.size() == 4, "The INFERNO R studio must show four continuous sculpted wheel-arch flares.")
-	var haunch_vents := studio.inspection_root.find_children("INFERNO_Rear_Haunch_Vent", "MeshInstance3D", true, false)
+	var haunch_vents: Array[Node] = studio.inspection_root.find_children("INFERNO_Rear_Haunch_Vent", "MeshInstance3D", true, false)
 	_assert(haunch_vents.size() == 3, "The rear haunch must show its three cooling-extractor slats.")
 	var model: Node3D = studio.inspection_root.get_node("Spectral_GT_RS_Model")
 	var world_environment := studio.get_node_or_null("Premium_Reflection_Environment") as WorldEnvironment
