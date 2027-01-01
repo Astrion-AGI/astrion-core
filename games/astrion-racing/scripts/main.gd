@@ -2741,6 +2741,21 @@ func _build_car() -> void:
 		InfernoVehicleRefinement.sculpt_body_surfaces(spectral_model)
 		InfernoVehicleRefinement.refine_body_geometry(spectral_model)
 		InfernoVehicleRefinement.smooth_body_surfaces(spectral_model)
+		# Match the production cockpit silhouette to the refined studio model:
+		# the imported headrests were oversized dark pods protruding above the canopy.
+		var headrest_trim := StandardMaterial3D.new()
+		headrest_trim.albedo_color = Color(0.045, 0.052, 0.065)
+		headrest_trim.metallic = 0.12
+		headrest_trim.roughness = 0.84
+		for headrest_name in ["Driver_Headrest", "Passenger_Headrest"]:
+			var headrest := spectral_model.find_child(headrest_name, true, false) as Node3D
+			if headrest != null:
+				headrest.position.y -= 0.42
+				headrest.scale *= 0.68
+				if headrest is MeshInstance3D:
+					(headrest as MeshInstance3D).material_override = headrest_trim
+				for headrest_mesh in headrest.find_children("*", "MeshInstance3D", true, false):
+					(headrest_mesh as MeshInstance3D).material_override = headrest_trim
 		# The source asset faces +X; ASTRION's driving convention is -Z.
 		spectral_model.rotation.y = PI * 0.5
 		# The source GLB's long axis is +X and its width axis is Z. Parent the
