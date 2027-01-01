@@ -471,7 +471,7 @@ async function analyzeWithOpenRouterAlternative({ prompt, frames, env, fetchImpl
     return { status: "invalid_model_output", analysis: null, message: "Alternate OpenRouter did not return one grounded observation per submitted frame." };
   }
   return {
-    status: "analyzed", analysis, model, provider: "openrouter_free_alternative",
+    status: "analyzed", analysis, visualObservationFrameIndexes: frames.map((_, index) => index), model, provider: "openrouter_free_alternative",
     mode: "frames_only_openrouter", originalProviderStatus: originalStatus
   };
 }
@@ -573,6 +573,7 @@ async function analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalS
   return {
     status: "analyzed",
     analysis: merged,
+    visualObservationFrameIndexes: merged.visualObservationFrameIndexes,
     model: "qwen/qwen3.8-27b",
     provider: "groq_free",
     mode: frames.length > 2 ? "frames_only_groq_sampled" : "frames_only_groq",
@@ -803,6 +804,7 @@ async function analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, 
   return {
     status: "analyzed",
     analysis,
+    visualObservationFrameIndexes: frames.map((_, index) => index),
     model: CLOUDFLARE_VISION_MODEL,
     mode: "frames_only_cloudflare",
     originalProviderStatus: originalStatus
