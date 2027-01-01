@@ -145,6 +145,22 @@ jobs:
           fi
           grep -F "ASTRION LBD vehicle candidate builder regression passed" /tmp/godot-lbd-candidates.log
 
+      - name: Validate local LBD dataset storage
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/lbd_dataset_store_regression.gd 2>&1 | tee /tmp/godot-lbd-store.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::LBD dataset store regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|LBD dataset store regression failed' /tmp/godot-lbd-store.log; then
+            echo "::error::Godot reported an LBD dataset store failure"
+            exit 1
+          fi
+          grep -F "ASTRION LBD local dataset store regression passed" /tmp/godot-lbd-store.log
+
       - name: Validate interactive ASTRION hero-car studio
         shell: bash
         run: |
