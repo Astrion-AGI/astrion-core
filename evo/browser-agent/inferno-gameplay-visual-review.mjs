@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { requestFreeVisionAnalysis } from "./video-research.mjs";
+import { evaluateInfernoObservationQuality } from "./inferno-visual-quality.mjs";
 
 const manifestPath = path.resolve(process.env.ASTRION_INFERNO_GAMEPLAY_MANIFEST ||
   "build/astrion-inferno-r-gameplay-manifest.json");
@@ -20,7 +21,7 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
     !Array.isArray(manifest.views)) {
   fail("capture manifest is not a verified playable-scene evidence manifest.");
 } else {
-  const wantedViews = ["gameplay_chase", "side", "rear_three_quarter"];
+  const wantedViews = ["front_three_quarter", "side", "rear_three_quarter"];
   const chaseView = manifest.views.find(view => view.view === "gameplay_chase");
   if (chaseView?.hud_visible !== true || wantedViews.slice(1).some(name =>
     manifest.views.find(view => view.view === name)?.hud_visible !== false)) {
@@ -29,17 +30,23 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
   const selected = [];
   for (const name of wantedViews) {
     const entry = manifest.views.find(view => view.view === name);
-    if (!entry || typeof entry.analysis_image !== "string" ||
+    if (!entry || typeof entry.image !== "string" ||
+        path.basename(entry.image) !== entry.image ||
+        !entry.image.endsWith(".png") ||
+        typeof entry.analysis_image !== "string" ||
         path.basename(entry.analysis_image) !== entry.analysis_image ||
         !entry.analysis_image.endsWith(".jpg")) {
-      fail("required in-game camera view is missing or unsafe: " + name);
+      fail("required in-game camera view or its full-resolution JPEG analysis frame is missing or unsafe: " + name);
       break;
     }
+    // The paired JPEG is also a full-resolution 1280x720 capture, not a thumbnail.
+    // It preserves the full camera framing while staying under the shared VIE
+    // transport's 1.4 MB per-frame bound; the lossless PNG remains the archive.
     const imagePath = path.join(path.dirname(manifestPath), entry.analysis_image);
     const bytes = await readFile(imagePath);
     const dataUrl = "data:image/jpeg;base64," + bytes.toString("base64");
     if (dataUrl.length > 1_400_000) {
-      fail("compressed analysis frame exceeds the VIE image-size limit: " + name);
+      fail("full-resolution JPEG exceeds the VIE image-size limit: " + name);
       break;
     }
     selected.push({
@@ -52,77 +59,98 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
   }
 
   if (process.exitCode !== 1 && selected.length === wantedViews.length) {
-    const prompt = [
-      "ASTRION AUTOMOTIVE VIDEO ANALYSIS.",
-      "ASTRION IN-GAME VISUAL REVIEW.",
-      "These images are synthetic real-time 3D renders captured from the actual playable ASTRION INFERNO R game scene.",
-      "Review only the visible in-game design and image quality. This is not a physical prototype or real-world vehicle evidence.",
-      "Describe specific visible strengths, defects, proportion issues, body-panel continuity, cabin/glass, wheel fitment, lights, visible aero shapes, clipping, occlusion, camera framing and rendering artifacts.",
-      "Do not infer physical materials, dimensions, mass, stiffness, aerodynamic performance, grip, speed, handling or other real-world engineering properties.",
-      "Treat each camera angle independently and mark hidden or uncertain features as unknown. These are review observations only; do not propose or apply code changes."
+    // The chase view is retained as gameplay context, but its large HUD overlays
+    // are not useful for component identification. VIE reviews three clean,
+    // independently framed inspection angles instead of asking a small model
+    // to compare multiple images in one crowded prompt.
+    const inspectionViews = ["front_three_quarter", "side", "rear_three_quarter"];
+    const promptForView = view => [
+      "ASTRION IN-GAME VISUAL INSPECTION. You are looking at exactly one camera image from the playable ASTRION INFERNO R game.",
+      "Describe only what is visibly present in this image. Write 2-3 concise, concrete sentences.",
+      "Name at least two different visible vehicle components, and describe their shape, position, or how they meet adjacent parts. Choose only components that are clearly visible: body panels, wheel/tire assemblies, roof/glass, headlights, splitter, wing, diffuser, mirrors, fenders, side intakes, exhaust outlets, or tail lamps.",
+      "Camera angle: " + view + ". Inspect the actual visible pixels carefully. For front_three_quarter, check headlights, hood, front fender, front wheel and splitter. For side, check both wheel assemblies, wheel arches, door/body panel, side skirt, side intake and roof/glass. For rear_three_quarter, check rear wing, tail lamps, rear bumper, diffuser, exhaust outlets and rear wheel. Name two or more distinct components only when each is visibly identifiable; do not copy a component from another angle or mistake the front splitter for a rear part. If fewer than two are clear, say the view lacks sufficient detail rather than guessing.",
+      "This is a synthetic game render, not a physical prototype. Do not infer real materials, dimensions, mass, stiffness, aerodynamics, grip, speed, or handling. Do not propose code changes."
     ].join(" ");
 
-    const frames = selected.map(frame => ({
-      dataUrl: frame.dataUrl,
-      videoTitle: "ASTRION INFERNO R in-game camera angle: " + frame.view,
-      videoUrl: "",
-      timeSeconds: 0,
-      sha256: frame.sha256
-    }));
-    const result = await requestFreeVisionAnalysis({
-      prompt,
-      frames,
-      env: {
-        ...process.env,
-        ASTRION_OPENROUTER_API_KEY: "",
-        ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "false",
-        ASTRION_CLOUDFLARE_API_TOKEN: "",
-        ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false",
-        ASTRION_GROQ_API_KEY: "",
-        ASTRION_GROQ_FREE_TIER_CONFIRMED: "false",
-        ASTRION_OLLAMA_LOCAL_CONFIRMED: "true",
-        ASTRION_OLLAMA_BASE_URL: "http://127.0.0.1:11434",
-        ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:3b",
-        ASTRION_OLLAMA_SAMPLE_COUNT: "3",
-        ASTRION_OLLAMA_TIMEOUT_MS: "180000"
-      }
-    });
+    const env = {
+      ...process.env,
+      ASTRION_OPENROUTER_API_KEY: "",
+      ASTRION_OPENROUTER_FREE_TIER_CONFIRMED: "false",
+      ASTRION_CLOUDFLARE_API_TOKEN: "",
+      ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false",
+      ASTRION_GROQ_API_KEY: "",
+      ASTRION_GROQ_FREE_TIER_CONFIRMED: "false",
+      ASTRION_OLLAMA_LOCAL_CONFIRMED: "true",
+      ASTRION_OLLAMA_BASE_URL: "http://127.0.0.1:11434",
+      ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:3b",
+      ASTRION_OLLAMA_SAMPLE_COUNT: "1",
+      ASTRION_OLLAMA_TIMEOUT_MS: "180000"
+    };
+    const reviewResults = [];
+    for (const view of inspectionViews) {
+      const frame = selected.find(item => item.view === view);
+      const result = await requestFreeVisionAnalysis({
+        prompt: promptForView(view),
+        frames: [{
+          dataUrl: frame.dataUrl,
+          videoTitle: "ASTRION INFERNO R isolated inspection view: " + view,
+          videoUrl: "",
+          timeSeconds: 0,
+          sha256: frame.sha256
+        }],
+        env
+      });
+      const analyzed = result?.status === "analyzed" &&
+        (result.analysis?.visualObservationFrameIndexes || []).includes(0);
+      reviewResults.push({
+        frame,
+        result,
+        observation: analyzed ? String(result.analysis.visualObservations?.[0] || "") : null,
+        status: analyzed ? "ai_visual_interpretation" : "not_analyzed"
+      });
+    }
 
-    const analyzedIndexes = result?.analysis?.visualObservationFrameIndexes || [];
-    const observations = selected.map((frame, index) => {
-      const observationIndex = analyzedIndexes.indexOf(index);
-      return {
-        view: frame.view,
-        image: frame.image,
-        analysis_image: frame.analysisImage,
-        sha256: frame.sha256,
-        status: observationIndex >= 0 ? "ai_visual_interpretation" : "not_analyzed",
-        observation: observationIndex >= 0
-          ? String(result.analysis.visualObservations[observationIndex] || "")
-          : null
-      };
-    });
+    const observations = reviewResults.map(({ frame, observation, status }) => ({
+      view: frame.view,
+      image: frame.image,
+      analysis_image: frame.analysisImage,
+      sha256: frame.sha256,
+      status,
+      observation
+    }));
+    const qualityGate = evaluateInfernoObservationQuality(observations, { requiredViews: inspectionViews });
+    const observationQualityPassed = qualityGate.passed;
+    const successfulReviews = reviewResults.filter(item => item.status === "ai_visual_interpretation");
+    const lastResult = reviewResults[reviewResults.length - 1]?.result || {};
     const report = {
       schema: "astrion.inferno.gameplay-visual-review.v1",
       vehicle: manifest.vehicle,
       source_scene: manifest.scene,
       source_commit: manifest.source_commit || null,
       capture_mode: manifest.capture_mode,
-      review_status: result.status,
-      review_provider: result.provider || null,
-      review_model: result.model || null,
+      review_status: successfulReviews.length === inspectionViews.length ? "analyzed" : successfulReviews.length > 0 ? "partial" : "unavailable",
+      review_provider: lastResult.provider || null,
+      review_model: lastResult.model || null,
       review_only: true,
       automatic_design_changes: false,
       lbd_ingestion: false,
-      summary: result.analysis?.summary || null,
+      summary: reviewResults.map(item => item.result?.analysis?.summary).filter(Boolean).join(" "),
       observations,
-      hypotheses: result.analysis?.hypotheses || [],
+      hypotheses: [],
+      observation_quality_gate: qualityGate,
+      per_view_diagnostics: reviewResults.map(item => ({
+        view: item.frame.view,
+        status: item.status,
+        provider: item.result?.provider || null,
+        model: item.result?.model || null,
+        message: item.result?.message || null
+      })),
       limitations: [
         "AI observations describe synthetic game-render pixels, not a physical vehicle.",
         "Visual appearance cannot establish real aerodynamic performance, dimensions, materials, mass, stiffness or handling.",
         "Human review is required before any design decision; no FORGE changes are authorized."
       ],
-      provider_message: result.message || null
+      provider_message: successfulReviews.length === 0 ? lastResult.message || null : null
     };
     await writeFile(outputPath, JSON.stringify(report, null, 2) + "\n");
     console.log(JSON.stringify({
@@ -133,8 +161,10 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
       reviewOnly: true,
       lbdIngestion: false
     }));
-    if (result.status !== "analyzed" || observations.every(item => item.status !== "ai_visual_interpretation")) {
+    if (successfulReviews.length !== inspectionViews.length || observations.every(item => item.status !== "ai_visual_interpretation")) {
       fail("local VIE did not produce a grounded observation for any selected game view.");
+    } else if (!observationQualityPassed) {
+      fail("local VIE observations are too generic: each selected view must name at least two distinct visible components in a specific observation.");
     } else {
       console.log("ASTRION IN-GAME VIE VISUAL REVIEW PASSED.");
     }

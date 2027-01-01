@@ -430,7 +430,7 @@ func _run_simulation() -> void:
 	_assert(reflection_probe != null and reflection_probe.update_mode == ReflectionProbe.UPDATE_ONCE and reflection_probe.mesh_lod_threshold >= 1.0 and reflection_probe.box_projection, "The metallic hero car must receive a bounded one-shot circuit reflection capture.")
 	for floodlight in track_lighting.get_children():
 		_assert(floodlight is OmniLight3D and floodlight.light_energy >= 5.0 and floodlight.omni_range >= 68.0 and not floodlight.shadow_enabled, "Mobile track floodlights must be bright and shadowless.")
-	_assert(race.camera.position.is_equal_approx(Vector3(0.0, 3.55, 5.25)) and is_equal_approx(race.camera.fov, 62.0), "The hero car must use tighter cinematic chase framing.")
+	_assert(race.camera.position.is_equal_approx(Vector3(0.0, 3.15, 4.8)) and is_equal_approx(race.camera.fov, 62.0), "The hero car must use tighter cinematic chase framing.")
 	var terrain_ground := race.find_child("ASTRIONTerrainGround", true, false) as MeshInstance3D
 	_assert(terrain_ground != null and terrain_ground.position.y < -absf(RacingMain.TRACK_ELEVATION_MAJOR) - absf(RacingMain.TRACK_ELEVATION_MINOR), "The terrain plane must remain below the circuit low points so it cannot occlude the asphalt mesh.")
 	_assert(race.world_environment.glow_enabled and race.world_environment.glow_intensity > 0.3 and race.world_environment.glow_hdr_threshold > 1.0, "The night circuit must use restrained high-threshold fixture bloom.")
