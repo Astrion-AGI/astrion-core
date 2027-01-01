@@ -29,6 +29,17 @@ func _initialize() -> void:
 				"status": "not_individually_verified"
 			}
 		],
+		"automotiveObservations": [
+			{
+				"frameTimestampSeconds": 14.25,
+				"frameSha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+				"category": "body_dynamics",
+				"statement": "The body rolls toward the outside of the corner.",
+				"confidence": 0.78,
+				"measurements": [{"metric": "max_speed_mps", "value": 42.0, "unit": "m/s", "method": "Read clearly visible calibrated telemetry."}],
+				"unknowns": ["Exact suspension stiffness"]
+			}
+		],
 		"timeline": [
 			{"type": "transcript", "videoUrl": "https://www.youtube.com/watch?v=sample123", "timestampSeconds": 8.0, "text": "The driver brakes before turn three.", "status": "transcribed"}
 		]
@@ -44,6 +55,9 @@ func _initialize() -> void:
 		_assert(visual.timestamp.kind == "capture_offset", "Capture offsets must remain explicitly labelled.")
 		_assert(visual.source.captureMode == "owner_screen_share", "Screen-share provenance must be preserved.")
 		_assert(visual.observation.evidenceType == "ai_visual_interpretation", "AI descriptions must not be mislabeled as human direct observations.")
+		_assert(visual.observation.category == "body_dynamics", "Structured VIE automotive categories must be preserved.")
+		_assert(visual.observation.measurements.size() == 1, "Structured VIE automotive measurements must be preserved with their method and unit.")
+		_assert(visual.observation.measurements[0].unit == "m/s", "Automotive measurement units must be preserved.")
 		_assert(visual.review.status == "pending", "Imported records must never auto-approve themselves.")
 		_assert(transcript.timestamp.kind == "transcript_time", "Transcript timestamps must remain distinct.")
 		_assert(transcript.observation.evidenceType == "transcript_claim", "Transcript claims must remain separate from visual evidence.")
