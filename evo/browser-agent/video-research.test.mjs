@@ -309,6 +309,46 @@ test("local Ollama samples spaced frames through single-image requests and binds
   assert.equal(result.analysis.automotiveObservations[2].frameSha256, "6".repeat(64));
 });
 
+test("local VIE gives each INFERNO game camera an angle-specific inspection brief", async () => {
+  const requests = [];
+  const views = ["front_three_quarter", "side", "rear_three_quarter"];
+  const frames = views.map((view, index) => ({
+    dataUrl: "data:image/jpeg;base64,AA==",
+    videoUrl: "",
+    videoTitle: "ASTRION INFERNO R in-game camera angle: " + view,
+    timeSeconds: 0,
+    sha256: String(index + 1).repeat(64)
+  }));
+  const result = await requestFreeVisionAnalysis({
+    prompt: "ASTRION AUTOMOTIVE VIDEO ANALYSIS. ASTRION IN-GAME VISUAL REVIEW.",
+    frames,
+    env: {
+      ASTRION_OLLAMA_LOCAL_CONFIRMED: "true",
+      ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:3b",
+      ASTRION_OLLAMA_SAMPLE_COUNT: "3"
+    },
+    fetchImpl: async (_url, options) => {
+      requests.push(JSON.parse(options.body));
+      return {
+        ok: true, status: 200,
+        async json() {
+          return { message: { content: JSON.stringify({
+            visualObservations: ["The visible hood and front splitter have distinct shapes and meet at the front bumper."],
+            automotiveObservations: [], gameplayObservations: [], hypotheses: [],
+            originalDesignLessons: [], experimentProposals: [], tasks: []
+          }) } };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(requests.length, 3);
+  assert.match(requests[0].messages[0].content, /FRONT THREE-QUARTER view/);
+  assert.match(requests[1].messages[0].content, /true SIDE PROFILE inspection view/);
+  assert.match(requests[1].messages[0].content, /Do NOT say the front faces the camera/);
+  assert.match(requests[2].messages[0].content, /REAR THREE-QUARTER view/);
+});
+
 test("local Moondream uses two bounded, provenance-bound automotive samples", async () => {
   const requests = [];
   const frames = Array.from({ length: 6 }, (_, index) => ({
