@@ -159,7 +159,7 @@ func _run_regressions() -> void:
 		"ASTRIONInfernoRExhaustCeramicThroat",
 		"ASTRIONInfernoRExhaustRedInnerRing"
 	]:
-		var exhaust_nodes := studio.inspection_root.find_children(exhaust_part, "MeshInstance3D", true, false)
+		var exhaust_nodes: Array[Node] = studio.inspection_root.find_children(exhaust_part, "MeshInstance3D", true, false)
 		_assert(exhaust_nodes.size() == 2, "The 360 studio must show paired INFERNO R exhaust details: " + exhaust_part)
 	var model: Node3D = studio.inspection_root.get_node("Spectral_GT_RS_Model")
 	var world_environment := studio.get_node_or_null("Premium_Reflection_Environment") as WorldEnvironment
