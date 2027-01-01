@@ -154,7 +154,7 @@ export function getVilforgeVIEEvidencePackage(researchRun, { taskId, ownerId } =
   if ((taskId && researchRun.missionId !== taskId) || (ownerId && researchRun.ownerId !== ownerId)) {
     throw new Error("VIE evidence is bound to a different engineering mission or owner.");
   }
-  const visualSource = /(?:video|footage|frame|clip|image|camera|telemetry|youtube|youtu\\.be|\\.(?:mp4|mov|webm|mkv|jpg|jpeg|png|webp)(?:$|[?#]))/i;
+  const visualSource = /(?:video|footage|frame|clip|image|camera|telemetry|youtube|youtu\.be|\.(?:mp4|mov|webm|mkv|jpg|jpeg|png|webp)(?:$|[?#]))/i;
   const eligible = researchRun.evidence.filter(item =>
     ["external_source", "internal_artifact"].includes(item.kind) &&
     visualSource.test(item.sourceRef || "") &&
@@ -200,8 +200,8 @@ export function updateVilforgeContinuumForTask(task, {
     ? clone(task.vilforgeContinuum)
     : createVilforgeContinuumMission({ taskId: task.taskId, baseSha, at });
   assertVilforgeContinuumIntegrity(mission);
-  if (mission.taskId !== task.taskId || (baseSha && mission.baselineCommit !== baseSha.toLowerCase())) {
-    throw new Error("VILFORGE CONTINUUM checkpoint is bound to a different task or baseline.");
+  if (baseSha && !SHA1.test(baseSha)) {
+    throw new Error("VILFORGE CONTINUUM task source commit is invalid.");
   }
   for (const update of stageUpdates) {
     const current = update.stage ? mission.stages[update.stage] : null;
