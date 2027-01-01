@@ -418,6 +418,59 @@ test("Groq automotive vision emits an observation tied to the exact GT3 frame ha
   assert.equal(requestPayload.max_completion_tokens, 768);
 });
 
+test("local Ollama vision returns frame-linked automotive evidence without an external API", async () => {
+  const frameHash = "d".repeat(64);
+  let requestPayload;
+  const result = await requestFreeVisionAnalysis({
+    prompt: "ASTRION AUTOMOTIVE VIDEO ANALYSIS: describe visible GT3 aero features.",
+    frames: [{
+      dataUrl: "data:image/jpeg;base64,AA==",
+      videoTitle: "GT3 onboard test",
+      videoUrl: "https://www.dailymotion.com/video/x8sue50",
+      timeSeconds: 18.25,
+      sha256: frameHash
+    }],
+    env: {
+      ASTRION_OLLAMA_LOCAL_CONFIRMED: "true",
+      ASTRION_OLLAMA_BASE_URL: "http://127.0.0.1:11434",
+      ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:3b"
+    },
+    fetchImpl: async (_url, options) => {
+      requestPayload = JSON.parse(options.body);
+      return {
+        ok: true,
+        async json() {
+          return { message: { content: JSON.stringify({
+            summary: "A GT3 car is visible.",
+            visualObservations: ["A rear wing and wide rear fenders are visible."],
+            automotiveObservations: [{
+              frameTimestampSeconds: 18.25,
+              frameSha256: frameHash,
+              category: "aero_configuration",
+              statement: "A wide rear wing is visible above the rear deck.",
+              confidence: 0.78,
+              measurements: [],
+              unknowns: ["Wing angle and aerodynamic load are not measurable."]
+            }],
+            gameplayObservations: [],
+            hypotheses: [],
+            originalDesignLessons: [],
+            experimentProposals: [],
+            tasks: []
+          }) } };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.provider, "ollama_local");
+  assert.equal(result.mode, "frames_only_ollama");
+  assert.equal(result.analysis.automotiveObservations.length, 1);
+  assert.equal(result.analysis.automotiveObservations[0].frameSha256, frameHash);
+  assert.match(requestPayload.messages[0].content, /SHA-256/);
+  assert.equal(requestPayload.model, "qwen2.5vl:3b");
+});
+
 test("Groq vision requires explicit free-tier confirmation and never sends frames otherwise", async () => {
   let calls = 0;
   const result = await requestFreeVisionAnalysis({
