@@ -1,35 +1,51 @@
 # Independent Git mirror setup (Layer 1)
 
-**Current state:** automation is authored on the resilience branch. The Codeberg destination, credentials, first mirror push, and restore drill are not yet configured or verified.
+**Current state (2026-12-31):** The Codeberg destination and GitHub Actions credentials are configured. The first post-merge synchronization and branch/tag object-ID verification succeeded in [workflow run 52863122808](https://github.com/Astrion-AGI/astrion-core/actions/runs/52863122808). A clean independent clone and restore drill have not yet been completed.
 
-## Why this is a push mirror
+## Mirror destination
 
-Codeberg no longer offers new automatic pull-mirror creation for arbitrary external hosting. Its documentation recommends manual mirroring. ASTRION therefore uses GitHub Actions to push canonical Git branches and tags to Codeberg. See the Codeberg FAQ: https://docs.codeberg.org/getting-started/faq/
+- Codeberg repository: https://codeberg.org/Astrion/astrion-core
+- Clone URL: https://codeberg.org/Astrion/astrion-core.git
+- Canonical repository: https://github.com/Astrion-AGI/astrion-core
 
-## One-time owner setup
+The mirror is a recovery replica. GitHub `main` remains canonical. Never push changes from Codeberg back to GitHub without first reviewing ownership and divergence.
 
-1. Sign in to https://codeberg.org/ (create an account if needed).
-2. Create an empty repository named `astrion-core` in the chosen Codeberg namespace. Do not add a README, license, or .gitignore; the first sync should populate it.
-3. Generate a Codeberg access token with repository write access, scoped as narrowly as the platform permits. Never paste the token into chat or commit it.
-4. In GitHub, open https://github.com/Astrion-AGI/astrion-core/settings/secrets/actions and add these repository Actions secrets:
-   - `CODEBERG_MIRROR_URL`: `https://codeberg.org/<your-namespace>/astrion-core.git`
-   - `CODEBERG_USERNAME`: your Codeberg username
-   - `CODEBERG_TOKEN`: the Codeberg access token
-5. Once the workflow is merged to the canonical default branch, run **Actions → Independent Git mirror → Run workflow** once. Then inspect the job log for the final ref-verification success message.
+## Credential handling
 
-## Safety properties
+The repository Actions secrets are configured:
+- `CODEBERG_MIRROR_URL`
+- `CODEBERG_USERNAME`
+- `CODEBERG_TOKEN`
 
-- Runs after updates to canonical `main`, nightly, or manually.
-- Pushes Git branches and tags only.
-- Uses ordinary, non-force Git pushes. It never uses `--mirror`, `--force`, or deletion refspecs. A divergent or conflicting ref fails rather than overwriting the destination.
-- Checks every canonical branch and tag against the Codeberg remote object ID after the push.
-- The token is stored only as a GitHub Actions secret and passed to a temporary askpass helper on an ephemeral runner. It is never written into the repository or printed by the workflow.
-- No issues, pull requests, releases, Actions secrets, Supabase data, or other GitHub metadata are copied by Git; this is a Git-history mirror only.
+Secret values must never be pasted into chat, committed, printed in logs, or copied into a backup manifest. If credentials need rotation, do it through the provider UI and update the GitHub secret directly.
 
-## Recovery drill
+## Automation and evidence
 
-From a fresh machine or independent workspace, clone the Codeberg URL and verify the expected commit SHA and tags. Compare the clone with the canonical repository when GitHub access returns. Do not push from the recovery clone to canonical until branch ownership and divergence are reviewed.
+The workflow runs after pushes to canonical `main`, nightly, or by manual dispatch. It:
+- Checks out complete Git history and tags.
+- Requires the three configured secrets and validates the HTTPS Codeberg destination.
+- Pushes branches and tags using ordinary non-force Git pushes. It never uses `--mirror`, `--force`, or deletion refspecs.
+- Compares every canonical branch and tag object ID against the Codeberg remote after the push.
 
-## Important limitation
+First successful post-merge run:
+- Run ID: `52863122808`
+- Result: `success`
+- Job: `Verify and update independent Git mirror`
+- All steps, including remote ref verification, completed successfully.
+- Canonical merge commit at the time of the run: `ece3d6e9ec18f5749cd58f9eeb9d238343b2284a`
 
-Until the owner creates the Codeberg destination and configures the three GitHub secrets, the workflow cannot authenticate or mirror anything. This document and workflow are implementation preparation, not proof of a completed backup.
+A successful sync proves the workflow could push and compare refs at that time. It does not prove a clean-room restore, recovery of uncommitted work, or backup of GitHub metadata, Actions artifacts, Supabase data, secrets, or external files.
+
+## Required restore drill
+
+1. Use a fresh, independent workspace that does not depend on the primary Codespace.
+2. Clone `https://codeberg.org/Astrion/astrion-core.git`.
+3. Verify the expected canonical commit and all required tags/branches.
+4. Run Git object integrity checks and compare the recovered refs with the recorded manifest.
+5. Recover a selected non-production task from the clone and run its deterministic checks.
+6. Record the workspace/provider, exact commit, refs, commands, checksums, test results, and elapsed recovery time in a non-secret verification receipt.
+7. Do not push from the recovery clone to canonical until branch ownership and divergence are reviewed.
+
+## Important scope limitation
+
+This is a Git-history mirror only. It does not copy issues, pull requests, releases, Actions artifacts, Actions secrets, Supabase data, workspace files that were never committed, or agent runtime state. Those are separate resilience workstreams.
