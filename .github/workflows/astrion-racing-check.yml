@@ -113,6 +113,22 @@ jobs:
           fi
           grep -F "ASTRION car studio regression checks passed" /tmp/godot-car-studio.log
 
+      - name: Validate INFERNO R rotating garage
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/inferno_garage_regression.gd 2>&1 | tee /tmp/godot-inferno-garage.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::INFERNO R garage regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|INFERNO GARAGE REGRESSION' /tmp/godot-inferno-garage.log; then
+            echo "::error::Godot reported an INFERNO R garage regression failure"
+            exit 1
+          fi
+          grep -F "ASTRION INFERNO R garage regression passed" /tmp/godot-inferno-garage.log
+
       - name: Validate deterministic TrackDefinition contract
         shell: bash
         run: |
