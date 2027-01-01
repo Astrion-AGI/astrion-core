@@ -2,56 +2,45 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { evaluateInfernoObservationQuality } from "./inferno-visual-quality.mjs";
 
-const weakHistoricalObservations = [
-  { view: "gameplay_chase", observation: "The car is red and has a sleek, aerodynamic design." },
-  { view: "side", observation: "The car has a sleek, aerodynamic design with a prominent front splitter and a rear wing." },
-  { view: "rear_three_quarter", observation: "The vehicle has a prominent rear wing and a large rear diffuser." }
+const good = [
+  { view: "front_three_quarter", observation: "The paired headlights flank a broad grille, while the hood slopes toward a projecting front splitter beneath the bumper." },
+  { view: "side", observation: "The front and rear wheel assemblies sit inside pronounced wheel arches, and a sculpted side intake cuts into the door panel." },
+  { view: "rear_three_quarter", observation: "A broad rear wing spans above the rear lamps, while twin exhaust outlets sit below the rear bumper and diffuser." }
 ];
 
-test("rejects historical generic VIE descriptions", () => {
-  const result = evaluateInfernoObservationQuality(weakHistoricalObservations);
+test("accepts distinct, view-specific component evidence", () => {
+  const result = evaluateInfernoObservationQuality(good, {
+    requiredViews: ["front_three_quarter", "side", "rear_three_quarter"]
+  });
+  assert.equal(result.passed, true);
+  assert.ok(result.views.every(view => view.viewSpecificFeatures.length >= 2));
+});
+
+test("rejects generic component lists that do not establish the requested view", () => {
+  const result = evaluateInfernoObservationQuality([
+    { view: "front_three_quarter", observation: "A red vehicle is visible with a wheel, a body panel, and a roof under bright lighting." },
+    { view: "side", observation: "A red race car is stationary on a racetrack, with its front facing the camera. The car's body panels, wheels, and headlights are clearly visible." },
+    { view: "rear_three_quarter", observation: "A red vehicle has wheels, a hood, a bumper and a roof, with the camera looking at the car." }
+  ], { requiredViews: ["front_three_quarter", "side", "rear_three_quarter"] });
   assert.equal(result.passed, false);
-  assert.equal(result.views.length, 3);
+  assert.equal(result.views[1].hasRequiredViewFeature, false);
+  assert.ok(result.views[1].contradictions.length > 0);
 });
 
 test("rejects missing camera observations", () => {
   const result = evaluateInfernoObservationQuality([
-    { view: "gameplay_chase", observation: "The front headlights and lower splitter are visible with distinct shapes and placement." },
+    { view: "front_three_quarter", observation: "The front headlights and lower splitter are visible with distinct shapes and placement." },
     { view: "side", observation: "The front wheel and rear wheel are visible beneath the side body panels, with clear separation." }
-  ]);
+  ], { requiredViews: ["front_three_quarter", "side", "rear_three_quarter"] });
   assert.equal(result.passed, false);
   assert.equal(result.views.find(item => item.view === "rear_three_quarter").characterCount, 0);
 });
 
-test("accepts substantive multi-component observations for every required view", () => {
-  const observations = [
-    { view: "gameplay_chase", observation: "The paired headlights sit low beside a wide central grille, while the front splitter projects forward beneath the bumper." },
-    { view: "side", observation: "The large front and rear wheels sit inside pronounced arches, and a sculpted side intake interrupts the lower door panel." },
-    { view: "rear_three_quarter", observation: "A broad rear wing spans the tail above the rear lamps, while twin exhaust outlets sit below the bumper and diffuser." }
-  ];
-  const result = evaluateInfernoObservationQuality(observations);
-  assert.equal(result.passed, true);
-  assert.ok(result.views.every(item => item.distinctVisibleFeatures.length >= 2));
-});
-
-
-test("does not count orientation words or synonyms for one component as separate features", () => {
-  const observations = [
-    { view: "gameplay_chase", observation: "The car's front bumper is visible, showing a solid, rectangular shape that integrates seamlessly with the car's bodywork." },
-    { view: "side", observation: "The car's front wheel is prominently visible, showing a detailed tire and rim." },
-    { view: "rear_three_quarter", observation: "The rear wing is prominently visible, extending horizontally from the car's rear, with a sleek, aerodynamic shape." }
-  ];
-  const result = evaluateInfernoObservationQuality(observations);
-  assert.equal(result.passed, false);
-  assert.ok(result.views.every(item => item.distinctVisibleFeatures.length < 2));
-});
-
-test("counts component families rather than repeated wheel-assembly synonyms", () => {
+test("rejects one assembly described with multiple synonyms", () => {
   const result = evaluateInfernoObservationQuality([
-    { view: "gameplay_chase", observation: "The front wheel and tire sit below the hood, while the headlights flank a broad grille and lower splitter." },
-    { view: "side", observation: "The front wheel and rear tire fill the arches, while a sculpted side intake cuts into the door behind the front fender." },
-    { view: "rear_three_quarter", observation: "The rear wing spans above the tail lamps, with twin exhaust outlets positioned below the bumper and diffuser." }
-  ]);
-  assert.equal(result.passed, true);
-  assert.ok(result.views.every(item => item.distinctVisibleFeatures.length >= 2));
+    { view: "front_three_quarter", observation: "The car's front bumper is visible, showing a solid, rectangular shape integrated with the bodywork." },
+    { view: "side", observation: "The car's front wheel, tire and rim are prominently visible with a detailed appearance." },
+    { view: "rear_three_quarter", observation: "The rear wing is prominently visible, extending horizontally from the car's rear with a sleek shape." }
+  ], { requiredViews: ["front_three_quarter", "side", "rear_three_quarter"] });
+  assert.equal(result.passed, false);
 });
