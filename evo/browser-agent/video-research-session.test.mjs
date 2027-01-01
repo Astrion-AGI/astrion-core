@@ -770,7 +770,9 @@ test("preserves explicit camera provenance in VIE lecture frame entries", () => 
       analysis: { visualObservations: ["A red vehicle is visible."] }
     }
   });
-  assert.equal(makeLecture("rear_three_quarter").entries[0].cameraView, "rear_three_quarter");
+  const supported = makeLecture("rear_three_quarter");
+  assert.equal(supported.entries[0].cameraView, "rear_three_quarter");
+  assert.equal(supported.timeline[0].cameraView, "rear_three_quarter");
   assert.equal(makeLecture(undefined).entries[0].cameraView, "unknown");
   assert.equal(makeLecture("front-ish").entries[0].cameraView, "unknown");
 });
