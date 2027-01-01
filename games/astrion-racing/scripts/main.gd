@@ -2467,6 +2467,44 @@ func _tune_spectral_paint_materials(model: Node3D) -> void:
 					tuned.roughness = 0.72
 			mesh_instance.set_surface_override_material(surface_index, tuned)
 
+func _tune_spectral_wheel_materials(model: Node3D) -> void:
+	# The source GLB's wheel spokes inherit a dark generic metal. Separate the
+	# tire, forged alloy, rotor and hub finishes so wheel detail remains legible
+	# at chase-camera distance without adding geometry or draw-call-heavy effects.
+	var tire_material := StandardMaterial3D.new()
+	tire_material.albedo_color = Color(0.018, 0.021, 0.026)
+	tire_material.metallic = 0.0
+	tire_material.roughness = 0.94
+	var sidewall_material := StandardMaterial3D.new()
+	sidewall_material.albedo_color = Color(0.035, 0.039, 0.045)
+	sidewall_material.metallic = 0.0
+	sidewall_material.roughness = 0.88
+	var forged_alloy := StandardMaterial3D.new()
+	forged_alloy.albedo_color = Color(0.48, 0.54, 0.62)
+	forged_alloy.metallic = 0.9
+	forged_alloy.roughness = 0.24
+	forged_alloy.clearcoat_enabled = true
+	forged_alloy.clearcoat = 0.32
+	forged_alloy.clearcoat_roughness = 0.18
+	var rotor_material := StandardMaterial3D.new()
+	rotor_material.albedo_color = Color(0.19, 0.22, 0.26)
+	rotor_material.metallic = 0.92
+	rotor_material.roughness = 0.36
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var wheel_part := node as MeshInstance3D
+		if wheel_part.mesh == null:
+			continue
+		var part_name := wheel_part.name
+		if part_name.ends_with("Tire"):
+			wheel_part.material_override = tire_material
+		elif part_name.ends_with("Sidewall_Bead") or part_name.contains("Tire_Block_"):
+			wheel_part.material_override = sidewall_material
+		elif part_name.ends_with("Brake_Disc"):
+			wheel_part.material_override = rotor_material
+		elif (part_name.ends_with("Brake_Hat") or part_name.ends_with("Rim_Base") or
+			part_name.contains("Spoke_") or part_name.ends_with("Hub") or part_name.ends_with("Hub_Cap")):
+			wheel_part.material_override = forged_alloy
+
 func _configure_spectral_vehicle_wheels(model: Node3D) -> void:
 	_group_spectral_wheel(model, "FrontLeftWheelPivot", "Front_Left_", true)
 	_group_spectral_wheel(model, "FrontRightWheelPivot", "Front_Right_", true)
@@ -2774,6 +2812,7 @@ func _build_car() -> void:
 	if spectral_model != null:
 		spectral_model.name = "ASTRION_SPECTRAL_GT_RS"
 		_tune_spectral_paint_materials(spectral_model)
+		_tune_spectral_wheel_materials(spectral_model)
 		_sculpt_spectral_body_surfaces(spectral_model)
 		_smooth_spectral_body_surfaces(spectral_model)
 		# The source asset faces +X; ASTRION's driving convention is -Z.
