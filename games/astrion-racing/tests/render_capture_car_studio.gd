@@ -91,7 +91,8 @@ func _capture_studio() -> void:
 		quit(1)
 		return
 
-	for view_name in ["front", "side", "rear", "top"]:
+	var evidence_views: Array[Dictionary] = []
+	for view_name in ["front", "front_three_quarter", "side", "opposite_side", "rear_three_quarter", "rear", "top"]:
 		studio.call("_set_view", view_name)
 		if view_name == "front" and studio.camera.position.z >= studio.camera_target.z:
 			push_error("ASTRION car studio render failed: FRONT preset is not looking toward the vehicle nose.")
@@ -113,13 +114,20 @@ func _capture_studio() -> void:
 			quit(1)
 			return
 		var view_red_samples := 0
+		var view_visible_pixels := 0
+		var view_sample_count := 0
 		for y in range(0, view_image.get_height(), SAMPLE_STEP):
 			for x in range(0, view_image.get_width(), SAMPLE_STEP):
 				var pixel := view_image.get_pixel(x, y)
+				var luminance := pixel.r * 0.2126 + pixel.g * 0.7152 + pixel.b * 0.0722
+				if luminance > 0.12:
+					view_visible_pixels += 1
 				if pixel.r > 0.16 and pixel.r > pixel.g * 1.25 and pixel.r > pixel.b * 1.15:
 					view_red_samples += 1
-		if view_red_samples < 10:
-			push_error("ASTRION car studio render failed: " + view_name + " view lost the Inferno Red hero car.")
+				view_sample_count += 1
+		var view_visible_ratio := float(view_visible_pixels) / float(maxi(view_sample_count, 1))
+		if view_red_samples < 10 or view_visible_ratio < MIN_VISIBLE_RATIO:
+			push_error("ASTRION car studio render failed: " + view_name + " view lost the hero car or rendered mostly dark.")
 			quit(1)
 			return
 		var view_path: String = capture_path.get_basename() + "-" + view_name + ".png"
@@ -127,7 +135,31 @@ func _capture_studio() -> void:
 			push_error("ASTRION car studio render failed to save " + view_name + " view.")
 			quit(1)
 			return
+		evidence_views.append({
+			"view": view_name,
+			"image": view_path.get_file(),
+			"width": view_image.get_width(),
+			"height": view_image.get_height(),
+			"visible_ratio": snappedf(view_visible_ratio, 0.001),
+			"red_samples": view_red_samples
+		})
 
+	var manifest_path: String = capture_path.get_basename() + "-manifest.json"
+	var manifest := {
+		"schema": "astrion.inferno.visual-inspection.v1",
+		"vehicle": "ASTRION INFERNO R",
+		"capture_mode": "Godot rendered showroom scene",
+		"evidence_only": true,
+		"views": evidence_views
+	}
+	var manifest_file := FileAccess.open(manifest_path, FileAccess.WRITE)
+	if manifest_file == null:
+		push_error("ASTRION car studio render failed to write visual evidence manifest.")
+		quit(1)
+		return
+	manifest_file.store_string(JSON.stringify(manifest, "\t"))
+	manifest_file.close()
+	print("ASTRION INFERNO R visual inspection evidence: %d views, manifest=%s" % [evidence_views.size(), manifest_path])
 	print("ASTRION INFERNO RED car studio visual smoke test passed.")
 	studio.queue_free()
 	quit(0)
