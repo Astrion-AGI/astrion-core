@@ -6,6 +6,7 @@ extends SceneTree
 const SAMPLE_STEP := 6
 const MIN_VISIBLE_RATIO := 0.012
 const MIN_RED_SAMPLES := 3
+const MIN_TOP_CENTER_RED_SAMPLES := 20
 
 func _initialize() -> void:
 	call_deferred("_capture_gameplay_vehicle")
@@ -70,10 +71,11 @@ func _capture_gameplay_vehicle() -> void:
 	for view in camera_views:
 		camera.global_position = car.global_position + car.global_transform.basis * view["offset"]
 		camera.fov = float(view["fov"])
-		camera.look_at(car.global_position + Vector3.UP * 0.72, Vector3.UP)
+		var view_up: Vector3 = Vector3.FORWARD if String(view["name"]) == "top" else Vector3.UP
+		camera.look_at(car.global_position + Vector3.UP * 0.72, view_up)
 		await process_frame
 		await process_frame
-		capture_error = await _save_view(camera, car, String(view["name"]), capture_prefix, views, true, false)
+		capture_error = await _save_view(camera, car, String(view["name"]), capture_prefix, views, true, false, view_up)
 		if capture_error != OK:
 			quit(1)
 			return
@@ -112,9 +114,10 @@ func _capture_gameplay_vehicle() -> void:
 	race.queue_free()
 	quit(0)
 
-func _save_view(camera: Camera3D, car: Node3D, view_name: String, capture_prefix: String, views: Array[Dictionary], aim_at_car: bool = true, hud_visible: bool = true) -> Error:
+		
+func _save_view(camera: Camera3D, car: Node3D, view_name: String, capture_prefix: String, views: Array[Dictionary], aim_at_car: bool = true, hud_visible: bool = true, up_direction: Vector3 = Vector3.UP) -> Error:
 	if aim_at_car:
-		camera.look_at(car.global_position + Vector3.UP * 0.72, Vector3.UP)
+		camera.look_at(car.global_position + Vector3.UP * 0.72, up_direction)
 	await process_frame
 	await process_frame
 	var image := root.get_viewport().get_texture().get_image()
@@ -123,6 +126,7 @@ func _save_view(camera: Camera3D, car: Node3D, view_name: String, capture_prefix
 		return ERR_CANT_CREATE
 	var visible_samples := 0
 	var red_samples := 0
+	var center_red_samples := 0
 	var total_samples := 0
 	for y in range(0, image.get_height(), SAMPLE_STEP):
 		for x in range(0, image.get_width(), SAMPLE_STEP):
@@ -132,13 +136,15 @@ func _save_view(camera: Camera3D, car: Node3D, view_name: String, capture_prefix
 				visible_samples += 1
 			if pixel.r > 0.16 and pixel.r > pixel.g * 1.2 and pixel.r > pixel.b * 1.1:
 				red_samples += 1
+				if x >= image.get_width() * 0.25 and x <= image.get_width() * 0.75 and y >= image.get_height() * 0.2 and y <= image.get_height() * 0.8:
+					center_red_samples += 1
 			total_samples += 1
 	var visible_ratio := float(visible_samples) / float(maxi(total_samples, 1))
-	# A near-vertical top view can expose mostly glass, roof reflections and dark
-	# trim; validate that frame by scene visibility rather than requiring red pixels.
-	var red_required := view_name != "top"
-	if visible_ratio < MIN_VISIBLE_RATIO or (red_required and red_samples < MIN_RED_SAMPLES):
-		push_error("ASTRION in-game vehicle capture failed: " + view_name + " does not visibly contain the red hero car (visible=%.3f red=%d)." % [visible_ratio, red_samples])
+	# A blank sky-gradient can pass the global red-pixel test due to warm background
+	# tones. The top view must also contain red vehicle pixels in the central car ROI.
+	var top_center_valid := view_name != "top" or center_red_samples >= MIN_TOP_CENTER_RED_SAMPLES
+	if visible_ratio < MIN_VISIBLE_RATIO or red_samples < MIN_RED_SAMPLES or not top_center_valid:
+		push_error("ASTRION in-game vehicle capture failed: " + view_name + " does not visibly contain the red hero car (visible=%.3f red=%d center_red=%d)." % [visible_ratio, red_samples, center_red_samples])
 		return ERR_INVALID_DATA
 	var image_path := capture_prefix + "-" + view_name + ".png"
 	var save_error := image.save_png(image_path)
@@ -158,7 +164,9 @@ func _save_view(camera: Camera3D, car: Node3D, view_name: String, capture_prefix
 		"height": image.get_height(),
 		"visible_ratio": snappedf(visible_ratio, 0.001),
 		"red_samples": red_samples,
-		"red_samples_required": red_required,
+		"center_red_samples": center_red_samples,
+		"red_samples_required": true,
+		"top_center_red_samples_required": view_name == "top" ? MIN_TOP_CENTER_RED_SAMPLES : 0,
 		"hud_visible": hud_visible
 	})
 	print("ASTRION in-game view %s: %dx%d visible=%.3f red_samples=%d" % [view_name, image.get_width(), image.get_height(), visible_ratio, red_samples])
