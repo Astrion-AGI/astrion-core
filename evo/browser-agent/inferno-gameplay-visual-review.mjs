@@ -68,7 +68,7 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
       "ASTRION IN-GAME VISUAL INSPECTION. You are looking at exactly one camera image from the playable ASTRION INFERNO R game.",
       "Describe only what is visibly present in this image. Write 2-3 concise, concrete sentences.",
       "Name at least two different visible vehicle components, and describe their shape, position, or how they meet adjacent parts. Choose only components that are clearly visible: body panels, wheel/tire assemblies, roof/glass, headlights, splitter, wing, diffuser, mirrors, fenders, side intakes, exhaust outlets, or tail lamps.",
-      "Camera angle: " + view + ". Do not describe components hidden by this angle. If the image does not show two distinct components clearly, say that the view lacks sufficient detail rather than guessing.",
+      "Camera angle: " + view + ". Inspect the actual visible pixels carefully. For front_three_quarter, check headlights, hood, front fender, front wheel and splitter. For side, check both wheel assemblies, wheel arches, door/body panel, side skirt, side intake and roof/glass. For rear_three_quarter, check rear wing, tail lamps, rear bumper, diffuser, exhaust outlets and rear wheel. Name two or more distinct components only when each is visibly identifiable; do not copy a component from another angle or mistake the front splitter for a rear part. If fewer than two are clear, say the view lacks sufficient detail rather than guessing.",
       "This is a synthetic game render, not a physical prototype. Do not infer real materials, dimensions, mass, stiffness, aerodynamics, grip, speed, or handling. Do not propose code changes."
     ].join(" ");
 
