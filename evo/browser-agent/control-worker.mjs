@@ -26,6 +26,7 @@ import { startDmpGuardianProcess } from "../security/dmp-guardian-process.mjs";
 import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
 import { createMissionBWorkstreamDescriptors } from "./dmp-mission-b-workstreams.mjs";
 import { evaluateNextContinuumChallenge } from "../code-agent/continuum-challenge.mjs";
+import { runVilforgeQuadra } from "../code-agent/vilforge-quadra.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const REPOSITORY_ROOT = path.resolve(APP, "../..");
@@ -448,6 +449,62 @@ async function execute(row) {
       })) {
         throw new Error("The isolated repair source differs from the exact previously approved proposal result; re-inspect before repair.");
       }
+    }
+    if (isVilforgeEngineeringTask(stored.snapshot)) {
+      const sourceSnapshot = {
+        repository: stored.snapshot.repository,
+        baseRef: stored.snapshot.baseRef,
+        baseSha: workspace.headSha,
+        files
+      };
+      const quadra = await runVilforgeQuadra({
+        engineeringTask: {
+          ...stored.snapshot,
+          ...(!stored.snapshot.proposalBaseSha && !stored.snapshot.baseSha
+            ? { baseSha: workspace.headSha } : {})
+        },
+        codeTask: {
+          ownerId: stored.snapshot.requestedBy,
+          objective: stored.snapshot.objective,
+          context: payload.context ?? "",
+          evidence: payload.evidence ?? [],
+          ...(isRepair ? { repair: {
+            previousProposal: payload.previousProposal,
+            testOutput: payload.testOutput,
+            attempt: payload.attempt
+          } } : {})
+        },
+        sourceSnapshot,
+        missionStore: vilforgeContinuumStore
+      });
+      if (quadra.status !== "reviewed_pending_owner") {
+        return {
+          attached: false,
+          requiresOwnerApproval: true,
+          ...engineeringTaskResponse(stored.snapshot, stored.revision),
+          review: quadra.reviewRecord,
+          quadraReceipt: quadra.receipt,
+          proposalEligibleForOwnerReview: false,
+          message: "QUADRA has not completed its full four-provider panel. The CONTINUUM receipt is preserved; no proposal was attached and no code was written."
+        };
+      }
+      let next = quadra.engineeringTask;
+      let saved = await engineeringTaskStore.save(next, stored.revision);
+      next = transitionEngineeringTask(saved?.snapshot || next, {
+        to: "awaiting_approval",
+        actor: "evo-worker",
+        message: "All four QUADRA providers accepted the exact source-bound VILFORGE proposal; explicit owner approval is required before FORGE."
+      });
+      saved = await engineeringTaskStore.save(next, saved?.revision ?? next.revision - 1);
+      return {
+        attached: true,
+        requiresOwnerApproval: true,
+        ...engineeringTaskResponse(saved?.snapshot || next, saved?.revision ?? next.revision),
+        review: quadra.reviewRecord,
+        quadraReceipt: quadra.receipt,
+        proposalEligibleForOwnerReview: true,
+        message: "The four-provider QUADRA review and CONTINUUM receipt are complete. The exact proposal is awaiting your approval; no files were written."
+      };
     }
     const review = await generateReviewedCodeProposal({
       task: {
