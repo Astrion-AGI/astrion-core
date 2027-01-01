@@ -33,3 +33,25 @@ test("accepts substantive multi-component observations for every required view",
   assert.equal(result.passed, true);
   assert.ok(result.views.every(item => item.distinctVisibleFeatures.length >= 2));
 });
+
+
+test("does not count orientation words or synonyms for one component as separate features", () => {
+  const observations = [
+    { view: "gameplay_chase", observation: "The car's front bumper is visible, showing a solid, rectangular shape that integrates seamlessly with the car's bodywork." },
+    { view: "side", observation: "The car's front wheel is prominently visible, showing a detailed tire and rim." },
+    { view: "rear_three_quarter", observation: "The rear wing is prominently visible, extending horizontally from the car's rear, with a sleek, aerodynamic shape." }
+  ];
+  const result = evaluateInfernoObservationQuality(observations);
+  assert.equal(result.passed, false);
+  assert.ok(result.views.every(item => item.distinctVisibleFeatures.length < 2));
+});
+
+test("counts component families rather than repeated wheel-assembly synonyms", () => {
+  const result = evaluateInfernoObservationQuality([
+    { view: "gameplay_chase", observation: "The front wheel and tire sit below the hood, while the headlights flank a broad grille and lower splitter." },
+    { view: "side", observation: "The front wheel and rear tire fill the arches, while a sculpted side intake cuts into the door behind the front fender." },
+    { view: "rear_three_quarter", observation: "The rear wing spans above the tail lamps, with twin exhaust outlets positioned below the bumper and diffuser." }
+  ]);
+  assert.equal(result.passed, true);
+  assert.ok(result.views.every(item => item.distinctVisibleFeatures.length >= 2));
+});
