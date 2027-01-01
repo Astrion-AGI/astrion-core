@@ -322,6 +322,11 @@ func _build_inferno_signature_package() -> void:
 		_add_inferno_box("INFERNO_Carbon_Side_Skirt", Vector3(0.13, 0.16, 2.62), Vector3(side * 0.94, 0.075, 0.02), carbon)
 		_add_inferno_box("INFERNO_Red_Side_Pinstripe", Vector3(0.025, 0.022, 2.18), Vector3(side * 1.005, 0.115, 0.04), red)
 		_add_inferno_box("INFERNO_Front_Canard", Vector3(0.42, 0.045, 0.19), Vector3(side * 0.91, 0.135, -1.78), carbon)
+		_add_inferno_box("INFERNO_Hood_Extractor", Vector3(0.12, 0.018, 0.43), Vector3(side * 0.34, 0.60, -1.12), carbon)
+		_add_inferno_box("INFERNO_Ice_Headlight_Blade", Vector3(0.42, 0.028, 0.026), Vector3(side * 0.57, 0.415, -1.99), ice)
+		if side > 0.0:
+			for vent_index in range(3):
+				_add_inferno_box("INFERNO_Rear_Haunch_Vent_%d" % vent_index, Vector3(0.018, 0.018, 0.22), Vector3(side * 1.035, 0.57, 1.02 + float(vent_index) * 0.13), carbon, Vector3(-12.0, 0.0, 0.0))
 	for wheel_name in ["Front_Left_Tire", "Front_Right_Tire", "Rear_Left_Tire", "Rear_Right_Tire"]:
 		var tire := inspection_root.find_child(wheel_name, true, false) as Node3D
 		if tire == null:
@@ -340,11 +345,6 @@ func _build_inferno_signature_package() -> void:
 		body_red.clearcoat_roughness = 0.16
 		flare.material_override = body_red
 		inspection_root.add_child(flare)
-		if side > 0.0:
-			for vent_index in range(3):
-				_add_inferno_box("INFERNO_Rear_Haunch_Vent_%d" % vent_index, Vector3(0.018, 0.018, 0.22), Vector3(side * 1.035, 0.57, 1.02 + float(vent_index) * 0.13), carbon, Vector3(-12.0, 0.0, 0.0))
-		_add_inferno_box("INFERNO_Hood_Extractor", Vector3(0.12, 0.018, 0.43), Vector3(side * 0.34, 0.60, -1.12), carbon)
-		_add_inferno_box("INFERNO_Ice_Headlight_Blade", Vector3(0.42, 0.028, 0.026), Vector3(side * 0.57, 0.415, -1.99), ice)
 	_add_inferno_box("INFERNO_Full_Width_Red_Tail_Light", Vector3(1.48, 0.032, 0.026), Vector3(0.0, 0.48, 2.025), tail)
 	# Two-element active rear wing, matching the race vehicle's deployable aero.
 	var wing_support := carbon
