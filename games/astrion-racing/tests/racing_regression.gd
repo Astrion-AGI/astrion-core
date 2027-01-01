@@ -385,6 +385,18 @@ func _run_regressions() -> void:
 				_assert(shell_indices.size() >= 12 and shell_indices.size() % 12 == 0, "Each refined body surface must contain four valid triangles for every source triangle.")
 				_assert(shell_normals.size() == shell_vertices.size(), "Refined body geometry must rebuild a complete normal for every vertex.")
 				_assert(shell_uvs.is_empty() or shell_uvs.size() == shell_vertices.size(), "Refined body geometry must preserve a complete UV set when the source surface has UVs.")
+				for vertex in shell_vertices:
+					_assert(is_finite(vertex.x) and is_finite(vertex.y) and is_finite(vertex.z), "Refined body vertices must remain finite.")
+				for uv in shell_uvs:
+					_assert(is_finite(uv.x) and is_finite(uv.y), "Refined body UV coordinates must remain finite.")
+				for index in shell_indices:
+					_assert(index >= 0 and index < shell_vertices.size(), "Refined body indices must reference existing vertices.")
+				for triangle_offset in range(0, shell_indices.size(), 3):
+					if triangle_offset + 2 < shell_indices.size():
+						var triangle_a := shell_vertices[shell_indices[triangle_offset]]
+						var triangle_b := shell_vertices[shell_indices[triangle_offset + 1]]
+						var triangle_c := shell_vertices[shell_indices[triangle_offset + 2]]
+						_assert((triangle_b - triangle_a).cross(triangle_c - triangle_a).length_squared() > 0.00000001, "Refined body triangles must not collapse to zero area.")
 				shell_triangle_count += shell_indices.size() / 3
 			_assert(shell_triangle_count > 0, "The refined INFERNO R body shell must contain renderable triangles.")
 	var camera := race_scene.find_child("PlayerChaseCamera", true, false) as Camera3D
