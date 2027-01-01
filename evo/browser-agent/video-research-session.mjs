@@ -153,6 +153,7 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
   const hypotheses = Array.isArray(analysisContent.hypotheses) ? analysisContent.hypotheses : [];
   const automotiveObservations = Array.isArray(analysisContent.automotiveObservations) ? analysisContent.automotiveObservations : [];
   const experiments = Array.isArray(analysisContent.experimentProposals) ? analysisContent.experimentProposals : [];
+  const automotiveObservations = Array.isArray(analysisContent.automotiveObservations) ? analysisContent.automotiveObservations : [];
   const coverageRecords = videos.map(video => {
     const timestamps = Array.isArray(video.frameTimestamps) ? video.frameTimestamps : [];
     const playback = video.playbackObservation || {};
