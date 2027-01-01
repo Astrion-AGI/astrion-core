@@ -77,6 +77,9 @@ test("one persistent worker cycle advances founder delivery and agent improvemen
   const result = await worker.runSprint("dmp-worker-sprint-001", { now });
   assert.equal(result.claimed, 2);
   assert.equal(result.completed, 2);
+  assert.equal(result.throughput.taskCounts.completed, 2);
+  assert.equal(result.throughput.guardianReceiptedOutputs, 2);
+  assert.equal(result.throughput.workerInvocations, 1);
   assert.deepEqual(result.outcomes.map(item => item.outcome).sort(), ["completed_guardian_verified", "completed_guardian_verified"]);
   assert.ok(store);
   const final = await store.get("dmp-worker-sprint-001", owner);
