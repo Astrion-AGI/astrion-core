@@ -142,3 +142,10 @@ The existence of this document and checkpoint scripts does not mean an alternati
 - A tested CI-only path for work that does not require an interactive browser or persistent workspace.
 
 **Production activation remains blocked** until the independent backup/restore and GUARDIAN admission controls are verified. This plan does not authorize paid services, production migrations, secret changes, or workspace starts.
+
+
+## Layer 2 implementation increment — Cloud Shell recovery path (2026-12-31)
+
+A read-only verifier is provided at `scripts/ops/verify-cloud-shell-recovery.sh`, with the procedure in `docs/operations/CLOUD_SHELL_RECOVERY_WORKSPACE.md`. It verifies Codeberg remote identity, Git object integrity, HEAD equality with mirror `main`, optional expected commit, and clean worktree state. It never pushes or accesses credentials. Official Cloud Shell free/quota/storage limits and a no-billing fail-closed rule are documented.
+
+**Status:** implementation prepared; no Cloud Shell session has been launched and no account, quota, or billing state has been inspected. Independent compute failover and task continuation remain untested.
