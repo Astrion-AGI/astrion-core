@@ -78,6 +78,9 @@ func _run_regressions() -> void:
 	_assert(RacingMain.calculate_active_aero_deployment(150.0, 0.0) <= 0.62, "Active aero deployment must remain bounded above the speed cap.")
 	_assert(is_zero_approx(RacingMain.calculate_active_aero_deployment(INF, 1.0)), "Non-finite vehicle speed must not destabilize the active aero controller.")
 	_assert(is_zero_approx(RacingMain.calculate_active_aero_deployment(50.0, INF)), "Non-finite brake demand must not destabilize the active aero controller.")
+	_assert(RacingMain.calculate_active_aero_drag_multiplier(75.0, 0.0) > RacingMain.calculate_active_aero_drag_multiplier(0.0, 0.0), "High-speed wing deployment must add aerodynamic drag as well as downforce.")
+	_assert(RacingMain.calculate_active_aero_drag_multiplier(75.0, 1.0) > RacingMain.calculate_active_aero_drag_multiplier(75.0, 0.0), "Airbrake deployment must add drag beyond the high-speed wing setting.")
+	_assert(is_equal_approx(RacingMain.calculate_active_aero_drag_multiplier(INF, 1.0), 1.0), "Invalid aero inputs must fail to neutral drag rather than destabilize vehicle dynamics.")
 
 	_assert(is_zero_approx(RacingMain.calculate_brake_rotor_heat_step(0.0, 1.0, 0.0, 1.0 / 60.0)), "Brake rotors must not heat while the vehicle is stationary.")
 	var brake_heat := RacingMain.calculate_brake_rotor_heat_step(0.0, 1.0, 75.0, 0.1)
