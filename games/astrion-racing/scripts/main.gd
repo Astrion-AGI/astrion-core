@@ -2737,6 +2737,7 @@ func _build_car() -> void:
 		_build_spectral_active_aero()
 		_build_inferno_red_signature_package()
 		_build_inferno_r_evolution_details()
+		_build_inferno_r_exhaust_signature()
 		# A dedicated clear-coated metallic hood blade keeps the hero livery consistent
 		# across GLTF importer/material variants while adding a readable specular accent.
 		var hood_livery := _add_ellipsoid_part(car, "ASTRIONMetallicHoodLivery", Vector3(0.72, 0.045, 1.05), Vector3(0.0, 0.49, -1.12), Color(0.82, 0.018, 0.038), 0.2, 0.78)
@@ -3018,6 +3019,55 @@ func _make_inferno_fender_arch_mesh(wheel_center: Vector3, side: float) -> Array
 			surface.add_vertex(v0)
 	surface.generate_normals()
 	return surface.commit()
+
+func _build_inferno_r_exhaust_signature() -> void:
+	# Twin titanium exhausts sit above the diffuser, with dark ceramic throats
+	# and thin red-hot inner rings. Lightweight primitives keep this mobile-safe.
+	var titanium := _material(Color(0.34, 0.39, 0.46), 0.2)
+	titanium.metallic = 0.94
+	titanium.clearcoat_enabled = true
+	titanium.clearcoat = 0.7
+	var ceramic := _material(Color(0.008, 0.01, 0.014), 0.32)
+	ceramic.metallic = 0.35
+	var hot_edge := _material(Color(0.72, 0.018, 0.035), 0.22)
+	hot_edge.metallic = 0.68
+	for side in [-1.0, 1.0]:
+		var outlet := MeshInstance3D.new()
+		outlet.name = "ASTRIONInfernoRTitaniumExhaust"
+		var outlet_mesh := CylinderMesh.new()
+		outlet_mesh.top_radius = 0.145
+		outlet_mesh.bottom_radius = 0.17
+		outlet_mesh.height = 0.28
+		outlet_mesh.radial_segments = 16
+		outlet.mesh = outlet_mesh
+		outlet.rotation.x = PI * 0.5
+		outlet.position = Vector3(side * 0.55, 0.055, 2.08)
+		outlet.material_override = titanium
+		car.add_child(outlet)
+		var throat := MeshInstance3D.new()
+		throat.name = "ASTRIONInfernoRExhaustCeramicThroat"
+		var throat_mesh := CylinderMesh.new()
+		throat_mesh.top_radius = 0.112
+		throat_mesh.bottom_radius = 0.112
+		throat_mesh.height = 0.286
+		throat_mesh.radial_segments = 16
+		throat.mesh = throat_mesh
+		throat.rotation.x = PI * 0.5
+		throat.position = Vector3(side * 0.55, 0.055, 2.105)
+		throat.material_override = ceramic
+		car.add_child(throat)
+		var inner_ring := MeshInstance3D.new()
+		inner_ring.name = "ASTRIONInfernoRExhaustRedInnerRing"
+		var ring_mesh := CylinderMesh.new()
+		ring_mesh.top_radius = 0.116
+		ring_mesh.bottom_radius = 0.116
+		ring_mesh.height = 0.018
+		ring_mesh.radial_segments = 16
+		inner_ring.mesh = ring_mesh
+		inner_ring.rotation.x = PI * 0.5
+		inner_ring.position = Vector3(side * 0.55, 0.055, 2.225)
+		inner_ring.material_override = hot_edge
+		car.add_child(inner_ring)
 
 func _build_spectral_active_aero() -> void:
 	# INFERNO R active aero: a two-element carbon wing with a red illuminated
