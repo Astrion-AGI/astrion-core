@@ -99,7 +99,7 @@ export function evaluateInfernoObservationQuality(observations, options = {}) {
     return item.characterCount >= minimumCharacters &&
       item.distinctVisibleFeatures.length >= minimumDistinctFeatures &&
       item.viewSpecificFeatures.length >= (requirement?.minimum ?? minimumDistinctFeatures) &&
-      (item.statementCount < 2 || item.separateComponentStatements >= 2) &&
+      item.separateComponentStatements >= 2 &&
       item.hasRequiredViewFeature &&
       item.contradictions.length === 0;
   });
