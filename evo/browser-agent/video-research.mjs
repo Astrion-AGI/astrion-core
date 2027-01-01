@@ -789,8 +789,8 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
     if (normalized.visualObservations.length === 0 && normalized.summary) {
       normalized.visualObservations = [normalized.summary];
     }
-    if (inGameVisualReview && normalized.visualObservations.length < 2) {
-      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": VIE must identify two distinct visible components; the model returned fewer than two.");
+    if (inGameVisualReview && normalized.visualObservations.length !== 2) {
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": VIE must return exactly two distinct visible component statements.");
       continue;
     }
     const frameObservation = inGameVisualReview
