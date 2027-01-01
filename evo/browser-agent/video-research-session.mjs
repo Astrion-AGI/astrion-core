@@ -208,7 +208,7 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
       videoUrl: frame.videoUrl,
       videoTitle: frame.videoTitle,
       // Preserve camera provenance only when the frame producer supplied a supported label.
-      cameraView: ["gameplay_chase", "front", "front_three_quarter", "side", "opposite_side", "rear_three_quarter", "rear", "top"].includes(String(frame.cameraView || "").trim().toLowerCase())
+      cameraView: ["onboard", "chase", "trackside", "pit", "studio", "gameplay_chase", "front", "front_three_quarter", "side", "opposite_side", "rear_three_quarter", "rear", "top"].includes(String(frame.cameraView || "").trim().toLowerCase())
         ? String(frame.cameraView).trim().toLowerCase()
         : "unknown",
       timestampSeconds: frame.timeSeconds,
