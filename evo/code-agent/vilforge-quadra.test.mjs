@@ -48,6 +48,7 @@ function fixture({ complete = true } = {}) {
       unanimousModelVote: complete,
       reviewerCount: complete ? 3 : 2,
       requiredReviewerCount: 3,
+      blockingFindings: [],
       evidenceGaps: []
     },
     workers: {
