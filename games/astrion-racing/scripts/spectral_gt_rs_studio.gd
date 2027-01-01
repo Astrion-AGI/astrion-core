@@ -211,36 +211,63 @@ func _build_car() -> void:
 	model_loaded = true
 
 func _build_inferno_exhaust_details(model: Node3D) -> void:
-	var titanium := StandardMaterial3D.new()
-	titanium.albedo_color = Color(0.34, 0.39, 0.46)
-	titanium.metallic = 0.94
-	titanium.roughness = 0.2
-	var ceramic := StandardMaterial3D.new()
-	ceramic.albedo_color = Color(0.008, 0.01, 0.014)
-	ceramic.metallic = 0.35
-	ceramic.roughness = 0.32
-	var hot_edge := StandardMaterial3D.new()
-	hot_edge.albedo_color = Color(0.72, 0.018, 0.035)
-	hot_edge.metallic = 0.68
-	hot_edge.roughness = 0.22
-	for side in [-1.0, 1.0]:
-		for detail in [
-			{"name": "ASTRIONInfernoRTitaniumExhaust", "radius": 0.17, "height": 0.28, "z": 2.08, "material": titanium},
-			{"name": "ASTRIONInfernoRExhaustCeramicThroat", "radius": 0.112, "height": 0.286, "z": 2.105, "material": ceramic},
-			{"name": "ASTRIONInfernoRExhaustRedInnerRing", "radius": 0.116, "height": 0.018, "z": 2.225, "material": hot_edge}
-		]:
-			var outlet := MeshInstance3D.new()
-			outlet.name = detail["name"]
-			var mesh := CylinderMesh.new()
-			mesh.top_radius = detail["radius"]
-			mesh.bottom_radius = detail["radius"]
-			mesh.height = detail["height"]
-			mesh.radial_segments = 16
-			outlet.mesh = mesh
-			outlet.rotation.x = PI * 0.5
-			outlet.position = Vector3(side * 0.55, 0.055, detail["z"])
-			outlet.material_override = detail["material"]
-			model.add_child(outlet)
+	# Build each outlet explicitly so the studio's actual GLTF model owns the
+	# same twin titanium/ceramic/red-ring exhaust package as the race car.
+	var titanium_material := StandardMaterial3D.new()
+	titanium_material.albedo_color = Color(0.34, 0.39, 0.46)
+	titanium_material.metallic = 0.94
+	titanium_material.roughness = 0.2
+	var ceramic_material := StandardMaterial3D.new()
+	ceramic_material.albedo_color = Color(0.008, 0.01, 0.014)
+	ceramic_material.metallic = 0.35
+	ceramic_material.roughness = 0.32
+	var red_ring_material := StandardMaterial3D.new()
+	red_ring_material.albedo_color = Color(0.72, 0.018, 0.035)
+	red_ring_material.metallic = 0.68
+	red_ring_material.roughness = 0.22
+
+	for side_index in range(2):
+		var side := -1.0 if side_index == 0 else 1.0
+		var suffix := "_L" if side_index == 0 else "_R"
+
+		var titanium_outlet := MeshInstance3D.new()
+		titanium_outlet.name = "ASTRIONInfernoRTitaniumExhaust" + suffix
+		var titanium_mesh := CylinderMesh.new()
+		titanium_mesh.top_radius = 0.17
+		titanium_mesh.bottom_radius = 0.17
+		titanium_mesh.height = 0.28
+		titanium_mesh.radial_segments = 24
+		titanium_outlet.mesh = titanium_mesh
+		titanium_outlet.rotation.x = PI * 0.5
+		titanium_outlet.position = Vector3(side * 0.55, 0.055, 2.08)
+		titanium_outlet.material_override = titanium_material
+		model.add_child(titanium_outlet)
+
+		var ceramic_throat := MeshInstance3D.new()
+		ceramic_throat.name = "ASTRIONInfernoRExhaustCeramicThroat" + suffix
+		var ceramic_mesh := CylinderMesh.new()
+		ceramic_mesh.top_radius = 0.112
+		ceramic_mesh.bottom_radius = 0.112
+		ceramic_mesh.height = 0.286
+		ceramic_mesh.radial_segments = 24
+		ceramic_throat.mesh = ceramic_mesh
+		ceramic_throat.rotation.x = PI * 0.5
+		ceramic_throat.position = Vector3(side * 0.55, 0.055, 2.105)
+		ceramic_throat.material_override = ceramic_material
+		model.add_child(ceramic_throat)
+
+		var red_inner_ring := MeshInstance3D.new()
+		red_inner_ring.name = "ASTRIONInfernoRExhaustRedInnerRing" + suffix
+		var ring_mesh := CylinderMesh.new()
+		ring_mesh.top_radius = 0.116
+		ring_mesh.bottom_radius = 0.116
+		ring_mesh.height = 0.018
+		ring_mesh.radial_segments = 24
+		red_inner_ring.mesh = ring_mesh
+		red_inner_ring.rotation.x = PI * 0.5
+		red_inner_ring.position = Vector3(side * 0.55, 0.055, 2.225)
+		red_inner_ring.material_override = red_ring_material
+		model.add_child(red_inner_ring)
 
 func _tune_paint(model: Node3D) -> void:
 	for node in model.find_children("*", "MeshInstance3D", true, false):
