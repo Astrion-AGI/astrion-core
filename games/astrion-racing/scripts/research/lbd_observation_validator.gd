@@ -6,7 +6,7 @@ class_name LBDObservationValidator
 
 const TIMESTAMP_KINDS := ["player_time", "capture_offset", "transcript_time"]
 const REVIEW_STATUSES := ["pending", "accepted", "rejected", "blocked_no_evidence"]
-const EVIDENCE_TYPES := ["directly_observed", "inferred_hypothesis", "transcript_claim"]
+const EVIDENCE_TYPES := ["directly_observed", "inferred_hypothesis", "transcript_claim", "ai_visual_interpretation"]
 const FRAME_MIME_TYPES := ["image/jpeg", "image/png", "image/webp"]
 
 static func validate_record(record: Dictionary) -> Dictionary:
