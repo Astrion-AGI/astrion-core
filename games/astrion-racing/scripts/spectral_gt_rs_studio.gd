@@ -461,7 +461,7 @@ func _tune_signature_details(model: Node3D) -> void:
 			mesh_instance.material_override = tire_rubber
 		elif "Rim" in mesh_instance.name or "Wheel_Face" in mesh_instance.name:
 			mesh_instance.material_override = forged_alloy
-		elif ("Glass" in mesh_instance.name or "Windshield" in mesh_instance.name) and not "Display" in mesh_instance.name:
+		elif ("Glass" in mesh_instance.name or "Windshield" in mesh_instance.name) and not mesh_instance.name.contains("Display"):
 			mesh_instance.material_override = glass_finish
 		elif (mesh_instance.name == "Active_Wing_Blade" or mesh_instance.name.begins_with("Wing_") or
 			mesh_instance.name.begins_with("Hood_Vent_") or mesh_instance.name in ["Front_Splitter", "Rear_Diffuser", "L_Side_Skirt", "R_Side_Skirt"]):
