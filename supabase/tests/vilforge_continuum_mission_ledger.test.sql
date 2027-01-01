@@ -79,7 +79,7 @@ BEGIN
   END IF;
 
   BEGIN
-    v_event := jsonb_set(v_event, '{revision}', '2'::jsonb, true);
+    v_event := jsonb_set(v_event, '{revision}', '1'::jsonb, true);
     v_event := jsonb_set(v_event, '{previousHash}', to_jsonb(repeat('d',64)), true);
     v_event := jsonb_set(v_event, '{hash}', to_jsonb(repeat('e',64)), true);
     PERFORM public.evo_append_vilforge_mission_event(
