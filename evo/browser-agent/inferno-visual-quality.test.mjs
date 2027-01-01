@@ -65,3 +65,23 @@ test("requires two separately grounded component statements when structured obse
   assert.equal(result.passed, true);
   assert.ok(result.views.every(view => view.separateComponentStatements === 2));
 });
+
+
+test("rejects two components collapsed into one unnumbered statement", () => {
+  const result = evaluateInfernoObservationQuality([
+    { view: "front_three_quarter", observation: "The paired headlights sit above the front splitter and grille." },
+    good[1],
+    good[2]
+  ], { requiredViews: ["front_three_quarter", "side", "rear_three_quarter"] });
+  assert.equal(result.passed, false);
+});
+
+test("recognizes two numbered component statements preserved in one frame string", () => {
+  const result = evaluateInfernoObservationQuality([
+    { view: "front_three_quarter", observation: "1. The paired headlights sit above the outer corners of the front bumper. 2. The front splitter projects below the grille across the lower nose." },
+    good[1],
+    good[2]
+  ], { requiredViews: ["front_three_quarter", "side", "rear_three_quarter"] });
+  assert.equal(result.passed, true);
+  assert.equal(result.views[0].statementCount, 2);
+});
