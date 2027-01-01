@@ -121,7 +121,7 @@ test("persists CONTINUUM VIE/LBD/FORGE/validation/review gates for INFERNO R car
     files: [{
       path: "games/astrion-racing/scripts/vilforge-continuum-fixture.gd",
       operation: "create",
-      content: "extends RefCounted\\n"
+      content: "extends RefCounted\n"
     }]
   });
   const carProposalHash = createHash("sha256").update(JSON.stringify(carProposal)).digest("hex");
