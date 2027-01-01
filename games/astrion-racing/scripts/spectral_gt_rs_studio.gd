@@ -77,7 +77,7 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = studio_sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 1.38
+	environment.ambient_light_energy = 1.58
 	environment.ambient_light_sky_contribution = 1.0
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -110,15 +110,15 @@ func _build_environment() -> void:
 	key.name = "Softbox_Key"
 	key.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	key.light_color = Color(0.88, 0.90, 1.0)
-	key.light_energy = 1.82
-	key.shadow_enabled = true
+	key.light_energy = 2.05
+	key.shadow_enabled = false
 	key.directional_shadow_max_distance = 18.0
 	add_child(key)
 
-	_add_area_light("Cool_Rim", Vector3(-4.0, 3.2, -2.8), Color(0.24, 0.43, 0.72), 1.65, 8.0)
-	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.28, 0.22), 2.0, 8.0)
-	_add_area_light("Front_Fill", Vector3(-3.2, 2.0, 2.4), Color(1.0, 0.34, 0.28), 1.62, 7.5)
-	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.78, 0.84, 0.94), 1.58, 9.0)
+	_add_area_light("Cool_Rim", Vector3(-4.0, 3.2, -2.8), Color(0.42, 0.54, 0.72), 1.2, 8.0)
+	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.48, 0.42), 1.15, 8.0)
+	_add_area_light("Front_Fill", Vector3(-3.2, 2.0, 2.4), Color(1.0, 0.68, 0.62), 1.35, 7.5)
+	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.88, 0.91, 1.0), 1.42, 9.0)
 
 func _add_reflection_softbox(panel_name: String, at: Vector3, panel_size: Vector2, tint: Color, energy: float, rotation_degrees: Vector3) -> void:
 	var panel := MeshInstance3D.new()
@@ -373,8 +373,8 @@ func _tune_paint(model: Node3D) -> void:
 				# at phone scale. Raise red pigment and reduce metallic absorption so
 				# the signature finish remains unmistakably red without clipped glints.
 				tuned.albedo_color = Color(0.82, 0.018, 0.038, material.albedo_color.a)
-				tuned.metallic = 0.42
-				tuned.roughness = 0.23
+				tuned.metallic = 0.36
+				tuned.roughness = 0.24
 				tuned.clearcoat_enabled = true
 				tuned.clearcoat = 0.68
 				tuned.clearcoat_roughness = 0.2
