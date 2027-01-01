@@ -14,8 +14,7 @@ func _capture_gameplay_vehicle() -> void:
 	var race: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(race)
 	# Freeze simulation after _ready has built the real race world, player car, HUD and chase camera.
-	race.set_process(false)
-	race.set_physics_process(false)
+	race.process_mode = Node.PROCESS_MODE_DISABLED
 	await process_frame
 	await process_frame
 	await process_frame
@@ -35,7 +34,7 @@ func _capture_gameplay_vehicle() -> void:
 	if capture_prefix.is_empty():
 		capture_prefix = "user://astrion-inferno-r-gameplay"
 
-	var original_position := camera.position
+	var original_global_position := camera.global_position
 	var original_fov := camera.fov
 	var views: Array[Dictionary] = []
 
@@ -57,7 +56,7 @@ func _capture_gameplay_vehicle() -> void:
 		{"name": "top", "offset": Vector3(0.0, 8.2, 0.15), "fov": 52.0}
 	]
 	for view in camera_views:
-		camera.position = view["offset"]
+		camera.global_position = car.global_position + view["offset"]
 		camera.fov = float(view["fov"])
 		camera.look_at(car.global_position + Vector3.UP * 0.72, Vector3.UP)
 		await process_frame
@@ -67,7 +66,7 @@ func _capture_gameplay_vehicle() -> void:
 			quit(1)
 			return
 
-	camera.position = original_position
+	camera.global_position = original_global_position
 	camera.fov = original_fov
 	camera.look_at(car.global_position + (-car.global_transform.basis.z.normalized()) * 10.0 + Vector3.UP * 0.25, Vector3.UP)
 
