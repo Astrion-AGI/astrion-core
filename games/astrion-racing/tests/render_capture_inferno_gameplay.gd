@@ -65,7 +65,7 @@ func _capture_gameplay_vehicle() -> void:
 		{"name": "top", "offset": Vector3(0.0, 8.2, 0.15), "fov": 52.0}
 	]
 	for view in camera_views:
-		camera.global_position = car.global_position + view["offset"]
+		camera.global_position = car.global_position + car.global_transform.basis * view["offset"]
 		camera.fov = float(view["fov"])
 		camera.look_at(car.global_position + Vector3.UP * 0.72, Vector3.UP)
 		await process_frame
