@@ -2381,6 +2381,30 @@ func _configure_spectral_vehicle_wheels(model: Node3D) -> void:
 	_group_spectral_wheel(model, "RearLeftWheelPivot", "Rear_Left_", false)
 	_group_spectral_wheel(model, "RearRightWheelPivot", "Rear_Right_", false)
 	_build_inferno_forged_turbine_wheels()
+	_build_inferno_caliper_signatures(model)
+
+func _build_inferno_caliper_signatures(model: Node3D) -> void:
+	# Red ceramic racing accents are fitted to the source calipers, not guessed wheel coordinates.
+	var accent_material := _material(Color(0.92, 0.018, 0.035), 0.22)
+	accent_material.metallic = 0.62
+	accent_material.clearcoat_enabled = true
+	accent_material.clearcoat = 0.9
+	for prefix in ["Front_Left_", "Front_Right_", "Rear_Left_", "Rear_Right_"]:
+		var caliper := model.find_child(prefix + "Brake_Caliper", true, false) as MeshInstance3D
+		if caliper == null or caliper.mesh == null:
+			continue
+		var bounds := caliper.mesh.get_aabb()
+		var size := bounds.size
+		if size.length() < 0.001:
+			continue
+		var stripe := MeshInstance3D.new()
+		stripe.name = "ASTRIONInfernoRedCaliperSignature"
+		var stripe_mesh := BoxMesh.new()
+		stripe_mesh.size = Vector3(maxf(size.x * 0.92, 0.018), maxf(size.y * 0.13, 0.014), maxf(size.z * 0.86, 0.018))
+		stripe.mesh = stripe_mesh
+		stripe.position = bounds.position + Vector3(size.x * 0.5, size.y * 0.78, size.z * 0.5)
+		stripe.material_override = accent_material
+		caliper.add_child(stripe)
 
 func _build_inferno_forged_turbine_wheels() -> void:
 	# Lightweight forged aero blades and centre-lock hardware spin with each wheel.
