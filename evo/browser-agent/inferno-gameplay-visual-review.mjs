@@ -21,6 +21,11 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
   fail("capture manifest is not a verified playable-scene evidence manifest.");
 } else {
   const wantedViews = ["gameplay_chase", "side", "rear_three_quarter"];
+  const chaseView = manifest.views.find(view => view.view === "gameplay_chase");
+  if (chaseView?.hud_visible !== true || wantedViews.slice(1).some(name =>
+    manifest.views.find(view => view.view === name)?.hud_visible !== false)) {
+    fail("gameplay chase must retain its HUD while orbit inspection views must be captured without HUD overlays.");
+  }
   const selected = [];
   for (const name of wantedViews) {
     const entry = manifest.views.find(view => view.view === name);
