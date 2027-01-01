@@ -307,21 +307,27 @@ test("local Ollama extracts a valid JSON object wrapped in model commentary or M
     env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true" },
     fetchImpl: async (_url, options) => {
       requestBody = options.body;
-      return ({
-      ok: true,
-      status: 200,
-      async json() {
-        return { message: { content: 'Here is the analysis:\n\u0060\u0060\u0060json\n' + JSON.stringify({
-          summary: "A GT3 car is visible.",
-          visualObservations: ["A race car is visible on a paved circuit."],
-          gameplayObservations: [],
-          hypotheses: [],
-          originalDesignLessons: [],
-          experimentProposals: [],
-          tasks: []
-        }) + '\n\u0060\u0060\u0060\n' } };
-      }
-    })
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            message: {
+              content: 'Here is the analysis:\n```json\n' + JSON.stringify({
+                summary: "A GT3 car is visible.",
+                visualObservations: ["A race car is visible on a paved circuit."],
+                gameplayObservations: [],
+                automotiveObservations: [],
+                hypotheses: [],
+                originalDesignLessons: [],
+                experimentProposals: [],
+                tasks: []
+              }) + '\n```\n'
+            }
+          };
+        }
+      };
+    }
   });
   assert.equal(result.status, "analyzed");
   assert.equal(result.provider, "ollama_local");
