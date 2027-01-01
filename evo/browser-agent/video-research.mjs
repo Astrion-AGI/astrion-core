@@ -649,7 +649,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
   // Keep rendered-game inspection distinct from real-world automotive evidence.
   // The model may assess the pixels and design presentation, never physical performance.
   const localPrompt = inGameVisualReview
-    ? ["ASTRION IN-GAME VISUAL REVIEW. This is one synthetic 3D render from the playable ASTRION INFERNO R game, not a physical vehicle. Do not summarize the car. Identify exactly two distinct, directly visible vehicle components for this camera angle. For each, name the part explicitly and describe its visible shape or position. Use concrete part names; never substitute generic adjectives such as sleek, futuristic, distinctive or aerodynamic. If fewer than two parts can be identified, say evidence is insufficient rather than guessing. You may note a visible defect, asymmetry, clipping, occlusion or rendering artifact only when it is unmistakable. Do not infer real materials, physical dimensions, mass, stiffness, aerodynamics, grip, speed, handling or real-world performance. Treat hidden or uncertain features as unknown.", String(prompt || "").slice(0, 3000)].filter(Boolean).join(" ")
+    ? ["ASTRION IN-GAME VISUAL REVIEW. Inspect one synthetic 3D render from the playable ASTRION INFERNO R game. Describe only components directly visible in the pixels. This is not a physical vehicle; do not infer real materials, dimensions, mass, stiffness, aerodynamics, grip, speed, handling or real-world performance.", String(prompt || "").slice(0, 1800)].filter(Boolean).join(" ")
     : automotiveMode
       ? "ASTRION AUTOMOTIVE VIDEO ANALYSIS. Inspect this single motorsport frame for directly visible vehicle design evidence: body shape, aero surfaces, wheel and tire configuration, brake or cooling details, ride height, and visible track conditions. Report only what is clearly visible. Do not infer motion, performance, dimensions, materials, or hidden construction."
       : String(prompt || "").slice(0, 3000);
@@ -712,7 +712,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
       rear: "This is a straight-on REAR view. Focus on rear wing, rear lamps, rear bumper, diffuser and exhaust outlets. Do not describe front-only components.",
       top: "This is a TOP-DOWN view. Focus on roof/glass, hood outline, rear deck, overall body outline and left/right symmetry; do not claim hidden side details."
     }[viewName] || "The camera angle is not classified; describe only directly visible components without guessing orientation.";
-    const framePrompt = inGameVisualReview ? localPrompt + "\nREVIEW TASK: " + String(prompt || "").slice(0, 3000) + "\nCAMERA-SPECIFIC INSTRUCTIONS (" + viewName + "): " + viewGuidance : localPrompt;
+    const framePrompt = inGameVisualReview ? localPrompt + "\nCAMERA-SPECIFIC INSTRUCTIONS (" + viewName + "): " + viewGuidance : localPrompt;
     const frameGuarded = evaluateAiProposal({
       provider: "ollama", action: "summarize", source: "document", content: framePrompt
     });
