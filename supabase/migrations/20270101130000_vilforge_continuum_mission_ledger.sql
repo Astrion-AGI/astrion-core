@@ -203,6 +203,16 @@ BEGIN
   END IF;
   RETURN to_regclass('private.evo_vilforge_missions') IS NOT NULL
     AND to_regclass('private.evo_vilforge_mission_events') IS NOT NULL
+    AND EXISTS (
+      SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'private' AND c.relname IN ('evo_vilforge_missions','evo_vilforge_mission_events')
+      GROUP BY n.nspname HAVING bool_and(c.relrowsecurity)
+    )
+    AND EXISTS (
+      SELECT 1 FROM pg_trigger t
+      WHERE t.tgrelid = 'private.evo_vilforge_mission_events'::regclass
+        AND t.tgname = 'evo_vilforge_events_immutable' AND NOT t.tgisinternal
+    )
     AND to_regprocedure('public.evo_append_vilforge_mission_event(text,text,text,integer,text,text,jsonb,jsonb)') IS NOT NULL
     AND to_regprocedure('public.evo_get_vilforge_mission(text)') IS NOT NULL;
 END;
