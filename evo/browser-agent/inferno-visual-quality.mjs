@@ -8,22 +8,22 @@ export const INFERNO_VIE_REQUIRED_VIEWS = Object.freeze([
 // same assembly. This prevents "front bumper" or "wheel and tire" from passing
 // as two separate visible components.
 const VISIBLE_COMPONENTS = Object.freeze([
-  ["wheel_assembly", /\\b(?:wheels?|tires?|rims?)\\b/],
-  ["roof", /\\broof\\b/],
-  ["glass", /\\b(?:glass|cabin|windshield|windows?)\\b/],
-  ["hood", /\\b(?:hood|bonnet)\\b/],
-  ["splitter", /\\bsplitters?\\b/],
-  ["wing", /\\bwings?\\b/],
-  ["diffuser", /\\bdiffusers?\\b/],
-  ["headlights", /\\bheadlights?\\b/],
-  ["rear_lamps", /\\b(?:tail|rear) lamps?\\b|\\btaillights?\\b/],
-  ["bumper", /\\bbumpers?\\b/],
-  ["mirror", /\\bmirrors?\\b/],
-  ["fender", /\\bfenders?\\b/],
-  ["wheel_arch", /\\b(?:wheel )?arches\\b|\\barch\\b/],
-  ["intake", /\\bintakes?\\b/],
-  ["exhaust", /\\b(?:exhausts?|exhaust outlets?|tailpipes?)\\b/],
-  ["grille", /\\bgrilles?\\b/]
+  ["wheel_assembly", /\b(?:wheels?|tires?|rims?)\b/],
+  ["roof", /\broof\b/],
+  ["glass", /\b(?:glass|cabin|windshield|windows?)\b/],
+  ["hood", /\b(?:hood|bonnet)\b/],
+  ["splitter", /\bsplitters?\b/],
+  ["wing", /\bwings?\b/],
+  ["diffuser", /\bdiffusers?\b/],
+  ["headlights", /\bheadlights?\b/],
+  ["rear_lamps", /\b(?:tail|rear) lamps?\b|\btaillights?\b/],
+  ["bumper", /\bbumpers?\b/],
+  ["mirror", /\bmirrors?\b/],
+  ["fender", /\bfenders?\b/],
+  ["wheel_arch", /\b(?:wheel )?arches\b|\barch\b/],
+  ["intake", /\bintakes?\b/],
+  ["exhaust", /\b(?:exhausts?|exhaust outlets?|tailpipes?)\b/],
+  ["grille", /\bgrilles?\b/]
 ]);
 
 export function evaluateInfernoObservationQuality(observations, options = {}) {
