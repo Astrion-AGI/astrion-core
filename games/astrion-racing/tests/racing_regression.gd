@@ -12,6 +12,12 @@ func _initialize() -> void:
 	call_deferred("_run_regressions")
 
 func _run_regressions() -> void:
+	var watchdog := create_timer(120.0)
+	watchdog.timeout.connect(func():
+		push_error("INFERNO regression: validation exceeded the 120-second watchdog.")
+		quit(1)
+	)
+	print("INFERNO regression: pure control checks started.")
 	_assert(is_equal_approx(RacingAudio.calculate_shift_torque_factor(0.0), 1.0), "Engine audio must return to full level after a gear shift.")
 	_assert(is_equal_approx(RacingAudio.calculate_shift_torque_factor(1.0), 0.42), "A gear change must create a short, audible torque-cut cue.")
 	_assert(is_equal_approx(RacingAudio.calculate_shift_torque_factor(0.5), 0.71), "The gear-shift torque cut must decay smoothly.")
@@ -358,9 +364,11 @@ func _run_regressions() -> void:
 	_assert(asphalt_shader_source.contains("TIME * 2.2") and asphalt_shader_source.contains("TIME * 1.6"), "Puddle reflections must animate at two restrained frequencies.")
 	_assert(asphalt_shader_source.contains("0.16 + ripple_crest * 0.08"), "Wet patches must vary roughness with the moving ripple crest.")
 
+	print("INFERNO regression: pure control and asset checks passed; instantiating playable race scene.")
 	var race_scene: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(race_scene)
 	await process_frame
+	print("INFERNO regression: playable race scene entered tree; checking hero car and runtime systems.")
 	var rival_spray_emitters: Array = race_scene.get("opponent_tire_spray_emitters")
 	var rival_cars: Array = race_scene.get("opponent_cars")
 	_assert(rival_spray_emitters.size() == rival_cars.size() and rival_cars.size() == 3, "Every AI rival must own a matching pair of wet-road spray emitters.")
@@ -368,6 +376,40 @@ func _run_regressions() -> void:
 		_assert(rival_emitters.size() == 2, "Each AI rival must have one spray emitter per rear tyre.")
 		for emitter in rival_emitters:
 			_assert(emitter is GPUParticles3D and emitter.amount == 8, "AI tyre spray must use lightweight GPU particles with a bounded eight-particle budget.")
+	var hero_model := race_scene.find_child("ASTRION_SPECTRAL_GT_RS", true, false) as Node3D
+	_assert(hero_model != null, "The playable race must instantiate the actual INFERNO R hero vehicle.")
+	if hero_model != null:
+		var refined_shell := hero_model.find_child("BODY_Shell_Hero", true, false) as MeshInstance3D
+		_assert(refined_shell != null and refined_shell.mesh is ArrayMesh, "The playable hero must retain its refined body-shell mesh.")
+		if refined_shell != null and refined_shell.mesh is ArrayMesh:
+			var shell_mesh := refined_shell.mesh as ArrayMesh
+			print("INFERNO regression: checking subdivided body shell integrity.")
+			var shell_triangle_count := 0
+			for surface_index in range(shell_mesh.get_surface_count()):
+				var shell_arrays := shell_mesh.surface_get_arrays(surface_index)
+				var shell_vertices: PackedVector3Array = shell_arrays[Mesh.ARRAY_VERTEX]
+				var shell_indices: PackedInt32Array = shell_arrays[Mesh.ARRAY_INDEX]
+				var shell_normals: PackedVector3Array = shell_arrays[Mesh.ARRAY_NORMAL]
+				var shell_uv_value = shell_arrays[Mesh.ARRAY_TEX_UV]
+				var shell_uvs: PackedVector2Array = shell_uv_value if shell_uv_value is PackedVector2Array else PackedVector2Array()
+				_assert(shell_indices.size() >= 12 and shell_indices.size() % 12 == 0, "Each refined body surface must contain four valid triangles for every source triangle.")
+				_assert(shell_normals.size() == shell_vertices.size(), "Refined body geometry must rebuild a complete normal for every vertex.")
+				_assert(shell_uvs.is_empty() or shell_uvs.size() == shell_vertices.size(), "Refined body geometry must preserve a complete UV set when the source surface has UVs.")
+				for vertex in shell_vertices:
+					_assert(is_finite(vertex.x) and is_finite(vertex.y) and is_finite(vertex.z), "Refined body vertices must remain finite.")
+				for uv in shell_uvs:
+					_assert(is_finite(uv.x) and is_finite(uv.y), "Refined body UV coordinates must remain finite.")
+				for index in shell_indices:
+					_assert(index >= 0 and index < shell_vertices.size(), "Refined body indices must reference existing vertices.")
+				for triangle_offset in range(0, shell_indices.size(), 3):
+					if triangle_offset + 2 < shell_indices.size():
+						var triangle_a := shell_vertices[shell_indices[triangle_offset]]
+						var triangle_b := shell_vertices[shell_indices[triangle_offset + 1]]
+						var triangle_c := shell_vertices[shell_indices[triangle_offset + 2]]
+						_assert((triangle_b - triangle_a).cross(triangle_c - triangle_a).length_squared() > 0.000000000001, "Refined body triangles must not collapse to zero area.")
+				shell_triangle_count += shell_indices.size() / 3
+			_assert(shell_triangle_count > 0, "The refined INFERNO R body shell must contain renderable triangles.")
+	print("INFERNO regression: body-shell geometry checks passed; checking race camera and effects.")
 	var camera := race_scene.find_child("PlayerChaseCamera", true, false) as Camera3D
 	_assert(camera != null, "Race scene must create its chase camera.")
 	_assert(camera.current, "Chase camera must be the active camera.")
@@ -384,6 +426,7 @@ func _run_regressions() -> void:
 		garage_bay_number_count += 1
 	_assert(garage_bay_number_count == 8, "All eight pit garages must display a numbered bay marker.")
 
+	print("INFERNO regression: all runtime checks passed; releasing race scene.")
 	race_scene.queue_free()
 	await process_frame
 
