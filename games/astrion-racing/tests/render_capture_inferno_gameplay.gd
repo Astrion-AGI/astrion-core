@@ -166,7 +166,7 @@ func _save_view(camera: Camera3D, car: Node3D, view_name: String, capture_prefix
 		"red_samples": red_samples,
 		"center_red_samples": center_red_samples,
 		"red_samples_required": true,
-		"top_center_red_samples_required": view_name == "top" ? MIN_TOP_CENTER_RED_SAMPLES : 0,
+		"top_center_red_samples_required": MIN_TOP_CENTER_RED_SAMPLES if view_name == "top" else 0,
 		"hud_visible": hud_visible
 	})
 	print("ASTRION in-game view %s: %dx%d visible=%.3f red_samples=%d" % [view_name, image.get_width(), image.get_height(), visible_ratio, red_samples])
