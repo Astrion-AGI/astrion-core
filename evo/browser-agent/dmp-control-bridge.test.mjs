@@ -436,7 +436,7 @@ test("routes product and racing implementation tasks through the guarded enginee
 
 
 test("DMP routes the four VILFORGE specialist workstreams through exact registered scopes", async () => {
-  const { bridge } = fixture();
+  const { bridge, sprintStore } = fixture();
   const workstreams = createVilforgeSpecialistWorkstreams({ sprintId: "dmp-vilforge-team-001" });
   assert.equal(workstreams.length, 4);
   const result = await bridge.start({
@@ -450,7 +450,8 @@ test("DMP routes the four VILFORGE specialist workstreams through exact register
   assert.equal(result.result.claimed, 5);
   const status = await bridge.status("dmp-vilforge-team-001");
   assert.equal(status.tasks.filter(task => task.track === "agent_improvement").length, 4);
-  assert.ok(status.tasks.filter(task => task.track === "agent_improvement").every(task => task.status === "checkpointed"), JSON.stringify(status.tasks.map(task => ({ taskId: task.taskId, workstreamKey: task.workstreamKey, status: task.status, checkpoint: task.checkpoint }))));
+  const persisted = await sprintStore.get("dmp-vilforge-team-001", owner);
+  assert.ok(status.tasks.filter(task => task.track === "agent_improvement").every(task => task.status === "checkpointed"), JSON.stringify(persisted.snapshot.tasks.map(task => ({ taskId: task.taskId, workstreamKey: task.payload?.workstreamKey, status: task.status, events: task.events }))));
   assert.deepEqual(
     status.tasks.filter(task => task.track === "agent_improvement").map(task => task.workstreamKey).sort(),
     workstreams.map(task => task.workstreamKey).sort()
