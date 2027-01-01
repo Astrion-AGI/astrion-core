@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildGameplayAnalysisPrompt, buildVideoResearchQuery, normalizeGameplayAnalysis,
+  buildAutomotiveAnalysisPrompt, buildGameplayAnalysisPrompt, buildVideoResearchQuery, detectVideoAnalysisProfile, normalizeGameplayAnalysis,
   parseVideoTarget, parseWebVttTranscript, parseYoutubePlayerResponse, selectPreferredCaptionTrack,
   parseYoutubeTranscriptXml, requestFreeVisionAnalysis, sampleVideoFrameTimes
 } from "./video-research.mjs";
@@ -127,6 +127,48 @@ test("converts structured model output into bounded original engineering tasks",
   assert.equal(invalid.hypotheses.length, 0);
   assert.equal(invalid.experimentProposals.length, 0);
   assert.equal(invalid.tasks.length, 0);
+});
+
+test("detects automotive footage while preserving the racing-game analysis profile", () => {
+  assert.equal(detectVideoAnalysisProfile("real car suspension and braking from onboard telemetry"), "automotive");
+  assert.equal(detectVideoAnalysisProfile("GT3 track-test onboard footage"), "automotive");
+  assert.equal(detectVideoAnalysisProfile("Asphalt 8 gameplay car handling"), "gameplay");
+  assert.equal(detectVideoAnalysisProfile("ordinary video", "automotive"), "automotive");
+});
+
+test("automotive prompt requires frame provenance and refuses guessed physical measurements", () => {
+  const prompt = buildAutomotiveAnalysisPrompt({ query: "GT3 onboard cornering", videos: [{ title: "Track test" }], transcripts: [] });
+  assert.match(prompt, /ASTRION AUTOMOTIVE VIDEO ANALYSIS/);
+  assert.match(prompt, /frameSha256/);
+  assert.match(prompt, /calibrated instrument/);
+  assert.match(prompt, /Never infer exact engine torque/);
+  assert.match(prompt, /capture offsets/);
+});
+
+test("normalizes only automotive observations tied to exact frame hashes and readable measurements", () => {
+  const result = normalizeGameplayAnalysis({
+    automotiveObservations: [
+      {
+        frameTimestampSeconds: 12.5,
+        frameSha256: "a".repeat(64),
+        category: "suspension_response",
+        statement: "The body visibly compresses during braking.",
+        confidence: 0.8,
+        measurements: [{ metric: "brake_pressure_bar", value: 8.2, unit: "bar", method: "Read clearly visible telemetry overlay." }],
+        unknowns: ["Exact damper coefficient"]
+      },
+      {
+        frameTimestampSeconds: 14,
+        frameSha256: "invalid",
+        category: "braking",
+        statement: "Unsupported frame reference.",
+        measurements: [{ metric: "braking_force", value: 5000, unit: "N", method: "pixel guess" }]
+      }
+    ]
+  });
+  assert.equal(result.automotiveObservations.length, 1);
+  assert.equal(result.automotiveObservations[0].evidenceType, "ai_visual_interpretation");
+  assert.equal(result.automotiveObservations[0].measurements[0].unit, "bar");
 });
 
 test("analysis prompt explicitly blocks copying protected game content and requires traceable evidence", () => {
@@ -315,9 +357,65 @@ test("Groq free-tier vision analyzes one frame and records its exact source inde
     assert.equal(request.payload.model, "qwen/qwen3.8-27b");
     assert.equal(request.payload.messages[1].content.filter(part => part.type === "image_url").length, 1);
     assert.equal(request.payload.response_format, undefined);
-    assert.equal(request.payload.max_completion_tokens, 512);
+    assert.equal(request.payload.max_completion_tokens, 768);
     assert.equal(request.payload.reasoning_effort, "none");
   }
+});
+
+test("Groq automotive vision emits an observation tied to the exact GT3 frame hash and timestamp", async () => {
+  const frameHash = "c".repeat(64);
+  let requestPayload;
+  const result = await requestFreeVisionAnalysis({
+    prompt: "ASTRION AUTOMOTIVE VIDEO ANALYSIS: inspect the visible GT3 body and aero.",
+    frames: [{
+      dataUrl: "data:image/jpeg;base64,AA==",
+      videoTitle: "Jules Gounon AMG GT3 Bathurst onboard",
+      videoUrl: "https://www.dailymotion.com/video/x8sue50",
+      timeSeconds: 12.5,
+      sha256: frameHash
+    }],
+    env: {
+      ASTRION_GROQ_API_KEY: "groq-free-test-key",
+      ASTRION_GROQ_FREE_TIER_CONFIRMED: "true"
+    },
+    fetchImpl: async (_url, options) => {
+      requestPayload = JSON.parse(options.body);
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { choices: [{ message: { content: JSON.stringify({
+            summary: "A GT3 car is visible.",
+            visualObservations: ["A GT3 car is visible from the onboard sequence."],
+            visualObservationFrameIndexes: [0],
+            automotiveObservations: [{
+              frameTimestampSeconds: 12.5,
+              frameSha256: frameHash,
+              category: "aero_configuration",
+              statement: "A large rear wing is visible on the GT3 car.",
+              confidence: 0.8,
+              measurements: [],
+              unknowns: ["Wing angle and aerodynamic load are not measurable from this frame."]
+            }],
+            gameplayObservations: [],
+            hypotheses: [],
+            originalDesignLessons: [],
+            experimentProposals: [],
+            tasks: []
+          }) } }] };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.provider, "groq_free");
+  assert.equal(result.analysis.automotiveObservations.length, 1);
+  assert.equal(result.analysis.automotiveObservations[0].frameSha256, frameHash);
+  assert.equal(result.analysis.automotiveObservations[0].frameTimestampSeconds, 12.5);
+  const groqPrompt = requestPayload.messages[1].content[0].text;
+  assert.match(groqPrompt, /automotiveObservations/);
+  assert.match(groqPrompt, /frameSha256/);
+  assert.equal(requestPayload.max_completion_tokens, 768);
 });
 
 test("Groq vision requires explicit free-tier confirmation and never sends frames otherwise", async () => {
@@ -435,7 +533,7 @@ test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with f
     const body = JSON.parse(request.options.body);
     assert.equal(body.task, "query");
     assert.match(body.image, /^data:image\//);
-    assert.match(body.question, /Do not infer speed/);
+    assert.match(body.question, /Do not infer exact speed/);
   }
 });
 
