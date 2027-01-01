@@ -90,11 +90,17 @@ test("rejects modified or reordered checkpoint history", () => {
   assert.throws(() => assertVilforgeContinuumIntegrity(corrupted), /integrity/);
 });
 
-test("binds the mission to the exact task and baseline commit", () => {
+test("keeps one vehicle mission across distinct task IDs and source commits", () => {
   const mission = createVilforgeContinuumMission({ taskId: task.taskId, baseSha: sha1, at });
-  assert.throws(() => updateVilforgeContinuumForTask({ ...task, vilforgeContinuum: mission }, {
-    baseSha: "c".repeat(40), at
-  }), /different task or baseline/);
+  const next = updateVilforgeContinuumForTask({ ...task, taskId: "other-task-0001", vilforgeContinuum: mission }, {
+    baseSha: "c".repeat(40),
+    stageUpdates: [{ type: "new_task_linked", stage: null, status: "pending", sourceCommit: "c".repeat(40), details: { objective: "Next INFERNO R engineering increment." } }],
+    at
+  });
+  assert.equal(next.vilforgeContinuum.missionId, "astrion-inferno-r");
+  assert.equal(next.vilforgeContinuum.baselineCommit, sha1);
+  assert.equal(next.vilforgeContinuum.events.at(-1).taskId, "other-task-0001");
+  assert.equal(next.vilforgeContinuum.events.at(-1).sourceCommit, "c".repeat(40));
 });
 
 test("adds durable VILFORGE checkpoints to racing tasks without altering unrelated tasks", () => {
