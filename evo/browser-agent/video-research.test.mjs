@@ -463,7 +463,7 @@ test("local Ollama vision returns frame-linked automotive evidence without an ex
   assert.equal(result.analysis.automotiveObservations[0].statement, "A rear wing and wide rear fenders are visible.");
   assert.equal(result.analysis.automotiveObservations[0].confidence, 0.45);
   assert.deepEqual(result.visualObservationFrameIndexes, [0]);
-  assert.equal(requestPayload.images.length, 1);
+  assert.equal(requestPayload.messages[0].images.length, 1);
   assert.match(requestPayload.messages[0].content, /SHA-256/);
   assert.equal(requestPayload.model, "qwen2.5vl:3b");
 });
