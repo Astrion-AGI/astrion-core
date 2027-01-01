@@ -206,6 +206,7 @@ func _build_car() -> void:
 	right_door_ctrl = model.find_child("DOOR_R_CTRL", true, false) as Node3D
 	hood_service_ctrl = model.find_child("HOOD_SERVICE_CTRL", true, false) as Node3D
 	_center_model(model)
+	_build_inferno_signature_package()
 	model_loaded = true
 
 func _tune_paint(model: Node3D) -> void:
@@ -286,6 +287,54 @@ func _center_model(model: Node3D) -> void:
 		orbit_radius = default_orbit_radius
 		detail_restore_radius = default_orbit_radius
 		camera_target = default_camera_target
+
+func _build_inferno_signature_package() -> void:
+	# Match the race-car INFERNO R visual package in the 360-degree studio.
+	var carbon := StandardMaterial3D.new()
+	carbon.albedo_color = Color(0.012, 0.018, 0.027)
+	carbon.metallic = 0.62
+	carbon.roughness = 0.38
+	carbon.clearcoat_enabled = true
+	carbon.clearcoat = 0.48
+	carbon.clearcoat_roughness = 0.3
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color(0.88, 0.012, 0.035)
+	red.metallic = 0.68
+	red.roughness = 0.22
+	var ice := StandardMaterial3D.new()
+	ice.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ice.albedo_color = Color(0.82, 0.94, 1.0)
+	ice.emission_enabled = true
+	ice.emission = Color(0.48, 0.78, 1.0)
+	ice.emission_energy_multiplier = 2.0
+	var tail := StandardMaterial3D.new()
+	tail.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tail.albedo_color = Color(1.0, 0.02, 0.035)
+	tail.emission_enabled = true
+	tail.emission = Color(1.0, 0.012, 0.025)
+	tail.emission_energy_multiplier = 2.5
+	_add_inferno_box("INFERNO_Front_Carbon_Splitter", Vector3(2.08, 0.075, 0.48), Vector3(0.0, 0.045, -1.98), carbon)
+	_add_inferno_box("INFERNO_Front_Red_Splitter_Edge", Vector3(1.86, 0.018, 0.035), Vector3(0.0, 0.088, -2.205), red)
+	_add_inferno_box("INFERNO_Rear_Diffuser", Vector3(1.78, 0.12, 0.46), Vector3(0.0, 0.02, 1.94), carbon)
+	for fin_index in range(5):
+		_add_inferno_box("INFERNO_Diffuser_Fin_%d" % fin_index, Vector3(0.035, 0.16, 0.48), Vector3(-0.62 + float(fin_index) * 0.31, -0.045, 1.94), carbon)
+	for side in [-1.0, 1.0]:
+		_add_inferno_box("INFERNO_Carbon_Side_Skirt", Vector3(0.13, 0.16, 2.62), Vector3(side * 0.94, 0.075, 0.02), carbon)
+		_add_inferno_box("INFERNO_Red_Side_Pinstripe", Vector3(0.025, 0.022, 2.18), Vector3(side * 1.005, 0.115, 0.04), red)
+		_add_inferno_box("INFERNO_Front_Canard", Vector3(0.42, 0.045, 0.19), Vector3(side * 0.91, 0.135, -1.78), carbon)
+		_add_inferno_box("INFERNO_Hood_Extractor", Vector3(0.12, 0.018, 0.43), Vector3(side * 0.34, 0.60, -1.12), carbon)
+		_add_inferno_box("INFERNO_Ice_Headlight_Blade", Vector3(0.42, 0.028, 0.026), Vector3(side * 0.57, 0.415, -1.99), ice)
+	_add_inferno_box("INFERNO_Full_Width_Red_Tail_Light", Vector3(1.48, 0.032, 0.026), Vector3(0.0, 0.48, 2.025), tail)
+
+func _add_inferno_box(part_name: String, size: Vector3, at: Vector3, material: Material) -> void:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	part.mesh = mesh
+	part.position = at
+	part.material_override = material
+	inspection_root.add_child(part)
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
