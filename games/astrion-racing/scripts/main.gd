@@ -3134,6 +3134,18 @@ func _build_inferno_red_signature_package() -> void:
 	for side in [-1.0, 1.0]:
 		var canard := _add_box_part(car, Vector3(0.42, 0.045, 0.19), Vector3(side * 0.91, -0.015, -1.78), carbon, 0.34, 0.7, Vector3(0.0, side * -13.0, side * 3.0))
 		canard.name = "ASTRIONInfernoFrontCanard"
+		var skirt := _add_box_part(car, Vector3(0.13, 0.16, 2.62), Vector3(side * 0.94, -0.075, 0.02), carbon, 0.42, 0.58)
+		skirt.name = "ASTRIONInfernoCarbonSideSkirt"
+		var skirt_pinstripe := _add_box_part(car, Vector3(0.025, 0.022, 2.18), Vector3(side * 1.005, -0.035, 0.04), Color(0.76, 0.012, 0.03), 0.24, 0.56)
+		skirt_pinstripe.name = "ASTRIONInfernoSideSkirtRedPinstripe"
+		var intake := _add_box_part(car, Vector3(0.045, 0.19, 0.54), Vector3(side * 0.895, 0.31, -0.54), dark_red, 0.3, 0.48)
+		intake.name = "ASTRIONInfernoSideIntake"
+		var hood_vent := _add_box_part(car, Vector3(0.12, 0.018, 0.43), Vector3(side * 0.34, 0.548, -1.12), carbon, 0.48, 0.42, Vector3(-8.0, 0.0, side * -5.0))
+		hood_vent.name = "ASTRIONInfernoHoodHeatExtractor"
+		if side > 0.0:
+			for vent_index in range(3):
+				var vent := _add_box_part(car, Vector3(0.018, 0.018, 0.22), Vector3(side * 1.035, 0.57, 1.02 + float(vent_index) * 0.13), carbon, 0.38, 0.72, Vector3(-12.0, 0.0, 0.0))
+				vent.name = "ASTRIONInfernoRearHaunchVent_%d" % vent_index
 	for wheel_name in ["FrontLeftWheelPivot", "FrontRightWheelPivot", "RearLeftWheelPivot", "RearRightWheelPivot"]:
 		var wheel_pivot := car.find_child(wheel_name, true, false) as Node3D
 		if wheel_pivot == null:
@@ -3145,18 +3157,6 @@ func _build_inferno_red_signature_package() -> void:
 		flare.mesh = _make_inferno_fender_arch_mesh(wheel_center, wheel_side)
 		flare.material_override = _inferno_body_material()
 		car.add_child(flare)
-		if side > 0.0:
-			for vent_index in range(3):
-				var vent := _add_box_part(car, Vector3(0.018, 0.018, 0.22), Vector3(side * 1.035, 0.57, 1.02 + float(vent_index) * 0.13), carbon, 0.38, 0.72, Vector3(-12.0, 0.0, 0.0))
-				vent.name = "ASTRIONInfernoRearHaunchVent_%d" % vent_index
-		var skirt := _add_box_part(car, Vector3(0.13, 0.16, 2.62), Vector3(side * 0.94, -0.075, 0.02), carbon, 0.42, 0.58)
-		skirt.name = "ASTRIONInfernoCarbonSideSkirt"
-		var skirt_pinstripe := _add_box_part(car, Vector3(0.025, 0.022, 2.18), Vector3(side * 1.005, -0.035, 0.04), Color(0.76, 0.012, 0.03), 0.24, 0.56)
-		skirt_pinstripe.name = "ASTRIONInfernoSideSkirtRedPinstripe"
-		var intake := _add_box_part(car, Vector3(0.045, 0.19, 0.54), Vector3(side * 0.895, 0.31, -0.54), dark_red, 0.3, 0.48)
-		intake.name = "ASTRIONInfernoSideIntake"
-		var hood_vent := _add_box_part(car, Vector3(0.12, 0.018, 0.43), Vector3(side * 0.34, 0.548, -1.12), carbon, 0.48, 0.42, Vector3(-8.0, 0.0, side * -5.0))
-		hood_vent.name = "ASTRIONInfernoHoodHeatExtractor"
 	var diffuser := _add_box_part(car, Vector3(1.78, 0.12, 0.46), Vector3(0.0, -0.125, 1.94), carbon, 0.48, 0.62)
 	diffuser.name = "ASTRIONInfernoRearDiffuser"
 	for fin_index in range(5):
