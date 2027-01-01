@@ -58,7 +58,6 @@ jobs:
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Install local free vision model
-        if: github.event_name != 'workflow_dispatch'
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
           if ! curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
@@ -170,7 +169,7 @@ jobs:
             fi
           fi
       - name: Upload validated VIE automotive lecture
-        if: success() && github.event_name != 'workflow_dispatch'
+        if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: vie-automotive-lecture
