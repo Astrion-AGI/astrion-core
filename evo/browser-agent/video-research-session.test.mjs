@@ -106,6 +106,45 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
 });
 
 
+test("maps three spaced local Ollama samples to their exact LBD frame entries", () => {
+  const videoUrl = "https://www.dailymotion.com/video/x8sue50";
+  const frames = Array.from({ length: 6 }, (_, index) => ({
+    videoUrl, videoTitle: "GT3 onboard reference", timeSeconds: 2 + index * 2,
+    width: 512, height: 288, sha256: String(index + 1).repeat(64)
+  }));
+  const selectedIndexes = [0, 2, 5];
+  const automotiveObservations = selectedIndexes.map(index => ({
+    frameTimestampSeconds: frames[index].timeSeconds,
+    frameSha256: frames[index].sha256,
+    category: "aero_configuration",
+    statement: "A rear wing is visible.",
+    confidence: 0.7,
+    measurements: [],
+    unknowns: ["Wing angle and aerodynamic load are not measurable from this frame."]
+  }));
+  const lecture = buildFrameLecture({
+    videos: [{ url: videoUrl, title: "GT3 onboard reference", frameTimestamps: frames.map(frame => frame.timeSeconds) }],
+    frames,
+    analysis: {
+      status: "analyzed",
+      mode: "frames_only_ollama_sampled",
+      analysis: {
+        visualObservations: ["The car enters a bend.", "A rear wing is visible.", "The car exits the bend."],
+        visualObservationFrameIndexes: selectedIndexes,
+        automotiveObservations
+      }
+    }
+  });
+  assert.equal(lecture.status, "partial");
+  assert.equal(lecture.analyzedFrameCount, 3);
+  assert.deepEqual(lecture.entries.map(entry => entry.status), [
+    "analyzed", "not_individually_verified", "analyzed",
+    "not_individually_verified", "not_individually_verified", "analyzed"
+  ]);
+  assert.equal(lecture.automotiveObservations.length, 3);
+  assert.equal(lecture.automotiveObservations[2].frameSha256, frames[5].sha256);
+});
+
 test("preserves sparse Groq frame observations and automotive evidence for LBD ingestion", () => {
   const videoUrl = "https://www.dailymotion.com/video/xbxj4de";
   const frames = Array.from({ length: 6 }, (_, index) => ({
