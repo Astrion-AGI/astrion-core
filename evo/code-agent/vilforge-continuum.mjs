@@ -40,7 +40,6 @@ export function createVilforgeContinuumMission({ taskId, baseSha, at = new Date(
     schemaVersion: 1,
     missionId: MISSION_ID,
     vehicleId: "ASTRION-INFERNO-R",
-    taskId,
     baselineCommit: baseSha.toLowerCase(),
     revision: -1,
     stages: {
