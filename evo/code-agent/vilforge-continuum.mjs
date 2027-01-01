@@ -18,6 +18,13 @@ function digest(value) {
   return createHash("sha256").update(stableJson(value)).digest("hex");
 }
 function clone(value) { return JSON.parse(JSON.stringify(value)); }
+function hasExactStageReceipt(mission, update, taskId) {
+  if (!update.stage) return false;
+  const previous = mission.events.findLast(event => event.stage === update.stage);
+  return Boolean(previous && previous.taskId === taskId && previous.type === update.type &&
+    previous.status === update.status && previous.artifactHash === (update.artifactHash || null) &&
+    previous.sourceCommit === (update.sourceCommit ? update.sourceCommit.toLowerCase() : null));
+}
 function validTime(value) { return typeof value === "string" && Number.isFinite(Date.parse(value)); }
 
 function eventHash(event) {
@@ -204,9 +211,7 @@ export function updateVilforgeContinuumForTask(task, {
     throw new Error("VILFORGE CONTINUUM task source commit is invalid.");
   }
   for (const update of stageUpdates) {
-    const current = update.stage ? mission.stages[update.stage] : null;
-    const nextHash = update.artifactHash || null;
-    if (current && current.status === update.status && current.artifactHash === nextHash) continue;
+    if (hasExactStageReceipt(mission, update, task.taskId)) continue;
     mission = appendVilforgeMissionEvent(mission, { ...update, taskId: task.taskId, at: update.at || at });
   }
   const next = clone(task);

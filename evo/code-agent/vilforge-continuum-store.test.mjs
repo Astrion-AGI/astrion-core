@@ -2,13 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { VilforgeContinuumStore } from "./vilforge-continuum-store.mjs";
+import { createVilforgeContinuumMission, appendVilforgeMissionEvent } from "./vilforge-continuum.mjs";
 
 const root = new URL("../../", import.meta.url);
 const sha1 = "a".repeat(40);
 const sha256 = "b".repeat(64);
 
-function response(value) {
-  return { ok: true, async json() { return value; } };
+function response(value, { ok = true, status = 200 } = {}) {
+  return { ok, status, async json() { return value; } };
 }
 
 test("preflights the canonical mission schema before use", async () => {
@@ -86,4 +87,57 @@ test("database migration enforces service-role access and append-only event hist
   assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.evo_append_vilforge_mission_event.*TO service_role/);
   assert.doesNotMatch(sql, /GRANT (?:INSERT|UPDATE|DELETE).*evo_vilforge_mission_events/i);
   assert.doesNotMatch(sql, /GRANT (?:INSERT|UPDATE|DELETE).*evo_vilforge_missions/i);
+});
+
+test("recovers a concurrent stage append by re-reading the hash-chain head", async () => {
+  let mission = createVilforgeContinuumMission({
+    taskId: "inferno-task-0001", baseSha: sha1, at: "2027-01-01T12:00:00.000Z"
+  });
+  let stageAppendAttempts = 0;
+  const store = new VilforgeContinuumStore({
+    supabaseUrl: "https://example.supabase.co",
+    serviceKey: "test-service-key",
+    fetchImpl: async (url, options) => {
+      const name = url.split("/").at(-1);
+      const payload = JSON.parse(options.body);
+      if (name === "evo_get_vilforge_mission") {
+        return response({
+          mission_id: mission.missionId, vehicle_id: mission.vehicleId,
+          baseline_commit: mission.baselineCommit, revision: mission.revision,
+          stages: mission.stages, events: mission.events,
+          head_hash: mission.events.at(-1).hash
+        });
+      }
+      if (name === "evo_append_vilforge_mission_event") {
+        stageAppendAttempts++;
+        if (stageAppendAttempts === 1) {
+          mission = appendVilforgeMissionEvent(mission, {
+            type: "vie_evidence_attached", taskId: "inferno-task-0001",
+            stage: "VIE", status: "completed", artifactHash: "c".repeat(64),
+            sourceCommit: sha1, at: "2027-01-01T12:01:00.000Z",
+            details: { concurrentWorker: true }
+          });
+          return response({ message: "revision conflict" }, { ok: false, status: 409 });
+        }
+        const event = payload.p_event;
+        mission = appendVilforgeMissionEvent(mission, {
+          ...event, hash: undefined
+        });
+        return response({ accepted: true, revision: event.revision, head_hash: event.hash });
+      }
+      throw new Error("unexpected RPC " + name);
+    }
+  });
+  const result = await store.appendStageUpdates({
+    taskId: "inferno-task-0001", baseSha: sha1,
+    at: "2027-01-01T12:02:00.000Z",
+    stageUpdates: [{
+      type: "lbd_design_bound", stage: "LBD", status: "completed",
+      artifactHash: sha256, sourceCommit: sha1, details: { proposalBound: true }
+    }]
+  });
+  assert.equal(result.stages.VIE.status, "completed");
+  assert.equal(result.stages.LBD.status, "completed");
+  assert.equal(result.revision, 2);
+  assert.equal(stageAppendAttempts, 2);
 });

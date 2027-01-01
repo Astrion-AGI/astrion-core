@@ -114,3 +114,26 @@ test("adds durable VILFORGE checkpoints to racing tasks without altering unrelat
   const unrelated = { ...task, objective: "Improve a website", proposal: { files: [{ path: "web/app.js" }] } };
   assert.equal(updateVilforgeContinuumForTask(unrelated, { baseSha: sha1 }), unrelated);
 });
+
+test("does not deduplicate an identical artifact across different engineering tasks", () => {
+  let first = createVilforgeContinuumMission({ taskId: task.taskId, baseSha: sha1, at });
+  first = appendVilforgeMissionEvent(first, {
+    type: "lbd_design_bound", taskId: task.taskId, stage: "LBD",
+    status: "completed", artifactHash: sha256, sourceCommit: sha1, at,
+    details: { proposalBound: true }
+  });
+  const nextTask = {
+    ...task, taskId: "inferno-task-0002",
+    vilforgeContinuum: first
+  };
+  const updated = updateVilforgeContinuumForTask(nextTask, {
+    baseSha: sha1,
+    stageUpdates: [{
+      type: "lbd_design_bound", stage: "LBD", status: "completed",
+      artifactHash: sha256, sourceCommit: sha1, details: { proposalBound: true }
+    }],
+    at: "2027-01-01T12:05:00.000Z"
+  });
+  assert.equal(updated.vilforgeContinuum.revision, 2);
+  assert.equal(updated.vilforgeContinuum.events.at(-1).taskId, "inferno-task-0002");
+});

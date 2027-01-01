@@ -4,6 +4,14 @@ import {
   assertVilforgeContinuumIntegrity
 } from "./vilforge-continuum.mjs";
 
+function hasExactStageReceipt(mission, update, taskId) {
+  if (!update.stage) return false;
+  const previous = mission.events.findLast(event => event.stage === update.stage);
+  return Boolean(previous && previous.taskId === taskId && previous.type === update.type &&
+    previous.status === update.status && previous.artifactHash === (update.artifactHash || null) &&
+    previous.sourceCommit === (update.sourceCommit ? update.sourceCommit.toLowerCase() : null));
+}
+
 function cleanOrigin(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error("VILFORGE CONTINUUM Supabase URL is invalid."); }
@@ -37,7 +45,11 @@ export class VilforgeContinuumStore {
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(15000)
     });
-    if (!response.ok) throw new Error("VILFORGE CONTINUUM storage failed (HTTP " + response.status + ").");
+    if (!response.ok) {
+      const error = new Error("VILFORGE CONTINUUM storage failed (HTTP " + response.status + ").");
+      error.statusCode = response.status;
+      throw error;
+    }
     return response.json();
   }
 
@@ -87,32 +99,69 @@ export class VilforgeContinuumStore {
   }
 
   async appendStageUpdates({ taskId, baseSha, stageUpdates = [], at = new Date().toISOString() } = {}) {
-    let mission = await this.get();
-    if (!mission) {
-      mission = createVilforgeContinuumMission({ taskId, baseSha, at });
-      const initial = mission.events[0];
-      await this.appendMissionEvent({
-        mission,
-        expectedRevision: -1,
-        expectedHeadHash: null,
-        event: initial
-      });
+    if (!Array.isArray(stageUpdates)) throw new Error("VILFORGE stage updates must be an array.");
+    const maxAttempts = 4;
+    let mission = null;
+
+    // Mission creation is also compare-and-swap. If another worker initializes
+    // the mission first, re-read its durable head rather than losing the task.
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      mission = await this.get();
+      if (mission) break;
+      const initialMission = createVilforgeContinuumMission({ taskId, baseSha, at });
+      try {
+        await this.appendMissionEvent({
+          mission: initialMission,
+          expectedRevision: -1,
+          expectedHeadHash: null,
+          event: initialMission.events[0]
+        });
+        mission = initialMission;
+        break;
+      } catch (error) {
+        if (error?.statusCode !== 409 && !/revision conflict|serialization failure|40001/i.test(String(error?.message || error))) throw error;
+        if (attempt === maxAttempts - 1) throw new Error("VILFORGE mission initialization exhausted bounded compare-and-swap recovery.");
+      }
     }
+    if (!mission) throw new Error("VILFORGE mission could not be initialized or recovered.");
+
     for (const update of stageUpdates) {
-      const current = update.stage ? mission.stages[update.stage] : null;
-      if (current && current.status === update.status && current.artifactHash === (update.artifactHash || null)) continue;
-      const expectedRevision = mission.revision;
-      const expectedHeadHash = mission.events.at(-1)?.hash || null;
-      const next = appendVilforgeMissionEvent(mission, {
-        ...update, taskId, at: update.at || at
-      });
-      await this.appendMissionEvent({
-        mission: next,
-        expectedRevision,
-        expectedHeadHash,
-        event: next.events.at(-1)
-      });
-      mission = next;
+      let appended = false;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        // Always re-read after a conflict. This makes a retry safe when a
+        // different worker advanced another stage, or when our first append
+        // succeeded but its response was lost.
+        if (attempt > 0) mission = await this.get();
+        if (!mission) throw new Error("VILFORGE mission disappeared during stage recovery.");
+        if (hasExactStageReceipt(mission, update, taskId)) {
+          appended = true;
+          break;
+        }
+        const expectedRevision = mission.revision;
+        const expectedHeadHash = mission.events.at(-1)?.hash || null;
+        const next = appendVilforgeMissionEvent(mission, {
+          ...update, taskId, at: update.at || at
+        });
+        try {
+          await this.appendMissionEvent({
+            mission: next,
+            expectedRevision,
+            expectedHeadHash,
+            event: next.events.at(-1)
+          });
+          mission = next;
+          appended = true;
+          break;
+        } catch (error) {
+          const conflict = error?.statusCode === 409 ||
+            /revision conflict|serialization failure|40001/i.test(String(error?.message || error));
+          if (!conflict) throw error;
+          if (attempt === maxAttempts - 1) {
+            throw new Error("VILFORGE stage append exhausted bounded compare-and-swap recovery.");
+          }
+        }
+      }
+      if (!appended) throw new Error("VILFORGE stage append could not be confirmed.");
     }
     return mission;
   }
