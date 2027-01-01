@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { createPinnedConnectProxy } from "./pinned-proxy.mjs";
 import { validatePublicUrl, assertPublicResolution, isBrowserInternalUrl } from "./network-policy.mjs";
@@ -73,6 +74,8 @@ try {
     title: video?.title || "",
     analysisProfile: result.analysisProfile || "gameplay",
     automotiveObservationCount: Array.isArray(result.analysis?.analysis?.automotiveObservations) ? result.analysis.analysis.automotiveObservations.length : 0,
+    lectureStatus: result.lecture?.status || "not_created",
+    lectureEntryCount: Array.isArray(result.lecture?.entries) ? result.lecture.entries.length : 0,
     accessStatus: video?.accessStatus || "not_found",
     playbackStatus: playback?.status || "not_attempted",
     playbackStarted: Boolean(playback?.started),
@@ -139,6 +142,12 @@ try {
             "Automotive observation must contain a grounded visible statement.");
         }
         console.log("VIE AUTOMOTIVE EVIDENCE ANALYSIS PASSED — " + automotiveObservations.length + " frame-linked observations; hashes and timestamps verified.");
+        const lectureOutput = String(process.env.ASTRION_VIE_LECTURE_OUTPUT || "").trim();
+        assert.ok(result.lecture && Array.isArray(result.lecture.entries), "Automotive analysis must produce a structured VIE lecture for LBD.");
+        if (lectureOutput) {
+          await writeFile(lectureOutput, JSON.stringify(result.lecture, null, 2), { mode: 0o600 });
+          console.log("VIE LECTURE ARTIFACT WRITTEN — " + lectureOutput + " (" + result.lecture.entries.length + " frame entries).");
+        }
       }
     } else if (freeVisionConfigured && ["quota_limited", "provider_unavailable", "invalid_model_output"].includes(result.analysis?.status) &&
       process.env.ASTRION_ALLOW_FREE_VISION_PROVIDER_FAILURE === "true") {
