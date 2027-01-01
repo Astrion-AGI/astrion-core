@@ -142,6 +142,9 @@ test("automotive prompt requires frame provenance and refuses guessed physical m
   assert.match(prompt, /frameSha256/);
   assert.match(prompt, /calibrated instrument/);
   assert.match(prompt, /Never infer exact engine torque/);
+  assert.match(prompt, /Do not describe a vehicle as aerodynamic, stable, powerful or high-performance from appearance alone/);
+  assert.match(prompt, /generic aesthetic adjectives/);
+  assert.match(prompt, /state the visual limitation in unknowns/);
   assert.match(prompt, /capture offsets/);
 });
 
