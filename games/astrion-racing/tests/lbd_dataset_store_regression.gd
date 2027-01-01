@@ -22,6 +22,8 @@ func _initialize() -> void:
 	_assert(int(first.get("appended", 0)) == 1, "Duplicate IDs in the same append batch must be deduplicated.")
 	_assert(int(first.get("skippedDuplicates", 0)) == 1, "Duplicate count must be reported.")
 	var loaded := Store.load_records(DATASET_PATH)
+	print("LBD store first append result: ", first)
+	print("LBD store load result: ", loaded)
 	_assert(loaded.get("ok", false), "Persisted JSONL must load and validate.")
 	_assert(loaded.get("records", []).size() == 1, "Exactly one unique record should be loaded.")
 
