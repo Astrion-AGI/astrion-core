@@ -25,7 +25,7 @@ Do not infer absolute speed, distance, acceleration or dimensions from pixels wi
 
 ## LBD record contract
 
-The companion `lbd-observation.schema.json` defines one evidence record. Store records as JSON objects (one per line in an eventual JSONL dataset), retaining stable record IDs and source provenance. `lbd-vehicle-parameter-candidate.schema.json` defines an auditable engineering candidate linked to one or more accepted observation IDs. Do not store credentials, cookies, private account data, or unapproved private footage.
+The companion `lbd-observation.schema.json` defines one evidence record. Store records as JSON objects (one per line in an eventual JSONL dataset), retaining stable record IDs and source provenance. `scripts/research/lbd_observation_validator.gd` enforces the core provenance/evidence rules at runtime, with `tests/lbd_observation_validator_regression.gd` covering valid records and common evidence-integrity failures. `lbd-vehicle-parameter-candidate.schema.json` defines an auditable engineering candidate linked to one or more accepted observation IDs. Do not store credentials, cookies, private account data, or unapproved private footage.
 
 Minimum acceptance rules:
 
