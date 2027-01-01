@@ -22,6 +22,16 @@ func _initialize() -> void:
 		quit(2)
 		return
 
+	var before: Dictionary = Store.load_records()
+	if not before.get("ok", false):
+		push_error("Could not inspect the existing LBD dataset before ingestion.")
+		quit(1)
+		return
+	var previous_ids := {}
+	for existing_value in before.get("records", []):
+		if existing_value is Dictionary:
+			previous_ids[str(existing_value.get("recordId", ""))] = true
+
 	var ingestion: Dictionary = Pipeline.ingest_lecture(parsed)
 	if not ingestion.get("ok", false):
 		push_error("ASTRION LBD ingestion failed: " + str(ingestion.get("error", "unknown error")))
@@ -40,18 +50,23 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var records: Array = loaded.get("records", [])
+	var new_record_count := 0
 	var pending_count := 0
 	var accepted_count := 0
 	for record_value in records:
 		if not record_value is Dictionary:
 			continue
+		var record_id := str(record_value.get("recordId", ""))
+		if previous_ids.has(record_id):
+			continue
+		new_record_count += 1
 		var review: Dictionary = record_value.get("review", {})
 		if str(review.get("status", "")) == "pending":
 			pending_count += 1
 		elif str(review.get("status", "")) == "accepted":
 			accepted_count += 1
-	if pending_count != records.size() or accepted_count != 0:
-		push_error("AI-derived VIE records must remain pending review; no record may be auto-accepted.")
+	if new_record_count != int(ingestion.get("persistedCount", 0)) or pending_count != new_record_count or accepted_count != 0:
+		push_error("Every newly persisted AI-derived VIE record must remain pending review; pre-existing human-reviewed records are preserved.")
 		quit(1)
 		return
 
