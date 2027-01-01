@@ -444,8 +444,6 @@ test("local Ollama vision returns frame-linked automotive evidence without an ex
             summary: "A GT3 car is visible.",
             visualObservations: ["A rear wing and wide rear fenders are visible."],
             automotiveObservations: [{
-              frameTimestampSeconds: 18.25,
-              frameSha256: frameHash,
               category: "aero_configuration",
               statement: "A wide rear wing is visible above the rear deck.",
               confidence: 0.78,
@@ -467,6 +465,9 @@ test("local Ollama vision returns frame-linked automotive evidence without an ex
   assert.equal(result.mode, "frames_only_ollama");
   assert.equal(result.analysis.automotiveObservations.length, 1);
   assert.equal(result.analysis.automotiveObservations[0].frameSha256, frameHash);
+  assert.equal(result.analysis.automotiveObservations[0].frameTimestampSeconds, 18.25);
+  assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0]);
+  assert.equal(requestPayload.images.length, 1);
   assert.match(requestPayload.messages[0].content, /SHA-256/);
   assert.equal(requestPayload.model, "qwen2.5vl:3b");
 });
