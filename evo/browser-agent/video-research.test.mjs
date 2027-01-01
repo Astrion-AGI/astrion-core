@@ -294,6 +294,7 @@ test("local Ollama provides an independent no-API-quota vision route", async () 
 });
 
 test("local Ollama extracts a valid JSON object wrapped in model commentary or Markdown", async () => {
+  let requestBody = "";
   const result = await requestFreeVisionAnalysis({
     prompt: "Describe visible video evidence.",
     frames: [{
@@ -304,7 +305,9 @@ test("local Ollama extracts a valid JSON object wrapped in model commentary or M
       sha256: "e".repeat(64)
     }],
     env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true" },
-    fetchImpl: async () => ({
+    fetchImpl: async (_url, options) => {
+      requestBody = options.body;
+      return ({
       ok: true,
       status: 200,
       async json() {
@@ -322,6 +325,7 @@ test("local Ollama extracts a valid JSON object wrapped in model commentary or M
   });
   assert.equal(result.status, "analyzed");
   assert.equal(result.provider, "ollama_local");
+  assert.match(JSON.parse(requestBody).messages[0].content, /exactly one valid JSON object/);
   assert.deepEqual(result.analysis.visualObservations, ["A race car is visible on a paved circuit."]);
 });
 
