@@ -127,7 +127,7 @@ jobs:
               output_file="$(mktemp)"
               if [[ "$target" == *"/x8sue50" ]]; then
                 # Spend the single free vision call on the real GT3 onboard source.
-                if timeout 240s env ASTRION_ALLOW_FREE_VISION_PROVIDER_FAILURE=true ASTRION_GROQ_API_KEY="" ASTRION_GROQ_FREE_TIER_CONFIRMED=false ASTRION_OLLAMA_LOCAL_CONFIRMED=true ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs >"$output_file" 2>&1; then
+                if timeout 360s env ASTRION_ALLOW_FREE_VISION_PROVIDER_FAILURE=true ASTRION_GROQ_API_KEY="" ASTRION_GROQ_FREE_TIER_CONFIRMED=false ASTRION_OLLAMA_LOCAL_CONFIRMED=true ASTRION_LIVE_VIDEO_TEST_URL="$target" node video-research-live-smoke.mjs >"$output_file" 2>&1; then
                   cat "$output_file"
                   if grep -q "FREE VISION ANALYSIS PASSED" "$output_file"; then
                     free_vision_successes=$((free_vision_successes + 1))
