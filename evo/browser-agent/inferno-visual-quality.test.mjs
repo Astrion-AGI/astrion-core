@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { evaluateInfernoObservationQuality } from "./inferno-visual-quality.mjs";
 
 const good = [
-  { view: "front_three_quarter", observation: "The paired headlights flank a broad grille, while the hood slopes toward a projecting front splitter beneath the bumper." },
-  { view: "side", observation: "The front and rear wheel assemblies sit inside pronounced wheel arches, and a sculpted side intake cuts into the door panel." },
-  { view: "rear_three_quarter", observation: "A broad rear wing spans above the rear lamps, while twin exhaust outlets sit below the rear bumper and diffuser." }
+  { view: "front_three_quarter", observation: ["The paired headlights sit above the outer corners of the front bumper.", "The front splitter projects below the grille across the lower nose."] },
+  { view: "side", observation: ["The front and rear wheel assemblies sit inside pronounced wheel arches.", "A sculpted side intake cuts into the lower door panel."] },
+  { view: "rear_three_quarter", observation: ["A broad rear wing spans above the rear lamps.", "Twin exhaust outlets sit below the rear bumper and diffuser."] }
 ];
 
 test("accepts distinct, view-specific component evidence", () => {
@@ -43,4 +43,25 @@ test("rejects one assembly described with multiple synonyms", () => {
     { view: "rear_three_quarter", observation: "The rear wing is prominently visible, extending horizontally from the car's rear with a sleek shape." }
   ], { requiredViews: ["front_three_quarter", "side", "rear_three_quarter"] });
   assert.equal(result.passed, false);
+});
+
+
+test("rejects duplicate component statements disguised as two observations", () => {
+  const result = evaluateInfernoObservationQuality([
+    { view: "front_three_quarter", observation: ["The front headlight sits beside the bumper.", "The headlight housing has a bright rectangular lens."] },
+    { view: "side", observation: ["The front wheel sits inside the wheel arch.", "The rear tire and rim form the same wheel assembly."] },
+    { view: "rear_three_quarter", observation: ["The rear wing spans the tail.", "The wing endplate rises beside the rear deck."] }
+  ], { requiredViews: ["front_three_quarter", "side", "rear_three_quarter"] });
+  assert.equal(result.passed, false);
+  assert.ok(result.views.every(view => view.separateComponentStatements >= 1));
+});
+
+test("requires two separately grounded component statements when structured observations are supplied", () => {
+  const result = evaluateInfernoObservationQuality([
+    { view: "front_three_quarter", observation: ["The front headlight sits above the outer bumper corner.", "A lower splitter projects beneath the grille."] },
+    { view: "side", observation: ["The front and rear wheel assemblies sit within the arches.", "A side intake interrupts the lower door panel."] },
+    { view: "rear_three_quarter", observation: ["The rear wing spans above the rear lamps.", "Twin exhaust outlets sit below the rear bumper."] }
+  ], { requiredViews: ["front_three_quarter", "side", "rear_three_quarter"] });
+  assert.equal(result.passed, true);
+  assert.ok(result.views.every(view => view.separateComponentStatements === 2));
 });
