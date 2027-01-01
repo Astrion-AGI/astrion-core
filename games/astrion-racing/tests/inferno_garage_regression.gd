@@ -31,9 +31,9 @@ func _run() -> void:
 		push_error("INFERNO GARAGE REGRESSION: RACE control is missing")
 		quit(1)
 		return
-	var before := garage.turntable_root.rotation.y
+	var before: float = float(garage.turntable_root.rotation.y)
 	garage._process(1.0)
-	if is_equal_approx(before, garage.turntable_root.rotation.y):
+	if is_equal_approx(before, float(garage.turntable_root.rotation.y)):
 		push_error("INFERNO GARAGE REGRESSION: platform does not rotate automatically")
 		quit(1)
 		return
