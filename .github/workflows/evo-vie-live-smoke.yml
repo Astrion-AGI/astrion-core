@@ -97,16 +97,31 @@ jobs:
         shell: bash
         run: |
           if [ "$ASTRION_OLLAMA_LOCAL_CONFIRMED" = "true" ]; then
+            # GitHub Actions may reap background processes between steps. Start
+            # Ollama in this same step as the actual VIE requests, not only in
+            # the earlier model-install step.
             if ! curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
-              nohup ollama serve > "$RUNNER_TEMP/ollama-live.log" 2>&1 &
+              ollama serve > "$RUNNER_TEMP/ollama-live.log" 2>&1 &
+              OLLAMA_LIVE_PID=$!
+              trap 'kill "$OLLAMA_LIVE_PID" 2>/dev/null || true' EXIT
             fi
-            for attempt in $(seq 1 30); do
+            ready=0
+            for attempt in $(seq 1 60); do
               if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+                ready=1
                 break
               fi
               sleep 2
             done
-            curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+            if [ "$ready" -ne 1 ]; then
+              cat "$RUNNER_TEMP/ollama-live.log" || true
+              echo "Local Ollama did not become ready in the live VIE step."
+              exit 1
+            fi
+            if ! ollama list | grep -q 'qwen2.5vl:3b'; then
+              ollama pull qwen2.5vl:3b
+            fi
+            ollama list
           fi
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             node video-research-live-smoke.mjs
