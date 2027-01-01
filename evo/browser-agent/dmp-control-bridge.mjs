@@ -331,7 +331,7 @@ export function createDmpControlBridge({
       capabilityRegistry,
       guardianAuditStore,
       guardianReviewer,
-      maxClaims: 8,
+      maxClaims: 5,
       leaseMs: 120_000,
       conflictRetries: 5
     });
