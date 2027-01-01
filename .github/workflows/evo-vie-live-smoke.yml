@@ -97,6 +97,18 @@ jobs:
           ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false"
         shell: bash
         run: |
+          if [ "$ASTRION_OLLAMA_LOCAL_CONFIRMED" = "true" ]; then
+            if ! curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+              nohup ollama serve > "$RUNNER_TEMP/ollama-live.log" 2>&1 &
+            fi
+            for attempt in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+                break
+              fi
+              sleep 2
+            done
+            curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          fi
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             node video-research-live-smoke.mjs
           else
