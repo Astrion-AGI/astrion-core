@@ -97,6 +97,38 @@ jobs:
           fi
           grep -F "ASTRION Racing regression checks passed" /tmp/godot-regression.log
 
+      - name: Validate Little Big Data observation records
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/lbd_observation_validator_regression.gd 2>&1 | tee /tmp/godot-lbd-validator.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::LBD observation validator regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|LBD validator regression failed' /tmp/godot-lbd-validator.log; then
+            echo "::error::Godot reported an LBD observation validation failure"
+            exit 1
+          fi
+          grep -F "ASTRION LBD observation validator regression passed" /tmp/godot-lbd-validator.log
+
+      - name: Validate VIE lecture to LBD importer
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/vie_lbd_importer_regression.gd 2>&1 | tee /tmp/godot-vie-lbd-importer.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::VIE LBD importer regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|VIE-to-LBD importer regression failed' /tmp/godot-vie-lbd-importer.log; then
+            echo "::error::Godot reported a VIE-to-LBD importer failure"
+            exit 1
+          fi
+          grep -F "ASTRION VIE-to-LBD importer regression passed" /tmp/godot-vie-lbd-importer.log
+
       - name: Validate interactive ASTRION hero-car studio
         shell: bash
         run: |
