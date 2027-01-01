@@ -48,6 +48,7 @@ DROP TRIGGER IF EXISTS evo_vilforge_events_immutable ON private.evo_vilforge_mis
 CREATE TRIGGER evo_vilforge_events_immutable
   BEFORE UPDATE OR DELETE ON private.evo_vilforge_mission_events
   FOR EACH ROW EXECUTE FUNCTION private.evo_reject_vilforge_event_mutation();
+REVOKE ALL ON FUNCTION private.evo_reject_vilforge_event_mutation() FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.evo_append_vilforge_mission_event(
   p_mission_id text,
@@ -112,7 +113,8 @@ BEGIN
 
   IF p_expected_revision = -1 THEN
     IF p_expected_head_hash IS NOT NULL OR v_revision <> 0 OR v_previous_hash IS NOT NULL
-       OR p_event->>'type' IS DISTINCT FROM 'mission_initialized' THEN
+       OR p_event->>'type' IS DISTINCT FROM 'mission_initialized'
+       OR p_event->>'sourceCommit' IS DISTINCT FROM p_baseline_commit THEN
       RAISE EXCEPTION 'first VILFORGE event must initialize the mission at revision zero' USING ERRCODE = '22023';
     END IF;
     INSERT INTO private.evo_vilforge_missions (
