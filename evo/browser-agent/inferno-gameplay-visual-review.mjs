@@ -71,7 +71,7 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
         rear_three_quarter: "Verify the rear wing, rear lamp, rear bumper, diffuser, exhaust outlet and near-side rear wheel. Name two distinct rear-area parts and describe their placement. Do not describe front-only parts."
       };
       return [
-        "ASTRION IN-GAME COMPONENT INSPECTION. One still image from the playable ASTRION INFERNO R game.",
+        "ASTRION IN-GAME VISUAL REVIEW — COMPONENT INSPECTION. One still image from the playable ASTRION INFERNO R game.",
         "Do not summarize the car. Identify actual parts visible in the pixels.",
         "Return exactly two numbered component observations in the visualObservations text: 1. component name — visible shape/location; 2. component name — visible shape/location. Use specific part names, not words like sleek, futuristic, distinctive, or aerodynamic.",
         "Camera: " + view + ". " + checks[view],
