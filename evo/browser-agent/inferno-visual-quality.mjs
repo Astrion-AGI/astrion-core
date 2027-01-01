@@ -56,10 +56,15 @@ export function evaluateInfernoObservationQuality(observations, options = {}) {
   const byView = new Map((Array.isArray(observations) ? observations : [])
     .map(item => [item?.view, item]));
   const views = requiredViews.map(view => {
-    const observation = String(byView.get(view)?.observation || "").toLowerCase();
-    const features = VISIBLE_COMPONENTS
-      .filter(([, pattern]) => pattern.test(observation))
-      .map(([name]) => name);
+    const raw = byView.get(view)?.observation;
+    const statements = (Array.isArray(raw) ? raw : [raw])
+      .map(value => String(value || "").trim().toLowerCase())
+      .filter(Boolean);
+    const observation = statements.join(" ");
+    const featuresByStatement = statements.map(statement => VISIBLE_COMPONENTS
+      .filter(([, pattern]) => pattern.test(statement))
+      .map(([name]) => name));
+    const features = [...new Set(featuresByStatement.flat())];
     const requirement = VIEW_REQUIREMENTS[view];
     const viewFeatures = requirement
       ? features.filter(name => requirement.features.includes(name))
@@ -69,9 +74,12 @@ export function evaluateInfernoObservationQuality(observations, options = {}) {
       : [];
     const hasRequiredViewFeature = !requirement?.requiredAny ||
       requirement.requiredAny.some(name => viewFeatures.includes(name));
+    const separateComponentStatements = featuresByStatement.filter(items => items.length > 0).length;
     return {
       view,
       characterCount: observation.length,
+      statementCount: statements.length,
+      separateComponentStatements,
       distinctVisibleFeatures: features,
       viewSpecificFeatures: viewFeatures,
       hasRequiredViewFeature,
@@ -83,6 +91,7 @@ export function evaluateInfernoObservationQuality(observations, options = {}) {
     return item.characterCount >= minimumCharacters &&
       item.distinctVisibleFeatures.length >= minimumDistinctFeatures &&
       item.viewSpecificFeatures.length >= (requirement?.minimum ?? minimumDistinctFeatures) &&
+      (item.statementCount < 2 || item.separateComponentStatements >= 2) &&
       item.hasRequiredViewFeature &&
       item.contradictions.length === 0;
   });
