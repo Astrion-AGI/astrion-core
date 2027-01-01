@@ -2409,6 +2409,26 @@ func _subdivide_spectral_body_mesh(source_mesh: ArrayMesh) -> ArrayMesh:
 			subdivided_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, source_arrays)
 			continue
 
+		# The source GLB contains a small number of zero-area shell faces.
+		# Exclude them before building edge adjacency so subdivision cannot
+		# multiply invalid triangles into the runtime body mesh.
+		var valid_indices := PackedInt32Array()
+		for face_index in range(0, indices.size(), 3):
+			var a := indices[face_index]
+			var b := indices[face_index + 1]
+			var c := indices[face_index + 2]
+			if a < 0 or b < 0 or c < 0 or a >= vertices.size() or b >= vertices.size() or c >= vertices.size():
+				continue
+			var face_area_squared := (vertices[b] - vertices[a]).cross(vertices[c] - vertices[a]).length_squared()
+			if face_area_squared <= 0.00000001:
+				continue
+			valid_indices.append(a)
+			valid_indices.append(b)
+			valid_indices.append(c)
+		indices = valid_indices
+		if indices.is_empty():
+			continue
+
 		var neighbors: Array = []
 		var boundary_neighbors: Array = []
 		for vertex_index in range(vertices.size()):
