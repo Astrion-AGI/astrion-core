@@ -3073,6 +3073,17 @@ func _build_inferno_red_signature_package() -> void:
 	badge.position = Vector3(0.0, 0.52, 2.035)
 	badge.rotation.y = PI
 	car.add_child(badge)
+	# Fail visibly if any defining INFERNO R feature is lost during a later refactor.
+	var signature_parts: Array[String] = [
+		"ASTRIONInfernoFrontCarbonSplitter",
+		"ASTRIONInfernoSplitterRedEdge",
+		"ASTRIONInfernoRearDiffuser",
+		"ASTRIONInfernoFullWidthTailLight",
+		"ASTRIONInfernoRearIdentity"
+	]
+	for part_name in signature_parts:
+		if car.find_child(part_name, true, false) == null:
+			push_error("ASTRION INFERNO R signature component missing: " + part_name)
 
 func _build_vehicle_headlights() -> void:
 	# Twin forward-facing, shadowless spotlights illuminate nearby road geometry
