@@ -73,7 +73,7 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
       return [
         "ASTRION IN-GAME VISUAL REVIEW — COMPONENT INSPECTION. One still image from the playable ASTRION INFERNO R game.",
         "Do not summarize the car. Identify actual parts visible in the pixels.",
-        "Return exactly two numbered component observations in the visualObservations text: 1. component name — visible shape/location; 2. component name — visible shape/location. Use specific part names, not words like sleek, futuristic, distinctive, or aerodynamic.",
+        "Return exactly two separate component observations in the visualObservations array. Each must name one specific part and describe its visible shape or location. Do not combine components or use generic appearance adjectives.",
         "Camera: " + view + ". " + checks[view],
         "Only name a part after visually verifying it. If fewer than two parts are identifiable, state that evidence is insufficient instead of guessing.",
         "This is a synthetic render. Do not infer physical materials, dimensions, mass, stiffness, aerodynamics, grip, speed or handling. Do not propose code changes."
@@ -165,12 +165,13 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
       status: report.review_status,
       model: report.review_model,
       analyzedViews: observations.filter(item => item.status === "ai_visual_interpretation").map(item => item.view),
+      failedViews: report.per_view_diagnostics.filter(item => item.status !== "ai_visual_interpretation").map(item => ({ view: item.view, message: item.message })),
       output: outputPath,
       reviewOnly: true,
       lbdIngestion: false
     }));
     if (successfulReviews.length !== inspectionViews.length || observations.every(item => item.status !== "ai_visual_interpretation")) {
-      fail("local VIE did not produce a grounded observation for any selected game view.");
+      fail("local VIE did not analyze every selected game view; inspect per-view diagnostics for the incomplete angles.");
     } else if (!observationQualityPassed) {
       fail("local VIE observations are too generic: each selected view must name at least two distinct visible components in a specific observation.");
     } else {
