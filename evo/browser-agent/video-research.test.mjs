@@ -272,7 +272,7 @@ test("labels OpenRouter analysis as transcript-backed only when captions exist",
 test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with frame provenance", async () => {
   const requests = [];
   const result = await requestFreeVisionAnalysis({
-    prompt: "Describe only visible racing-game elements.",
+    prompt: buildAutomotiveAnalysisPrompt({ query: "GT3 automotive vehicle dynamics", videos: [], transcripts: [] }),
     frames: cloudflareFrames,
     env: cloudflareVisionEnv,
     fetchImpl: async (url, options) => {
@@ -291,6 +291,8 @@ test("OpenRouter quota exhaustion falls back to free Cloudflare Moondream with f
   assert.equal(result.model, "@cf/moondream/moondream3.1-9B-A2B");
   assert.equal(result.mode, "frames_only_cloudflare");
   assert.equal(result.analysis.visualObservations.length, 2);
+  assert.equal(result.analysis.automotiveObservations.length, 2);
+  assert.equal(result.analysis.automotiveObservations[0].evidenceType, "ai_visual_interpretation");
   assert.match(result.analysis.visualObservations[0], /twitch\.tv\/videos\/43000206/);
   assert.match(result.analysis.visualObservations[0], /4\.40s/);
   assert.match(result.analysis.visualObservations[0], /SHA-256 b{64}/);
