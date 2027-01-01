@@ -569,6 +569,7 @@ jobs:
           name: astrion-inferno-r-gameplay-vie-review
           path: |
             build/astrion-inferno-r-gameplay-*.png
+            build/astrion-inferno-r-gameplay-*.jpg
             build/astrion-inferno-r-gameplay-review.json
             build/astrion-inferno-r-gameplay-manifest.json
           if-no-files-found: error
