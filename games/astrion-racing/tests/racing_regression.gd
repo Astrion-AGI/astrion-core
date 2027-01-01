@@ -12,6 +12,11 @@ func _initialize() -> void:
 	call_deferred("_run_regressions")
 
 func _run_regressions() -> void:
+	var watchdog := create_timer(120.0)
+	watchdog.timeout.connect(func():
+		push_error("INFERNO regression: validation exceeded the 120-second watchdog.")
+		quit(1)
+	)
 	print("INFERNO regression: pure control checks started.")
 	_assert(is_equal_approx(RacingAudio.calculate_shift_torque_factor(0.0), 1.0), "Engine audio must return to full level after a gear shift.")
 	_assert(is_equal_approx(RacingAudio.calculate_shift_torque_factor(1.0), 0.42), "A gear change must create a short, audible torque-cut cue.")
@@ -385,7 +390,8 @@ func _run_regressions() -> void:
 				var shell_vertices: PackedVector3Array = shell_arrays[Mesh.ARRAY_VERTEX]
 				var shell_indices: PackedInt32Array = shell_arrays[Mesh.ARRAY_INDEX]
 				var shell_normals: PackedVector3Array = shell_arrays[Mesh.ARRAY_NORMAL]
-				var shell_uvs: PackedVector2Array = shell_arrays[Mesh.ARRAY_TEX_UV]
+				var shell_uv_value = shell_arrays[Mesh.ARRAY_TEX_UV]
+				var shell_uvs: PackedVector2Array = shell_uv_value if shell_uv_value is PackedVector2Array else PackedVector2Array()
 				_assert(shell_indices.size() >= 12 and shell_indices.size() % 12 == 0, "Each refined body surface must contain four valid triangles for every source triangle.")
 				_assert(shell_normals.size() == shell_vertices.size(), "Refined body geometry must rebuild a complete normal for every vertex.")
 				_assert(shell_uvs.is_empty() or shell_uvs.size() == shell_vertices.size(), "Refined body geometry must preserve a complete UV set when the source surface has UVs.")
