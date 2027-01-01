@@ -94,6 +94,6 @@ test("accepts concise two-part evidence when both components are specifically de
     good[2]
   ], { requiredViews: ["front_three_quarter", "side", "rear_three_quarter"] });
   assert.equal(result.passed, true);
-  assert.equal(result.views[0].characterCount, 58);
+  assert.equal(result.views[0].characterCount, 64);
   assert.equal(result.views[0].separateComponentStatements, 2);
 });
