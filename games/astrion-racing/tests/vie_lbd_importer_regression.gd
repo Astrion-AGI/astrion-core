@@ -65,12 +65,18 @@ func _initialize() -> void:
 		_assert(transcript.observation.evidenceType == "transcript_claim", "Transcript claims must remain separate from visual evidence.")
 		_assert(visual.recordId != transcript.recordId, "Records must have distinct stable IDs.")
 
-	var legacy_camera := lecture.duplicate(true)
-	legacy_camera.entries[0].cameraView = "studio"
-	var legacy_camera_result := Importer.import_lecture(legacy_camera)
-	_assert(legacy_camera_result.records.size() == 2, "Schema-supported legacy camera views must remain valid.")
-	if legacy_camera_result.records.size() > 0:
-		_assert(legacy_camera_result.records[0].context.cameraView == "studio", "The importer must preserve every schema-supported camera view.")
+	var supported_camera_views := [
+		"onboard", "chase", "trackside", "pit", "studio",
+		"gameplay_chase", "front", "front_three_quarter", "side",
+		"opposite_side", "rear_three_quarter", "rear", "top", "unknown"
+	]
+	for camera_view in supported_camera_views:
+		var camera_fixture := lecture.duplicate(true)
+		camera_fixture.entries[0].cameraView = camera_view
+		var camera_result := Importer.import_lecture(camera_fixture)
+		_assert(camera_result.records.size() == 2, "Supported camera view must not block otherwise valid evidence: " + camera_view)
+		if camera_result.records.size() > 0:
+			_assert(camera_result.records[0].context.cameraView == camera_view, "Importer must preserve the exact supported camera label: " + camera_view)
 	var missing_camera := lecture.duplicate(true)
 	missing_camera.entries[0].erase("cameraView")
 	var missing_camera_result := Importer.import_lecture(missing_camera)
