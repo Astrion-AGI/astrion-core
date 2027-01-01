@@ -67,7 +67,8 @@ export function buildVilforgeQuadraReceipt({
     allProvidersPresent &&
     reviewRecord.decision?.unanimousModelVote === true &&
     reviewRecord.decision?.reviewerCount === 3 &&
-    reviewRecord.decision?.requiredReviewerCount === 3 &&
+    (reviewRecord.decision?.requiredReviewerCount === undefined || reviewRecord.decision?.requiredReviewerCount === 3) &&
+    reviewRecord.decision?.blockingFindings?.length === 0 &&
     reviewRecord.decision?.evidenceGaps?.length === 0 &&
     SHA256.test(reviewRecord.sourceSnapshotHash || "") &&
     SHA256.test(reviewRecord.planHash || "") &&
