@@ -55,6 +55,13 @@ func _initialize() -> void:
 		var transcript: Dictionary = records[1]
 		_assert(visual.timestamp.kind == "capture_offset", "Capture offsets must remain explicitly labelled.")
 		_assert(visual.context.cameraView == "rear_three_quarter", "The exact VIE inspection camera angle must be retained in LBD provenance.")
+
+	var legacy_camera := lecture.duplicate(true)
+	legacy_camera.entries[0].cameraView = "studio"
+	var legacy_camera_result := Importer.import_lecture(legacy_camera)
+	_assert(legacy_camera_result.records.size() == 2, "Schema-supported legacy camera views must remain valid.")
+	if legacy_camera_result.records.size() > 0:
+		_assert(legacy_camera_result.records[0].context.cameraView == "studio", "The importer must preserve every schema-supported camera view.")
 		_assert(visual.source.captureMode == "owner_screen_share", "Screen-share provenance must be preserved.")
 		_assert(visual.observation.evidenceType == "ai_visual_interpretation", "AI descriptions must not be mislabeled as human direct observations.")
 		_assert(visual.observation.category == "body_dynamics", "Structured VIE automotive categories must be preserved.")
