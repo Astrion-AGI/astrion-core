@@ -349,6 +349,7 @@ test("local Moondream uses two bounded, provenance-bound automotive samples", as
   assert.equal(result.status, "analyzed");
   assert.equal(requests.length, 2);
   assert.ok(requests.every(request => request.model === "moondream:1.8b"));
+  assert.ok(requests.every(request => request.options.num_ctx === 4096 && request.options.num_predict === 384));
   assert.deepEqual(result.visualObservationFrameIndexes, [0, 5]);
   assert.equal(result.analysis.automotiveObservations[1].frameTimestampSeconds, 16);
   assert.equal(result.analysis.automotiveObservations[1].frameSha256, "6".repeat(64));
