@@ -402,7 +402,7 @@ test("Groq automotive vision emits an observation tied to the exact GT3 frame ha
             originalDesignLessons: [],
             experimentProposals: [],
             tasks: []
-          }) } }] } };
+          }) } }] };
         }
       };
     }
