@@ -71,6 +71,8 @@ try {
     platform: target.platform,
     kind: target.kind,
     title: video?.title || "",
+    analysisProfile: result.analysisProfile || "gameplay",
+    automotiveObservationCount: Array.isArray(result.analysis?.analysis?.automotiveObservations) ? result.analysis.analysis.automotiveObservations.length : 0,
     accessStatus: video?.accessStatus || "not_found",
     playbackStatus: playback?.status || "not_attempted",
     playbackStarted: Boolean(playback?.started),
@@ -125,14 +127,32 @@ try {
       assert.ok(analyzedCount === 1 && sampledIndexes.length === 1 &&
         Number.isInteger(sampledIndexes[0]) && sampledIndexes[0] >= 0 && sampledIndexes[0] < frames.length,
         "Free vision must return one grounded observation mapped to its exact sampled captured frame.");
-    } else if (freeVisionConfigured && result.analysis?.status === "quota_limited") {
-      console.log("VIE LIVE VISION NOT VERIFIED — Groq free-tier quota is exhausted; no paid fallback was attempted.");
+      if (result.analysisProfile === "automotive") {
+        const automotiveObservations = result.analysis?.analysis?.automotiveObservations || [];
+        assert.ok(automotiveObservations.length > 0, "Automotive profile must return at least one frame-linked automotive observation.");
+        for (const observation of automotiveObservations) {
+          const matchingFrame = frames.find(frame => frame.sha256 === observation.frameSha256);
+          assert.ok(matchingFrame, "Automotive observation must reference an exact captured frame hash.");
+          assert.ok(Math.abs(Number(matchingFrame.timeSeconds) - Number(observation.frameTimestampSeconds)) <= 0.02,
+            "Automotive observation timestamp must match its exact captured frame.");
+          assert.ok(typeof observation.statement === "string" && observation.statement.trim().length > 0,
+            "Automotive observation must contain a grounded visible statement.");
+        }
+        console.log("VIE AUTOMOTIVE EVIDENCE ANALYSIS PASSED — " + automotiveObservations.length + " frame-linked observations; hashes and timestamps verified.");
+      }
+    } else if (freeVisionConfigured && ["quota_limited", "provider_unavailable", "invalid_model_output"].includes(result.analysis?.status) &&
+      process.env.ASTRION_ALLOW_FREE_VISION_PROVIDER_FAILURE === "true") {
+      console.log("VIE LIVE VISION NOT VERIFIED — free provider status=" + String(result.analysis?.status) + "; playback and frame capture passed; no paid fallback was attempted.");
     } else if (freeVisionConfigured) {
       throw new Error("Configured free Groq vision returned " + String(result.analysis?.status || "no status") +
         "; no paid fallback was attempted.");
     }
     console.log("VIE LIVE WATCH ACCEPTANCE PASSED — " + target.platform + " " + target.kind +
-      (freeVisionConfigured && result.analysis?.status === "analyzed" ? " — FREE VISION ANALYSIS PASSED (" + (result.analysis?.analysis?.visualObservations?.length || 0) + "/" + frames.length + " frames; exact frame index recorded)" : freeVisionConfigured ? " — playback passed; vision quota-limited and explicitly not verified" : " — playback only; free vision not configured"));
+      (freeVisionConfigured && result.analysis?.status === "analyzed"
+        ? " — FREE VISION ANALYSIS PASSED (" + (result.analysis?.analysis?.visualObservations?.length || 0) + "/" + frames.length + " frames; exact frame index recorded)"
+        : freeVisionConfigured
+          ? " — playback passed; FREE VISION NOT VERIFIED (" + String(result.analysis?.status || "no status") + ")"
+          : " — playback only; free vision not configured"));
   }
 } finally {
   await context?.close().catch(() => {});
