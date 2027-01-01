@@ -32,21 +32,26 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
     const entry = manifest.views.find(view => view.view === name);
     if (!entry || typeof entry.image !== "string" ||
         path.basename(entry.image) !== entry.image ||
-        !entry.image.endsWith(".png")) {
-      fail("required in-game camera view is missing or unsafe: " + name);
+        !entry.image.endsWith(".png") ||
+        typeof entry.analysis_image !== "string" ||
+        path.basename(entry.analysis_image) !== entry.analysis_image ||
+        !entry.analysis_image.endsWith(".jpg")) {
+      fail("required in-game camera view or its bounded analysis JPEG is missing or unsafe: " + name);
       break;
     }
-    const imagePath = path.join(path.dirname(manifestPath), entry.image);
+    // Preserve the lossless PNG as the evidence artifact, but send the paired
+    // quality-bounded JPEG to VIE. requestFreeVisionAnalysis enforces 1.4 MB.
+    const imagePath = path.join(path.dirname(manifestPath), entry.analysis_image);
     const bytes = await readFile(imagePath);
-    const dataUrl = "data:image/png;base64," + bytes.toString("base64");
-    if (dataUrl.length > 2_000_000) {
-      fail("full-resolution PNG exceeds the VIE image-size limit: " + name);
+    const dataUrl = "data:image/jpeg;base64," + bytes.toString("base64");
+    if (dataUrl.length > 1_400_000) {
+      fail("compressed analysis JPEG exceeds the VIE image-size limit: " + name);
       break;
     }
     selected.push({
       view: name,
       image: entry.image,
-      analysisImage: entry.image,
+      analysisImage: entry.analysis_image,
       sha256: createHash("sha256").update(bytes).digest("hex"),
       dataUrl
     });
