@@ -25,7 +25,7 @@ Do not infer absolute speed, distance, acceleration or dimensions from pixels wi
 
 ## LBD record contract
 
-The companion `lbd-observation.schema.json` defines one evidence record. Store records as JSON objects (one per line in an eventual JSONL dataset), retaining stable record IDs and source provenance. Do not store credentials, cookies, private account data, or unapproved private footage.
+The companion `lbd-observation.schema.json` defines one evidence record. Store records as JSON objects (one per line in an eventual JSONL dataset), retaining stable record IDs and source provenance. `lbd-vehicle-parameter-candidate.schema.json` defines an auditable engineering candidate linked to one or more accepted observation IDs. Do not store credentials, cookies, private account data, or unapproved private footage.
 
 Minimum acceptance rules:
 
@@ -45,7 +45,7 @@ VIE's current session budget is bounded (up to five selected videos and six visu
 2. Collect the first VIE automotive LBD batch from permitted footage: exterior configuration, corner entry/apex/exit, braking, acceleration and visible suspension/body response.
 3. Review and accept only records with valid provenance.
 4. Produce a first evidence ledger and a parameter-candidate report. If the batch does not support a physical parameter, leave it unknown.
-5. Implement only evidence-supported changes in a separate candidate configuration.
+5. Implement only evidence-supported changes in a separate candidate configuration. The existing `scripts/lab/bicycle_dynamics.gd` is explicitly a benchmark model, not the production controller; use it for isolated parameter experiments before deciding whether any validated result should affect the game controller.
 6. Run the existing headless Godot regressions plus targeted parameter sweeps. Keep the current baseline available for direct comparison.
 7. At a meaningful milestone, perform one short Galaxy A07 acceptance test; avoid repeated APK downloads for every iteration.
 
@@ -53,7 +53,7 @@ VIE's current session budget is bounded (up to five selected videos and six visu
 
 - Existing INFERNO RED hero car and 360° inspection studio are present in the repository.
 - The VIE sampled-video lecture implementation is under review in PR #530; YouTube playback is still blocked/unverified in the hosted runner, and Android screen-share capture has not yet been demonstrated on the founder's device.
-- No verified automotive LBD batch has been accepted yet. Therefore this document and schema establish the ingestion/engineering contract; they do not claim that VIE has already trained or calibrated the car.
+- No verified automotive LBD batch has been accepted yet. The observation and parameter-candidate schemas establish the ingestion/engineering contract; they do not claim that VIE has already trained or calibrated the car.
 - No production database, paid service, or external asset dependency is required for this initial pipeline.
 
 ## Definition of done
