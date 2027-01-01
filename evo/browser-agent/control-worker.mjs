@@ -14,6 +14,7 @@ import { validateCodeTask } from "../code-agent/write-policy.mjs";
 import { extractReviewExcerpts } from "../code-agent/source-excerpts.mjs";
 import { createEngineeringTask, transitionEngineeringTask, attachEngineeringPlan, attachEngineeringProposal, recordEngineeringApproval, consumeEngineeringApproval, assertReviewedArtifactBinding, summarizeEngineeringTaskResearch } from "../code-agent/engineering-orchestrator.mjs";
 import { EngineeringTaskStore } from "../code-agent/engineering-store.mjs";
+import { VilforgeContinuumStore } from "../code-agent/vilforge-continuum-store.mjs";
 import { getWorkerRuntimeMs, shouldStopBeforeClaim, getWorkerClaimRpc, startCommandLeaseHeartbeat, getDmpRuntimeReadiness, getWorkerBrowserPresence } from "./worker-runtime.mjs";
 import { startWorkerHeartbeat } from "./worker-heartbeat.mjs";
 import { normalizeSupabaseRestBase } from "./supabase-url.mjs";
@@ -48,6 +49,7 @@ if (!BASE.startsWith("https://") || !KEY) {
 }
 
 const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
+const vilforgeContinuumStore = new VilforgeContinuumStore({ supabaseUrl: BASE, serviceKey: KEY });
 const HOSTED_ENGINEERING_REQUESTED =
   WORKER_KIND === "hosted_controller" &&
   process.env.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED === "true";
@@ -96,6 +98,7 @@ async function processOneHostedEngineeringTask() {
     workspace: { createWorkspaceTask, removeWorkspaceTask },
     runTests: runWorkspaceTests,
     resolveBaseSha: resolveHostedEngineeringBaseSha,
+    missionStore: vilforgeContinuumStore,
     onResult: (taskId, status) => console.info("E.V.O. hosted engineering task:", taskId, status),
     onWarning: (code, taskId, detail) => console.error("E.V.O. hosted engineering warning:", code, taskId, detail || "")
   });

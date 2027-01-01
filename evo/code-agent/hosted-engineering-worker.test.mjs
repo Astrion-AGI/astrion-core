@@ -65,6 +65,45 @@ function harness({ snapshot = task(), claim = true, release = true, assessRecove
   };
 }
 
+test("blocks INFERNO R work before workspace writes when the canonical CONTINUUM ledger is unavailable", async () => {
+  const snapshot = task({ objective: "Build ASTRION INFERNO R through VILFORGE." });
+  const h = harness({ snapshot });
+  let executed = 0;
+  const result = await processOneLeasedEngineeringTask({
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests, resolveBaseSha: async () => baseSha,
+    missionStore: { async probe() { return false; } },
+    executeTask: async () => { executed++; return { status: "ready_for_review" }; },
+    startHeartbeat: h.startHeartbeat,
+    onWarning: h.onWarning, onResult: h.onResult
+  });
+  assert.equal(result.status, "blocked");
+  assert.equal(result.blockedBy, "vilforge_continuum_mission_store");
+  assert.equal(result.snapshot.state, "blocked");
+  assert.equal(executed, 0);
+  assert.equal(h.calls.save.length, 1);
+  assert.equal(h.calls.release.length, 1);
+});
+
+test("passes the canonical CONTINUUM store into approved INFERNO R execution", async () => {
+  const snapshot = task({ objective: "Build ASTRION INFERNO R through VILFORGE." });
+  const h = harness({ snapshot });
+  const missionStore = { async probe() { return true; } };
+  let received = false;
+  const result = await processOneLeasedEngineeringTask({
+    store: h.store, assessRecovery: h.assessRecovery, workerId, workspace, runTests, resolveBaseSha: async () => baseSha,
+    missionStore,
+    executeTask: async args => {
+      received = args.store.missionStore === missionStore;
+      return { status: "ready_for_review" };
+    },
+    startHeartbeat: h.startHeartbeat,
+    onWarning: h.onWarning, onResult: h.onResult
+  });
+  assert.equal(result.status, "ready_for_review");
+  assert.equal(received, true);
+  assert.equal(result.leaseReleased, true);
+});
+
 test("returns idle without starting heartbeat or releasing a nonexistent lease", async () => {
   const h = harness({ claim: false });
   const result = await processOneLeasedEngineeringTask({

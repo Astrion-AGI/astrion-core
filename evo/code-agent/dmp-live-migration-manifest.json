@@ -235,6 +235,7 @@
     "20261231120000_evo_cloud_shell_full_replica_transfer.sql",
     "20261231140000_evo_cloud_shell_renewable_task_leases.sql",
     "20261231150000_add_pinned_twitch_vod_cloud_shell_task.sql",
-    "20261231160000_add_pinned_youtube_video_cloud_shell_task.sql"
+    "20261231160000_add_pinned_youtube_video_cloud_shell_task.sql",
+    "20270101130000_vilforge_continuum_mission_ledger.sql"
   ]
 }

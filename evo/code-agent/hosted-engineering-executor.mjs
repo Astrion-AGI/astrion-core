@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { validateCodeTask, validateCodeBranch } from "./write-policy.mjs";
 import { transitionEngineeringTask } from "./engineering-orchestrator.mjs";
 import { createAutonomyMission, evaluateAutonomyAction } from "./autonomy-kernel.mjs";
+import { isVilforgeEngineeringTask, updateVilforgeContinuumForTask, assertVilforgeContinuumIntegrity, getVilforgeVIEEvidencePackage } from "./vilforge-continuum.mjs";
 
 const MAX_TEST_OUTPUT_BYTES = 24_000;
 const MAX_TEST_SUITES = 4;
@@ -142,9 +143,117 @@ export function validatePersistedHostedCheckpoint(task) {
 }
 
 async function saveTransition(store, task, to, message, evidence, revision, at) {
-  const next = transitionEngineeringTask(task, {
+  let next = transitionEngineeringTask(task, {
     to, actor: EXECUTOR_ACTOR, message, evidence, at
   });
+  if (isVilforgeEngineeringTask(next)) {
+    const hosted = evidence?.hostedExecution || next.result?.hostedExecution || null;
+    const baseSha = hosted?.baseSha || next.proposalBaseSha || next.baseSha;
+    if (next.vilforgeContinuum?.events) assertVilforgeContinuumIntegrity(next.vilforgeContinuum);
+    const stageUpdates = [];
+    const vieEvidence = getVilforgeVIEEvidencePackage(next.evolutionaryResearchRun, { taskId: next.taskId, ownerId: next.requestedBy });
+    if (vieEvidence) {
+      stageUpdates.push({
+        type: "vie_observation_package_recorded", stage: "VIE", status: vieEvidence.sourceBytesIndependentlyVerified ? "completed" : "in_progress",
+        artifactHash: vieEvidence.artifactHash, sourceCommit: baseSha,
+        details: vieEvidence
+      });
+    }
+    if (next.vilforgeContinuum?.stages?.LBD?.artifactHash !== next.proposalHash && Array.isArray(next.plan) && next.plan.length > 0 &&
+        approvalFor(next) && /^[a-f0-9]{64}$/i.test(next.proposalHash || "")) {
+      stageUpdates.push({
+        type: "lbd_design_bound", stage: "LBD", status: "completed",
+        artifactHash: next.proposalHash, sourceCommit: baseSha,
+        details: {
+          proposalHash: next.proposalHash,
+          approvedPlanStepIds: next.plan.map(step => step.id),
+          ownerApprovalRequiredForForge: true
+        }
+      });
+    }
+    if (hosted?.status === "execution_started") {
+      stageUpdates.push(
+        {
+          type: "validation_reset_for_task", stage: "VALIDATION", status: "pending",
+          sourceCommit: hosted.baseSha || baseSha,
+          details: { taskId: next.taskId, reason: "A new approved FORGE attempt requires fresh regression evidence." }
+        },
+        {
+          type: "rendered_inspection_reset_for_task", stage: "RENDERED_INSPECTION", status: "pending",
+          sourceCommit: hosted.baseSha || baseSha,
+          details: { taskId: next.taskId, freshDesktopAndMobileCapturesRequired: true }
+        },
+        {
+          type: "independent_review_reset_for_task", stage: "INDEPENDENT_REVIEW", status: "pending",
+          sourceCommit: hosted.baseSha || baseSha,
+          details: { taskId: next.taskId, previousReviewDoesNotCarryForward: true }
+        }
+      );
+      stageUpdates.push({
+        type: "forge_execution_started", stage: "FORGE", status: "in_progress",
+        artifactHash: next.proposalHash, sourceCommit: hosted.baseSha || baseSha,
+        details: { branch: hosted.branch, changedFiles: hosted.changedFiles || [], commitCreated: false }
+      });
+    } else if (hosted && ["verified", "tests_failed", "sandbox_unverified", "execution_failed"].includes(hosted.status)) {
+      const forgeHash = createHash("sha256").update(JSON.stringify(hosted)).digest("hex");
+      const proposalArtifactHash = /^[a-f0-9]{64}$/i.test(next.proposalHash || "") ? next.proposalHash : forgeHash;
+      stageUpdates.push({
+        type: "forge_artifact_persisted", stage: "FORGE",
+        status: Array.isArray(hosted.changedFiles) && hosted.changedFiles.length ? "completed" : "blocked",
+        ...(Array.isArray(hosted.changedFiles) && hosted.changedFiles.length ? { artifactHash: proposalArtifactHash } : {}),
+        sourceCommit: hosted.baseSha || baseSha,
+        details: { status: hosted.status, changedFiles: hosted.changedFiles || [], commitCreated: hosted.commitCreated === true }
+      });
+      stageUpdates.push({
+        type: hosted.testsPassed === true ? "validation_passed" : "validation_blocked",
+        stage: "VALIDATION", status: hosted.testsPassed === true ? "completed" : "blocked",
+        ...(hosted.testsPassed === true ? { artifactHash: forgeHash } : {}),
+        sourceCommit: hosted.baseSha || baseSha,
+        details: { testsPassed: hosted.testsPassed === true, sandboxVerified: hosted.sandboxVerified === true, suites: (hosted.tests || []).map(item => ({ suite: item.suite, passed: item.passed })) }
+      });
+      stageUpdates.push({
+        type: hosted.testsPassed === true ? "rendered_inspection_pending" : "rendered_inspection_blocked",
+        stage: "RENDERED_INSPECTION",
+        status: hosted.testsPassed === true ? "awaiting_evidence" : "blocked",
+        sourceCommit: hosted.baseSha || baseSha,
+        details: {
+          desktopCaptureRequired: true,
+          mobileCaptureRequired: true,
+          captureEvidenceAttached: false,
+          automatedRegressionIsNotRenderedInspection: true
+        }
+      });
+    } else if (hosted?.status === "interrupted" || hosted?.status === "checkpoint_rejected") {
+      stageUpdates.push({
+        type: "forge_recovery_blocked", stage: "FORGE", status: "blocked",
+        sourceCommit: hosted.baseSha || baseSha,
+        details: { reason: hosted.status, automaticWriteReplay: false }
+      });
+    }
+    if (to === "ready_for_review") {
+      stageUpdates.push({
+        type: "independent_review_required", stage: "INDEPENDENT_REVIEW",
+        status: "awaiting_evidence", sourceCommit: baseSha,
+        details: { ownerReviewRequired: true, guardianReviewVerified: false, baselinePromotionAllowed: false }
+      });
+    }
+    if (store.missionStore) {
+      const mission = await store.missionStore.appendStageUpdates({
+        taskId: next.taskId, baseSha, stageUpdates, at
+      });
+      next.vilforgeContinuum = {
+        schemaVersion: 1,
+        missionId: mission.missionId,
+        vehicleId: mission.vehicleId,
+        baselineCommit: mission.baselineCommit,
+        revision: mission.revision,
+        headHash: mission.events.at(-1)?.hash || null,
+        stages: mission.stages
+      };
+    } else if (stageUpdates.length || !next.vilforgeContinuum) {
+      next = updateVilforgeContinuumForTask(next, { baseSha, stageUpdates, at });
+    }
+  }
   const saved = await store.save(next, revision);
   return {
     snapshot: saved?.snapshot || next,
