@@ -189,7 +189,6 @@ func _build_car() -> void:
 	inspection_root.add_child(model)
 	_tune_paint(model)
 	_tune_signature_details(model)
-	_build_inferno_exhaust_details(model)
 	var headrest_trim := StandardMaterial3D.new()
 	headrest_trim.albedo_color = Color(0.045, 0.052, 0.065)
 	headrest_trim.metallic = 0.12
@@ -207,6 +206,7 @@ func _build_car() -> void:
 	right_door_ctrl = model.find_child("DOOR_R_CTRL", true, false) as Node3D
 	hood_service_ctrl = model.find_child("HOOD_SERVICE_CTRL", true, false) as Node3D
 	_center_model(model)
+	_build_inferno_exhaust_details(model)
 	_build_inferno_signature_package()
 	model_loaded = true
 
