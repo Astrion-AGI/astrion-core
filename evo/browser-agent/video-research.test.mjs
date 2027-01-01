@@ -362,6 +362,62 @@ test("Groq free-tier vision analyzes one frame and records its exact source inde
   }
 });
 
+test("Groq automotive vision emits an observation tied to the exact GT3 frame hash and timestamp", async () => {
+  const frameHash = "c".repeat(64);
+  let requestPayload;
+  const result = await requestFreeVisionAnalysis({
+    prompt: "ASTRION AUTOMOTIVE VIDEO ANALYSIS: inspect the visible GT3 body and aero.",
+    frames: [{
+      dataUrl: "data:image/jpeg;base64,AA==",
+      videoTitle: "Jules Gounon AMG GT3 Bathurst onboard",
+      videoUrl: "https://www.dailymotion.com/video/x8sue50",
+      timeSeconds: 12.5,
+      sha256: frameHash
+    }],
+    env: {
+      ASTRION_GROQ_API_KEY: "groq-free-test-key",
+      ASTRION_GROQ_FREE_TIER_CONFIRMED: "true"
+    },
+    fetchImpl: async (_url, options) => {
+      requestPayload = JSON.parse(options.body);
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { choices: [{ message: { content: JSON.stringify({
+            summary: "A GT3 car is visible.",
+            visualObservations: ["A GT3 car is visible from the onboard sequence."],
+            visualObservationFrameIndexes: [0],
+            automotiveObservations: [{
+              frameTimestampSeconds: 12.5,
+              frameSha256: frameHash,
+              category: "aero_configuration",
+              statement: "A large rear wing is visible on the GT3 car.",
+              confidence: 0.8,
+              measurements: [],
+              unknowns: ["Wing angle and aerodynamic load are not measurable from this frame."]
+            }],
+            gameplayObservations: [],
+            hypotheses: [],
+            originalDesignLessons: [],
+            experimentProposals: [],
+            tasks: []
+          }) } }] } };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.provider, "groq_free");
+  assert.equal(result.analysis.automotiveObservations.length, 1);
+  assert.equal(result.analysis.automotiveObservations[0].frameSha256, frameHash);
+  assert.equal(result.analysis.automotiveObservations[0].frameTimestampSeconds, 12.5);
+  const groqPrompt = requestPayload.messages[1].content[0].text;
+  assert.match(groqPrompt, /automotiveObservations/);
+  assert.match(groqPrompt, /frameSha256/);
+  assert.equal(requestPayload.max_completion_tokens, 768);
+});
+
 test("Groq vision requires explicit free-tier confirmation and never sends frames otherwise", async () => {
   let calls = 0;
   const result = await requestFreeVisionAnalysis({
