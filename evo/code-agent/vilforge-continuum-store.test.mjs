@@ -141,3 +141,50 @@ test("recovers a concurrent stage append by re-reading the hash-chain head", asy
   assert.equal(result.revision, 2);
   assert.equal(stageAppendAttempts, 2);
 });
+
+test("recovers a committed stage receipt when the append response is lost", async () => {
+  let mission = createVilforgeContinuumMission({
+    taskId: "inferno-task-0001", baseSha: sha1, at: "2027-01-01T12:00:00.000Z"
+  });
+  let appendAttempts = 0;
+  const store = new VilforgeContinuumStore({
+    supabaseUrl: "https://example.supabase.co",
+    serviceKey: "test-service-key",
+    fetchImpl: async (url, options) => {
+      const name = url.split("/").at(-1);
+      const payload = JSON.parse(options.body);
+      if (name === "evo_get_vilforge_mission") {
+        return response({
+          mission_id: mission.missionId, vehicle_id: mission.vehicleId,
+          baseline_commit: mission.baselineCommit, revision: mission.revision,
+          stages: mission.stages, events: mission.events,
+          head_hash: mission.events.at(-1).hash
+        });
+      }
+      if (name === "evo_append_vilforge_mission_event") {
+        appendAttempts++;
+        mission = appendVilforgeMissionEvent(mission, {
+          ...payload.p_event, hash: undefined
+        });
+        if (appendAttempts === 1) {
+          // The database committed, but the client lost the HTTP response.
+          throw new TypeError("fetch failed");
+        }
+        const event = payload.p_event;
+        return response({ accepted: true, revision: event.revision, head_hash: event.hash });
+      }
+      throw new Error("unexpected RPC " + name);
+    }
+  });
+  const result = await store.appendStageUpdates({
+    taskId: "inferno-task-0001", baseSha: sha1,
+    at: "2027-01-01T12:02:00.000Z",
+    stageUpdates: [{
+      type: "lbd_design_bound", stage: "LBD", status: "completed",
+      artifactHash: sha256, sourceCommit: sha1, details: { proposalBound: true }
+    }]
+  });
+  assert.equal(result.stages.LBD.status, "completed");
+  assert.equal(result.revision, 1);
+  assert.equal(appendAttempts, 1, "the already-committed event must not be appended twice");
+});

@@ -12,6 +12,15 @@ function hasExactStageReceipt(mission, update, taskId) {
     previous.sourceCommit === (update.sourceCommit ? update.sourceCommit.toLowerCase() : null));
 }
 
+function isRetryableWriteFailure(error) {
+  const status = Number(error?.statusCode);
+  return status === 409 || status >= 500 ||
+    error instanceof TypeError ||
+    error?.name === "AbortError" ||
+    error?.name === "TimeoutError" ||
+    /revision conflict|serialization failure|40001/i.test(String(error?.message || ""));
+}
+
 function cleanOrigin(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error("VILFORGE CONTINUUM Supabase URL is invalid."); }
@@ -119,7 +128,7 @@ export class VilforgeContinuumStore {
         mission = initialMission;
         break;
       } catch (error) {
-        if (error?.statusCode !== 409 && !/revision conflict|serialization failure|40001/i.test(String(error?.message || error))) throw error;
+        if (!isRetryableWriteFailure(error)) throw error;
         if (attempt === maxAttempts - 1) throw new Error("VILFORGE mission initialization exhausted bounded compare-and-swap recovery.");
       }
     }
@@ -153,9 +162,10 @@ export class VilforgeContinuumStore {
           appended = true;
           break;
         } catch (error) {
-          const conflict = error?.statusCode === 409 ||
-            /revision conflict|serialization failure|40001/i.test(String(error?.message || error));
-          if (!conflict) throw error;
+          // A transport failure or server error can arrive after Postgres has
+          // committed the append. Re-read the durable head on the next attempt;
+          // exact receipt matching makes that retry idempotent.
+          if (!isRetryableWriteFailure(error)) throw error;
           if (attempt === maxAttempts - 1) {
             throw new Error("VILFORGE stage append exhausted bounded compare-and-swap recovery.");
           }
