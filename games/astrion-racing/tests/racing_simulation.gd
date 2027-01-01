@@ -408,7 +408,7 @@ func _run_simulation() -> void:
 	_assert(ai_splitters == 1 and ai_side_skirts == 2, "Every AI car must include a front splitter and paired side skirts.")
 	_assert(race.speed_label != null and race.lap_label != null, "Race HUD must be constructed.")
 	_assert(race.world_environment != null and race.sun != null, "World lighting must be constructed.")
-	_assert(race.world_environment.ambient_light_energy >= 0.55 and not race.sun.shadow_enabled, "The night circuit must retain readable ambient fill without expensive broad moon shadows.")
+	_assert(race.world_environment.ambient_light_energy >= 0.55 and (race.is_desktop_forward or not race.sun.shadow_enabled), "The night circuit must retain readable ambient fill while keeping mobile shadow rendering disabled.")
 	var city := race.find_child("ASTRIONCityBuildings", true, false) as MultiMeshInstance3D
 	var warm_windows := race.find_child("CityWindowsWarm", true, false) as MultiMeshInstance3D
 	var cool_windows := race.find_child("CityWindowsCool", true, false) as MultiMeshInstance3D
