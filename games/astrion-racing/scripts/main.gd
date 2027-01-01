@@ -2575,16 +2575,19 @@ func _tune_spectral_paint_materials(model: Node3D) -> void:
 			var tuned := source_standard.duplicate() as StandardMaterial3D
 			match material_name:
 				"Spectral Blue — Clearcoat":
-					tuned.albedo_color = Color(0.82, 0.018, 0.038, source_standard.albedo_color.a)
-					tuned.metallic = 0.72
-					tuned.roughness = 0.23
+					# Keep enough pigment in the diffuse response for red bodywork to
+					# read under the night circuit's mixed lighting; the clearcoat
+					# supplies the sharp automotive highlight instead of over-metallic paint.
+					tuned.albedo_color = Color(0.9, 0.025, 0.052, source_standard.albedo_color.a)
+					tuned.metallic = 0.48
+					tuned.roughness = 0.25
 					tuned.clearcoat_enabled = true
-					tuned.clearcoat = 0.9
-					tuned.clearcoat_roughness = 0.16
+					tuned.clearcoat = 0.92
+					tuned.clearcoat_roughness = 0.14
 				"Midnight Blue — Shadow Panels":
-					tuned.albedo_color = Color(0.12, 0.008, 0.018, source_standard.albedo_color.a)
-					tuned.metallic = 0.58
-					tuned.roughness = 0.29
+					tuned.albedo_color = Color(0.15, 0.01, 0.022, source_standard.albedo_color.a)
+					tuned.metallic = 0.42
+					tuned.roughness = 0.3
 				"Smoked Smart Glass":
 					# Darken the panoramic glazing so the cockpit reads as a sealed
 					# performance-car cabin instead of exposing bright seat shapes.
