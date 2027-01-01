@@ -229,6 +229,7 @@ jobs:
           node --check evo/code-agent/workspace-agent.mjs
           node --check evo/browser-agent/control-protocol.mjs
           node --check evo/browser-agent/control-worker.mjs
+          node --check evo/code-agent/vilforge-guardian-review-client.mjs
           node --check evo/cloud-shell-agent/cli.mjs
           node --check evo/cloud-shell-agent/bridge-client.mjs
           node --check evo/cloud-shell-agent/runtime.mjs
