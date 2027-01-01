@@ -4,11 +4,26 @@ export const INFERNO_VIE_REQUIRED_VIEWS = Object.freeze([
   "rear_three_quarter"
 ]);
 
-const VISIBLE_FEATURE_TERMS = Object.freeze([
-  "wheel", "tire", "roof", "glass", "cabin", "hood", "bonnet", "splitter",
-  "wing", "diffuser", "headlight", "lamp", "body", "panel", "bumper",
-  "mirror", "fender", "arch", "side", "rear", "front", "windshield",
-  "window", "intake", "exhaust", "grille"
+// Count actual component families, not orientation words or synonyms for the
+// same assembly. This prevents "front bumper" or "wheel and tire" from passing
+// as two separate visible components.
+const VISIBLE_COMPONENTS = Object.freeze([
+  ["wheel_assembly", /\\b(?:wheels?|tires?|rims?)\\b/],
+  ["roof", /\\broof\\b/],
+  ["glass", /\\b(?:glass|cabin|windshield|windows?)\\b/],
+  ["hood", /\\b(?:hood|bonnet)\\b/],
+  ["splitter", /\\bsplitters?\\b/],
+  ["wing", /\\bwings?\\b/],
+  ["diffuser", /\\bdiffusers?\\b/],
+  ["headlights", /\\bheadlights?\\b/],
+  ["rear_lamps", /\\b(?:tail|rear) lamps?\\b|\\btaillights?\\b/],
+  ["bumper", /\\bbumpers?\\b/],
+  ["mirror", /\\bmirrors?\\b/],
+  ["fender", /\\bfenders?\\b/],
+  ["wheel_arch", /\\b(?:wheel )?arches\\b|\\barch\\b/],
+  ["intake", /\\bintakes?\\b/],
+  ["exhaust", /\\b(?:exhausts?|exhaust outlets?|tailpipes?)\\b/],
+  ["grille", /\\bgrilles?\\b/]
 ]);
 
 export function evaluateInfernoObservationQuality(observations, options = {}) {
@@ -19,12 +34,13 @@ export function evaluateInfernoObservationQuality(observations, options = {}) {
     .map(item => [item?.view, item]));
   const views = requiredViews.map(view => {
     const observation = String(byView.get(view)?.observation || "").toLowerCase();
-    const features = VISIBLE_FEATURE_TERMS.filter(term =>
-      new RegExp("\\b" + term + "\\b").test(observation));
+    const features = VISIBLE_COMPONENTS
+      .filter(([, pattern]) => pattern.test(observation))
+      .map(([name]) => name);
     return {
       view,
       characterCount: observation.length,
-      distinctVisibleFeatures: [...new Set(features)]
+      distinctVisibleFeatures: features
     };
   });
   const passed = views.length === requiredViews.length && views.every(item =>
