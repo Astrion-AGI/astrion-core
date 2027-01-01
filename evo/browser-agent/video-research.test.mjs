@@ -309,6 +309,48 @@ test("local Ollama samples spaced frames through single-image requests and binds
   assert.equal(result.analysis.automotiveObservations[2].frameSha256, "6".repeat(64));
 });
 
+test("local Ollama retains successful frame samples when one request fails", async () => {
+  let calls = 0;
+  const frames = Array.from({ length: 6 }, (_, index) => ({
+    dataUrl: "data:image/jpeg;base64,AA==",
+    videoUrl: "https://www.dailymotion.com/video/x8sue50",
+    videoTitle: "GT3 onboard",
+    timeSeconds: index * 3 + 1,
+    sha256: String(index + 1).repeat(64)
+  }));
+  const result = await requestFreeVisionAnalysis({
+    prompt: "ASTRION AUTOMOTIVE VIDEO ANALYSIS: Describe visible automotive evidence.",
+    frames,
+    env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true" },
+    fetchImpl: async () => {
+      const current = calls++;
+      if (current === 0) return {
+        ok: false, status: 400,
+        async json() { return { error: "single sample rejected" }; }
+      };
+      return {
+        ok: true, status: 200,
+        async json() {
+          return { message: { content: JSON.stringify({
+            visualObservations: ["A rear wing is visible in this frame."],
+            automotiveObservations: [], gameplayObservations: [], hypotheses: [],
+            originalDesignLessons: [], experimentProposals: [], tasks: []
+          }) } };
+        }
+      };
+    }
+  });
+  assert.equal(calls, 3);
+  assert.equal(result.status, "analyzed");
+  assert.deepEqual(result.visualObservationFrameIndexes, [2, 5]);
+  assert.deepEqual(result.analysis.visualObservationFrameIndexes, [2, 5]);
+  assert.equal(result.analysis.visualObservations.length, 2);
+  assert.equal(result.analysis.automotiveObservations.length, 2);
+  assert.equal(result.analysis.automotiveObservations[1].frameTimestampSeconds, 16);
+  assert.equal(result.analysis.automotiveObservations[1].frameSha256, "6".repeat(64));
+  assert.match(result.message, /Analyzed 2 of 3 sampled frames/);
+});
+
 test("local Ollama extracts a valid JSON object wrapped in model commentary or Markdown", async () => {
   let requestBody = "";
   const result = await requestFreeVisionAnalysis({
