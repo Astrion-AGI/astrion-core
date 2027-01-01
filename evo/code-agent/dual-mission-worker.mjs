@@ -1,3 +1,4 @@
+import { summarizeVilforgeThroughput } from "./vilforge-throughput-metrics.mjs";
 import {
   claimRunnableTasks, checkpointSprintTask, completeSprintTask, renewSprintTaskLease,
   transitionSprintTask, verifySprintCheckpoint, verifyPersistedSprintCompletionReceipts
@@ -175,14 +176,14 @@ export function createDualMissionWorker({
       if (claims.length === 0) {
         const scheduled = claimRunnableTasks(row.snapshot, { workerId: worker, now: claimNow, leaseMs, maxClaims });
         if (!scheduled.changed) {
-          return { sprintId: id, claimed: 0, completed: 0, recoveredExpiredLeases: 0, outcomes: [], revision: row.revision };
+          return { sprintId: id, claimed: 0, completed: 0, recoveredExpiredLeases: 0, outcomes: [], revision: row.revision, throughput: summarizeVilforgeThroughput(row.snapshot) };
         }
         try {
           const saved = await store.save(scheduled.sprint, row.revision, owner);
           row = saved?.snapshot ? saved : { ...row, snapshot: scheduled.sprint, revision: scheduled.sprint.revision };
           claims = scheduled.claimed;
           if (claims.length === 0) {
-            return { sprintId: id, claimed: 0, completed: 0, recoveredExpiredLeases: scheduled.recoveredExpiredLeases, outcomes: [], revision: row.revision };
+            return { sprintId: id, claimed: 0, completed: 0, recoveredExpiredLeases: scheduled.recoveredExpiredLeases, outcomes: [], revision: row.revision, throughput: summarizeVilforgeThroughput(row.snapshot) };
           }
         } catch (error) {
           if (!isConflict(error)) throw error;
@@ -191,17 +192,19 @@ export function createDualMissionWorker({
             .filter(task => isCurrentLease(task, worker, task.lease?.token, claimNow))
             .slice(0, maxClaims)
             .map(task => ({ taskId: task.taskId, track: task.track, lease: clone(task.lease), checkpoint: clone(task.checkpoint) }));
-          if (claims.length === 0) return { sprintId: id, claimed: 0, completed: 0, outcomes: [], revision: row.revision, conflictRecovered: true };
+          if (claims.length === 0) return { sprintId: id, claimed: 0, completed: 0, outcomes: [], revision: row.revision, conflictRecovered: true, throughput: summarizeVilforgeThroughput(row.snapshot) };
         }
       }
 
       const outcomes = await Promise.all(claims.map(claim => executeClaim(id, claim, now)));
+      const finalRow = await store.get(id, owner);
       return {
         sprintId: id,
         claimed: claims.length,
         completed: outcomes.filter(item => item.outcome === "completed_guardian_verified").length,
         outcomes,
-        revision: (await store.get(id, owner)).revision
+        revision: finalRow.revision,
+        throughput: summarizeVilforgeThroughput(finalRow.snapshot)
       };
     }
   });
