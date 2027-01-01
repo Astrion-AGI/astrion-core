@@ -34,7 +34,7 @@ export function createVilforgeContinuumMission({ taskId, baseSha, at = new Date(
     vehicleId: "ASTRION-INFERNO-R",
     taskId,
     baselineCommit: baseSha.toLowerCase(),
-    revision: 0,
+    revision: -1,
     stages: {
       VIE: { status: "awaiting_evidence", artifactHash: null },
       LBD: { status: "awaiting_evidence", artifactHash: null },
