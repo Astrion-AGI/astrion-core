@@ -9,10 +9,10 @@ test("creates four stable and independently scoped Mission-B workstream descript
   assert.equal(first.length, 14);
   assert.deepEqual(first, second);
   assert.deepEqual(DMP_MISSION_B_WORKSTREAM_KEYS, ["evo-orchestrator", "dmp-runtime", "data-factory", "kse", "vie", "quadra-coordination", "continuum-ledger", "guardian-integrity", "capability-registry", "vilforge-specialists", "vilforge-aero-dynamics", "vilforge-power-structure", "vilforge-telemetry-simulation", "vilforge-visual-validation"]);
-  assert.equal(new Set(first.map(task => task.sprintTaskId)).size, 4);
-  assert.equal(new Set(first.map(task => task.engineeringTaskId)).size, 4);
+  assert.equal(new Set(first.map(task => task.sprintTaskId)).size, 14);
+  assert.equal(new Set(first.map(task => task.engineeringTaskId)).size, 14);
   assert.ok(first.every(task => task.kind === "engineering_task" && task.domain === "engineering"));
-  assert.deepEqual(first.map(task => task.workstreamKey), ["evo-orchestrator", "data-factory", "kse", "vie"]);
+  assert.deepEqual(first.map(task => task.workstreamKey), ["evo-orchestrator", "dmp-runtime", "data-factory", "kse", "vie", "quadra-coordination", "continuum-ledger", "guardian-integrity", "capability-registry", "vilforge-specialists", "vilforge-aero-dynamics", "vilforge-power-structure", "vilforge-telemetry-simulation", "vilforge-visual-validation"]);
   assert.ok(first.every(task => task.repository === options.repository && task.baseRef === "main"));
   assert.ok(first.every(task => task.paths.length > 0 && task.suite));
   const allPaths = first.flatMap(task => task.paths);
