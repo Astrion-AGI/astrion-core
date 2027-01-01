@@ -293,6 +293,38 @@ test("local Ollama provides an independent no-API-quota vision route", async () 
   assert.match(payload.messages[0].content, /SHA-256 d{64}/);
 });
 
+test("local Ollama extracts a valid JSON object wrapped in model commentary or Markdown", async () => {
+  const result = await requestFreeVisionAnalysis({
+    prompt: "Describe visible video evidence.",
+    frames: [{
+      dataUrl: "data:image/jpeg;base64,AA==",
+      videoUrl: "https://www.dailymotion.com/video/x8sue50",
+      videoTitle: "GT3 onboard test",
+      timeSeconds: 18.25,
+      sha256: "e".repeat(64)
+    }],
+    env: { ASTRION_OLLAMA_LOCAL_CONFIRMED: "true" },
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        return { message: { content: 'Here is the analysis:\n\u0060\u0060\u0060json\n' + JSON.stringify({
+          summary: "A GT3 car is visible.",
+          visualObservations: ["A race car is visible on a paved circuit."],
+          gameplayObservations: [],
+          hypotheses: [],
+          originalDesignLessons: [],
+          experimentProposals: [],
+          tasks: []
+        }) + '\n\u0060\u0060\u0060\n' } };
+      }
+    })
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.provider, "ollama_local");
+  assert.deepEqual(result.analysis.visualObservations, ["A race car is visible on a paved circuit."]);
+});
+
 test("local Ollama requires explicit enablement and rejects non-loopback endpoints", async () => {
   let calls = 0;
   const disabled = await requestFreeVisionAnalysis({
