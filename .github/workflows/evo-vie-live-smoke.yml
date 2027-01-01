@@ -91,7 +91,7 @@ jobs:
           ASTRION_GROQ_FREE_TIER_CONFIRMED: "false"
           ASTRION_OLLAMA_BASE_URL: "http://127.0.0.1:11434"
           ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:3b"
-          ASTRION_OLLAMA_LOCAL_CONFIRMED: "false"
+          ASTRION_OLLAMA_LOCAL_CONFIRMED: "true"
           ASTRION_CLOUDFLARE_API_TOKEN: ""
           ASTRION_CLOUDFLARE_ACCOUNT_ID: ""
           ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED: "false"
@@ -144,11 +144,11 @@ jobs:
               fi
               rm -f "$output_file"
             done
-            if [ "$ASTRION_GROQ_FREE_TIER_CONFIRMED" = "true" ] && [ "$free_vision_successes" -lt 1 ]; then
+            if [ "$ASTRION_OLLAMA_LOCAL_CONFIRMED" = "true" ] && [ "$free_vision_successes" -lt 1 ]; then
               echo "VIE live acceptance failed: playback may pass, but no target produced a verified free-vision observation."
               failed=1
             fi
-            if [ "$ASTRION_GROQ_FREE_TIER_CONFIRMED" = "true" ] && [ "$automotive_successes" -lt 1 ]; then
+            if [ "$ASTRION_OLLAMA_LOCAL_CONFIRMED" = "true" ] && [ "$automotive_successes" -lt 1 ]; then
               echo "VIE live acceptance failed: real motorsport footage did not produce a frame-grounded automotive observation."
               failed=1
             fi
