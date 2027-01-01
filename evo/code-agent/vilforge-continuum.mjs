@@ -125,6 +125,9 @@ export function updateVilforgeContinuumForTask(task, {
     throw new Error("VILFORGE CONTINUUM checkpoint is bound to a different task or baseline.");
   }
   for (const update of stageUpdates) {
+    const current = update.stage ? mission.stages[update.stage] : null;
+    const nextHash = update.artifactHash || null;
+    if (current && current.status === update.status && current.artifactHash === nextHash) continue;
     mission = appendVilforgeMissionEvent(mission, { ...update, at: update.at || at });
   }
   const next = clone(task);
