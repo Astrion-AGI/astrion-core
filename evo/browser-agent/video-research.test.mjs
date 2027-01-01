@@ -344,6 +344,8 @@ test("local VIE gives each INFERNO game camera an angle-specific inspection brie
   assert.equal(result.status, "analyzed");
   assert.equal(requests.length, 3);
   assert.match(requests[0].messages[0].content, /FRONT THREE-QUARTER view/);
+  assert.equal((requests[0].messages[0].content.match(/ASTRION AUTOMOTIVE VIDEO ANALYSIS/g) || []).length, 1);
+  assert.equal(requests[0].messages[0].content.includes("REVIEW TASK:"), false);
   assert.match(requests[1].messages[0].content, /true SIDE PROFILE inspection view/);
   assert.match(requests[1].messages[0].content, /Do NOT say the front faces the camera/);
   assert.match(requests[2].messages[0].content, /REAR THREE-QUARTER view/);
