@@ -42,7 +42,7 @@ concurrency:
 jobs:
   live-video-smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: evo/browser-agent
@@ -114,8 +114,9 @@ jobs:
             echo "Cloudflare free vision configuration: token=$([[ -n "$ASTRION_CLOUDFLARE_API_TOKEN" ]] && echo present || echo missing), account=$([[ -n "$ASTRION_CLOUDFLARE_ACCOUNT_ID" ]] && echo present || echo missing), free-tier-confirmed=$([[ "$ASTRION_CLOUDFLARE_FREE_TIER_CONFIRMED" = true ]] && echo yes || echo no)"
             targets=(
               "$ASTRION_LIVE_VIDEO_TEST_URL"
-              "https://www.dailymotion.com/video/xbxj4de"
-              "https://www.dailymotion.com/video/x9uahje"
+              "https://www.youtube.com/watch?v=yXyMuALDXyk"
+              "https://www.twitch.tv/videos/2914449156"
+              "https://vimeo.com/172426474"
               "https://www.dailymotion.com/video/x8sue50"
             )
             failed=0
