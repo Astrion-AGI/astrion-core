@@ -154,6 +154,7 @@ test("persists CONTINUUM VIE/LBD/FORGE/validation/review gates for INFERNO R car
   assert.equal(mission.stages.LBD.status, "completed");
   assert.equal(mission.stages.FORGE.status, "completed");
   assert.equal(mission.stages.VALIDATION.status, "completed");
+  assert.equal(mission.stages.RENDERED_INSPECTION.status, "awaiting_evidence");
   assert.equal(mission.stages.VIE.status, "awaiting_evidence");
   assert.equal(mission.stages.INDEPENDENT_REVIEW.status, "awaiting_evidence");
   assert.equal(mission.baselineCommit, "a".repeat(40));
