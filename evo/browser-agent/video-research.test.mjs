@@ -299,7 +299,7 @@ test("local Ollama samples spaced frames through single-image requests and binds
   assert.ok(requests.every(request => request.url === "http://127.0.0.1:11434/api/chat"));
   assert.ok(requests.every(request => request.payload.model === "gemma3:4b"));
   assert.ok(requests.every(request => request.payload.messages[0].images.length === 1));
-  assert.ok(requests.every(request => /visualObservations must contain exactly one observation for this image, formatted as two numbered component statements/.test(request.payload.messages[0].content)));
+  assert.ok(requests.every(request => /visualObservations must be a JSON array containing exactly TWO separate strings/.test(request.payload.messages[0].content)));
   assert.match(requests[2].payload.messages[0].content, /SHA-256 666666/);
   assert.deepEqual(result.visualObservationFrameIndexes, [0, 2, 5]);
   assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0, 2, 5]);
