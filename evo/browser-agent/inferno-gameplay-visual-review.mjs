@@ -64,13 +64,21 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
     // independently framed inspection angles instead of asking a small model
     // to compare multiple images in one crowded prompt.
     const inspectionViews = ["front_three_quarter", "side", "rear_three_quarter"];
-    const promptForView = view => [
-      "ASTRION IN-GAME VISUAL REVIEW. You are looking at exactly one camera image from the playable ASTRION INFERNO R game.",
-      "Describe only what is visibly present in this image. Write 2-3 concise, concrete sentences.",
-      "Name at least two different visible vehicle components, and describe their shape, position, or how they meet adjacent parts. Choose only components that are clearly visible: body panels, wheel/tire assemblies, roof/glass, headlights, splitter, wing, diffuser, mirrors, fenders, side intakes, exhaust outlets, or tail lamps.",
-      "Camera angle: " + view + ". Inspect the actual visible pixels carefully. For front_three_quarter, check headlights, hood, front fender, front wheel and splitter. For side, check both wheel assemblies, wheel arches, door/body panel, side skirt, side intake and roof/glass. For rear_three_quarter, check rear wing, tail lamps, rear bumper, diffuser, exhaust outlets and rear wheel. Name two or more distinct components only when each is visibly identifiable; do not copy a component from another angle or mistake the front splitter for a rear part. If fewer than two are clear, say the view lacks sufficient detail rather than guessing.",
-      "This is a synthetic game render, not a physical prototype. Do not infer real materials, dimensions, mass, stiffness, aerodynamics, grip, speed, or handling. Do not propose code changes."
-    ].join(" ");
+    const promptForView = view => {
+      const checks = {
+        front_three_quarter: "Verify the visible front headlight, grille, hood edge, front bumper/splitter, front fender and near-side front wheel. Name two distinct parts and describe where they sit relative to each other. Do not describe rear parts.",
+        side: "Verify the long side body/door panel, both visible wheel-and-tire assemblies, wheel arches, side skirt, side intake, mirror and roof/glass. Name two distinct parts and describe their positions along the side. Do not describe the front as facing the camera.",
+        rear_three_quarter: "Verify the rear wing, rear lamp, rear bumper, diffuser, exhaust outlet and near-side rear wheel. Name two distinct rear-area parts and describe their placement. Do not describe front-only parts."
+      };
+      return [
+        "ASTRION IN-GAME COMPONENT INSPECTION. One still image from the playable ASTRION INFERNO R game.",
+        "Do not summarize the car. Identify actual parts visible in the pixels.",
+        "Return exactly two numbered component observations in the visualObservations text: 1. component name — visible shape/location; 2. component name — visible shape/location. Use specific part names, not words like sleek, futuristic, distinctive, or aerodynamic.",
+        "Camera: " + view + ". " + checks[view],
+        "Only name a part after visually verifying it. If fewer than two parts are identifiable, state that evidence is insufficient instead of guessing.",
+        "This is a synthetic render. Do not infer physical materials, dimensions, mass, stiffness, aerodynamics, grip, speed or handling. Do not propose code changes."
+      ].join(" ");
+    };
 
     const env = {
       ...process.env,
