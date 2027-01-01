@@ -44,6 +44,15 @@ func _capture_gameplay_vehicle() -> void:
 		quit(1)
 		return
 
+	# Preserve the untouched gameplay HUD in the chase frame, then hide only the
+	# CanvasLayer overlays for clean engineering inspection angles. This changes
+	# capture presentation only; the production gameplay scene is not modified.
+	var hud_layers: Array[CanvasLayer] = []
+	for node in race.find_children("*", "CanvasLayer", true, false):
+		var layer := node as CanvasLayer
+		hud_layers.append(layer)
+		layer.visible = false
+
 	# Orbit the real gameplay camera around the real player car; the race scene, lighting,
 	# materials, scenery and HUD remain the same as the playable game.
 	var camera_views := [
@@ -61,11 +70,14 @@ func _capture_gameplay_vehicle() -> void:
 		camera.look_at(car.global_position + Vector3.UP * 0.72, Vector3.UP)
 		await process_frame
 		await process_frame
-		capture_error = await _save_view(camera, car, String(view["name"]), capture_prefix, views)
+		capture_error = await _save_view(camera, car, String(view["name"]), capture_prefix, views, true, false)
 		if capture_error != OK:
 			quit(1)
 			return
 
+	for layer in hud_layers:
+		if is_instance_valid(layer):
+			layer.visible = true
 	camera.global_position = original_global_position
 	camera.fov = original_fov
 	camera.look_at(car.global_position + (-car.global_transform.basis.z.normalized()) * 10.0 + Vector3.UP * 0.25, Vector3.UP)
@@ -97,7 +109,7 @@ func _capture_gameplay_vehicle() -> void:
 	race.queue_free()
 	quit(0)
 
-func _save_view(camera: Camera3D, car: Node3D, view_name: String, capture_prefix: String, views: Array[Dictionary], aim_at_car: bool = true) -> Error:
+func _save_view(camera: Camera3D, car: Node3D, view_name: String, capture_prefix: String, views: Array[Dictionary], aim_at_car: bool = true, hud_visible: bool = true) -> Error:
 	if aim_at_car:
 		camera.look_at(car.global_position + Vector3.UP * 0.72, Vector3.UP)
 	await process_frame
@@ -139,7 +151,8 @@ func _save_view(camera: Camera3D, car: Node3D, view_name: String, capture_prefix
 		"width": image.get_width(),
 		"height": image.get_height(),
 		"visible_ratio": snappedf(visible_ratio, 0.001),
-		"red_samples": red_samples
+		"red_samples": red_samples,
+		"hud_visible": hud_visible
 	})
 	print("ASTRION in-game view %s: %dx%d visible=%.3f red_samples=%d" % [view_name, image.get_width(), image.get_height(), visible_ratio, red_samples])
 	return OK
