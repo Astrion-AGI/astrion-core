@@ -298,6 +298,7 @@ test("local Ollama analyzes every supplied frame in one request and binds exact 
   assert.match(payload.messages[0].content, /exactly one concise directly visible observation per supplied image/);
   assert.match(payload.messages[0].content, /SHA-256 333333/);
   assert.deepEqual(result.visualObservationFrameIndexes, [0, 1, 2]);
+  assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0, 1, 2]);
   assert.equal(result.analysis.visualObservations.length, 3);
   assert.equal(result.analysis.automotiveObservations.length, 1);
   assert.equal(result.analysis.automotiveObservations[0].frameTimestampSeconds, 16.5);
