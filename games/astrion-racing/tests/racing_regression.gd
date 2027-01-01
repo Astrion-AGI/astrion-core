@@ -378,7 +378,7 @@ func _run_regressions() -> void:
 		_assert(refined_shell != null and refined_shell.mesh is ArrayMesh, "The playable hero must retain its refined body-shell mesh.")
 		if refined_shell != null and refined_shell.mesh is ArrayMesh:
 			var shell_mesh := refined_shell.mesh as ArrayMesh
-					print("INFERNO regression: checking subdivided body shell integrity.")
+			print("INFERNO regression: checking subdivided body shell integrity.")
 			var shell_triangle_count := 0
 			for surface_index in range(shell_mesh.get_surface_count()):
 				var shell_arrays := shell_mesh.surface_get_arrays(surface_index)
