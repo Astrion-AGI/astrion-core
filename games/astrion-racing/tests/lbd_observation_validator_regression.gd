@@ -31,6 +31,14 @@ func _initialize() -> void:
 	}
 	_assert(Validator.validate_record(valid_record).get("valid", false), "A provenance-complete observation should validate.")
 
+	var camera_view: Dictionary = valid_record.duplicate(true)
+	camera_view["context"] = {"cameraView": "rear_three_quarter"}
+	_assert(Validator.validate_record(camera_view).get("valid", false), "A supported VIE camera view should validate.")
+
+	var invalid_camera_view: Dictionary = valid_record.duplicate(true)
+	invalid_camera_view["context"] = {"cameraView": "frontish"}
+	_assert(not Validator.validate_record(invalid_camera_view).get("valid", true), "Unknown camera-view labels must be rejected.")
+
 	var missing_provenance: Dictionary = valid_record.duplicate(true)
 	missing_provenance["source"]["url"] = "http://example.org/track-test"
 	_assert(not Validator.validate_record(missing_provenance).get("valid", true), "Non-HTTPS source URLs must be rejected.")
