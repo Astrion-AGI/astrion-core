@@ -155,7 +155,7 @@ test("persists the full fourteen-system Mission-B portfolio while preserving res
     agentImprovements: workstreams,
     maxConcurrency: 16
   });
-  assert.ok(result.result.claimed >= 5 && result.result.claimed <= 8);
+  assert.equal(result.result.claimed, 5);
   const status = await bridge.status("dmp-astrion-wide-portfolio-001");
   assert.equal(status.tasks.length, 15);
   const founderTasks = status.tasks.filter(task => task.track === "founder_delivery");
@@ -163,7 +163,7 @@ test("persists the full fourteen-system Mission-B portfolio while preserving res
   assert.equal(founderTasks.length, 1);
   assert.equal(improvementTasks.length, 14);
   assert.equal(status.tasks.filter(task => task.status === "checkpointed").length, result.result.claimed);
-  assert.equal(status.tasks.filter(task => task.status === "queued").length, 15 - result.result.claimed);
+  assert.equal(status.tasks.filter(task => task.status === "queued").length, 10);
   assert.deepEqual(
     improvementTasks.map(task => task.workstreamKey).sort(),
     workstreams.map(task => task.workstreamKey).sort()
