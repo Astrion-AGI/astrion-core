@@ -117,6 +117,16 @@ func _run_regressions() -> void:
 	_assert(not is_equal_approx(studio.yaw, yaw_after_drag), "A released orbit drag must carry a short, smooth camera glide.")
 	_assert(studio.orbit_velocity.length() < orbit_speed_before, "Camera orbit inertia must decay rather than continue indefinitely.")
 
+	for signature_part in [
+		"INFERNO_Front_Carbon_Splitter",
+		"INFERNO_Front_Red_Splitter_Edge",
+		"INFERNO_Rear_Diffuser",
+		"INFERNO_Full_Width_Red_Tail_Light"
+	]:
+		_assert(studio.inspection_root.find_child(signature_part, true, false) is MeshInstance3D, "The studio must display the same INFERNO R signature package as the race car: " + signature_part)
+	var inferno_tail := studio.inspection_root.find_child("INFERNO_Full_Width_Red_Tail_Light", true, false) as MeshInstance3D
+	var inferno_tail_material := inferno_tail.material_override as StandardMaterial3D if inferno_tail != null else null
+	_assert(inferno_tail_material != null and inferno_tail_material.emission_enabled, "The studio's full-width INFERNO R tail light must be emissive.")
 	var model: Node3D = studio.inspection_root.get_node("Spectral_GT_RS_Model")
 	var world_environment := studio.get_node_or_null("Premium_Reflection_Environment") as WorldEnvironment
 	_assert(world_environment != null and world_environment.environment != null, "The hero studio must provide its dedicated reflection environment.")
