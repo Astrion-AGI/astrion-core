@@ -34,7 +34,7 @@ Each descriptor is stable for a given sprint ID. The bridge enforces a registere
 
 These are **parallel engineering workstreams**, not fourteen independently running AI agents. The current capability registry marks E.V.O. as the implemented runnable worker. The named VILFORGE specialists and other documented roles remain scoped responsibilities until their own independently runnable implementations are verified.
 
-The bridge can persist up to sixteen Mission-B tasks in a sprint. Its worker claims at most eight tasks per execution pass; the scheduler preserves the founder-delivery reservation and rotates remaining work fairly. Independent tasks can proceed concurrently, while conflicting file claims are serialized.
+The bridge can persist up to sixteen Mission-B tasks in a sprint. The current bridge deliberately claims at most five tasks per execution pass (one founder slot plus up to four improvement tasks), matching the concurrency level verified by the persistence integration tests. The underlying scheduler supports higher bounded concurrency, but the bridge will not raise its live batch size until the shared-store contention tests prove it safe. Remaining workstreams stay queued/checkpointed and are picked up in later cycles. The scheduler preserves the founder-delivery reservation and rotates remaining work fairly. Independent tasks can proceed concurrently, while conflicting file claims are serialized.
 
 ## Safety and completion rules
 
