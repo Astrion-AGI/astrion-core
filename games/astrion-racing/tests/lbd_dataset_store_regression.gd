@@ -25,24 +25,32 @@ func _initialize() -> void:
 	_assert(loaded.get("ok", false), "Persisted JSONL must load and validate.")
 	_assert(loaded.get("records", []).size() == 1, "Exactly one unique record should be loaded.")
 
+	var second_record: Dictionary = valid_record.duplicate(true)
+	second_record["recordId"] = "vie-lbd-store-0002"
+	second_record["timestamp"]["valueSeconds"] = 8.0
+	var second_append := Store.append_records([second_record], DATASET_PATH)
+	_assert(second_append.get("ok", false), "A second append must safely replace the existing JSONL dataset.")
+	var after_second_append := Store.load_records(DATASET_PATH)
+	_assert(after_second_append.get("records", []).size() == 2, "Existing records must be retained when new evidence is appended.")
+
 	var invalid_record: Dictionary = valid_record.duplicate(true)
 	invalid_record["recordId"] = "vie-lbd-invalid-0002"
 	invalid_record["source"]["url"] = "http://insecure.example/car"
 	var invalid_write := Store.append_records([invalid_record], DATASET_PATH)
 	_assert(not invalid_write.get("ok", true), "Invalid records must be rejected.")
 	var after_rejection := Store.load_records(DATASET_PATH)
-	_assert(after_rejection.get("records", []).size() == 1, "Rejected writes must leave the previous dataset unchanged.")
+	_assert(after_rejection.get("records", []).size() == 2, "Rejected writes must leave the previous dataset unchanged.")
 
 	var outside_path := Store.append_records([valid_record], "/tmp/should-not-write.jsonl")
 	_assert(not outside_path.get("ok", true), "Writes outside user:// must be rejected.")
 
+	DirAccess.remove_absolute(absolute_path)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://lbd-regression"))
 	if _failed:
 		quit(1)
 	else:
 		print("ASTRION LBD local dataset store regression passed.")
 		quit(0)
-	DirAccess.remove_absolute(absolute_path)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://lbd-regression"))
 
 
 var _failed := false
