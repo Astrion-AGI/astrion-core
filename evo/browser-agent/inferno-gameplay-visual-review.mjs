@@ -113,7 +113,7 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
       reviewResults.push({
         frame,
         result,
-        observation: analyzed ? (Array.isArray(result.analysis.visualObservations) ? result.analysis.visualObservations.join(" ") : String(result.analysis.visualObservations || "")) : null,
+        observation: analyzed ? (Array.isArray(result.analysis.visualObservations) ? result.analysis.visualObservations.map(value => String(value || "")) : [String(result.analysis.visualObservations || "")]) : null,
         status: analyzed ? "ai_visual_interpretation" : "not_analyzed"
       });
     }
