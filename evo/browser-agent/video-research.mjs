@@ -753,6 +753,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
     }
   }
   const analysis = normalizeGameplayAnalysis({ ...rawAnalysis, automotiveObservations });
+  if (analysis) analysis.visualObservationFrameIndexes = selectedFrames.map((_, index) => index);
   return analysis
     ? {
         status: "analyzed",
