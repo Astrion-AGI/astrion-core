@@ -641,7 +641,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
     return { status: "invalid_configuration", analysis: null, message: "The local Ollama base URL is invalid." };
   }
   const model = String(env.ASTRION_OLLAMA_VISION_MODEL || "qwen2.5vl:3b");
-  if (!["qwen2.5vl:3b", "gemma3:4b"].includes(model)) {
+  if (!["qwen2.5vl:3b", "gemma3:4b", "moondream:1.8b"].includes(model)) {
     return { status: "blocked_model", analysis: null, message: "The local VIE fallback only permits the configured lightweight vision-model allowlist." };
   }
   const guarded = evaluateAiProposal({
@@ -655,9 +655,17 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
   // Keep requests to one image: the local Ollama endpoint returned HTTP 400 for
   // multi-image requests on the hosted runner. Three spaced samples retain temporal
   // coverage without sending six images in a single payload.
-  const selectedIndexes = frames.length <= 3
+  const requestedSampleCount = Number(env.ASTRION_OLLAMA_SAMPLE_COUNT || 3);
+  const sampleCount = Number.isInteger(requestedSampleCount) && requestedSampleCount >= 1 && requestedSampleCount <= 3
+    ? requestedSampleCount
+    : 3;
+  const selectedIndexes = frames.length <= sampleCount
     ? frames.map((_, index) => index)
-    : [...new Set([0, Math.floor((frames.length - 1) / 2), frames.length - 1])];
+    : sampleCount === 1
+      ? [Math.floor((frames.length - 1) / 2)]
+      : sampleCount === 2
+        ? [0, frames.length - 1]
+        : [...new Set([0, Math.floor((frames.length - 1) / 2), frames.length - 1])];
   const selectedFrames = selectedIndexes.map(index => frames[index]);
   const automotiveMode = String(prompt || "").includes("ASTRION AUTOMOTIVE VIDEO ANALYSIS");
   const observations = [];
@@ -705,7 +713,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
           stream: false,
           format: "json"
         }),
-        signal: AbortSignal.timeout(100000)
+        signal: AbortSignal.timeout(Math.max(30000, Math.min(Number(env.ASTRION_OLLAMA_TIMEOUT_MS) || 120000, 180000)))
       });
     } catch (error) {
       const reason = String(error?.cause?.code || error?.message || "network error")
