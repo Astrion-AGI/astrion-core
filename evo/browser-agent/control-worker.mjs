@@ -28,6 +28,8 @@ import { createMissionBWorkstreamDescriptors } from "./dmp-mission-b-workstreams
 import { evaluateNextContinuumChallenge } from "../code-agent/continuum-challenge.mjs";
 import { createContinuumExecutionClock } from "../code-agent/continuum-execution-clock.mjs";
 import { runVilforgeQuadra } from "../code-agent/vilforge-quadra.mjs";
+import { requestVilforgeGuardianReview } from "../code-agent/vilforge-guardian-review.mjs";
+import { createVilforgeGuardianHttpReviewer } from "../code-agent/vilforge-guardian-review-client.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
 const REPOSITORY_ROOT = path.resolve(APP, "../..");
@@ -52,6 +54,32 @@ if (!BASE.startsWith("https://") || !KEY) {
 
 const engineeringTaskStore = new EngineeringTaskStore({ supabaseUrl: BASE, serviceKey: KEY });
 const vilforgeContinuumStore = new VilforgeContinuumStore({ supabaseUrl: BASE, serviceKey: KEY });
+
+// Independent VILFORGE review is optional until its separately operated
+// endpoint and pinned public key are provisioned. Missing configuration never
+// falls back to DMP GUARDIAN or a model/provider's self-reported approval.
+const VILFORGE_GUARDIAN_REVIEW = (() => {
+  const endpoint = process.env.ASTRION_VILFORGE_GUARDIAN_REVIEW_URL || "";
+  const publicKey = process.env.ASTRION_VILFORGE_GUARDIAN_PUBLIC_KEY || "";
+  const reviewerId = process.env.ASTRION_VILFORGE_GUARDIAN_REVIEWER_ID || "";
+  const policyVersion = process.env.ASTRION_VILFORGE_GUARDIAN_POLICY_VERSION || "";
+  const bearerToken = process.env.ASTRION_VILFORGE_GUARDIAN_REVIEW_TOKEN || "";
+  if (![endpoint, publicKey, reviewerId, policyVersion].every(value => value.trim())) {
+    console.info("VILFORGE independent GUARDIAN reviewer is not configured; INDEPENDENT_REVIEW remains awaiting evidence.");
+    return null;
+  }
+  try {
+    return Object.freeze({
+      reviewer: createVilforgeGuardianHttpReviewer({ endpoint, bearerToken }),
+      publicKey,
+      reviewerId,
+      policyVersion
+    });
+  } catch (error) {
+    console.error("VILFORGE independent GUARDIAN configuration rejected:", String(error?.message || error).slice(0, 180));
+    return null;
+  }
+})();
 const HOSTED_ENGINEERING_REQUESTED =
   WORKER_KIND === "hosted_controller" &&
   process.env.ASTRION_EVO_HOSTED_ENGINEERING_ENABLED === "true";
@@ -94,7 +122,7 @@ async function processOneHostedEngineeringTask() {
   if (!dmpGuardianProcess || !(await dmpGuardianProcess.isHealthy())) {
     throw new Error("GUARDIAN is not independently healthy; hosted engineering execution is blocked before task claim.");
   }
-  return runOneLeasedEngineeringTask({
+  const result = await runOneLeasedEngineeringTask({
     store: engineeringTaskStore,
     workerId: HOSTED_ENGINEERING_WORKER_ID,
     workspace: { createWorkspaceTask, removeWorkspaceTask },
@@ -104,6 +132,37 @@ async function processOneHostedEngineeringTask() {
     onResult: (taskId, status) => console.info("E.V.O. hosted engineering task:", taskId, status),
     onWarning: (code, taskId, detail) => console.error("E.V.O. hosted engineering warning:", code, taskId, detail || "")
   });
+
+  // A signed independent review is eligible only after a durable rendered
+  // inspection artifact exists for this exact task/source. Automated tests
+  // alone are never promoted into rendered evidence.
+  const completedTask = result?.execution?.snapshot;
+  if (result?.processed && result.status === "ready_for_review" &&
+      completedTask && isVilforgeEngineeringTask(completedTask) &&
+      VILFORGE_GUARDIAN_REVIEW) {
+    try {
+      const mission = await vilforgeContinuumStore.get();
+      const rendered = mission?.stages?.RENDERED_INSPECTION;
+      if (rendered?.status === "completed" && /^[a-f0-9]{64}$/i.test(rendered.artifactHash || "")) {
+        const receipt = await requestVilforgeGuardianReview({
+          task: completedTask,
+          sourceCommit: completedTask.proposalBaseSha || completedTask.baseSha,
+          evidenceHash: rendered.artifactHash,
+          reviewer: VILFORGE_GUARDIAN_REVIEW.reviewer,
+          reviewerPublicKey: VILFORGE_GUARDIAN_REVIEW.publicKey,
+          expectedReviewerId: VILFORGE_GUARDIAN_REVIEW.reviewerId,
+          expectedPolicyVersion: VILFORGE_GUARDIAN_REVIEW.policyVersion,
+          missionStore: vilforgeContinuumStore
+        });
+        console.info("VILFORGE independent GUARDIAN receipt verified:", receipt.eventHash);
+      } else {
+        console.info("VILFORGE independent GUARDIAN review deferred: no completed rendered-inspection artifact is bound to the mission.");
+      }
+    } catch (error) {
+      console.error("VILFORGE independent GUARDIAN review failed closed:", String(error?.message || error).slice(0, 220));
+    }
+  }
+  return result;
 }
 
 
