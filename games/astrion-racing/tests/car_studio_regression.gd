@@ -154,6 +154,13 @@ func _run_regressions() -> void:
 	var evo_side_light := studio.inspection_root.find_child("INFERNO_EVO_Side_Light_Blade", true, false) as MeshInstance3D
 	var evo_side_material := evo_side_light.material_override as StandardMaterial3D if evo_side_light != null else null
 	_assert(evo_side_material != null and evo_side_material.emission_enabled, "The INFERNO R EVO side light blade must remain emissive.");
+	for exhaust_part in [
+		"ASTRIONInfernoRTitaniumExhaust",
+		"ASTRIONInfernoRExhaustCeramicThroat",
+		"ASTRIONInfernoRExhaustRedInnerRing"
+	]:
+		var exhaust_nodes := studio.inspection_root.find_children(exhaust_part, "MeshInstance3D", true, false)
+		_assert(exhaust_nodes.size() == 2, "The 360 studio must show paired INFERNO R exhaust details: " + exhaust_part)
 	var model: Node3D = studio.inspection_root.get_node("Spectral_GT_RS_Model")
 	var world_environment := studio.get_node_or_null("Premium_Reflection_Environment") as WorldEnvironment
 	_assert(world_environment != null and world_environment.environment != null, "The hero studio must provide its dedicated reflection environment.")
