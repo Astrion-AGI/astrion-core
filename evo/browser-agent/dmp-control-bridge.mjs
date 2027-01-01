@@ -7,7 +7,11 @@ import { parsePublicHttpsUrl } from "./remote-policy.mjs";
 
 const ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 const OWNER = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MISSION_B_WORKSTREAM_KEYS = new Set(["evo-orchestrator", "data-factory", "kse", "vie"]);
+const MISSION_B_WORKSTREAM_KEYS = new Set([
+  "evo-orchestrator", "data-factory", "kse", "vie",
+  "vilforge-aero-dynamics", "vilforge-power-structure",
+  "vilforge-telemetry-simulation", "vilforge-visual-validation"
+]);
 const ALLOWED_EXTENSIONS = new Set([".gd", ".tscn", ".tres", ".gdshader", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".yml", ".yaml"]);
 
 function text(value, label, max = 1000) {
@@ -282,7 +286,11 @@ export function createDmpControlBridge({
     "evo-orchestrator": { suite: "code-agent", paths: ["evo/code-agent/engineering-orchestrator.mjs", "evo/code-agent/dual-mission-worker.mjs"] },
     "data-factory": { suite: "browser-agent", paths: ["evo/browser-agent/data-factory.mjs", "evo/browser-agent/research-session.mjs"] },
     "kse": { suite: "code-agent", paths: ["evo/code-agent/knowledge-skill-engine.mjs", "evo/code-agent/astrion-agent-registry.mjs"] },
-    "vie": { suite: "browser-agent", paths: ["evo/browser-agent/video-research-session.mjs", "evo/browser-agent/video-research.mjs"] }
+    "vie": { suite: "browser-agent", paths: ["evo/browser-agent/video-research-session.mjs", "evo/browser-agent/video-research.mjs"] },
+    "vilforge-aero-dynamics": { suite: "code-agent", paths: ["games/astrion-racing/scripts/lab/bicycle_dynamics.gd", "games/astrion-racing/scripts/research/lbd_vehicle_candidate_builder.gd", "games/astrion-racing/tests/bicycle_dynamics_regression.gd"] },
+    "vilforge-power-structure": { suite: "code-agent", paths: ["games/astrion-racing/scripts/main.gd", "games/astrion-racing/tests/racing_regression.gd"] },
+    "vilforge-telemetry-simulation": { suite: "code-agent", paths: ["games/astrion-racing/tests/racing_simulation.gd", "games/astrion-racing/tests/vehiclebody_benchmark.gd"] },
+    "vilforge-visual-validation": { suite: "browser-agent", paths: ["games/astrion-racing/scripts/spectral_gt_rs_studio.gd", "games/astrion-racing/tests/car_studio_regression.gd"] }
   };
   const missionBHandler = (key, policy) => async (task, context) => {
     const payload = task.payload ?? {};
@@ -317,7 +325,7 @@ export function createDmpControlBridge({
       guardianReviewer,
       maxClaims: 5,
       leaseMs: 120_000,
-      conflictRetries: 3
+      conflictRetries: 5
     });
   }
 
