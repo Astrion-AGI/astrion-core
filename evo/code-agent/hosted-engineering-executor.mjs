@@ -151,7 +151,7 @@ async function saveTransition(store, task, to, message, evidence, revision, at) 
     const baseSha = hosted?.baseSha || next.proposalBaseSha || next.baseSha;
     if (next.vilforgeContinuum) assertVilforgeContinuumIntegrity(next.vilforgeContinuum);
     const stageUpdates = [];
-    const vieEvidence = getVilforgeVIEEvidencePackage(next.evolutionaryResearchRun);
+    const vieEvidence = getVilforgeVIEEvidencePackage(next.evolutionaryResearchRun, { taskId: next.taskId, ownerId: next.requestedBy });
     if (vieEvidence) {
       stageUpdates.push({
         type: "vie_visual_evidence_verified", stage: "VIE", status: "completed",
@@ -159,7 +159,7 @@ async function saveTransition(store, task, to, message, evidence, revision, at) 
         details: vieEvidence
       });
     }
-    if (!next.vilforgeContinuum && Array.isArray(next.plan) && next.plan.length > 0 &&
+    if (next.vilforgeContinuum?.stages?.LBD?.status !== "completed" && Array.isArray(next.plan) && next.plan.length > 0 &&
         approvalFor(next) && /^[a-f0-9]{64}$/i.test(next.proposalHash || "")) {
       stageUpdates.push({
         type: "lbd_design_bound", stage: "LBD", status: "completed",
@@ -179,10 +179,11 @@ async function saveTransition(store, task, to, message, evidence, revision, at) 
       });
     } else if (hosted && ["verified", "tests_failed", "sandbox_unverified", "execution_failed"].includes(hosted.status)) {
       const forgeHash = createHash("sha256").update(JSON.stringify(hosted)).digest("hex");
+      const proposalArtifactHash = /^[a-f0-9]{64}$/i.test(next.proposalHash || "") ? next.proposalHash : forgeHash;
       stageUpdates.push({
         type: "forge_artifact_persisted", stage: "FORGE",
         status: Array.isArray(hosted.changedFiles) && hosted.changedFiles.length ? "completed" : "blocked",
-        ...(Array.isArray(hosted.changedFiles) && hosted.changedFiles.length ? { artifactHash: forgeHash } : {}),
+        ...(Array.isArray(hosted.changedFiles) && hosted.changedFiles.length ? { artifactHash: proposalArtifactHash } : {}),
         sourceCommit: hosted.baseSha || baseSha,
         details: { status: hosted.status, changedFiles: hosted.changedFiles || [], commitCreated: hosted.commitCreated === true }
       });
@@ -192,6 +193,18 @@ async function saveTransition(store, task, to, message, evidence, revision, at) 
         ...(hosted.testsPassed === true ? { artifactHash: forgeHash } : {}),
         sourceCommit: hosted.baseSha || baseSha,
         details: { testsPassed: hosted.testsPassed === true, sandboxVerified: hosted.sandboxVerified === true, suites: (hosted.tests || []).map(item => ({ suite: item.suite, passed: item.passed })) }
+      });
+      stageUpdates.push({
+        type: hosted.testsPassed === true ? "rendered_inspection_pending" : "rendered_inspection_blocked",
+        stage: "RENDERED_INSPECTION",
+        status: hosted.testsPassed === true ? "awaiting_evidence" : "blocked",
+        sourceCommit: hosted.baseSha || baseSha,
+        details: {
+          desktopCaptureRequired: true,
+          mobileCaptureRequired: true,
+          captureEvidenceAttached: false,
+          automatedRegressionIsNotRenderedInspection: true
+        }
       });
     } else if (hosted?.status === "interrupted" || hosted?.status === "checkpoint_rejected") {
       stageUpdates.push({
