@@ -43,6 +43,8 @@ test("VIE completes only from audited footage evidence with a linked observation
   assert.match(evidence.artifactHash, /^[a-f0-9]{64}$/);
   assert.deepEqual(evidence.evidenceIds, ["video-001"]);
   assert.deepEqual(evidence.observationIds, ["obs-001"]);
+  assert.equal(evidence.sourceBytesIndependentlyVerified, false);
+  assert.throws(() => getVilforgeVIEEvidencePackage(run, { taskId: "another-task-0001", ownerId: "owner-001" }), /different engineering mission/);
 });
 
 test("VIE does not treat owner-request text or unattached media as visual evidence", () => {
@@ -60,6 +62,7 @@ test("creates a stable INFERNO R mission with explicit evidence and review gates
   assert.equal(mission.stages.VIE.status, "awaiting_evidence");
   assert.equal(mission.stages.LBD.status, "awaiting_evidence");
   assert.equal(mission.stages.FORGE.status, "pending");
+  assert.equal(mission.stages.RENDERED_INSPECTION.status, "pending");
   assert.equal(mission.stages.INDEPENDENT_REVIEW.status, "pending");
   assert.equal(assertVilforgeContinuumIntegrity(mission), true);
 });
