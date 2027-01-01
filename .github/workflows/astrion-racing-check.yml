@@ -82,6 +82,7 @@ jobs:
           fi
 
       - name: Run deterministic racing control regressions
+        timeout-minutes: 5
         shell: bash
         run: |
           set -o pipefail
