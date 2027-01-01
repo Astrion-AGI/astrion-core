@@ -649,7 +649,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
   // Keep rendered-game inspection distinct from real-world automotive evidence.
   // The model may assess the pixels and design presentation, never physical performance.
   const localPrompt = inGameVisualReview
-    ? "ASTRION IN-GAME VISUAL REVIEW. This is a synthetic real-time 3D render from the playable ASTRION INFERNO R game, not a photograph of a physical car. Inspect only this camera angle and write 2-3 concrete sentences. Name at least two distinct components that are actually visible (for example headlights, grille, hood, roof/glass, front splitter, wheels/tires, wheel arches, side intake, rear wing, rear lamps, exhaust outlets or diffuser); describe their visible shape, position, proportions and integration. Identify specific strengths, defects, asymmetries, clipping, occlusion or rendering artifacts. Do not guess hidden components or repeat generic phrases such as sleek or aerodynamic. If fewer than two components can be distinguished, explicitly state that the image lacks sufficient detail. Do not infer real materials, physical dimensions, mass, stiffness, aerodynamics, grip, speed, handling or any real-world performance. Treat uncertain or hidden features as unknown."
+    ? "ASTRION IN-GAME VISUAL REVIEW. This is one synthetic 3D render from the playable ASTRION INFERNO R game, not a physical vehicle. Do not summarize the car. Identify exactly two distinct, directly visible vehicle components for this camera angle. For each, name the part explicitly and describe its visible shape or position. Use concrete part names; never substitute generic adjectives such as sleek, futuristic, distinctive or aerodynamic. If fewer than two parts can be identified, say evidence is insufficient rather than guessing. You may note a visible defect, asymmetry, clipping, occlusion or rendering artifact only when it is unmistakable. Do not infer real materials, physical dimensions, mass, stiffness, aerodynamics, grip, speed, handling or real-world performance. Treat hidden or uncertain features as unknown."
     : automotiveMode
       ? "ASTRION AUTOMOTIVE VIDEO ANALYSIS. Inspect this single motorsport frame for directly visible vehicle design evidence: body shape, aero surfaces, wheel and tire configuration, brake or cooling details, ride height, and visible track conditions. Report only what is clearly visible. Do not infer motion, performance, dimensions, materials, or hidden construction."
       : String(prompt || "").slice(0, 3000);
@@ -712,7 +712,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
       rear: "This is a straight-on REAR view. Focus on rear wing, rear lamps, rear bumper, diffuser and exhaust outlets. Do not describe front-only components.",
       top: "This is a TOP-DOWN view. Focus on roof/glass, hood outline, rear deck, overall body outline and left/right symmetry; do not claim hidden side details."
     }[viewName] || "The camera angle is not classified; describe only directly visible components without guessing orientation.";
-    const framePrompt = inGameVisualReview ? localPrompt + "\\nCAMERA-SPECIFIC INSTRUCTIONS (" + viewName + "): " + viewGuidance : localPrompt;
+    const framePrompt = inGameVisualReview ? localPrompt + "\\nREVIEW TASK: " + String(prompt || "").slice(0, 3000) + "\\nCAMERA-SPECIFIC INSTRUCTIONS (" + viewName + "): " + viewGuidance : localPrompt;
     const frameGuarded = evaluateAiProposal({
       provider: "ollama", action: "summarize", source: "document", content: framePrompt
     });
@@ -722,7 +722,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
     }
     const outputContract = [
       "Return only one valid JSON object with keys summary, visualObservations, automotiveObservations, gameplayObservations, hypotheses, originalDesignLessons, experimentProposals and tasks.",
-      "visualObservations must contain exactly one substantive observation of 2-3 concrete sentences for this image, naming at least two distinct visible vehicle components and describing their visible shape, placement or integration. Do not use generic appearance-only language; if two components cannot be distinguished, explicitly state that detail is insufficient.",
+      "visualObservations must contain exactly one observation for this image, formatted as two numbered component statements: 1. exact part name — visible shape/location; 2. exact part name — visible shape/location. Each must name a different visible component. Do not use generic appearance-only language; if two components cannot be distinguished, explicitly state that detail is insufficient.",
       automotiveMode
         ? "automotiveObservations must contain at most one item with frameIndex 0, category, statement, confidence, measurements as an empty array, and unknowns."
         : "automotiveObservations must be an empty array.",
