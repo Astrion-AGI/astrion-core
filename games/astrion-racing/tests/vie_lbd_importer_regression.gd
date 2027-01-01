@@ -55,6 +55,12 @@ func _initialize() -> void:
 	_assert(invalid_result.records.size() == 1, "A malformed visual frame must not be imported; the independent transcript may remain.")
 	_assert(invalid_result.rejected.size() == 1, "Malformed frame provenance must be reported.")
 
+	var invalid_time := lecture.duplicate(true)
+	invalid_time.entries[0].timestampSeconds = "not-a-time"
+	var invalid_time_result := Importer.import_lecture(invalid_time)
+	_assert(invalid_time_result.records.size() == 1, "Malformed visual timestamps must be rejected without discarding independent transcript evidence.")
+	_assert(invalid_time_result.rejected.size() == 1, "Malformed timestamp provenance must be reported.")
+
 	if _failed:
 		quit(1)
 	else:
