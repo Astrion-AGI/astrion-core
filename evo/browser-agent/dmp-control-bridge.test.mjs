@@ -4,6 +4,7 @@ import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
 import { createAstrionRuntimeCapabilityRegistry } from "../code-agent/astrion-agent-registry.mjs";
 import { transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { reviewDmpTaskCompletion } from "../security/dmp-guardian.mjs";
+import { createVilforgeSpecialistWorkstreams } from "../code-agent/vilforge-specialist-team.mjs";
 
 const owner = "00000000-0000-4000-8000-000000000001";
 const descriptor = (prefix, objective, overrides = {}) => ({
@@ -431,4 +432,27 @@ test("routes product and racing implementation tasks through the guarded enginee
   });
   assert.equal(racing.result.completed, 0);
   assert.equal((await bridge.status("dmp-bridge-racing-002")).tasks.find(task => task.track === "founder_delivery").status, "checkpointed");
+});
+
+
+test("DMP routes the four VILFORGE specialist workstreams through exact registered scopes", async () => {
+  const { bridge } = fixture();
+  const workstreams = createVilforgeSpecialistWorkstreams({ sprintId: "dmp-vilforge-team-001" });
+  assert.equal(workstreams.length, 4);
+  const result = await bridge.start({
+    sprintId: "dmp-vilforge-team-001",
+    founderMissionId: "dmp-vilforge-founder-001",
+    agentImprovementMissionId: "dmp-vilforge-agent-001",
+    founder: descriptor("founder-vilforge", "Preserve founder delivery.", { paths: ["evo/code-agent/dual-mission-runtime.mjs"] }),
+    agentImprovements: workstreams,
+    maxConcurrency: 5
+  });
+  assert.equal(result.result.claimed, 5);
+  const status = await bridge.status("dmp-vilforge-team-001");
+  assert.equal(status.tasks.filter(task => task.track === "agent_improvement").length, 4);
+  assert.ok(status.tasks.filter(task => task.track === "agent_improvement").every(task => task.status === "checkpointed"));
+  assert.deepEqual(
+    status.tasks.filter(task => task.track === "agent_improvement").map(task => task.workstreamKey).sort(),
+    workstreams.map(task => task.workstreamKey).sort()
+  );
 });
