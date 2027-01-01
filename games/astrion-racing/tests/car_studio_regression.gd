@@ -177,6 +177,7 @@ func _run_regressions() -> void:
 	_assert(refined_body != null, "The studio hero shell must use the shared refined ArrayMesh.")
 	var body_triangle_count := 0
 	var degenerate_body_triangle_count := 0
+	var body_signed_volume := 0.0
 	if refined_body != null:
 		for surface_index in range(refined_body.get_surface_count()):
 			var body_arrays := refined_body.surface_get_arrays(surface_index)
@@ -195,10 +196,12 @@ func _run_regressions() -> void:
 				var a := body_vertices[ia]
 				var b := body_vertices[ib]
 				var c := body_vertices[ic]
+				body_signed_volume += a.dot(b.cross(c)) / 6.0
 				if (b - a).cross(c - a).length_squared() <= 0.000000000001:
 					degenerate_body_triangle_count += 1
 				body_triangle_count += 1
 	_assert(body_triangle_count > 0 and degenerate_body_triangle_count == 0, "The studio shell must retain renderable, non-degenerate subdivided body geometry.")
+	_assert(body_signed_volume > 0.0, "The INFERNO R body shell must have outward-facing triangle winding so exterior lighting and back-face visibility are correct.")
 	var hood_vent := model.find_child("Hood_Vent_L_1", true, false) as MeshInstance3D
 	var splitter := model.find_child("Front_Splitter", true, false) as MeshInstance3D
 	_assert(hood_vent != null and hood_vent.material_override is StandardMaterial3D and (hood_vent.material_override as StandardMaterial3D).metallic <= 0.3, "Hood vents must use a dark, low-glare carbon finish.")
