@@ -40,7 +40,7 @@ func _capture_gameplay_vehicle() -> void:
 	var views: Array[Dictionary] = []
 
 	# First image is the untouched production chase-camera composition from the playable game.
-	var capture_error := await _save_view(camera, car, "gameplay_chase", capture_prefix, views)
+	var capture_error := await _save_view(camera, car, "gameplay_chase", capture_prefix, views, false)
 	if capture_error != OK:
 		quit(1)
 		return
@@ -98,8 +98,9 @@ func _capture_gameplay_vehicle() -> void:
 	race.queue_free()
 	quit(0)
 
-func _save_view(camera: Camera3D, car: Node3D, view_name: String, capture_prefix: String, views: Array[Dictionary]) -> Error:
-	camera.look_at(car.global_position + Vector3.UP * 0.72, Vector3.UP)
+func _save_view(camera: Camera3D, car: Node3D, view_name: String, capture_prefix: String, views: Array[Dictionary], aim_at_car: bool = true) -> Error:
+	if aim_at_car:
+		camera.look_at(car.global_position + Vector3.UP * 0.72, Vector3.UP)
 	await process_frame
 	await process_frame
 	var image := root.get_viewport().get_texture().get_image()
