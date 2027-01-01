@@ -1,7 +1,7 @@
 import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { mkdir, appendFile, readFile, open, unlink } from "node:fs/promises";
+import { mkdir, appendFile, readFile, rmdir } from "node:fs/promises";
 import { evaluateAiProposal, AI_GUARDIAN_POLICY } from "./ai-security-guardian.mjs";
 
 export const GUARDIAN_POLICY_VERSION = "1.1.0";
@@ -10,8 +10,11 @@ export const REQUIRED_CORE_PROVIDERS = Object.freeze(["groq", "openrouter", "clo
 const digest = value => createHash("sha256").update(String(value), "utf8").digest("hex");
 const issuedGuardianReceipts = new WeakSet();
 async function acquireAuditLock(lockPath) {
+  // mkdir is an atomic lock acquisition. A close-then-unlink file lock has a
+  // hand-off race: a waiter can acquire the file between close and unlink,
+  // after which the previous owner can unlink the new owner's lock.
   for (let attempt = 0; attempt < 200; attempt++) {
-    try { return await open(lockPath, "wx", 0o600); }
+    try { await mkdir(lockPath, { mode: 0o700 }); return; }
     catch (error) {
       if (error.code !== "EEXIST") throw error;
       await new Promise(resolve => setTimeout(resolve, 25));
@@ -29,7 +32,7 @@ export function createGuardianAuditStore({ filePath = DEFAULT_AUDIT_PATH } = {})
       queue = queue.catch(() => {}).then(async () => {
         await mkdir(path.dirname(filePath), { recursive: true, mode: 0o700 });
         const lockPath = filePath + ".lock";
-        const lock = await acquireAuditLock(lockPath);
+        await acquireAuditLock(lockPath);
         try {
           let previousHash = "GENESIS";
           try {
@@ -56,8 +59,7 @@ export function createGuardianAuditStore({ filePath = DEFAULT_AUDIT_PATH } = {})
           await appendFile(filePath, JSON.stringify({ record, recordHash }) + "\n", { encoding: "utf8", mode: 0o600, flag: "a" });
           saved = { record, recordHash };
         } finally {
-          await lock.close();
-          await unlink(lockPath).catch(() => {});
+          await rmdir(lockPath).catch(() => {});
         }
       });
       await queue;

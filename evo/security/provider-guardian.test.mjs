@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
-import { mkdtemp, rm, appendFile } from "node:fs/promises";
+import { mkdtemp, rm, appendFile, access } from "node:fs/promises";
 import { createGuardianAuditStore, screenProviderContent, assertGuardianPanel, GUARDIAN_POLICY_VERSION } from "./provider-guardian.mjs";
 
 test("screens all four providers and writes a verifiable hash-linked audit without raw content", async () => {
@@ -76,7 +76,7 @@ test("serializes independent Guardian writers so concurrent providers cannot for
   const left = createGuardianAuditStore({ filePath });
   const right = createGuardianAuditStore({ filePath });
   try {
-    const writes = Array.from({ length: 16 }, (_, index) => screenProviderContent({
+    const writes = Array.from({ length: 64 }, (_, index) => screenProviderContent({
       provider: ["groq", "openrouter", "clod", "cloudflare"][index % 4],
       phase: index % 2 ? "output" : "input",
       content: "bounded fixture " + index,
@@ -86,7 +86,8 @@ test("serializes independent Guardian writers so concurrent providers cannot for
     await Promise.all(writes);
     const verified = await left.verify();
     assert.equal(verified.valid, true);
-    assert.equal(verified.count, 16);
+    assert.equal(verified.count, 64);
+    await assert.rejects(access(filePath + ".lock"), { code: "ENOENT" }, "the atomic lock directory must be released after all writers finish");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
