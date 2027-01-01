@@ -186,6 +186,19 @@ export async function runVilforgeQuadra({
     actor: "astrion-quadra",
     at: receipt.at
   });
+  const quadraReview = {
+    reviewRecordId: reviewRecord.id,
+    reviewedArtifactHash: reviewRecord.reviewedArtifactHash,
+    sourceSnapshotHash: reviewRecord.sourceSnapshotHash,
+    evidenceHash: reviewRecord.evidenceHash,
+    planHash: reviewRecord.planHash,
+    proposalHash: reviewRecord.proposalHash,
+    baseSha: sourceSnapshot.baseSha,
+    unanimousModelVote: true,
+    requiredProviders: [...PROVIDERS],
+    contributions: receipt.details.contributions
+  };
+  reviewedTask.quadraReview = quadraReview;
   return {
     status: "reviewed_pending_owner",
     engineeringTask: reviewedTask,
@@ -208,3 +221,34 @@ export const VILFORGE_QUADRA_POLICY = Object.freeze({
   mayApprove: false,
   paidFallback: false
 });
+
+
+/** Fail-closed FORGE gate: only a complete QUADRA panel bound to this exact task may proceed. */
+export function assertVilforgeQuadraReview(task) {
+  const review = task?.quadraReview;
+  if (!isVilforgeEngineeringTask(task) ||
+      !review || typeof review !== "object" ||
+      review.unanimousModelVote !== true ||
+      review.baseSha !== (task.proposalBaseSha || task.baseSha) ||
+      review.proposalHash !== task.proposalHash ||
+      !SHA256.test(review.reviewedArtifactHash || "") ||
+      !SHA256.test(review.sourceSnapshotHash || "") ||
+      !SHA256.test(review.evidenceHash || "") ||
+      !SHA256.test(review.planHash || "") ||
+      typeof review.reviewRecordId !== "string" || !review.reviewRecordId.trim() ||
+      !Array.isArray(review.requiredProviders) ||
+      JSON.stringify(review.requiredProviders) !== JSON.stringify(PROVIDERS) ||
+      !Array.isArray(review.contributions) || review.contributions.length !== PROVIDERS.length) {
+    throw new Error("VILFORGE FORGE is blocked: a complete source-bound QUADRA review receipt is required.");
+  }
+  for (let index = 0; index < PROVIDERS.length; index++) {
+    const contribution = review.contributions[index];
+    if (contribution?.provider !== PROVIDERS[index] ||
+        contribution.status !== "completed" ||
+        !SHA256.test(contribution.outputHash || "") ||
+        typeof contribution.model !== "string" || !contribution.model.trim()) {
+      throw new Error("VILFORGE FORGE is blocked: QUADRA provider contribution is missing or invalid.");
+    }
+  }
+  return true;
+}
