@@ -2965,6 +2965,57 @@ func _build_car() -> void:
 		nitro_flames.append(flame)
 
 
+func _inferno_body_material() -> StandardMaterial3D:
+	var material := _material(Color(0.82, 0.018, 0.038), 0.24)
+	material.metallic = 0.38
+	material.clearcoat_enabled = true
+	material.clearcoat = 0.78
+	material.clearcoat_roughness = 0.16
+	return material
+
+func _make_inferno_fender_arch_mesh(center_z: float, side: float) -> ArrayMesh:
+	# A continuous, curved fender lip follows the tire's upper half instead of
+	# the square bolt-on look. The four surfaces form one lightweight mesh.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segments := 24
+	var inner_x := side * 0.91
+	var outer_x := side * 1.10
+	var inner_radius := 0.45
+	var outer_radius := 0.57
+	var center_y := 0.08
+	for segment_index in range(segments):
+		var a0 := PI * float(segment_index) / float(segments)
+		var a1 := PI * float(segment_index + 1) / float(segments)
+		var p00 := Vector3(inner_x, center_y + inner_radius * sin(a0), center_z + inner_radius * cos(a0))
+		var p01 := Vector3(inner_x, center_y + inner_radius * sin(a1), center_z + inner_radius * cos(a1))
+		var p10 := Vector3(outer_x, center_y + inner_radius * sin(a0), center_z + inner_radius * cos(a0))
+		var p11 := Vector3(outer_x, center_y + inner_radius * sin(a1), center_z + inner_radius * cos(a1))
+		var q00 := Vector3(inner_x, center_y + outer_radius * sin(a0), center_z + outer_radius * cos(a0))
+		var q01 := Vector3(inner_x, center_y + outer_radius * sin(a1), center_z + outer_radius * cos(a1))
+		var q10 := Vector3(outer_x, center_y + outer_radius * sin(a0), center_z + outer_radius * cos(a0))
+		var q11 := Vector3(outer_x, center_y + outer_radius * sin(a1), center_z + outer_radius * cos(a1))
+		# Outer curved face, inner curved face, and both side returns.
+		for quad in [[q00, q10, q11, q01], [p00, p01, p11, p10], [p00, q00, q01, p01], [p10, p11, q11, q10]]:
+			var v0: Vector3 = quad[0]
+			var v1: Vector3 = quad[1]
+			var v2: Vector3 = quad[2]
+			var v3: Vector3 = quad[3]
+			surface.add_vertex(v0)
+			surface.add_vertex(v1)
+			surface.add_vertex(v2)
+			surface.add_vertex(v0)
+			surface.add_vertex(v2)
+			surface.add_vertex(v3)
+			surface.add_vertex(v2)
+			surface.add_vertex(v1)
+			surface.add_vertex(v0)
+			surface.add_vertex(v3)
+			surface.add_vertex(v2)
+			surface.add_vertex(v0)
+	surface.generate_normals()
+	return surface.commit()
+
 func _build_spectral_active_aero() -> void:
 	# INFERNO R active aero: a two-element carbon wing with a red illuminated
 	# trailing edge. The same pivot deploys under braking and settles at speed.
@@ -3082,6 +3133,16 @@ func _build_inferno_red_signature_package() -> void:
 	for side in [-1.0, 1.0]:
 		var canard := _add_box_part(car, Vector3(0.42, 0.045, 0.19), Vector3(side * 0.91, -0.015, -1.78), carbon, 0.34, 0.7, Vector3(0.0, side * -13.0, side * 3.0))
 		canard.name = "ASTRIONInfernoFrontCanard"
+		for wheel_z in [-1.38, 1.38]:
+			var flare := MeshInstance3D.new()
+			flare.name = "ASTRIONInfernoSculptedWheelArch"
+			flare.mesh = _make_inferno_fender_arch_mesh(wheel_z, side)
+			flare.material_override = _inferno_body_material()
+			car.add_child(flare)
+		if side > 0.0:
+			for vent_index in range(3):
+				var vent := _add_box_part(car, Vector3(0.018, 0.018, 0.22), Vector3(side * 1.035, 0.57, 1.02 + float(vent_index) * 0.13), carbon, 0.38, 0.72, Vector3(-12.0, 0.0, 0.0))
+				vent.name = "ASTRIONInfernoRearHaunchVent"
 		var skirt := _add_box_part(car, Vector3(0.13, 0.16, 2.62), Vector3(side * 0.94, -0.075, 0.02), carbon, 0.42, 0.58)
 		skirt.name = "ASTRIONInfernoCarbonSideSkirt"
 		var skirt_pinstripe := _add_box_part(car, Vector3(0.025, 0.022, 2.18), Vector3(side * 1.005, -0.035, 0.04), Color(0.76, 0.012, 0.03), 0.24, 0.56)
