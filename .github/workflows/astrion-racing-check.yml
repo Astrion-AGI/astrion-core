@@ -161,6 +161,22 @@ jobs:
           fi
           grep -F "ASTRION LBD local dataset store regression passed" /tmp/godot-lbd-store.log
 
+      - name: Validate end-to-end VIE automotive LBD pipeline
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path games/astrion-racing --script res://tests/vie_automotive_lbd_pipeline_regression.gd 2>&1 | tee /tmp/godot-vie-lbd-pipeline.log
+          godot_status=${PIPESTATUS[0]}
+          if [ "$godot_status" -ne 0 ]; then
+            echo "::error::VIE automotive LBD pipeline regression exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:|VIE automotive LBD pipeline regression failed' /tmp/godot-vie-lbd-pipeline.log; then
+            echo "::error::Godot reported a VIE automotive LBD pipeline failure"
+            exit 1
+          fi
+          grep -F "ASTRION VIE automotive LBD pipeline regression passed" /tmp/godot-vie-lbd-pipeline.log
+
       - name: Validate interactive ASTRION hero-car studio
         shell: bash
         run: |
