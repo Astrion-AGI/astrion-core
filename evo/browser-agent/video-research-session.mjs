@@ -228,6 +228,8 @@ export function buildFrameLecture({ videos = [], transcripts = [], frames = [], 
       videoUrl: entry.videoUrl,
       timestampSeconds: Number(entry.timestampSeconds),
       timestampKind: entry.timestampKind,
+      // Keep view provenance attached to visual events as well as frame entries.
+      cameraView: entry.cameraView,
       text: entry.observation || "No verified visual description is available for this sampled frame.",
       sha256: entry.sha256,
       status: entry.status
