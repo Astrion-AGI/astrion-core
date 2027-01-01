@@ -86,6 +86,24 @@ func _build_environment() -> void:
 	world.environment = environment
 	add_child(world)
 
+	# A one-shot local probe captures the studio softboxes and stage into a
+	# reflection cubemap. It improves metallic paint response without a costly
+	# continuously-updated probe on mobile hardware.
+	var reflection_probe := ReflectionProbe.new()
+	reflection_probe.name = "INFERNO_R_Studio_Reflection_Probe"
+	reflection_probe.size = Vector3(15.0, 7.0, 15.0)
+	reflection_probe.origin_offset = Vector3(0.0, 1.0, 0.0)
+	reflection_probe.max_distance = 18.0
+	reflection_probe.intensity = 0.82
+	reflection_probe.blend_distance = 2.0
+	reflection_probe.box_projection = true
+	reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	add_child(reflection_probe)
+
+	_add_reflection_softbox("Overhead_Softbox_Reflection", Vector3(0.0, 4.8, -0.2), Vector2(5.6, 2.2), Color(0.72, 0.82, 1.0), 1.4, Vector3(-90.0, 0.0, 0.0))
+	_add_reflection_softbox("Left_Strip_Softbox_Reflection", Vector3(-3.0, 2.2, 0.0), Vector2(3.8, 0.72), Color(0.45, 0.62, 1.0), 1.05, Vector3(0.0, 0.0, -90.0))
+	_add_reflection_softbox("Right_Strip_Softbox_Reflection", Vector3(3.0, 2.1, 0.0), Vector2(3.8, 0.72), Color(1.0, 0.32, 0.26), 1.0, Vector3(0.0, 0.0, 90.0))
+
 	var key := DirectionalLight3D.new()
 	key.name = "Softbox_Key"
 	key.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
@@ -99,6 +117,24 @@ func _build_environment() -> void:
 	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.28, 0.22), 2.0, 8.0)
 	_add_area_light("Front_Fill", Vector3(-3.2, 2.0, 2.4), Color(1.0, 0.34, 0.28), 1.62, 7.5)
 	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.78, 0.84, 0.94), 1.58, 9.0)
+
+func _add_reflection_softbox(panel_name: String, at: Vector3, panel_size: Vector2, tint: Color, energy: float, rotation_degrees: Vector3) -> void:
+	var panel := MeshInstance3D.new()
+	panel.name = panel_name
+	var quad := QuadMesh.new()
+	quad.size = panel_size
+	panel.mesh = quad
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = tint
+	material.emission_enabled = true
+	material.emission = tint
+	material.emission_energy_multiplier = energy
+	material.roughness = 1.0
+	panel.material_override = material
+	panel.position = at
+	panel.rotation_degrees = rotation_degrees
+	add_child(panel)
 
 func _add_area_light(light_name: String, at: Vector3, tint: Color, energy: float, radius: float) -> void:
 	var light := OmniLight3D.new()
@@ -334,11 +370,13 @@ func _tune_paint(model: Node3D) -> void:
 				# at phone scale. Raise red pigment and reduce metallic absorption so
 				# the signature finish remains unmistakably red without clipped glints.
 				tuned.albedo_color = Color(0.82, 0.018, 0.038, material.albedo_color.a)
-				tuned.metallic = 0.38
-				tuned.roughness = 0.24
+				tuned.metallic = 0.44
+				tuned.roughness = 0.205
 				tuned.clearcoat_enabled = true
-				tuned.clearcoat = 0.66
-				tuned.clearcoat_roughness = 0.2
+				tuned.clearcoat = 0.82
+				tuned.clearcoat_roughness = 0.14
+				tuned.metallic_specular = 0.62
+				tuned.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_DISABLED
 				mesh_instance.set_surface_override_material(surface_index, tuned)
 				paint_surfaces_tuned += 1
 
