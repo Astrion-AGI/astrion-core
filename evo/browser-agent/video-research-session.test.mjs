@@ -71,6 +71,30 @@ test("builds a complete timestamped lecture only when every sampled frame has a 
 });
 
 
+test("preserves frame-linked automotive observations in the VIE lecture artifact", () => {
+  const frameHash = "d".repeat(64);
+  const lecture = buildFrameLecture({
+    videos: [{ url: "https://www.youtube.com/watch?v=abcDEF12345", title: "GT3 onboard", frameTimestamps: [12.5] }],
+    frames: [{ videoUrl: "https://www.youtube.com/watch?v=abcDEF12345", videoTitle: "GT3 onboard", timeSeconds: 12.5, width: 1280, height: 720, sha256: frameHash }],
+    analysis: { status: "analyzed", mode: "frames_only_openrouter", analysis: {
+      visualObservations: ["A GT car turns into a right-hand corner."],
+      automotiveObservations: [{
+        frameTimestampSeconds: 12.5,
+        frameSha256: frameHash,
+        category: "body_dynamics",
+        statement: "The body rolls toward the outside of the turn.",
+        evidenceType: "ai_visual_interpretation",
+        confidence: 0.78,
+        measurements: [],
+        unknowns: ["Exact roll angle", "Suspension stiffness"]
+      }]
+    } }
+  });
+  assert.equal(lecture.automotiveObservations.length, 1);
+  assert.equal(lecture.automotiveObservations[0].frameSha256, frameHash);
+  assert.equal(lecture.automotiveObservations[0].evidenceType, "ai_visual_interpretation");
+});
+
 test("builds a user-screen-capture lecture with capture offsets and claimed source provenance", () => {
   const videoUrl = "https://www.youtube.com/watch?v=abcDEF12345";
   const frames = [{
