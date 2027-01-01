@@ -327,6 +327,35 @@ func _build_inferno_signature_package() -> void:
 		if side > 0.0:
 			for vent_index in range(3):
 				_add_inferno_box("INFERNO_Rear_Haunch_Vent_%d" % vent_index, Vector3(0.018, 0.018, 0.22), Vector3(side * 1.035, 0.57, 1.02 + float(vent_index) * 0.13), carbon, Vector3(-12.0, 0.0, 0.0))
+	# INFERNO R EVO identity details: dorsal blade, layered front aero,
+	# floating side blades and a stepped rear diffuser, matching the playable car.
+	_add_inferno_box("INFERNO_EVO_Dorsal_Carbon_Spine", Vector3(0.075, 0.028, 2.48), Vector3(0.0, 0.97, 0.12), carbon)
+	_add_inferno_box("INFERNO_EVO_Dorsal_Red_Inlay", Vector3(0.018, 0.012, 1.92), Vector3(0.0, 0.992, 0.02), red)
+	for side in [-1.0, 1.0]:
+		_add_inferno_box("INFERNO_EVO_Front_Air_Curtain", Vector3(0.055, 0.29, 0.46), Vector3(side * 0.91, 0.27, -1.72), carbon, Vector3(-12.0, side * -8.0, 0.0))
+		_add_inferno_box("INFERNO_EVO_Layered_Dive_Plane", Vector3(0.48, 0.035, 0.24), Vector3(side * 0.83, 0.07, -1.91), carbon, Vector3(0.0, side * -16.0, side * 5.0))
+		_add_inferno_box("INFERNO_EVO_Dive_Plane_Red_Edge", Vector3(0.31, 0.012, 0.025), Vector3(side * 0.84, 0.093, -2.015), red, Vector3(0.0, side * -16.0, side * 5.0))
+		_add_inferno_box("INFERNO_EVO_Floating_Side_Blade", Vector3(0.035, 0.075, 1.48), Vector3(side * 1.025, 0.40, 0.02), carbon)
+		for louver_index in range(3):
+			_add_inferno_box("INFERNO_EVO_Rear_Cooling_Louver_%d_%d" % [int(side), louver_index], Vector3(0.035, 0.025, 0.34), Vector3(side * 0.985, 0.64, 1.12 + float(louver_index) * 0.11), carbon, Vector3(-10.0, 0.0, side * -5.0))
+	_add_inferno_box("INFERNO_EVO_Diffuser_Centre_Keel", Vector3(0.12, 0.045, 0.62), Vector3(0.0, 0.005, 1.96), red)
+	for side in [-1.0, 1.0]:
+		_add_inferno_box("INFERNO_EVO_Diffuser_Outer_Fence", Vector3(0.045, 0.22, 0.58), Vector3(side * 0.82, 0.005, 1.93), carbon, Vector3(-7.0, 0.0, side * 2.0))
+	var side_light := StandardMaterial3D.new()
+	side_light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	side_light.albedo_color = Color(1.0, 0.018, 0.04)
+	side_light.emission_enabled = true
+	side_light.emission = Color(1.0, 0.006, 0.022)
+	side_light.emission_energy_multiplier = 1.35
+	for side in [-1.0, 1.0]:
+		var light_blade := MeshInstance3D.new()
+		light_blade.name = "INFERNO_EVO_Side_Light_Blade"
+		var light_mesh := BoxMesh.new()
+		light_mesh.size = Vector3(0.018, 0.024, 1.04)
+		light_blade.mesh = light_mesh
+		light_blade.position = Vector3(side * 1.044, 0.46, 0.04)
+		light_blade.material_override = side_light
+		inspection_root.add_child(light_blade)
 	for wheel_name in ["Front_Left_Tire", "Front_Right_Tire", "Rear_Left_Tire", "Rear_Right_Tire"]:
 		var tire := inspection_root.find_child(wheel_name, true, false) as Node3D
 		if tire == null:
