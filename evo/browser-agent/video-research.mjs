@@ -722,7 +722,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
     }
     const outputContract = [
       "Return only one valid JSON object with keys summary, visualObservations, automotiveObservations, gameplayObservations, hypotheses, originalDesignLessons, experimentProposals and tasks.",
-      "visualObservations must contain exactly one observation for this image, formatted as two numbered component statements: 1. exact part name — visible shape/location; 2. exact part name — visible shape/location. Each must name a different visible component. Do not use generic appearance-only language; if two components cannot be distinguished, explicitly state that detail is insufficient.",
+      "visualObservations must be a JSON array containing exactly TWO separate strings. Each string must describe one different, directly visible component using its exact part name plus visible shape/location. Do not combine the two components into one string. Do not use generic appearance-only language or repeat a component. If a second distinct component cannot be identified from pixels, return an empty array rather than guessing.",
       automotiveMode
         ? "automotiveObservations must contain at most one item with frameIndex 0, category, statement, confidence, measurements as an empty array, and unknowns."
         : "automotiveObservations must be an empty array.",
@@ -789,14 +789,16 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
     if (normalized.visualObservations.length === 0 && normalized.summary) {
       normalized.visualObservations = [normalized.summary];
     }
-    if (normalized.visualObservations.length > 1) {
-      normalized.visualObservations = [normalized.visualObservations[0]];
-    }
-    if (normalized.visualObservations.length !== 1) {
-      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": expected one usable visual observation.");
+    if (inGameVisualReview && normalized.visualObservations.length < 2) {
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": VIE must identify two distinct visible components; the model returned fewer than two.");
       continue;
     }
-    observations.push(normalized.visualObservations[0]);
+    const frameObservation = normalized.visualObservations.join(" ");
+    if (!frameObservation) {
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": expected usable visual observations.");
+      continue;
+    }
+    observations.push(frameObservation);
     observedFrameIndexes.push(selectedIndexes[sampleIndex]);
     gameplayObservations.push(...normalized.gameplayObservations);
     hypotheses.push(...normalized.hypotheses);
