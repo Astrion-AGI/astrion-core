@@ -73,6 +73,11 @@ export function assertVilforgeContinuumIntegrity(mission) {
       !mission.stages || typeof mission.stages !== "object") {
     throw new Error("VILFORGE CONTINUUM mission checkpoint is malformed.");
   }
+  const firstEvent = mission.events[0];
+  if (!firstEvent || firstEvent.type !== "mission_initialized" || firstEvent.revision !== 0 ||
+      firstEvent.previousHash !== null || firstEvent.sourceCommit !== mission.baselineCommit) {
+    throw new Error("VILFORGE CONTINUUM mission initialization receipt is invalid.");
+  }
   let previous = null;
   for (let index = 0; index < mission.events.length; index++) {
     const event = mission.events[index];
