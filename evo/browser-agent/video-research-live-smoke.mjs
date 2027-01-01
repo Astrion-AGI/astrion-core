@@ -122,8 +122,10 @@ try {
     assert.ok(video.title, "The public video title must be extracted");
     assert.ok(frames.every((frame, index) => index === 0 || frame.timeSeconds >= frames[index - 1].timeSeconds),
       "Frame timestamps must be chronological");
-    const freeVisionConfigured = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" &&
+    const groqVisionConfigured = process.env.ASTRION_GROQ_FREE_TIER_CONFIRMED === "true" &&
       Boolean(String(process.env.ASTRION_GROQ_API_KEY || "").trim());
+    const localVisionConfigured = process.env.ASTRION_OLLAMA_LOCAL_CONFIRMED === "true";
+    const freeVisionConfigured = groqVisionConfigured || localVisionConfigured;
     if (freeVisionConfigured && result.analysis?.status === "analyzed") {
       const analyzedCount = result.analysis?.analysis?.visualObservations?.length || 0;
       const sampledIndexes = result.analysis?.analysis?.visualObservationFrameIndexes || [];
@@ -153,12 +155,12 @@ try {
       process.env.ASTRION_ALLOW_FREE_VISION_PROVIDER_FAILURE === "true") {
       console.log("VIE LIVE VISION NOT VERIFIED — free provider status=" + String(result.analysis?.status) + "; playback and frame capture passed; no paid fallback was attempted.");
     } else if (freeVisionConfigured) {
-      throw new Error("Configured free Groq vision returned " + String(result.analysis?.status || "no status") +
+      throw new Error("Configured free vision provider returned " + String(result.analysis?.status || "no status") +
         "; no paid fallback was attempted.");
     }
     console.log("VIE LIVE WATCH ACCEPTANCE PASSED — " + target.platform + " " + target.kind +
       (freeVisionConfigured && result.analysis?.status === "analyzed"
-        ? " — FREE VISION ANALYSIS PASSED (" + (result.analysis?.analysis?.visualObservations?.length || 0) + "/" + frames.length + " frames; exact frame index recorded)"
+        ? " — FREE VISION ANALYSIS PASSED via " + String(result.analysis?.provider || "free provider") + " (" + (result.analysis?.analysis?.visualObservations?.length || 0) + "/" + frames.length + " frames; exact frame index recorded)"
         : freeVisionConfigured
           ? " — playback passed; FREE VISION NOT VERIFIED (" + String(result.analysis?.status || "no status") + ")"
           : " — playback only; free vision not configured"));
