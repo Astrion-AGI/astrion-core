@@ -2736,6 +2736,7 @@ func _build_car() -> void:
 		_build_vehicle_headlights()
 		_build_spectral_active_aero()
 		_build_inferno_red_signature_package()
+		_build_inferno_r_evolution_details()
 		# A dedicated clear-coated metallic hood blade keeps the hero livery consistent
 		# across GLTF importer/material variants while adding a readable specular accent.
 		var hood_livery := _add_ellipsoid_part(car, "ASTRIONMetallicHoodLivery", Vector3(0.72, 0.045, 1.05), Vector3(0.0, 0.49, -1.12), Color(0.82, 0.018, 0.038), 0.2, 0.78)
@@ -3207,6 +3208,90 @@ func _build_inferno_red_signature_package() -> void:
 	for part_name in signature_parts:
 		if car.find_child(part_name, true, false) == null:
 			push_error("ASTRION INFERNO R signature component missing: " + part_name)
+
+func _build_inferno_r_evolution_details() -> void:
+	# INFERNO R EVO: original endurance-hypercar surfacing inspired by the
+	# visual language of top arcade racers, without copying any game's car.
+	# Geometry is deliberately shallow and shares cached materials for mobile.
+	var carbon := Color(0.009, 0.013, 0.021)
+	var forged_carbon := Color(0.025, 0.031, 0.043)
+	var inferno_red := Color(0.92, 0.012, 0.035)
+	var dark_red := Color(0.22, 0.006, 0.018)
+	# Longitudinal dorsal blade visually ties the canopy to the active rear wing.
+	var dorsal := _add_box_part(car, Vector3(0.075, 0.028, 2.48), Vector3(0.0, 0.82, 0.12), carbon, 0.28, 0.72, Vector3(-2.0, 0.0, 0.0))
+	dorsal.name = "ASTRIONInfernoEvoDorsalCarbonSpine"
+	var dorsal_edge := _add_box_part(car, Vector3(0.018, 0.012, 1.92), Vector3(0.0, 0.842, 0.02), inferno_red, 0.22, 0.55)
+	dorsal_edge.name = "ASTRIONInfernoEvoDorsalRedInlay"
+	# Deep front-corner air curtains and layered dive planes create a purposeful nose.
+	for side in [-1.0, 1.0]:
+		var air_curtain := _add_box_part(car, Vector3(0.055, 0.29, 0.46), Vector3(side * 0.91, 0.12, -1.72), carbon, 0.34, 0.68, Vector3(-12.0, side * -8.0, 0.0))
+		air_curtain.name = "ASTRIONInfernoEvoFrontAirCurtain"
+		var dive_plane := _add_box_part(car, Vector3(0.48, 0.035, 0.24), Vector3(side * 0.83, -0.08, -1.91), forged_carbon, 0.32, 0.76, Vector3(0.0, side * -16.0, side * 5.0))
+		dive_plane.name = "ASTRIONInfernoEvoLayeredDivePlane"
+		var dive_edge := _add_box_part(car, Vector3(0.31, 0.012, 0.025), Vector3(side * 0.84, -0.057, -2.015), inferno_red, 0.2, 0.62, Vector3(0.0, side * -16.0, side * 5.0))
+		dive_edge.name = "ASTRIONInfernoEvoDivePlaneRedEdge"
+		# Floating side blade and rear-quarter extractor louvers.
+		var side_blade := _add_box_part(car, Vector3(0.035, 0.075, 1.48), Vector3(side * 1.025, 0.25, 0.02), forged_carbon, 0.3, 0.7, Vector3(0.0, 0.0, side * -2.0))
+		side_blade.name = "ASTRIONInfernoEvoFloatingSideBlade"
+		for louver_index in range(3):
+			var louver := _add_box_part(car, Vector3(0.035, 0.025, 0.34), Vector3(side * 0.985, 0.49, 1.12 + float(louver_index) * 0.11), carbon, 0.34, 0.7, Vector3(-10.0, 0.0, side * -5.0))
+			louver.name = "ASTRIONInfernoEvoRearCoolingLouver_%d_%d" % [int(side), louver_index]
+	# Rear underbody gets a visible stepped diffuser throat and red centre keel.
+	var diffuser_keel := _add_box_part(car, Vector3(0.12, 0.045, 0.62), Vector3(0.0, -0.205, 1.96), inferno_red, 0.24, 0.58)
+	diffuser_keel.name = "ASTRIONInfernoEvoDiffuserCentreKeel"
+	for side in [-1.0, 1.0]:
+		var diffuser_fence := _add_box_part(car, Vector3(0.045, 0.22, 0.58), Vector3(side * 0.82, -0.205, 1.93), carbon, 0.32, 0.72, Vector3(-7.0, 0.0, side * 2.0))
+		diffuser_fence.name = "ASTRIONInfernoEvoDiffuserOuterFence"
+	# The narrow unbroken light blade is the car's signature at night.
+	var side_light_material := _material(Color(1.0, 0.018, 0.04), 0.18)
+	side_light_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	side_light_material.emission_enabled = true
+	side_light_material.emission = Color(1.0, 0.006, 0.022)
+	side_light_material.emission_energy_multiplier = 1.35
+	for side in [-1.0, 1.0]:
+		var light_blade := _add_box_part(car, Vector3(0.018, 0.024, 1.04), Vector3(side * 1.044, 0.31, 0.04), Color.WHITE, 0.18)
+		light_blade.name = "ASTRIONInfernoEvoSideLightBlade"
+		light_blade.material_override = side_light_material
+	# Raised centre-lock caps give the forged wheels a recognisable race-spec finish.
+	var lock_material := _material(Color(0.82, 0.86, 0.92), 0.22)
+	lock_material.metallic = 0.94
+	for wheel_name in ["FrontLeftWheelPivot", "FrontRightWheelPivot", "RearLeftWheelPivot", "RearRightWheelPivot"]:
+		var wheel_pivot := car.find_child(wheel_name, true, false) as Node3D
+		if wheel_pivot == null:
+			continue
+		var lock := MeshInstance3D.new()
+		lock.name = "ASTRIONInfernoEvoForgedCentreLock"
+		var lock_mesh := CylinderMesh.new()
+		lock_mesh.top_radius = 0.075
+		lock_mesh.bottom_radius = 0.075
+		lock_mesh.height = 0.055
+		lock_mesh.radial_segments = 12
+		lock.mesh = lock_mesh
+		lock.rotation_degrees.z = 90.0
+		lock.position = Vector3(0.0, 0.0, 0.0)
+		lock.material_override = lock_material
+		wheel_pivot.add_child(lock)
+	# Keep a compact, high-contrast identity mark visible in close-up views.
+	var identity := Label3D.new()
+	identity.name = "ASTRIONInfernoEvoNoseIdentity"
+	identity.text = "A  /  INFERNO R"
+	identity.font_size = 20
+	identity.pixel_size = 0.0035
+	identity.modulate = Color(1.0, 0.82, 0.84)
+	identity.outline_size = 4
+	identity.outline_modulate = Color(0.025, 0.006, 0.01)
+	identity.position = Vector3(0.0, 0.575, -1.48)
+	identity.rotation.x = deg_to_rad(-90.0)
+	car.add_child(identity)
+	for required_part in [
+		"ASTRIONInfernoEvoDorsalCarbonSpine",
+		"ASTRIONInfernoEvoLayeredDivePlane",
+		"ASTRIONInfernoEvoFloatingSideBlade",
+		"ASTRIONInfernoEvoDiffuserCentreKeel",
+		"ASTRIONInfernoEvoNoseIdentity"
+	]:
+		if car.find_child(required_part, true, false) == null:
+			push_error("ASTRION INFERNO R EVO detail missing: " + required_part)
 
 func _build_vehicle_headlights() -> void:
 	# Twin forward-facing, shadowless spotlights illuminate nearby road geometry
