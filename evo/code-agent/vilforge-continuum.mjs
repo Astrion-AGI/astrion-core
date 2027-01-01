@@ -55,6 +55,7 @@ export function createVilforgeContinuumMission({ taskId, baseSha, at = new Date(
   };
   return appendVilforgeMissionEvent(mission, {
     type: "mission_initialized",
+    taskId,
     stage: null,
     status: "pending",
     artifactHash: digest({ taskId, baseSha: baseSha.toLowerCase(), missionId: MISSION_ID }),
@@ -66,7 +67,7 @@ export function createVilforgeContinuumMission({ taskId, baseSha, at = new Date(
 
 export function assertVilforgeContinuumIntegrity(mission) {
   if (!mission || mission.schemaVersion !== 1 || mission.missionId !== MISSION_ID ||
-      mission.vehicleId !== "ASTRION-INFERNO-R" || typeof mission.taskId !== "string" ||
+      mission.vehicleId !== "ASTRION-INFERNO-R" ||
       !SHA1.test(mission.baselineCommit || "") || !Number.isInteger(mission.revision) ||
       !Array.isArray(mission.events) || mission.events.length !== mission.revision + 1 ||
       !mission.stages || typeof mission.stages !== "object") {
@@ -75,7 +76,7 @@ export function assertVilforgeContinuumIntegrity(mission) {
   let previous = null;
   for (let index = 0; index < mission.events.length; index++) {
     const event = mission.events[index];
-    if (!event || event.revision !== index || event.previousHash !== previous ||
+    if (!event || typeof event.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(event.taskId) || event.revision !== index || event.previousHash !== previous ||
         !validTime(event.at) || event.hash !== eventHash(event)) {
       throw new Error("VILFORGE CONTINUUM event chain integrity check failed.");
     }
@@ -92,12 +93,12 @@ export function assertVilforgeContinuumIntegrity(mission) {
 }
 
 export function appendVilforgeMissionEvent(mission, {
-  type, stage = null, status = "pending", artifactHash = null,
+  type, taskId = mission.events.at(-1)?.taskId, stage = null, status = "pending", artifactHash = null,
   sourceCommit = null, at = new Date().toISOString(), details = {}
 } = {}) {
   assertVilforgeContinuumIntegrity(mission);
   if (typeof type !== "string" || !/^[a-z][a-z0-9_]{2,63}$/.test(type) ||
-      (stage !== null && !STAGES.includes(stage)) || !STATUSES.has(status) ||
+      typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId) ||\n      (stage !== null && !STAGES.includes(stage)) || !STATUSES.has(status) ||
       !validTime(at) || (artifactHash !== null && !SHA256.test(artifactHash)) ||
       (sourceCommit !== null && !SHA1.test(sourceCommit)) ||
       !details || typeof details !== "object" || Array.isArray(details)) {
@@ -110,7 +111,7 @@ export function appendVilforgeMissionEvent(mission, {
   const previousHash = next.events.at(-1)?.hash || null;
   const event = {
     revision: next.revision + 1,
-    type, stage, status, artifactHash,
+    type, taskId, stage, status, artifactHash,
     sourceCommit: sourceCommit ? sourceCommit.toLowerCase() : null,
     previousHash, at, details: clone(details)
   };
@@ -181,7 +182,7 @@ export function updateVilforgeContinuumForTask(task, {
     const current = update.stage ? mission.stages[update.stage] : null;
     const nextHash = update.artifactHash || null;
     if (current && current.status === update.status && current.artifactHash === nextHash) continue;
-    mission = appendVilforgeMissionEvent(mission, { ...update, at: update.at || at });
+    mission = appendVilforgeMissionEvent(mission, { ...update, taskId: task.taskId, at: update.at || at });
   }
   const next = clone(task);
   next.vilforgeContinuum = mission;
