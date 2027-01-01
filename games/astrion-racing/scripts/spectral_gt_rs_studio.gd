@@ -207,6 +207,7 @@ func _build_car() -> void:
 	right_door_ctrl = model.find_child("DOOR_R_CTRL", true, false) as Node3D
 	hood_service_ctrl = model.find_child("HOOD_SERVICE_CTRL", true, false) as Node3D
 	_center_model(model)
+	_build_inferno_exhaust_details(model)
 	_build_inferno_signature_package()
 	model_loaded = true
 
@@ -238,8 +239,8 @@ func _build_inferno_exhaust_details(model: Node3D) -> void:
 		titanium_mesh.height = 0.28
 		titanium_mesh.radial_segments = 24
 		titanium_outlet.mesh = titanium_mesh
-		titanium_outlet.rotation.x = PI * 0.5
-		titanium_outlet.position = Vector3(side * 0.55, 0.055, 2.08)
+		titanium_outlet.rotation.z = PI * 0.5
+		titanium_outlet.position = Vector3(-2.08, 0.055, side * 0.55)
 		titanium_outlet.material_override = titanium_material
 		model.add_child(titanium_outlet)
 
@@ -251,8 +252,8 @@ func _build_inferno_exhaust_details(model: Node3D) -> void:
 		ceramic_mesh.height = 0.286
 		ceramic_mesh.radial_segments = 24
 		ceramic_throat.mesh = ceramic_mesh
-		ceramic_throat.rotation.x = PI * 0.5
-		ceramic_throat.position = Vector3(side * 0.55, 0.055, 2.105)
+		ceramic_throat.rotation.z = PI * 0.5
+		ceramic_throat.position = Vector3(-2.105, 0.055, side * 0.55)
 		ceramic_throat.material_override = ceramic_material
 		model.add_child(ceramic_throat)
 
@@ -264,8 +265,8 @@ func _build_inferno_exhaust_details(model: Node3D) -> void:
 		ring_mesh.height = 0.018
 		ring_mesh.radial_segments = 24
 		red_inner_ring.mesh = ring_mesh
-		red_inner_ring.rotation.x = PI * 0.5
-		red_inner_ring.position = Vector3(side * 0.55, 0.055, 2.225)
+		red_inner_ring.rotation.z = PI * 0.5
+		red_inner_ring.position = Vector3(-2.225, 0.055, side * 0.55)
 		red_inner_ring.material_override = red_ring_material
 		model.add_child(red_inner_ring)
 
