@@ -714,7 +714,35 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
           model,
           messages: [{ role: "user", content: guarded.content + "\n\n" + outputContract, images: [image] }],
           stream: false,
-          format: "json",
+          format: {
+            type: "object",
+            properties: {
+              summary: { type: "string" },
+              visualObservations: { type: "array", minItems: 1, maxItems: 1, items: { type: "string" } },
+              automotiveObservations: {
+                type: "array", maxItems: 1,
+                items: {
+                  type: "object",
+                  properties: {
+                    frameIndex: { type: "integer" },
+                    category: { type: "string" },
+                    statement: { type: "string" },
+                    confidence: { type: "number" },
+                    measurements: { type: "array", items: { type: "object" } },
+                    unknowns: { type: "array", items: { type: "string" } }
+                  },
+                  required: ["frameIndex", "category", "statement", "confidence", "measurements", "unknowns"]
+                }
+              },
+              gameplayObservations: { type: "array", items: { type: "object" } },
+              hypotheses: { type: "array", items: { type: "object" } },
+              originalDesignLessons: { type: "array", items: { type: "object" } },
+              experimentProposals: { type: "array", items: { type: "object" } },
+              tasks: { type: "array", items: { type: "object" } }
+            },
+            required: ["summary", "visualObservations", "automotiveObservations", "gameplayObservations", "hypotheses", "originalDesignLessons", "experimentProposals", "tasks"],
+            additionalProperties: false
+          },
           options: {
             num_ctx: 2048,
             num_predict: 256,
@@ -745,9 +773,11 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
     }
     let rawAnalysis = payload?.message?.content || "";
     if (typeof rawAnalysis === "string") {
-      rawAnalysis = parseJsonObjectFromModelText(rawAnalysis);
+      const modelText = rawAnalysis.trim();
+      rawAnalysis = parseJsonObjectFromModelText(modelText);
       if (!rawAnalysis) {
-        sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": no extractable JSON object.");
+        const excerpt = modelText.replace(/[\r\n\t]+/g, " ").slice(0, 180);
+        sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": no extractable JSON object. Model text: " + (excerpt || "empty output"));
         continue;
       }
     }
