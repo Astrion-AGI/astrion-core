@@ -544,7 +544,8 @@ func _build_inferno_signature_package() -> void:
 func _make_inferno_fender_arch_mesh(wheel_center: Vector3, side: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segments := 24
+	# Higher angular resolution removes visible faceting around the tire opening.
+	var segments := 48
 	var inner_x := wheel_center.x - side * 0.10
 	var outer_x := wheel_center.x + side * 0.12
 	var inner_radius := 0.42
@@ -579,6 +580,9 @@ func _make_inferno_fender_arch_mesh(wheel_center: Vector3, side: float) -> Array
 			surface.add_vertex(v3)
 			surface.add_vertex(v2)
 			surface.add_vertex(v0)
+	# Weld coincident vertices before normal generation so adjacent arch facets
+	# share smooth normals instead of reading as individually flat polygons.
+	surface.index()
 	surface.generate_normals()
 	return surface.commit()
 
