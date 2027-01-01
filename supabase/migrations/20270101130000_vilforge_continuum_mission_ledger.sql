@@ -210,7 +210,7 @@ BEGIN
     )
     AND EXISTS (
       SELECT 1 FROM pg_trigger t
-      WHERE t.tgrelid = 'private.evo_vilforge_mission_events'::regclass
+      WHERE t.tgrelid = to_regclass('private.evo_vilforge_mission_events')
         AND t.tgname = 'evo_vilforge_events_immutable' AND NOT t.tgisinternal
     )
     AND to_regprocedure('public.evo_append_vilforge_mission_event(text,text,text,integer,text,text,jsonb,jsonb)') IS NOT NULL
