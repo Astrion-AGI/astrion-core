@@ -17,6 +17,21 @@ test("recognizes supported YouTube video URL forms and rejects non-public URLs",
   assert.equal(parseVideoTarget("https://youtube.com/watch?v=bad"), null);
 });
 
+test("recognizes public Internet Archive detail and direct video URLs without accepting unsafe variants", () => {
+  assert.deepEqual(parseVideoTarget("https://archive.org/details/Aroundth1937"), {
+    platform: "internet_archive", kind: "video", id: "Aroundth1937",
+    canonicalUrl: "https://archive.org/details/Aroundth1937"
+  });
+  assert.deepEqual(parseVideoTarget("https://archive.org/download/Aroundth1937/Aroundth1937.mp4"), {
+    platform: "internet_archive", kind: "video", id: "Aroundth1937",
+    canonicalUrl: "https://archive.org/details/Aroundth1937"
+  });
+  assert.equal(parseVideoTarget("http://archive.org/details/Aroundth1937"), null);
+  assert.equal(parseVideoTarget("https://archive.org/download/Aroundth1937/private.zip"), null);
+  assert.equal(parseVideoTarget("https://archive.org/details/../other"), null);
+  assert.equal(parseVideoTarget("https://archive.org/details/Aroundth1937?download=1").id, "Aroundth1937");
+});
+
 test("recognizes public Dailymotion videos and their official embed URLs", () => {
   assert.deepEqual(parseVideoTarget("https://www.dailymotion.com/video/x9uahje"), {
     platform: "dailymotion", kind: "video", id: "x9uahje", canonicalUrl: "https://www.dailymotion.com/video/x9uahje"
