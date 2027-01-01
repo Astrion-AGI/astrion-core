@@ -376,7 +376,7 @@ func _build_interface() -> void:
 	var focus_x: float = maxf(24.0, float(get_viewport().size.x) - 170.0)
 
 	var title := Label.new()
-	title.text = "ASTRION  /  SPECTRAL GT RS"
+	title.text = "ASTRION  /  INFERNO R"
 	title.position = Vector2(24.0, 20.0)
 	title.add_theme_font_size_override("font_size", 21)
 	title.add_theme_color_override("font_color", Color(1.0, 0.78, 0.80))
