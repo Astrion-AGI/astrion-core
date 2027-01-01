@@ -189,6 +189,7 @@ func _build_car() -> void:
 	inspection_root.add_child(model)
 	_tune_paint(model)
 	_tune_signature_details(model)
+	_build_inferno_exhaust_details(model)
 	var headrest_trim := StandardMaterial3D.new()
 	headrest_trim.albedo_color = Color(0.045, 0.052, 0.065)
 	headrest_trim.metallic = 0.12
@@ -208,6 +209,38 @@ func _build_car() -> void:
 	_center_model(model)
 	_build_inferno_signature_package()
 	model_loaded = true
+
+func _build_inferno_exhaust_details(model: Node3D) -> void:
+	var titanium := StandardMaterial3D.new()
+	titanium.albedo_color = Color(0.34, 0.39, 0.46)
+	titanium.metallic = 0.94
+	titanium.roughness = 0.2
+	var ceramic := StandardMaterial3D.new()
+	ceramic.albedo_color = Color(0.008, 0.01, 0.014)
+	ceramic.metallic = 0.35
+	ceramic.roughness = 0.32
+	var hot_edge := StandardMaterial3D.new()
+	hot_edge.albedo_color = Color(0.72, 0.018, 0.035)
+	hot_edge.metallic = 0.68
+	hot_edge.roughness = 0.22
+	for side in [-1.0, 1.0]:
+		for detail in [
+			{"name": "ASTRIONInfernoRTitaniumExhaust", "radius": 0.17, "height": 0.28, "z": 2.08, "material": titanium},
+			{"name": "ASTRIONInfernoRExhaustCeramicThroat", "radius": 0.112, "height": 0.286, "z": 2.105, "material": ceramic},
+			{"name": "ASTRIONInfernoRExhaustRedInnerRing", "radius": 0.116, "height": 0.018, "z": 2.225, "material": hot_edge}
+		]:
+			var outlet := MeshInstance3D.new()
+			outlet.name = detail["name"]
+			var mesh := CylinderMesh.new()
+			mesh.top_radius = detail["radius"]
+			mesh.bottom_radius = detail["radius"]
+			mesh.height = detail["height"]
+			mesh.radial_segments = 16
+			outlet.mesh = mesh
+			outlet.rotation.x = PI * 0.5
+			outlet.position = Vector3(side * 0.55, 0.055, detail["z"])
+			outlet.material_override = detail["material"]
+			model.add_child(outlet)
 
 func _tune_paint(model: Node3D) -> void:
 	for node in model.find_children("*", "MeshInstance3D", true, false):
