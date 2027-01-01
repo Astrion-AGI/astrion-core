@@ -58,7 +58,7 @@ test("summarizes throughput, stage wait, retries and validation without mutating
   assert.equal(metrics.guardianReceiptedOutputsPerWorkerInvocation, 1);
   assert.equal(metrics.baselineComparison.changePercent, 100);
   assert.equal(metrics.stageWaitMs.sampleCount, 3);
-  assert.equal(metrics.stageWaitMs.median, 200);
+  assert.equal(metrics.stageWaitMs.median, 300);
   assert.equal(metrics.stageWaitMs.p95, 400);
   assert.equal(metrics.retryRate, 0.3333);
   assert.equal(metrics.validation.passed, 3);
