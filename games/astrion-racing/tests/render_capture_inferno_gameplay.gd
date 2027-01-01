@@ -11,7 +11,7 @@ func _initialize() -> void:
 	call_deferred("_capture_gameplay_vehicle")
 
 func _capture_gameplay_vehicle() -> void:
-	var race := load("res://scenes/main.tscn").instantiate()
+	var race: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(race)
 	# Freeze simulation after _ready has built the real race world, player car, HUD and chase camera.
 	race.set_process(false)
