@@ -374,6 +374,8 @@ async function analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, 
 
   const endpoint = "https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/run/" + CLOUDFLARE_VISION_MODEL;
   const observations = [];
+  const automotiveObservations = [];
+  const automotiveMode = String(prompt || "").includes("ASTRION AUTOMOTIVE VIDEO ANALYSIS");
   for (let index = 0; index < frames.length; index++) {
     const frame = frames[index];
     const title = String(frame.videoTitle || "Selected gameplay video").replace(/\s+/g, " ").slice(0, 72);
@@ -432,14 +434,26 @@ async function analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, 
     if (guardedAnswer.decision !== "allow_untrusted_data" || typeof guardedAnswer.content !== "string") {
       return { status: "blocked_by_guardian", analysis: null, message: "The ASTRION Guardian blocked a Cloudflare visual-analysis response." };
     }
-    observations.push((title + " | " + sourceUrl + " | " + timestamp + " | SHA-256 " + fingerprint + ": " +
-      guardedAnswer.content.replace(/\s+/g, " ").slice(0, 190)).slice(0, 500));
+    const cleanAnswer = guardedAnswer.content.replace(/\s+/g, " ").slice(0, 190);
+    observations.push((title + " | " + sourceUrl + " | " + timestamp + " | SHA-256 " + fingerprint + ": " + cleanAnswer).slice(0, 500));
+    if (automotiveMode && Number.isFinite(frame.timeSeconds) && /^[a-f0-9]{64}$/i.test(String(frame.sha256 || ""))) {
+      automotiveObservations.push({
+        frameTimestampSeconds: frame.timeSeconds,
+        frameSha256: String(frame.sha256).toLowerCase(),
+        category: "other",
+        statement: cleanAnswer,
+        confidence: 0.45,
+        measurements: [],
+        unknowns: ["Single-frame AI description only; no calibrated physical measurement was established."]
+      });
+    }
   }
 
   const analysis = normalizeGameplayAnalysis({
     summary: "Frame-level visual observations from Cloudflare Moondream 3.1. No hidden gameplay mechanics are inferred.",
     visualObservations: observations,
     gameplayObservations: [],
+    automotiveObservations,
     hypotheses: [],
     originalDesignLessons: [],
     experimentProposals: [],
