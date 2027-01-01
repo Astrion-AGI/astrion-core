@@ -1,0 +1,154 @@
+import { createHash } from "node:crypto";
+
+const MISSION_ID = "astrion-inferno-r";
+const STAGES = Object.freeze(["VIE", "LBD", "FORGE", "VALIDATION", "INDEPENDENT_REVIEW"]);
+const STATUSES = new Set(["pending", "awaiting_evidence", "in_progress", "completed", "blocked"]);
+const SHA256 = /^[a-f0-9]{64}$/i;
+const SHA1 = /^[a-f0-9]{40}$/i;
+
+function stableJson(value) {
+  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + stableJson(value[key])).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+function digest(value) {
+  return createHash("sha256").update(stableJson(value)).digest("hex");
+}
+function clone(value) { return JSON.parse(JSON.stringify(value)); }
+function validTime(value) { return typeof value === "string" && Number.isFinite(Date.parse(value)); }
+
+function eventHash(event) {
+  const { hash, ...payload } = event;
+  return digest(payload);
+}
+
+export function isVilforgeEngineeringTask(task) {
+  if (!task || task.repository !== "Astrion-AGI/astrion-core") return false;
+  const files = Array.isArray(task.proposal?.files) ? task.proposal.files : [];
+  return files.some(file => typeof file?.path === "string" && file.path.startsWith("games/astrion-racing/")) ||
+    /\b(vilforge|inferno\s*r)\b/i.test(String(task.objective || ""));
+}
+
+export function createVilforgeContinuumMission({ taskId, baseSha, at = new Date().toISOString() } = {}) {
+  if (typeof taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(taskId)) throw new Error("A valid engineering task ID is required.");
+  if (typeof baseSha !== "string" || !SHA1.test(baseSha)) throw new Error("VILFORGE mission requires an exact 40-character baseline commit.");
+  if (!validTime(at)) throw new Error("VILFORGE mission timestamp is invalid.");
+  const mission = {
+    schemaVersion: 1,
+    missionId: MISSION_ID,
+    vehicleId: "ASTRION-INFERNO-R",
+    taskId,
+    baselineCommit: baseSha.toLowerCase(),
+    revision: -1,
+    stages: {
+      VIE: { status: "awaiting_evidence", artifactHash: null },
+      LBD: { status: "awaiting_evidence", artifactHash: null },
+      FORGE: { status: "pending", artifactHash: null },
+      VALIDATION: { status: "pending", artifactHash: null },
+      INDEPENDENT_REVIEW: { status: "pending", artifactHash: null }
+    },
+    events: []
+  };
+  return appendVilforgeMissionEvent(mission, {
+    type: "mission_initialized",
+    stage: null,
+    status: "pending",
+    artifactHash: digest({ taskId, baseSha: baseSha.toLowerCase(), missionId: MISSION_ID }),
+    sourceCommit: baseSha.toLowerCase(),
+    at,
+    details: { policy: "VIE evidence and independent review are explicit gates; neither is inferred from code-test success." }
+  });
+}
+
+export function assertVilforgeContinuumIntegrity(mission) {
+  if (!mission || mission.schemaVersion !== 1 || mission.missionId !== MISSION_ID ||
+      mission.vehicleId !== "ASTRION-INFERNO-R" || typeof mission.taskId !== "string" ||
+      !SHA1.test(mission.baselineCommit || "") || !Number.isInteger(mission.revision) ||
+      !Array.isArray(mission.events) || mission.events.length !== mission.revision + 1 ||
+      !mission.stages || typeof mission.stages !== "object") {
+    throw new Error("VILFORGE CONTINUUM mission checkpoint is malformed.");
+  }
+  let previous = null;
+  for (let index = 0; index < mission.events.length; index++) {
+    const event = mission.events[index];
+    if (!event || event.revision !== index || event.previousHash !== previous ||
+        !validTime(event.at) || event.hash !== eventHash(event)) {
+      throw new Error("VILFORGE CONTINUUM event chain integrity check failed.");
+    }
+    previous = event.hash;
+  }
+  for (const stage of STAGES) {
+    const value = mission.stages[stage];
+    if (!value || !STATUSES.has(value.status) ||
+        (value.artifactHash !== null && !SHA256.test(value.artifactHash))) {
+      throw new Error("VILFORGE CONTINUUM stage checkpoint is invalid: " + stage);
+    }
+  }
+  return true;
+}
+
+export function appendVilforgeMissionEvent(mission, {
+  type, stage = null, status = "pending", artifactHash = null,
+  sourceCommit = null, at = new Date().toISOString(), details = {}
+} = {}) {
+  assertVilforgeContinuumIntegrity(mission);
+  if (typeof type !== "string" || !/^[a-z][a-z0-9_]{2,63}$/.test(type) ||
+      (stage !== null && !STAGES.includes(stage)) || !STATUSES.has(status) ||
+      !validTime(at) || (artifactHash !== null && !SHA256.test(artifactHash)) ||
+      (sourceCommit !== null && !SHA1.test(sourceCommit)) ||
+      !details || typeof details !== "object" || Array.isArray(details)) {
+    throw new Error("VILFORGE CONTINUUM event fields are invalid.");
+  }
+  if (stage && status === "completed" && !artifactHash) {
+    throw new Error("A completed VILFORGE stage requires a SHA-256 artifact hash.");
+  }
+  const next = clone(mission);
+  const previousHash = next.events.at(-1)?.hash || null;
+  const event = {
+    revision: next.revision + 1,
+    type, stage, status, artifactHash,
+    sourceCommit: sourceCommit ? sourceCommit.toLowerCase() : null,
+    previousHash, at, details: clone(details)
+  };
+  event.hash = eventHash(event);
+  next.events.push(event);
+  next.revision += 1;
+  if (stage) next.stages[stage] = { status, artifactHash };
+  assertVilforgeContinuumIntegrity(next);
+  return next;
+}
+
+export function updateVilforgeContinuumForTask(task, {
+  baseSha, stageUpdates = [], at = new Date().toISOString()
+} = {}) {
+  if (!isVilforgeEngineeringTask(task)) return task;
+  let mission = task.vilforgeContinuum
+    ? clone(task.vilforgeContinuum)
+    : createVilforgeContinuumMission({ taskId: task.taskId, baseSha, at });
+  assertVilforgeContinuumIntegrity(mission);
+  if (mission.taskId !== task.taskId || (baseSha && mission.baselineCommit !== baseSha.toLowerCase())) {
+    throw new Error("VILFORGE CONTINUUM checkpoint is bound to a different task or baseline.");
+  }
+  for (const update of stageUpdates) {
+    const current = update.stage ? mission.stages[update.stage] : null;
+    const nextHash = update.artifactHash || null;
+    if (current && current.status === update.status && current.artifactHash === nextHash) continue;
+    mission = appendVilforgeMissionEvent(mission, { ...update, at: update.at || at });
+  }
+  const next = clone(task);
+  next.vilforgeContinuum = mission;
+  return next;
+}
+
+export const VILFORGE_CONTINUUM_POLICY = Object.freeze({
+  missionId: MISSION_ID,
+  vehicleId: "ASTRION-INFERNO-R",
+  stages: STAGES,
+  evidenceBound: true,
+  appendOnlyHashChain: true,
+  autoPromotesBaseline: false,
+  autoApprovesIndependentReview: false,
+  mergesOrPublishes: false
+});
