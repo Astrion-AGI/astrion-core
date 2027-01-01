@@ -127,6 +127,17 @@ func _run_regressions() -> void:
 	var inferno_tail := studio.inspection_root.find_child("INFERNO_Full_Width_Red_Tail_Light", true, false) as MeshInstance3D
 	var inferno_tail_material := inferno_tail.material_override as StandardMaterial3D if inferno_tail != null else null
 	_assert(inferno_tail_material != null and inferno_tail_material.emission_enabled, "The studio's full-width INFERNO R tail light must be emissive.")
+	for wing_part in [
+		"INFERNO_Active_Wing_Main_Element",
+		"INFERNO_Active_Wing_Gurney_Flap",
+		"INFERNO_Active_Wing_Red_Trailing_Edge",
+		"INFERNO_Active_Wing_Brake_Light",
+		"INFERNO_Active_Wing_Endplate"
+	]:
+		_assert(studio.inspection_root.find_child(wing_part, true, false) is MeshInstance3D, "The 360° studio must show the INFERNO R two-element active wing: " + wing_part)
+	var wing_brake_light := studio.inspection_root.find_child("INFERNO_Active_Wing_Brake_Light", true, false) as MeshInstance3D
+	var wing_brake_material := wing_brake_light.material_override as StandardMaterial3D if wing_brake_light != null else null
+	_assert(wing_brake_material != null and wing_brake_material.emission_enabled, "The active rear wing must carry an emissive brake-light signature.")
 	var model: Node3D = studio.inspection_root.get_node("Spectral_GT_RS_Model")
 	var world_environment := studio.get_node_or_null("Premium_Reflection_Environment") as WorldEnvironment
 	_assert(world_environment != null and world_environment.environment != null, "The hero studio must provide its dedicated reflection environment.")
