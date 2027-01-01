@@ -20,7 +20,7 @@ export function evaluateInfernoObservationQuality(observations, options = {}) {
   const views = requiredViews.map(view => {
     const observation = String(byView.get(view)?.observation || "").toLowerCase();
     const features = VISIBLE_FEATURE_TERMS.filter(term =>
-      new RegExp("\\\\b" + term + "\\\\b").test(observation));
+      new RegExp("\\b" + term + "\\b").test(observation));
     return {
       view,
       characterCount: observation.length,
