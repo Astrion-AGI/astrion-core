@@ -88,6 +88,9 @@ test("rejects modified or reordered checkpoint history", () => {
   const corrupted = structuredClone(mission);
   corrupted.events[0].details.policy = "silently bypass gates";
   assert.throws(() => assertVilforgeContinuumIntegrity(corrupted), /integrity/);
+  const forgedStage = structuredClone(mission);
+  forgedStage.stages.FORGE.status = "completed";
+  assert.throws(() => assertVilforgeContinuumIntegrity(forgedStage), /stage state does not match/);
 });
 
 test("keeps one vehicle mission across distinct task IDs and source commits", () => {
