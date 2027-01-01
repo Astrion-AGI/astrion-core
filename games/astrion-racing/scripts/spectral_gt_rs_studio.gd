@@ -177,6 +177,51 @@ func _load_vehicle_model() -> Node3D:
 		return null
 	return document.generate_scene(state) as Node3D
 
+func _sculpt_studio_body_surfaces(model: Node3D) -> void:
+	# Reshape the actual shell geometry: a tapered low nose, tighter tail,
+	# narrower upper shoulders and fuller wheel-arch haunches. Source GLB
+	# longitudinal axis is +X; these coordinates are shared with the studio.
+	for node_name in ["BODY_Shell_Hero", "CABIN_Roof_Shell"]:
+		var body_part := model.find_child(node_name, true, false) as MeshInstance3D
+		if body_part == null or body_part.mesh == null:
+			continue
+		var source_mesh := body_part.mesh
+		var sculpted_mesh := ArrayMesh.new()
+		for surface_index in range(source_mesh.get_surface_count()):
+			var arrays := source_mesh.surface_get_arrays(surface_index)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			if vertices.is_empty():
+				continue
+			var sculpted := PackedVector3Array()
+			sculpted.resize(vertices.size())
+			for vertex_index in range(vertices.size()):
+				var point := vertices[vertex_index]
+				var longitudinal := clampf((absf(point.x) - 0.48) / 1.98, 0.0, 1.0)
+				var taper := longitudinal * longitudinal * (3.0 - 2.0 * longitudinal)
+				var end_taper := 0.19 if point.x > 0.0 else 0.115
+				var width_factor := 1.0 - end_taper * taper
+				var front_haunch := exp(-pow((point.x - 1.34) / 0.38, 2.0))
+				var rear_haunch := exp(-pow((point.x + 1.34) / 0.42, 2.0))
+				width_factor += 0.075 * front_haunch + 0.085 * rear_haunch
+				var upper_ratio := clampf((point.y - 0.62) / 0.78, 0.0, 1.0)
+				width_factor *= 1.0 - 0.075 * upper_ratio * upper_ratio
+				point.z *= width_factor
+				if node_name == "BODY_Shell_Hero":
+					var nose_drop := 0.065 * smoothstep(0.78, 2.42, point.x)
+					var tail_drop := 0.025 * smoothstep(0.85, 2.42, -point.x)
+					point.y -= (nose_drop + tail_drop) * clampf((point.y - 0.64) / 0.30, 0.0, 1.0)
+				else:
+					point.y -= 0.035 * clampf((point.y - 1.12) / 0.31, 0.0, 1.0)
+				sculpted[vertex_index] = point
+			arrays[Mesh.ARRAY_VERTEX] = sculpted
+			arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array()
+			sculpted_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), arrays)
+			var source_material := source_mesh.surface_get_material(surface_index)
+			if source_material != null:
+				sculpted_mesh.surface_set_material(sculpted_mesh.get_surface_count() - 1, source_material)
+		if sculpted_mesh.get_surface_count() > 0:
+			body_part.mesh = sculpted_mesh
+
 func _build_car() -> void:
 	inspection_root = Node3D.new()
 	inspection_root.name = "ASTRION_SPECTRAL_GT_RS_360"
@@ -186,6 +231,7 @@ func _build_car() -> void:
 		return
 	model.name = "Spectral_GT_RS_Model"
 	model.rotation.y = PI * 0.5
+	_sculpt_studio_body_surfaces(model)
 	inspection_root.add_child(model)
 	_tune_paint(model)
 	_tune_signature_details(model)
