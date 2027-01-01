@@ -357,7 +357,7 @@ test("Groq free-tier vision analyzes one frame and records its exact source inde
     assert.equal(request.payload.model, "qwen/qwen3.8-27b");
     assert.equal(request.payload.messages[1].content.filter(part => part.type === "image_url").length, 1);
     assert.equal(request.payload.response_format, undefined);
-    assert.equal(request.payload.max_completion_tokens, 512);
+    assert.equal(request.payload.max_completion_tokens, 768);
     assert.equal(request.payload.reasoning_effort, "none");
   }
 });
