@@ -127,6 +127,7 @@ var nitro_flames: Array[MeshInstance3D] = []
 var player_brake_lights: Array[MeshInstance3D] = []
 var player_brake_light_material: StandardMaterial3D
 var hero_active_aero_pivot: Node3D
+var hero_active_aero_brake_material: StandardMaterial3D
 var player_brake_rotor_materials: Array[StandardMaterial3D] = []
 var brake_rotor_heat := 0.0
 var player_chassis_visual: Node3D
@@ -3038,7 +3039,8 @@ func _build_spectral_active_aero() -> void:
 	glow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow_material.emission_enabled = true
 	glow_material.emission = Color(1.0, 0.008, 0.025)
-	glow_material.emission_energy_multiplier = 1.7
+	glow_material.emission_energy_multiplier = 0.8
+	hero_active_aero_brake_material = glow_material
 	for x in [-0.62, 0.62]:
 		var support := MeshInstance3D.new()
 		support.name = "ASTRIONActiveAeroCarbonSwanNeck"
@@ -4211,6 +4213,9 @@ func _update_player_brake_lights(brake_input: float, delta: float) -> void:
 	if player_brake_light_material != null:
 		# Brake lamps respond continuously to pedal pressure instead of snapping on/off.
 		player_brake_light_material.emission_energy_multiplier = calculate_brake_light_energy(brake_input)
+	if hero_active_aero_brake_material != null:
+		# The active wing's red light strip doubles as a high-mounted brake signal.
+		hero_active_aero_brake_material.emission_energy_multiplier = calculate_brake_light_energy(brake_input)
 	brake_rotor_heat = calculate_brake_rotor_heat_step(brake_rotor_heat, brake_input, speed, delta)
 	for rotor_material in player_brake_rotor_materials:
 		rotor_material.emission_energy_multiplier = lerpf(0.0, 1.7, brake_rotor_heat)
