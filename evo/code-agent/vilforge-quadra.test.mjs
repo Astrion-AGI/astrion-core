@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
   buildVilforgeQuadraReceipt,
+  assertVilforgeQuadraReview,
   VILFORGE_QUADRA_POLICY
 } from "./vilforge-quadra.mjs";
 
@@ -102,4 +103,41 @@ test("policy requires four providers, durable CONTINUUM and owner approval", () 
   assert.equal(VILFORGE_QUADRA_POLICY.requiresDurableContinuumReceipt, true);
   assert.equal(VILFORGE_QUADRA_POLICY.requiresOwnerApproval, true);
   assert.equal(VILFORGE_QUADRA_POLICY.paidFallback, false);
+});
+
+
+test("FORGE gate accepts only the complete QUADRA receipt bound to the approved proposal and base", () => {
+  const value = fixture();
+  const receipt = buildVilforgeQuadraReceipt(value);
+  const task = {
+    repository: "Astrion-AGI/astrion-core",
+    objective: "Build ASTRION INFERNO R through VILFORGE.",
+    proposal: { files: [{ path: "games/astrion-racing/vehicle.gd" }] },
+    proposalHash: sha256,
+    proposalBaseSha: sha1,
+    quadraReview: {
+      reviewRecordId: "quadra-review-1",
+      reviewedArtifactHash: sha256,
+      sourceSnapshotHash: sha256,
+      evidenceHash: sha256,
+      planHash: sha256,
+      proposalHash: sha256,
+      baseSha: sha1,
+      unanimousModelVote: true,
+      requiredProviders: ["groq", "openrouter", "clod", "cloudflare"],
+      contributions: receipt.details.contributions
+    }
+  };
+  assert.equal(assertVilforgeQuadraReview(task), true);
+  task.quadraReview.proposalHash = "d".repeat(64);
+  assert.throws(() => assertVilforgeQuadraReview(task), /QUADRA review receipt/i);
+});
+
+test("FORGE gate blocks a missing QUADRA receipt", () => {
+  const task = {
+    repository: "Astrion-AGI/astrion-core",
+    objective: "Build ASTRION INFERNO R through VILFORGE.",
+    proposal: { files: [{ path: "games/astrion-racing/vehicle.gd" }] }
+  };
+  assert.throws(() => assertVilforgeQuadraReview(task), /QUADRA review receipt/i);
 });
