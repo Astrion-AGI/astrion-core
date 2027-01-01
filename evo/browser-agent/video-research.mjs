@@ -406,15 +406,29 @@ export async function requestFreeVisionAnalysis({ prompt, frames = [], env = pro
 
 
 async function runFreeVisionFallback({ prompt, frames, env, fetchImpl, originalStatus }) {
-  const groq = await analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalStatus });
+  const attempts = [];
+  const record = (provider, result) => {
+    if (result?.status && result.status !== "not_configured") {
+      attempts.push(provider + ":" + result.status);
+    }
+    return result;
+  };
+  const groq = record("groq", await analyzeWithGroqVision({ prompt, frames, env, fetchImpl, originalStatus }));
   if (groq?.status === "analyzed") return groq;
-  const alternative = await analyzeWithOpenRouterAlternative({ prompt, frames, env, fetchImpl, originalStatus });
+  const alternative = record("openrouter_alternative", await analyzeWithOpenRouterAlternative({ prompt, frames, env, fetchImpl, originalStatus }));
   if (alternative?.status === "analyzed") return alternative;
-  const cloudflare = await analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, originalStatus });
+  const cloudflare = record("cloudflare", await analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, originalStatus }));
   if (cloudflare?.status === "analyzed") return cloudflare;
-  const local = await analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, originalStatus });
+  const local = record("ollama_local", await analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, originalStatus }));
   if (local?.status === "analyzed") return local;
-  return local || cloudflare || alternative || groq || null;
+  const failure = local || cloudflare || alternative || groq || null;
+  if (!failure) return null;
+  return {
+    ...failure,
+    providerAttempts: attempts,
+    message: (failure.message || "No configured free vision provider returned usable analysis.") +
+      " Provider attempts: " + (attempts.length ? attempts.join(", ") : "none configured") + "."
+  };
 }
 
 async function analyzeWithOpenRouterAlternative({ prompt, frames, env, fetchImpl, originalStatus }) {
@@ -913,14 +927,26 @@ async function analyzeWithCloudflareMoondream({ prompt, frames, env, fetchImpl, 
     if (result?.success === false || typeof answer !== "string" || !answer.trim()) {
       const envelopeKeys = Object.keys(result || {}).slice(0, 12).join(",");
       const resultKeys = Object.keys(result?.result || {}).slice(0, 12).join(",");
-      const providerErrors = Array.isArray(result?.errors)
-        ? result.errors.map(item => String(item?.message || item?.code || item).replace(/[\r\n\t]+/g, " ").slice(0, 100)).slice(0, 3).join("; ")
+      const summarizeProviderMessages = (items) => Array.isArray(items)
+        ? items.slice(0, 3).map(item => {
+            const value = typeof item === "string" ? item : item?.message || item?.code || item?.type || "";
+            return String(value).replace(/[\r\n\t]+/g, " ").replace(/(bearer\s+)[^\s,;]+/gi, "$1[redacted]")
+              .replace(/(token|api[_ -]?key|secret)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[redacted]").slice(0, 120);
+          }).filter(Boolean).join("; ")
         : "";
+      const providerErrors = summarizeProviderMessages(result?.errors);
+      const providerMessages = summarizeProviderMessages(result?.messages);
+      const resultType = result?.result === null ? "null" : Array.isArray(result?.result) ? "array" : typeof result?.result;
+      const finishReason = String(result?.result?.finish_reason || result?.result?.finishReason || "").slice(0, 80);
+      const metricsKeys = Object.keys(result?.result?.metrics || {}).slice(0, 8).join(",");
       return {
         status: "invalid_model_output", analysis: null,
         message: "Cloudflare Moondream 3.1 returned no usable answer (success=" + String(result?.success) +
-          "; envelopeKeys=" + envelopeKeys + "; resultKeys=" + resultKeys +
-          (providerErrors ? "; errors=" + providerErrors : "") + ")."
+          "; envelopeKeys=" + envelopeKeys + "; resultType=" + resultType + "; resultKeys=" + resultKeys +
+          (finishReason ? "; finishReason=" + finishReason : "") +
+          (metricsKeys ? "; metricsKeys=" + metricsKeys : "") +
+          (providerErrors ? "; errors=" + providerErrors : "") +
+          (providerMessages ? "; messages=" + providerMessages : "") + ")."
       };
     }
     const guardedAnswer = evaluateAiProposal({
