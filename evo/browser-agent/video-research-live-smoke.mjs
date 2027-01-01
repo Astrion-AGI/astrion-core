@@ -55,6 +55,7 @@ try {
   const result = await runVideoResearchSession({
     context,
     targetUrl,
+    analysisProfile: "automotive",
     maxVideos: 1,
     watchSeconds: 15,
     validateUrl: validatePublicUrl,
@@ -130,9 +131,10 @@ try {
     if (freeVisionConfigured && result.analysis?.status === "analyzed") {
       const analyzedCount = result.analysis?.analysis?.visualObservations?.length || 0;
       const sampledIndexes = result.analysis?.analysis?.visualObservationFrameIndexes || [];
-      assert.ok(analyzedCount === 1 && sampledIndexes.length === 1 &&
-        Number.isInteger(sampledIndexes[0]) && sampledIndexes[0] >= 0 && sampledIndexes[0] < frames.length,
-        "Free vision must return one grounded observation mapped to its exact sampled captured frame.");
+      assert.ok(analyzedCount > 0 && analyzedCount === sampledIndexes.length &&
+        sampledIndexes.every(index => Number.isInteger(index) && index >= 0 && index < frames.length) &&
+        new Set(sampledIndexes).size === sampledIndexes.length,
+        "Free vision must return grounded observations mapped to distinct exact captured frames.");
       if (result.analysisProfile === "automotive") {
         const automotiveObservations = result.analysis?.analysis?.automotiveObservations || [];
         assert.ok(automotiveObservations.length > 0, "Automotive profile must return at least one frame-linked automotive observation.");
