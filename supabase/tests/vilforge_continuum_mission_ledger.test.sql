@@ -18,8 +18,10 @@ DO $$
 DECLARE
   v_task text := 'inferno-ledger-test-0001';
   v_baseline text := repeat('a', 40);
-  v_init_hash text := repeat('b', 64);
-  v_lbd_hash text := repeat('c', 64);
+  v_init_hash text := 'cffb6ca09b45071ed76cd692d8adf487e1d3e91e778706bb800566b49011f705';
+  v_init_artifact_hash text := repeat('b', 64);
+  v_lbd_hash text := 'c3404a90089fcf579f4e69c2102f87f6af1e2455fca3ff95f8e58231288e4a15';
+  v_lbd_artifact_hash text := repeat('c', 64);
   v_stages jsonb := jsonb_build_object(
     'VIE', jsonb_build_object('status','awaiting_evidence','artifactHash',NULL),
     'LBD', jsonb_build_object('status','awaiting_evidence','artifactHash',NULL),
@@ -38,7 +40,7 @@ BEGIN
 
   v_event := jsonb_build_object(
     'revision', 0, 'type', 'mission_initialized', 'taskId', v_task,
-    'stage', NULL, 'status', 'pending', 'artifactHash', v_init_hash,
+    'stage', NULL, 'status', 'pending', 'artifactHash', v_init_artifact_hash,
     'sourceCommit', v_baseline, 'previousHash', NULL,
     'at', '2027-01-01T12:00:00Z', 'details', jsonb_build_object('test', true),
     'hash', v_init_hash
@@ -52,10 +54,10 @@ BEGIN
   END IF;
 
   v_stages := jsonb_set(v_stages, '{LBD}',
-    jsonb_build_object('status','completed','artifactHash',v_lbd_hash), true);
+    jsonb_build_object('status','completed','artifactHash',v_lbd_artifact_hash), true);
   v_event := jsonb_build_object(
     'revision', 1, 'type', 'lbd_design_bound', 'taskId', v_task,
-    'stage', 'LBD', 'status', 'completed', 'artifactHash', v_lbd_hash,
+    'stage', 'LBD', 'status', 'completed', 'artifactHash', v_lbd_artifact_hash,
     'sourceCommit', v_baseline, 'previousHash', v_init_hash,
     'at', '2027-01-01T12:01:00Z', 'details', jsonb_build_object('proposalBound', true),
     'hash', v_lbd_hash
