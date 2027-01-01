@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { executeApprovedEngineeringTask, selectHostedTestSuites } from "./hosted-engineering-executor.mjs";
 import { validateCodeTask } from "./write-policy.mjs";
+import { assertVilforgeContinuumIntegrity } from "./vilforge-continuum.mjs";
 
 const now = Date.now();
 const owner = "00000000-0000-4000-8000-000000000001";
@@ -113,6 +114,46 @@ const workspace = {
   },
   async removeWorkspaceTask({ taskId }) { return { removed: true, taskId }; }
 };
+
+test("persists CONTINUUM VIE/LBD/FORGE/validation/review gates for INFERNO R car builds", async () => {
+  const carProposal = validateCodeTask({
+    objective: "Improve the ASTRION INFERNO R body shell.",
+    files: [{
+      path: "games/astrion-racing/scripts/vilforge-continuum-fixture.gd",
+      operation: "create",
+      content: "extends RefCounted\\n"
+    }]
+  });
+  const carProposalHash = createHash("sha256").update(JSON.stringify(carProposal)).digest("hex");
+  const task = executingTask({
+    objective: "Build ASTRION INFERNO R through VILFORGE.",
+    proposal: carProposal,
+    proposalHash: carProposalHash,
+    approvals: [{
+      scope: "exact-code-task", approvedBy: owner, taskHash: carProposalHash,
+      baseRef: "feat/astrion-racing-foundation", baseSha: "a".repeat(40),
+      expiresAt: now + 60_000, consumed: true, consumedAt: new Date(now - 1000).toISOString()
+    }]
+  });
+  const store = createStore(task);
+  const result = await executeApprovedEngineeringTask({
+    stored: { snapshot: task, revision: task.revision },
+    store, workspace,
+    runTests: async ({ suite }) => ({ suite, passed: true, durationMs: 12, output: "ok", ...sandboxEvidence }),
+    baseSha: "a".repeat(40), now,
+    nonceFactory: () => "a".repeat(32)
+  });
+  const mission = result.snapshot.vilforgeContinuum;
+  assert.ok(mission, "car build must persist its CONTINUUM mission checkpoint");
+  assert.equal(assertVilforgeContinuumIntegrity(mission), true);
+  assert.equal(mission.missionId, "astrion-inferno-r");
+  assert.equal(mission.stages.LBD.status, "completed");
+  assert.equal(mission.stages.FORGE.status, "completed");
+  assert.equal(mission.stages.VALIDATION.status, "completed");
+  assert.equal(mission.stages.VIE.status, "awaiting_evidence");
+  assert.equal(mission.stages.INDEPENDENT_REVIEW.status, "awaiting_evidence");
+  assert.equal(mission.baselineCommit, "a".repeat(40));
+});
 
 test("selects only fixed repository-owned suites based on changed roots", () => {
   assert.deepEqual(selectHostedTestSuites(proposal), ["code-agent", "browser-agent"]);
