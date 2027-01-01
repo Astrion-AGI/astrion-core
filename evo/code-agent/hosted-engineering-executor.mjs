@@ -154,7 +154,7 @@ async function saveTransition(store, task, to, message, evidence, revision, at) 
     const vieEvidence = getVilforgeVIEEvidencePackage(next.evolutionaryResearchRun, { taskId: next.taskId, ownerId: next.requestedBy });
     if (vieEvidence) {
       stageUpdates.push({
-        type: "vie_visual_evidence_verified", stage: "VIE", status: "completed",
+        type: "vie_observation_package_recorded", stage: "VIE", status: vieEvidence.sourceBytesIndependentlyVerified ? "completed" : "in_progress",
         artifactHash: vieEvidence.artifactHash, sourceCommit: baseSha,
         details: vieEvidence
       });
