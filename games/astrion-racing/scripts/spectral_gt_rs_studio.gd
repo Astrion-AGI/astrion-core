@@ -322,19 +322,24 @@ func _build_inferno_signature_package() -> void:
 		_add_inferno_box("INFERNO_Carbon_Side_Skirt", Vector3(0.13, 0.16, 2.62), Vector3(side * 0.94, 0.075, 0.02), carbon)
 		_add_inferno_box("INFERNO_Red_Side_Pinstripe", Vector3(0.025, 0.022, 2.18), Vector3(side * 1.005, 0.115, 0.04), red)
 		_add_inferno_box("INFERNO_Front_Canard", Vector3(0.42, 0.045, 0.19), Vector3(side * 0.91, 0.135, -1.78), carbon)
-		for wheel_z in [-1.38, 1.38]:
-			var flare := MeshInstance3D.new()
-			flare.name = "INFERNO_Sculpted_Wheel_Arch_%s_%s" % ["L" if side < 0.0 else "R", "Front" if wheel_z < 0.0 else "Rear"]
-			flare.mesh = _make_inferno_fender_arch_mesh(wheel_z, side)
-			var body_red := StandardMaterial3D.new()
-			body_red.albedo_color = Color(0.82, 0.018, 0.038)
-			body_red.metallic = 0.38
-			body_red.roughness = 0.24
-			body_red.clearcoat_enabled = true
-			body_red.clearcoat = 0.78
-			body_red.clearcoat_roughness = 0.16
-			flare.material_override = body_red
-			inspection_root.add_child(flare)
+	for wheel_name in ["Front_Left_Tire", "Front_Right_Tire", "Rear_Left_Tire", "Rear_Right_Tire"]:
+		var tire := inspection_root.find_child(wheel_name, true, false) as Node3D
+		if tire == null:
+			continue
+		var wheel_center := inspection_root.to_local(tire.global_position)
+		var wheel_side := signf(wheel_center.x)
+		var flare := MeshInstance3D.new()
+		flare.name = "INFERNO_Sculpted_Wheel_Arch_" + wheel_name
+		flare.mesh = _make_inferno_fender_arch_mesh(wheel_center, wheel_side)
+		var body_red := StandardMaterial3D.new()
+		body_red.albedo_color = Color(0.82, 0.018, 0.038)
+		body_red.metallic = 0.38
+		body_red.roughness = 0.24
+		body_red.clearcoat_enabled = true
+		body_red.clearcoat = 0.78
+		body_red.clearcoat_roughness = 0.16
+		flare.material_override = body_red
+		inspection_root.add_child(flare)
 		if side > 0.0:
 			for vent_index in range(3):
 				_add_inferno_box("INFERNO_Rear_Haunch_Vent_%d" % vent_index, Vector3(0.018, 0.018, 0.22), Vector3(side * 1.035, 0.57, 1.02 + float(vent_index) * 0.13), carbon, Vector3(-12.0, 0.0, 0.0))
@@ -357,15 +362,16 @@ func _build_inferno_signature_package() -> void:
 		_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Endplate", Vector3(0.045, 0.22, 0.34), Vector3(side * 0.91, 0.075, 0.0), carbon)
 		_add_inferno_box_to(wing_pivot, "INFERNO_Active_Wing_Endplate_Red_Slash", Vector3(0.012, 0.11, 0.018), Vector3(side * 0.938, 0.08, -0.075), red, Vector3(-18.0, 0.0, 0.0))
 
-func _make_inferno_fender_arch_mesh(center_z: float, side: float) -> ArrayMesh:
+func _make_inferno_fender_arch_mesh(wheel_center: Vector3, side: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segments := 24
-	var inner_x := side * 0.91
-	var outer_x := side * 1.10
-	var inner_radius := 0.45
-	var outer_radius := 0.57
-	var center_y := 0.08
+	var inner_x := wheel_center.x - side * 0.10
+	var outer_x := wheel_center.x + side * 0.12
+	var inner_radius := 0.42
+	var outer_radius := 0.54
+	var center_y := wheel_center.y
+	var center_z := wheel_center.z
 	for segment_index in range(segments):
 		var a0 := PI * float(segment_index) / float(segments)
 		var a1 := PI * float(segment_index + 1) / float(segments)
