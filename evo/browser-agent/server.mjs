@@ -571,7 +571,7 @@ const server = http.createServer(async (req, res) => {
       const input = await body(req, 2_800_000);
       if (!input || typeof input !== "object" || Array.isArray(input) ||
           Object.keys(input).some(key => !["query", "targetUrl", "maxVideos", "watchSeconds", "analysisProfile", "frameEvidence"].includes(key))) {
-        throw new Error("Video research accepts query, targetUrl, maxVideos, watchSeconds and bounded frameEvidence.");
+        throw new Error("Video research accepts query, targetUrl, maxVideos, watchSeconds, analysisProfile and bounded frameEvidence.");
       }
       if (typeof (input.query ?? "") !== "string" || (input.query ?? "").length > 240 ||
           typeof (input.targetUrl ?? "") !== "string" || (input.targetUrl ?? "").length > 2048 ||
