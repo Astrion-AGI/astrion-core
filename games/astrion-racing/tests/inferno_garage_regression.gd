@@ -27,7 +27,7 @@ func _run() -> void:
 		push_error("INFERNO GARAGE REGRESSION: car is not mounted on the rotating platform")
 		quit(1)
 		return
-	if garage.get_node_or_null("Car_Studio_UI/BackToRaceButton") == null:
+	if garage.get_node_or_null("Car_Studio_UI/RaceButton") == null:
 		push_error("INFERNO GARAGE REGRESSION: RACE control is missing")
 		quit(1)
 		return
