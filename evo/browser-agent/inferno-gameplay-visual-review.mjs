@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { requestFreeVisionAnalysis } from "./video-research.mjs";
+import { evaluateInfernoObservationQuality } from "./inferno-visual-quality.mjs";
 
 const manifestPath = path.resolve(process.env.ASTRION_INFERNO_GAMEPLAY_MANIFEST ||
   "build/astrion-inferno-r-gameplay-manifest.json");
@@ -102,14 +103,9 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
           : null
       };
     });
-    const visibleFeatureTerms = ["wheel", "tire", "roof", "glass", "cabin", "hood", "bonnet", "splitter", "wing", "diffuser", "headlight", "lamp", "body", "panel", "bumper", "mirror", "fender", "arch", "side", "rear", "front", "windshield", "window", "intake", "exhaust", "grille"];
-    const specificity = observations.map(item => {
-      const text = String(item.observation || "").toLowerCase();
-      const features = visibleFeatureTerms.filter(term => new RegExp("\\b" + term + "\\b").test(text));
-      return { view: item.view, characterCount: text.length, distinctVisibleFeatures: [...new Set(features)] };
-    });
-    const observationQualityPassed = specificity.length === wantedViews.length && specificity.every(item =>
-      item.characterCount >= 70 && item.distinctVisibleFeatures.length >= 2);
+    const qualityGate = evaluateInfernoObservationQuality(observations, { requiredViews: wantedViews });
+    const specificity = qualityGate.views;
+    const observationQualityPassed = qualityGate.passed;
     const report = {
       schema: "astrion.inferno.gameplay-visual-review.v1",
       vehicle: manifest.vehicle,
@@ -125,7 +121,7 @@ if (manifest?.schema !== "astrion.inferno.gameplay-visual-inspection.v1" ||
       summary: result.analysis?.summary || null,
       observations,
       hypotheses: result.analysis?.hypotheses || [],
-      observation_quality_gate: { passed: observationQualityPassed, minimumCharactersPerView: 70, minimumDistinctVisibleFeaturesPerView: 2, views: specificity },
+      observation_quality_gate: qualityGate,
       limitations: [
         "AI observations describe synthetic game-render pixels, not a physical vehicle.",
         "Visual appearance cannot establish real aerodynamic performance, dimensions, materials, mass, stiffness or handling.",
