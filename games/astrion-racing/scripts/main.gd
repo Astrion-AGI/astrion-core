@@ -316,6 +316,10 @@ static func calculate_active_aero_deployment(vehicle_speed: float, brake_input: 
 	var braking_deployment := clampf(brake_input, 0.0, 1.0) * 0.92
 	return clampf(maxf(speed_deployment, braking_deployment), 0.0, 1.0)
 
+static func calculate_active_aero_drag_multiplier(vehicle_speed: float, brake_input: float) -> float:
+	# The deployed wing adds parasitic drag in proportion to its commanded position.
+	return 1.0 + 0.3 * calculate_active_aero_deployment(vehicle_speed, brake_input)
+
 static func calculate_brake_rotor_heat_step(current_heat: float, brake_input: float, vehicle_speed: float, delta: float) -> float:
 	if not is_finite(current_heat) or not is_finite(brake_input) or not is_finite(vehicle_speed) or not is_finite(delta) or delta <= 0.0:
 		return 0.0
@@ -4299,7 +4303,7 @@ func _step_player_physics(throttle: float, brake_input: float, steer_input: floa
 		var combined_surface_grip := wet_grip * tire_grip
 		draft_multiplier = _calculate_player_slipstream_multiplier() if throttle > 0.0 and brake_input <= 0.0 else 1.0
 		var active_aero_deployment := calculate_active_aero_deployment(speed, brake_input)
-		var active_aero_drag := 1.0 + 0.3 * clampf(brake_input, 0.0, 1.0)
+		var active_aero_drag := calculate_active_aero_drag_multiplier(speed, brake_input)
 		physics_state = BicycleDynamics.step(physics_state, {
 			"throttle": throttle * calculate_traction_control_factor(throttle, speed, lateral_velocity, drift),
 			"surface_grip": combined_surface_grip,
