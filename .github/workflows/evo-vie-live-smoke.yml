@@ -67,6 +67,7 @@ jobs:
       - name: Test live YouTube, Twitch, Vimeo and Dailymotion playback
         env:
           ASTRION_LIVE_VIDEO_TEST_URL: ${{ inputs.video_url || 'https://www.dailymotion.com/video/xa755po' }}
+          ASTRION_VIE_LECTURE_OUTPUT: ${{ runner.temp }}/vie-gt3-lecture.json
           ASTRION_VIE_ENABLE_YTDLP_FFMPEG: ${{ inputs.enable_ytdlp_ffmpeg == true && 'true' || 'false' }}
           ASTRION_ALLOW_PLATFORM_CHALLENGE_SKIP: ${{ github.event_name != 'workflow_dispatch' }}
           ASTRION_OPENROUTER_API_KEY: ""
@@ -138,3 +139,42 @@ jobs:
               exit 1
             fi
           fi
+      - name: Upload validated VIE automotive lecture
+        if: success() && github.event_name != 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: vie-automotive-lecture
+          path: ${{ runner.temp }}/vie-gt3-lecture.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Set up Godot for LBD ingestion
+        if: success() && github.event_name != 'workflow_dispatch'
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.5.2
+          use-dotnet: false
+          include-templates: false
+      - name: Prepare racing project resources
+        if: success() && github.event_name != 'workflow_dispatch'
+        working-directory: ${{ github.workspace }}
+        run: |
+          bash games/astrion-racing/scripts/prepare_sentry_sdk.sh
+          bash games/astrion-racing/scripts/prepare_cc0_assets.sh
+      - name: Import VIE lecture into local-first LBD
+        if: success() && github.event_name != 'workflow_dispatch'
+        working-directory: ${{ github.workspace }}
+        env:
+          ASTRION_VIE_LECTURE_INPUT: ${{ runner.temp }}/vie-gt3-lecture.json
+          ASTRION_LBD_OUTPUT: ${{ runner.temp }}/lbd-pending-review.jsonl
+        run: |
+          godot --headless --editor --path games/astrion-racing --quit
+          godot --headless --path games/astrion-racing --script res://tools/vie_lbd_ingest_cli.gd -- "$ASTRION_VIE_LECTURE_INPUT" "$ASTRION_LBD_OUTPUT"
+          test -s "$ASTRION_LBD_OUTPUT"
+      - name: Upload pending-review LBD records
+        if: success() && github.event_name != 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: astrion-lbd-pending-review-records
+          path: ${{ runner.temp }}/lbd-pending-review.jsonl
+          if-no-files-found: error
+          retention-days: 30
