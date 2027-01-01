@@ -162,6 +162,11 @@ func _run_regressions() -> void:
 	]:
 		var exhaust_count := _count_mesh_nodes_with_prefix(model, exhaust_prefix)
 		_assert(exhaust_count == 2, "The 360 studio must show paired INFERNO R exhaust details: " + exhaust_prefix)
+	var left_exhaust := model.get_node_or_null("ASTRIONInfernoRTitaniumExhaust_L") as MeshInstance3D
+	var right_exhaust := model.get_node_or_null("ASTRIONInfernoRTitaniumExhaust_R") as MeshInstance3D
+	_assert(left_exhaust != null and right_exhaust != null, "The studio must expose named left/right exhaust outlets.")
+	if left_exhaust != null and right_exhaust != null:
+		_assert(left_exhaust.position.x < -1.5 and right_exhaust.position.x < -1.5 and left_exhaust.position.z < 0.0 and right_exhaust.position.z > 0.0, "Studio exhaust outlets must sit at the GLB rear on opposite sides, not float beside or beneath the car.")
 	var world_environment := studio.get_node_or_null("Premium_Reflection_Environment") as WorldEnvironment
 	_assert(world_environment != null and world_environment.environment != null, "The hero studio must provide its dedicated reflection environment.")
 	_assert(world_environment.environment.background_mode == Environment.BG_SKY and world_environment.environment.sky != null, "Metallic body paint must receive a continuous studio-sky reflection field.")
