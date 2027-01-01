@@ -26,6 +26,7 @@ import { startDmpGuardianProcess } from "../security/dmp-guardian-process.mjs";
 import { createDmpControlBridge } from "./dmp-control-bridge.mjs";
 import { createMissionBWorkstreamDescriptors } from "./dmp-mission-b-workstreams.mjs";
 import { evaluateNextContinuumChallenge } from "../code-agent/continuum-challenge.mjs";
+import { createContinuumExecutionClock } from "../code-agent/continuum-execution-clock.mjs";
 import { runVilforgeQuadra } from "../code-agent/vilforge-quadra.mjs";
 
 const APP = path.dirname(new URL(import.meta.url).pathname);
@@ -649,6 +650,7 @@ async function execute(row) {
 
 console.log("ASTRION E.V.O. bounded hosted control worker started.");
 const workerStartedAt = Date.now();
+const continuumExecutionClock = createContinuumExecutionClock();
 async function recordContinuumEvent(eventType, details) {
   return request("rpc/evo_record_continuum_event", {
     p_run_id: continuumRunId,
@@ -730,7 +732,7 @@ async function startContinuumLedger() {
       runnerCostMeasured: false,
       providerSpendMeasured: false,
       activeExecutionTimeMeasured: false,
-      activeExecutionMeasurement: "not instrumented; durationMs is wall-clock process time",
+      activeExecutionMeasurement: "Final active time is measured around explicitly instrumented awaited operations; idle polling and sleeps are excluded.",
       maxRuntimeMs: MAX_RUNTIME_MS,
       codespaceWakeAttempted: false,
       paidFallbackAuthorized: false,
@@ -747,7 +749,7 @@ async function startContinuumLedger() {
     console.error("ASTRION CONTINUUM ledger unavailable; session continuity is unverified:", String(error?.message || error).slice(0, 220));
   }
 }
-await startContinuumLedger();
+await continuumExecutionClock.measure("session_startup", () => startContinuumLedger());
 healthCycleStartedAt = workerStartedAt;
 await writeHealthHeartbeat();
 const heartbeatTimer = setInterval(() => {
@@ -785,7 +787,7 @@ try {
           activeLeases = 1;
           await writeHealthHeartbeat();
           try {
-            const engineeringResult = await processOneHostedEngineeringTask();
+            const engineeringResult = await continuumExecutionClock.measure("hosted_engineering", () => processOneHostedEngineeringTask());
             if (engineeringResult.processed) {
               continuumMetrics.hostedEngineeringTasksProcessed += 1;
               if (engineeringResult.status === "ready_for_review") continuumMetrics.hostedEngineeringVerified += 1;
@@ -803,7 +805,7 @@ try {
         if (dmpBackgroundBridge && Date.now() - lastDmpCycleAt >= 60_000) {
           lastDmpCycleAt = Date.now();
           try {
-            const dmpResult = await dmpBackgroundBridge.runActive({ maxSprintsPerCycle: 3 });
+            const dmpResult = await continuumExecutionClock.measure("dmp_recovery", () => dmpBackgroundBridge.runActive({ maxSprintsPerCycle: 3 }));
             if (dmpResult.processed) {
               continuumMetrics.dmpSprintsProcessed += dmpResult.processed;
               console.log("ASTRION DMP resumed " + dmpResult.processed + " active sprint(s).");
@@ -827,7 +829,7 @@ try {
         try {
           activeLeases = 1;
           await writeHealthHeartbeat();
-          const result = await execute(row);
+          const result = await continuumExecutionClock.measure("control_command", () => execute(row));
           const completed = await request("rpc/evo_complete_command", { p_id: row.id, p_result: result, p_error: null, p_retryable: false });
           if (completed !== true) console.error("E.V.O. command completion was rejected; the lease may have expired or been recovered.");
           continuumMetrics.commandsCompleted += completed === true ? 1 : 0;
@@ -837,7 +839,7 @@ try {
           if (dmpBackgroundBridge && Date.now() - lastDmpCycleAt >= 60_000) {
             lastDmpCycleAt = Date.now();
             try {
-              const dmpResult = await dmpBackgroundBridge.runActive({ maxSprintsPerCycle: 3 });
+              const dmpResult = await continuumExecutionClock.measure("dmp_recovery", () => dmpBackgroundBridge.runActive({ maxSprintsPerCycle: 3 }));
               if (dmpResult.processed) {
                 continuumMetrics.dmpSprintsProcessed += dmpResult.processed;
                 console.log("ASTRION DMP resumed " + dmpResult.processed + " active sprint(s).");
@@ -870,6 +872,7 @@ try {
   workerRunError = error;
   throw error;
 } finally {
+  const activeExecution = continuumExecutionClock.snapshot();
   if (continuumSessionStarted) {
     try {
       await recordContinuumEvent(workerRunError ? "interrupted" : "completed", {
@@ -896,7 +899,11 @@ try {
           runnerCostMeasured: false,
           providerSpendMeasured: false,
           usageQuotaRemainingKnown: false,
-          activeExecutionTimeMeasured: false
+          activeExecutionTimeMeasured: activeExecution.activeExecutionTimeMeasured,
+          activeExecutionTimeMs: activeExecution.activeExecutionTimeMs,
+          activeExecutionOperationCount: activeExecution.operationCount,
+          activeExecutionMeasurement: activeExecution.method,
+          activeExecutionBreakdown: activeExecution.breakdown
         },
         metrics: { ...continuumMetrics },
         nextChallengeGate: continuumChallengeReadiness,
