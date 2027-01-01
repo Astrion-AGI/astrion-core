@@ -3,6 +3,7 @@ import { executeApprovedEngineeringTask } from "./hosted-engineering-executor.mj
 import { transitionEngineeringTask } from "./engineering-orchestrator.mjs";
 import { startEngineeringTaskHeartbeat } from "./engineering-lease.mjs";
 import { assessEngineeringRecovery } from "./recovery-supervisor.mjs";
+import { isVilforgeEngineeringTask } from "./vilforge-continuum.mjs";
 
 const REPOSITORY = "Astrion-AGI/astrion-core";
 const EXECUTOR_ACTOR = "evo-hosted-worker";
@@ -24,6 +25,7 @@ export async function processOneLeasedEngineeringTask({
   workspace,
   runTests,
   resolveBaseSha,
+  missionStore = null,
   startHeartbeat = startEngineeringTaskHeartbeat,
   executeTask = executeApprovedEngineeringTask,
   assessRecovery = assessEngineeringRecovery,
@@ -135,8 +137,31 @@ export async function processOneLeasedEngineeringTask({
     };
   }
 
+  if (isVilforgeEngineeringTask(stored.snapshot)) {
+    let missionReady = false;
+    try { missionReady = Boolean(missionStore && await missionStore.probe()); }
+    catch (error) { onWarning("vilforge_mission_store_unavailable", taskId, String(error?.message || error).slice(0, 180)); }
+    if (!missionReady) {
+      const blocked = transitionEngineeringTask(stored.snapshot, {
+        to: "blocked",
+        actor: "evo-vilforge-continuum-guard",
+        message: "VILFORGE execution is blocked because the canonical CONTINUUM vehicle mission ledger is unavailable or its migration is not verified. No workspace write was attempted."
+      });
+      const saved = await store.save(blocked, stored.revision, { workerId, leaseToken: claim.lease_token });
+      const released = await store.release(taskId, workerId, claim.lease_token);
+      return {
+        processed: true, taskId, status: "blocked",
+        snapshot: saved?.snapshot || blocked,
+        revision: saved?.revision ?? blocked.revision,
+        leaseReleased: released === true,
+        blockedBy: "vilforge_continuum_mission_store"
+      };
+    }
+  }
+
   const leasedStore = {
-    save: (snapshot, expectedRevision) => store.save(snapshot, expectedRevision, { workerId, leaseToken: claim.lease_token })
+    save: (snapshot, expectedRevision) => store.save(snapshot, expectedRevision, { workerId, leaseToken: claim.lease_token }),
+    missionStore
   };
   const leaseController = new AbortController();
   const leaseLost = reason => {
@@ -202,6 +227,7 @@ export async function processOneLeasedEngineeringTask({
       const execution = await executeTask({
         stored,
         store: leasedStore,
+        missionStore,
         workspace: guardedWorkspace,
         runTests: guardedRunTests,
         baseSha,
