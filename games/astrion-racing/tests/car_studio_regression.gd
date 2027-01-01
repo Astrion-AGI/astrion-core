@@ -170,6 +170,10 @@ func _run_regressions() -> void:
 	var world_environment := studio.get_node_or_null("Premium_Reflection_Environment") as WorldEnvironment
 	_assert(world_environment != null and world_environment.environment != null, "The hero studio must provide its dedicated reflection environment.")
 	_assert(world_environment.environment.background_mode == Environment.BG_SKY and world_environment.environment.sky != null, "Metallic body paint must receive a continuous studio-sky reflection field.")
+	_assert(world_environment.environment.ambient_light_energy >= 2.1 and world_environment.environment.tonemap_exposure >= 1.1, "The mobile studio must preserve enough neutral fill to keep red body panels readable.")
+	var neutral_body_fill := studio.get_node_or_null("Neutral_Body_Fill") as OmniLight3D
+	var upper_side_fill := studio.get_node_or_null("Upper_Side_Fill") as OmniLight3D
+	_assert(neutral_body_fill != null and neutral_body_fill.light_energy >= 3.0 and upper_side_fill != null and upper_side_fill.light_energy >= 2.4, "The 360 studio must illuminate the body from camera-side and upper-side fill positions.")
 	var body_shell := model.find_child("BODY_Shell_Hero", true, false) as MeshInstance3D
 	var body_material := body_shell.get_active_material(0) as StandardMaterial3D if body_shell != null else null
 	_assert(body_material != null and body_material.albedo_color.r >= 0.88 and body_material.albedo_color.g < 0.03 and body_material.albedo_color.r > body_material.albedo_color.g * 8.0 and body_material.metallic >= 0.45 and body_material.metallic <= 0.51 and body_material.roughness >= 0.23 and body_material.roughness <= 0.27 and body_material.clearcoat >= 0.88 and body_material.clearcoat <= 0.96, "The 360 studio must match the playable INFERNO R's red pigment, metallic response and clearcoat.")
