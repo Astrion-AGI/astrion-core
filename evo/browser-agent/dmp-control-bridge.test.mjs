@@ -5,6 +5,7 @@ import { createAstrionRuntimeCapabilityRegistry } from "../code-agent/astrion-ag
 import { transitionEngineeringTask, recordEngineeringApproval, consumeEngineeringApproval } from "../code-agent/engineering-orchestrator.mjs";
 import { reviewDmpTaskCompletion } from "../security/dmp-guardian.mjs";
 import { createVilforgeSpecialistWorkstreams } from "../code-agent/vilforge-specialist-team.mjs";
+import { createMissionBWorkstreamDescriptors } from "./dmp-mission-b-workstreams.mjs";
 
 const owner = "00000000-0000-4000-8000-000000000001";
 const descriptor = (prefix, objective, overrides = {}) => ({
@@ -138,6 +139,36 @@ test("runs four independently tracked Mission-B workstreams alongside founder de
   }
   const persisted = await sprintStore.get("dmp-four-workstreams-001", owner);
   assert.equal(persisted.snapshot.maxConcurrency, 5);
+});
+
+
+test("persists the full fourteen-system Mission-B portfolio while preserving reserved INFERNO R delivery", async () => {
+  const { bridge } = fixture();
+  const workstreams = createMissionBWorkstreamDescriptors({ sprintId: "dmp-astrion-wide-portfolio-001" });
+  const result = await bridge.start({
+    sprintId: "dmp-astrion-wide-portfolio-001",
+    founderMissionId: "dmp-astrion-wide-founder-001",
+    agentImprovementMissionId: "dmp-astrion-wide-agent-001",
+    founder: descriptor("founder-wide-portfolio", "Continue the active INFERNO R delivery mission.", {
+      paths: ["evo/code-agent/continuum-challenge.mjs"]
+    }),
+    agentImprovements: workstreams,
+    maxConcurrency: 16
+  });
+  assert.equal(result.result.claimed, 5);
+  const status = await bridge.status("dmp-astrion-wide-portfolio-001");
+  assert.equal(status.tasks.length, 15);
+  const founderTasks = status.tasks.filter(task => task.track === "founder_delivery");
+  const improvementTasks = status.tasks.filter(task => task.track === "agent_improvement");
+  assert.equal(founderTasks.length, 1);
+  assert.equal(improvementTasks.length, 14);
+  assert.equal(status.tasks.filter(task => task.status === "checkpointed").length, result.result.claimed);
+  assert.equal(status.tasks.filter(task => task.status === "queued").length, 10);
+  assert.deepEqual(
+    improvementTasks.map(task => task.workstreamKey).sort(),
+    workstreams.map(task => task.workstreamKey).sort()
+  );
+  assert.ok(improvementTasks.every(task => task.agentRole === "EVO"));
 });
 
 test("Mission-B handlers reject a workstream that exceeds its registered path and suite scope", async () => {

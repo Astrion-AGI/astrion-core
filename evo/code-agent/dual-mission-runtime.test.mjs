@@ -319,6 +319,40 @@ test("DMP factory persists four distinct Mission-B tasks and reserves founder ca
   assert.equal(claimed.claimed.length, 5);
 });
 
+
+test("DMP factory schedules a fourteen-workstream ASTRION portfolio without consuming founder capacity", () => {
+  const registry = createCapabilityRegistry([
+    { role: "EVO", implemented: true, runnable: true, entrypoint: "evo/code-agent/engineering-orchestrator.mjs" }
+  ]);
+  const workstreams = Array.from({ length: 14 }, (_, index) => ({
+    taskId: "mission-b-portfolio-" + String(index).padStart(2, "0"),
+    objective: "Improve registered ASTRION subsystem " + index + ".",
+    kind: "engineering_task",
+    payload: { domain: "engineering" },
+    resourceClaims: ["evo/portfolio/subsystem-" + index + ".mjs"]
+  }));
+  const result = createDmpSprintFromFounderTask({
+    sprintId: "dmp-astrion-portfolio-001",
+    ownerId: "00000000-0000-4000-8000-000000000001",
+    founderMission: { missionId: "founder-astrion-portfolio", tasks: [{ taskId: "founder-astrion-portfolio-task", objective: "Continue INFERNO R delivery." }] },
+    registry,
+    agentImprovementMissionId: "agent-astrion-portfolio",
+    agentImprovementTaskId: "legacy-unused-portfolio",
+    agentImprovementObjective: "legacy unused portfolio objective",
+    agentImprovementTasks: workstreams,
+    maxConcurrency: 16
+  });
+  assert.equal(result.sprint.tasks.length, 15);
+  const first = claimRunnableTasks(result.sprint, { workerId: "portfolio-worker-1", now: at, leaseMs: 10_000, maxClaims: 8 });
+  assert.equal(first.claimed.length, 8);
+  assert.equal(first.claimed.filter(task => task.track === "founder_delivery").length, 1);
+  assert.equal(first.claimed.filter(task => task.track === "agent_improvement").length, 7);
+  const second = claimRunnableTasks(first.sprint, { workerId: "portfolio-worker-2", now: at + 1, leaseMs: 10_000, maxClaims: 8 });
+  assert.equal(second.claimed.length, 7);
+  assert.ok(second.claimed.every(task => task.track === "agent_improvement"));
+  assert.equal(second.sprint.tasks.filter(task => task.status === "leased").length, 15);
+});
+
 test("deferred checkpoint waits for its retryAfter without spinning or consuming capacity", () => {
   const first = claimRunnableTasks(sprint(), { workerId: "defer-worker", now: at, leaseMs: 120_000 });
   const maintenance = first.claimed.find(item => item.track === "agent_improvement");
