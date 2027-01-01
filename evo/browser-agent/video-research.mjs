@@ -607,11 +607,13 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
   if (guarded.decision !== "allow_untrusted_data" || typeof guarded.content !== "string") {
     return { status: "blocked_by_guardian", analysis: null, message: "The ASTRION Guardian blocked the local vision-analysis prompt." };
   }
-  const images = frames.map(frame => String(frame.dataUrl).slice(String(frame.dataUrl).indexOf(",") + 1));
+  // Match the one-frame sampling contract used by the Groq adapter and the lecture mapper.
+  const selectedFrames = frames.slice(0, 1);
+  const images = selectedFrames.map(frame => String(frame.dataUrl).slice(String(frame.dataUrl).indexOf(",") + 1));
   if (images.some(image => !/^[A-Za-z0-9+/=]+$/.test(image))) {
     return { status: "invalid_frame", analysis: null, message: "A local vision frame was not valid base64 image data." };
   }
-  const evidence = frames.map((frame, index) => {
+  const evidence = selectedFrames.map((frame, index) => {
     const timestamp = Number.isFinite(frame.timeSeconds) ? frame.timeSeconds.toFixed(2) + "s" : "unknown time";
     const fingerprint = /^[a-f0-9]{64}$/i.test(String(frame.sha256 || "")) ? frame.sha256 : "not available";
     return "Frame " + (index + 1) + ": " + String(frame.videoTitle || "Video").slice(0, 100) +
@@ -645,7 +647,29 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
   try { payload = await response.json(); } catch {
     return { status: "invalid_model_output", analysis: null, message: "Local Ollama returned unreadable JSON." };
   }
-  const analysis = normalizeGameplayAnalysis(payload?.message?.content || "");
+  const automotiveMode = String(prompt || "").includes("ASTRION AUTOMOTIVE VIDEO ANALYSIS");
+  let rawAnalysis = payload?.message?.content || "";
+  if (typeof rawAnalysis === "string") {
+    try { rawAnalysis = JSON.parse(rawAnalysis); } catch {
+      return { status: "invalid_model_output", analysis: null, message: "Local Ollama returned invalid JSON." };
+    }
+  }
+  if (rawAnalysis && typeof rawAnalysis === "object" && !Array.isArray(rawAnalysis)) {
+    if (!Array.isArray(rawAnalysis.visualObservationFrameIndexes) || rawAnalysis.visualObservationFrameIndexes.length === 0) {
+      rawAnalysis.visualObservationFrameIndexes = [0];
+    }
+    if (automotiveMode && Array.isArray(rawAnalysis.automotiveObservations) && rawAnalysis.automotiveObservations.length > 0) {
+      const sourceFrame = selectedFrames[0];
+      rawAnalysis.automotiveObservations = rawAnalysis.automotiveObservations.map(observation => ({
+        ...observation,
+        // The adapter supplied exactly one image, so this provenance mapping is deterministic,
+        // not a model-generated or guessed timestamp/hash.
+        frameTimestampSeconds: sourceFrame.timeSeconds,
+        frameSha256: sourceFrame.sha256
+      }));
+    }
+  }
+  const analysis = normalizeGameplayAnalysis(rawAnalysis);
   return analysis
     ? { status: "analyzed", analysis, model, provider: "ollama_local", mode: "frames_only_ollama", originalProviderStatus: originalStatus }
     : { status: "invalid_model_output", analysis: null, message: "Local Ollama returned no valid structured video analysis." };
