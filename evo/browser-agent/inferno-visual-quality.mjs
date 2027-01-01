@@ -51,7 +51,7 @@ const VIEW_REQUIREMENTS = Object.freeze({
 
 export function evaluateInfernoObservationQuality(observations, options = {}) {
   const requiredViews = options.requiredViews || INFERNO_VIE_REQUIRED_VIEWS;
-  const minimumCharacters = options.minimumCharacters ?? 70;
+  const minimumCharacters = options.minimumCharacters ?? 50;
   const minimumDistinctFeatures = options.minimumDistinctFeatures ?? 2;
   const byView = new Map((Array.isArray(observations) ? observations : [])
     .map(item => [item?.view, item]));
