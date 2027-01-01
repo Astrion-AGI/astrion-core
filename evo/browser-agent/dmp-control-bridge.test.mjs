@@ -450,7 +450,7 @@ test("DMP routes the four VILFORGE specialist workstreams through exact register
   assert.equal(result.result.claimed, 5);
   const status = await bridge.status("dmp-vilforge-team-001");
   assert.equal(status.tasks.filter(task => task.track === "agent_improvement").length, 4);
-  assert.ok(status.tasks.filter(task => task.track === "agent_improvement").every(task => task.status === "checkpointed"));
+  assert.ok(status.tasks.filter(task => task.track === "agent_improvement").every(task => task.status === "checkpointed"), JSON.stringify(status.tasks.map(task => ({ taskId: task.taskId, workstreamKey: task.workstreamKey, status: task.status, checkpoint: task.checkpoint }))));
   assert.deepEqual(
     status.tasks.filter(task => task.track === "agent_improvement").map(task => task.workstreamKey).sort(),
     workstreams.map(task => task.workstreamKey).sort()
