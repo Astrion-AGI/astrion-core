@@ -170,9 +170,42 @@ func _run_regressions() -> void:
 	var world_environment := studio.get_node_or_null("Premium_Reflection_Environment") as WorldEnvironment
 	_assert(world_environment != null and world_environment.environment != null, "The hero studio must provide its dedicated reflection environment.")
 	_assert(world_environment.environment.background_mode == Environment.BG_SKY and world_environment.environment.sky != null, "Metallic body paint must receive a continuous studio-sky reflection field.")
+	_assert(world_environment.environment.ambient_light_energy >= 2.1 and world_environment.environment.tonemap_exposure >= 1.1, "The mobile studio must preserve enough neutral fill to keep red body panels readable.")
+	var neutral_body_fill := studio.get_node_or_null("Neutral_Body_Fill") as OmniLight3D
+	var upper_side_fill := studio.get_node_or_null("Upper_Side_Fill") as OmniLight3D
+	_assert(neutral_body_fill != null and neutral_body_fill.light_energy >= 3.0 and upper_side_fill != null and upper_side_fill.light_energy >= 2.4, "The 360 studio must illuminate the body from camera-side and upper-side fill positions.")
 	var body_shell := model.find_child("BODY_Shell_Hero", true, false) as MeshInstance3D
 	var body_material := body_shell.get_active_material(0) as StandardMaterial3D if body_shell != null else null
-	_assert(body_material != null and body_material.albedo_color.r >= 0.78 and body_material.albedo_color.r > body_material.albedo_color.g * 8.0 and body_material.metallic >= 0.3 and body_material.metallic <= 0.45 and body_material.roughness >= 0.2 and body_material.roughness <= 0.26 and body_material.clearcoat >= 0.6 and body_material.clearcoat <= 0.72, "Inferno Red body paint must stay bright red with controlled metallic and clearcoat highlights.")
+	_assert(body_material != null and body_material.albedo_color.r >= 0.88 and body_material.albedo_color.g < 0.03 and body_material.albedo_color.r > body_material.albedo_color.g * 8.0 and body_material.metallic >= 0.45 and body_material.metallic <= 0.51 and body_material.roughness >= 0.23 and body_material.roughness <= 0.27 and body_material.clearcoat >= 0.88 and body_material.clearcoat <= 0.96, "The 360 studio must match the playable INFERNO R's red pigment, metallic response and clearcoat.")
+	var refined_body := body_shell.mesh as ArrayMesh if body_shell != null else null
+	_assert(refined_body != null, "The studio hero shell must use the shared refined ArrayMesh.")
+	var body_triangle_count := 0
+	var degenerate_body_triangle_count := 0
+	var body_signed_volume := 0.0
+	if refined_body != null:
+		for surface_index in range(refined_body.get_surface_count()):
+			var body_arrays := refined_body.surface_get_arrays(surface_index)
+			var body_vertices: PackedVector3Array = body_arrays[Mesh.ARRAY_VERTEX]
+			var body_indices: PackedInt32Array = body_arrays[Mesh.ARRAY_INDEX]
+			var body_normals: PackedVector3Array = body_arrays[Mesh.ARRAY_NORMAL]
+			_assert(body_indices.size() >= 12 and body_indices.size() % 12 == 0, "Studio shell surfaces must contain four triangles per source face after subdivision.")
+			_assert(body_normals.size() == body_vertices.size(), "Studio shell normals must be rebuilt for every refined vertex.")
+			for triangle_offset in range(0, body_indices.size(), 3):
+				var ia := body_indices[triangle_offset]
+				var ib := body_indices[triangle_offset + 1]
+				var ic := body_indices[triangle_offset + 2]
+				if ia < 0 or ib < 0 or ic < 0 or ia >= body_vertices.size() or ib >= body_vertices.size() or ic >= body_vertices.size():
+					degenerate_body_triangle_count += 1
+					continue
+				var a := body_vertices[ia]
+				var b := body_vertices[ib]
+				var c := body_vertices[ic]
+				body_signed_volume += a.dot(b.cross(c)) / 6.0
+				if (b - a).cross(c - a).length_squared() <= 0.000000000001:
+					degenerate_body_triangle_count += 1
+				body_triangle_count += 1
+	_assert(body_triangle_count > 0 and degenerate_body_triangle_count == 0, "The studio shell must retain renderable, non-degenerate subdivided body geometry.")
+	_assert(body_signed_volume > 0.0, "The INFERNO R body shell must have outward-facing triangle winding so exterior lighting and back-face visibility are correct.")
 	var hood_vent := model.find_child("Hood_Vent_L_1", true, false) as MeshInstance3D
 	var splitter := model.find_child("Front_Splitter", true, false) as MeshInstance3D
 	_assert(hood_vent != null and hood_vent.material_override is StandardMaterial3D and (hood_vent.material_override as StandardMaterial3D).metallic <= 0.3, "Hood vents must use a dark, low-glare carbon finish.")

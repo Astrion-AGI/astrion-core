@@ -3,6 +3,7 @@ extends Node3D
 ## Interactive, mobile-friendly inspection studio for the ASTRION Spectral GT RS.
 ## Drag to orbit, use the mouse wheel to zoom, and use the on-screen controls.
 
+const InfernoVehicleRefinement = preload("res://scripts/inferno_vehicle_refinement.gd")
 const MODEL_PART_COUNT := 6
 const MODEL_PART_PREFIX := "res://assets/vehicles/spectral_gt_rs_game_ready.part"
 const MODEL_PART_SUFFIX := ".b64"
@@ -77,11 +78,11 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = studio_sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 1.9
+	environment.ambient_light_energy = 2.2
 	environment.ambient_light_sky_contribution = 1.0
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 1.06
+	environment.tonemap_exposure = 1.16
 	environment.tonemap_white = 6.0
 	world.environment = environment
 	add_child(world)
@@ -119,6 +120,10 @@ func _build_environment() -> void:
 	_add_area_light("Warm_Fill", Vector3(3.5, 2.2, 3.2), Color(1.0, 0.28, 0.22), 2.0, 8.0)
 	_add_area_light("Front_Fill", Vector3(-3.2, 2.0, 2.4), Color(1.0, 0.34, 0.28), 1.62, 7.5)
 	_add_area_light("Roof_Softbox", Vector3(0.0, 5.0, 0.0), Color(0.78, 0.84, 0.94), 1.58, 9.0)
+	# A neutral camera-side fill keeps the red body panels readable from
+	# front, side and rear presets on phone displays without relying on GI.
+	_add_area_light("Neutral_Body_Fill", Vector3(0.0, 3.4, 5.0), Color(1.0, 0.88, 0.82), 3.2, 11.0)
+	_add_area_light("Upper_Side_Fill", Vector3(4.5, 2.8, -1.0), Color(0.82, 0.88, 1.0), 2.6, 10.0)
 
 func _add_reflection_softbox(panel_name: String, at: Vector3, panel_size: Vector2, tint: Color, energy: float, rotation_degrees: Vector3) -> void:
 	var panel := MeshInstance3D.new()
@@ -220,60 +225,6 @@ func _load_vehicle_model() -> Node3D:
 		return null
 	return document.generate_scene(state) as Node3D
 
-func _sculpt_studio_body_surfaces(model: Node3D) -> void:
-	# Reshape the actual shell geometry: a tapered low nose, tighter tail,
-	# narrower upper shoulders and fuller wheel-arch haunches. Source GLB
-	# longitudinal axis is +X; these coordinates are shared with the studio.
-	for node_name in ["BODY_Shell_Hero", "CABIN_Roof_Shell"]:
-		var body_part := model.find_child(node_name, true, false) as MeshInstance3D
-		if body_part == null or body_part.mesh == null:
-			continue
-		var source_mesh := body_part.mesh
-		var sculpted_mesh := ArrayMesh.new()
-		for surface_index in range(source_mesh.get_surface_count()):
-			var arrays := source_mesh.surface_get_arrays(surface_index)
-			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			if vertices.is_empty():
-				continue
-			var sculpted := PackedVector3Array()
-			sculpted.resize(vertices.size())
-			for vertex_index in range(vertices.size()):
-				var point := vertices[vertex_index]
-				var longitudinal := clampf((absf(point.x) - 0.48) / 1.98, 0.0, 1.0)
-				var taper := longitudinal * longitudinal * (3.0 - 2.0 * longitudinal)
-				var end_taper := 0.19 if point.x > 0.0 else 0.115
-				var width_factor := 1.0 - end_taper * taper
-				var front_haunch := exp(-pow((point.x - 1.34) / 0.38, 2.0))
-				var rear_haunch := exp(-pow((point.x + 1.34) / 0.42, 2.0))
-				width_factor += 0.075 * front_haunch + 0.085 * rear_haunch
-				var upper_ratio := clampf((point.y - 0.62) / 0.78, 0.0, 1.0)
-				width_factor *= 1.0 - 0.075 * upper_ratio * upper_ratio
-				point.z *= width_factor
-				if node_name == "BODY_Shell_Hero":
-					var nose_drop := 0.065 * smoothstep(0.78, 2.42, point.x)
-					var tail_drop := 0.025 * smoothstep(0.85, 2.42, -point.x)
-					point.y -= (nose_drop + tail_drop) * clampf((point.y - 0.64) / 0.30, 0.0, 1.0)
-				else:
-					point.y -= 0.035 * clampf((point.y - 1.12) / 0.31, 0.0, 1.0)
-				sculpted[vertex_index] = point
-			arrays[Mesh.ARRAY_VERTEX] = sculpted
-			# Vertex deformation invalidates the GLB's original normals. Rebuild
-			# smooth normals from the sculpted positions to prevent black facets
-			# and lighting seams across the hood, shoulders, and roof.
-			arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array()
-			arrays[Mesh.ARRAY_TANGENT] = PackedFloat32Array()
-			var rebuilt_surface := SurfaceTool.new()
-			rebuilt_surface.create_from_arrays(arrays, source_mesh.surface_get_primitive_type(surface_index))
-			rebuilt_surface.generate_normals()
-			var rebuilt_mesh := rebuilt_surface.commit()
-			var rebuilt_arrays := rebuilt_mesh.surface_get_arrays(0)
-			sculpted_mesh.add_surface_from_arrays(source_mesh.surface_get_primitive_type(surface_index), rebuilt_arrays)
-			var source_material := source_mesh.surface_get_material(surface_index)
-			if source_material != null:
-				sculpted_mesh.surface_set_material(sculpted_mesh.get_surface_count() - 1, source_material)
-		if sculpted_mesh.get_surface_count() > 0:
-			body_part.mesh = sculpted_mesh
-
 func _build_car() -> void:
 	inspection_root = Node3D.new()
 	inspection_root.name = "ASTRION_INFERNO_R_360"
@@ -283,7 +234,9 @@ func _build_car() -> void:
 		return
 	model.name = "Spectral_GT_RS_Model"
 	model.rotation.y = PI * 0.5
-	_sculpt_studio_body_surfaces(model)
+	InfernoVehicleRefinement.sculpt_body_surfaces(model)
+	InfernoVehicleRefinement.refine_body_geometry(model)
+	InfernoVehicleRefinement.smooth_body_surfaces(model)
 	inspection_root.add_child(model)
 	_tune_paint(model)
 	_tune_signature_details(model)
@@ -382,12 +335,12 @@ func _tune_paint(model: Node3D) -> void:
 				# The renderer smoke capture showed the old finish reading almost black
 				# at phone scale. Raise red pigment and reduce metallic absorption so
 				# the signature finish remains unmistakably red without clipped glints.
-				tuned.albedo_color = Color(0.82, 0.018, 0.038, material.albedo_color.a)
-				tuned.metallic = 0.42
-				tuned.roughness = 0.23
+				tuned.albedo_color = Color(0.9, 0.025, 0.052, material.albedo_color.a)
+				tuned.metallic = 0.48
+				tuned.roughness = 0.25
 				tuned.clearcoat_enabled = true
-				tuned.clearcoat = 0.68
-				tuned.clearcoat_roughness = 0.2
+				tuned.clearcoat = 0.92
+				tuned.clearcoat_roughness = 0.14
 				tuned.metallic_specular = 0.5
 				tuned.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_DISABLED
 				mesh_instance.set_surface_override_material(surface_index, tuned)

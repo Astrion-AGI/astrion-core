@@ -18,6 +18,10 @@ static func default_parameters() -> Dictionary:
 		"max_engine_force": 8500.0,
 		"max_brake_force": 15000.0,
 		"drag_coefficient": 0.42,
+		"aero_downforce_coefficient": 1.15,
+		"aero_reference_area": 1.9,
+		"aero_front_balance": 0.42,
+		"air_density": 1.225,
 		"max_speed": 75.0,
 		"max_steering_angle": 0.48,
 		"high_speed_steering_scale": 0.42,
@@ -34,7 +38,16 @@ static func default_state() -> Dictionary:
 		"position": Vector2.ZERO
 	}
 
-static func calculate_tire_forces(state: Dictionary, steering_angle: float, parameters: Dictionary, drift: bool = false, drive_force: float = 0.0, braking_force: float = 0.0, surface_grip: float = 1.0) -> Dictionary:
+static func calculate_aero_downforce(vehicle_speed: float, deployment: float, parameters: Dictionary) -> float:
+	if not is_finite(vehicle_speed) or not is_finite(deployment):
+		return 0.0
+	var speed := absf(vehicle_speed)
+	var air_density: float = maxf(float(parameters.get("air_density", 1.225)), 0.0)
+	var lift_coefficient: float = maxf(float(parameters.get("aero_downforce_coefficient", 1.15)), 0.0)
+	var reference_area: float = maxf(float(parameters.get("aero_reference_area", 1.9)), 0.0)
+	return 0.5 * air_density * lift_coefficient * reference_area * speed * speed * clampf(deployment, 0.0, 1.0)
+
+static func calculate_tire_forces(state: Dictionary, steering_angle: float, parameters: Dictionary, drift: bool = false, drive_force: float = 0.0, braking_force: float = 0.0, surface_grip: float = 1.0, aero_deployment: float = 0.0) -> Dictionary:
 	var mass: float = parameters["mass"]
 	var wheelbase: float = parameters["wheelbase"]
 	var front_axle: float = parameters["front_axle"]
@@ -44,8 +57,11 @@ static func calculate_tire_forces(state: Dictionary, steering_angle: float, para
 	var yaw_rate: float = state["yaw_rate"]
 	var safe_speed: float = maxf(absf(longitudinal_speed), 1.0)
 
-	var front_normal_load: float = mass * GRAVITY * rear_axle / wheelbase
-	var rear_normal_load: float = mass * GRAVITY * front_axle / wheelbase
+	var total_static_load: float = mass * GRAVITY
+	var aero_downforce := calculate_aero_downforce(longitudinal_speed, aero_deployment, parameters)
+	var front_aero_balance: float = clampf(float(parameters.get("aero_front_balance", 0.42)), 0.0, 1.0)
+	var front_normal_load: float = total_static_load * rear_axle / wheelbase + aero_downforce * front_aero_balance
+	var rear_normal_load: float = total_static_load * front_axle / wheelbase + aero_downforce * (1.0 - front_aero_balance)
 	var friction: float = parameters["friction_coefficient"] * clampf(surface_grip, 0.55, 1.0)
 	var rear_grip_factor: float = parameters["drift_rear_grip"] if drift else 1.0
 	# Each axle shares one friction circle between lateral cornering and longitudinal drive/braking.
@@ -98,7 +114,8 @@ static func step(state: Dictionary, controls: Dictionary, parameters: Dictionary
 	var drive_force: float = throttle * parameters["max_engine_force"]
 	# Wet tires have less longitudinal braking capacity as well as less cornering grip.
 	var braking_force: float = brake * parameters["max_brake_force"] * surface_grip
-	var tire_forces: Dictionary = calculate_tire_forces(state, steering_angle, parameters, drift, drive_force, braking_force, surface_grip)
+	var aero_deployment: float = clampf(controls.get("aero_deployment", 0.0), 0.0, 1.0)
+	var tire_forces: Dictionary = calculate_tire_forces(state, steering_angle, parameters, drift, drive_force, braking_force, surface_grip, aero_deployment)
 	var front_force: float = tire_forces["front_force"]
 	var rear_force: float = tire_forces["rear_force"]
 	var brake_direction: float = signf(longitudinal_speed) if absf(longitudinal_speed) > 0.1 else 0.0
