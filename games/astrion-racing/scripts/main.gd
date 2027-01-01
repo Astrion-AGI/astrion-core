@@ -4140,20 +4140,22 @@ static func resolve_auto_quality_for_platform(is_android: bool) -> int:
 	# Android starts on Balanced; Performance remains selectable if profiling needs it.
 	return 2
 
+static func should_enable_directional_shadows(is_android: bool, is_desktop_forward: bool, selected_profile: int) -> bool:
+	# Directional shadows are reserved for desktop Forward+; Android and compatibility rendering stay shadowless.
+	return not is_android and is_desktop_forward and selected_profile >= 2
+
 func _resolve_auto_quality() -> int:
 	return resolve_auto_quality_for_platform(OS.get_name() == "Android")
 
 func _apply_quality(profile: int) -> void:
-	# Tiered visual effects: keep the Android Compatibility path conservative,
-	# while the desktop Forward+ target receives the full cinematic treatment.
+	# Tiered visual effects: keep Android and Compatibility rendering conservative,
+	# while desktop Forward+ receives the cinematic treatment.
 	var is_android := OS.get_name() == "Android"
-	var is_desktop_forward := not is_android
+	var is_desktop_forward := not is_android and RenderingServer.get_current_rendering_method() == "forward_plus"
 	var selected_profile := clampi(profile, 1, 3)
 
-	# The night circuit is lit by practical shadowless floodlights; directional moon
-	# shadows create broad black bands across the racing surface and waste mobile GPU time.
-	# Desktop Balanced/Ultra receives real directional shadows; Android stays shadowless until device profiling confirms the cost is safe.
-	sun.shadow_enabled = is_desktop_forward and selected_profile >= 2
+	# Balanced/Ultra desktop Forward+ receives real directional shadows; Android and Compatibility stay shadowless.
+	sun.shadow_enabled = should_enable_directional_shadows(is_android, is_desktop_forward, selected_profile)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if selected_profile >= 3 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.shadow_bias = 0.035 if selected_profile >= 3 else 0.06
 	sun.shadow_normal_bias = 1.2 if selected_profile >= 3 else 1.8
