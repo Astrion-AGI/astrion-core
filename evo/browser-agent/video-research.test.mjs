@@ -1006,3 +1006,52 @@ test("Groq speech transcription reports quota limits without paid fallback", asy
   assert.equal(result.status, "quota_limited");
   assert.match(result.message, /no paid fallback/);
 });
+
+test("local automotive vision uses a compact response and binds frame provenance outside model output", async () => {
+  let requestBody;
+  const frame = {
+    dataUrl: "data:image/jpeg;base64,AA==",
+    videoTitle: "GT3 onboard",
+    videoUrl: "https://www.dailymotion.com/video/x8sue50",
+    timeSeconds: 17.54,
+    sha256: "d".repeat(64)
+  };
+  const result = await requestFreeVisionAnalysis({
+    prompt: "ASTRION AUTOMOTIVE VIDEO ANALYSIS: inspect visible vehicle features.",
+    frames: [frame],
+    env: {
+      ASTRION_OLLAMA_LOCAL_CONFIRMED: "true",
+      ASTRION_OLLAMA_BASE_URL: "http://127.0.0.1:11434",
+      ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:3b",
+      ASTRION_OLLAMA_SAMPLE_COUNT: "1",
+      ASTRION_OLLAMA_TIMEOUT_MS: "30000"
+    },
+    fetchImpl: async (url, options) => {
+      assert.equal(url, "http://127.0.0.1:11434/api/chat");
+      requestBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { message: { content: JSON.stringify({
+            summary: "A GT3 car has a broad front splitter.",
+            visualObservations: ["A broad front splitter spans the lower front bumper."],
+            automotiveObservations: []
+          }) } };
+        }
+      };
+    }
+  });
+  assert.equal(requestBody.options.num_predict, 256);
+  assert.equal(requestBody.options.num_ctx, 4096);
+  const contract = requestBody.messages[0].content;
+  assert.match(contract, /compact valid JSON only/);
+  assert.match(contract, /under 30 words/);
+  assert.doesNotMatch(contract, /automotiveObservations must contain at most one item/);
+  assert.equal(result.status, "analyzed");
+  assert.equal(result.provider, "ollama_local");
+  assert.equal(result.analysis.automotiveObservations.length, 1);
+  assert.equal(result.analysis.automotiveObservations[0].frameTimestampSeconds, 17.54);
+  assert.equal(result.analysis.automotiveObservations[0].frameSha256, "d".repeat(64));
+  assert.deepEqual(result.analysis.automotiveObservations[0].measurements, []);
+});
