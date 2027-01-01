@@ -15,6 +15,9 @@ on:
   pull_request:
     paths:
       - "games/astrion-racing/**"
+      - "evo/browser-agent/inferno-gameplay-visual-review.mjs"
+      - "evo/browser-agent/inferno-visual-quality.mjs"
+      - "evo/browser-agent/inferno-visual-quality.test.mjs"
       - ".github/workflows/astrion-racing-check.yml"
   workflow_dispatch:
 
@@ -29,7 +32,7 @@ jobs:
   validate:
     name: Import and headless scene smoke test
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -510,7 +513,7 @@ jobs:
             echo "Local Ollama did not become ready for INFERNO R VIE review."
             exit 1
           fi
-          ollama pull qwen2.5vl:3b
+          ollama pull gemma3:4b
       - name: Review in-game INFERNO R views with local VIE
         shell: bash
         env:
@@ -564,6 +567,7 @@ jobs:
           retention-days: 7
 
       - name: Upload INFERNO R gameplay VIE review
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: astrion-inferno-r-gameplay-vie-review

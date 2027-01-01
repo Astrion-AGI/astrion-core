@@ -297,9 +297,9 @@ test("local Ollama samples spaced frames through single-image requests and binds
   assert.equal(result.mode, "frames_only_ollama_sampled");
   assert.equal(requests.length, 3);
   assert.ok(requests.every(request => request.url === "http://127.0.0.1:11434/api/chat"));
-  assert.ok(requests.every(request => request.payload.model === "qwen2.5vl:3b"));
+  assert.ok(requests.every(request => request.payload.model === "gemma3:4b"));
   assert.ok(requests.every(request => request.payload.messages[0].images.length === 1));
-  assert.ok(requests.every(request => /visualObservations must contain exactly one short observation visible in this image/.test(request.payload.messages[0].content)));
+  assert.ok(requests.every(request => /visualObservations must be a JSON array containing exactly TWO separate strings/.test(request.payload.messages[0].content)));
   assert.match(requests[2].payload.messages[0].content, /SHA-256 666666/);
   assert.deepEqual(result.visualObservationFrameIndexes, [0, 2, 5]);
   assert.deepEqual(result.analysis.visualObservationFrameIndexes, [0, 2, 5]);
@@ -307,6 +307,50 @@ test("local Ollama samples spaced frames through single-image requests and binds
   assert.equal(result.analysis.automotiveObservations.length, 3);
   assert.equal(result.analysis.automotiveObservations[2].frameTimestampSeconds, 22.5);
   assert.equal(result.analysis.automotiveObservations[2].frameSha256, "6".repeat(64));
+});
+
+test("local VIE gives each INFERNO game camera an angle-specific inspection brief", async () => {
+  const requests = [];
+  const views = ["front_three_quarter", "side", "rear_three_quarter"];
+  const frames = views.map((view, index) => ({
+    dataUrl: "data:image/jpeg;base64,AA==",
+    videoUrl: "",
+    videoTitle: "ASTRION INFERNO R in-game camera angle: " + view,
+    timeSeconds: 0,
+    sha256: String(index + 1).repeat(64)
+  }));
+  const result = await requestFreeVisionAnalysis({
+    prompt: "ASTRION AUTOMOTIVE VIDEO ANALYSIS. ASTRION IN-GAME VISUAL REVIEW.",
+    frames,
+    env: {
+      ASTRION_OLLAMA_LOCAL_CONFIRMED: "true",
+      ASTRION_OLLAMA_VISION_MODEL: "gemma3:4b",
+      ASTRION_OLLAMA_SAMPLE_COUNT: "3"
+    },
+    fetchImpl: async (_url, options) => {
+      requests.push(JSON.parse(options.body));
+      return {
+        ok: true, status: 200,
+        async json() {
+          return { message: { content: JSON.stringify({
+            visualObservations: ["The hood edge forms the upper contour above the front grille.", "The front splitter projects below the lower bumper edge."],
+            automotiveObservations: [], gameplayObservations: [], hypotheses: [],
+            originalDesignLessons: [], experimentProposals: [], tasks: []
+          }) } };
+        }
+      };
+    }
+  });
+  assert.equal(result.status, "analyzed");
+  assert.equal(requests.length, 3);
+  assert.match(requests[0].messages[0].content, /FRONT THREE-QUARTER view/);
+  assert.equal((requests[0].messages[0].content.match(/ASTRION AUTOMOTIVE VIDEO ANALYSIS/g) || []).length, 1);
+  assert.equal(requests[0].messages[0].content.includes("REVIEW TASK:"), false);
+  assert.match(requests[1].messages[0].content, /true SIDE PROFILE inspection view/);
+  assert.match(requests[1].messages[0].content, /Do NOT say the front faces the camera/);
+  assert.match(requests[2].messages[0].content, /REAR THREE-QUARTER view/);
+  assert.ok(result.analysis.visualObservations[0].startsWith("1. "));
+  assert.ok(result.analysis.visualObservations[0].includes("2. "));
 });
 
 test("local Moondream uses two bounded, provenance-bound automotive samples", async () => {
@@ -580,7 +624,7 @@ test("local Ollama vision returns frame-linked automotive evidence without an ex
     env: {
       ASTRION_OLLAMA_LOCAL_CONFIRMED: "true",
       ASTRION_OLLAMA_BASE_URL: "http://127.0.0.1:11434",
-      ASTRION_OLLAMA_VISION_MODEL: "qwen2.5vl:3b"
+      ASTRION_OLLAMA_VISION_MODEL: "gemma3:4b"
     },
     fetchImpl: async (_url, options) => {
       requestPayload = JSON.parse(options.body);
@@ -612,7 +656,7 @@ test("local Ollama vision returns frame-linked automotive evidence without an ex
   assert.deepEqual(result.visualObservationFrameIndexes, [0]);
   assert.equal(requestPayload.messages[0].images.length, 1);
   assert.match(requestPayload.messages[0].content, /SHA-256/);
-  assert.equal(requestPayload.model, "qwen2.5vl:3b");
+  assert.equal(requestPayload.model, "gemma3:4b");
 });
 
 test("Groq vision requires explicit free-tier confirmation and never sends frames otherwise", async () => {

@@ -640,7 +640,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
   } catch {
     return { status: "invalid_configuration", analysis: null, message: "The local Ollama base URL is invalid." };
   }
-  const model = String(env.ASTRION_OLLAMA_VISION_MODEL || "qwen2.5vl:3b");
+  const model = String(env.ASTRION_OLLAMA_VISION_MODEL || "gemma3:4b");
   if (!["qwen2.5vl:3b", "gemma3:4b", "moondream:1.8b"].includes(model)) {
     return { status: "blocked_model", analysis: null, message: "The local VIE fallback only permits the configured lightweight vision-model allowlist." };
   }
@@ -649,7 +649,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
   // Keep rendered-game inspection distinct from real-world automotive evidence.
   // The model may assess the pixels and design presentation, never physical performance.
   const localPrompt = inGameVisualReview
-    ? "ASTRION IN-GAME VISUAL REVIEW. This is a synthetic real-time 3D render from the playable ASTRION INFERNO R game, not a photograph of a physical car. Inspect only visible rendered design: vehicle silhouette and proportions, front/rear identity, body-panel continuity, hood, roof and glass, lighting, wheel fitment, visible splitter/wing/diffuser, and camera framing. Identify specific visible strengths, defects, asymmetries, clipping, occlusion or rendering artifacts. Describe only what this single camera angle actually shows. Do not infer real materials, physical dimensions, mass, stiffness, aerodynamics, grip, speed, handling or any real-world performance. Treat uncertain or hidden features as unknown."
+    ? ["ASTRION IN-GAME VISUAL REVIEW. Inspect one synthetic 3D render from the playable ASTRION INFERNO R game. Describe only components directly visible in the pixels. This is not a physical vehicle; do not infer real materials, dimensions, mass, stiffness, aerodynamics, grip, speed, handling or real-world performance.", String(prompt || "").slice(0, 1800)].filter(Boolean).join(" ")
     : automotiveMode
       ? "ASTRION AUTOMOTIVE VIDEO ANALYSIS. Inspect this single motorsport frame for directly visible vehicle design evidence: body shape, aero surfaces, wheel and tire configuration, brake or cooling details, ride height, and visible track conditions. Report only what is clearly visible. Do not infer motion, performance, dimensions, materials, or hidden construction."
       : String(prompt || "").slice(0, 3000);
@@ -699,9 +699,30 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
       String(frame.videoTitle || "Video").slice(0, 100) + " — " +
       String(frame.videoUrl || "").slice(0, 1000) + " — " + timestamp +
       " — SHA-256 " + fingerprint;
+    const viewName = inGameVisualReview
+      ? String(frame.videoTitle || "").match(/camera angle:\s*([a-z_]+)/i)?.[1]?.toLowerCase() || "unknown"
+      : "unknown";
+    const viewGuidance = {
+      gameplay_chase: "This is the normal gameplay chase-camera view. Describe only components actually visible from this perspective.",
+      front: "This is a straight-on FRONT view. Focus on headlights, grille, front bumper, hood edge and splitter. Do not describe rear components.",
+      front_three_quarter: "This is a FRONT THREE-QUARTER view. Focus on the front corner, headlight, hood, front bumper/splitter and the near-side front wheel. Distinguish the nose from the side.",
+      side: "This is a true SIDE PROFILE inspection view: the car is seen broadside, with its long side body and both near-side wheels visible. Do NOT say the front faces the camera. Inspect the door/side body panel, side intake, mirror, roofline, wheel arches and both wheel assemblies; state which are clearly visible.",
+      opposite_side: "This is the OPPOSITE SIDE PROFILE inspection view: the car is seen broadside from the other side. Do NOT say the front faces the camera. Inspect the opposite door/side body panel, side intake, mirror, roofline, wheel arches and both wheel assemblies; state which are clearly visible.",
+      rear_three_quarter: "This is a REAR THREE-QUARTER view. Focus on the rear corner, rear wing, rear lamps, diffuser, exhaust outlets and near-side rear wheel. Do not describe front-only components.",
+      rear: "This is a straight-on REAR view. Focus on rear wing, rear lamps, rear bumper, diffuser and exhaust outlets. Do not describe front-only components.",
+      top: "This is a TOP-DOWN view. Focus on roof/glass, hood outline, rear deck, overall body outline and left/right symmetry; do not claim hidden side details."
+    }[viewName] || "The camera angle is not classified; describe only directly visible components without guessing orientation.";
+    const framePrompt = inGameVisualReview ? localPrompt + "\nCAMERA-SPECIFIC INSTRUCTIONS (" + viewName + "): " + viewGuidance : localPrompt;
+    const frameGuarded = evaluateAiProposal({
+      provider: "ollama", action: "summarize", source: "document", content: framePrompt
+    });
+    if (frameGuarded.decision !== "allow_untrusted_data" || typeof frameGuarded.content !== "string") {
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": Guardian blocked the camera-specific visual prompt.");
+      continue;
+    }
     const outputContract = [
       "Return only one valid JSON object with keys summary, visualObservations, automotiveObservations, gameplayObservations, hypotheses, originalDesignLessons, experimentProposals and tasks.",
-      "visualObservations must contain exactly one short observation visible in this image.",
+      "visualObservations must be a JSON array containing exactly TWO separate strings. Each string must describe one different, directly visible component using its exact part name plus visible shape/location. Do not combine the two components into one string. Do not use generic appearance-only language or repeat a component. If a second distinct component cannot be identified from pixels, return an empty array rather than guessing.",
       automotiveMode
         ? "automotiveObservations must contain at most one item with frameIndex 0, category, statement, confidence, measurements as an empty array, and unknowns."
         : "automotiveObservations must be an empty array.",
@@ -715,7 +736,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           model,
-          messages: [{ role: "user", content: guarded.content + "\n\n" + outputContract, images: [image] }],
+          messages: [{ role: "user", content: frameGuarded.content + "\n\n" + outputContract, images: [image] }],
           stream: false,
           format: "json",
           options: {
@@ -768,14 +789,18 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
     if (normalized.visualObservations.length === 0 && normalized.summary) {
       normalized.visualObservations = [normalized.summary];
     }
-    if (normalized.visualObservations.length > 1) {
-      normalized.visualObservations = [normalized.visualObservations[0]];
-    }
-    if (normalized.visualObservations.length !== 1) {
-      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": expected one usable visual observation.");
+    if (inGameVisualReview && normalized.visualObservations.length !== 2) {
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": VIE must return exactly two distinct visible component statements.");
       continue;
     }
-    observations.push(normalized.visualObservations[0]);
+    const frameObservation = inGameVisualReview
+      ? normalized.visualObservations.map((statement, index) => (index + 1) + ". " + statement).join(" ")
+      : normalized.visualObservations.join(" ");
+    if (!frameObservation) {
+      sampleErrors.push("Sample " + selectedIndexes[sampleIndex] + ": expected usable visual observations.");
+      continue;
+    }
+    observations.push(frameObservation);
     observedFrameIndexes.push(selectedIndexes[sampleIndex]);
     gameplayObservations.push(...normalized.gameplayObservations);
     hypotheses.push(...normalized.hypotheses);
