@@ -3157,6 +3157,9 @@ func _build_inferno_red_signature_package() -> void:
 		flare.mesh = _make_inferno_fender_arch_mesh(wheel_center, wheel_side)
 		flare.material_override = _inferno_body_material()
 		car.add_child(flare)
+	var wheel_arches: Array[Node] = car.find_children("ASTRIONInfernoSculptedWheelArch_*", "MeshInstance3D", true, false)
+	if wheel_arches.size() != 4:
+		push_error("ASTRION INFERNO R must have four wheel-aligned sculpted fender arches.")
 	var diffuser := _add_box_part(car, Vector3(1.78, 0.12, 0.46), Vector3(0.0, -0.125, 1.94), carbon, 0.48, 0.62)
 	diffuser.name = "ASTRIONInfernoRearDiffuser"
 	for fin_index in range(5):
