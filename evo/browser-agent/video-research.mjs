@@ -648,11 +648,14 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
     return { status: "blocked_model", analysis: null, message: "The local VIE fallback only permits the configured lightweight vision-model allowlist." };
   }
   const automotiveMode = String(prompt || "").includes("ASTRION AUTOMOTIVE VIDEO ANALYSIS");
-  // Moondream has a 2,048-token context window. Give it a compact, task-specific
-  // visual brief rather than forwarding the much larger multi-provider prompt.
-  const localPrompt = automotiveMode
-    ? "ASTRION AUTOMOTIVE VIDEO ANALYSIS. Inspect this single motorsport frame for directly visible vehicle design evidence: body shape, aero surfaces, wheel and tire configuration, brake or cooling details, ride height, and visible track conditions. Report only what is clearly visible. Do not infer motion, performance, dimensions, materials, or hidden construction."
-    : String(prompt || "").slice(0, 3000);
+  const inGameVisualReview = String(prompt || "").includes("ASTRION IN-GAME VISUAL REVIEW");
+  // Keep rendered-game inspection distinct from real-world automotive evidence.
+  // The model may assess the pixels and design presentation, never physical performance.
+  const localPrompt = inGameVisualReview
+    ? "ASTRION IN-GAME VISUAL REVIEW. This is a synthetic real-time 3D render from the playable ASTRION INFERNO R game, not a photograph of a physical car. Inspect only visible rendered design: vehicle silhouette and proportions, front/rear identity, body-panel continuity, hood, roof and glass, lighting, wheel fitment, visible splitter/wing/diffuser, and camera framing. Identify specific visible strengths, defects, asymmetries, clipping, occlusion or rendering artifacts. Describe only what this single camera angle actually shows. Do not infer real materials, physical dimensions, mass, stiffness, aerodynamics, grip, speed, handling or any real-world performance. Treat uncertain or hidden features as unknown."
+    : automotiveMode
+      ? "ASTRION AUTOMOTIVE VIDEO ANALYSIS. Inspect this single motorsport frame for directly visible vehicle design evidence: body shape, aero surfaces, wheel and tire configuration, brake or cooling details, ride height, and visible track conditions. Report only what is clearly visible. Do not infer motion, performance, dimensions, materials, or hidden construction."
+      : String(prompt || "").slice(0, 3000);
   const guarded = evaluateAiProposal({
     provider: "ollama", action: "summarize", source: "document",
     content: localPrompt
@@ -720,7 +723,7 @@ async function analyzeWithOllamaVision({ prompt, frames, env, fetchImpl, origina
           format: "json",
           options: {
             num_ctx: 8192,
-            num_predict: 384,
+            num_predict: 768,
             temperature: 0
           }
         }),

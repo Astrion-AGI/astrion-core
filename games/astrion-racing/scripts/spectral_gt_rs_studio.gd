@@ -829,8 +829,14 @@ func _set_view(view_name: String) -> void:
 		"front":
 			# The model's local +X nose is rotated to world -Z in the showroom.
 			yaw = PI
+		"front_three_quarter":
+			yaw = PI * 0.75
 		"side":
 			yaw = PI * 0.5
+		"opposite_side":
+			yaw = PI * 1.5
+		"rear_three_quarter":
+			yaw = PI * 0.25
 		"rear":
 			yaw = 0.0
 		"top":
