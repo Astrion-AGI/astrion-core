@@ -106,6 +106,7 @@ test("converts structured model output into bounded original engineering tasks",
 
 test("detects automotive footage and keeps racing-game footage on the gameplay profile", () => {
   assert.equal(detectVideoAnalysisProfile("analyse real car suspension and braking from onboard telemetry"), "automotive");
+  assert.equal(detectVideoAnalysisProfile("watch and analyse car video"), "automotive");
   assert.equal(detectVideoAnalysisProfile("Asphalt 8 gameplay car handling"), "gameplay");
   assert.equal(detectVideoAnalysisProfile("ordinary video", "automotive"), "automotive");
 });
