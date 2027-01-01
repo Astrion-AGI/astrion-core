@@ -80,13 +80,31 @@ export function assertVilforgeContinuumIntegrity(mission) {
     }
   }
   let previous = null;
+  const reconstructedStages = {
+    VIE: { status: "awaiting_evidence", artifactHash: null },
+    LBD: { status: "awaiting_evidence", artifactHash: null },
+    FORGE: { status: "pending", artifactHash: null },
+    VALIDATION: { status: "pending", artifactHash: null },
+    RENDERED_INSPECTION: { status: "pending", artifactHash: null },
+    INDEPENDENT_REVIEW: { status: "pending", artifactHash: null }
+  };
   for (let index = 0; index < mission.events.length; index++) {
     const event = mission.events[index];
-    if (!event || typeof event.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(event.taskId) || event.revision !== index || event.previousHash !== previous ||
+    if (!event || typeof event.taskId !== "string" || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(event.taskId) ||
+        typeof event.type !== "string" || !STATUSES.has(event.status) ||
+        (event.stage !== null && !STAGES.includes(event.stage)) ||
+        (event.artifactHash !== null && !SHA256.test(event.artifactHash)) ||
+        (event.sourceCommit !== null && !SHA1.test(event.sourceCommit || "")) ||
+        !event.details || typeof event.details !== "object" || Array.isArray(event.details) ||
+        event.revision !== index || event.previousHash !== previous ||
         !validTime(event.at) || event.hash !== eventHash(event)) {
       throw new Error("VILFORGE CONTINUUM event chain integrity check failed.");
     }
+    if (event.stage) reconstructedStages[event.stage] = { status: event.status, artifactHash: event.artifactHash };
     previous = event.hash;
+  }
+  if (stableJson(reconstructedStages) !== stableJson(mission.stages)) {
+    throw new Error("VILFORGE CONTINUUM stage state does not match its append-only event history.");
   }
   for (const stage of STAGES) {
     const value = mission.stages[stage];
