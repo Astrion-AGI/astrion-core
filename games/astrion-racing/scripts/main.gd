@@ -2966,22 +2966,30 @@ func _build_car() -> void:
 
 
 func _build_spectral_active_aero() -> void:
-	# ASTRION's own two-position rear aero: speed load for stability, raised flap under braking.
+	# INFERNO R active aero: a two-element carbon wing with a red illuminated
+	# trailing edge. The same pivot deploys under braking and settles at speed.
 	var aero_parent: Node3D = player_chassis_visual if player_chassis_visual != null else car
-	var support_material := _material(Color(0.018, 0.028, 0.05), 0.34)
+	var support_material := _material(Color(0.012, 0.016, 0.024), 0.3)
 	support_material.metallic = 0.82
-	var wing_material := _material(Color(0.025, 0.16, 0.48), 0.2)
-	wing_material.metallic = 0.78
+	support_material.clearcoat_enabled = true
+	support_material.clearcoat = 0.62
+	var wing_material := _material(Color(0.018, 0.022, 0.03), 0.24)
+	wing_material.metallic = 0.72
 	wing_material.clearcoat_enabled = true
-	wing_material.clearcoat = 0.9
-	wing_material.clearcoat_roughness = 0.1
-	var accent_material := _material(Color(0.02, 0.48, 0.92), 0.24)
-	accent_material.emission_enabled = true
-	accent_material.emission = Color(0.015, 0.22, 0.72)
-	accent_material.emission_energy_multiplier = 0.72
+	wing_material.clearcoat = 0.92
+	wing_material.clearcoat_roughness = 0.12
+	var red_material := _material(Color(0.82, 0.012, 0.032), 0.2)
+	red_material.metallic = 0.58
+	red_material.clearcoat_enabled = true
+	red_material.clearcoat = 0.8
+	var glow_material := _material(Color(1.0, 0.018, 0.032), 0.18)
+	glow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow_material.emission_enabled = true
+	glow_material.emission = Color(1.0, 0.008, 0.025)
+	glow_material.emission_energy_multiplier = 1.7
 	for x in [-0.62, 0.62]:
 		var support := MeshInstance3D.new()
-		support.name = "ASTRIONActiveAeroSupport"
+		support.name = "ASTRIONActiveAeroCarbonSwanNeck"
 		var support_mesh := BoxMesh.new()
 		support_mesh.size = Vector3(0.075, 0.34, 0.11)
 		support.mesh = support_mesh
@@ -2992,31 +3000,74 @@ func _build_spectral_active_aero() -> void:
 	hero_active_aero_pivot.name = "ASTRIONActiveAeroFlap"
 	hero_active_aero_pivot.position = Vector3(0.0, 0.91, 1.76)
 	aero_parent.add_child(hero_active_aero_pivot)
-	var blade := MeshInstance3D.new()
-	blade.name = "ASTRIONActiveAeroBlade"
-	var blade_mesh := BoxMesh.new()
-	blade_mesh.size = Vector3(1.86, 0.065, 0.31)
-	blade.mesh = blade_mesh
-	blade.position = Vector3(0.0, 0.015, 0.0)
-	blade.material_override = wing_material
-	hero_active_aero_pivot.add_child(blade)
+	var main_blade := MeshInstance3D.new()
+	main_blade.name = "ASTRIONInfernoRMainWingElement"
+	var main_mesh := BoxMesh.new()
+	main_mesh.size = Vector3(1.9, 0.075, 0.31)
+	main_blade.mesh = main_mesh
+	main_blade.position = Vector3(0.0, 0.015, 0.0)
+	main_blade.material_override = wing_material
+	hero_active_aero_pivot.add_child(main_blade)
+	var secondary_flap := MeshInstance3D.new()
+	secondary_flap.name = "ASTRIONInfernoRActiveGurneyFlap"
+	var secondary_mesh := BoxMesh.new()
+	secondary_mesh.size = Vector3(1.62, 0.045, 0.16)
+	secondary_flap.mesh = secondary_mesh
+	secondary_flap.position = Vector3(0.0, 0.075, 0.185)
+	secondary_flap.rotation_degrees.x = -9.0
+	secondary_flap.material_override = support_material
+	hero_active_aero_pivot.add_child(secondary_flap)
 	var trailing_edge := MeshInstance3D.new()
-	trailing_edge.name = "ASTRIONActiveAeroCyanTrailingEdge"
+	trailing_edge.name = "ASTRIONInfernoRRedWingTrailingEdge"
 	var edge_mesh := BoxMesh.new()
-	edge_mesh.size = Vector3(1.72, 0.018, 0.035)
+	edge_mesh.size = Vector3(1.74, 0.018, 0.032)
 	trailing_edge.mesh = edge_mesh
-	trailing_edge.position = Vector3(0.0, 0.055, 0.125)
-	trailing_edge.material_override = accent_material
+	trailing_edge.position = Vector3(0.0, 0.058, 0.132)
+	trailing_edge.material_override = red_material
 	hero_active_aero_pivot.add_child(trailing_edge)
+	var brake_light := MeshInstance3D.new()
+	brake_light.name = "ASTRIONInfernoRActiveWingBrakeLight"
+	var brake_mesh := BoxMesh.new()
+	brake_mesh.size = Vector3(1.34, 0.012, 0.018)
+	brake_light.mesh = brake_mesh
+	brake_light.position = Vector3(0.0, 0.044, 0.154)
+	brake_light.material_override = glow_material
+	hero_active_aero_pivot.add_child(brake_light)
 	for x in [-0.91, 0.91]:
 		var endplate := MeshInstance3D.new()
-		endplate.name = "ASTRIONActiveAeroEndplate"
+		endplate.name = "ASTRIONInfernoRCarbonWingEndplate"
 		var endplate_mesh := BoxMesh.new()
 		endplate_mesh.size = Vector3(0.045, 0.22, 0.34)
 		endplate.mesh = endplate_mesh
 		endplate.position = Vector3(x, 0.075, 0.0)
 		endplate.material_override = support_material
 		hero_active_aero_pivot.add_child(endplate)
+		var endplate_accent := MeshInstance3D.new()
+		endplate_accent.name = "ASTRIONInfernoREndplateRedSlash"
+		var accent_mesh := BoxMesh.new()
+		accent_mesh.size = Vector3(0.012, 0.11, 0.018)
+		endplate_accent.mesh = accent_mesh
+		endplate_accent.position = Vector3(x * 1.027, 0.08, -0.075)
+		endplate_accent.rotation_degrees.x = -18.0
+		endplate_accent.material_override = red_material
+		hero_active_aero_pivot.add_child(endplate_accent)
+	var center_mark := MeshInstance3D.new()
+	center_mark.name = "ASTRIONInfernoRWingCenterMark"
+	var mark_mesh := BoxMesh.new()
+	mark_mesh.size = Vector3(0.24, 0.012, 0.06)
+	center_mark.mesh = mark_mesh
+	center_mark.position = Vector3(0.0, 0.055, -0.015)
+	center_mark.material_override = red_material
+	hero_active_aero_pivot.add_child(center_mark)
+	for signature_part in [
+		"ASTRIONInfernoRMainWingElement",
+		"ASTRIONInfernoRActiveGurneyFlap",
+		"ASTRIONInfernoRRedWingTrailingEdge",
+		"ASTRIONInfernoRActiveWingBrakeLight"
+	]:
+		if hero_active_aero_pivot.find_child(signature_part, true, false) == null:
+			push_error("ASTRION INFERNO R active aero component missing: " + signature_part)
+
 
 func _build_inferno_red_signature_package() -> void:
 	# ASTRION's original flagship aero identity: deep carbon, Inferno-red
