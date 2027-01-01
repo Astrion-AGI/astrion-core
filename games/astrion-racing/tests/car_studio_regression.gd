@@ -142,6 +142,18 @@ func _run_regressions() -> void:
 	_assert(fender_arches.size() == 4, "The INFERNO R studio must show four continuous sculpted wheel-arch flares.")
 	var haunch_vents: Array[Node] = studio.inspection_root.find_children("INFERNO_Rear_Haunch_Vent_*", "MeshInstance3D", true, false)
 	_assert(haunch_vents.size() == 3, "The rear haunch must show its three cooling-extractor slats.")
+	for evo_part in [
+		"INFERNO_EVO_Dorsal_Carbon_Spine",
+		"INFERNO_EVO_Dorsal_Red_Inlay",
+		"INFERNO_EVO_Layered_Dive_Plane",
+		"INFERNO_EVO_Floating_Side_Blade",
+		"INFERNO_EVO_Diffuser_Centre_Keel",
+		"INFERNO_EVO_Side_Light_Blade"
+	]:
+		_assert(studio.inspection_root.find_child(evo_part, true, false) is MeshInstance3D, "The 360 studio must show the INFERNO R EVO detail: " + evo_part)
+	var evo_side_light := studio.inspection_root.find_child("INFERNO_EVO_Side_Light_Blade", true, false) as MeshInstance3D
+	var evo_side_material := evo_side_light.material_override as StandardMaterial3D if evo_side_light != null else null
+	_assert(evo_side_material != null and evo_side_material.emission_enabled, "The INFERNO R EVO side light blade must remain emissive.");
 	var model: Node3D = studio.inspection_root.get_node("Spectral_GT_RS_Model")
 	var world_environment := studio.get_node_or_null("Premium_Reflection_Environment") as WorldEnvironment
 	_assert(world_environment != null and world_environment.environment != null, "The hero studio must provide its dedicated reflection environment.")
