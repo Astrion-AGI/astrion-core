@@ -177,20 +177,20 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Set up Godot for LBD ingestion
-        if: success() && github.event_name != 'workflow_dispatch'
+        if: success()
         uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
         with:
           version: 4.5.2
           use-dotnet: false
           include-templates: false
       - name: Prepare racing project resources
-        if: success() && github.event_name != 'workflow_dispatch'
+        if: success()
         working-directory: ${{ github.workspace }}
         run: |
           bash games/astrion-racing/scripts/prepare_sentry_sdk.sh
           bash games/astrion-racing/scripts/prepare_cc0_assets.sh
       - name: Import VIE lecture into local-first LBD
-        if: success() && github.event_name != 'workflow_dispatch'
+        if: success()
         working-directory: ${{ github.workspace }}
         env:
           ASTRION_VIE_LECTURE_INPUT: ${{ runner.temp }}/vie-gt3-lecture.json
@@ -203,7 +203,7 @@ jobs:
           grep -Eq '"pendingReviewCount":[1-9]' "$RUNNER_TEMP/lbd-ingest.log"
           grep -q '"acceptedCount":0' "$RUNNER_TEMP/lbd-ingest.log"
       - name: Upload pending-review LBD records
-        if: success() && github.event_name != 'workflow_dispatch'
+        if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: astrion-lbd-pending-review-records
