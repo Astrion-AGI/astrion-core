@@ -51,10 +51,10 @@ Communication uses simultaneous snapshots to prevent region-order effects. The s
 The region names and route graph are illustrative labels only. They are not calibrated maps, animal migration corridors, or claims about real ecological connectivity. The communication channel transmits abstract action-value vectors, not natural language.
 
 ## Statistical reporting
-The global benchmark preserves raw per-seed, per-generation, per-region observations. It also produces:
+The global benchmark uses 30 deterministic seeds and preserves raw per-seed, per-generation, per-region observations. It also produces:
 - aggregate pre-/post-shift summaries across seeds;
 - per-region summaries, so an aggregate improvement cannot hide regions that lose;
-- paired seed-level differences against the isolated condition, with 95% t-intervals.
+- paired seed-level differences against the isolated condition, with paired 95% t-intervals (30 seeds; 29 degrees of freedom).
 
 The paired intervals are exploratory and unadjusted for the many strategy × region × phase comparisons. They must not be treated as confirmatory significance tests. Seeds are reproducibility units for this simulator, not independent biological populations. Report effect sizes and variability, inspect every region, and replicate promising results with new environments, topologies, noise levels and independent task designs before making broader claims.
 
