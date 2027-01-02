@@ -46,9 +46,21 @@ ROUTES = (
     ("South_America_South", "Oceania"),
 )
 
+# Alternative balanced assignments test sensitivity to the abstract region map.
+_sorted_regions = tuple(sorted(GLOBAL_REGIONS))
+_clustered_labels = ("coastal",) * 4 + ("forest",) * 4 + ("grassland",) * 4
+_shuffled_labels = list(_clustered_labels)
+random.Random(20270102).shuffle(_shuffled_labels)
+ENVIRONMENT_MAPS = {
+    "canonical": dict(GLOBAL_REGIONS),
+    "clustered": dict(zip(_sorted_regions, _clustered_labels)),
+    "shuffled": dict(zip(_sorted_regions, _shuffled_labels)),
+}
 
-def _rewards(region: str, generation: int, shift_generation: int) -> tuple[float, ...]:
-    base = ENVIRONMENTS[GLOBAL_REGIONS[region]]
+
+def _rewards(region: str, generation: int, shift_generation: int,
+             environment_map: str = "canonical") -> tuple[float, ...]:
+    base = ENVIRONMENTS[ENVIRONMENT_MAPS[environment_map][region]]
     if generation < shift_generation:
         return base
     cycle = 1 + ((generation - shift_generation) // max(1, shift_generation))
@@ -64,12 +76,15 @@ def run_global_experiment(
     shift_generation: int = 15,
     migration_fraction: float = 0.2,
     epsilon: float = 0.15,
+    environment_map: str = "canonical",
 ) -> list[dict[str, Any]]:
     """Compare isolation, migration, communication topology, noise and trust."""
     if generations < 1 or population_per_region < 2 or episodes_per_agent < 1:
         raise ValueError("generations>=1, population_per_region>=2 and episodes_per_agent>=1 required")
     if not 0 <= migration_fraction <= 1 or not 0 <= epsilon <= 1:
         raise ValueError("migration_fraction and epsilon must be between 0 and 1")
+    if environment_map not in ENVIRONMENT_MAPS:
+        raise ValueError("environment_map must be one of: " + ", ".join(ENVIRONMENT_MAPS))
     regions = tuple(GLOBAL_REGIONS)
     adjacency = {region: [] for region in regions}
     for left, right in ROUTES:
@@ -99,7 +114,7 @@ def run_global_experiment(
         }
         for generation in range(generations):
             for region in regions:
-                rewards = _rewards(region, generation, shift_generation)
+                rewards = _rewards(region, generation, shift_generation, environment_map)
                 current = []
                 optimal = max(range(3), key=lambda i: rewards[i])
                 for agent in populations[region]:
@@ -109,7 +124,8 @@ def run_global_experiment(
                                    (agent.episodes - old_episodes))
                 rows.append({
                     "generation": generation, "strategy": strategy,
-                    "region": region, "environment": GLOBAL_REGIONS[region],
+                    "region": region, "environment": ENVIRONMENT_MAPS[environment_map][region],
+                    "environment_map": environment_map,
                     "mean_reward": sum(current) / len(current),
                     "optimal_action_rate": sum(a.preferred_action == optimal
                                                for a in populations[region]) / len(populations[region]),
