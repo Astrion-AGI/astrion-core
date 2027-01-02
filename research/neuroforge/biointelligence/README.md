@@ -180,6 +180,10 @@ The benchmark records false-belief prevalence, mean false belief, target belief 
 
 A region's recovery generation is recorded only if it previously preferred the misleading action and later stops preferring it. Regions that never adopt the false preference are not incorrectly counted as having recovered.
 
+## BIOINTELLIGENCE-006 research design
+
+The next research programme is a multigenerational cultural-network experiment, grounded in evidence on parent-to-young migration learning, cetacean vocal and foraging traditions, multilevel societies, social-network/culture co-evolution and the distinct informational versus social functions of conformity. The full proposed model, hypotheses, factors, outcomes, controls and staged implementation plan are in [BIOINTELLIGENCE-006_RESEARCH_DESIGN.md](BIOINTELLIGENCE-006_RESEARCH_DESIGN.md). It is a design document only; implementation and empirical results do not yet exist.
+
 ## Limitations and next experiments
 These models use discrete strategies, stationary reward probabilities within each phase, simplified social teaching, champion-based inheritance, abstract regions and a small number of actions. They do not model language, spatial navigation, real animal behaviour, biological inheritance, human history, or agent consciousness.
 
