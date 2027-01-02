@@ -106,6 +106,7 @@ def run_global_experiment(
         "global_adaptive_diversity",
         "global_noisy_communication",
         "global_selective_trust",
+        "global_entropy_guard",
     )
     rows: list[dict[str, Any]] = []
     for strategy in strategies:
@@ -149,6 +150,7 @@ def run_global_experiment(
                 "global_communication", "global_broadcast", "global_random_peer",
                 "global_bandwidth_limited", "global_adaptive_similarity",
                 "global_adaptive_diversity", "global_noisy_communication", "global_selective_trust",
+                "global_entropy_guard",
             )
             if strategy in communication_strategies:
                 # Simultaneous snapshots prevent region-order effects.
@@ -196,6 +198,18 @@ def run_global_experiment(
                                 for action in range(3)
                             ) / 3
                             weight *= 1.0 / (1.0 + disagreement)
+                        if strategy == "global_entropy_guard":
+                            counts = [
+                                sum(peer_agent.preferred_action == action
+                                    for peer_agent in populations[region])
+                                for action in range(3)
+                            ]
+                            probabilities = [count / len(populations[region]) for count in counts]
+                            local_entropy = -sum(
+                                probability * math.log(probability)
+                                for probability in probabilities if probability > 0
+                            ) / math.log(3)
+                            weight *= min(1.0, local_entropy / 0.35)
                         agent.values = [
                             (1.0 - weight) * agent.values[action] + weight * message[action]
                             for action in range(3)
