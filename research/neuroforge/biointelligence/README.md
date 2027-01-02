@@ -53,6 +53,8 @@ Communication uses simultaneous snapshots to prevent region-order effects. The s
 
 The region names and route graph are illustrative labels only. They are not calibrated maps, animal migration corridors, or claims about real ecological connectivity. The communication channel transmits abstract action-value vectors, not natural language.
 
+The global experiment also records population-level preferred-action diversity: the number of distinct preferred actions and normalized Shannon entropy over the three actions (0 = complete consensus; 1 = evenly distributed preferences). These are descriptive diversity measures, not direct measures of intelligence or useful knowledge. The workflow summarizes entropy by strategy and phase so consensus/dispersion can be compared with reward and adaptation.
+
 ## Statistical reporting
 The global benchmark uses 30 deterministic seeds and preserves raw per-seed, per-generation, per-region observations. It also produces:
 - aggregate pre-/post-shift summaries across seeds;
