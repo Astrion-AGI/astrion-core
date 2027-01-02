@@ -28,7 +28,6 @@ def run_migration_experiment(
         raise ValueError("migration_fraction and epsilon must be between 0 and 1")
 
     habitats = list(HABITATS)
-    base_rewards = HABITATS
     strategies = ("isolated", "migration_reset", "migration_exchange")
     rows: list[dict[str, Any]] = []
 
@@ -40,15 +39,21 @@ def run_migration_experiment(
         }
         for generation in range(generations):
             for habitat in habitats:
-                rewards = shifted_rewards(base_rewards[habitat], generation, shift_generation)
+                rewards = shifted_rewards(HABITATS[habitat], generation, shift_generation)
+                current_rewards = []
                 for agent in populations[habitat]:
+                    reward_before, episodes_before = agent.total_reward, agent.episodes
                     agent.learn(rewards, episodes_per_agent, epsilon, rng)
+                    current_rewards.append(
+                        (agent.total_reward - reward_before) /
+                        (agent.episodes - episodes_before)
+                    )
                 optimal = max(range(3), key=lambda i: rewards[i])
                 rows.append({
                     "generation": generation,
                     "strategy": strategy,
                     "habitat": habitat,
-                    "mean_reward": sum(a.mean_reward for a in populations[habitat]) / population_per_habitat,
+                    "mean_reward": sum(current_rewards) / population_per_habitat,
                     "optimal_action_rate": sum(a.preferred_action == optimal for a in populations[habitat]) / population_per_habitat,
                     "action_diversity": len({a.preferred_action for a in populations[habitat]}),
                     "episodes": population_per_habitat * episodes_per_agent,
