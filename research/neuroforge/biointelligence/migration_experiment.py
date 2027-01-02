@@ -32,7 +32,7 @@ def run_migration_experiment(
     rows: list[dict[str, Any]] = []
 
     for strategy_index, strategy in enumerate(strategies):
-        rng = random.Random(seed + strategy_index * 100003)
+        rng = random.Random(seed)
         populations = {
             habitat: [Agent.born(None) for _ in range(population_per_habitat)]
             for habitat in habitats
