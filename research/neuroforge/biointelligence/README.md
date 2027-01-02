@@ -173,9 +173,10 @@ Matched strategies:
 1. `local_only`: no social messages.
 2. `naive_diffusion`: blend the mean belief of immediate neighbours, allowing correlated copies of information to influence the average.
 3. `provenance_deduplicated`: retain source identity and the latest timestamped record per origin, so the same origin is not counted repeatedly merely because its message was relayed along multiple paths.
-4. `provenance_freshness_weighted`: the same deduplicated source records, weighted by exponential recency decay (three-generation time constant).
-5. `minority_reservoir`: provenance-deduplicated exchange with a small bounded reserve for the strongest non-majority hypothesis.
-6. `evidence_priority`: increase the weight of local evidence after the environmental shift.
+4. `provenance_independent`: each source transmits only its own locally observed evidence, never a belief already altered by social messages.
+5. `provenance_freshness_weighted`: deduplicated source records weighted by exponential recency decay (three-generation time constant).
+6. `minority_reservoir`: provenance-deduplicated exchange with a small bounded reserve for the strongest non-majority hypothesis.
+7. `evidence_priority`: increase the weight of local evidence after the environmental shift.
 
 The benchmark records false-belief prevalence, mean false belief, target belief and cumulative reach of regions that ever prefer the misleading action. It uses 30 deterministic seeds and paired comparisons against naive diffusion. Raw per-region trajectories and aggregate/paired CSVs are uploaded as workflow artifacts. The experiment is intended to test cascade spread and correction, not to model real misinformation or animal communication.
 
