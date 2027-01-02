@@ -23,6 +23,8 @@ class GlobalEcosystemTests(unittest.TestCase):
         self.assertEqual(len(rows), len(strategies) * len(GLOBAL_REGIONS) * 3)
         self.assertEqual({r["strategy"] for r in rows}, strategies)
         self.assertEqual({r["region"] for r in rows}, set(GLOBAL_REGIONS))
+        self.assertTrue(all(1 <= r["distinct_preferred_actions"] <= 3 for r in rows))
+        self.assertTrue(all(-1e-12 <= r["preferred_action_entropy"] <= 1 + 1e-12 for r in rows))
 
     def test_population_is_conserved(self):
         rows = run_global_experiment(generations=4, population_per_region=6,
