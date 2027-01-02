@@ -91,8 +91,13 @@ jobs:
           from global_ecosystem import run_global_experiment
 
           raw = []
-          aggregate = defaultdict(list)
           seed_region = {}
+          strategies = (
+              "global_isolated", "global_migration_reset", "global_migration_memory",
+              "global_communication", "global_broadcast", "global_random_peer",
+              "global_noisy_communication", "global_selective_trust",
+          )
+          regions = None
           for seed in range(10):
               rows = run_global_experiment(generations=20,
                                            population_per_region=12,
@@ -101,22 +106,19 @@ jobs:
                                            shift_generation=10,
                                            migration_fraction=0.2)
               raw.extend(dict(seed=seed, **row) for row in rows)
+              regions = sorted({row["region"] for row in rows})
               by_condition_region_phase = defaultdict(list)
               for row in rows:
                   phase = "pre_shift" if int(row["generation"]) < 10 else "post_shift"
                   by_condition_region_phase[(row["strategy"], row["region"], phase)].append(float(row["mean_reward"]))
               for (strategy, region, phase), values in by_condition_region_phase.items():
                   seed_region[(seed, strategy, region, phase)] = statistics.mean(values)
-                  aggregate[(strategy, phase)].append(float(row["mean_reward"])) if False else None
 
+          aggregate = defaultdict(list)
           for seed in range(10):
-              for strategy in ("global_isolated", "global_migration_reset", "global_migration_memory",
-                               "global_communication", "global_broadcast", "global_random_peer",
-                               "global_noisy_communication", "global_selective_trust"):
+              for strategy in strategies:
                   for phase in ("pre_shift", "post_shift"):
-                      values = [seed_region[(seed, strategy, region, phase)]
-                                for region in sorted({key[2] for key in seed_region
-                                                      if key[0] == seed and key[1] == strategy and key[3] == phase})]
+                      values = [seed_region[(seed, strategy, region, phase)] for region in regions]
                       aggregate[(strategy, phase)].append(statistics.mean(values))
 
           with Path("biointelligence_003_global_communication_raw.csv").open("w", newline="", encoding="utf-8") as f:
