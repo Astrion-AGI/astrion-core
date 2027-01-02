@@ -5,6 +5,7 @@ geographic or ecological datasets.
 """
 from __future__ import annotations
 
+import math
 import random
 from typing import Any
 
@@ -124,6 +125,12 @@ def run_global_experiment(
                     agent.learn(rewards, episodes_per_agent, epsilon, rng)
                     current.append((agent.total_reward - old_reward) /
                                    (agent.episodes - old_episodes))
+                preferred_counts = [
+                    sum(agent.preferred_action == action for agent in populations[region])
+                    for action in range(3)
+                ]
+                probabilities = [count / len(populations[region]) for count in preferred_counts]
+                preferred_entropy = -sum(p * math.log(p) for p in probabilities if p > 0) / math.log(3)
                 rows.append({
                     "generation": generation, "strategy": strategy,
                     "region": region, "environment": ENVIRONMENT_MAPS[environment_map][region],
@@ -131,6 +138,8 @@ def run_global_experiment(
                     "mean_reward": sum(current) / len(current),
                     "optimal_action_rate": sum(a.preferred_action == optimal
                                                for a in populations[region]) / len(populations[region]),
+                    "distinct_preferred_actions": sum(count > 0 for count in preferred_counts),
+                    "preferred_action_entropy": preferred_entropy,
                     "population": len(populations[region]),
                     "episodes": len(populations[region]) * episodes_per_agent,
                     "environment_shifted": generation >= shift_generation,
