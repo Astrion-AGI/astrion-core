@@ -59,6 +59,30 @@ The global benchmark uses 30 deterministic seeds and preserves raw per-seed, per
 
 The paired intervals are exploratory and unadjusted for the many strategy × region × phase comparisons. They must not be treated as confirmatory significance tests. Seeds are reproducibility units for this simulator, not independent biological populations. Report effect sizes and variability, inspect every region, and replicate promising results with new environments, topologies, noise levels and independent task designs before making broader claims.
 
+## BIOINTELLIGENCE-003 first 30-seed results
+
+The 30-seed benchmark artifact for workflow run 30 records the following mean rewards (task-specific, not intelligence scores):
+
+| Condition | Pre-shift | Post-shift |
+|---|---:|---:|
+| Isolated | 0.6886 | 0.4104 |
+| Adjacent communication | 0.6774 | 0.5887 |
+| Global broadcast | 0.6867 | 0.6142 |
+| Random peers | 0.6858 | 0.6143 |
+| One-neighbour bandwidth limit | 0.6724 | 0.5820 |
+| Noisy communication | 0.6693 | 0.5688 |
+| Selective trust | 0.6820 | 0.5794 |
+| Migration with reset | 0.6561 | 0.5193 |
+| Migration with memory | 0.6406 | 0.4899 |
+
+Planned paired contrasts across the same 30 seeds show:
+- Global broadcast minus isolation after the shift: +0.2038 (95% CI 0.1999 to 0.2077).
+- Global broadcast minus adjacent communication after the shift: +0.0255 (95% CI 0.0224 to 0.0287).
+- Global broadcast minus random peers after the shift: -0.0001 (95% CI -0.0041 to 0.0040), providing no evidence of a meaningful difference in this run.
+- Selective trust minus noisy communication after the shift: +0.0105 (95% CI 0.0018 to 0.0193).
+
+Interpretation is limited to this simulator and its fixed reward maps. Communication did not improve pre-shift aggregate reward over isolation, but it substantially improved post-shift adaptation. Global broadcast and random-peer exchange performed similarly after the shift; the broadcast topology outperformed adjacent-only exchange. The simple selective-trust heuristic reduced the penalty from noisy messages, but the gain was modest. These are exploratory comparisons: confidence intervals are not multiplicity-adjusted, and the simulation is not a biological model. Independent task designs, held-out environment maps and robustness tests are required before generalizing.
+
 ## Reproducible benchmark
 The GitHub Actions workflow runs unit tests and deterministic multi-seed benchmarks. It stores raw per-generation/per-region CSVs and summary artifacts. Results must be interpreted as task-specific evidence, not a general intelligence score. The workflow artifact is the source of benchmark data; no result should be claimed until the run has completed successfully.
 
