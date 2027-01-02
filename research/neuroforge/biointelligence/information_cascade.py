@@ -6,6 +6,7 @@ beliefs and records the spread of a deliberately misleading signal.
 """
 from __future__ import annotations
 
+import math
 import random
 from typing import Any
 
@@ -18,6 +19,7 @@ STRATEGIES = (
     "local_only",
     "naive_diffusion",
     "provenance_deduplicated",
+    "provenance_freshness_weighted",
     "minority_reservoir",
     "evidence_priority",
 )
@@ -107,16 +109,23 @@ def run_cascade_experiment(
                 # records by source identity so replicated copies are not double-counted.
                 local_records = dict(provenance_snapshot[region])
                 local_records[region] = (generation, outgoing[:])
-                if strategy in ("provenance_deduplicated", "minority_reservoir"):
+                if strategy in ("provenance_deduplicated", "provenance_freshness_weighted", "minority_reservoir"):
                     merged = dict(local_records)
                     for peer in neighbours[region]:
                         for origin, record in provenance_snapshot[peer].items():
                             if origin not in merged or record[0] > merged[origin][0]:
                                 merged[origin] = (record[0], record[1][:])
                     updated_provenance[region] = merged
-                    source_messages = [record[1] for record in merged.values()]
+                    source_records = list(merged.values())
+                    if strategy == "provenance_freshness_weighted":
+                        weights = [math.exp(-max(0, generation - stamp) / 3.0)
+                                   for stamp, _message in source_records]
+                    else:
+                        weights = [1.0] * len(source_records)
+                    total_weight = sum(weights)
                     social = [
-                        sum(message[action] for message in source_messages) / len(source_messages)
+                        sum(weight * record[1][action]
+                            for weight, record in zip(weights, source_records)) / total_weight
                         for action in range(3)
                     ]
                 else:
